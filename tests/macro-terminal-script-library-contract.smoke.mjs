@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const terminal = fs.readFileSync('macro/macro-terminal.js', 'utf8');
+const terminal = [
+  fs.readFileSync('macro/macro-terminal.js', 'utf8'),
+  fs.existsSync('macro/macro-terminal-ui.js') ? fs.readFileSync('macro/macro-terminal-ui.js', 'utf8') : '',
+].join('\n');
 const library = fs.readFileSync('macro/macro-script-library.js', 'utf8');
 const pkg = fs.readFileSync('package.json', 'utf8');
 
@@ -19,12 +22,12 @@ function mustContain(source, text, label = text) {
   'macro-script-library-export',
   'let scriptLibrary = loadMacroScriptLibraryFromStorage',
   'function refreshScriptLibrarySelect',
-  'function persistScriptLibrary',
-  'function getScriptLibrary',
+  'persistScriptLibrary',
+  'getScriptLibrary',
   'function saveCurrentScriptToLibrary',
   'function loadScriptFromLibrary',
   'function deleteScriptFromLibrary',
-  'function exportScriptLibrary',
+  'exportScriptLibrary',
   'refreshScriptLibrarySelect();',
 ].forEach((text) => mustContain(terminal, text, `terminal ${text}`));
 

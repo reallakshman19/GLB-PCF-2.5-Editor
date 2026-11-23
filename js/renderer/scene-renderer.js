@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { exportSceneToGLB } from '../glb/exportSceneToGLB.js';
+import { buildCadScene } from './cad-scene-builder.js';
 import { applyHeatmap, clearHeatmap } from '../ui/heatmap.js';
 import { appLogger } from '../debug/logger.js';
 import { componentFromUserData } from '../../core/component-model.js';
@@ -234,6 +235,26 @@ export class SceneRenderer {
     });
   }
 
+  renderCadModel(renderModel, options = {}) {
+    this.clear();
+    this._lastComponents = null;
+    this._lastDomain = null;
+    const cadGroup = buildCadScene(renderModel, THREE, options);
+    this._meshGroup.add(cadGroup);
+    cadGroup.traverse((node) => {
+      if (node.userData && (node.userData.compId || node.userData.sourceEntityId)) {
+        const id = node.userData.sourceEntityId || node.userData.compId;
+        this._meshIndex.set(node.uuid, node.userData);
+        this._compIndex.set(id, node.userData);
+      }
+    });
+    if (options.autoFit !== false) {
+      this.fitAll();
+      this.setView('front');
+    }
+    return cadGroup;
+  }
+
   clear() {
     [this._meshGroup, this._labelGroup, this._symbolGroup, this._previewGroup].forEach((group) => {
       while (group.children.length > 0) {
@@ -334,14 +355,20 @@ export class SceneRenderer {
 
   pick(ndcX, ndcY) {
     const raycaster = new THREE.Raycaster();
-    raycaster.params.Line.threshold = 0.05;
+    const pixelSize = this._camera?.isOrthographicCamera
+      ? ((this._camera.top - this._camera.bottom) / Math.max(this._container?.clientHeight || 600, 1))
+      : 1;
+    raycaster.params.Line.threshold = Math.max(0.05, Math.abs(pixelSize) * 8);
     raycaster.setFromCamera({ x: ndcX, y: ndcY }, this._camera);
     const intersects = raycaster.intersectObjects([...this._meshGroup.children, ...this._symbolGroup.children], true);
     if (intersects.length > 0) {
       let node = intersects[0].object;
       while (node) {
-        if (node.userData && node.userData.compId) {
-          const comp = this._meshIndex.get(node.uuid) || this._compIndex.get(node.userData.compId);
+        if (node.userData && (node.userData.compId || node.userData.sourceEntityId)) {
+          const comp = this._meshIndex.get(node.uuid)
+            || this._compIndex.get(node.userData.compId)
+            || this._compIndex.get(node.userData.sourceEntityId)
+            || node.userData;
           if (comp) return { comp, mesh: node };
         }
         node = node.parent;
@@ -361,8 +388,13 @@ export class SceneRenderer {
 
   highlight(mesh) {
     if (this._highlighted && this._highlighted !== mesh) {
-      if (this._highlightedOriginalColor?.mode === 'emissive' && this._highlightedOriginalColor?.material?.emissive && this._highlightedOriginalColor?.color) this._highlightedOriginalColor.material.emissive.copy(this._highlightedOriginalColor.color);
-      if (this._highlightedOriginalColor?.mode === 'color' && this._highlightedOriginalColor?.material?.color && this._highlightedOriginalColor?.color) this._highlightedOriginalColor.material.color.copy(this._highlightedOriginalColor.color);
+      if (this._highlightOriginalMaterial && this._highlighted) {
+        this._highlighted.material = this._highlightOriginalMaterial;
+        this._highlightOriginalMaterial = null;
+      } else {
+        if (this._highlightedOriginalColor?.mode === 'emissive' && this._highlightedOriginalColor?.material?.emissive && this._highlightedOriginalColor?.color) this._highlightedOriginalColor.material.emissive.copy(this._highlightedOriginalColor.color);
+        if (this._highlightedOriginalColor?.mode === 'color' && this._highlightedOriginalColor?.material?.color && this._highlightedOriginalColor?.color) this._highlightedOriginalColor.material.color.copy(this._highlightedOriginalColor.color);
+      }
       this._highlighted = null;
       this._highlightedOriginalColor = null;
     }
@@ -376,8 +408,9 @@ export class SceneRenderer {
       } else {
         const colorMaterial = materials.find((mat) => mat && mat.color && typeof mat.color.clone === 'function' && typeof mat.color.setHex === 'function');
         if (colorMaterial) {
-          this._highlightedOriginalColor = { mode: 'color', material: colorMaterial, color: colorMaterial.color.clone() };
-          colorMaterial.color.setHex(0xf59e0b);
+          this._highlightOriginalMaterial = mesh.material;
+          mesh.material = colorMaterial.clone();
+          mesh.material.color.setHex(0xf59e0b);
         } else this._highlightedOriginalColor = null;
       }
     }

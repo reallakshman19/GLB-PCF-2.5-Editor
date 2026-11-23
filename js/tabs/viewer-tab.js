@@ -16,8 +16,11 @@ import { initViewerUiBindings } from '../ui/viewer-ui-bindings.js';
 import { createViewerUiStore, VIEWER_UI_ACTIONS, VIEWER_UI_MODES } from '../ui/viewer-ui-state.js';
 import { VIEWER_UI_IDS, byId } from '../ui/viewer-ui-contract.js';
 import { buildRouteRenderSnapshot, diffRouteRenderSnapshot, summarizeRouteRenderDiff } from '../renderer/route-render-reconciler.js';
+import { createCadDocumentSession } from '../ui/cad/cad-document-session.js';
+import { formatCadInspectorSections } from '../ui/cad/cad-inspector-adapter.js';
 
 let _sceneRenderer = null;
+let _cadSession = createCadDocumentSession();
 let _components = [];
 let _selectedComponentId = null;
 let _selectedComponent = null;
@@ -113,19 +116,28 @@ function setViewerMode(mode) {
   _viewerUiStore.dispatch({ type: VIEWER_UI_ACTIONS.setActiveMode, mode });
   _sceneRenderer?.applyVisualProfile?.(mode);
 }
-function openComponentPanel(component) {
+function openComponentPanel(component, mesh = null) {
   const sidePanel = byId(VIEWER_UI_IDS.inspector);
   if (!sidePanel) return;
   if (!component) { clearPanel(sidePanel); return; }
+  if (_cadSession?.hasDocument?.()) {
+    const entityId = component.sourceEntityId || component.compId || component.id;
+    const entity = _cadSession.getEntity(entityId);
+    const prim = _cadSession.getRenderPrimitive(component.primitiveId || entityId) || mesh?.userData || component;
+    if (entity || prim) {
+      renderPanel(formatCadInspectorSections(entity, prim), sidePanel);
+      return;
+    }
+  }
   const domain = getDomain();
   renderPanel(domain?.getInfoPanelSections?.(component) || [], sidePanel);
 }
 function selectComponent(component, mesh = null, reason = 'select-component') {
   _selectedComponent = component || null;
-  _selectedComponentId = component?.id || null;
+  _selectedComponentId = component?.sourceEntityId || component?.compId || component?.id || null;
   _viewerUiStore?.dispatch({ type: VIEWER_UI_ACTIONS.setSelectedComponentId, componentId: _selectedComponentId });
   _sceneRenderer?.highlight(mesh || null);
-  openComponentPanel(component || null);
+  openComponentPanel(component || null, mesh || null);
   emit('component-selected', { id: _selectedComponentId, comp: _selectedComponent, component: _selectedComponent, mesh: mesh || null, reason, at: Date.now() });
 }
 function handleScenePick(ev) {
@@ -152,6 +164,22 @@ async function openTextModel(text, sourceName = 'text-model') {
     const lowerName = String(sourceName || '').toLowerCase();
     const isDxf = lowerName.endsWith('.dxf');
     const isUxml = lowerName.endsWith('.uxml') || (lowerName.endsWith('.xml') && looksLikeUxml(text));
+    if (isDxf) {
+      const { document: cadDoc, renderModel } = _cadSession.loadDxf(text, sourceName);
+      _cegGraph = null;
+      if (typeof window !== 'undefined') window.__cegGraph = null;
+      setComponents([]);
+      setViewerMode(VIEWER_UI_MODES.draft2d);
+      _sceneRenderer?.renderCadModel(renderModel, { autoFit: true });
+      selectComponent(null, null, 'file-import');
+      const count = cadDoc.entities.length;
+      setViewerStatus(`${count} CAD entities loaded (${renderModel.primitives.length} primitives)`, 'ok');
+      appLogger.info('VIEWER_TAB_OPEN_DXF_NATIVE_DONE', { sourceName, entityCount: count, primitiveCount: renderModel.primitives.length });
+      _lastLoadMeta = buildLoadMeta('file-import', { sourceName, sourceType: 'dxf' });
+      emit('model-loaded', _lastLoadMeta);
+      return [];
+    }
+    _cadSession?.clear?.();
     let components;
     if (isUxml) {
       const result = uxmlToCeg(text, { name: sourceName });
@@ -159,11 +187,6 @@ async function openTextModel(text, sourceName = 'text-model') {
       _cegGraph  = result.ceg;
       if (typeof window !== 'undefined') window.__cegGraph = _cegGraph;
       appLogger.info('VIEWER_TAB_UXML_IMPORT', { sourceName, ...result.enrichment });
-    } else if (isDxf && typeof domain.parseDxfWithCeg === 'function') {
-      const result = domain.parseDxfWithCeg(text, appLogger);
-      components = result.components;
-      _cegGraph  = result.ceg;
-      if (typeof window !== 'undefined') window.__cegGraph = _cegGraph;
     } else {
       components = domain.parse(text, sourceName, appLogger);
       _cegGraph  = null;
@@ -171,7 +194,7 @@ async function openTextModel(text, sourceName = 'text-model') {
     }
     setComponents(components);
     setViewerMode(VIEWER_UI_MODES.draft2d);
-    refreshScene('file-import', { sourceName, sourceType: isUxml ? 'uxml' : (isDxf ? 'dxf' : 'text') });
+    refreshScene('file-import', { sourceName, sourceType: isUxml ? 'uxml' : 'text' });
     selectComponent(null, null, 'file-import');
     setViewerStatus(`${components.length} components loaded`, 'ok');
     appLogger.info('VIEWER_TAB_OPEN_TEXT_DONE', { sourceName, componentCount: components.length });
@@ -220,7 +243,16 @@ function buildViewerUiBindingsConfig() {
     onLabelsVisibleChange: (visible) => _sceneRenderer?.setLabelsVisible?.(Boolean(visible)),
     onThemeChange: (theme) => _sceneRenderer?.setTheme?.(theme || 'NavisDark'),
     onExportGlb: async () => _sceneRenderer?.exportGLB?.(),
-    onExportDxf: () => { if (_cegGraph) exportCegToDXF(_cegGraph, 'scene-ceg.dxf'); else exportToDXF(getSceneComponents(), 'scene.dxf'); },
+    onExportDxf: () => {
+      if (_cadSession?.hasDocument?.()) {
+        _cadSession.saveDxf();
+        setViewerStatus('Exported native DXF', 'ok');
+      } else if (_cegGraph) {
+        exportCegToDXF(_cegGraph, 'scene-ceg.dxf');
+      } else {
+        exportToDXF(getSceneComponents(), 'scene.dxf');
+      }
+    },
     onExportUxml: () => { if (_cegGraph) exportCegToUXML(_cegGraph, 'scene.uxml'); else setViewerStatus('Export UXML needs a CEG model (open a DXF or UXML first)', 'error'); },
     onOpenMasterDb: () => _masterDbPopup?.open?.(),
     onShowHudLineMode: () => _hudApi?.showLineMode?.(),
@@ -330,6 +362,7 @@ function destroyViewerTab() {
   _routeEngine = null;
   _sceneRenderer?.dispose?.();
   _sceneRenderer = null;
+  _cadSession?.clear?.();
   _cegGraph = null;
   _autoFitEnabled = false;
   _knownRouteCompIds = new Set();
@@ -341,11 +374,13 @@ function destroyViewerTab() {
     window.__routeEngine  = null;
     window.__hudApi       = null;
     window.__cegGraph     = null;
+    window.__cadSession   = null;
   }
 }
 export function getViewerShellApi() {
   return {
     get renderer() { return _sceneRenderer; },
+    getCadSession: () => _cadSession,
     getCegGraph: () => _cegGraph,
     getComponents,
     getSceneComponents,
@@ -464,6 +499,7 @@ export function initViewerTab() {
     window.__viewerTab = getViewerShellApi();
     window.__routeEngine = _routeEngine;
     window.__masterDbStore = _masterDbStore;
+    window.__cadSession = _cadSession;
   }
   try {
     _hudApi = createHudOrchestrator({ container, shellApi: getViewerShellApi() });

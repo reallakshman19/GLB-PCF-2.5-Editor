@@ -1,0 +1,144 @@
+/**
+ * js/ui/cad/cad-document-session.js
+ *
+ * Manages the lifecycle of an active native CAD document in the UI shell:
+ * - Lossless DXF parsing into DxfDocument
+ * - RenderModel projection via DxfRenderAdapter
+ * - Spatial indexing and hit detection
+ * - Command execution and undo/redo stacks
+ * - Lossless byte-backed DXF export via DxfDocumentWriter
+ */
+
+import { DxfDocumentParser } from '../../../formats/dxf/parser/dxf-document-parser.js';
+import { DxfDocumentWriter } from '../../../formats/dxf/writer/dxf-document-writer.js';
+import { DxfRenderAdapter } from '../../../formats/dxf/render/dxf-render-adapter.js';
+import { DxfSpatialIndex } from '../../../formats/dxf/spatial/dxf-spatial-index.js';
+import { CommandHistory } from '../../../core/commands/cad/command-history.js';
+import { SelectionManager } from '../../../core/selection/selection-manager.js';
+import { appLogger } from '../../debug/logger.js';
+
+export class CadDocumentSession {
+  constructor() {
+    this.document = null;
+    this.renderModel = null;
+    this.spatialIndex = null;
+    this.commandHistory = null;
+    this.selectionManager = null;
+    this.sourceName = null;
+  }
+
+  hasDocument() {
+    return Boolean(this.document);
+  }
+
+  loadDxf(input, fileName = 'untitled.dxf') {
+    appLogger.info('CAD_SESSION_LOAD_START', { fileName });
+    this.sourceName = fileName;
+    this.document = DxfDocumentParser.parse(input, { fileName });
+    this.renderModel = DxfRenderAdapter.buildRenderModel(this.document);
+    this.spatialIndex = new DxfSpatialIndex();
+    this.spatialIndex.loadFromDocument(this.document);
+    this.commandHistory = new CommandHistory();
+    this.selectionManager = new SelectionManager();
+
+    appLogger.info('CAD_SESSION_LOAD_SUCCESS', {
+      fileName,
+      entityCount: this.document.entities.length,
+      primitiveCount: this.renderModel.primitives.length,
+      revision: this.document.revision,
+    });
+
+    return {
+      document: this.document,
+      renderModel: this.renderModel,
+      stats: this.renderModel.stats,
+    };
+  }
+
+  saveDxf(fileName = null) {
+    if (!this.document) throw new Error('No active CAD document to save');
+    const name = fileName || this.sourceName || 'document.dxf';
+    const bytes = DxfDocumentWriter.writeBytes(this.document);
+
+    if (typeof window !== 'undefined' && typeof document !== 'undefined' && typeof document.createElement === 'function') {
+      try {
+        const blob = new Blob([bytes], { type: 'application/dxf' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name.endsWith('.dxf') ? name : `${name}.dxf`;
+        a.click();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        appLogger.error('CAD_SESSION_DOWNLOAD_FAIL', { message: err?.message || String(err) });
+      }
+    }
+
+    return { bytes, fileName: name };
+  }
+
+  executeCommand(command) {
+    if (!this.document) throw new Error('No active CAD document');
+    const changeSet = this.commandHistory.execute(command, this.document);
+    this.renderModel = DxfRenderAdapter.buildRenderModel(this.document);
+    this.spatialIndex.loadFromDocument(this.document);
+    return { changeSet, renderModel: this.renderModel, document: this.document };
+  }
+
+  undo() {
+    if (!this.document || !this.commandHistory?.canUndo) return null;
+    const changeSet = this.commandHistory.undo(this.document);
+    if (changeSet) {
+      this.renderModel = DxfRenderAdapter.buildRenderModel(this.document);
+      this.spatialIndex.loadFromDocument(this.document);
+    }
+    return { changeSet, renderModel: this.renderModel, document: this.document };
+  }
+
+  redo() {
+    if (!this.document || !this.commandHistory?.canRedo) return null;
+    const changeSet = this.commandHistory.redo(this.document);
+    if (changeSet) {
+      this.renderModel = DxfRenderAdapter.buildRenderModel(this.document);
+      this.spatialIndex.loadFromDocument(this.document);
+    }
+    return { changeSet, renderModel: this.renderModel, document: this.document };
+  }
+
+  getEntity(entityId) {
+    if (!this.document || !entityId) return null;
+    const cleanId = String(entityId);
+    const handle = cleanId.replace(/^.*:handle:/, '').replace(/^dxf:entity:/, '');
+    return this.document.entities.find((e) =>
+      e.id === cleanId ||
+      e.handle === handle ||
+      e.handle === cleanId ||
+      e.id?.endsWith(`:handle:${handle}`)
+    ) || null;
+  }
+
+  getRenderPrimitive(primitiveIdOrEntityId) {
+    if (!this.renderModel || !primitiveIdOrEntityId) return null;
+    const id = String(primitiveIdOrEntityId);
+    const handle = id.replace(/^.*:handle:/, '').replace(/^dxf:entity:/, '');
+    return this.renderModel.primitives.find((p) =>
+      p.id === id ||
+      p.sourceEntityId === id ||
+      p.sourceEntityId?.endsWith(`:handle:${handle}`) ||
+      p.sourceEntityId?.endsWith(`:${handle}`)
+    ) || null;
+  }
+
+  clear() {
+    this.document = null;
+    this.renderModel = null;
+    this.spatialIndex = null;
+    this.commandHistory = null;
+    this.selectionManager = null;
+    this.sourceName = null;
+  }
+}
+
+export function createCadDocumentSession() {
+  return new CadDocumentSession();
+}
