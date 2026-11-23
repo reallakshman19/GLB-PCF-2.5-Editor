@@ -379,6 +379,7 @@ test('ADV-A11-10: Parameter aliases for MOVE, ROTATE, SCALE are accepted', () =>
 
   // Synchronize linkMgr to advanced revision for next test command
   linkMgr.sourceRevision = doc.revision;
+  ref.sourceRevision = doc.revision;
 
   // 2. ROTATE with rotationDeg alias
   const rotRes = dispatcher.dispatch({ type: 'ROTATE', target: 'PIPE-001', rotationDeg: 90, center: { x: 0, y: 0 } }, doc);
@@ -387,6 +388,7 @@ test('ADV-A11-10: Parameter aliases for MOVE, ROTATE, SCALE are accepted', () =>
 
   // Synchronize linkMgr to advanced revision for next test command
   linkMgr.sourceRevision = doc.revision;
+  ref.sourceRevision = doc.revision;
 
   // 3. SCALE with scaleFactor alias
   const scaleRes = dispatcher.dispatch({ type: 'SCALE', target: 'PIPE-001', scaleFactor: 2.0, center: { x: 0, y: 0 } }, doc);

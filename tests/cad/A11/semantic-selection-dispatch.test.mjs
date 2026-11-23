@@ -350,6 +350,7 @@ test('A11-DSP-04: Batch semantic operations (ROTATE, DELETE, CHANGE_LAYER) opera
   }, doc);
   assert.equal(line.layerId, 'UTILITIES');
   projection.linkManager.sourceRevision = doc.revision;
+  for (const c of projection.components) for (const r of c.sourceRefs) r.sourceRevision = doc.revision;
 
   // Test ROTATE
   dispatcher.dispatch({
@@ -361,6 +362,7 @@ test('A11-DSP-04: Batch semantic operations (ROTATE, DELETE, CHANGE_LAYER) opera
   // INSERT rotation updated
   assert.equal(valve.geometry.rotation, 90);
   projection.linkManager.sourceRevision = doc.revision;
+  for (const c of projection.components) for (const r of c.sourceRefs) r.sourceRevision = doc.revision;
 
   // Test DELETE
   dispatcher.dispatch({
