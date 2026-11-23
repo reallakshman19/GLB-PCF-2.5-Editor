@@ -58,6 +58,7 @@ export class SceneRenderer {
     this._lastComponents = null;
     this._lastDomain = null;
     this._animId = null;
+    this._isCadMode = false;
     this.onResize();
     this._animate();
   }
@@ -162,6 +163,7 @@ export class SceneRenderer {
   }
 
   loadComponents(components, domain, autoFit = true) {
+    this._isCadMode = false;
     this._lastComponents = components;
     this._lastDomain = domain;
     this.clear();
@@ -213,6 +215,7 @@ export class SceneRenderer {
   }
 
   async loadGLB(url) {
+    this._isCadMode = false;
     return new Promise((resolve, reject) => {
       new GLTFLoader().load(url, (gltf) => {
         this.clear();
@@ -237,6 +240,7 @@ export class SceneRenderer {
 
   renderCadModel(renderModel, options = {}) {
     this.clear();
+    this._isCadMode = true;
     this._lastComponents = null;
     this._lastDomain = null;
     const cadGroup = buildCadScene(renderModel, THREE, options);
@@ -377,12 +381,44 @@ export class SceneRenderer {
     return null;
   }
 
-  pickPlane(ndcX, ndcY, planeZ = 0) {
+  pickPlane(ndcX, ndcY, planeCoord = 0) {
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera({ x: ndcX, y: ndcY }, this._camera);
-    const sceneY = Number(planeZ || 0) * SCENE_SCALE;
     const hit = new THREE.Vector3();
-    if (!raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -sceneY), hit)) return null;
+
+    if (this._isCadMode) {
+      const cadPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -Number(planeCoord || 0));
+      const denom = raycaster.ray.direction.dot(cadPlane.normal);
+      if (Math.abs(denom) < 1e-4) return null;
+      if (!raycaster.ray.intersectPlane(cadPlane, hit)) return null;
+      if (!Number.isFinite(hit.x) || !Number.isFinite(hit.y) || Math.abs(hit.x) > 1e7 || Math.abs(hit.y) > 1e7) return null;
+      return { x: hit.x, y: hit.y, z: Number.isFinite(hit.z) ? hit.z : 0 };
+    }
+
+    const camDir = new THREE.Vector3();
+    this._camera.getWorldDirection(camDir);
+
+    let planeNormal = new THREE.Vector3(0, 1, 0);
+    const planeDist = -Number(planeCoord || 0) * SCENE_SCALE;
+
+    if (Math.abs(camDir.z) > 0.7) {
+      planeNormal.set(0, 0, 1);
+    } else if (Math.abs(camDir.y) > 0.7) {
+      planeNormal.set(0, 1, 0);
+    } else if (Math.abs(camDir.x) > 0.7) {
+      planeNormal.set(1, 0, 0);
+    }
+
+    const denom = raycaster.ray.direction.dot(planeNormal);
+    if (Math.abs(denom) < 1e-4) {
+      planeNormal.copy(camDir).negate();
+    }
+
+    const plane = new THREE.Plane(planeNormal, planeDist);
+    if (!raycaster.ray.intersectPlane(plane, hit)) return null;
+    if (!Number.isFinite(hit.x) || !Number.isFinite(hit.y) || !Number.isFinite(hit.z)) return null;
+    if (Math.abs(hit.x) > 1e8 || Math.abs(hit.y) > 1e8 || Math.abs(hit.z) > 1e8) return null;
+
     return { x: hit.z / SCENE_SCALE, y: hit.x / SCENE_SCALE, z: hit.y / SCENE_SCALE };
   }
 

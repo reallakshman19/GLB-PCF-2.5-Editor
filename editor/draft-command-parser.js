@@ -61,24 +61,24 @@ function parseAxisToken(commandText, fromPoint, token) {
 }
 
 function parseRelativeVector(commandText, fromPoint, token) {
-  const match = token.match(/^@([+-]?\d+(?:\.\d+)?),([+-]?\d+(?:\.\d+)?),([+-]?\d+(?:\.\d+)?)$/);
+  const match = token.match(/^@([+-]?\d+(?:\.\d+)?),([+-]?\d+(?:\.\d+)?)(?:,([+-]?\d+(?:\.\d+)?))?$/);
   if (!match) return null;
   const delta = {
     x: parseNumberStrict(match[1], 'relative x'),
     y: parseNumberStrict(match[2], 'relative y'),
-    z: parseNumberStrict(match[3], 'relative z'),
+    z: match[3] !== undefined ? parseNumberStrict(match[3], 'relative z') : 0,
   };
   const toPoint = addPoint3(fromPoint, delta);
   return buildResult(commandText, 'relative', fromPoint, toPoint, delta, null, null, []);
 }
 
 function parseAbsoluteVector(commandText, fromPoint, token) {
-  const match = token.match(/^([+-]?\d+(?:\.\d+)?),([+-]?\d+(?:\.\d+)?),([+-]?\d+(?:\.\d+)?)$/);
+  const match = token.match(/^([+-]?\d+(?:\.\d+)?),([+-]?\d+(?:\.\d+)?)(?:,([+-]?\d+(?:\.\d+)?))?$/);
   if (!match) return null;
   const toPoint = {
     x: parseNumberStrict(match[1], 'absolute x'),
     y: parseNumberStrict(match[2], 'absolute y'),
-    z: parseNumberStrict(match[3], 'absolute z'),
+    z: match[3] !== undefined ? parseNumberStrict(match[3], 'absolute z') : (fromPoint?.z ?? 0),
   };
   const delta = {
     x: toPoint.x - fromPoint.x,
