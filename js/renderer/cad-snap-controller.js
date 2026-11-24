@@ -52,12 +52,91 @@ export class CadSnapController {
     return 50;
   }
 
-  collectEntities() {
+  collectEntities(rawHit = null, tolerance = 100) {
     const entities = [];
 
-    // 1. Collect DXF entities from current CAD model or document
+    // 1. Collect DXF entities from current CAD model (onboard IR RenderModel or DxfDocument)
     const cadModel = this.renderer?._lastCadModel;
-    if (cadModel?.document?.entities) {
+    if (Array.isArray(cadModel?.primitives) && cadModel.primitives.length > 0) {
+      const px = rawHit?.x;
+      const py = rawHit?.y;
+      const pad = tolerance * 2;
+      const checkBounds = Number.isFinite(px) && Number.isFinite(py);
+
+      for (let i = 0; i < cadModel.primitives.length; i++) {
+        const prim = cadModel.primitives[i];
+        if (!prim || prim.style?.visible === false) continue;
+        const type = String(prim.type || '').toUpperCase();
+
+        if (type === 'LINE') {
+          const s = prim.start || prim.points?.[0];
+          const e = prim.end || prim.points?.[1];
+          if (!s || !e) continue;
+          if (checkBounds) {
+            const minX = Math.min(s.x, e.x) - pad, maxX = Math.max(s.x, e.x) + pad;
+            const minY = Math.min(s.y, e.y) - pad, maxY = Math.max(s.y, e.y) + pad;
+            if (px < minX || px > maxX || py < minY || py > maxY) continue;
+          }
+          entities.push({
+            id: prim.primitiveId || prim.sourceEntityId || `prim-${i}`,
+            type: 'LINE',
+            handle: prim.handle || `H${i}`,
+            geometry: {
+              start: { x: s.x, y: s.y, z: s.z || 0 },
+              end: { x: e.x, y: e.y, z: e.z || 0 },
+            },
+          });
+        } else if (type === 'CIRCLE' || type === 'ARC') {
+          const c = prim.center;
+          const r = Number(prim.radius) || 0;
+          if (!c || r <= 0) continue;
+          if (checkBounds) {
+            if (px < c.x - r - pad || px > c.x + r + pad || py < c.y - r - pad || py > c.y + r + pad) continue;
+          }
+          if (type === 'CIRCLE') {
+            entities.push({
+              id: prim.primitiveId || prim.sourceEntityId || `prim-${i}`,
+              type: 'CIRCLE',
+              handle: prim.handle || `H${i}`,
+              geometry: { center: { x: c.x, y: c.y, z: c.z || 0 }, radius: r },
+            });
+          } else {
+            entities.push({
+              id: prim.primitiveId || prim.sourceEntityId || `prim-${i}`,
+              type: 'ARC',
+              handle: prim.handle || `H${i}`,
+              geometry: {
+                center: { x: c.x, y: c.y, z: c.z || 0 },
+                radius: r,
+                startAngle: prim.startAngle ?? 0,
+                endAngle: prim.endAngle ?? 360,
+              },
+            });
+          }
+        } else if (type === 'LWPOLYLINE' || type === 'POLYLINE') {
+          const pts = prim.points || [];
+          if (pts.length >= 2) {
+            for (let j = 0; j < pts.length - 1; j++) {
+              const s = pts[j], e = pts[j + 1];
+              if (checkBounds) {
+                const minX = Math.min(s.x, e.x) - pad, maxX = Math.max(s.x, e.x) + pad;
+                const minY = Math.min(s.y, e.y) - pad, maxY = Math.max(s.y, e.y) + pad;
+                if (px < minX || px > maxX || py < minY || py > maxY) continue;
+              }
+              entities.push({
+                id: `${prim.sourceEntityId || 'poly'}-seg-${j}`,
+                type: 'LINE',
+                handle: `${prim.handle || 'H'}_${j}`,
+                geometry: {
+                  start: { x: s.x, y: s.y, z: s.z || 0 },
+                  end: { x: e.x, y: e.y, z: e.z || 0 },
+                },
+              });
+            }
+          }
+        }
+      }
+    } else if (cadModel?.document?.entities) {
       for (const ent of cadModel.document.entities) {
         if (ent && !ent.state?.deleted) entities.push(ent);
       }
@@ -108,7 +187,7 @@ export class CadSnapController {
     const viewportHeight = this.renderer?._container?.clientHeight || 800;
     const tolerance = options.tolerance || this.calculateWorldTolerance(camera, viewportHeight);
 
-    const entities = this.collectEntities();
+    const entities = this.collectEntities(rawHit, tolerance);
     const candidate = this.snapService.snap({
       cursorPoint: { x: rawHit.x, y: rawHit.y, z: rawHit.z || 0 },
       basePoint: basePoint ? { x: basePoint.x, y: basePoint.y, z: basePoint.z || 0 } : null,

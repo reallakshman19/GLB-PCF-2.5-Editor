@@ -80,6 +80,45 @@ test('CadSnapController - Snaps to active piping route segments', () => {
   assert.deepEqual(snapRouteEnd.point, { x: 0, y: 2000, z: 0 });
 });
 
+test('CadSnapController - Snaps to DXF RenderModel onboard IR primitives', () => {
+  const linePrim = {
+    type: 'line',
+    primitiveId: 'prim-line-1',
+    start: { x: 500, y: 500, z: 0 },
+    end: { x: 1500, y: 500, z: 0 },
+  };
+  const circlePrim = {
+    type: 'circle',
+    primitiveId: 'prim-circ-1',
+    center: { x: 2000, y: 2000, z: 0 },
+    radius: 100,
+  };
+
+  const mockRenderer = {
+    _lastCadModel: {
+      primitives: [linePrim, circlePrim],
+    },
+    _camera: { isOrthographicCamera: true, top: 1000, bottom: -1000, zoom: 1 },
+    _container: { clientHeight: 1000 },
+  };
+
+  const controller = new CadSnapController({ renderer: mockRenderer, tolerancePx: 20 });
+
+  // Snap to center of onboard IR circle
+  const snapCen = controller.resolveSnap({ x: 2005, y: 1998, z: 0 });
+  assert.ok(snapCen);
+  assert.equal(snapCen.isObjectSnap, true);
+  assert.equal(snapCen.mode, 'CEN');
+  assert.deepEqual(snapCen.point, { x: 2000, y: 2000, z: 0 });
+
+  // Snap to midpoint of onboard IR line
+  const snapMid = controller.resolveSnap({ x: 1002, y: 501, z: 0 });
+  assert.ok(snapMid);
+  assert.equal(snapMid.isObjectSnap, true);
+  assert.equal(snapMid.mode, 'MID');
+  assert.deepEqual(snapMid.point, { x: 1000, y: 500, z: 0 });
+});
+
 test('CadGridBuilder & CadSnapOverlay lifecycle', () => {
   class MockVector3 {
     constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
