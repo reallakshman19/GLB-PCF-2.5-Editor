@@ -8,6 +8,7 @@
 
 import { GripManager } from '../../core/grips/grip-manager.js';
 import { GripRole, GripState } from '../../core/grips/grip-point.js';
+import { CompositeCadCommand } from '../../core/commands/cad/index.js';
 
 export class CadGripController {
   /**
@@ -42,9 +43,12 @@ export class CadGripController {
 
     this.gripManager = new GripManager({ pickTolerance: 10 });
     this.selectedEntity = null;
+    this.selectedEntities = [];
     this.activeGrips = [];
     this.hoveredGrip = null;
     this.hotGrip = null;
+    this.hotGrips = [];
+    this.sharedGripGroups = new Map();
     this.dragStartPoint = null;
     this.isDragging = false;
     this._boundHandlers = null;
@@ -95,13 +99,17 @@ export class CadGripController {
     return 30;
   }
 
-  setSelectedEntity(entity, document = null) {
-    this.selectedEntity = entity || null;
+  setSelectedEntities(entities, document = null) {
+    const list = Array.isArray(entities) ? entities.filter(Boolean) : (entities ? [entities] : []);
+    this.selectedEntities = list;
+    this.selectedEntity = list[0] || null;
     this.hoveredGrip = null;
     this.hotGrip = null;
+    this.hotGrips = [];
+    this.sharedGripGroups.clear();
     this.isDragging = false;
 
-    if (!entity) {
+    if (list.length === 0) {
       this.activeGrips = [];
       this.gripManager.clear();
       this.overlay?.clear();
@@ -109,12 +117,40 @@ export class CadGripController {
     }
 
     const doc = document || this.cadSession?.document || null;
-    this.activeGrips = this.gripManager.updateGripsForEntities([entity], doc);
+    this.activeGrips = this.gripManager.updateGripsForEntities(list, doc);
+
+    // Cluster co-located grips for shared vertex awareness
+    const buckets = new Map();
+    for (const grip of this.activeGrips) {
+      const key = `${Math.round(grip.point.x * 100)}:${Math.round(grip.point.y * 100)}:${Math.round((grip.point.z || 0) * 100)}`;
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(grip);
+    }
+    for (const group of buckets.values()) {
+      if (group.length > 1) {
+        for (const grip of group) {
+          this.sharedGripGroups.set(grip.id, group);
+        }
+      }
+    }
+
     this._syncOverlay();
   }
 
+  setSelectedEntity(entity, document = null) {
+    this.setSelectedEntities(entity ? [entity] : [], document);
+  }
+
   clearSelection() {
-    this.setSelectedEntity(null);
+    this.setSelectedEntities([]);
+  }
+
+  findGripAt(rawPt, tolerance = null) {
+    if (!this.activeGrips.length || !rawPt) return null;
+    const camera = this.renderer?._camera;
+    const height = this.container?.clientHeight || 800;
+    const tol = tolerance ?? this.calculateWorldTolerance(camera, height);
+    return this.gripManager.findGripAt(rawPt, tol);
   }
 
   getActiveGrips() {
@@ -155,7 +191,7 @@ export class CadGripController {
   }
 
   handlePointerDown(ev) {
-    if (ev.button !== 0 || !this.selectedEntity || this.activeGrips.length === 0) return;
+    if (ev.button !== 0 || !this.selectedEntities.length || this.activeGrips.length === 0) return;
     if (ev.target?.closest?.('.hud-overlay') || ev.target?.closest?.('.masterdb-popup-portal')) return;
 
     const zPlane = this.activeGrips[0]?.point?.z || 0;
@@ -169,8 +205,11 @@ export class CadGripController {
     const hitGrip = this.gripManager.findGripAt(rawPt, tolerance);
     if (!hitGrip) return;
 
-    // Activate hot grip
+    // Activate hot grip and any co-located shared grips
     this.hotGrip = this.gripManager.activateGrip(hitGrip.id);
+    const coLocated = this.sharedGripGroups.get(hitGrip.id) || [hitGrip];
+    this.hotGrips = coLocated;
+    for (const g of this.hotGrips) g.state = GripState.HOT;
     this.dragStartPoint = { ...hitGrip.point };
     this.isDragging = true;
 
@@ -192,12 +231,12 @@ export class CadGripController {
       event: 'GRIP_HOT_ACTIVATE',
       ok: true,
       timestamp: Date.now(),
-      details: { gripId: hitGrip.id, role: hitGrip.role, point: this.dragStartPoint },
+      details: { gripId: hitGrip.id, role: hitGrip.role, sharedCount: this.hotGrips.length, point: this.dragStartPoint },
     });
   }
 
   handlePointerMove(ev) {
-    if (!this.selectedEntity || this.activeGrips.length === 0) return;
+    if (!this.selectedEntities.length || this.activeGrips.length === 0) return;
 
     const zPlane = this.hotGrip?.point?.z || this.activeGrips[0]?.point?.z || 0;
     const rawPt = this._pickWorldPoint(ev, zPlane);
@@ -227,8 +266,10 @@ export class CadGripController {
       // 2. Update dynamic rubber-band stretch guide
       this.overlay?.setPreviewStretch(this.dragStartPoint, targetPt);
 
-      // 3. Move hot grip point visually
-      this.hotGrip.point = { ...targetPt };
+      // 3. Move all co-located hot grip points visually
+      for (const g of this.hotGrips) {
+        g.point = { ...targetPt };
+      }
       this._syncOverlay();
       return;
     }
@@ -274,27 +315,32 @@ export class CadGripController {
     const moved = (dx + dy + dz) > 1e-3;
 
     if (moved && this.cadSession?.hasDocument?.()) {
-      const gripEntityId = this.hotGrip.entityId;
-      const gripRole = this.hotGrip.role;
-
       try {
-        const cmd = this.gripManager.createGripEditCommand(this.hotGrip, targetPt, this.dragStartPoint);
+        const commands = this.hotGrips.map((g) =>
+          this.gripManager.createGripEditCommand(g, targetPt, this.dragStartPoint)
+        );
+        const cmd = commands.length === 1
+          ? commands[0]
+          : new CompositeCadCommand(commands, 'SHARED_VERTEX_STRETCH', `Stretch ${commands.length} connected entities`);
+
         const { renderModel, document: cadDoc } = this.cadSession.executeCommand(cmd);
         this.renderer?.renderCadModel?.(renderModel, { autoFit: false });
 
-        const updated = this.cadSession.getEntity(gripEntityId);
-        this.setSelectedEntity(updated || this.selectedEntity, cadDoc);
+        const updated = this.selectedEntities
+          .map((e) => this.cadSession.getEntity(e.id))
+          .filter(Boolean);
+        this.setSelectedEntities(updated.length ? updated : this.selectedEntities, cadDoc);
 
         this.emit('debug:trace', {
           scope: 'cad-grip',
           event: 'GRIP_EDIT_COMMIT',
           ok: true,
           timestamp: Date.now(),
-          details: { entityId: gripEntityId, role: gripRole, targetPt, dx, dy },
+          details: { entityCount: commands.length, targetPt, dx, dy },
         });
       } catch (err) {
-        if (this.hotGrip && this.dragStartPoint) {
-          this.hotGrip.point = { ...this.dragStartPoint };
+        if (this.dragStartPoint) {
+          for (const g of this.hotGrips) g.point = { ...this.dragStartPoint };
         }
         this.gripManager.clearHotGrip();
         this._syncOverlay();
@@ -307,8 +353,8 @@ export class CadGripController {
         });
       }
     } else {
-      if (this.hotGrip && this.dragStartPoint) {
-        this.hotGrip.point = { ...this.dragStartPoint };
+      if (this.dragStartPoint) {
+        for (const g of this.hotGrips) g.point = { ...this.dragStartPoint };
       }
       this.gripManager.clearHotGrip();
       this._syncOverlay();
@@ -317,6 +363,7 @@ export class CadGripController {
     // Clean up drag state
     this.isDragging = false;
     this.hotGrip = null;
+    this.hotGrips = [];
     this.dragStartPoint = null;
     this.overlay?.clearPreviewStretch();
     this.renderer?.clearSnapGlyph?.();
@@ -341,12 +388,13 @@ export class CadGripController {
     // 1. ESCAPE: abort drag or deselect
     if (ev.key === 'Escape') {
       if (this.isDragging) {
-        if (this.hotGrip && this.dragStartPoint) {
-          this.hotGrip.point = { ...this.dragStartPoint };
+        if (this.dragStartPoint) {
+          for (const g of this.hotGrips) g.point = { ...this.dragStartPoint };
         }
         this.gripManager.clearHotGrip();
         this.isDragging = false;
         this.hotGrip = null;
+        this.hotGrips = [];
         this.dragStartPoint = null;
         this.overlay?.clearPreviewStretch();
         this.renderer?.clearSnapGlyph?.();
