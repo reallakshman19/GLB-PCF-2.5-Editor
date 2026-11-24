@@ -20,11 +20,11 @@ import { createCadDocumentSession } from '../ui/cad/cad-document-session.js';
 import { formatCadInspectorSections } from '../ui/cad/cad-inspector-adapter.js';
 import { CadGripOverlay } from '../renderer/cad-grip-overlay.js';
 import { CadGripController } from '../renderer/cad-grip-controller.js';
+import { CadModifyController } from '../renderer/cad-modify-controller.js';
 
 let _sceneRenderer = null;
 let _cadSession = createCadDocumentSession();
-let _cadGripOverlay = null;
-let _cadGripController = null;
+let _cadGripOverlay = null, _cadGripController = null, _cadModifyController = null;
 let _components = [];
 let _selectedComponentId = null;
 let _selectedComponent = null;
@@ -155,7 +155,7 @@ function handleScenePick(ev) {
   if (ev.target?.closest?.('.hud-overlay')) return;
   const hudMode = _hudApi?.getState?.()?.mode;
   if (hudMode && hudMode !== 'idle') return;
-  if (_cadGripController?.isInteractionActive?.()) return;
+  if (_cadGripController?.isInteractionActive?.() || _cadModifyController?.isToolActive?.()) return;
   const container = byId(VIEWER_UI_IDS.canvas);
   if (!container) return;
   const rect = container.getBoundingClientRect();
@@ -373,10 +373,9 @@ function destroyViewerTab() {
   _routeEngine = null;
   _sceneRenderer?.dispose?.();
   _sceneRenderer = null;
-  _cadGripController?.destroy?.();
-  _cadGripController = null;
-  _cadGripOverlay?.destroy?.();
-  _cadGripOverlay = null;
+  _cadGripController?.destroy?.(); _cadGripController = null;
+  _cadGripOverlay?.destroy?.(); _cadGripOverlay = null;
+  _cadModifyController?.destroy?.(); _cadModifyController = null;
   _cadSession?.clear?.();
   _cegGraph = null;
   _autoFitEnabled = false;
@@ -392,6 +391,7 @@ function destroyViewerTab() {
     window.__cadSession   = null;
     window.__cadGripController = null;
     window.__cadGripOverlay    = null;
+    window.__cadModifyController = null;
   }
 }
 export function getViewerShellApi() {
@@ -400,6 +400,8 @@ export function getViewerShellApi() {
     getCadSession: () => _cadSession,
     getCadGripController: () => _cadGripController,
     getCadGripOverlay: () => _cadGripOverlay,
+    getCadModifyController: () => _cadModifyController,
+    activateCadModifyTool: (t, o) => _cadModifyController?.activateTool(t, o),
     getCegGraph: () => _cegGraph,
     getComponents,
     getSceneComponents,
@@ -476,12 +478,12 @@ export function initViewerTab() {
   _cadGripOverlay = new CadGripOverlay(THREE);
   _sceneRenderer.addOverlayGroup?.(_cadGripOverlay.group);
   _cadGripController = new CadGripController({
-    container,
-    renderer: _sceneRenderer,
-    overlay: _cadGripOverlay,
-    cadSession: _cadSession,
-    onDeselect: () => selectComponent(null, null, 'grip-escape'),
-    emit,
+    container, renderer: _sceneRenderer, overlay: _cadGripOverlay, cadSession: _cadSession,
+    onDeselect: () => selectComponent(null, null, 'grip-escape'), emit,
+  });
+  _cadModifyController = new CadModifyController({
+    container, renderer: _sceneRenderer, cadSession: _cadSession,
+    onPromptChange: (p) => p && setViewerStatus(p, 'active'), emit,
   });
   _routeEngine = createRouteEngine();
   _masterDbStore = createMasterDbStore();
@@ -532,6 +534,7 @@ export function initViewerTab() {
     window.__cadSession = _cadSession;
     window.__cadGripController = _cadGripController;
     window.__cadGripOverlay = _cadGripOverlay;
+    window.__cadModifyController = _cadModifyController;
   }
   try {
     _hudApi = createHudOrchestrator({ container, shellApi: getViewerShellApi() });
