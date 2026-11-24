@@ -8,6 +8,7 @@ import { buildRepeatLineDraft, safeResolveLineDraftPreview, updateLineDraftField
 import { addPolylineAbsolutePoint, addPolylineSegment, closePolylineDraft, createPolylineDraft, finishPolylineDraftPayload, setPolylinePreviewPoint, undoPolylineSegment, updatePolylineDraftField } from './hud-polyline-professional.js';
 import { addSplineAbsolutePoint, addSplinePoint, clearSplineDraft, createSplineDraft, finishSplineDraftPayload, setSplinePreviewPoint, undoSplinePoint, updateSplineDraftField } from './hud-spline-professional.js';
 import { getInsertDefaults, resolveInsertContext, commitInsertDraft } from './hud-component-insert.js';
+import { CadSnapController } from '../js/renderer/cad-snap-controller.js';
 
 const clone = (value) => (typeof structuredClone === 'function' ? structuredClone(value) : JSON.parse(JSON.stringify(value)));
 const emitHudTrace = (event, details = {}, ok = true) => emit('debug:trace', createHudTrace(event, details, ok));
@@ -48,6 +49,7 @@ const radiusBetween = (a, b) => Math.sqrt((b.x - a.x) ** 2 + (b.y - a.y) ** 2 + 
 export function createHudOrchestrator({ container, shellApi }) {
   if (!container) throw new Error('HUD requires a container');
   if (!shellApi) throw new Error('HUD requires shellApi');
+  const snapController = new CadSnapController({ shellApi, renderer: shellApi.renderer });
   const store = createHudStore({ ...clone(initialHudState), visible: false, mode: 'idle', errors: [], lastLengthMm: null });
   const patchDraft = (draft) => store.patch({ draft, draftPoints: draft.points || [], currentPreviewPoint: draft.previewPoint || null, errors: draft.errors || [] });
   const pickPlane = (ev, z = 0) => {
@@ -88,6 +90,7 @@ export function createHudOrchestrator({ container, shellApi }) {
   };
   const activateModifyTool = (tool) => { store.patch({ visible: true, mode: 'modify-tool', activeTool: tool, modifyDraft: null, errors: [] }); emitHudTrace('MODIFY_TOOL_OPEN', { tool }); };
   const cancelHud = () => {
+    shellApi.renderer?.clearSnapGlyph?.();
     const state = store.getState();
     if (['polyline-draw', 'spline-draw', 'circle-draw', 'arc-draw'].includes(state.mode)) { store.patch({ draftPoints: [], errors: [], mode: 'idle' }); emitHudTrace('DRAFT_CANCELLED'); }
     else if (state.mode === 'modify-tool') { store.patch({ modifyDraft: null, activeTool: null, mode: 'idle', errors: [] }); emitHudTrace('MODIFY_CANCELLED'); }
@@ -213,13 +216,17 @@ export function createHudOrchestrator({ container, shellApi }) {
     if (ev.target?.closest?.('.hud-overlay')) return;
     const state = store.getState();
     if (!state.visible) return;
+    const basePt = state.draft?.anchorPoint || (state.draftPoints?.length ? state.draftPoints[state.draftPoints.length - 1] : null);
+    const rawPt = pickPlane(ev, basePt?.z || 0);
+    const snapResult = snapController.resolveSnap(rawPt, basePt);
+    const worldPt = snapResult?.point || rawPt;
+    shellApi.renderer?.clearSnapGlyph?.();
     if (state.mode === 'line-draw') {
-      const worldPt = pickPlane(ev, state.draft?.anchorPoint?.z || 0);
       if (!worldPt) return;
       if (state.awaitingAnchorClick || !state.draft?.anchorPoint) {
         const draft = safeResolveLineDraftPreview({ ...(state.draft || {}), anchorPoint: worldPt });
         store.patch({ draft, awaitingAnchorClick: false, errors: draft.errors || [] });
-        emitHudTrace('LINE_ANCHOR_SET', { point: worldPt });
+        emitHudTrace('LINE_ANCHOR_SET', { point: worldPt, snapMode: snapResult?.mode });
         return;
       }
       const anchor = state.draft.anchorPoint;
@@ -231,11 +238,11 @@ export function createHudOrchestrator({ container, shellApi }) {
       }
       return;
     }
-    if (state.mode === 'insert-component') { const worldPt = pickPlane(ev, 0); if (worldPt) { store.patch({ insertContext: { ...(state.insertContext || {}), point: worldPt } }); emitHudTrace('INSERT_POINT_SET', { point: worldPt }); } return; }
-    if (state.mode === 'polyline-draw') { const worldPt = pickPlane(ev, 0); if (worldPt) { const draft = addPolylineAbsolutePoint(state.draft || {}, worldPt); patchDraft(draft); emitHudTrace('POLYLINE_POINT_ADDED', { points: draft.points?.length || 0, segments: draft.segments?.length || 0 }, !(draft.errors || []).length); } return; }
-    if (state.mode === 'spline-draw') { const worldPt = pickPlane(ev, 0); if (worldPt) { const draft = addSplineAbsolutePoint(state.draft || {}, worldPt); patchDraft(draft); emitHudTrace('SPLINE_POINT_ADDED', { points: draft.points?.length || 0 }, !(draft.errors || []).length); } return; }
+    if (state.mode === 'insert-component') { if (worldPt) { store.patch({ insertContext: { ...(state.insertContext || {}), point: worldPt } }); emitHudTrace('INSERT_POINT_SET', { point: worldPt }); } return; }
+    if (state.mode === 'polyline-draw') { if (worldPt) { const draft = addPolylineAbsolutePoint(state.draft || {}, worldPt); patchDraft(draft); emitHudTrace('POLYLINE_POINT_ADDED', { points: draft.points?.length || 0, segments: draft.segments?.length || 0 }, !(draft.errors || []).length); } return; }
+    if (state.mode === 'spline-draw') { if (worldPt) { const draft = addSplineAbsolutePoint(state.draft || {}, worldPt); patchDraft(draft); emitHudTrace('SPLINE_POINT_ADDED', { points: draft.points?.length || 0 }, !(draft.errors || []).length); } return; }
     if (state.mode === 'circle-draw') {
-      const worldPt = pickPlane(ev, 0); if (!worldPt) return;
+      if (!worldPt) return;
       const pts = [...(state.draftPoints || []), worldPt];
       if (pts.length === 1) { store.patch({ draftPoints: pts, currentPreviewPoint: worldPt }); emitHudTrace('CIRCLE_CENTER_SET', { center: worldPt }); return; }
       const radius = radiusBetween(pts[0], worldPt);
@@ -244,7 +251,7 @@ export function createHudOrchestrator({ container, shellApi }) {
       return;
     }
     if (state.mode === 'arc-draw') {
-      const worldPt = pickPlane(ev, 0); if (!worldPt) return;
+      if (!worldPt) return;
       const pts = [...(state.draftPoints || []), worldPt];
       if (pts.length === 1) { store.patch({ draftPoints: pts, currentPreviewPoint: worldPt }); emitHudTrace('ARC_CENTER_SET', { center: worldPt }); return; }
       if (pts.length === 2) { store.patch({ draftPoints: pts, currentPreviewPoint: worldPt }); emitHudTrace('ARC_EP1_SET', { ep1: worldPt }); return; }
@@ -288,29 +295,34 @@ export function createHudOrchestrator({ container, shellApi }) {
   };
   const onPointerMove = (ev) => {
     const state = store.getState(); if (!state.visible) return;
-    if (state.mode === 'polyline-draw') { const hit = pickPlane(ev, 0); if (hit) patchDraft(setPolylinePreviewPoint(state.draft || {}, hit)); return; }
-    if (state.mode === 'spline-draw') { const hit = pickPlane(ev, 0); if (hit) patchDraft(setSplinePreviewPoint(state.draft || {}, hit)); return; }
-    if (state.mode === 'circle-draw' || state.mode === 'arc-draw' || (state.mode === 'modify-tool' && state.modifyDraft)) { const hit = pickPlane(ev, 0); if (hit) store.patch({ currentPreviewPoint: hit }); return; }
+    const basePt = state.draft?.anchorPoint || (state.draftPoints?.length ? state.draftPoints[state.draftPoints.length - 1] : null);
+    const rawHit = pickPlane(ev, basePt?.z || 0);
+    const snapResult = snapController.resolveSnap(rawHit, basePt);
+    const hit = snapResult?.point || rawHit;
+    if (snapResult?.isObjectSnap) shellApi.renderer?.setSnapGlyph?.(snapResult);
+    else shellApi.renderer?.clearSnapGlyph?.();
+    snapController.updateSnapbarUI(snapResult);
+
+    if (state.mode === 'polyline-draw') { if (hit) patchDraft(setPolylinePreviewPoint(state.draft || {}, hit)); return; }
+    if (state.mode === 'spline-draw') { if (hit) patchDraft(setSplinePreviewPoint(state.draft || {}, hit)); return; }
+    if (state.mode === 'circle-draw' || state.mode === 'arc-draw' || (state.mode === 'modify-tool' && state.modifyDraft)) { if (hit) store.patch({ currentPreviewPoint: hit }); return; }
     if (state.mode !== 'line-draw') return;
     const anchor = state.draft?.anchorPoint;
-    if (anchor) {
-      const hit = pickPlane(ev, anchor.z || 0);
-      if (hit) {
-        const dx = hit.x - anchor.x, dy = hit.y - anchor.y, dz = hit.z - anchor.z;
-        const dist = Math.hypot(dx, dy, dz);
-        if (dist > 1) {
-          const previewPt = { x: Math.round(hit.x * 100) / 100, y: Math.round(hit.y * 100) / 100, z: Math.round(hit.z * 100) / 100 };
-          const draft = {
-            ...(state.draft || {}),
-            previewPoint: previewPt,
-            lengthMm: Math.round(dist),
-            dx: Math.round(dx * 100) / 100,
-            dy: Math.round(dy * 100) / 100,
-            dz: Math.round(dz * 100) / 100,
-          };
-          store.patch({ draft, currentPreviewPoint: previewPt });
-          return;
-        }
+    if (anchor && hit) {
+      const dx = hit.x - anchor.x, dy = hit.y - anchor.y, dz = hit.z - anchor.z;
+      const dist = Math.hypot(dx, dy, dz);
+      if (dist > 1) {
+        const previewPt = { x: Math.round(hit.x * 100) / 100, y: Math.round(hit.y * 100) / 100, z: Math.round(hit.z * 100) / 100 };
+        const draft = {
+          ...(state.draft || {}),
+          previewPoint: previewPt,
+          lengthMm: Math.round(dist),
+          dx: Math.round(dx * 100) / 100,
+          dy: Math.round(dy * 100) / 100,
+          dz: Math.round(dz * 100) / 100,
+        };
+        store.patch({ draft, currentPreviewPoint: previewPt });
+        return;
       }
     }
     const rect = container.getBoundingClientRect(), axis = String(state.draft?.axis || 'X').toUpperCase();
@@ -338,7 +350,9 @@ export function createHudOrchestrator({ container, shellApi }) {
   const api = {
     getState: () => store.getState(), showLineMode: activateLine, showPolylineMode: activatePolyline, showSplineMode: activateSpline,
     showCircleMode: activateCircle, showArcMode: activateArc, activateModifyTool, showInsertMode: (component = 'VALVE') => activateInsert(component),
+    getSnapController: () => snapController,
     destroy() {
+      shellApi.renderer?.clearSnapGlyph?.();
       for (const fn of [offKeyboard, offRoute, unsubscribeRender]) { try { fn?.(); } catch (_) {} }
       try { container.removeEventListener('mousemove', onPointerMove); } catch (_) {}
       try { container.removeEventListener('click', onPointerClick); } catch (_) {}

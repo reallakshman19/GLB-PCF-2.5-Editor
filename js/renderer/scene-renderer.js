@@ -9,6 +9,8 @@ import { appLogger } from '../debug/logger.js';
 import { componentFromUserData } from '../../core/component-model.js';
 import { capabilities } from '../capabilities/capability-registry.js';
 import { SCALE as SCENE_SCALE } from '../../geometry/pipe-geometry.js';
+import { CadGridBuilder } from './cad-grid-builder.js';
+import { CadSnapOverlay } from './cad-snap-overlay.js';
 
 const PAN_MOUSE = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
 const ROTATE_MOUSE = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
@@ -47,7 +49,9 @@ export class SceneRenderer {
     this._symbolGroup = new THREE.Group();
     this._previewGroup = new THREE.Group();
     this._previewGroup.renderOrder = 999;
-    this._scene.add(this._meshGroup, this._labelGroup, this._symbolGroup, this._previewGroup);
+    this._grid = new CadGridBuilder(THREE);
+    this._snapOverlay = new CadSnapOverlay(THREE);
+    this._scene.add(this._meshGroup, this._labelGroup, this._symbolGroup, this._previewGroup, this._grid.group, this._snapOverlay.group);
     this._compIndex = new Map();
     this._meshIndex = new Map();
     this._highlighted = null;
@@ -149,11 +153,7 @@ export class SceneRenderer {
     let removed = 0, updatedCount = 0, addedCount = 0;
     for (const compId of removedIds) removed += this.removeComponentById(compId);
     for (const comp of updated) if (this.replaceComponent(comp, domain, false)) updatedCount += 1;
-    for (const comp of added) {
-      if (!comp) continue;
-      this.addComponent(comp, domain, false);
-      addedCount += 1;
-    }
+    for (const comp of added) if (comp) { this.addComponent(comp, domain, false); addedCount += 1; }
     if (Array.isArray(options.allComponents)) {
       this._lastComponents = options.allComponents;
       this._lastDomain = domain;
@@ -260,6 +260,7 @@ export class SceneRenderer {
       if (box) this.fitBox(box, 0.04);
       else this.fitAll();
     }
+    this.updateGrid();
     return cadGroup;
   }
 
@@ -284,17 +285,8 @@ export class SceneRenderer {
   setTheme(theme) {
     const normalizedTheme = theme === 'DrawLight' ? 'DraftLight' : (theme === 'DrawDark' ? 'DraftDark' : theme);
     this._theme = normalizedTheme;
-    let clearColor = 0x0f172a;
-    switch (normalizedTheme) {
-      case 'DraftLight': clearColor = 0xe2e8f0; break;
-      case 'Blueprint': clearColor = 0x1e3a8a; break;
-      case 'MonochromeTechnical': clearColor = 0x171717; break;
-      case 'HighContrastReview': clearColor = 0x000000; break;
-      case 'DraftDark':
-      case 'NavisDark':
-      default: clearColor = 0x0f172a; break;
-    }
-    this._renderer.setClearColor(clearColor);
+    const clearColors = { DraftLight: 0xe2e8f0, Blueprint: 0x1e3a8a, MonochromeTechnical: 0x171717, HighContrastReview: 0x000000 };
+    this._renderer.setClearColor(clearColors[normalizedTheme] || 0x0f172a);
     if (this._isCadMode && this._lastCadModel) {
       this.renderCadModel(this._lastCadModel, { autoFit: false });
     } else if (this._lastComponents && this._lastDomain) {
@@ -488,9 +480,8 @@ export class SceneRenderer {
       if (this._highlightOriginalMaterial && this._highlighted) {
         this._highlighted.material = this._highlightOriginalMaterial;
         this._highlightOriginalMaterial = null;
-      } else {
-        if (this._highlightedOriginalColor?.mode === 'emissive' && this._highlightedOriginalColor?.material?.emissive && this._highlightedOriginalColor?.color) this._highlightedOriginalColor.material.emissive.copy(this._highlightedOriginalColor.color);
-        if (this._highlightedOriginalColor?.mode === 'color' && this._highlightedOriginalColor?.material?.color && this._highlightedOriginalColor?.color) this._highlightedOriginalColor.material.color.copy(this._highlightedOriginalColor.color);
+      } else if (this._highlightedOriginalColor?.material?.emissive && this._highlightedOriginalColor?.color) {
+        this._highlightedOriginalColor.material.emissive.copy(this._highlightedOriginalColor.color);
       }
       this._highlighted = null;
       this._highlightedOriginalColor = null;
@@ -498,15 +489,15 @@ export class SceneRenderer {
     if (mesh && mesh !== this._highlighted) {
       this._highlighted = mesh;
       const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      const emissiveMaterial = materials.find((mat) => mat && mat.emissive && typeof mat.emissive.clone === 'function' && typeof mat.emissive.setHex === 'function');
-      if (emissiveMaterial) {
-        this._highlightedOriginalColor = { mode: 'emissive', material: emissiveMaterial, color: emissiveMaterial.emissive.clone() };
-        emissiveMaterial.emissive.setHex(0x223344);
+      const emissive = materials.find((m) => m?.emissive && typeof m.emissive.clone === 'function');
+      if (emissive) {
+        this._highlightedOriginalColor = { mode: 'emissive', material: emissive, color: emissive.emissive.clone() };
+        emissive.emissive.setHex(0x223344);
       } else {
-        const colorMaterial = materials.find((mat) => mat && mat.color && typeof mat.color.clone === 'function' && typeof mat.color.setHex === 'function');
-        if (colorMaterial) {
+        const color = materials.find((m) => m?.color && typeof m.color.clone === 'function');
+        if (color) {
           this._highlightOriginalMaterial = mesh.material;
-          mesh.material = colorMaterial.clone();
+          mesh.material = color.clone();
           mesh.material.color.setHex(0xf59e0b);
         } else this._highlightedOriginalColor = null;
       }
@@ -516,15 +507,12 @@ export class SceneRenderer {
   async exportGLB() {
     try {
       const blob = await exportSceneToGLB(this._scene);
-      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url;
+      a.href = URL.createObjectURL(blob);
       a.download = 'scene.glb';
       a.click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      appLogger.error('GLB_EXPORT_FAIL', { message: err.message });
-    }
+      URL.revokeObjectURL(a.href);
+    } catch (err) { appLogger.error('GLB_EXPORT_FAIL', { message: err.message }); }
   }
 
   onResize() {
@@ -549,8 +537,16 @@ export class SceneRenderer {
     this._renderer.dispose();
     this._renderer.domElement.parentNode?.removeChild(this._renderer.domElement);
     this._css2dRenderer.domElement.parentNode?.removeChild(this._css2dRenderer.domElement);
+    this._grid?.destroy?.();
+    this._snapOverlay?.destroy?.();
     this.clear();
   }
+
+  setSnapGlyph(candidate) { this._snapOverlay.setSnapGlyph(candidate, this._camera, this._container.clientHeight, this._isCadMode); }
+  clearSnapGlyph() { this._snapOverlay.clear(); }
+  updateGrid() { const box = this._sceneBoundsBox(); if (box) this._grid.update(box, this._theme, this._isCadMode); }
+  setGridVisible(visible) { this._grid.setVisible(visible); }
+  getLastCadModel() { return this._lastCadModel; }
 
   updateHudPreview(hudState) {
     while (this._previewGroup.children.length > 0) {
@@ -564,14 +560,14 @@ export class SceneRenderer {
     const rawPts = [];
     if (hudState.mode === 'line-draw') {
       const a = hudState.draft?.anchorPoint;
-      const b = hudState.draft?.previewPoint;
+      const b = hudState.draft?.previewPoint || hudState.currentPreviewPoint;
       if (a && b) rawPts.push(a, b);
     } else if (hudState.mode === 'polyline-draw' || hudState.mode === 'spline-draw') {
       for (const p of hudState.draftPoints || []) rawPts.push(p);
       if (hudState.currentPreviewPoint) rawPts.push(hudState.currentPreviewPoint);
     }
     if (rawPts.length < 2) return;
-    const toV = (p) => new THREE.Vector3(p.y * SCENE_SCALE, p.z * SCENE_SCALE, p.x * SCENE_SCALE);
+    const toV = (p) => (this._isCadMode ? new THREE.Vector3(p.x, p.y, p.z || 0) : new THREE.Vector3(p.y * SCENE_SCALE, p.z * SCENE_SCALE, p.x * SCENE_SCALE));
     const vecs = rawPts.map(toV);
     const mat = new THREE.LineBasicMaterial({ color: 0xffff00, depthTest: false });
     const points = hudState.mode === 'spline-draw' && vecs.length >= 2 ? new THREE.CatmullRomCurve3(vecs).getPoints(Math.max(60, vecs.length * 12)) : vecs;
