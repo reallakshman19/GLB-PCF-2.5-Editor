@@ -18,9 +18,13 @@ import { VIEWER_UI_IDS, byId } from '../ui/viewer-ui-contract.js';
 import { buildRouteRenderSnapshot, diffRouteRenderSnapshot, summarizeRouteRenderDiff } from '../renderer/route-render-reconciler.js';
 import { createCadDocumentSession } from '../ui/cad/cad-document-session.js';
 import { formatCadInspectorSections } from '../ui/cad/cad-inspector-adapter.js';
+import { CadGripOverlay } from '../renderer/cad-grip-overlay.js';
+import { CadGripController } from '../renderer/cad-grip-controller.js';
 
 let _sceneRenderer = null;
 let _cadSession = createCadDocumentSession();
+let _cadGripOverlay = null;
+let _cadGripController = null;
 let _components = [];
 let _selectedComponentId = null;
 let _selectedComponent = null;
@@ -138,6 +142,12 @@ function selectComponent(component, mesh = null, reason = 'select-component') {
   _viewerUiStore?.dispatch({ type: VIEWER_UI_ACTIONS.setSelectedComponentId, componentId: _selectedComponentId });
   _sceneRenderer?.highlight(mesh || null);
   openComponentPanel(component || null, mesh || null);
+  if (_cadSession?.hasDocument?.() && _selectedComponentId) {
+    const entity = _cadSession.getEntity(_selectedComponentId);
+    _cadGripController?.setSelectedEntity(entity);
+  } else {
+    _cadGripController?.clearSelection();
+  }
   emit('component-selected', { id: _selectedComponentId, comp: _selectedComponent, component: _selectedComponent, mesh: mesh || null, reason, at: Date.now() });
 }
 function handleScenePick(ev) {
@@ -145,6 +155,7 @@ function handleScenePick(ev) {
   if (ev.target?.closest?.('.hud-overlay')) return;
   const hudMode = _hudApi?.getState?.()?.mode;
   if (hudMode && hudMode !== 'idle') return;
+  if (_cadGripController?.isInteractionActive?.()) return;
   const container = byId(VIEWER_UI_IDS.canvas);
   if (!container) return;
   const rect = container.getBoundingClientRect();
@@ -362,6 +373,10 @@ function destroyViewerTab() {
   _routeEngine = null;
   _sceneRenderer?.dispose?.();
   _sceneRenderer = null;
+  _cadGripController?.destroy?.();
+  _cadGripController = null;
+  _cadGripOverlay?.destroy?.();
+  _cadGripOverlay = null;
   _cadSession?.clear?.();
   _cegGraph = null;
   _autoFitEnabled = false;
@@ -375,12 +390,16 @@ function destroyViewerTab() {
     window.__hudApi       = null;
     window.__cegGraph     = null;
     window.__cadSession   = null;
+    window.__cadGripController = null;
+    window.__cadGripOverlay    = null;
   }
 }
 export function getViewerShellApi() {
   return {
     get renderer() { return _sceneRenderer; },
     getCadSession: () => _cadSession,
+    getCadGripController: () => _cadGripController,
+    getCadGripOverlay: () => _cadGripOverlay,
     getCegGraph: () => _cegGraph,
     getComponents,
     getSceneComponents,
@@ -453,6 +472,17 @@ export function initViewerTab() {
   const sidePanel = byId(VIEWER_UI_IDS.inspector);
   if (!container) { console.warn('[viewer-tab] Missing viewer canvas container'); return; }
   _sceneRenderer = new SceneRenderer(container);
+  const THREE = (typeof window !== 'undefined' && window.THREE) || null;
+  _cadGripOverlay = new CadGripOverlay(THREE);
+  _sceneRenderer.addOverlayGroup?.(_cadGripOverlay.group);
+  _cadGripController = new CadGripController({
+    container,
+    renderer: _sceneRenderer,
+    overlay: _cadGripOverlay,
+    cadSession: _cadSession,
+    onDeselect: () => selectComponent(null, null, 'grip-escape'),
+    emit,
+  });
   _routeEngine = createRouteEngine();
   _masterDbStore = createMasterDbStore();
   _masterDbResolver = createMasterDbResolver(_masterDbStore);
@@ -500,9 +530,14 @@ export function initViewerTab() {
     window.__routeEngine = _routeEngine;
     window.__masterDbStore = _masterDbStore;
     window.__cadSession = _cadSession;
+    window.__cadGripController = _cadGripController;
+    window.__cadGripOverlay = _cadGripOverlay;
   }
   try {
     _hudApi = createHudOrchestrator({ container, shellApi: getViewerShellApi() });
+    if (_hudApi?.getSnapController && _cadGripController) {
+      _cadGripController.snapController = _hudApi.getSnapController();
+    }
     if (typeof window !== 'undefined') window.__hudApi = _hudApi;
   } catch (err) {
     appLogger.warn('VIEWER_TAB_HUD_INIT_WARN', { message: String(err?.message || err) });

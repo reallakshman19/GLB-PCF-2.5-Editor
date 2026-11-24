@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>CAD Grip Editing Verification</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://esm.sh/three@0.160.0",
+      "three/addons/": "https://esm.sh/three@0.160.0/examples/jsm/",
+      "pipe-component-data": "./vendor/pipe-component-data/src/index.js",
+      "node:assert": "./vendor/shims/node-assert.js",
+      "node:assert/strict": "./vendor/shims/node-assert.js",
+      "assert": "./vendor/shims/node-assert.js"
+    }
+  }
+  </script>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    #topbar {
+      height: 48px;
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      gap: 12px;
+    }
+    #topbar h1 {
+      font-size: 14px;
+      margin: 0;
+      font-weight: 600;
+      color: #38bdf8;
+      letter-spacing: 0.5px;
+    }
+    .action-btn {
+      background: #3b82f6;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .action-btn:hover { background: #2563eb; }
+    .action-btn.secondary { background: #475569; }
+    .action-btn.secondary:hover { background: #334155; }
+    #main-area {
+      flex: 1;
+      display: flex;
+      position: relative;
+    }
+    #canvas-container {
+      flex: 1;
+      position: relative;
+      background: #090d16;
+    }
+    #telemetry-panel {
+      width: 320px;
+      background: #1e293b;
+      border-left: 1px solid #334155;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      font-size: 13px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: monospace;
+    }
+    .badge.hot { background: #ef4444; color: #fff; }
+    .badge.cold { background: #2563eb; color: #fff; }
+    .badge.ok { background: #10b981; color: #fff; }
+    .panel-box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 10px;
+      font-family: monospace;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div id="topbar">
+    <h1>CAD GRIP EDITING VERIFICATION (OPTION 1)</h1>
+    <button id="btn-load-dxf" class="action-btn">1. Load Line (Cold Grips)</button>
+    <button id="btn-drag-grip" class="action-btn">2. Activate Hot Grip (Drag)</button>
+    <button id="btn-commit-grip" class="action-btn">3. Commit Grip Edit</button>
+    <button id="btn-undo-grip" class="action-btn secondary">4. Undo Grip Edit</button>
+  </div>
+  <div id="main-area">
+    <div id="canvas-container"></div>
+    <div id="telemetry-panel">
+      <div><strong>Status:</strong> <span id="telemetry-status" class="badge ok">INITIALIZING</span></div>
+      <div class="panel-box" id="telemetry-details">Loading modules...</div>
+      <div><strong>Active Grips:</strong></div>
+      <div class="panel-box" id="telemetry-grips">None</div>
+      <div><strong>Entity Geometry:</strong></div>
+      <div class="panel-box" id="telemetry-geom">No entity selected</div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    window.THREE = THREE;
+
+    import { SceneRenderer } from '../js/renderer/scene-renderer.js';
+    import { CadDocumentSession } from '../js/ui/cad/cad-document-session.js';
+    import { CadGripOverlay } from '../js/renderer/cad-grip-overlay.js';
+    import { CadGripController } from '../js/renderer/cad-grip-controller.js';
+    import { GripRole, GripState } from '../core/grips/grip-point.js';
+
+    const SAMPLE_DXF = `0
+SECTION
+2
+ENTITIES
+0
+LINE
+5
+100
+8
+0
+10
+0.0
+20
+0.0
+30
+0.0
+11
+800.0
+21
+0.0
+31
+0.0
+0
+LWPOLYLINE
+5
+101
+8
+0
+90
+3
+70
+0
+10
+0.0
+20
+200.0
+10
+400.0
+20
+600.0
+10
+800.0
+20
+200.0
+0
+ENDSEC
+0
+EOF`;
+
+    const container = document.getElementById('canvas-container');
+    const statusBadge = document.getElementById('telemetry-status');
+    const detailsBox = document.getElementById('telemetry-details');
+    const gripsBox = document.getElementById('telemetry-grips');
+    const geomBox = document.getElementById('telemetry-geom');
+
+    const renderer = new SceneRenderer(container);
+    const session = new CadDocumentSession();
+    const overlay = new CadGripOverlay(THREE);
+    renderer.addOverlayGroup(overlay.group);
+
+    const controller = new CadGripController({
+      container,
+      renderer,
+      overlay,
+      cadSession: session,
+    });
+
+    let currentEntity = null;
+
+    function updateUi() {
+      if (!currentEntity) {
+        geomBox.textContent = 'No entity selected';
+        gripsBox.textContent = 'None';
+        return;
+      }
+      const g = currentEntity.geometry;
+      geomBox.innerHTML = `Type: ${currentEntity.type}<br>Start: (${Math.round(g.start.x)}, ${Math.round(g.start.y)})<br>End: (${Math.round(g.end.x)}, ${Math.round(g.end.y)})`;
+
+      const grips = controller.getActiveGrips();
+      gripsBox.innerHTML = grips.map(grp => {
+        const stateClass = grp.state.toLowerCase();
+        return `<span class="badge ${stateClass}">${grp.role}: [${Math.round(grp.point.x)}, ${Math.round(grp.point.y)}]</span>`;
+      }).join('<br>');
+    }
+
+    function stepLoadLine() {
+      const { renderModel, document: doc } = session.loadDxf(SAMPLE_DXF, 'sample.dxf');
+      renderer.renderCadModel(renderModel, { autoFit: true });
+      currentEntity = doc.entities[0];
+      controller.setSelectedEntity(currentEntity, doc);
+
+      statusBadge.className = 'badge cold';
+      statusBadge.textContent = 'COLD GRIPS VISIBLE';
+      detailsBox.textContent = 'Entity selected. 3 cold square grip handles (blue) rendered at START, MID, END.';
+      updateUi();
+    }
+
+    function stepDragGrip() {
+      if (!currentEntity) stepLoadLine();
+      const grips = controller.getActiveGrips();
+      const endGrip = grips.find(g => g.role === GripRole.END);
+      if (!endGrip) return;
+
+      controller.hotGrip = controller.gripManager.activateGrip(endGrip.id);
+      controller.isDragging = true;
+      controller.dragStartPoint = { ...endGrip.point };
+
+      const targetPos = { x: 1000, y: 300, z: 0 };
+      overlay.setPreviewStretch(endGrip.point, targetPos);
+      controller.hotGrip.point = { ...targetPos };
+      controller._syncOverlay();
+
+      statusBadge.className = 'badge hot';
+      statusBadge.textContent = 'HOT GRIP STRETCH ACTIVE';
+      detailsBox.innerHTML = `END grip active (red square).<br>Rubber-band guide stretching to (1000, 300).`;
+      updateUi();
+    }
+
+    function stepCommitGrip() {
+      if (!controller.hotGrip) return;
+      const targetPos = { x: 1000, y: 300, z: 0 };
+      const cmd = controller.gripManager.createGripEditCommand(controller.hotGrip, targetPos, controller.dragStartPoint);
+      const res = session.executeCommand(cmd);
+
+      renderer.renderCadModel(res.renderModel, { autoFit: false });
+      currentEntity = session.getEntity(currentEntity.id);
+      controller.setSelectedEntity(currentEntity, res.document);
+      overlay.clearPreviewStretch();
+
+      statusBadge.className = 'badge ok';
+      statusBadge.textContent = 'COMMITTED (STRETCHED)';
+      detailsBox.innerHTML = `Grip edit executed via GripEditCommand.<br>Line end moved from (800,0) to (1000, 300).<br>Grips refreshed in COLD state.`;
+      updateUi();
+    }
+
+    function stepUndoGrip() {
+      const res = session.undo();
+      if (!res) return;
+      renderer.renderCadModel(res.renderModel, { autoFit: false });
+      currentEntity = session.getEntity(currentEntity.id);
+      controller.setSelectedEntity(currentEntity, res.document);
+
+      statusBadge.className = 'badge ok';
+      statusBadge.textContent = 'UNDO RESTORED';
+      detailsBox.innerHTML = `Transaction reversed losslessly.<br>Line end restored to original (800, 0).`;
+      updateUi();
+    }
+
+    document.getElementById('btn-load-dxf').addEventListener('click', stepLoadLine);
+    document.getElementById('btn-drag-grip').addEventListener('click', stepDragGrip);
+    document.getElementById('btn-commit-grip').addEventListener('click', stepCommitGrip);
+    document.getElementById('btn-undo-grip').addEventListener('click', stepUndoGrip);
+
+    // Initial run: step 1 (load line) followed by step 2 (show hot drag) automatically
+    stepLoadLine();
+    setTimeout(() => {
+      stepDragGrip();
+    }, 600);
+  </script>
+</body>
+</html>

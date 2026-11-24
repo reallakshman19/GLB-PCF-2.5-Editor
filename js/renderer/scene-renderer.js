@@ -560,6 +560,8 @@ export class SceneRenderer {
   updateGrid() { const box = this._sceneBoundsBox(); if (box) this._grid.update(box, this._theme, this._isCadMode); }
   setGridVisible(visible) { this._grid.setVisible(visible); }
   getLastCadModel() { return this._lastCadModel; }
+  addOverlayGroup(group) { if (group) this._scene.add(group); }
+  removeOverlayGroup(group) { if (group) this._scene.remove(group); }
 
   updateHudPreview(hudState) {
     while (this._previewGroup.children.length > 0) {
