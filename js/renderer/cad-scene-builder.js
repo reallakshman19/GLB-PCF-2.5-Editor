@@ -108,6 +108,10 @@ export function buildCadScene(renderModel, THREE, options = {}) {
     const obj = createPrimitiveObject(prim, THREE, options);
     if (!obj) continue;
 
+    if (prim.style && prim.style.visible === false) {
+      obj.visible = false;
+    }
+
     const sourceEntityId = prim.sourceEntityId || `dxf:entity:unknown`;
     obj.userData = {
       compId: sourceEntityId,

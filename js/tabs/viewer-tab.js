@@ -21,10 +21,11 @@ import { formatCadInspectorSections } from '../ui/cad/cad-inspector-adapter.js';
 import { CadGripOverlay } from '../renderer/cad-grip-overlay.js';
 import { CadGripController } from '../renderer/cad-grip-controller.js';
 import { CadModifyController } from '../renderer/cad-modify-controller.js';
+import { CadLayerManager } from '../ui/cad/cad-layer-manager.js';
 
 let _sceneRenderer = null;
 let _cadSession = createCadDocumentSession();
-let _cadGripOverlay = null, _cadGripController = null, _cadModifyController = null;
+let _cadGripOverlay = null, _cadGripController = null, _cadModifyController = null, _cadLayerManager = null;
 let _components = [];
 let _selectedComponentId = null;
 let _selectedComponent = null;
@@ -183,6 +184,7 @@ async function openTextModel(text, sourceName = 'text-model') {
       setViewerMode(VIEWER_UI_MODES.draft2d);
       _sceneRenderer?.renderCadModel(renderModel, { autoFit: true });
       selectComponent(null, null, 'file-import');
+      _cadLayerManager?.refresh?.();
       const count = cadDoc.entities.length;
       setViewerStatus(`${count} CAD entities loaded (${renderModel.primitives.length} primitives)`, 'ok');
       appLogger.info('VIEWER_TAB_OPEN_DXF_NATIVE_DONE', { sourceName, entityCount: count, primitiveCount: renderModel.primitives.length });
@@ -277,6 +279,7 @@ function buildViewerUiBindingsConfig() {
     onAutoTee: () => autoTeeRoute({ source: 'toolbar-auto-tee' }),
     onPanelChange: (panelKey, open) => {
       const tone = open ? 'active' : 'idle';
+      if (panelKey === 'layers') { _cadLayerManager?.toggle(open); setViewerStatus(open ? 'Layer manager open' : 'Layer manager closed', tone); return; }
       if (panelKey === 'macro') { setViewerStatus(open ? 'Macro tray open' : 'Macro tray closed', tone); return; }
       if (panelKey === 'inspector') { setViewerStatus(open ? 'Inspector open' : 'Inspector collapsed', tone); return; }
       if (panelKey === 'leftPalette') { setViewerStatus(open ? 'Left tools expanded' : 'Left tools collapsed', tone); return; }
@@ -376,6 +379,7 @@ function destroyViewerTab() {
   _cadGripController?.destroy?.(); _cadGripController = null;
   _cadGripOverlay?.destroy?.(); _cadGripOverlay = null;
   _cadModifyController?.destroy?.(); _cadModifyController = null;
+  _cadLayerManager?.close?.(); _cadLayerManager = null;
   _cadSession?.clear?.();
   _cegGraph = null;
   _autoFitEnabled = false;
@@ -484,6 +488,9 @@ export function initViewerTab() {
   _cadModifyController = new CadModifyController({
     container, renderer: _sceneRenderer, cadSession: _cadSession,
     onPromptChange: (p) => p && setViewerStatus(p, 'active'), emit,
+  });
+  _cadLayerManager = new CadLayerManager({
+    container, renderer: _sceneRenderer, cadSession: _cadSession,
   });
   _routeEngine = createRouteEngine();
   _masterDbStore = createMasterDbStore();
