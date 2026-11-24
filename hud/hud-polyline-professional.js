@@ -8,6 +8,11 @@ function finiteNumber(value, fallback = 0) {
   return Number.isFinite(n) ? n : fallback;
 }
 
+function round2(value, fallback = 0) {
+  const n = finiteNumber(value, fallback);
+  return Math.round(n * 100) / 100;
+}
+
 function clonePoint(point) {
   return {
     x: finiteNumber(point?.x, 0),
@@ -268,7 +273,7 @@ export function addPolylineAbsolutePoint(draft = {}, point) {
 
   return addPolylineSegment({
     ...draft,
-    commandText: `${finiteNumber(point.x)},${finiteNumber(point.y)},${finiteNumber(point.z)}`,
+    commandText: `${round2(point.x)},${round2(point.y)},${round2(point.z)}`,
   });
 }
 
@@ -277,7 +282,7 @@ export function setPolylinePreviewPoint(draft = {}, point) {
 
   return resolvePolylineSegmentPreview({
     ...draft,
-    commandText: `${finiteNumber(point.x)},${finiteNumber(point.y)},${finiteNumber(point.z)}`,
+    commandText: `${round2(point.x)},${round2(point.y)},${round2(point.z)}`,
   });
 }
 

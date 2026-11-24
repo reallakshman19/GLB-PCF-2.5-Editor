@@ -35,6 +35,13 @@ function buildResult(commandText, mode, fromPoint, toPoint, delta, axisLock, ang
   };
 }
 
+const NUM_PAT = '[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?';
+const AXIS_RE = new RegExp(`^([XYZRD])(${NUM_PAT})$`, 'i');
+const RELATIVE_RE = new RegExp(`^@(${NUM_PAT})\\s*,\\s*(${NUM_PAT})(?:\\s*,\\s*(${NUM_PAT}))?$`);
+const ABSOLUTE_RE = new RegExp(`^(${NUM_PAT})\\s*,\\s*(${NUM_PAT})(?:\\s*,\\s*(${NUM_PAT}))?$`);
+const BEARING_RE = new RegExp(`^@(${NUM_PAT})\\s*<\\s*(${NUM_PAT})$`);
+const SCALAR_RE = new RegExp(`^(${NUM_PAT})$`);
+
 function axisDelta(axis, value) {
   if (axis === 'X') return { x: value, y: 0, z: 0 };
   if (axis === 'Y') return { x: 0, y: value, z: 0 };
@@ -42,7 +49,7 @@ function axisDelta(axis, value) {
 }
 
 function parseAxisToken(commandText, fromPoint, token) {
-  const match = token.match(/^([XYZRD])([+-]?\d+(?:\.\d+)?)$/i);
+  const match = token.match(AXIS_RE);
   if (!match) return null;
   const key = String(match[1]).toUpperCase();
   const numericValue = parseNumberStrict(match[2], 'axis value');
@@ -61,7 +68,7 @@ function parseAxisToken(commandText, fromPoint, token) {
 }
 
 function parseRelativeVector(commandText, fromPoint, token) {
-  const match = token.match(/^@([+-]?\d+(?:\.\d+)?),([+-]?\d+(?:\.\d+)?)(?:,([+-]?\d+(?:\.\d+)?))?$/);
+  const match = token.match(RELATIVE_RE);
   if (!match) return null;
   const delta = {
     x: parseNumberStrict(match[1], 'relative x'),
@@ -73,7 +80,7 @@ function parseRelativeVector(commandText, fromPoint, token) {
 }
 
 function parseAbsoluteVector(commandText, fromPoint, token) {
-  const match = token.match(/^([+-]?\d+(?:\.\d+)?),([+-]?\d+(?:\.\d+)?)(?:,([+-]?\d+(?:\.\d+)?))?$/);
+  const match = token.match(ABSOLUTE_RE);
   if (!match) return null;
   const toPoint = {
     x: parseNumberStrict(match[1], 'absolute x'),
@@ -89,7 +96,7 @@ function parseAbsoluteVector(commandText, fromPoint, token) {
 }
 
 function parseRelativeBearing(commandText, fromPoint, token) {
-  const match = token.match(/^@([+-]?\d+(?:\.\d+)?)<([+-]?\d+(?:\.\d+)?)$/);
+  const match = token.match(BEARING_RE);
   if (!match) return null;
   const length = parseNumberStrict(match[1], 'bearing length');
   const angleDeg = parseNumberStrict(match[2], 'bearing angle');
@@ -104,7 +111,7 @@ function parseRelativeBearing(commandText, fromPoint, token) {
 }
 
 function parseScalarLength(commandText, fromPoint, token, axisLock) {
-  const match = token.match(/^([+-]?\d+(?:\.\d+)?)$/);
+  const match = token.match(SCALAR_RE);
   if (!match) return null;
   const length = parseNumberStrict(match[1], 'length');
   const axis = normalizeAxisLock(axisLock);

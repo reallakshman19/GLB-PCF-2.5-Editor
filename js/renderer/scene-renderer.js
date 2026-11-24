@@ -11,6 +11,7 @@ import { capabilities } from '../capabilities/capability-registry.js';
 import { SCALE as SCENE_SCALE } from '../../geometry/pipe-geometry.js';
 import { CadGridBuilder } from './cad-grid-builder.js';
 import { CadSnapOverlay } from './cad-snap-overlay.js';
+import { buildHudPreviewObject } from './hud-preview-builder.js';
 
 const PAN_MOUSE = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
 const ROTATE_MOUSE = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
@@ -556,24 +557,8 @@ export class SceneRenderer {
       if (Array.isArray(child.material)) child.material.forEach((m) => m.dispose?.());
       else child.material?.dispose?.();
     }
-    if (!hudState?.visible || !hudState?.mode || hudState.mode === 'idle') return;
-    const rawPts = [];
-    if (hudState.mode === 'line-draw') {
-      const a = hudState.draft?.anchorPoint;
-      const b = hudState.draft?.previewPoint || hudState.currentPreviewPoint;
-      if (a && b) rawPts.push(a, b);
-    } else if (hudState.mode === 'polyline-draw' || hudState.mode === 'spline-draw') {
-      for (const p of hudState.draftPoints || []) rawPts.push(p);
-      if (hudState.currentPreviewPoint) rawPts.push(hudState.currentPreviewPoint);
-    }
-    if (rawPts.length < 2) return;
-    const toV = (p) => (this._isCadMode ? new THREE.Vector3(p.x, p.y, p.z || 0) : new THREE.Vector3(p.y * SCENE_SCALE, p.z * SCENE_SCALE, p.x * SCENE_SCALE));
-    const vecs = rawPts.map(toV);
-    const mat = new THREE.LineBasicMaterial({ color: 0xffff00, depthTest: false });
-    const points = hudState.mode === 'spline-draw' && vecs.length >= 2 ? new THREE.CatmullRomCurve3(vecs).getPoints(Math.max(60, vecs.length * 12)) : vecs;
-    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), mat);
-    line.renderOrder = 999;
-    this._previewGroup.add(line);
+    const preview = buildHudPreviewObject(hudState, THREE, this._isCadMode);
+    if (preview) this._previewGroup.add(preview);
   }
 
   _animate() {
