@@ -1,7 +1,7 @@
 import {validateRemoval} from './native-reference-validation.js';
 import {validateEditing} from './edit-commands/edit-validation.js';
 /** Validate the entire source operand plan before the first mutation. */
-const supported = new Set(['MOVE','ROTATE','SCALE','COPY','DELETE','CHANGE_LAYER','CHANGE_PROPERTIES','EDIT_TEXT','GRIP_EDIT','TRIM','EXTEND','OFFSET','FILLET','CHAMFER','EXPLODE','JOIN']);
+const supported = new Set(['MOVE','ROTATE','SCALE','COPY','DELETE','CHANGE_LAYER','CHANGE_PROPERTIES','EDIT_TEXT','GRIP_EDIT','TRIM','EXTEND','OFFSET','FILLET','CHAMFER','EXPLODE','JOIN','ADD_ENTITY']);
 const geometric = new Set(['LINE','POINT','CIRCLE','ARC','ELLIPSE','LWPOLYLINE','POLYLINE','SPLINE','TEXT','MTEXT','ATTRIB','INSERT','SOLID','TRACE','3DFACE']);
 function finite(value,seen=new Set()) {
   if(typeof value === 'number' && !Number.isFinite(value)) throw new Error('Non-finite command operand');

@@ -348,3 +348,60 @@ export class GripEditCommand extends CadCommand {
     return changeSet;
   }
 }
+
+/**
+ * Add a new entity to the document (with handle allocation and undo/redo support).
+ */
+export class AddEntityCommand extends CadCommand {
+  /**
+   * @param {import('../../formats/dxf/model/dxf-entity.js').DxfEntity} entity
+   */
+  constructor(entity) {
+    super({ name: 'ADD_ENTITY', description: `Add ${entity?.type || 'Entity'}` });
+    this.entity = entity;
+    this.allocatedHandle = null;
+    this.addedIndex = -1;
+  }
+
+  validateOperands(document) {
+    if (!this.entity) throw new Error('AddEntityCommand requires entity');
+    const layerId = this.entity.layerId || this.entity.layer || '0';
+    const layer = document.getLayer(layerId);
+    if (layer && (layer.locked || layer.frozen)) {
+      throw new Error(`Target layer '${layerId}' is locked or frozen`);
+    }
+  }
+
+  execute(document) {
+    this.validate(document);
+    const changeSet = new ChangeSet(this.name);
+
+    if (!this.entity.handle) {
+      this.allocatedHandle = document.handles.allocate();
+      this.entity.handle = this.allocatedHandle;
+    }
+    this.entity.documentId = document.id;
+    this.entity.state = this.entity.state || {};
+    this.entity.state.generated = true;
+    this.entity.state.modified = true;
+
+    this.addedIndex = document.entities.length;
+    document.addEntity(this.entity);
+
+    changeSet.addAdded(this.entity);
+    this.executed = true;
+    return changeSet;
+  }
+
+  undo(document) {
+    const changeSet = new ChangeSet(`UNDO_${this.name}`);
+    if (!this.entity) return changeSet;
+
+    const res = document.removeEntity(this.entity);
+    if (res) {
+      changeSet.addDeleted(res.entity, res.index);
+    }
+    this.executed = false;
+    return changeSet;
+  }
+}

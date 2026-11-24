@@ -1,0 +1,394 @@
+/**
+ * js/renderer/cad-draft-controller.js
+ *
+ * Interactive CAD Continuous Drafting Controller.
+ * Eliminates "disconnected islands" by unifying native drafting into DxfDocument:
+ * - LINE: Continuous segment chaining from vertex to vertex with magnetic O-Snap welding.
+ * - POLYLINE: Multi-vertex continuous LWPOLYLINE creation with polygon closing.
+ * - CIRCLE: Center-radius circle creation.
+ * - ARC: Center-start-end arc creation.
+ *
+ * Dispatches authoritative AddEntityCommand into CadDocumentSession with monotonic
+ * $HANDSEED allocation, spatial index updates, and full Undo/Redo.
+ */
+
+import { DxfEntity } from '../../formats/dxf/model/dxf-entity.js';
+import { AddEntityCommand } from '../../core/commands/cad/index.js';
+
+export const CadDraftTool = Object.freeze({
+  LINE: 'line',
+  POLYLINE: 'polyline',
+  CIRCLE: 'circle',
+  ARC: 'arc',
+});
+
+const norm = (v) => (Math.abs(v) < 1e-9 ? 0 : v);
+
+export class CadDraftController {
+  /**
+   * @param {Object} options
+   * @param {HTMLElement} [options.container]
+   * @param {import('./scene-renderer.js').SceneRenderer} [options.renderer]
+   * @param {import('../ui/cad/cad-document-session.js').CadDocumentSession} [options.cadSession]
+   * @param {import('./cad-snap-controller.js').CadSnapController} [options.snapController]
+   * @param {Function} [options.onPromptChange]
+   * @param {Function} [options.emit]
+   */
+  constructor({
+    container = null,
+    renderer = null,
+    cadSession = null,
+    snapController = null,
+    onPromptChange = null,
+    emit = null,
+  } = {}) {
+    this.container = container;
+    this.renderer = renderer;
+    this.cadSession = cadSession;
+    this.snapController = snapController;
+    this.onPromptChange = onPromptChange || (() => {});
+    this.emit = emit || (() => {});
+
+    this.activeTool = null;
+    this.chainPoints = [];
+    this.anchorPoint = null;
+    this.currentPreviewPoint = null;
+    this.activeLayer = '0';
+    this.arcStartAngle = 0;
+    this.arcRadius = 0;
+
+    this._boundOnPointerMove = this._onPointerMove.bind(this);
+    this._boundOnPointerDown = this._onPointerDown.bind(this);
+    this._boundOnKeyDown = this._onKeyDown.bind(this);
+
+    this.attachEvents();
+  }
+
+  attachEvents() {
+    if (!this.container) return;
+    this.container.addEventListener('pointermove', this._boundOnPointerMove);
+    this.container.addEventListener('pointerdown', this._boundOnPointerDown);
+    if (typeof window !== 'undefined') {
+      window.addEventListener('keydown', this._boundOnKeyDown);
+    }
+  }
+
+  detachEvents() {
+    if (this.container) {
+      this.container.removeEventListener('pointermove', this._boundOnPointerMove);
+      this.container.removeEventListener('pointerdown', this._boundOnPointerDown);
+    }
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this._boundOnKeyDown);
+    }
+  }
+
+  isToolActive() {
+    return Boolean(this.activeTool);
+  }
+
+  getActiveTool() {
+    return this.activeTool;
+  }
+
+  resolveActiveLayer() {
+    if (!this.cadSession?.hasDocument?.()) return '0';
+    const layers = this.cadSession.document.tables?.layers;
+    if (!layers) return '0';
+    if (layers.hasRecord?.(this.activeLayer)) return this.activeLayer;
+    const records = layers.records || [];
+    for (const r of records) {
+      if (r && r.name && !r.locked && !r.frozen) return r.name;
+    }
+    return records[0]?.name || '0';
+  }
+
+  setActiveLayer(layerName) {
+    if (layerName) this.activeLayer = String(layerName);
+  }
+
+  activateTool(tool, options = {}) {
+    const normalized = String(tool || '').toLowerCase();
+    this.activeTool = normalized;
+    this.chainPoints = [];
+    this.anchorPoint = null;
+    this.currentPreviewPoint = null;
+    if (options.layer) this.activeLayer = options.layer;
+    else this.activeLayer = this.resolveActiveLayer();
+
+    const toolName = normalized.toUpperCase();
+    this.onPromptChange(`${toolName}: Specify first point [Esc to cancel]`);
+    this.emit('draft:tool-activated', { tool: normalized, layer: this.activeLayer });
+  }
+
+  deactivateTool() {
+    this.activeTool = null;
+    this.chainPoints = [];
+    this.anchorPoint = null;
+    this.currentPreviewPoint = null;
+    this._clearPreview();
+    this.renderer?.clearSnapGlyph?.();
+    this.onPromptChange('');
+    this.emit('draft:tool-deactivated', {});
+  }
+
+  cancel() {
+    this.deactivateTool();
+  }
+
+  _pickWorldPoint(ev) {
+    if (!this.renderer || !this.container) return null;
+    const rect = this.container.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const ndcX = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+    const ndcY = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+    return this.renderer.pickPlane ? this.renderer.pickPlane(ndcX, ndcY, 0) : null;
+  }
+
+  _onPointerMove(ev) {
+    if (!this.activeTool || !this.cadSession?.hasDocument?.()) return;
+    const rawPoint = this._pickWorldPoint(ev);
+    if (!rawPoint) return;
+
+    // Magnetic O-Snap resolution
+    let snappedPoint = rawPoint;
+    if (this.snapController?.isSnapEnabled?.()) {
+      const snapCandidate = this.snapController.resolveSnap(rawPoint, this.anchorPoint);
+      if (snapCandidate?.point) {
+        snappedPoint = snapCandidate.point;
+        this.renderer?.setSnapGlyph?.(snapCandidate);
+      } else {
+        this.renderer?.clearSnapGlyph?.();
+      }
+      this.snapController.updateSnapbarUI?.(snapCandidate);
+    }
+
+    this.currentPreviewPoint = { x: snappedPoint.x, y: snappedPoint.y, z: snappedPoint.z || 0 };
+
+    if (this.anchorPoint) {
+      const dx = this.currentPreviewPoint.x - this.anchorPoint.x;
+      const dy = this.currentPreviewPoint.y - this.anchorPoint.y;
+      const dist = Math.hypot(dx, dy);
+      const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+      const toolName = this.activeTool.toUpperCase();
+
+      if (this.activeTool === CadDraftTool.LINE) {
+        const segCount = this.chainPoints.length;
+        this.onPromptChange(`${toolName}: Next point (L: ${dist.toFixed(1)} mm, ∠: ${angle.toFixed(1)}°) [Enter=Finish, C=Close, Segs: ${segCount}]`);
+      } else if (this.activeTool === CadDraftTool.POLYLINE) {
+        this.onPromptChange(`${toolName}: Next vertex (L: ${dist.toFixed(1)} mm, Vertices: ${this.chainPoints.length}) [Enter=Commit, C=Close]`);
+      } else if (this.activeTool === CadDraftTool.CIRCLE) {
+        this.onPromptChange(`CIRCLE: Radius: ${dist.toFixed(1)} mm [Click to create]`);
+      } else if (this.activeTool === CadDraftTool.ARC) {
+        this.onPromptChange(`ARC: Specify angle endpoint [Click to create]`);
+      }
+
+      this._updatePreview();
+    }
+  }
+
+  _onPointerDown(ev) {
+    if (!this.activeTool || !this.cadSession?.hasDocument?.()) return;
+    if (ev.button !== 0) return; // left click only
+    if (ev.target?.closest?.('.hud-overlay') || ev.target?.closest?.('.masterdb-popup-portal')) return;
+
+    const rawPoint = this._pickWorldPoint(ev);
+    if (!rawPoint) return;
+
+    const pt = this.currentPreviewPoint || rawPoint;
+    this.handlePointClick(pt);
+    ev.stopPropagation();
+  }
+
+  handlePointClick(pt) {
+    if (!this.activeTool || !this.cadSession?.hasDocument?.()) return;
+    const p = { x: norm(pt.x), y: norm(pt.y), z: norm(pt.z || 0) };
+
+    if (!this.anchorPoint) {
+      // First point of drafting action
+      this.anchorPoint = { ...p };
+      this.chainPoints = [{ ...p }];
+      const toolName = this.activeTool.toUpperCase();
+      this.onPromptChange(`${toolName}: Specify next point`);
+      return;
+    }
+
+    // Subsequent click: commit geometry
+    const targetLayer = this.resolveActiveLayer();
+
+    if (this.activeTool === CadDraftTool.LINE) {
+      const newLine = new DxfEntity({
+        type: 'LINE',
+        layerId: targetLayer,
+        geometry: {
+          start: { ...this.anchorPoint },
+          end: { ...p },
+        },
+        state: { generated: true, modified: true },
+      });
+
+      this._executeAddEntity(newLine);
+
+      // Continuous chaining: advance anchor to committed point
+      this.anchorPoint = { ...p };
+      this.chainPoints.push({ ...p });
+      this._updatePreview();
+    } else if (this.activeTool === CadDraftTool.POLYLINE) {
+      // Accumulate polyline vertices
+      this.chainPoints.push({ ...p });
+      this.anchorPoint = { ...p };
+      this.onPromptChange(`POLYLINE: Vertex added (${this.chainPoints.length} vertices) [Enter=Commit, C=Close]`);
+      this._updatePreview();
+    } else if (this.activeTool === CadDraftTool.CIRCLE) {
+      const radius = Math.hypot(p.x - this.anchorPoint.x, p.y - this.anchorPoint.y);
+      if (radius > 0.001) {
+        const newCircle = new DxfEntity({
+          type: 'CIRCLE',
+          layerId: targetLayer,
+          geometry: {
+            center: { ...this.anchorPoint },
+            radius,
+          },
+          state: { generated: true, modified: true },
+        });
+        this._executeAddEntity(newCircle);
+      }
+      this.anchorPoint = null;
+      this.chainPoints = [];
+      this._clearPreview();
+      this.onPromptChange('CIRCLE: Specify center point for next circle [Esc to cancel]');
+    } else if (this.activeTool === CadDraftTool.ARC) {
+      if (this.chainPoints.length === 1) {
+        // Second click: radius & start angle
+        this.arcRadius = Math.hypot(p.x - this.anchorPoint.x, p.y - this.anchorPoint.y);
+        this.arcStartAngle = Math.atan2(p.y - this.anchorPoint.y, p.x - this.anchorPoint.x);
+        this.chainPoints.push({ ...p });
+        this.onPromptChange('ARC: Specify end angle point');
+      } else if (this.chainPoints.length >= 2) {
+        // Third click: end angle
+        const endAngle = Math.atan2(p.y - this.anchorPoint.x, p.x - this.anchorPoint.x);
+        const newArc = new DxfEntity({
+          type: 'ARC',
+          layerId: targetLayer,
+          geometry: {
+            center: { ...this.anchorPoint },
+            radius: this.arcRadius || 100,
+            startAngle: this.arcStartAngle,
+            endAngle,
+          },
+          state: { generated: true, modified: true },
+        });
+        this._executeAddEntity(newArc);
+        this.anchorPoint = null;
+        this.chainPoints = [];
+        this._clearPreview();
+        this.onPromptChange('ARC: Specify center point for next arc [Esc to cancel]');
+      }
+    }
+  }
+
+  _executeAddEntity(entity) {
+    try {
+      const cmd = new AddEntityCommand(entity);
+      const { renderModel, document: cadDoc } = this.cadSession.executeCommand(cmd);
+      this.renderer?.renderCadModel?.(renderModel, { autoFit: false });
+      this.emit('draft:entity-created', {
+        entityId: entity.id,
+        handle: entity.handle,
+        type: entity.type,
+        layer: entity.layerId,
+      });
+      return true;
+    } catch (err) {
+      this.onPromptChange(`Drafting error: ${err.message}`);
+      return false;
+    }
+  }
+
+  _onKeyDown(ev) {
+    if (!this.activeTool) return;
+    const key = ev.key?.toLowerCase();
+
+    if (key === 'escape') {
+      ev.preventDefault();
+      this.deactivateTool();
+      return;
+    }
+
+    if (key === 'enter') {
+      ev.preventDefault();
+      this.commitActiveChain(false);
+      return;
+    }
+
+    if (key === 'c') {
+      ev.preventDefault();
+      this.commitActiveChain(true);
+    }
+  }
+
+  commitActiveChain(close = false) {
+    if (!this.activeTool) return;
+
+    if (this.activeTool === CadDraftTool.POLYLINE) {
+      if (this.chainPoints.length >= 2) {
+        const targetLayer = this.resolveActiveLayer();
+        const vertices = this.chainPoints.map((pt) => ({ x: pt.x, y: pt.y }));
+        const poly = new DxfEntity({
+          type: 'LWPOLYLINE',
+          layerId: targetLayer,
+          geometry: {
+            vertices,
+            closed: Boolean(close),
+          },
+          state: { generated: true, modified: true },
+        });
+        this._executeAddEntity(poly);
+      }
+      this.deactivateTool();
+    } else if (this.activeTool === CadDraftTool.LINE) {
+      if (close && this.chainPoints.length >= 2 && this.anchorPoint) {
+        // Connect anchor back to origin of chain
+        const origin = this.chainPoints[0];
+        const closingLine = new DxfEntity({
+          type: 'LINE',
+          layerId: this.resolveActiveLayer(),
+          geometry: {
+            start: { ...this.anchorPoint },
+            end: { ...origin },
+          },
+          state: { generated: true, modified: true },
+        });
+        this._executeAddEntity(closingLine);
+      }
+      this.deactivateTool();
+    } else {
+      this.deactivateTool();
+    }
+  }
+
+  _updatePreview() {
+    if (!this.renderer || !this.anchorPoint || !this.currentPreviewPoint) return;
+    const hudState = {
+      visible: true,
+      mode: `${this.activeTool}-draw`,
+      draft: {
+        anchorPoint: this.anchorPoint,
+        previewPoint: this.currentPreviewPoint,
+      },
+      draftPoints: [...this.chainPoints],
+      currentPreviewPoint: this.currentPreviewPoint,
+    };
+    this.renderer.updateHudPreview?.(hudState);
+  }
+
+  _clearPreview() {
+    if (!this.renderer) return;
+    this.renderer.updateHudPreview?.({ visible: false, mode: 'idle' });
+  }
+
+  destroy() {
+    this.detachEvents();
+    this.deactivateTool();
+  }
+}

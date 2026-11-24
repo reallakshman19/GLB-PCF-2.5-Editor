@@ -22,13 +22,13 @@ import { CadGripOverlay } from '../renderer/cad-grip-overlay.js';
 import { CadGripController } from '../renderer/cad-grip-controller.js';
 import { CadModifyController } from '../renderer/cad-modify-controller.js';
 import { CadLayerManager } from '../ui/cad/cad-layer-manager.js';
+import { CadDraftController } from '../renderer/cad-draft-controller.js';
 
 let _sceneRenderer = null;
 let _cadSession = createCadDocumentSession();
-let _cadGripOverlay = null, _cadGripController = null, _cadModifyController = null, _cadLayerManager = null;
+let _cadGripOverlay = null, _cadGripController = null, _cadModifyController = null, _cadLayerManager = null, _cadDraftController = null;
 let _components = [];
-let _selectedComponentId = null;
-let _selectedComponent = null;
+let _selectedComponentId = null, _selectedComponent = null;
 let _lastLoadMeta = null;
 let _resizeObserver = null;
 let _viewerUiStore = null;
@@ -81,28 +81,15 @@ function appendComponents(comps) {
 }
 function getMasterDbSummary() {
   const state = _masterDbStore?.getState?.() || null;
-  return state ? {
-    rowCount: (state.rows || []).length,
-    open: Boolean(state.open),
-    dirty: Boolean(state.dirty),
-    lastResolution: state.lastResolution || null,
-  } : null;
+  return state ? { rowCount: (state.rows || []).length, open: Boolean(state.open), dirty: Boolean(state.dirty), lastResolution: state.lastResolution || null } : null;
 }
 function buildLoadMeta(reason = 'refresh-scene', meta = {}) {
   const routeMetrics = _routeEngine?.getMetrics?.() || { routeCount: 0, totalLength: 0, perRoute: [] };
   return {
-    components: getSceneComponents(),
-    domain: getDomain(),
-    reason,
-    sourceName: meta.sourceName || reason,
-    sourceType: meta.sourceType || null,
-    selectedId: _selectedComponentId,
-    loadedAt: Date.now(),
-    routeMetrics,
-    routeCount: routeMetrics.routeCount || 0,
-    editorState: _routeEngine?.getState?.() || null,
-    hudState: _hudApi?.getState?.() || null,
-    masterDb: getMasterDbSummary(),
+    components: getSceneComponents(), domain: getDomain(), reason,
+    sourceName: meta.sourceName || reason, sourceType: meta.sourceType || null,
+    selectedId: _selectedComponentId, loadedAt: Date.now(), routeMetrics, routeCount: routeMetrics.routeCount || 0,
+    editorState: _routeEngine?.getState?.() || null, hudState: _hudApi?.getState?.() || null, masterDb: getMasterDbSummary(),
   };
 }
 function refreshScene(reason = 'refresh-scene', meta = {}) {
@@ -156,7 +143,7 @@ function handleScenePick(ev) {
   if (ev.target?.closest?.('.hud-overlay')) return;
   const hudMode = _hudApi?.getState?.()?.mode;
   if (hudMode && hudMode !== 'idle') return;
-  if (_cadGripController?.isInteractionActive?.() || _cadModifyController?.isToolActive?.()) return;
+  if (_cadGripController?.isInteractionActive?.() || _cadModifyController?.isToolActive?.() || _cadDraftController?.isToolActive?.()) return;
   const container = byId(VIEWER_UI_IDS.canvas);
   if (!container) return;
   const rect = container.getBoundingClientRect();
@@ -268,11 +255,11 @@ function buildViewerUiBindingsConfig() {
     },
     onExportUxml: () => { if (_cegGraph) exportCegToUXML(_cegGraph, 'scene.uxml'); else setViewerStatus('Export UXML needs a CEG model (open a DXF or UXML first)', 'error'); },
     onOpenMasterDb: () => _masterDbPopup?.open?.(),
-    onShowHudLineMode: () => _hudApi?.showLineMode?.(),
-    onShowHudPolylineMode: () => _hudApi?.showPolylineMode?.(),
+    onShowHudLineMode: () => (_cadSession?.hasDocument?.() ? _cadDraftController?.activateTool('line') : _hudApi?.showLineMode?.()),
+    onShowHudPolylineMode: () => (_cadSession?.hasDocument?.() ? _cadDraftController?.activateTool('polyline') : _hudApi?.showPolylineMode?.()),
     onShowHudSplineMode: () => _hudApi?.showSplineMode?.(),
-    onShowHudCircleMode: () => _hudApi?.showCircleMode?.(),
-    onShowHudArcMode: () => _hudApi?.showArcMode?.(),
+    onShowHudCircleMode: () => (_cadSession?.hasDocument?.() ? _cadDraftController?.activateTool('circle') : _hudApi?.showCircleMode?.()),
+    onShowHudArcMode: () => (_cadSession?.hasDocument?.() ? _cadDraftController?.activateTool('arc') : _hudApi?.showArcMode?.()),
     onShowHudInsertMode: (component) => _hudApi?.showInsertMode?.(component),
     onActivateModifyTool: (tool) => _hudApi?.activateModifyTool?.(tool),
     onAutoBend: () => autoBendRoute({ source: 'toolbar-auto-bend' }),
@@ -380,10 +367,10 @@ function destroyViewerTab() {
   _cadGripOverlay?.destroy?.(); _cadGripOverlay = null;
   _cadModifyController?.destroy?.(); _cadModifyController = null;
   _cadLayerManager?.close?.(); _cadLayerManager = null;
+  _cadDraftController?.destroy?.(); _cadDraftController = null;
   _cadSession?.clear?.();
   _cegGraph = null;
-  _autoFitEnabled = false;
-  _knownRouteCompIds = new Set();
+  _autoFitEnabled = false; _knownRouteCompIds = new Set();
   _routeRenderSnapshot = new Map();
   if (typeof window !== 'undefined') {
     window._sceneRenderer = null;
@@ -396,6 +383,7 @@ function destroyViewerTab() {
     window.__cadGripController = null;
     window.__cadGripOverlay    = null;
     window.__cadModifyController = null;
+    window.__cadDraftController  = null;
   }
 }
 export function getViewerShellApi() {
@@ -405,7 +393,9 @@ export function getViewerShellApi() {
     getCadGripController: () => _cadGripController,
     getCadGripOverlay: () => _cadGripOverlay,
     getCadModifyController: () => _cadModifyController,
+    getCadDraftController: () => _cadDraftController,
     activateCadModifyTool: (t, o) => _cadModifyController?.activateTool(t, o),
+    activateCadDraftTool: (t, o) => _cadDraftController?.activateTool(t, o),
     getCegGraph: () => _cegGraph,
     getComponents,
     getSceneComponents,
@@ -492,6 +482,10 @@ export function initViewerTab() {
   _cadLayerManager = new CadLayerManager({
     container, renderer: _sceneRenderer, cadSession: _cadSession,
   });
+  _cadDraftController = new CadDraftController({
+    container, renderer: _sceneRenderer, cadSession: _cadSession,
+    onPromptChange: (p) => p && setViewerStatus(p, 'active'), emit,
+  });
   _routeEngine = createRouteEngine();
   _masterDbStore = createMasterDbStore();
   _masterDbResolver = createMasterDbResolver(_masterDbStore);
@@ -542,11 +536,14 @@ export function initViewerTab() {
     window.__cadGripController = _cadGripController;
     window.__cadGripOverlay = _cadGripOverlay;
     window.__cadModifyController = _cadModifyController;
+    window.__cadDraftController = _cadDraftController;
   }
   try {
     _hudApi = createHudOrchestrator({ container, shellApi: getViewerShellApi() });
-    if (_hudApi?.getSnapController && _cadGripController) {
-      _cadGripController.snapController = _hudApi.getSnapController();
+    if (_hudApi?.getSnapController) {
+      const sc = _hudApi.getSnapController();
+      if (_cadGripController) _cadGripController.snapController = sc;
+      if (_cadDraftController) _cadDraftController.snapController = sc;
     }
     if (typeof window !== 'undefined') window.__hudApi = _hudApi;
   } catch (err) {

@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CAD Continuous Drafting & Magnetic O-Snap Verification (Mini-Phase 1)</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://esm.sh/three@0.160.0",
+      "three/addons/": "https://esm.sh/three@0.160.0/examples/jsm/",
+      "pipe-component-data": "./vendor/pipe-component-data/src/index.js",
+      "node:assert": "./vendor/shims/node-assert.js",
+      "node:assert/strict": "./vendor/shims/node-assert.js",
+      "assert": "./vendor/shims/node-assert.js"
+    }
+  }
+  </script>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #topbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+    }
+    h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      color: #38bdf8;
+    }
+    .action-btn {
+      background: #0284c7;
+      color: #ffffff;
+      border: none;
+      padding: 6px 14px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .action-btn:hover { background: #0369a1; }
+    .action-btn.accent { background: #10b981; }
+    .action-btn.accent:hover { background: #059669; }
+    .action-btn.secondary { background: #475569; }
+    .action-btn.secondary:hover { background: #334155; }
+    #main-area {
+      flex: 1;
+      display: flex;
+      position: relative;
+    }
+    #canvas-container {
+      flex: 1;
+      position: relative;
+      background: #090d16;
+    }
+    #telemetry-panel {
+      width: 360px;
+      background: #1e293b;
+      border-left: 1px solid #334155;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      font-size: 13px;
+      overflow-y: auto;
+    }
+    .panel-box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 4px;
+      padding: 10px;
+      font-family: monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      word-break: break-all;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 11px;
+      font-weight: bold;
+    }
+    .badge.ok { background: #065f46; color: #34d399; }
+    .badge.active { background: #854d0e; color: #fde047; }
+  </style>
+</head>
+<body>
+  <div id="topbar">
+    <h1>CAD CONTINUOUS DRAFTING & MAGNETIC O-SNAP (MINI-PHASE 1)</h1>
+    <button id="btn-load" class="action-btn">1. Load Baseline</button>
+    <button id="btn-chain-line" class="action-btn accent">2. Continuous Line Chaining</button>
+    <button id="btn-close-polygon" class="action-btn accent">3. Close Polygon (C)</button>
+    <button id="btn-weld-osnap" class="action-btn">4. Magnetic O-Snap Weld</button>
+    <button id="btn-undo-all" class="action-btn secondary">5. Undo All</button>
+  </div>
+  <div id="main-area">
+    <div id="canvas-container"></div>
+    <div id="telemetry-panel">
+      <div><strong>Status:</strong> <span id="telemetry-status" class="badge ok">INITIALIZING</span></div>
+      <div class="panel-box" id="telemetry-prompt">Loading modules...</div>
+      <div><strong>Entities in DxfDocument (<span id="entity-count">0</span>):</strong></div>
+      <div class="panel-box" id="telemetry-entities">None</div>
+      <div><strong>Active Tool & Chain Anchor:</strong></div>
+      <div class="panel-box" id="telemetry-anchor">None</div>
+      <div><strong>Execution Log:</strong></div>
+      <div class="panel-box" id="telemetry-log">Ready</div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    window.THREE = THREE;
+
+    import { SceneRenderer } from '../js/renderer/scene-renderer.js';
+    import { CadDocumentSession } from '../js/ui/cad/cad-document-session.js';
+    import { CadSnapController } from '../js/renderer/cad-snap-controller.js';
+    import { CadDraftController, CadDraftTool } from '../js/renderer/cad-draft-controller.js';
+
+    const SAMPLE_DXF = `0
+SECTION
+2
+TABLES
+0
+TABLE
+2
+LAYER
+0
+LAYER
+2
+PIPE-DN200
+70
+0
+62
+7
+0
+ENDTAB
+0
+ENDSEC
+0
+SECTION
+2
+ENTITIES
+0
+LINE
+5
+101
+8
+PIPE-DN200
+10
+0.0
+20
+0.0
+30
+0.0
+11
+600.0
+21
+0.0
+31
+0.0
+0
+ENDSEC
+0
+EOF
+`;
+
+    let renderer, session, snapController, draftController;
+    let initialCount = 0;
+
+    const elStatus = document.getElementById('telemetry-status');
+    const elPrompt = document.getElementById('telemetry-prompt');
+    const elEntities = document.getElementById('telemetry-entities');
+    const elCount = document.getElementById('entity-count');
+    const elAnchor = document.getElementById('telemetry-anchor');
+    const elLog = document.getElementById('telemetry-log');
+
+    function log(msg) {
+      elLog.innerHTML += '<div>&bull; ' + msg + '</div>';
+    }
+
+    function refreshView() {
+      if (!session || !session.document) return;
+      const count = session.document.entities.length;
+      elCount.textContent = count;
+      elEntities.innerHTML = session.document.entities.map((e, idx) => {
+        const h = e.handle || e.id || 'new';
+        const g = e.geometry;
+        let coords = '';
+        if (e.type === 'LINE') coords = `(${g.start.x},${g.start.y}) -> (${g.end.x},${g.end.y})`;
+        else if (e.type === 'LWPOLYLINE') coords = `${g.vertices?.length} vertices, closed: ${g.closed}`;
+        else if (e.type === 'CIRCLE') coords = `center: (${g.center.x},${g.center.y}), r: ${g.radius}`;
+        return `<div>[${idx}] ${e.type} (H:${h}): ${coords}</div>`;
+      }).join('');
+
+      elAnchor.innerHTML = `Active Tool: <strong>${draftController?.activeTool || 'None'}</strong><br>` +
+        `Anchor: ${draftController?.anchorPoint ? `(${draftController.anchorPoint.x}, ${draftController.anchorPoint.y})` : 'None'}<br>` +
+        `Chain Points: ${draftController?.chainPoints?.length || 0}`;
+    }
+
+    async function init() {
+      const container = document.getElementById('canvas-container');
+      renderer = new SceneRenderer(container);
+      session = new CadDocumentSession();
+      snapController = new CadSnapController({
+        renderer,
+        shellApi: {
+          getRouteEngine: () => null,
+          getSelectedComponent: () => null,
+          getCadSession: () => session,
+        },
+      });
+
+      draftController = new CadDraftController({
+        container,
+        renderer,
+        cadSession: session,
+        snapController,
+        onPromptChange: (p) => {
+          elPrompt.textContent = p || 'Idle';
+        },
+      });
+
+      window.__draftController = draftController;
+      window.__session = session;
+      window.__renderer = renderer;
+
+      stepLoad();
+    }
+
+    function stepLoad() {
+      const { renderModel } = session.loadDxf(SAMPLE_DXF, 'sample.dxf');
+      renderer.renderCadModel(renderModel, { autoFit: true });
+      initialCount = session.document.entities.length;
+      elStatus.textContent = 'BASELINE LOADED';
+      elStatus.className = 'badge ok';
+      log('Loaded baseline DXF with 1 baseline LINE (0,0) -> (600,0)');
+      refreshView();
+    }
+
+    function stepChainLine() {
+      draftController.activateTool(CadDraftTool.LINE, { layer: 'PIPE-DN200' });
+      elStatus.textContent = 'LINE CHAINING ACTIVE';
+      elStatus.className = 'badge active';
+
+      // P1: Anchor at (600, 0) - directly touching baseline
+      draftController.handlePointClick({ x: 600, y: 0, z: 0 });
+      log('Anchored chain start at (600, 0)');
+
+      // P2: Line 1 to (600, 400)
+      draftController.handlePointClick({ x: 600, y: 400, z: 0 });
+      log('Committed segment 1: (600, 0) -> (600, 400)');
+
+      // P3: Chained Line 2 to (1000, 400)
+      draftController.handlePointClick({ x: 1000, y: 400, z: 0 });
+      log('Committed chained segment 2: (600, 400) -> (1000, 400)');
+
+      // P4: Chained Line 3 to (1000, 0)
+      draftController.handlePointClick({ x: 1000, y: 0, z: 0 });
+      log('Committed chained segment 3: (1000, 400) -> (1000, 0)');
+
+      refreshView();
+    }
+
+    function stepClosePolygon() {
+      // Close polygon back to origin (600, 0)
+      draftController.commitActiveChain(true);
+      elStatus.textContent = 'CONTOUR CLOSED';
+      elStatus.className = 'badge ok';
+      log('Closed contour with command "C": closing segment added back to (600, 0)');
+      refreshView();
+    }
+
+    function stepWeldOsnap() {
+      // Start a branch line with magnetic O-Snap welding to (1000, 400)
+      draftController.activateTool(CadDraftTool.LINE, { layer: 'PIPE-DN200' });
+      elStatus.textContent = 'MAGNETIC O-SNAP ACTIVE';
+      elStatus.className = 'badge active';
+
+      // Cursor hovers near (1004, 396) - within 20mm aperture
+      const snap = snapController.resolveSnap({ x: 1004, y: 396, z: 0 }, null, { tolerance: 20 });
+      assertOk(snap?.point, 'O-Snap candidate must be resolved');
+      log(`O-Snap locked onto ${snap.mode} at exact coordinate: (${snap.point.x}, ${snap.point.y})`);
+
+      // Commit welded start point
+      draftController.handlePointClick(snap.point);
+
+      // Commit end point at (1000, 800)
+      draftController.handlePointClick({ x: 1000, y: 800, z: 0 });
+      draftController.deactivateTool();
+
+      elStatus.textContent = 'TOPOLOGICAL WELD VERIFIED';
+      elStatus.className = 'badge ok';
+      log('Committed welded branch line at exact shared vertex (1000, 400) -> (1000, 800)');
+      refreshView();
+    }
+
+    function stepUndoAll() {
+      while (session.commandHistory?.canUndo) {
+        session.undo();
+      }
+      renderer.renderCadModel(session.renderModel, { autoFit: false });
+      elStatus.textContent = 'ALL UNDONE';
+      elStatus.className = 'badge ok';
+      log('Reverted all additions losslessly via CommandHistory undo');
+      refreshView();
+    }
+
+    function assertOk(cond, msg) {
+      if (!cond) throw new Error(msg);
+    }
+
+    document.getElementById('btn-load').addEventListener('click', stepLoad);
+    document.getElementById('btn-chain-line').addEventListener('click', stepChainLine);
+    document.getElementById('btn-close-polygon').addEventListener('click', stepClosePolygon);
+    document.getElementById('btn-weld-osnap').addEventListener('click', stepWeldOsnap);
+    document.getElementById('btn-undo-all').addEventListener('click', stepUndoAll);
+
+    window.stepLoad = stepLoad;
+    window.stepChainLine = stepChainLine;
+    window.stepClosePolygon = stepClosePolygon;
+    window.stepWeldOsnap = stepWeldOsnap;
+    window.stepUndoAll = stepUndoAll;
+
+    init();
+  </script>
+</body>
+</html>

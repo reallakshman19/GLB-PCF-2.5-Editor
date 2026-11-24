@@ -32,6 +32,7 @@ export {
   ChangePropertiesCommand,
   EditTextCommand,
   GripEditCommand,
+  AddEntityCommand,
 } from './entity-modify-commands.js';
 
 export {
