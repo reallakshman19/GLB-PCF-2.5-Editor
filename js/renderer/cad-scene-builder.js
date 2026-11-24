@@ -6,75 +6,54 @@
  * Each Three.js object carries stable source identifiers in userData for raycast picking.
  */
 
+import { buildCadPlanarText } from './cad-text-builder.js';
+
 const DEFAULT_LINE_COLOR = 0xffffff;
 
-function resolveColor(prim) {
+function resolveColor(prim, theme = 'NavisDark') {
+  const isLight = theme === 'DraftLight' || theme === 'DrawLight';
   if (prim.style && Number.isFinite(prim.style.color)) {
+    if ((prim.style.colorIndex === 7 || prim.style.color === 0xffffff) && isLight) {
+      return 0x0f172a;
+    }
+    if (prim.style.color === 0x000000 && !isLight) {
+      return 0xffffff;
+    }
     return prim.style.color;
   }
-  return DEFAULT_LINE_COLOR;
+  return isLight ? 0x0f172a : DEFAULT_LINE_COLOR;
 }
 
-function createTextObject(prim, THREE) {
-  const text = prim.text || '';
-  if (!text.trim()) return null;
+function createTextObject(prim, THREE, options) {
+  return buildCadPlanarText(prim, THREE, options);
+}
 
-  if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
-    try {
-      const canvas = document.createElement('canvas');
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        const fontSize = 32;
-        ctx.font = `${fontSize}px monospace`;
-        const metrics = ctx.measureText(text);
-        const textWidth = Math.max(metrics.width, 10);
-        canvas.width = Math.ceil(textWidth) + 8;
-        canvas.height = fontSize + 8;
-        ctx.font = `${fontSize}px monospace`;
-        ctx.fillStyle = prim.style?.colorHex || '#ffffff';
-        ctx.fillText(text, 4, fontSize);
-
-        const texture = new THREE.CanvasTexture(canvas);
-        const spriteMat = new THREE.SpriteMaterial({ map: texture, depthTest: false });
-        const sprite = new THREE.Sprite(spriteMat);
-        const h = Math.max(Number(prim.height) || 2.5, 0.1);
-        const w = (h * canvas.width) / canvas.height;
-        sprite.scale.set(w, h, 1);
-        const pos = prim.position || { x: 0, y: 0, z: 0 };
-        sprite.position.set(pos.x, pos.y, pos.z || 0);
-        return sprite;
-      }
-    } catch {
-      // Fallback if canvas is unavailable
-    }
+function createLineMesh(pts, color, prim, THREE) {
+  const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  const pattern = prim.style?.lineTypePattern;
+  if (pattern && pattern.isDashed) {
+    const mat = new THREE.LineDashedMaterial({
+      color,
+      dashSize: Number(pattern.dashSize) || 2.0,
+      gapSize: Number(pattern.gapSize) || 1.0,
+      scale: 1,
+    });
+    const line = new THREE.Line(geo, mat);
+    line.computeLineDistances();
+    return line;
   }
-
-  // Fallback: simple line marker or bounding box corners
-  if (Array.isArray(prim.bounds?.corners) && prim.bounds.corners.length >= 2) {
-    const pts = prim.bounds.corners.map((p) => new THREE.Vector3(p.x, p.y, p.z || 0));
-    if (pts.length > 2) pts.push(pts[0].clone());
-    const geo = new THREE.BufferGeometry().setFromPoints(pts);
-    const mat = new THREE.LineBasicMaterial({ color: resolveColor(prim) });
-    return new THREE.Line(geo, mat);
-  }
-
-  const pos = prim.position || { x: 0, y: 0, z: 0 };
-  const geo = new THREE.BufferGeometry().setFromPoints([
-    new THREE.Vector3(pos.x, pos.y, pos.z || 0),
-    new THREE.Vector3(pos.x + 1, pos.y, pos.z || 0),
-  ]);
-  const mat = new THREE.LineBasicMaterial({ color: resolveColor(prim) });
+  const mat = new THREE.LineBasicMaterial({ color });
   return new THREE.Line(geo, mat);
 }
 
-function createPrimitiveObject(prim, THREE) {
-  const color = resolveColor(prim);
+function createPrimitiveObject(prim, THREE, options = {}) {
+  const color = resolveColor(prim, options.theme);
   const type = String(prim.type || '').toLowerCase();
 
   switch (type) {
     case 'text':
     case 'mtext':
-      return createTextObject(prim, THREE);
+      return createTextObject(prim, THREE, options);
 
     case 'point': {
       const p = prim.points?.[0] || prim.position || { x: 0, y: 0, z: 0 };
@@ -90,9 +69,7 @@ function createPrimitiveObject(prim, THREE) {
         ? prim.points
         : [prim.start || { x: 0, y: 0, z: 0 }, prim.end || { x: 0, y: 0, z: 0 }];
       const pts = rawPoints.map((p) => new THREE.Vector3(p.x, p.y, p.z || 0));
-      const geo = new THREE.BufferGeometry().setFromPoints(pts);
-      const mat = new THREE.LineBasicMaterial({ color });
-      return new THREE.Line(geo, mat);
+      return createLineMesh(pts, color, prim, THREE);
     }
 
     case 'polyline':
@@ -105,9 +82,7 @@ function createPrimitiveObject(prim, THREE) {
       const rawPoints = Array.isArray(prim.points) ? prim.points : [];
       if (rawPoints.length < 2) return null;
       const pts = rawPoints.map((p) => new THREE.Vector3(p.x, p.y, p.z || 0));
-      const geo = new THREE.BufferGeometry().setFromPoints(pts);
-      const mat = new THREE.LineBasicMaterial({ color });
-      return new THREE.Line(geo, mat);
+      return createLineMesh(pts, color, prim, THREE);
     }
   }
 }
@@ -130,7 +105,7 @@ export function buildCadScene(renderModel, THREE, options = {}) {
 
   for (const prim of renderModel.primitives) {
     if (!prim) continue;
-    const obj = createPrimitiveObject(prim, THREE);
+    const obj = createPrimitiveObject(prim, THREE, options);
     if (!obj) continue;
 
     const sourceEntityId = prim.sourceEntityId || `dxf:entity:unknown`;

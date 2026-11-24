@@ -59,6 +59,7 @@ export class SceneRenderer {
     this._lastDomain = null;
     this._animId = null;
     this._isCadMode = false;
+    this._lastCadModel = null;
     this.onResize();
     this._animate();
   }
@@ -164,6 +165,7 @@ export class SceneRenderer {
 
   loadComponents(components, domain, autoFit = true) {
     this._isCadMode = false;
+    this._lastCadModel = null;
     this._lastComponents = components;
     this._lastDomain = domain;
     this.clear();
@@ -241,9 +243,10 @@ export class SceneRenderer {
   renderCadModel(renderModel, options = {}) {
     this.clear();
     this._isCadMode = true;
+    this._lastCadModel = renderModel;
     this._lastComponents = null;
     this._lastDomain = null;
-    const cadGroup = buildCadScene(renderModel, THREE, options);
+    const cadGroup = buildCadScene(renderModel, THREE, { ...options, theme: this._theme });
     this._meshGroup.add(cadGroup);
     cadGroup.traverse((node) => {
       if (node.userData && (node.userData.compId || node.userData.sourceEntityId)) {
@@ -253,8 +256,9 @@ export class SceneRenderer {
       }
     });
     if (options.autoFit !== false) {
-      this.fitAll();
-      this.setView('front');
+      const box = this._sceneBoundsBox();
+      if (box) this.fitBox(box, 0.04);
+      else this.fitAll();
     }
     return cadGroup;
   }
@@ -291,6 +295,11 @@ export class SceneRenderer {
       default: clearColor = 0x0f172a; break;
     }
     this._renderer.setClearColor(clearColor);
+    if (this._isCadMode && this._lastCadModel) {
+      this.renderCadModel(this._lastCadModel, { autoFit: false });
+    } else if (this._lastComponents && this._lastDomain) {
+      this.loadComponents(this._lastComponents, this._lastDomain, false);
+    }
   }
 
   setLabelsVisible(visible) { this._labelGroup.visible = visible; }
@@ -352,7 +361,59 @@ export class SceneRenderer {
     if (sphere) this._fitCameraToSphere(sphere, preset);
   }
 
+  _sceneBoundsBox() {
+    if (this._meshGroup.children.length === 0 && this._symbolGroup.children.length === 0) return null;
+    const box = new THREE.Box3();
+    if (this._meshGroup.children.length > 0) box.expandByObject(this._meshGroup);
+    if (this._symbolGroup.children.length > 0) box.expandByObject(this._symbolGroup);
+    if (box.isEmpty()) return null;
+    return box;
+  }
+
+  fitBox(box, marginRatio = 0.04) {
+    if (!box || box.isEmpty?.()) return;
+    const center = new THREE.Vector3();
+    box.getCenter(center);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+
+    const width = Math.max(this._container.clientWidth, 1);
+    const height = Math.max(this._container.clientHeight, 1);
+    const aspect = width / height;
+
+    const boxW = Math.max(size.x, 0.001);
+    const boxH = Math.max(size.y, 0.001);
+    const boxAspect = boxW / boxH;
+
+    let orthoRadius;
+    if (aspect >= boxAspect) {
+      orthoRadius = (boxH / 2) * (1 + marginRatio);
+    } else {
+      orthoRadius = ((boxW / aspect) / 2) * (1 + marginRatio);
+    }
+
+    this._orthoRadius = orthoRadius;
+    this._orthoCamera.left = -orthoRadius * aspect;
+    this._orthoCamera.right = orthoRadius * aspect;
+    this._orthoCamera.top = orthoRadius;
+    this._orthoCamera.bottom = -orthoRadius;
+    this._orthoCamera.updateProjectionMatrix();
+
+    const dist = Math.max(orthoRadius * 2, 500);
+    this._camera.position.set(center.x, center.y, center.z + dist);
+    this._camera.lookAt(center);
+    this._controls.target.copy(center);
+    this._controls.update();
+  }
+
   fitAll() {
+    if (this._camera === this._orthoCamera) {
+      const box = this._sceneBoundsBox();
+      if (box) {
+        this.fitBox(box, 0.04);
+        return;
+      }
+    }
     const sphere = this._sceneBoundsSphere();
     if (sphere) this._fitCameraToSphere(sphere);
   }
@@ -528,34 +589,8 @@ export class SceneRenderer {
   }
 }
 
-async function _selfCheck() {
-  const { MOCK_PCF_TEXT, MOCK_EXPECTED } = await import('../../js/mock/mock-data.js');
-  const { parsePcf } = await import('../../domains/piping/parser.js');
-  const { domain } = await import('../../domains/piping/index.js');
-  const failures = [];
-  const container = document.createElement('div');
-  container.style.width = '800px';
-  container.style.height = '600px';
-  document.body.appendChild(container);
-  try {
-    const components = parsePcf(MOCK_PCF_TEXT, { info:()=>{}, warn:()=>{}, error:()=>{}, count:()=>0 });
-    const renderer = new SceneRenderer(container);
-    renderer.loadComponents(components, domain);
-    let meshCount = 0;
-    renderer._meshGroup.traverse((child) => { if (child.isMesh) meshCount += 1; });
-    if (meshCount < MOCK_EXPECTED.scene.meshCountMin) failures.push(`meshCount: expected >= ${MOCK_EXPECTED.scene.meshCountMin}, got ${meshCount}`);
-    renderer.dispose();
-  } catch (err) {
-    failures.push(`Renderer threw error: ${err.message}`);
-  } finally {
-    container.parentNode?.removeChild(container);
-  }
-  return { pass: failures.length === 0, failures };
-}
-
 if (typeof window !== 'undefined' && window.__GLB_PCF_DEV__) {
-  _selfCheck().then(({ pass, failures }) => {
-    if (pass) capabilities.ready('scene-renderer');
-    else capabilities.fail('scene-renderer', failures);
+  import('./scene-self-check.js').then(({ runSceneRendererSelfCheck }) => {
+    runSceneRendererSelfCheck(SceneRenderer, capabilities);
   });
 }
