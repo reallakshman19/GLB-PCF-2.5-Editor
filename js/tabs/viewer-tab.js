@@ -18,6 +18,7 @@ import { VIEWER_UI_IDS, byId } from '../ui/viewer-ui-contract.js';
 import { buildRouteRenderSnapshot, diffRouteRenderSnapshot, summarizeRouteRenderDiff } from '../renderer/route-render-reconciler.js';
 import { createCadDocumentSession } from '../ui/cad/cad-document-session.js';
 import { formatCadInspectorSections } from '../ui/cad/cad-inspector-adapter.js';
+import { CadInspectorController } from '../ui/cad/cad-inspector-controller.js';
 import { CadGripOverlay } from '../renderer/cad-grip-overlay.js';
 import { CadGripController } from '../renderer/cad-grip-controller.js';
 import { CadModifyController } from '../renderer/cad-modify-controller.js';
@@ -27,7 +28,7 @@ import { CadMarqueeController } from '../renderer/cad-marquee-controller.js';
 
 let _sceneRenderer = null;
 let _cadSession = createCadDocumentSession();
-let _cadGripOverlay = null, _cadGripController = null, _cadModifyController = null, _cadLayerManager = null, _cadDraftController = null, _cadMarqueeController = null;
+let _cadGripOverlay = null, _cadGripController = null, _cadModifyController = null, _cadLayerManager = null, _cadDraftController = null, _cadMarqueeController = null, _cadInspectorController = null;
 let _components = [];
 let _selectedComponentId = null, _selectedComponent = null;
 let _lastLoadMeta = null;
@@ -91,15 +92,16 @@ function setViewerMode(mode) {
 function openComponentPanel(component, mesh = null) {
   const sidePanel = byId(VIEWER_UI_IDS.inspector);
   if (!sidePanel) return;
-  if (!component) { clearPanel(sidePanel); return; }
+  if (!component) {
+    if (_cadSession?.hasDocument?.()) { _cadInspectorController?.renderSelection([]); return; }
+    clearPanel(sidePanel); return;
+  }
   if (_cadSession?.hasDocument?.()) {
     const entityId = component.sourceEntityId || component.compId || component.id;
     const entity = _cadSession.getEntity(entityId);
+    if (entity) { _cadInspectorController?.renderSelection([entity]); return; }
     const prim = _cadSession.getRenderPrimitive(component.primitiveId || entityId) || mesh?.userData || component;
-    if (entity || prim) {
-      renderPanel(formatCadInspectorSections(entity, prim), sidePanel);
-      return;
-    }
+    if (prim) { renderPanel(formatCadInspectorSections(null, prim), sidePanel); return; }
   }
   const domain = getDomain();
   renderPanel(domain?.getInfoPanelSections?.(component) || [], sidePanel);
@@ -372,6 +374,7 @@ function destroyViewerTab() {
     window.__cadModifyController = null;
     window.__cadDraftController  = null;
     window.__cadMarqueeController = null;
+    window.__cadInspectorController = null;
   }
 }
 export function getViewerShellApi() {
@@ -383,6 +386,7 @@ export function getViewerShellApi() {
     getCadModifyController: () => _cadModifyController,
     getCadDraftController: () => _cadDraftController,
     getCadMarqueeController: () => _cadMarqueeController,
+    getCadInspectorController: () => _cadInspectorController,
     activateCadModifyTool: (t, o) => _cadModifyController?.activateTool(t, o),
     activateCadDraftTool: (t, o) => _cadDraftController?.activateTool(t, o),
     getCegGraph: () => _cegGraph,
@@ -480,9 +484,13 @@ export function initViewerTab() {
     container, renderer: _sceneRenderer, cadSession: _cadSession,
     gripController: _cadGripController, draftController: _cadDraftController, modifyController: _cadModifyController,
     onSelectionChange: (ids, entities) => {
-      openComponentPanel(entities[0] || null, null);
+      _cadInspectorController?.renderSelection(entities);
       setViewerStatus(ids.length ? `Selected ${ids.length} entities` : 'Selection cleared', 'idle');
     }, emit,
+  });
+  _cadInspectorController = new CadInspectorController({
+    container: sidePanel, renderer: _sceneRenderer, cadSession: _cadSession,
+    gripController: _cadGripController, emit,
   });
   _routeEngine = createRouteEngine();
   _masterDbStore = createMasterDbStore();
@@ -530,6 +538,7 @@ export function initViewerTab() {
     window.__cadModifyController = _cadModifyController;
     window.__cadDraftController = _cadDraftController;
     window.__cadMarqueeController = _cadMarqueeController;
+    window.__cadInspectorController = _cadInspectorController;
   }
   try {
     _hudApi = createHudOrchestrator({ container, shellApi: getViewerShellApi() });
