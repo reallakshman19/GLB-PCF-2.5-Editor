@@ -214,9 +214,20 @@ export function createHudOrchestrator({ container, shellApi }) {
     const state = store.getState();
     if (!state.visible) return;
     if (state.mode === 'line-draw') {
+      const worldPt = pickPlane(ev, state.draft?.anchorPoint?.z || 0);
+      if (!worldPt) return;
       if (state.awaitingAnchorClick || !state.draft?.anchorPoint) {
-        const worldPt = pickPlane(ev, 0);
-        if (worldPt) { const draft = safeResolveLineDraftPreview({ ...(state.draft || {}), anchorPoint: worldPt }); store.patch({ draft, awaitingAnchorClick: false, errors: draft.errors || [] }); emitHudTrace('LINE_ANCHOR_SET', { point: worldPt }); }
+        const draft = safeResolveLineDraftPreview({ ...(state.draft || {}), anchorPoint: worldPt });
+        store.patch({ draft, awaitingAnchorClick: false, errors: draft.errors || [] });
+        emitHudTrace('LINE_ANCHOR_SET', { point: worldPt });
+        return;
+      }
+      const anchor = state.draft.anchorPoint;
+      const dx = worldPt.x - anchor.x, dy = worldPt.y - anchor.y, dz = worldPt.z - anchor.z;
+      if (Math.hypot(dx, dy, dz) > 1) {
+        const cmd = `${Math.round(worldPt.x * 100) / 100},${Math.round(worldPt.y * 100) / 100},${Math.round(worldPt.z * 100) / 100}`;
+        store.patch({ draft: { ...(state.draft || {}), commandText: cmd, anchorPoint: anchor } });
+        commitCurrentLine('LINE_COMMIT');
       }
       return;
     }
@@ -281,6 +292,27 @@ export function createHudOrchestrator({ container, shellApi }) {
     if (state.mode === 'spline-draw') { const hit = pickPlane(ev, 0); if (hit) patchDraft(setSplinePreviewPoint(state.draft || {}, hit)); return; }
     if (state.mode === 'circle-draw' || state.mode === 'arc-draw' || (state.mode === 'modify-tool' && state.modifyDraft)) { const hit = pickPlane(ev, 0); if (hit) store.patch({ currentPreviewPoint: hit }); return; }
     if (state.mode !== 'line-draw') return;
+    const anchor = state.draft?.anchorPoint;
+    if (anchor) {
+      const hit = pickPlane(ev, anchor.z || 0);
+      if (hit) {
+        const dx = hit.x - anchor.x, dy = hit.y - anchor.y, dz = hit.z - anchor.z;
+        const dist = Math.hypot(dx, dy, dz);
+        if (dist > 1) {
+          const previewPt = { x: Math.round(hit.x * 100) / 100, y: Math.round(hit.y * 100) / 100, z: Math.round(hit.z * 100) / 100 };
+          const draft = {
+            ...(state.draft || {}),
+            previewPoint: previewPt,
+            lengthMm: Math.round(dist),
+            dx: Math.round(dx * 100) / 100,
+            dy: Math.round(dy * 100) / 100,
+            dz: Math.round(dz * 100) / 100,
+          };
+          store.patch({ draft, currentPreviewPoint: previewPt });
+          return;
+        }
+      }
+    }
     const rect = container.getBoundingClientRect(), axis = String(state.draft?.axis || 'X').toUpperCase();
     let sign = state.draft?.sign < 0 ? -1 : 1;
     if (axis === 'X') sign = ev.clientX >= rect.left + rect.width / 2 ? 1 : -1;
