@@ -62,13 +62,19 @@ export function createHudOrchestrator({ container, shellApi }) {
   };
   const selectLater = (inserted, reason) => inserted && setTimeout(() => { try { shellApi.selectComponent?.(inserted, null, reason); } catch (_) {} }, 0);
   const addShape = (comp) => { shellApi.appendComponent(comp); shellApi.renderer?.addComponent?.(comp, shellApi.getDomain?.(), false); };
+  const autoCollapseBm1 = () => {
+    try { shellApi?.bm1Dashboard?.collapse?.(); } catch (_) {}
+    try { if (typeof window !== 'undefined') window.__bm1Dashboard?.collapse?.(); } catch (_) {}
+  };
   const activateLine = () => {
+    autoCollapseBm1();
     const nextDraft = buildInitialLineDraft(shellApi, store.getState().draft || {});
     const awaitingAnchorClick = !nextDraft.anchorPoint;
     store.patch({ visible: true, mode: 'line-draw', draft: nextDraft, awaitingAnchorClick, errors: [] });
     emitHudTrace('LINE_MODE_OPEN', { axis: nextDraft.axis, routeId: nextDraft.routeId || null, awaitingAnchorClick });
   };
   const activatePolyline = () => {
+    autoCollapseBm1();
     const routeId = shellApi?.getRouteEngine?.()?.getActiveRoute?.()?.id || null;
     const startPoint = hasRealRouteAnchor(shellApi) ? getActiveRouteAnchor(shellApi) : null;
     const draft = createPolylineDraft(startPoint, { routeId });
@@ -76,14 +82,24 @@ export function createHudOrchestrator({ container, shellApi }) {
     emitHudTrace('POLYLINE_MODE_OPEN', { routeId, hasStartPoint: Boolean(startPoint) });
   };
   const activateSpline = () => {
+    autoCollapseBm1();
     const startPoint = hasRealRouteAnchor(shellApi) ? getActiveRouteAnchor(shellApi) : null;
     const draft = createSplineDraft(startPoint);
     store.patch({ visible: true, mode: 'spline-draw', draft, draftPoints: draft.points, errors: [] });
     emitHudTrace('SPLINE_MODE_OPEN', { hasStartPoint: Boolean(startPoint) });
   };
-  const activateCircle = () => { store.patch({ visible: true, mode: 'circle-draw', draftPoints: [], errors: [] }); emitHudTrace('CIRCLE_MODE_OPEN'); };
-  const activateArc = () => { store.patch({ visible: true, mode: 'arc-draw', draftPoints: [], errors: [] }); emitHudTrace('ARC_MODE_OPEN'); };
+  const activateCircle = () => {
+    autoCollapseBm1();
+    store.patch({ visible: true, mode: 'circle-draw', draftPoints: [], errors: [] });
+    emitHudTrace('CIRCLE_MODE_OPEN');
+  };
+  const activateArc = () => {
+    autoCollapseBm1();
+    store.patch({ visible: true, mode: 'arc-draw', draftPoints: [], errors: [] });
+    emitHudTrace('ARC_MODE_OPEN');
+  };
   const activateInsert = (component) => {
+    autoCollapseBm1();
     const ctx = resolveInsertDefaults(component, shellApi);
     store.patch({ visible: true, mode: 'insert-component', insertContext: ctx, provenance: ctx.provenance || 'default', errors: [] });
     emitHudTrace('INSERT_MODE_OPEN', { component: ctx.component, point: ctx.point, provenance: ctx.provenance || 'default', matchKey: ctx.resolvedMatchKey || null }, true);
