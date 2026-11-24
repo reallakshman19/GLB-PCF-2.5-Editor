@@ -478,7 +478,7 @@ export function initViewerTab() {
   const sidePanel = byId(VIEWER_UI_IDS.inspector);
   if (!container) { console.warn('[viewer-tab] Missing viewer canvas container'); return; }
   _sceneRenderer = new SceneRenderer(container);
-  const THREE = (typeof window !== 'undefined' && window.THREE) || null;
+  const THREE = _sceneRenderer?.getThree?.() || (typeof window !== 'undefined' && window.THREE) || null;
   _cadGripOverlay = new CadGripOverlay(THREE);
   _sceneRenderer.addOverlayGroup?.(_cadGripOverlay.group);
   _cadGripController = new CadGripController({
