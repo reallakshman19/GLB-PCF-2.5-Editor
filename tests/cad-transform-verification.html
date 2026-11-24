@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CAD Transform & Modify Toolset Verification (Mini-Phase 4)</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://esm.sh/three@0.160.0",
+      "three/addons/": "https://esm.sh/three@0.160.0/examples/jsm/",
+      "pipe-component-data": "./vendor/pipe-component-data/src/index.js",
+      "node:assert": "./vendor/shims/node-assert.js",
+      "node:assert/strict": "./vendor/shims/node-assert.js",
+      "assert": "./vendor/shims/node-assert.js"
+    }
+  }
+  </script>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #topbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+    }
+    h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: #38bdf8;
+    }
+    .action-btn {
+      background: #0284c7;
+      color: #ffffff;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .action-btn:hover { background: #0369a1; }
+    .action-btn.accent { background: #10b981; }
+    .action-btn.accent:hover { background: #059669; }
+    .action-btn.secondary { background: #475569; }
+    #main-area {
+      flex: 1;
+      display: flex;
+      position: relative;
+    }
+    #canvas-container {
+      flex: 1;
+      position: relative;
+      background: #090d16;
+      cursor: crosshair;
+    }
+    #telemetry-panel {
+      width: 380px;
+      background: #0f172a;
+      border-left: 1px solid #334155;
+      padding: 14px 16px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+    }
+    .section-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #94a3b8;
+      margin-bottom: 8px;
+    }
+    .metric-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 0;
+      font-size: 12px;
+      border-bottom: 1px solid #1e293b;
+    }
+    .metric-key { color: #94a3b8; }
+    .metric-val { font-weight: 600; font-family: monospace; color: #f1f5f9; }
+    .metric-val.ok { color: #34d399; }
+    .test-result {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      border-radius: 4px;
+      background: #1e293b;
+      margin-bottom: 6px;
+      font-size: 12px;
+    }
+    .test-result.passed { border-left: 4px solid #10b981; }
+    .test-result.failed { border-left: 4px solid #ef4444; }
+  </style>
+</head>
+<body>
+  <div id="topbar">
+    <h1>CAD Transform & Modify Toolset (Mini-Phase 4)</h1>
+    <button class="action-btn accent" id="btn-run-all">Run Verification Suite</button>
+    <button class="action-btn" id="btn-test-stretch">Stretch (S)</button>
+    <button class="action-btn" id="btn-test-rotate">Rotate (RO)</button>
+    <button class="action-btn" id="btn-test-scale">Scale (SC)</button>
+    <button class="action-btn" id="btn-test-copy">Copy (CO)</button>
+    <button class="action-btn secondary" id="btn-test-undo">Undo</button>
+  </div>
+  <div id="main-area">
+    <div id="canvas-container"></div>
+    <div id="telemetry-panel">
+      <div>
+        <div class="section-title">Transform Tool Telemetry</div>
+        <div class="metric-row"><span class="metric-key">Active Tool:</span><span class="metric-val ok" id="val-active-tool">IDLE</span></div>
+        <div class="metric-row"><span class="metric-key">Status Prompt:</span><span class="metric-val" id="val-prompt">—</span></div>
+        <div class="metric-row"><span class="metric-key">Selected Entities:</span><span class="metric-val" id="val-sel-count">0</span></div>
+        <div class="metric-row"><span class="metric-key">Last Vector / Metric:</span><span class="metric-val" id="val-metric">—</span></div>
+      </div>
+      <div>
+        <div class="section-title">Automated Verification Suite</div>
+        <div id="test-results-container">
+          <div class="test-result" id="res-t1"><span>1. Interactive Stretch & Outer Pin</span><span class="metric-val">PENDING</span></div>
+          <div class="test-result" id="res-t2"><span>2. Angular Rotation Around Pivot</span><span class="metric-val">PENDING</span></div>
+          <div class="test-result" id="res-t3"><span>3. Relative Scale Factor</span><span class="metric-val">PENDING</span></div>
+          <div class="test-result" id="res-t4"><span>4. Copy & New Handle Allocation</span><span class="metric-val">PENDING</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    window.THREE = THREE;
+
+    import { SceneRenderer } from '../js/renderer/scene-renderer.js';
+    import { createCadDocumentSession } from '../js/ui/cad/cad-document-session.js';
+    import { CadGripOverlay } from '../js/renderer/cad-grip-overlay.js';
+    import { CadGripController } from '../js/renderer/cad-grip-controller.js';
+    import { CadModifyController } from '../js/renderer/cad-modify-controller.js';
+    import { CadTransformTool } from '../js/renderer/cad-transform-controller.js';
+    import { DxfEntity } from '../formats/dxf/model/dxf-entity.js';
+
+    let renderer, session, gripController, modifyController;
+
+    async function init() {
+      const container = document.getElementById('canvas-container');
+      renderer = new SceneRenderer(container);
+      renderer.setVisualProfile?.('draft-2d');
+
+      session = createCadDocumentSession();
+
+      const gripOverlay = new CadGripOverlay(THREE);
+      renderer.addOverlayGroup(gripOverlay.group);
+
+      gripController = new CadGripController({
+        container,
+        renderer,
+        overlay: gripOverlay,
+        cadSession: session,
+      });
+
+      modifyController = new CadModifyController({
+        container,
+        renderer,
+        cadSession: session,
+        overlay: gripOverlay,
+        gripController,
+        onPromptChange: (p) => {
+          document.getElementById('val-prompt').textContent = p || '—';
+          document.getElementById('val-active-tool').textContent = modifyController.transformController?.activeTool || modifyController.activeTool || 'IDLE';
+        },
+      });
+
+      // Load connected test shape:
+      // Line 1: (50, 50) -> (250, 50)
+      // Line 2: (250, 50) -> (250, 250) (connected at 250, 50)
+      // Line 3: (250, 250) -> (50, 250) (connected at 250, 250)
+      // Circle: Center (400, 150), Radius 50
+      const minimalDxf = `0\nSECTION\n2\nENTITIES\n` +
+        `0\nLINE\n5\n10\n8\n0\n10\n50\n20\n50\n30\n0\n11\n250\n21\n50\n31\n0\n` +
+        `0\nLINE\n5\n11\n8\n0\n10\n250\n20\n50\n30\n0\n11\n250\n21\n250\n31\n0\n` +
+        `0\nLINE\n5\n12\n8\n0\n10\n250\n20\n250\n30\n0\n11\n50\n21\n250\n31\n0\n` +
+        `0\nCIRCLE\n5\n13\n8\n0\n10\n400\n20\n150\n30\n0\n40\n50\n` +
+        `0\nENDSEC\n0\nEOF`;
+
+      const { renderModel } = session.loadDxf(minimalDxf, 'test-transforms.dxf');
+      renderer.renderCadModel(renderModel, { autoFit: true });
+
+      // Select Line 1 by default
+      const line1 = session.document.entities[0];
+      session.selectionManager.select([line1.id]);
+      gripController.setSelectedEntities([line1], session.document);
+      document.getElementById('val-sel-count').textContent = '1';
+
+      window.harness = {
+        session,
+        renderer,
+        gripController,
+        modifyController,
+        runAllTests,
+        triggerStretch,
+        triggerRotate,
+        triggerScale,
+        triggerCopy,
+      };
+
+      document.getElementById('btn-run-all').addEventListener('click', runAllTests);
+      document.getElementById('btn-test-stretch').addEventListener('click', triggerStretch);
+      document.getElementById('btn-test-rotate').addEventListener('click', triggerRotate);
+      document.getElementById('btn-test-scale').addEventListener('click', triggerScale);
+      document.getElementById('btn-test-copy').addEventListener('click', triggerCopy);
+      document.getElementById('btn-test-undo').addEventListener('click', () => {
+        session.undo();
+        renderer.renderCadModel(session.renderModel);
+        document.getElementById('val-metric').textContent = 'UNDO_EXECUTED';
+      });
+    }
+
+    function triggerStretch() {
+      const line1 = session.document.entities[0];
+      const line2 = session.document.entities[1];
+      session.selectionManager.select([line1.id, line2.id]);
+      gripController.setSelectedEntities([line1, line2], session.document);
+
+      // Crossing window around (250, 50)
+      const crossingBox = { minX: 200, maxX: 300, minY: 20, maxY: 80 };
+      modifyController.activateTool(CadTransformTool.STRETCH, { crossingBox });
+
+      // Step 1: Base Point (250, 50)
+      modifyController.transformController.processAction(null, { x: 250, y: 50, z: 0 });
+      // Step 2: Second Point (300, 80) -> commits stretch
+      modifyController.transformController.processAction(null, { x: 300, y: 80, z: 0 });
+
+      document.getElementById('val-metric').textContent = 'ΔX=+50, ΔY=+30';
+      renderer.renderCadModel(session.renderModel);
+    }
+
+    function triggerRotate() {
+      const line1 = session.document.entities[0];
+      session.selectionManager.select([line1.id]);
+      gripController.setSelectedEntities([line1], session.document);
+
+      modifyController.activateTool(CadTransformTool.ROTATE);
+      // Step 1: Pivot around (50, 50)
+      modifyController.transformController.processAction(null, { x: 50, y: 50, z: 0 });
+      // Step 2: 90 deg CCW (50, 250)
+      modifyController.transformController.processAction(null, { x: 50, y: 250, z: 0 });
+
+      document.getElementById('val-metric').textContent = 'Angle = 90.0°';
+      renderer.renderCadModel(session.renderModel);
+    }
+
+    function triggerScale() {
+      const circle = session.document.entities.find(e => e.type === 'CIRCLE');
+      session.selectionManager.select([circle.id]);
+      gripController.setSelectedEntities([circle], session.document);
+
+      modifyController.activateTool(CadTransformTool.SCALE);
+      // Step 1: Base point (400, 150)
+      modifyController.transformController.processAction(null, { x: 400, y: 150, z: 0 });
+      // Step 2: Target (550, 150) -> dist=150 -> factor = 1.5x
+      modifyController.transformController.processAction(null, { x: 550, y: 150, z: 0 });
+
+      document.getElementById('val-metric').textContent = 'Factor = 1.5x';
+      renderer.renderCadModel(session.renderModel);
+    }
+
+    function triggerCopy() {
+      const line1 = session.document.entities[0];
+      session.selectionManager.select([line1.id]);
+
+      modifyController.activateTool(CadTransformTool.COPY);
+      // Step 1: Base point (0, 0)
+      modifyController.transformController.processAction(null, { x: 0, y: 0, z: 0 });
+      // Step 2: Displacement (0, 150)
+      modifyController.transformController.processAction(null, { x: 0, y: 150, z: 0 });
+
+      document.getElementById('val-metric').textContent = 'Copied (ΔY=+150)';
+      document.getElementById('val-sel-count').textContent = String(session.document.entities.length);
+      renderer.renderCadModel(session.renderModel);
+    }
+
+    function setTestStatus(id, passed, msg) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.className = `test-result ${passed ? 'passed' : 'failed'}`;
+      el.querySelector('.metric-val').textContent = passed ? 'PASS' : `FAIL (${msg})`;
+      el.querySelector('.metric-val').className = `metric-val ${passed ? 'ok' : ''}`;
+    }
+
+    async function runAllTests() {
+      console.log('Running CAD Transform & Modify Toolset Verification Suite...');
+
+      // Test 1: Interactive Stretch & Outer Pin
+      try {
+        const line1 = session.document.entities[0];
+        const line2 = session.document.entities[1];
+        const origStart1 = { ...line1.geometry.start };
+        const origEnd2 = { ...line2.geometry.end };
+
+        triggerStretch();
+
+        if (line1.geometry.start.x !== origStart1.x || line1.geometry.start.y !== origStart1.y) {
+          throw new Error('Outer vertex Line 1 start was not pinned');
+        }
+        if (line2.geometry.end.x !== origEnd2.x || line2.geometry.end.y !== origEnd2.y) {
+          throw new Error('Outer vertex Line 2 end was not pinned');
+        }
+        if (line1.geometry.end.x !== 300 || line1.geometry.end.y !== 80) {
+          throw new Error(`Line 1 end was not stretched properly: got (${line1.geometry.end.x}, ${line1.geometry.end.y})`);
+        }
+        if (line2.geometry.start.x !== 300 || line2.geometry.start.y !== 80) {
+          throw new Error(`Line 2 start was not stretched properly: got (${line2.geometry.start.x}, ${line2.geometry.start.y})`);
+        }
+
+        // Test Undo
+        session.undo();
+        renderer.renderCadModel(session.renderModel);
+        if (line1.geometry.end.x !== 250 || line2.geometry.start.x !== 250) {
+          throw new Error('Undo did not restore original vertex positions');
+        }
+
+        setTestStatus('res-t1', true);
+      } catch (err) {
+        console.error(err);
+        setTestStatus('res-t1', false, err.message);
+      }
+
+      // Test 2: Angular Rotation
+      try {
+        const line1 = session.document.entities[0];
+        const origEndX = line1.geometry.end.x;
+
+        triggerRotate();
+
+        if (Math.abs(line1.geometry.start.x - 50) > 1e-3 || Math.abs(line1.geometry.start.y - 50) > 1e-3) {
+          throw new Error('Pivot base point moved during rotation');
+        }
+        if (Math.abs(line1.geometry.end.x - 50) > 1e-3 || Math.abs(line1.geometry.end.y - 250) > 1e-3) {
+          throw new Error(`End point was not rotated 90 deg: got (${line1.geometry.end.x}, ${line1.geometry.end.y})`);
+        }
+
+        // Undo
+        session.undo();
+        renderer.renderCadModel(session.renderModel);
+        if (Math.abs(line1.geometry.end.x - origEndX) > 1e-3) {
+          throw new Error('Undo did not restore rotated entity');
+        }
+
+        setTestStatus('res-t2', true);
+      } catch (err) {
+        console.error(err);
+        setTestStatus('res-t2', false, err.message);
+      }
+
+      // Test 3: Relative Scale Factor
+      try {
+        const circle = session.document.entities.find(e => e.type === 'CIRCLE');
+        const origR = circle.geometry.radius;
+
+        triggerScale();
+
+        if (Math.abs(circle.geometry.radius - 75) > 1e-3) {
+          throw new Error(`Circle radius was not scaled to 75: got ${circle.geometry.radius}`);
+        }
+
+        // Undo
+        session.undo();
+        renderer.renderCadModel(session.renderModel);
+        if (Math.abs(circle.geometry.radius - origR) > 1e-3) {
+          throw new Error('Undo did not restore scaled entity');
+        }
+
+        setTestStatus('res-t3', true);
+      } catch (err) {
+        console.error(err);
+        setTestStatus('res-t3', false, err.message);
+      }
+
+      // Test 4: Copy & New Handle Allocation
+      try {
+        const initialCount = session.document.entities.length;
+        triggerCopy();
+
+        if (session.document.entities.length !== initialCount + 1) {
+          throw new Error(`Entity count did not increase: expected ${initialCount + 1}, got ${session.document.entities.length}`);
+        }
+
+        const clone = session.document.entities[session.document.entities.length - 1];
+        if (!clone.handle) {
+          throw new Error('Cloned entity does not have an allocated handle');
+        }
+
+        // Undo
+        session.undo();
+        renderer.renderCadModel(session.renderModel);
+        if (session.document.entities.length !== initialCount) {
+          throw new Error('Undo did not remove copied entity');
+        }
+
+        setTestStatus('res-t4', true);
+      } catch (err) {
+        console.error(err);
+        setTestStatus('res-t4', false, err.message);
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

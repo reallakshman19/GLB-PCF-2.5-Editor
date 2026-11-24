@@ -245,7 +245,7 @@ function buildViewerUiBindingsConfig() {
     onShowHudInsertMode: (component) => _hudApi?.showInsertMode?.(component),
     onActivateModifyTool: (tool) => {
       if (_cadSession?.hasDocument?.()) {
-        if (tool === 'MOVE') { _cadModifyController?.activateTool('MOVE'); return; }
+        if (['MOVE', 'STRETCH', 'ROTATE', 'SCALE', 'COPY'].includes(tool)) { _cadModifyController?.activateTool(tool); return; }
         if (tool === 'DELETE') { _cadModifyController?.deleteSelection?.(); return; }
       }
       _hudApi?.activateModifyTool?.(tool);

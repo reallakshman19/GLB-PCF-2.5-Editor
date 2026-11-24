@@ -16,9 +16,12 @@ import {
   OffsetCommand,
   TrimEntitiesCommand,
   ExtendEntitiesCommand,
-  MoveEntitiesCommand,
   DeleteEntitiesCommand,
 } from '../../core/commands/cad/index.js';
+import {
+  CadTransformController,
+  CadTransformTool,
+} from './cad-transform-controller.js';
 
 export const CadModifyTool = Object.freeze({
   FILLET: 'FILLET',
@@ -27,6 +30,10 @@ export const CadModifyTool = Object.freeze({
   TRIM: 'TRIM',
   EXTEND: 'EXTEND',
   MOVE: 'MOVE',
+  COPY: 'COPY',
+  ROTATE: 'ROTATE',
+  SCALE: 'SCALE',
+  STRETCH: 'STRETCH',
 });
 
 export class CadModifyController {
@@ -56,6 +63,18 @@ export class CadModifyController {
     this.snapController = snapController;
     this.onPromptChange = onPromptChange || (() => {});
     this.emit = emit || (() => {});
+
+    this.transformController = new CadTransformController({
+      container,
+      renderer,
+      cadSession,
+      overlay,
+      gripController,
+      snapController,
+      onPromptChange: (p) => this.onPromptChange(p),
+      emit: this.emit,
+      autoAttach: false,
+    });
 
     this.activeTool = null;
     this.step = 0;
@@ -123,26 +142,19 @@ export class CadModifyController {
     const upper = String(toolName || '').toUpperCase();
     if (!Object.values(CadModifyTool).includes(upper)) {
       this.cancelTool();
-      return;
+      return false;
+    }
+
+    if ([CadTransformTool.MOVE, CadTransformTool.COPY, CadTransformTool.ROTATE, CadTransformTool.SCALE, CadTransformTool.STRETCH].includes(upper)) {
+      this.cancelTool();
+      return this.transformController.activateTool(upper, options);
     }
 
     this.activeTool = upper;
     this.pickedEntity1 = null;
     this.pickedEntity2 = null;
     this.basePoint = null;
-
-    if (upper === CadModifyTool.MOVE) {
-      const selIds = this.cadSession?.selectionManager?.getIds() || [];
-      if (selIds.length > 0) {
-        this.targetEntityIds = [...selIds];
-        this.step = 1;
-      } else {
-        this.targetEntityIds = [];
-        this.step = 0;
-      }
-    } else {
-      this.step = 1;
-    }
+    this.step = 1;
 
     if (Number.isFinite(options.radius)) this.params.filletRadius = Math.max(0, options.radius);
     if (Number.isFinite(options.dist1)) this.params.chamferDist1 = Math.max(0, options.dist1);
@@ -161,9 +173,11 @@ export class CadModifyController {
       timestamp: Date.now(),
       details: { tool: this.activeTool, params: { ...this.params } },
     });
+    return true;
   }
 
   cancelTool() {
+    this.transformController?.cancelTool?.();
     if (!this.activeTool) return;
     const priorTool = this.activeTool;
     this.activeTool = null;
@@ -190,10 +204,13 @@ export class CadModifyController {
   }
 
   isToolActive() {
-    return Boolean(this.activeTool);
+    return Boolean(this.activeTool || this.transformController?.activeTool);
   }
 
   getStatusPrompt() {
+    if (this.transformController?.activeTool) {
+      return this.transformController.getStatusPrompt();
+    }
     if (!this.activeTool) return '';
     switch (this.activeTool) {
       case CadModifyTool.MOVE:
@@ -252,6 +269,12 @@ export class CadModifyController {
   }
 
   handlePointerClick(ev) {
+    if (this.transformController?.activeTool) {
+      this.transformController.handlePointerClick(ev);
+      ev.stopPropagation();
+      return;
+    }
+
     if (!this.activeTool || !this.cadSession?.hasDocument?.()) return;
     if (ev.target?.closest?.('.hud-overlay') || ev.target?.closest?.('.masterdb-popup-portal')) return;
 
@@ -276,97 +299,15 @@ export class CadModifyController {
         return this._processTrim(hitEntity, clickPoint);
       case CadModifyTool.EXTEND:
         return this._processExtend(hitEntity, clickPoint);
-      case CadModifyTool.MOVE:
-        return this._processMove(hitEntity, clickPoint);
       default:
         return null;
     }
   }
 
   handlePointerMove(ev) {
-    if (this.activeTool !== CadModifyTool.MOVE || this.step !== 2 || !this.basePoint) return;
-    const rawPt = this._pickWorldPoint(ev, this.basePoint.z || 0);
-    if (!rawPt) return;
-
-    let targetPt = rawPt;
-    if (this.snapController?.isSnapEnabled?.()) {
-      const snap = this.snapController.resolveSnap(rawPt, this.basePoint);
-      if (snap?.point) {
-        targetPt = snap.point;
-        this.renderer?.setSnapGlyph?.(snap);
-      } else {
-        this.renderer?.clearSnapGlyph?.();
-      }
+    if (this.transformController?.activeTool) {
+      this.transformController.handlePointerMove(ev);
     }
-    this.overlay?.setPreviewStretch?.(this.basePoint, targetPt);
-  }
-
-  _processMove(hitEntity, clickPoint) {
-    if (this.step === 0) {
-      if (hitEntity) {
-        if (!this.targetEntityIds.includes(hitEntity.id)) {
-          this.targetEntityIds.push(hitEntity.id);
-        }
-        this.cadSession.selectionManager?.select(this.targetEntityIds);
-        const entities = this.targetEntityIds.map((id) => this.cadSession.getEntity(id)).filter(Boolean);
-        this.gripController?.setSelectedEntities(entities, this.cadSession.document);
-      }
-      if (this.targetEntityIds.length > 0) {
-        this.step = 1;
-        this._updatePrompt();
-      }
-      return null;
-    }
-
-    if (this.step === 1) {
-      let basePt = clickPoint;
-      if (this.snapController?.isSnapEnabled?.()) {
-        const snap = this.snapController.resolveSnap(clickPoint);
-        if (snap?.point) basePt = snap.point;
-      }
-      this.basePoint = { ...basePt };
-      this.step = 2;
-      this._updatePrompt();
-      return null;
-    }
-
-    if (this.step === 2 && this.basePoint) {
-      let targetPt = clickPoint;
-      if (this.snapController?.isSnapEnabled?.()) {
-        const snap = this.snapController.resolveSnap(clickPoint, this.basePoint);
-        if (snap?.point) targetPt = snap.point;
-      }
-      const dx = targetPt.x - this.basePoint.x;
-      const dy = targetPt.y - this.basePoint.y;
-      const dz = (targetPt.z || 0) - (this.basePoint.z || 0);
-
-      this.overlay?.clearPreviewStretch?.();
-      this.renderer?.clearSnapGlyph?.();
-
-      const idsToMove = this.targetEntityIds.length
-        ? this.targetEntityIds
-        : (this.cadSession.selectionManager?.getIds() || []);
-
-      if (idsToMove.length && (Math.abs(dx) > 1e-4 || Math.abs(dy) > 1e-4 || Math.abs(dz) > 1e-4)) {
-        const cmd = new MoveEntitiesCommand(idsToMove, dx, dy, dz);
-        const res = this.cadSession.executeCommand(cmd);
-        this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
-        const moved = idsToMove.map((id) => this.cadSession.getEntity(id)).filter(Boolean);
-        this.gripController?.setSelectedEntities(moved, this.cadSession.document);
-        this.emit('debug:trace', {
-          scope: 'cad-modify',
-          event: 'MOVE_COMMIT',
-          ok: true,
-          timestamp: Date.now(),
-          details: { count: idsToMove.length, dx, dy, dz },
-        });
-        this.cancelTool();
-        return res;
-      }
-      this.cancelTool();
-      return null;
-    }
-    return null;
   }
 
   deleteSelection() {
@@ -535,6 +476,9 @@ export class CadModifyController {
   }
 
   handleKeyDown(ev) {
+    if (this.transformController?.activeTool) {
+      this.transformController.handleKeyDown(ev);
+    }
     if (ev.key === 'Escape') {
       if (this.activeTool) {
         this.cancelTool();
@@ -550,10 +494,19 @@ export class CadModifyController {
           ev.stopPropagation();
         }
       }
+    } else {
+      const isTyping = /input|textarea|select/i.test(ev.target?.tagName || '');
+      if (!isTyping && this.cadSession?.hasDocument?.() && !this.activeTool && !this.transformController?.activeTool) {
+        const k = ev.key.toUpperCase();
+        if (k === 'M') { this.activateTool('MOVE'); ev.preventDefault(); }
+        else if (k === 'S') { this.activateTool('STRETCH'); ev.preventDefault(); }
+        else if (k === 'R') { this.activateTool('ROTATE'); ev.preventDefault(); }
+      }
     }
   }
 
   destroy() {
+    this.transformController?.destroy?.();
     this.cancelTool();
     this.detachEvents();
   }
