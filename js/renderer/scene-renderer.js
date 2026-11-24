@@ -15,6 +15,8 @@ import { buildHudPreviewObject } from './hud-preview-builder.js';
 
 const PAN_MOUSE = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
 const ROTATE_MOUSE = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+const PRESET_ALIASES = { ne: 'iso-ne', nw: 'iso-nw', se: 'iso-se', sw: 'iso-sw', t: 'plan', top: 'plan', f: 'front', r: 'right', l: 'left', b: 'back' };
+const resolvePreset = (p) => PRESET_ALIASES[String(p || '').trim().toLowerCase()] || String(p || '').trim().toLowerCase();
 
 export class SceneRenderer {
   constructor(container) {
@@ -334,13 +336,16 @@ export class SceneRenderer {
     if (this._camera === this._orthoCamera) this._syncOrthoFrustum(r * (preset ? 1.05 : 1.1));
     const dist = this._camera === this._perspectiveCamera ? this._perspectiveFitDistance(r) : (r * 2.2);
     const dir = new THREE.Vector3(0, 0, 1);
-    if (preset) {
+    const pKey = preset ? resolvePreset(preset) : null;
+    if (pKey) {
       const dirs = this._isCadMode
         ? { 'iso-ne': [1, 1, 1], 'iso-nw': [-1, 1, 1], 'iso-se': [1, -1, 1], 'iso-sw': [-1, -1, 1], plan: [0, 0, 1], front: [0, 0, 1], right: [1, 0, 0], left: [-1, 0, 0], back: [0, 0, -1] }
         : { 'iso-ne': [1, 1, 1], 'iso-nw': [-1, 1, 1], 'iso-se': [1, 1, -1], 'iso-sw': [-1, 1, -1], plan: [0, 1, 0], front: [0, 0, 1], right: [1, 0, 0], left: [-1, 0, 0], back: [0, 0, -1] };
-      dir.set(...(dirs[preset] || (this._isCadMode ? dirs.plan : dirs.front)));
+      dir.set(...(dirs[pKey] || (this._isCadMode ? dirs.plan : dirs.front)));
     } else if (this._visualProfile === '3d') dir.set(1, 1, 1);
-    if (this._isCadMode) this._camera.up.set(0, 1, 0);
+    const upVector = (!this._isCadMode && pKey === 'plan') ? [0, 0, -1] : [0, 1, 0];
+    this._camera.up.set(...upVector);
+    this._controls.object.up.set(...upVector);
     this._camera.position.copy(sphere.center).add(dir.normalize().multiplyScalar(dist));
     this._camera.lookAt(sphere.center);
     if (this._camera === this._perspectiveCamera) {
@@ -354,8 +359,8 @@ export class SceneRenderer {
   }
 
   setView(preset) {
-    const sphere = this._sceneBoundsSphere();
-    if (sphere) this._fitCameraToSphere(sphere, preset);
+    const sphere = this._sceneBoundsSphere() || new THREE.Sphere(new THREE.Vector3(0, 0, 0), 500);
+    this._fitCameraToSphere(sphere, preset);
   }
 
   _sceneBoundsBox() {
@@ -413,8 +418,8 @@ export class SceneRenderer {
         return;
       }
     }
-    const sphere = this._sceneBoundsSphere();
-    if (sphere) this._fitCameraToSphere(sphere);
+    const sphere = this._sceneBoundsSphere() || new THREE.Sphere(new THREE.Vector3(0, 0, 0), 500);
+    this._fitCameraToSphere(sphere);
     this.updateGrid();
   }
 
