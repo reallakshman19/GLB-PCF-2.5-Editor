@@ -51,10 +51,11 @@ function readTextFile(file) {
 }
 
 export function initMacroTerminal(options) {
-  const {
+  let {
     container = document.getElementById('hifi-viewer-canvas'), renderer = null, getComponents, setComponents, getDomain,
     getRouteEngine = null, setStatus = () => {}, addComponents = null, refreshModel = null,
   } = options || {};
+  if (typeof getRouteEngine !== 'function') getRouteEngine = () => null;
   if (!container || !renderer || typeof getComponents !== 'function' || typeof setComponents !== 'function' || typeof getDomain !== 'function') {
     console.error('initMacroTerminal requires container, renderer, getComponents, setComponents, getDomain');
     return null;

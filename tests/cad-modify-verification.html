@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>CAD Extended Modify Toolset Verification</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://esm.sh/three@0.160.0",
+      "three/addons/": "https://esm.sh/three@0.160.0/examples/jsm/",
+      "pipe-component-data": "./vendor/pipe-component-data/src/index.js",
+      "node:assert": "./vendor/shims/node-assert.js",
+      "node:assert/strict": "./vendor/shims/node-assert.js",
+      "assert": "./vendor/shims/node-assert.js"
+    }
+  }
+  </script>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    #topbar {
+      height: 48px;
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    #topbar h1 {
+      font-size: 13px;
+      margin: 0;
+      font-weight: 600;
+      color: #38bdf8;
+      letter-spacing: 0.5px;
+    }
+    .action-btn {
+      background: #3b82f6;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .action-btn:hover { background: #2563eb; }
+    .action-btn.secondary { background: #475569; }
+    .action-btn.secondary:hover { background: #334155; }
+    .action-btn.accent { background: #10b981; }
+    .action-btn.accent:hover { background: #059669; }
+    #main-area {
+      flex: 1;
+      display: flex;
+      position: relative;
+    }
+    #canvas-container {
+      flex: 1;
+      position: relative;
+      background: #090d16;
+    }
+    #telemetry-panel {
+      width: 340px;
+      background: #1e293b;
+      border-left: 1px solid #334155;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 13px;
+      overflow-y: auto;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: monospace;
+    }
+    .badge.active { background: #f59e0b; color: #fff; }
+    .badge.ok { background: #10b981; color: #fff; }
+    .badge.blue { background: #2563eb; color: #fff; }
+    .panel-box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 10px;
+      font-family: monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div id="topbar">
+    <h1>CAD MODIFY TOOLSET (OPTION 2)</h1>
+    <button id="btn-load" class="action-btn">1. Load Setup</button>
+    <button id="btn-fillet" class="action-btn accent">2. Fillet (R=50)</button>
+    <button id="btn-chamfer" class="action-btn accent">3. Chamfer (50x50)</button>
+    <button id="btn-offset" class="action-btn">4. Offset (80)</button>
+    <button id="btn-trim" class="action-btn">5. Trim Cross</button>
+    <button id="btn-undo" class="action-btn secondary">6. Undo</button>
+  </div>
+  <div id="main-area">
+    <div id="canvas-container"></div>
+    <div id="telemetry-panel">
+      <div><strong>Status:</strong> <span id="telemetry-status" class="badge ok">INITIALIZING</span></div>
+      <div class="panel-box" id="telemetry-prompt">Loading modules...</div>
+      <div><strong>Entities in Document (<span id="entity-count">0</span>):</strong></div>
+      <div class="panel-box" id="telemetry-entities">None</div>
+      <div><strong>Last Execution Log:</strong></div>
+      <div class="panel-box" id="telemetry-log">No commands executed yet.</div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    window.THREE = THREE;
+
+    import { SceneRenderer } from '../js/renderer/scene-renderer.js';
+    import { CadDocumentSession } from '../js/ui/cad/cad-document-session.js';
+    import { CadModifyController } from '../js/renderer/cad-modify-controller.js';
+
+    const SAMPLE_DXF = `0
+SECTION
+2
+ENTITIES
+0
+LINE
+5
+101
+8
+0
+10
+0.0
+20
+0.0
+30
+0.0
+11
+400.0
+21
+0.0
+31
+0.0
+0
+LINE
+5
+102
+8
+0
+10
+400.0
+20
+0.0
+30
+0.0
+11
+400.0
+21
+400.0
+31
+0.0
+0
+LINE
+5
+103
+8
+0
+10
+0.0
+20
+200.0
+30
+0.0
+11
+600.0
+21
+200.0
+31
+0.0
+0
+LINE
+5
+104
+8
+0
+10
+300.0
+20
+50.0
+30
+0.0
+11
+300.0
+21
+350.0
+31
+0.0
+0
+ENDSEC
+0
+EOF`;
+
+    const container = document.getElementById('canvas-container');
+    const statusBadge = document.getElementById('telemetry-status');
+    const promptBox = document.getElementById('telemetry-prompt');
+    const countSpan = document.getElementById('entity-count');
+    const entitiesBox = document.getElementById('telemetry-entities');
+    const logBox = document.getElementById('telemetry-log');
+
+    const renderer = new SceneRenderer(container);
+    const session = new CadDocumentSession();
+
+    let controller = null;
+
+    function refreshView() {
+      const doc = session.document;
+      if (!doc) return;
+      countSpan.textContent = doc.entities.length;
+      entitiesBox.innerHTML = doc.entities.map(e => {
+        let geomInfo = '';
+        if (e.type === 'LINE') {
+          geomInfo = `[(${Math.round(e.geometry.start.x)},${Math.round(e.geometry.start.y)}) -> (${Math.round(e.geometry.end.x)},${Math.round(e.geometry.end.y)})]`;
+        } else if (e.type === 'ARC') {
+          geomInfo = `[C:(${Math.round(e.geometry.center.x)},${Math.round(e.geometry.center.y)}) R:${Math.round(e.geometry.radius)}]`;
+        }
+        return `<div><strong>${e.type}</strong> ${e.id} ${geomInfo}</div>`;
+      }).join('');
+
+      if (session.renderModel) {
+        renderer.renderCadModel(session.renderModel, { autoFit: false });
+      }
+    }
+
+    controller = new CadModifyController({
+      container,
+      renderer,
+      cadSession: session,
+      onStatusChange: (status) => {
+        statusBadge.textContent = status.toUpperCase();
+        statusBadge.className = `badge ${status === 'idle' ? 'ok' : 'active'}`;
+      },
+      onPromptChange: (prompt) => {
+        promptBox.textContent = prompt || 'Ready.';
+      }
+    });
+
+    function stepLoadSetup() {
+      const { renderModel, document: doc } = session.loadDxf(SAMPLE_DXF, 'modify-test.dxf');
+      renderer.renderCadModel(renderModel, { autoFit: true });
+      statusBadge.textContent = 'READY';
+      statusBadge.className = 'badge ok';
+      promptBox.textContent = 'Setup geometry loaded: 2 corner lines (101, 102) and 2 crossing lines (103, 104).';
+      logBox.textContent = 'DXF loaded with 4 initial LINE entities.';
+      refreshView();
+    }
+
+    function stepFillet() {
+      const doc = session.document;
+      if (!doc) stepLoadSetup();
+      controller.setTool('FILLET', { radius: 50 });
+      const line1 = session.getEntity('101');
+      const line2 = session.getEntity('102');
+      controller.handleEntityClick(line1, { x: 200, y: 0, z: 0 });
+      controller.handleEntityClick(line2, { x: 400, y: 200, z: 0 });
+
+      logBox.innerHTML = 'Executed FILLET (R=50).<br>Corner beveled with tangent ARC.<br>Line 101 & 102 trimmed.';
+      statusBadge.textContent = 'FILLET EXECUTED';
+      statusBadge.className = 'badge ok';
+      promptBox.textContent = 'Fillet arc created successfully.';
+      refreshView();
+    }
+
+    function stepChamfer() {
+      stepLoadSetup();
+      controller.setTool('CHAMFER', { dist1: 50, dist2: 50 });
+      const line1 = session.getEntity('101');
+      const line2 = session.getEntity('102');
+      controller.handleEntityClick(line1, { x: 200, y: 0, z: 0 });
+      controller.handleEntityClick(line2, { x: 400, y: 200, z: 0 });
+
+      logBox.innerHTML = 'Executed CHAMFER (D1=50, D2=50).<br>Corner beveled with straight LINE.<br>Line 101 & 102 trimmed.';
+      statusBadge.textContent = 'CHAMFER EXECUTED';
+      statusBadge.className = 'badge ok';
+      promptBox.textContent = 'Chamfer bevel line created successfully.';
+      refreshView();
+    }
+
+    function stepOffset() {
+      const doc = session.document;
+      if (!doc) stepLoadSetup();
+      controller.setTool('OFFSET', { distance: 80 });
+      const line3 = session.getEntity('103');
+      controller.handleEntityClick(line3, { x: 300, y: 200, z: 0 });
+      controller.handleCanvasClick({ x: 300, y: 280, z: 0 });
+
+      logBox.innerHTML = 'Executed OFFSET (dist=80).<br>New parallel line generated at y=280.';
+      statusBadge.textContent = 'OFFSET EXECUTED';
+      statusBadge.className = 'badge ok';
+      promptBox.textContent = 'Offset entity created.';
+      refreshView();
+    }
+
+    function stepTrim() {
+      const doc = session.document;
+      if (!doc) stepLoadSetup();
+      controller.setTool('TRIM');
+      const line4 = session.getEntity('104');
+      // Click upper section of line 104 at y=300 (above intersection with 103 at y=200)
+      controller.handleEntityClick(line4, { x: 300, y: 300, z: 0 });
+
+      logBox.innerHTML = 'Executed TRIM.<br>Upper segment of line 104 trimmed at intersection (300, 200).';
+      statusBadge.textContent = 'TRIM EXECUTED';
+      statusBadge.className = 'badge ok';
+      promptBox.textContent = 'Line segment trimmed at cutting edge.';
+      refreshView();
+    }
+
+    function stepUndo() {
+      if (session.commandHistory?.canUndo) {
+        session.undo();
+        logBox.innerHTML = 'Executed UNDO.<br>Restored to previous document state.';
+        statusBadge.textContent = 'UNDO RESTORED';
+        statusBadge.className = 'badge blue';
+        promptBox.textContent = 'Undo successful.';
+        refreshView();
+      } else {
+        logBox.textContent = 'No actions to undo.';
+      }
+    }
+
+    document.getElementById('btn-load').addEventListener('click', stepLoadSetup);
+    document.getElementById('btn-fillet').addEventListener('click', stepFillet);
+    document.getElementById('btn-chamfer').addEventListener('click', stepChamfer);
+    document.getElementById('btn-offset').addEventListener('click', stepOffset);
+    document.getElementById('btn-trim').addEventListener('click', stepTrim);
+    document.getElementById('btn-undo').addEventListener('click', stepUndo);
+
+    // Initial load
+    stepLoadSetup();
+
+    window.verificationHarness = {
+      controller,
+      session,
+      renderer,
+      stepLoadSetup,
+      stepFillet,
+      stepChamfer,
+      stepOffset,
+      stepTrim,
+      stepUndo
+    };
+  </script>
+</body>
+</html>

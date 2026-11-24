@@ -11,6 +11,7 @@ export {
 
 export {
   FilletCommand,
+  ChamferCommand,
   OffsetCommand,
 } from './fillet-offset-commands.js';
 

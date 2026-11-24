@@ -42,6 +42,7 @@ export {
   TrimEntitiesCommand,
   ExtendEntitiesCommand,
   FilletCommand,
+  ChamferCommand,
   OffsetCommand,
   ExplodeCommand,
   JoinCommand,

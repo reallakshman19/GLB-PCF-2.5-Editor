@@ -6,6 +6,8 @@
  * TrueColor (code 420), lineweights, linetypes, and layer visibility.
  */
 
+import { resolveLineTypePattern } from './dxf-linetype-resolver.js';
+
 // Generate the authoritative 256 AutoCAD Color Index (ACI) RGB table
 function createAciTable() {
   const table = new Uint32Array(256);
@@ -249,6 +251,8 @@ export function resolveEntityStyle(entity, document, context = {}) {
   else if (weightCode >= 0) lineWeight = weightCode / 100;
   else lineWeight = 0.25;
 
+  const lineTypePattern = resolveLineTypePattern(lineType, document);
+
   return {
     layerName: effectiveLayerName,
     color,
@@ -256,6 +260,7 @@ export function resolveEntityStyle(entity, document, context = {}) {
     colorIndex,
     colorSource,
     lineType,
+    lineTypePattern,
     lineWeight,
     lineWeightCode,
     visible,

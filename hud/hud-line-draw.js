@@ -36,7 +36,7 @@ export function getActiveRouteAnchor(shellApi) {
   return { x: 0, y: 0, z: 0 };
 }
 
-export async function commitLineDraft(hudState, shellApi) {
+export function commitLineDraft(hudState, shellApi) {
   const draft = hudState?.draft || {};
   const axis = String(draft.axis || hudState.axisLock || 'X').toUpperCase();
   const sign = draft.sign < 0 ? -1 : 1;
