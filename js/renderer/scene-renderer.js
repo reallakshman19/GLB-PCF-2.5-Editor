@@ -335,9 +335,12 @@ export class SceneRenderer {
     const dist = this._camera === this._perspectiveCamera ? this._perspectiveFitDistance(r) : (r * 2.2);
     const dir = new THREE.Vector3(0, 0, 1);
     if (preset) {
-      const dirs = { 'iso-ne': [1, 1, 1], 'iso-nw': [-1, 1, 1], 'iso-se': [1, 1, -1], 'iso-sw': [-1, 1, -1], plan: [0, 1, 0], front: [0, 0, 1], right: [1, 0, 0], left: [-1, 0, 0], back: [0, 0, -1] };
-      dir.set(...(dirs[preset] || dirs.front));
+      const dirs = this._isCadMode
+        ? { 'iso-ne': [1, 1, 1], 'iso-nw': [-1, 1, 1], 'iso-se': [1, -1, 1], 'iso-sw': [-1, -1, 1], plan: [0, 0, 1], front: [0, 0, 1], right: [1, 0, 0], left: [-1, 0, 0], back: [0, 0, -1] }
+        : { 'iso-ne': [1, 1, 1], 'iso-nw': [-1, 1, 1], 'iso-se': [1, 1, -1], 'iso-sw': [-1, 1, -1], plan: [0, 1, 0], front: [0, 0, 1], right: [1, 0, 0], left: [-1, 0, 0], back: [0, 0, -1] };
+      dir.set(...(dirs[preset] || (this._isCadMode ? dirs.plan : dirs.front)));
     } else if (this._visualProfile === '3d') dir.set(1, 1, 1);
+    if (this._isCadMode) this._camera.up.set(0, 1, 0);
     this._camera.position.copy(sphere.center).add(dir.normalize().multiplyScalar(dist));
     this._camera.lookAt(sphere.center);
     if (this._camera === this._perspectiveCamera) {
@@ -347,6 +350,7 @@ export class SceneRenderer {
     }
     this._controls.target.copy(sphere.center);
     this._controls.update();
+    this.updateGrid();
   }
 
   setView(preset) {
@@ -393,10 +397,12 @@ export class SceneRenderer {
     this._orthoCamera.updateProjectionMatrix();
 
     const dist = Math.max(orthoRadius * 2, 500);
+    if (this._isCadMode) this._camera.up.set(0, 1, 0);
     this._camera.position.set(center.x, center.y, center.z + dist);
     this._camera.lookAt(center);
     this._controls.target.copy(center);
     this._controls.update();
+    this.updateGrid();
   }
 
   fitAll() {
@@ -409,6 +415,7 @@ export class SceneRenderer {
     }
     const sphere = this._sceneBoundsSphere();
     if (sphere) this._fitCameraToSphere(sphere);
+    this.updateGrid();
   }
 
   pick(ndcX, ndcY) {
