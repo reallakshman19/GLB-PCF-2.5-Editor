@@ -5,6 +5,7 @@ import { buildPipelineSpec, looksLikeDraftToken, resolveMacroDraftSequence, reso
 import { findRouteTargetKind, parseMacroRouteKv, parseRouteDeltaToken, routeById, routeEditResult, routeEngineOrThrow as routeEditEngineOrThrow, routeIdFromOptsOrActive, routeSnapshot } from './macro-route-edit-results.js';
 import { formatDerivedMessage, formatRouteDetailMessage, formatRouteInventoryMessage, getRouteInventoryDetail, listDerivedRouteComponents, listRouteInventory, parseRouteInventoryArgs, resolveInventoryRouteId, routeInventoryEngineOrThrow } from './macro-route-inventory.js';
 import { clearMacroRoute, currentMacroRoute, useMacroRoute } from './macro-route-session.js';
+import { isCadMacroMode, executeCadMacroCommand } from './macro-cad-bridge.js';
 
 const _commands = new Map();
 export function getCommandHandler(name) { return _commands.get(String(name || '').toUpperCase()) || null; }
@@ -370,4 +371,11 @@ export function registerBuiltinCommands() {
     const lines = results.map((r) => `${String(r.severity || 'info').toUpperCase()} ${r.code}: ${r.message}${r.compId ? ` [${r.compId}]` : ''}`);
     return { message: `Validation results: ${results.length}`, lines };
   });
+
+  for (const cadKey of ['LINE', 'POLYLINE', 'SPLINE_GUIDE', 'SPLINE', 'FLANGE', 'VALVE', 'TEE', 'SUPPORT', 'LABEL', 'CIRCLE', 'ARC', 'LIST', 'DIST', 'INSPECT']) {
+    const legacy = _commands.get(cadKey);
+    if (legacy) {
+      _commands.set(cadKey, (args, ctx) => (isCadMacroMode(ctx) ? executeCadMacroCommand(cadKey, args, ctx) : legacy(args, ctx)));
+    }
+  }
 }

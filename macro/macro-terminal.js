@@ -53,9 +53,10 @@ function readTextFile(file) {
 export function initMacroTerminal(options) {
   let {
     container = document.getElementById('hifi-viewer-canvas'), renderer = null, getComponents, setComponents, getDomain,
-    getRouteEngine = null, setStatus = () => {}, addComponents = null, refreshModel = null,
+    getRouteEngine = null, getCadCoordinator = null, setStatus = () => {}, addComponents = null, refreshModel = null,
   } = options || {};
   if (typeof getRouteEngine !== 'function') getRouteEngine = () => null;
+  if (typeof getCadCoordinator !== 'function') getCadCoordinator = () => null;
   if (!container || !renderer || typeof getComponents !== 'function' || typeof setComponents !== 'function' || typeof getDomain !== 'function') {
     console.error('initMacroTerminal requires container, renderer, getComponents, setComponents, getDomain');
     return null;
@@ -84,10 +85,18 @@ export function initMacroTerminal(options) {
     getComponents,
     getDomain,
     getRouteEngine,
+    getCadCoordinator,
   };
   const updateBadges = () => {
-    el.badge.textContent = ctx.routeState?.active ? `route: ${ctx.pipeline || 'active'}` : 'idle';
-    el.badge.style.color = ctx.routeState?.active ? '#4ade80' : '#94a3b8';
+    const cad = getCadCoordinator?.();
+    if (cad?.hasDocument?.() && !ctx.routeState?.active) {
+      const count = cad.session?.document?.entities?.length ?? 0;
+      el.badge.textContent = `cad: ${cad.session?.sourceName || '2d'} (${count})`;
+      el.badge.style.color = '#38bdf8';
+    } else {
+      el.badge.textContent = ctx.routeState?.active ? `route: ${ctx.pipeline || 'active'}` : 'idle';
+      el.badge.style.color = ctx.routeState?.active ? '#4ade80' : '#94a3b8';
+    }
     el.countEl.textContent = String(historyCount());
   };
   const log = (msg, color = '#94a3b8') => {
@@ -103,6 +112,9 @@ export function initMacroTerminal(options) {
     if (!result) return;
     if (Array.isArray(result.lines)) result.lines.forEach((item) => log(item, '#cbd5e1'));
     if (result.message) log(`✓ ${result.message}`, '#4ade80');
+    if (Array.isArray(result.cadEntities) && result.cadEntities.length) {
+      emit('debug:trace', { scope: 'macro-terminal', event: 'CAD_COMMAND_EXECUTED', ok: true, timestamp: Date.now(), details: { line, createdCount: result.cadEntities.length } });
+    }
     const newComps = result.comps || (result.comp ? [result.comp] : []);
     if (newComps.length) {
       if (typeof addComponents === 'function') addComponents(newComps);
@@ -359,9 +371,17 @@ export function initMacroTerminal(options) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') { e.preventDefault(); el.output.innerHTML = ''; return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault();
-      const res = undoLast({ getComponents, setComponents, getDomain, renderer });
-      if (res.ok) { log(`↶ ${res.message}`, '#fbbf24'); setStatus('idle', res.message); }
-      else log(`• ${res.message}`, '#94a3b8');
+      const cad = getCadCoordinator?.();
+      if (cad?.hasDocument?.() && !ctx.routeState?.active) {
+        const res = cad.undo();
+        const msg = res ? 'Undo applied' : 'Nothing to undo';
+        log(res ? `↶ ${msg}` : `• ${msg}`, res ? '#fbbf24' : '#94a3b8');
+        setStatus('idle', msg);
+      } else {
+        const res = undoLast({ getComponents, setComponents, getDomain, renderer });
+        if (res.ok) { log(`↶ ${res.message}`, '#fbbf24'); setStatus('idle', res.message); }
+        else log(`• ${res.message}`, '#94a3b8');
+      }
       updateBadges();
     }
   });
@@ -377,7 +397,7 @@ export function initMacroTerminal(options) {
   printHelp();
   updateBadges();
   return {
-    host, ctx, runScript, lintScript, setScript, getScript, toggleScriptPanel, exportLastReport, exportMacroReport,
+    host, ctx, executeInputLine, updateBadges, runScript, lintScript, setScript, getScript, toggleScriptPanel, exportLastReport, exportMacroReport,
     exportLastLintReport, exportLastRunBlockedReport, getLastScriptReport: () => lastScriptReport, getLastScriptLintReport: () => lastScriptLintReport,
     getLastScriptRunBlockedReport: () => lastScriptRunBlockedReport, getScriptLibrary, saveCurrentScriptToLibrary, loadScriptFromLibrary,
     deleteScriptFromLibrary, updateScriptLibraryEntryMetadata, exportScriptLibrary, importScriptLibraryFromJson, importScriptLibraryFromFile,

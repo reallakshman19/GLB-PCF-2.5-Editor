@@ -449,6 +449,7 @@ export function initViewerTab() {
       emit('model-loaded', _lastLoadMeta);
     },
     clearActiveToolUi: () => _viewerUiStore?.dispatch({ type: VIEWER_UI_ACTIONS.setActiveTool, tool: null }),
+    getMacroTerminal: () => _macroTerminalApi,
   });
   _routeEngine = createRouteEngine();
   _masterDbStore = createMasterDbStore();
@@ -504,6 +505,7 @@ export function initViewerTab() {
       setComponents,
       getDomain,
       getRouteEngine,
+      getCadCoordinator: () => _cad,
       setStatus: (tone, text) => setViewerStatus(text, tone),
       refreshModel: () => refreshScene('macro-terminal', { sourceName: 'macro-terminal', sourceType: 'macro' }),
     });

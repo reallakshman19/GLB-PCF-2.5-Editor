@@ -6,6 +6,7 @@ import {
 import { registerMacroRouteAutoFitCommands } from './macro-route-auto-fit-commands.js';
 import { registerMacroRouteBreakSupportCommands } from './macro-route-break-support-commands.js';
 import { registerMacroRouteFlangeCommands } from './macro-route-flange-commands.js';
+import { registerCadMacroCommands } from './macro-cad-bridge.js';
 import {
   appendMacroScriptResult,
   createMacroScriptReport,
@@ -24,6 +25,7 @@ function ensureBuiltins() {
   registerMacroRouteAutoFitCommands(getCommandHandler.register);
   registerMacroRouteBreakSupportCommands(getCommandHandler.register);
   registerMacroRouteFlangeCommands(getCommandHandler.register);
+  registerCadMacroCommands(getCommandHandler.register);
   _bootstrapped = true;
 }
 

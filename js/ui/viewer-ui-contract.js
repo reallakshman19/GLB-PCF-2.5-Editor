@@ -22,6 +22,9 @@ export const VIEWER_UI_IDS = Object.freeze({
 
   activeToolPill: 'hifi-canvas-active-pill',
   viewBadge: 'hifi-canvas-view-badge',
+  cadCmdBar: 'hifi-cad-cmdbar',
+  cadCmdPrompt: 'hifi-cad-cmd-prompt',
+  cadCmdInput: 'hifi-cad-cmd-input',
   snapBar: 'hifi-canvas-snapbar',
   cursorCoord: 'hifi-cursor-coord',
   snapMode: 'hifi-snap-mode',

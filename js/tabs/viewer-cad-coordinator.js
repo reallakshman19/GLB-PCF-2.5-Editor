@@ -18,6 +18,8 @@ import { CadInsertController } from '../renderer/cad-insert-controller.js';
 import { CadAnnotateController } from '../renderer/cad-annotate-controller.js';
 import { renderPanel } from '../ui/component-panel.js';
 import { VIEWER_UI_MODES } from '../ui/viewer-ui-state.js';
+import { VIEWER_UI_IDS, byId } from '../ui/viewer-ui-contract.js';
+import { CadCommandBar } from '../ui/cad/cad-command-bar.js';
 
 const MODIFY_TOOLS = new Set([
   'MOVE', 'STRETCH', 'ROTATE', 'SCALE', 'COPY',
@@ -37,6 +39,7 @@ export class ViewerCadCoordinator {
     this.inspectorController = null;
     this.insertController = null;
     this.annotateController = null;
+    this.commandBar = null;
     this._ctx = null;
     this._keyHandler = null;
     this._unsubSession = null;
@@ -44,6 +47,7 @@ export class ViewerCadCoordinator {
 
   _handlePromptChange(prompt) {
     if (!this._ctx) return;
+    this.commandBar?.setPrompt(prompt);
     if (prompt) {
       this._ctx.setViewerStatus(prompt, 'active');
     } else {
@@ -98,6 +102,14 @@ export class ViewerCadCoordinator {
       container, renderer, cadSession: this.session, gripController: this.gripController,
       onPromptChange, emit,
     });
+    this.commandBar = new CadCommandBar({
+      container: byId(VIEWER_UI_IDS.cadCmdBar),
+      promptEl: byId(VIEWER_UI_IDS.cadCmdPrompt),
+      inputEl: byId(VIEWER_UI_IDS.cadCmdInput),
+      coordinator: this,
+      getMacroTerminal: () => this._ctx?.getMacroTerminal?.(),
+      setViewerStatus,
+    });
 
     this._unsubSession = this.session.subscribe(({ reason }) => {
       if (reason === 'execute' || reason === 'undo' || reason === 'redo') {
@@ -106,6 +118,7 @@ export class ViewerCadCoordinator {
           .filter(Boolean);
         this.inspectorController?.renderSelection(current);
         this.layerManager?.refresh?.();
+        this._ctx?.getMacroTerminal?.()?.updateBadges?.();
       }
     });
 
@@ -227,6 +240,7 @@ export class ViewerCadCoordinator {
     }
     ctx.selectComponent(null, null, 'new-blank-dxf');
     this.layerManager?.refresh?.();
+    ctx.getMacroTerminal?.()?.updateBadges?.();
     ctx.setViewerStatus(`New 2D drawing (${fileName})`, 'ok');
     ctx.emitModelLoaded('new-blank-dxf', { sourceName: fileName, sourceType: 'dxf' });
     return { document: cadDoc, renderModel };
@@ -242,6 +256,7 @@ export class ViewerCadCoordinator {
     ctx.renderer?.renderCadModel(renderModel, { autoFit: true });
     ctx.selectComponent(null, null, 'file-import');
     this.layerManager?.refresh?.();
+    ctx.getMacroTerminal?.()?.updateBadges?.();
     const count = cadDoc.entities.length;
     ctx.setViewerStatus(`${count} CAD entities loaded (${renderModel.primitives.length} primitives)`, 'ok');
     ctx.emitModelLoaded('file-import', { sourceName, sourceType: 'dxf', entityCount: count, primitiveCount: renderModel.primitives.length });
@@ -320,6 +335,7 @@ export class ViewerCadCoordinator {
     this.inspectorController = null;
     this.insertController?.destroy?.(); this.insertController = null;
     this.annotateController?.destroy?.(); this.annotateController = null;
+    this.commandBar?.destroy?.(); this.commandBar = null;
     this.session?.clear?.();
     this._ctx = null;
     this._exposeWindowRefs(false);

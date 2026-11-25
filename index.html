@@ -643,6 +643,49 @@
   overflow: hidden;
 }
 
+#hifi-cad-cmdbar {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 40px;
+  min-height: 28px;
+  z-index: 19;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  background: rgba(15, 23, 42, 0.90);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #e2e8f0;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18);
+  backdrop-filter: blur(8px);
+  font-family: var(--font-code, 'JetBrains Mono', monospace);
+  font-size: 11px;
+}
+
+#hifi-cad-cmd-prompt {
+  color: #fbbf24;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#hifi-cad-cmd-input {
+  flex: 1;
+  min-width: 120px;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 11px;
+}
+
+#hifi-cad-cmd-input::placeholder {
+  color: #94a3b8;
+}
+
 .hifi-snap-sep {
   color: rgba(31, 41, 55, 0.38);
 }
@@ -771,6 +814,10 @@
             <div id="hifi-viewer-canvas"></div>
             <div id="hifi-canvas-active-pill">Tool: Select</div>
             <div id="hifi-canvas-view-badge">Draft 2D</div>
+            <div id="hifi-cad-cmdbar">
+              <span id="hifi-cad-cmd-prompt">CMD ›</span>
+              <input id="hifi-cad-cmd-input" autocomplete="off" spellcheck="false" placeholder="Type coords (1000,500 | @500,0 | @1200<45) or Macro (LINE 0,0 @2000,0 | VALVE 1000,0 | UNDO) [/]" />
+            </div>
             <div id="hifi-canvas-snapbar">
               <span id="hifi-cursor-coord">X 0.0&nbsp;&nbsp;Y 0.0&nbsp;&nbsp;Z 0.0</span>
               <span class="hifi-snap-sep">|</span>

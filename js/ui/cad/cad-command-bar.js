@@ -1,0 +1,211 @@
+/**
+ * js/ui/cad/cad-command-bar.js
+ *
+ * Inline Precision CAD Command & Coordinate Bar (#hifi-cad-cmdbar).
+ * - When an interactive CAD tool is active: feeds parsed precision coordinates
+ *   (x,y, @dx,dy, @dist<angle, X.. Y..), scalar radii/params, and C/CLOSE/DONE directly
+ *   into the active CAD controller.
+ * - When idle: forwards full command lines to MacroTerminal.executeInputLine()
+ *   so Macro Terminal & the CAD command bar share execution & history cleanly.
+ */
+
+import { parseDraftCommandOrThrow } from '../../../editor/draft-command-parser.js';
+
+export class CadCommandBar {
+  constructor({
+    container = null,
+    promptEl = null,
+    inputEl = null,
+    coordinator = null,
+    getMacroTerminal = null,
+    setViewerStatus = null,
+  } = {}) {
+    this.container = container;
+    this.promptEl = promptEl;
+    this.inputEl = inputEl;
+    this.coordinator = coordinator;
+    this.getMacroTerminal = getMacroTerminal || (() => null);
+    this.setViewerStatus = setViewerStatus || (() => {});
+
+    this.history = [];
+    this.historyIndex = -1;
+    this.lastPoint = { x: 0, y: 0, z: 0 };
+
+    this._onKeyDown = this._handleKeyDown.bind(this);
+    this._onGlobalKeyDown = this._handleGlobalKeyDown.bind(this);
+    this.attach();
+  }
+
+  attach() {
+    if (this.inputEl) this.inputEl.addEventListener('keydown', this._onKeyDown);
+    if (typeof window !== 'undefined') window.addEventListener('keydown', this._onGlobalKeyDown);
+  }
+
+  destroy() {
+    if (this.inputEl) this.inputEl.removeEventListener('keydown', this._onKeyDown);
+    if (typeof window !== 'undefined') window.removeEventListener('keydown', this._onGlobalKeyDown);
+  }
+
+  setPrompt(text) {
+    if (!this.promptEl) return;
+    const clean = String(text || '').trim();
+    if (!clean) {
+      this.promptEl.textContent = 'CMD ›';
+      this.promptEl.title = 'Ready for CAD coordinates or Macro command';
+      return;
+    }
+    const short = clean.length > 44 ? `${clean.slice(0, 41)}...` : clean;
+    this.promptEl.textContent = `${short} ›`;
+    this.promptEl.title = clean;
+  }
+
+  _handleGlobalKeyDown(ev) {
+    const tag = document.activeElement?.tagName?.toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (ev.key === '/' && this.inputEl && this.coordinator?.hasDocument?.()) {
+      ev.preventDefault();
+      this.inputEl.focus();
+    }
+  }
+
+  _handleKeyDown(ev) {
+    if (ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      this.historyIndex = Math.min(this.historyIndex + 1, this.history.length - 1);
+      this.inputEl.value = this.history[this.historyIndex] || '';
+      return;
+    }
+    if (ev.key === 'ArrowDown') {
+      ev.preventDefault();
+      this.historyIndex = Math.max(this.historyIndex - 1, -1);
+      this.inputEl.value = this.historyIndex >= 0 ? this.history[this.historyIndex] : '';
+      return;
+    }
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      ev.stopPropagation?.();
+      if (this.inputEl.value) {
+        this.inputEl.value = '';
+      } else {
+        this.coordinator?._deactivateAllTools?.();
+        this.inputEl.blur();
+      }
+      return;
+    }
+    if (ev.key !== 'Enter') return;
+
+    ev.preventDefault();
+    ev.stopPropagation?.();
+    const raw = String(this.inputEl.value || '').trim();
+    if (raw) {
+      this.history.unshift(raw);
+      this.historyIndex = -1;
+      this.inputEl.value = '';
+    }
+    this.submit(raw);
+  }
+
+  submit(rawInput) {
+    const raw = String(rawInput || '').trim();
+    const coord = this.coordinator;
+    const draft = coord?.draftController;
+    const insert = coord?.insertController;
+    const annotate = coord?.annotateController;
+    const modify = coord?.modifyController;
+
+    // 1. Active Draft tool (Line, Polyline, Spline, Circle, Arc)
+    if (draft?.isToolActive?.()) {
+      const upper = raw.toUpperCase();
+      if (upper === 'C' || upper === 'CLOSE') {
+        draft.commitActiveChain(true);
+        return { ok: true, mode: 'draft-close' };
+      }
+      if (!raw || upper === 'DONE' || upper === 'FINISH' || upper === 'END') {
+        draft.commitActiveChain(false);
+        return { ok: true, mode: 'draft-finish' };
+      }
+      const anchor = draft.anchorPoint || this.lastPoint;
+      const scalarMatch = raw.match(/^(?:R\s*=\s*)?([+-]?\d+(?:\.\d+)?)$/i);
+      if (draft.activeTool === 'circle' && draft.anchorPoint && scalarMatch) {
+        const radius = Number(scalarMatch[1]);
+        if (radius > 0) {
+          const edgePt = { x: anchor.x + radius, y: anchor.y, z: anchor.z || 0 };
+          draft.handlePointClick(edgePt);
+          this.lastPoint = { ...anchor };
+          return { ok: true, mode: 'circle-radius', radius };
+        }
+      }
+      try {
+        const parsed = parseDraftCommandOrThrow(raw, anchor, { axisLock: 'X' });
+        draft.handlePointClick(parsed.toPoint);
+        this.lastPoint = { ...parsed.toPoint };
+        return { ok: true, mode: 'draft-point', point: parsed.toPoint };
+      } catch (err) {
+        this.setViewerStatus(`Invalid coordinate: ${err.message}`, 'error');
+        return { ok: false, error: err.message };
+      }
+    }
+
+    // 2. Active Insert tool
+    if (insert?.isToolActive?.()) {
+      if (!raw) return null;
+      const rotKv = raw.match(/^(?:ROT|R)\s*=\s*([+-]?\d+(?:\.\d+)?)$/i);
+      if (rotKv) {
+        insert.manualAngleOffset = Number(rotKv[1]) || 0;
+        this.setViewerStatus(`${insert.activeComponent} rotation offset: ${insert.manualAngleOffset}°`, 'active');
+        return { ok: true, mode: 'insert-rot' };
+      }
+      try {
+        const parsed = parseDraftCommandOrThrow(raw, this.lastPoint, { axisLock: 'X' });
+        const ent = insert.processAction(null, parsed.toPoint);
+        this.lastPoint = { ...parsed.toPoint };
+        return { ok: Boolean(ent), mode: 'insert-point', entity: ent };
+      } catch (err) {
+        this.setViewerStatus(`Insert input error: ${err.message}`, 'error');
+        return { ok: false, error: err.message };
+      }
+    }
+
+    // 3. Active Annotate tool (Dim Linear / Aligned / MText)
+    if (annotate?.isToolActive?.()) {
+      if (!raw) return null;
+      if (annotate.activeTool === 'mtext' && !/^[+-]?@?[\d.]/.test(raw)) {
+        annotate.pendingText = raw.replace(/^["']|["']$/g, '');
+        this.setViewerStatus(`MTEXT: Next click places "${annotate.pendingText}" [Esc: Cancel]`, 'active');
+        return { ok: true, mode: 'mtext-text' };
+      }
+      try {
+        const base = annotate.points?.at?.(-1) || this.lastPoint;
+        const parsed = parseDraftCommandOrThrow(raw, base, { axisLock: 'X' });
+        const res = annotate.processAction(parsed.toPoint);
+        this.lastPoint = { ...parsed.toPoint };
+        return { ok: true, mode: 'annotate-point', res };
+      } catch (err) {
+        this.setViewerStatus(`Annotate input error: ${err.message}`, 'error');
+        return { ok: false, error: err.message };
+      }
+    }
+
+    // 4. Active Modify parameter entry (FILLET R, CHAMFER D, OFFSET D)
+    if (modify?.activeTool && ['FILLET', 'CHAMFER', 'OFFSET'].includes(modify.activeTool)) {
+      const m = raw.match(/^(?:[RD]\d?\s*=\s*)?([+-]?\d+(?:\.\d+)?)$/i);
+      if (m) {
+        const val = Number(m[1]);
+        if (modify.activeTool === 'FILLET') modify.setParam('filletRadius', Math.max(0, val));
+        else if (modify.activeTool === 'OFFSET') modify.setParam('offsetDistance', Math.max(0.1, val));
+        else { modify.setParam('chamferDist1', Math.max(0, val)); modify.setParam('chamferDist2', Math.max(0, val)); }
+        return { ok: true, mode: 'modify-param', val };
+      }
+    }
+
+    if (!raw) return null;
+
+    // 5. Idle or explicit Macro Command -> delegate straight to MacroTerminal!
+    const macro = this.getMacroTerminal?.();
+    if (macro?.executeInputLine) {
+      return macro.executeInputLine(raw);
+    }
+    this.setViewerStatus('Macro terminal unavailable', 'error');
+    return { ok: false };
+  }
+}
