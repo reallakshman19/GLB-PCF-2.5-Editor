@@ -15,7 +15,7 @@
 import {insertionAnchor} from '../../geometry/cad-source-plane.js';
 import { CadCommand } from './cad-command.js';
 import { ChangeSet, snapshotEntityState, restoreEntityState } from './change-set.js';
-import { attachBlockDefinition, detachBlockDefinition } from './edit-commands/generated-entity.js';
+import { attachBlockDefinition, detachBlockDefinition, attachLayerDefinition, detachLayerDefinition } from './edit-commands/generated-entity.js';
 
 /**
  * Delete one or more entities from the document.
@@ -417,6 +417,67 @@ export class AddEntityCommand extends CadCommand {
     if (this.createdBlock) {
       detachBlockDefinition(document, this.createdBlock);
       this.createdBlock = null;
+    }
+    this.executed = false;
+    return changeSet;
+  }
+}
+
+/**
+ * Create a new DXF layer definition with committed handle allocation and Undo/Redo support.
+ */
+export class CreateLayerCommand extends CadCommand {
+  constructor(options = {}) {
+    const name = String(options.name || '').trim();
+    super({ name: 'CREATE_LAYER', description: `Create layer ${name}` });
+    this.layerName = name;
+    this.colorIndex = options.colorIndex ?? 7;
+    this.lineType = String(options.lineType || 'CONTINUOUS').trim() || 'CONTINUOUS';
+    this.lineWeight = options.lineWeight ?? -3;
+    this.createdLayer = null;
+    this._retainedLayer = null;
+  }
+
+  validateOperands(document) {
+    if (!this.layerName || /[\r\n\0]/.test(this.layerName)) {
+      throw new Error('CreateLayerCommand requires a valid non-empty layer name');
+    }
+    if (document.getLayer(this.layerName)) {
+      throw new Error(`Layer '${this.layerName}' already exists`);
+    }
+    const c = Number(this.colorIndex);
+    if (!Number.isInteger(c) || c < 1 || c > 255) {
+      throw new Error('CreateLayerCommand requires integer ACI colorIndex in [1..255]');
+    }
+    const lt = this.lineType.toUpperCase();
+    if (!['CONTINUOUS', 'BYLAYER', 'BYBLOCK'].includes(lt) && !document.tables?.lineTypes?.hasRecord(this.lineType)) {
+      throw new Error(`Unknown line type '${this.lineType}'`);
+    }
+  }
+
+  execute(document) {
+    this.validate(document);
+    const changeSet = new ChangeSet(this.name);
+    const candidate = this._retainedLayer || {
+      name: this.layerName,
+      colorIndex: Number(this.colorIndex),
+      lineType: this.lineType,
+      lineWeight: Number(this.lineWeight),
+      flags: 0,
+    };
+    this._retainedLayer = attachLayerDefinition(document, candidate);
+    this.createdLayer = this._retainedLayer;
+    changeSet.addResource('LAYER', this.createdLayer.name);
+    this.executed = true;
+    return changeSet;
+  }
+
+  undo(document) {
+    const changeSet = new ChangeSet(`UNDO_${this.name}`);
+    if (this.createdLayer) {
+      detachLayerDefinition(document, this.createdLayer);
+      changeSet.addResource('LAYER', this.createdLayer.name);
+      this.createdLayer = null;
     }
     this.executed = false;
     return changeSet;

@@ -1,19 +1,21 @@
 import {snapshotEntityState,restoreEntityState} from './change-set.js';
-import {attachBlockDefinition} from './edit-commands/generated-entity.js';
-const runtimeKeys=['createdEntity','createdArc','createdPolyline','createdEntities','removedEntities','createdBlock','snapshots','deletedRecords','beforeSnapshot','beforeSnapshots','preSnapshot'];
+import {attachBlockDefinition,attachLayerDefinition} from './edit-commands/generated-entity.js';
+const runtimeKeys=['createdEntity','createdArc','createdPolyline','createdEntities','removedEntities','createdBlock','createdLayer','snapshots','deletedRecords','beforeSnapshot','beforeSnapshots','preSnapshot'];
 function caches(command,out=[]) {
   out.push([command,Object.fromEntries(runtimeKeys.filter(k=>k in command).map(k=>[k,command[k]]))]);
   command.commands?.forEach(child=>caches(child,out));return out;
 }
 /** A private committed native plan is replayed without reallocating generated identities. */
-export function recordTransition(document,before,changeSet,command,beforeBlocks=[]) {
+export function recordTransition(document,before,changeSet,command,beforeBlocks=[],beforeLayers=[]) {
   const old=new Set(before),present=new Set(document.entities),positions=new Map(document.entities.map((e,i)=>[e.id,i]));
-  const oldBlocks=new Set(beforeBlocks);
+  const oldBlocks=new Set(beforeBlocks),oldLayers=new Set(beforeLayers);
   return {images:changeSet.affectedIds.map(id=>document.entityIndex.get(id)).filter(Boolean).map(e=>[e,snapshotEntityState(e)]),
     added:document.entities.filter(e=>!old.has(e)).map(e=>[e,positions.get(e.id)]),removed:before.filter(e=>!present.has(e)),
-    addedBlocks:(document.blockRecords || []).filter(b=>!oldBlocks.has(b)),runtime:caches(command)};
+    addedBlocks:(document.blockRecords || []).filter(b=>!oldBlocks.has(b)),
+    addedLayers:(document.layerRecords || []).filter(l=>!oldLayers.has(l)),runtime:caches(command)};
 }
 export function replayTransition(document,plan) {
+  for(const layer of plan.addedLayers || [])if(!document.getLayer(layer.name))attachLayerDefinition(document,layer);
   for(const block of plan.addedBlocks || [])if(!document.getBlock(block.name))attachBlockDefinition(document,block);
   for(const e of plan.removed)document.removeEntity(e);
   for(const [entity,image] of plan.images)restoreEntityState(entity,image,document);

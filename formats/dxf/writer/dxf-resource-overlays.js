@@ -11,6 +11,7 @@ export function resourceOverlays(before, doc, stream, newline, patches, created,
   if(old.tables)delete old.tables.blockRecords;
   if(next.tables)delete next.tables.blockRecords;
   if(!same(old,next))throw new Error('Unsupported resource topology/reference edit needs an explicit resource plan');
+  if(doc.layerRecords.length<before.layerRecords.length)throw new Error('Unsupported layer topology change');
   for(let i=0;i<before.layerRecords.length;i++) {
     const a=before.layerRecords[i], b=doc.layerRecords[i];
     if(!b || a.id!==b.id)throw new Error('Unsupported layer topology change');
@@ -25,6 +26,8 @@ export function resourceOverlays(before, doc, stream, newline, patches, created,
     for(const k of ['frozen','locked','off'])expected[k]=b[k];
     if(!same(expected,b))throw new Error('Unsupported layer resource mutation');
   }
+  const createdLayers=doc.layerRecords.slice(before.layerRecords.length);
+  if(createdLayers.length)emitNewLayers(before,doc,createdLayers,newline,patches,stream.encoding);
   const header=before.raw.sectionRecords.find(s=>s.name==='HEADER');
   const vars=new Map();let name;
   for(const t of header?.rawTags || []) {
@@ -35,7 +38,7 @@ export function resourceOverlays(before, doc, stream, newline, patches, created,
   for(const [key,field,code] of [['$INSUNITS','insunits',70],['$MEASUREMENT','measurement',70]]) {
     if(doc.units[field]!==before.units[field])changes.set(key,[{code,value:doc.units[field]}]);
   }
-  if(created.length || createdBlocks.length)changes.set('$HANDSEED',[{code:5,value:doc.committedHandleSeed ?? doc.handles.handseed}]);
+  if(created.length || createdBlocks.length || createdLayers.length)changes.set('$HANDSEED',[{code:5,value:doc.committedHandleSeed ?? doc.handles.handseed}]);
   for(const key of before.header.keys())if(!changes.has(key))throw new Error('Unsupported header deletion');
   for(const [key,value] of changes) {
     if(same(value,before.header.get(key)))continue;
@@ -67,6 +70,40 @@ export function resourceOverlays(before, doc, stream, newline, patches, created,
     }
   }
 }
+function emitNewLayers(before, doc, newLayers, newline, patches, encoding) {
+  const endTabAt = before.tables?.layerTable?.source?.endTabRawTags?.[0]?.start;
+  if (!Number.isInteger(endTabAt)) {
+    throw new Error('Absent native LAYER table insertion boundary');
+  }
+  const version = Number(String(doc.source.acadVersion).replace('AC', ''));
+  const modern = Number.isFinite(version) && version >= 1012;
+  const rows = [];
+  for (const layer of newLayers) {
+    if (!layer || layer.source?.rawTags?.length || !layer.name || /[\r\n\0]/.test(String(layer.name))) {
+      throw new Error('Unsupported layer topology change');
+    }
+    if (modern && (!layer.handle || !doc.handles.has(layer.handle))) {
+      throw new Error('Modern LAYER record requires a committed handle');
+    }
+    const flags = (layer.flags & ~5) | (layer.frozen ? 1 : 0) | (layer.locked ? 4 : 0);
+    const color = layer.off ? -Math.abs(layer.colorIndex ?? 7) : Math.abs(layer.colorIndex ?? 7);
+    rows.push(0 + newline + 'LAYER' + newline);
+    if (layer.handle) rows.push(5 + newline + layer.handle + newline);
+    if (layer.ownerHandle) rows.push(330 + newline + layer.ownerHandle + newline);
+    if (modern) {
+      rows.push(100 + newline + 'AcDbSymbolTableRecord' + newline);
+      rows.push(100 + newline + 'AcDbLayerTableRecord' + newline);
+    }
+    rows.push(2 + newline + layer.name + newline);
+    rows.push(70 + newline + String(flags) + newline);
+    rows.push(62 + newline + String(color) + newline);
+    rows.push(6 + newline + String(layer.lineType || 'CONTINUOUS') + newline);
+    if (layer.lineWeight != null && layer.lineWeight !== -3) rows.push(370 + newline + String(layer.lineWeight) + newline);
+    if (layer.trueColor != null && version >= 1018) rows.push(420 + newline + String(layer.trueColor) + newline);
+  }
+  patches.push({ start: endTabAt, end: endTabAt, bytes: encodeDxfText(rows.join(''), encoding) });
+}
+
 function validateBlockResourceExtension(before, doc, createdBlocks, newline, patches, encoding) {
   if (doc.blockRecords.length < before.blockRecords.length) {
     throw new Error('Unsupported resource topology/reference edit needs an explicit resource plan');

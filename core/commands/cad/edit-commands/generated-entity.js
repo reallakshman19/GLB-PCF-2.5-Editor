@@ -1,5 +1,6 @@
 import { validateNativeEntity } from '../../../../formats/dxf/writer/dxf-record-writer.js';
 import { DxfTableRecord } from '../../../../formats/dxf/model/dxf-table.js';
+import { DxfLayer } from '../../../../formats/dxf/model/dxf-layer.js';
 
 /** Generated resources belong to the source transaction, never to serialization. */
 export function addGenerated(document, entity) {
@@ -70,4 +71,39 @@ export function detachBlockDefinition(document, block) {
     if (rIdx >= 0) brTable.orderedRecords.splice(rIdx, 1);
     block._addedBlockRecord = null;
   }
+}
+
+/**
+ * Registers a new generated DxfLayer with committed handle allocation.
+ */
+export function attachLayerDefinition(document, layerOrParams) {
+  if (!document) return null;
+  const layer = layerOrParams instanceof DxfLayer
+    ? layerOrParams
+    : new DxfLayer(layerOrParams);
+  if (!layer.name || /[\r\n\0]/.test(String(layer.name))) {
+    throw new Error('Invalid DXF layer name');
+  }
+  if (!layer.handle) layer.handle = document.handles.allocate();
+  if (!layer.ownerHandle && document.tables?.layerTable?.handle) {
+    layer.ownerHandle = document.tables.layerTable.handle;
+  }
+  document.addLayer(layer);
+  return layer;
+}
+
+/**
+ * Cleanly detaches a command-created DxfLayer during Undo.
+ */
+export function detachLayerDefinition(document, layer) {
+  if (!document || !layer) return;
+  const key = String(layer.name || '').trim().toUpperCase();
+  if (key) {
+    document.tables?.layers?.delete?.(key);
+    document.tables?.layerTable?.records?.delete?.(key);
+  }
+  const lrIdx = document.layerRecords?.indexOf?.(layer) ?? -1;
+  if (lrIdx >= 0) document.layerRecords.splice(lrIdx, 1);
+  const trIdx = document.tables?.layerTable?.orderedRecords?.indexOf?.(layer) ?? -1;
+  if (trIdx >= 0) document.tables.layerTable.orderedRecords.splice(trIdx, 1);
 }

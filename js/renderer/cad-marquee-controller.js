@@ -123,7 +123,7 @@ export class CadMarqueeController {
 
   handlePointerDown(ev) {
     if (ev.button !== 0 || !this.cadSession?.hasDocument?.()) return;
-    if (ev.target?.closest?.('.hud-overlay') || ev.target?.closest?.('.masterdb-popup-portal')) return;
+    if (ev.target?.closest?.('.hud-overlay, .masterdb-popup-portal, .hifi-layer-panel, #hifi-cad-cmdbar')) return;
 
     // Yield precedence to active drafting tool
     if (this.draftController?.isToolActive?.()) return;

@@ -75,8 +75,15 @@ export class ViewerCadCoordinator {
       onPromptChange, emit,
     });
     this.modifyController.shouldAllowShortcut = () => !this.isAnyToolActive();
+    const stageContainer = (container?.parentElement?.id === 'hifi-viewer-stage' ? container.parentElement : null) || byId('hifi-panel-viewer') || container;
     this.layerManager = new CadLayerManager({
-      container, renderer, cadSession: this.session,
+      container: stageContainer, renderer, cadSession: this.session,
+      onLayerStateChange: (ev) => {
+        if (ev?.type === 'panel-close' && byId(VIEWER_UI_IDS.layerToggle)?.classList?.contains('active')) {
+          byId(VIEWER_UI_IDS.layerToggle).click();
+        }
+        this._syncLayerPill();
+      },
     });
     this.draftController = new CadDraftController({
       container, renderer, cadSession: this.session,
@@ -112,15 +119,32 @@ export class ViewerCadCoordinator {
     });
 
     this._unsubSession = this.session.subscribe(({ reason }) => {
+      if (reason === 'active-layer' || reason === 'clear') {
+        this._syncLayerPill();
+        return;
+      }
       if (reason === 'execute' || reason === 'undo' || reason === 'redo') {
+        if (this.session.document && !this.session.document.getLayer?.(this.session.activeLayer)) {
+          this.session.activeLayer = '0';
+        }
         const current = (this.inspectorController?.selectedEntities || [])
           .map((e) => this.session.getEntity(e.id))
           .filter(Boolean);
         this.inspectorController?.renderSelection(current);
         this.layerManager?.refresh?.();
+        this._syncLayerPill();
         this._ctx?.getMacroTerminal?.()?.updateBadges?.();
       }
     });
+
+    const layerPill = byId(VIEWER_UI_IDS.activeLayerPill);
+    this._onLayerPillClick = () => {
+      const btn = byId(VIEWER_UI_IDS.layerToggle);
+      if (btn) btn.click();
+      else this.layerManager?.toggle?.();
+    };
+    if (layerPill) layerPill.addEventListener('click', this._onLayerPillClick);
+    this._syncLayerPill();
 
     this._bindGlobalShortcuts();
     this._exposeWindowRefs(true);
@@ -203,6 +227,12 @@ export class ViewerCadCoordinator {
     }
   }
 
+  _syncLayerPill() {
+    const pill = byId(VIEWER_UI_IDS.activeLayerPill);
+    if (!pill) return;
+    pill.textContent = `LAYER: ${this.session?.activeLayer || '0'}`;
+  }
+
   _deactivateAllTools(except = null) {
     if (except !== 'draft') {
       this.draftController?.deactivateTool?.();
@@ -240,6 +270,7 @@ export class ViewerCadCoordinator {
     }
     ctx.selectComponent(null, null, 'new-blank-dxf');
     this.layerManager?.refresh?.();
+    this._syncLayerPill();
     ctx.getMacroTerminal?.()?.updateBadges?.();
     ctx.setViewerStatus(`New 2D drawing (${fileName})`, 'ok');
     ctx.emitModelLoaded('new-blank-dxf', { sourceName: fileName, sourceType: 'dxf' });
@@ -256,6 +287,7 @@ export class ViewerCadCoordinator {
     ctx.renderer?.renderCadModel(renderModel, { autoFit: true });
     ctx.selectComponent(null, null, 'file-import');
     this.layerManager?.refresh?.();
+    this._syncLayerPill();
     ctx.getMacroTerminal?.()?.updateBadges?.();
     const count = cadDoc.entities.length;
     ctx.setViewerStatus(`${count} CAD entities loaded (${renderModel.primitives.length} primitives)`, 'ok');
@@ -323,6 +355,11 @@ export class ViewerCadCoordinator {
     if (typeof window !== 'undefined' && this._keyHandler) {
       window.removeEventListener('keydown', this._keyHandler);
     }
+    const layerPill = byId(VIEWER_UI_IDS.activeLayerPill);
+    if (layerPill && this._onLayerPillClick) {
+      layerPill.removeEventListener('click', this._onLayerPillClick);
+    }
+    this._onLayerPillClick = null;
     this._keyHandler = null;
     this._unsubSession?.();
     this._unsubSession = null;

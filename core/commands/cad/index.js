@@ -33,6 +33,7 @@ export {
   EditTextCommand,
   GripEditCommand,
   AddEntityCommand,
+  CreateLayerCommand,
 } from './entity-modify-commands.js';
 
 export {

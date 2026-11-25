@@ -11,6 +11,7 @@ import { DxfEntity } from '../formats/dxf/model/dxf-entity.js';
 import { DxfBlock } from '../formats/dxf/model/dxf-block.js';
 import {
   AddEntityCommand,
+  CreateLayerCommand,
   FilletCommand,
   ChamferCommand,
   OffsetCommand,
@@ -32,7 +33,7 @@ function buildClampedKnots(n, degree) {
 
 const KNOWN_OPT_KEYS = new Set([
   'START', 'END', 'AXIS', 'LAYER', 'RADIUS', 'R', 'ROT', 'H', 'HEIGHT',
-  'D', 'D1', 'D2', 'DISTANCE', 'OD', 'BORE', 'PLANE', 'TYPE',
+  'D', 'D1', 'D2', 'DISTANCE', 'OD', 'BORE', 'PLANE', 'TYPE', 'COLOR',
 ]);
 
 function splitArgsAndOpts(args = [], knownKeysOnly = false) {
@@ -323,6 +324,23 @@ export function executeCadMacroCommand(name, args, ctx) {
     if (!ent) throw new Error(`No CAD entity found: ${values[0]}`);
     return { message: `${ent.handle || ent.id} ${ent.type}`, lines: [`layer=${ent.layerId}`, `geom=${JSON.stringify(ent.geometry)}`, `attrs=${JSON.stringify(ent.attributes)}`] };
   }
+  if (cmdName === 'LAYER_NEW') {
+    if (!values[0]) throw new Error('LAYER_NEW requires layer name: LAYER_NEW <name> [COLOR=1]');
+    const colorIndex = Number(opts.COLOR ?? opts.C ?? values[1] ?? 7);
+    const cmd = new CreateLayerCommand({ name: values[0], colorIndex });
+    session.executeCommand(cmd);
+    session.setActiveLayer?.(cmd.createdLayer.name);
+    coordinator?.layerManager?.refresh?.();
+    return { message: `LAYER_NEW created '${cmd.createdLayer.name}' (ACI ${cmd.createdLayer.colorIndex})` };
+  }
+  if (cmdName === 'LAYER_USE' || cmdName === 'LAYER_SET') {
+    if (!values[0]) throw new Error(`${cmdName} requires layer name`);
+    const found = doc.getLayer(values[0]);
+    if (!found) throw new Error(`Layer not found: ${values[0]}`);
+    session.setActiveLayer?.(found.name);
+    coordinator?.layerManager?.refresh?.();
+    return { message: `Active layer set to '${found.name}'` };
+  }
   throw new Error(`Unsupported CAD macro command: ${cmdName}`);
 }
 
@@ -330,6 +348,7 @@ export const CAD_MACRO_COMMANDS = Object.freeze([
   'CAD_NEW', 'EXPORT_DXF', 'UNDO', 'REDO', 'FIT',
   'DIM_LINEAR', 'DIM_ALIGNED', 'MTEXT',
   'FILLET', 'CHAMFER', 'OFFSET', 'AUTO_TEE',
+  'LAYER_NEW', 'LAYER_USE', 'LAYER_SET',
 ]);
 
 export function registerCadMacroCommands(registerFn) {

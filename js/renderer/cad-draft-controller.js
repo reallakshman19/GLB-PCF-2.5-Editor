@@ -64,6 +64,7 @@ export class CadDraftController {
     this.anchorPoint = null;
     this.currentPreviewPoint = null;
     this.activeLayer = '0';
+    this._explicitLayer = null;
     this.arcStartAngle = 0;
     this.arcRadius = 0;
 
@@ -106,18 +107,22 @@ export class CadDraftController {
 
   resolveActiveLayer() {
     if (!this.cadSession?.hasDocument?.()) return '0';
-    const layers = this.cadSession.document.tables?.layers;
-    if (!layers) return '0';
-    if (layers.hasRecord?.(this.activeLayer)) return this.activeLayer;
-    const records = layers.records || [];
-    for (const r of records) {
+    const doc = this.cadSession.document;
+    const candidate = this._explicitLayer || this.cadSession.activeLayer || this.activeLayer || '0';
+    const preferred = doc.getLayer?.(candidate);
+    if (preferred && !preferred.locked && !preferred.frozen) return preferred.name;
+    const all = doc.getAllLayers?.() || [];
+    for (const r of all) {
       if (r && r.name && !r.locked && !r.frozen) return r.name;
     }
-    return records[0]?.name || '0';
+    return all[0]?.name || '0';
   }
 
   setActiveLayer(layerName) {
-    if (layerName) this.activeLayer = String(layerName);
+    if (layerName) {
+      this._explicitLayer = String(layerName);
+      this.activeLayer = String(layerName);
+    }
   }
 
   activateTool(tool, options = {}) {
@@ -126,8 +131,8 @@ export class CadDraftController {
     this.chainPoints = [];
     this.anchorPoint = null;
     this.currentPreviewPoint = null;
-    if (options.layer) this.activeLayer = options.layer;
-    else this.activeLayer = this.resolveActiveLayer();
+    this._explicitLayer = options.layer || null;
+    this.activeLayer = this.resolveActiveLayer();
 
     const toolName = normalized.toUpperCase();
     this.onPromptChange(`${toolName}: Specify first point [Esc to cancel]`);

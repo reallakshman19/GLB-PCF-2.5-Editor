@@ -44,6 +44,7 @@ export class ChangeSet {
     this.added = [];     // Public source identity descriptors only
     this.modified = [];  // Private before images stay on the command
     this.deleted = [];   // No mutable source records
+    this.resources = [];
     this.affectedEntityIds = new Set();
   }
 
@@ -71,8 +72,12 @@ export class ChangeSet {
     return Array.from(this.affectedEntityIds);
   }
 
+  addResource(kind, name) {
+    this.resources.push({ kind: String(kind || 'resource'), name: String(name || '') });
+  }
+
   hasChanges() {
-    return this.added.length > 0 || this.modified.length > 0 || this.deleted.length > 0;
+    return this.added.length > 0 || this.modified.length > 0 || this.deleted.length > 0 || this.resources.length > 0;
   }
 
   merge(other) {
@@ -80,6 +85,7 @@ export class ChangeSet {
     for (const ent of other.added) this.addAdded(ent);
     for (const m of other.modified) this.addModified(m.entityId, m.entity, m.before, m.after);
     for (const d of other.deleted) this.addDeleted(d);
+    for (const r of other.resources || []) this.addResource(r.kind, r.name);
     return this;
   }
 }

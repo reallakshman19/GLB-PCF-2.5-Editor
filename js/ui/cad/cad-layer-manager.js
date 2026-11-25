@@ -12,10 +12,17 @@
  */
 
 import { aciToRgb, rgbToHex } from '../../../formats/dxf/render/dxf-style-resolver.js';
+import { CreateLayerCommand } from '../../../core/commands/cad/index.js';
+import { DxfRenderAdapter } from '../../../formats/dxf/render/dxf-render-adapter.js';
+
+const ACI_SWATCHES = [
+  [1, 'Red'], [2, 'Yellow'], [3, 'Green'], [4, 'Cyan'],
+  [5, 'Blue'], [6, 'Magenta'], [7, 'White'], [8, 'Gray'],
+];
 
 const STYLES = `
 .hifi-layer-panel {
-  position: absolute; right: 68px; top: 48px; width: 380px; max-height: 520px;
+  position: absolute; right: 12px; top: 44px; width: 380px; max-height: 520px;
   background: #141720; border: 1px solid #3a4255; border-radius: 8px;
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6); color: #e2e8f0;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace; font-size: 12px;
@@ -94,12 +101,15 @@ export class CadLayerManager {
 
   _buildDom() {
     if (typeof document === 'undefined') return;
-    const parent = this.container || document.getElementById('hifi-panel-viewer') || document.body;
+    const parent = this.container || document.getElementById('hifi-viewer-stage') || document.getElementById('hifi-panel-viewer') || document.body;
 
     const panel = document.createElement('div');
     panel.id = 'hifi-layer-manager-panel';
     panel.className = 'hifi-layer-panel';
     panel.style.display = 'none';
+    for (const evName of ['pointerdown', 'mousedown', 'pointerup', 'click', 'wheel']) {
+      panel.addEventListener(evName, (e) => e.stopPropagation());
+    }
 
     panel.innerHTML = `
       <div class="hifi-layer-header">
@@ -112,6 +122,13 @@ export class CadLayerManager {
       </div>
       <div class="hifi-layer-toolbar">
         <input type="text" class="hifi-layer-search" id="hifi-layer-search" placeholder="Search layers..." />
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input type="text" class="hifi-layer-search" id="hifi-layer-new-name" placeholder="New layer name..." style="flex:1;" />
+          <select id="hifi-layer-new-color" class="hifi-layer-btn" title="Layer ACI Color" style="padding:3px 4px;">
+            ${ACI_SWATCHES.map(([idx, label]) => `<option value="${idx}">${idx}: ${label}</option>`).join('')}
+          </select>
+          <button class="hifi-layer-btn" id="hifi-layer-btn-add" title="Create layer & set active" style="background:#0e7490;color:#fff;border-color:#0891b2;">+ Add</button>
+        </div>
         <div class="hifi-layer-actions">
           <button class="hifi-layer-btn" id="hifi-layer-btn-all-on" title="Turn all layers visible">All On</button>
           <button class="hifi-layer-btn" id="hifi-layer-btn-isolate" title="Isolate active drafting layer">Isolate Active</button>
@@ -145,7 +162,10 @@ export class CadLayerManager {
     this.tableBody = panel.querySelector('#hifi-layer-tbody');
 
     // Attach DOM event listeners
-    panel.querySelector('#hifi-layer-close')?.addEventListener('click', () => this.close());
+    panel.querySelector('#hifi-layer-close')?.addEventListener('click', () => {
+      this.close();
+      this.onLayerStateChange({ type: 'panel-close' });
+    });
     panel.querySelector('#hifi-layer-search')?.addEventListener('input', (e) => {
       this.searchQuery = e.target.value.trim().toLowerCase();
       this.refresh();
@@ -153,6 +173,16 @@ export class CadLayerManager {
     panel.querySelector('#hifi-layer-btn-all-on')?.addEventListener('click', () => this.turnAllOn());
     panel.querySelector('#hifi-layer-btn-isolate')?.addEventListener('click', () => this.isolateActiveLayer());
     panel.querySelector('#hifi-layer-btn-unlock-all')?.addEventListener('click', () => this.unlockAll());
+    const nameInput = panel.querySelector('#hifi-layer-new-name');
+    const colorSel = panel.querySelector('#hifi-layer-new-color');
+    const submitAdd = () => {
+      const name = String(nameInput?.value || '').trim();
+      if (!name) return;
+      const created = this.createLayer(name, Number(colorSel?.value || 7));
+      if (created && nameInput) nameInput.value = '';
+    };
+    panel.querySelector('#hifi-layer-btn-add')?.addEventListener('click', submitAdd);
+    nameInput?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitAdd(); } });
   }
 
   setSession(cadSession) {
@@ -208,8 +238,38 @@ export class CadLayerManager {
 
   setActiveLayer(layerName) {
     if (!this.cadSession) return;
-    this.cadSession.activeLayer = String(layerName || '0');
+    const clean = String(layerName || '0');
+    if (typeof this.cadSession.setActiveLayer === 'function') this.cadSession.setActiveLayer(clean);
+    else this.cadSession.activeLayer = clean;
     this.refresh();
+    this.onLayerStateChange({ type: 'active', layer: clean });
+  }
+
+  createLayer(name, colorIndex = 7) {
+    if (!this.cadSession?.hasDocument?.()) return null;
+    const cleanName = String(name || '').trim();
+    if (!cleanName) return null;
+    const cmd = new CreateLayerCommand({ name: cleanName, colorIndex: Number(colorIndex) || 7 });
+    this.cadSession.executeCommand(cmd);
+    if (cmd.createdLayer) {
+      this.setActiveLayer(cmd.createdLayer.name);
+      this.onLayerStateChange({ type: 'create', layer: cmd.createdLayer.name });
+    }
+    return cmd.createdLayer;
+  }
+
+  cycleLayerColor(layerName) {
+    const doc = this.cadSession?.document;
+    if (!doc) return;
+    const layer = doc.getLayer(layerName);
+    if (!layer) return;
+    const idx = ACI_SWATCHES.findIndex(([c]) => c === Math.abs(layer.colorIndex || 7));
+    const nextColor = ACI_SWATCHES[(idx + 1) % ACI_SWATCHES.length][0];
+    doc.setLayerColor(layer.name, nextColor, null);
+    this.cadSession.renderModel = DxfRenderAdapter.buildRenderModel(doc);
+    this.renderer?.renderCadModel?.(this.cadSession.renderModel, { autoFit: false });
+    this.refresh();
+    this.onLayerStateChange({ type: 'color', layer: layer.name, colorIndex: nextColor });
   }
 
   setLayerVisibility(layerName, visible) {
@@ -358,7 +418,7 @@ export class CadLayerManager {
             <button class="hifi-layer-btn-icon ${isLocked ? 'locked' : ''}" data-action="toggle-lck" title="${isLocked ? 'Unlock layer' : 'Lock layer'}">${lckIcon}</button>
           </td>
           <td style="text-align:center;">
-            <span class="hifi-layer-swatch" style="background-color: ${hexColor};" title="ACI: ${layer.colorIndex} (${hexColor})"></span>
+            <span class="hifi-layer-swatch" data-action="cycle-color" style="background-color: ${hexColor}; cursor: pointer;" title="ACI: ${layer.colorIndex} (${hexColor}) — click to cycle color"></span>
           </td>
           <td class="hifi-layer-name-cell" title="${escapeHtml(layer.name)}">${escapeHtml(layer.name)}</td>
           <td class="hifi-layer-count-cell">${entityCount}</td>
@@ -392,6 +452,11 @@ export class CadLayerManager {
         e.stopPropagation();
         const l = doc.getLayer(layerName);
         this.setLayerLocked(layerName, !l?.locked);
+      });
+
+      row.querySelector('[data-action="cycle-color"]')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.cycleLayerColor(layerName);
       });
     });
 

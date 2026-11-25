@@ -66,7 +66,16 @@ export class CadDocumentSession {
     this.commandHistory = null;
     this.selectionManager = null;
     this.sourceName = null;
+    this.activeLayer = '0';
     this._listeners = new Set();
+  }
+
+  setActiveLayer(layerName) {
+    const clean = String(layerName || '0').trim() || '0';
+    if (this.document && !this.document.getLayer(clean)) return false;
+    this.activeLayer = clean;
+    this._notify('active-layer', { activeLayer: clean });
+    return true;
   }
 
   subscribe(fn) {
@@ -98,6 +107,7 @@ export class CadDocumentSession {
     this.spatialIndex.loadFromDocument(this.document);
     this.commandHistory = new CommandHistory();
     this.selectionManager = new SelectionManager();
+    this.activeLayer = '0';
 
     appLogger.info('CAD_SESSION_LOAD_SUCCESS', {
       fileName,
@@ -197,6 +207,8 @@ export class CadDocumentSession {
     this.commandHistory = null;
     this.selectionManager = null;
     this.sourceName = null;
+    this.activeLayer = '0';
+    this._notify('clear');
   }
 }
 
