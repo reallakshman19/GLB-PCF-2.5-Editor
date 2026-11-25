@@ -18,9 +18,19 @@ import { AddEntityCommand } from '../../core/commands/cad/index.js';
 export const CadDraftTool = Object.freeze({
   LINE: 'line',
   POLYLINE: 'polyline',
+  SPLINE: 'spline',
   CIRCLE: 'circle',
   ARC: 'arc',
 });
+
+export function buildClampedUniformKnots(pointCount, degree) {
+  const knots = [];
+  const spanCount = Math.max(1, pointCount - degree);
+  for (let i = 0; i <= degree; i++) knots.push(0);
+  for (let i = 1; i < spanCount; i++) knots.push(i);
+  for (let i = 0; i <= degree; i++) knots.push(spanCount);
+  return knots;
+}
 
 const norm = (v) => (Math.abs(v) < 1e-9 ? 0 : v);
 
@@ -59,6 +69,7 @@ export class CadDraftController {
 
     this._boundOnPointerMove = this._onPointerMove.bind(this);
     this._boundOnPointerDown = this._onPointerDown.bind(this);
+    this._boundOnDblClick = this._onDblClick.bind(this);
     this._boundOnKeyDown = this._onKeyDown.bind(this);
 
     this.attachEvents();
@@ -68,6 +79,7 @@ export class CadDraftController {
     if (!this.container) return;
     this.container.addEventListener('pointermove', this._boundOnPointerMove);
     this.container.addEventListener('pointerdown', this._boundOnPointerDown);
+    this.container.addEventListener('dblclick', this._boundOnDblClick);
     if (typeof window !== 'undefined') {
       window.addEventListener('keydown', this._boundOnKeyDown);
     }
@@ -77,6 +89,7 @@ export class CadDraftController {
     if (this.container) {
       this.container.removeEventListener('pointermove', this._boundOnPointerMove);
       this.container.removeEventListener('pointerdown', this._boundOnPointerDown);
+      this.container.removeEventListener('dblclick', this._boundOnDblClick);
     }
     if (typeof window !== 'undefined') {
       window.removeEventListener('keydown', this._boundOnKeyDown);
@@ -200,6 +213,15 @@ export class CadDraftController {
     ev.stopPropagation();
   }
 
+  _onDblClick(ev) {
+    if (!this.activeTool || ![CadDraftTool.POLYLINE, CadDraftTool.SPLINE].includes(this.activeTool)) return;
+    if (this.chainPoints.length >= 2) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.commitActiveChain(false);
+    }
+  }
+
   handlePointClick(pt) {
     if (!this.activeTool || !this.cadSession?.hasDocument?.()) return;
     const p = { x: norm(pt.x), y: norm(pt.y), z: norm(pt.z || 0) };
@@ -239,6 +261,11 @@ export class CadDraftController {
       this.anchorPoint = { ...p };
       this.onPromptChange(`POLYLINE: Vertex added (${this.chainPoints.length} vertices) [Enter=Commit, C=Close]`);
       this._updatePreview();
+    } else if (this.activeTool === CadDraftTool.SPLINE) {
+      this.chainPoints.push({ ...p });
+      this.anchorPoint = { ...p };
+      this.onPromptChange(`SPLINE: Control point added (${this.chainPoints.length} points) [Enter=Commit, C=Close]`);
+      this._updatePreview();
     } else if (this.activeTool === CadDraftTool.CIRCLE) {
       const radius = Math.hypot(p.x - this.anchorPoint.x, p.y - this.anchorPoint.y);
       if (radius > 0.001) {
@@ -258,15 +285,16 @@ export class CadDraftController {
       this._clearPreview();
       this.onPromptChange('CIRCLE: Specify center point for next circle [Esc to cancel]');
     } else if (this.activeTool === CadDraftTool.ARC) {
+      const toDeg = (dx, dy) => ((Math.atan2(dy, dx) * 180) / Math.PI + 360) % 360;
       if (this.chainPoints.length === 1) {
-        // Second click: radius & start angle
+        // Second click: radius & start angle in DXF degrees
         this.arcRadius = Math.hypot(p.x - this.anchorPoint.x, p.y - this.anchorPoint.y);
-        this.arcStartAngle = Math.atan2(p.y - this.anchorPoint.y, p.x - this.anchorPoint.x);
+        this.arcStartAngle = toDeg(p.x - this.anchorPoint.x, p.y - this.anchorPoint.y);
         this.chainPoints.push({ ...p });
         this.onPromptChange('ARC: Specify end angle point');
       } else if (this.chainPoints.length >= 2) {
-        // Third click: end angle
-        const endAngle = Math.atan2(p.y - this.anchorPoint.x, p.x - this.anchorPoint.x);
+        // Third click: end angle in DXF degrees
+        const endAngle = toDeg(p.x - this.anchorPoint.x, p.y - this.anchorPoint.y);
         const newArc = new DxfEntity({
           type: 'ARC',
           layerId: targetLayer,
@@ -344,6 +372,22 @@ export class CadDraftController {
           state: { generated: true, modified: true },
         });
         this._executeAddEntity(poly);
+      }
+      this.deactivateTool();
+    } else if (this.activeTool === CadDraftTool.SPLINE) {
+      if (this.chainPoints.length >= 2) {
+        const pts = close && this.chainPoints.length >= 3 ? [...this.chainPoints, { ...this.chainPoints[0] }] : [...this.chainPoints];
+        const controlPoints = pts.map((pt) => ({ x: pt.x, y: pt.y, z: pt.z || 0 }));
+        const degree = Math.min(3, controlPoints.length - 1);
+        const knots = buildClampedUniformKnots(controlPoints.length, degree);
+        const spline = new DxfEntity({
+          type: 'SPLINE',
+          layerId: this.resolveActiveLayer(),
+          geometry: { degree, controlPoints, fitPoints: controlPoints.map((pt) => ({ ...pt })), knots },
+          attributes: { flags: close ? 9 : 8 },
+          state: { generated: true, modified: true },
+        });
+        this._executeAddEntity(spline);
       }
       this.deactivateTool();
     } else if (this.activeTool === CadDraftTool.LINE) {

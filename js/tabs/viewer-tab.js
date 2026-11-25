@@ -240,13 +240,13 @@ function buildViewerUiBindingsConfig() {
     onOpenMasterDb: () => _masterDbPopup?.open?.(),
     onShowHudLineMode: () => (_cadSession?.hasDocument?.() ? _cadDraftController?.activateTool('line') : _hudApi?.showLineMode?.()),
     onShowHudPolylineMode: () => (_cadSession?.hasDocument?.() ? _cadDraftController?.activateTool('polyline') : _hudApi?.showPolylineMode?.()),
-    onShowHudSplineMode: () => _hudApi?.showSplineMode?.(),
+    onShowHudSplineMode: () => (_cadSession?.hasDocument?.() ? _cadDraftController?.activateTool('spline') : _hudApi?.showSplineMode?.()),
     onShowHudCircleMode: () => (_cadSession?.hasDocument?.() ? _cadDraftController?.activateTool('circle') : _hudApi?.showCircleMode?.()),
     onShowHudArcMode: () => (_cadSession?.hasDocument?.() ? _cadDraftController?.activateTool('arc') : _hudApi?.showArcMode?.()),
     onShowHudInsertMode: (component) => (_cadSession?.hasDocument?.() ? _cadInsertController?.activateTool(component) : _hudApi?.showInsertMode?.(component)),
     onActivateModifyTool: (tool) => {
       if (_cadSession?.hasDocument?.()) {
-        if (['MOVE', 'STRETCH', 'ROTATE', 'SCALE', 'COPY', 'BREAK', 'JOIN', 'AUTO_BEND', 'AUTO_TEE'].includes(tool)) { _cadModifyController?.activateTool(tool); return; }
+        if (['MOVE', 'STRETCH', 'ROTATE', 'SCALE', 'COPY', 'BREAK', 'JOIN', 'AUTO_BEND', 'AUTO_TEE', 'FILLET', 'CHAMFER', 'OFFSET', 'TRIM', 'EXTEND'].includes(tool)) { _cadModifyController?.activateTool(tool); return; }
         if (tool === 'DELETE') { _cadModifyController?.deleteSelection?.(); return; }
       }
       _hudApi?.activateModifyTool?.(tool);

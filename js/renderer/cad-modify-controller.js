@@ -267,27 +267,41 @@ export class CadModifyController {
     this.onPromptChange(this.getStatusPrompt());
   }
 
-  _pickEntityAt(ev) {
-    if (!this.renderer || !this.container) return null;
-    const rect = this.container.getBoundingClientRect();
-    if (!rect.width || !rect.height) return null;
+  _getTolerance() {
+    return Math.max(80, this.snapController?.calculateWorldTolerance?.(this.renderer?._camera, this.container?.clientHeight || 800) || 250);
+  }
 
-    const ndcX = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
-    const ndcY = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
-    const hit = this.renderer.pick(ndcX, ndcY);
-
-    if (hit?.comp && this.cadSession?.hasDocument?.()) {
-      const entityId = hit.comp.sourceEntityId || hit.comp.id;
-      return this.cadSession.getEntity(entityId) || hit.comp;
+  _resolveNearbyEntity(pt) {
+    if (!pt || !this.cadSession?.hasDocument?.()) return null;
+    const ids = this.cadSession.spatialIndex?.searchPoint?.(pt.x, pt.y, this._getTolerance()) || [];
+    for (const id of ids) {
+      const ent = this.cadSession.getEntity(id);
+      if (ent && !ent.state?.deleted) return ent;
     }
     return null;
+  }
+
+  _pickEntityAt(ev, fallbackWorldPt = null) {
+    if (this.renderer && this.container) {
+      const rect = this.container.getBoundingClientRect();
+      if (rect.width && rect.height) {
+        const ndcX = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+        const ndcY = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+        const hit = this.renderer.pick(ndcX, ndcY);
+        if (hit?.comp && this.cadSession?.hasDocument?.()) {
+          const entityId = hit.comp.sourceEntityId || hit.comp.id;
+          const ent = this.cadSession.getEntity(entityId);
+          if (ent) return ent;
+        }
+      }
+    }
+    return this._resolveNearbyEntity(fallbackWorldPt);
   }
 
   _pickWorldPoint(ev, planeZ = 0) {
     if (!this.renderer || !this.container) return null;
     const rect = this.container.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
-
     const ndcX = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
     const ndcY = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
     return this.renderer.pickPlane ? this.renderer.pickPlane(ndcX, ndcY, planeZ) : null;
@@ -306,8 +320,11 @@ export class CadModifyController {
     if (!this.activeTool || !this.cadSession?.hasDocument?.()) return;
     if (ev.target?.closest?.('.hud-overlay') || ev.target?.closest?.('.masterdb-popup-portal')) return;
 
-    const hitEntity = this._pickEntityAt(ev);
-    const clickPoint = this._pickWorldPoint(ev, hitEntity?.geometry?.start?.z || 0) || { x: 0, y: 0, z: 0 };
+    const rawPt = this._pickWorldPoint(ev, 0) || { x: 0, y: 0, z: 0 };
+    const snap = this.snapController?.isSnapEnabled?.() ? this.snapController.resolveSnap(rawPt) : null;
+    const clickPoint = snap?.point || rawPt;
+    let hitEntity = this._pickEntityAt(ev, clickPoint);
+    if (!hitEntity && snap?.entityId) hitEntity = this.cadSession.getEntity(snap.entityId);
 
     this.processAction(hitEntity, clickPoint);
     ev.stopPropagation();
@@ -319,17 +336,18 @@ export class CadModifyController {
     }
     if (!this.activeTool || !this.cadSession?.hasDocument?.()) return null;
 
+    const target = hitEntity || (this.activeTool !== CadModifyTool.OFFSET || this.step === 1 ? this._resolveNearbyEntity(clickPoint) : null);
     switch (this.activeTool) {
       case CadModifyTool.FILLET:
-        return this._processFillet(hitEntity);
+        return this._processFillet(target);
       case CadModifyTool.CHAMFER:
-        return this._processChamfer(hitEntity);
+        return this._processChamfer(target);
       case CadModifyTool.OFFSET:
-        return this._processOffset(hitEntity, clickPoint);
+        return this._processOffset(target, clickPoint);
       case CadModifyTool.TRIM:
-        return this._processTrim(hitEntity, clickPoint);
+        return this._processTrim(target, clickPoint);
       case CadModifyTool.EXTEND:
-        return this._processExtend(hitEntity, clickPoint);
+        return this._processExtend(target, clickPoint);
       default:
         return null;
     }
@@ -337,6 +355,14 @@ export class CadModifyController {
 
   handlePointerMove(ev) {
     for (const d of this._delegates()) if (d.activeTool) d.handlePointerMove(ev);
+    if (this.activeTool && this.snapController?.isSnapEnabled?.()) {
+      const rawPt = this._pickWorldPoint(ev, 0);
+      if (rawPt) {
+        const snap = this.snapController.resolveSnap(rawPt);
+        if (snap?.point) this.renderer?.setSnapGlyph?.(snap);
+        else this.renderer?.clearSnapGlyph?.();
+      }
+    }
   }
 
   deleteSelection() {
@@ -367,42 +393,47 @@ export class CadModifyController {
     return this.processAction(null, worldPoint);
   }
 
+  _execModify(cmd, eventName, details) {
+    try {
+      const res = this.cadSession.executeCommand(cmd);
+      this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
+      this.emit('debug:trace', { scope: 'cad-modify', event: eventName, ok: true, timestamp: Date.now(), details });
+      return { ok: true, ...res };
+    } catch (err) {
+      this.onPromptChange(`${cmd.name} error: ${err.message}`);
+      return { ok: false, error: err.message };
+    }
+  }
+
+  _coplanarEdgeIds(target, types = ['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE']) {
+    const doc = this.cadSession.document;
+    if (!doc || !Array.isArray(doc.entities)) return [];
+    const targetZ = target.geometry?.start?.z ?? target.geometry?.center?.z ?? target.geometry?.elevation ?? 0;
+    return doc.entities.filter((e) => {
+      if (!e || e.id === target.id || e.state?.deleted || !types.includes(e.type)) return false;
+      const g = e.geometry || {};
+      const n = g.extrusion;
+      if (n && (n.x || n.y || n.z !== 1)) return false;
+      const pts = g.start ? [g.start, g.end] : g.center ? [g.center] : (g.vertices || []).map((v) => ({ z: g.elevation ?? v.z ?? 0 }));
+      return pts.length > 0 && pts.every((p) => Math.abs((p?.z ?? 0) - targetZ) <= 1e-6);
+    }).map((e) => e.id);
+  }
+
   _processFillet(entity) {
     if (!entity || entity.type !== 'LINE') return null;
-
     if (this.step === 1) {
       this.pickedEntity1 = entity;
       this.step = 2;
       this._updatePrompt();
       return { step: 2, entity1: entity };
     }
-
     if (this.step === 2 && this.pickedEntity1) {
-      if (entity.id === this.pickedEntity1.id) return null; // Must be distinct lines
-      this.pickedEntity2 = entity;
-
-      const cmd = new FilletCommand({
-        entity1Id: this.pickedEntity1.id,
-        entity2Id: this.pickedEntity2.id,
-        radius: this.params.filletRadius,
-      });
-
-      const res = this.cadSession.executeCommand(cmd);
-      this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
-
-      this.emit('debug:trace', {
-        scope: 'cad-modify',
-        event: 'FILLET_COMMIT',
-        ok: true,
-        timestamp: Date.now(),
-        details: { entity1Id: this.pickedEntity1.id, entity2Id: this.pickedEntity2.id, radius: this.params.filletRadius },
-      });
-
-      // Reset to step 1 for repeated fillet operations
+      if (entity.id === this.pickedEntity1.id) return null;
+      const cmd = new FilletCommand({ entity1Id: this.pickedEntity1.id, entity2Id: entity.id, radius: this.params.filletRadius });
+      const res = this._execModify(cmd, 'FILLET_COMMIT', { entity1Id: this.pickedEntity1.id, entity2Id: entity.id, radius: this.params.filletRadius });
       this.step = 1;
       this.pickedEntity1 = null;
-      this.pickedEntity2 = null;
-      this._updatePrompt();
+      if (res.ok) this._updatePrompt();
       return res;
     }
     return null;
@@ -410,40 +441,19 @@ export class CadModifyController {
 
   _processChamfer(entity) {
     if (!entity || entity.type !== 'LINE') return null;
-
     if (this.step === 1) {
       this.pickedEntity1 = entity;
       this.step = 2;
       this._updatePrompt();
       return { step: 2, entity1: entity };
     }
-
     if (this.step === 2 && this.pickedEntity1) {
       if (entity.id === this.pickedEntity1.id) return null;
-      this.pickedEntity2 = entity;
-
-      const cmd = new ChamferCommand({
-        entity1Id: this.pickedEntity1.id,
-        entity2Id: this.pickedEntity2.id,
-        dist1: this.params.chamferDist1,
-        dist2: this.params.chamferDist2,
-      });
-
-      const res = this.cadSession.executeCommand(cmd);
-      this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
-
-      this.emit('debug:trace', {
-        scope: 'cad-modify',
-        event: 'CHAMFER_COMMIT',
-        ok: true,
-        timestamp: Date.now(),
-        details: { entity1Id: this.pickedEntity1.id, entity2Id: this.pickedEntity2.id, dist1: this.params.chamferDist1, dist2: this.params.chamferDist2 },
-      });
-
+      const cmd = new ChamferCommand({ entity1Id: this.pickedEntity1.id, entity2Id: entity.id, dist1: this.params.chamferDist1, dist2: this.params.chamferDist2 });
+      const res = this._execModify(cmd, 'CHAMFER_COMMIT', { entity1Id: this.pickedEntity1.id, entity2Id: entity.id, dist1: this.params.chamferDist1, dist2: this.params.chamferDist2 });
       this.step = 1;
       this.pickedEntity1 = null;
-      this.pickedEntity2 = null;
-      this._updatePrompt();
+      if (res.ok) this._updatePrompt();
       return res;
     }
     return null;
@@ -455,24 +465,15 @@ export class CadModifyController {
       this.pickedEntity1 = entity;
       this.step = 2;
       this._updatePrompt();
-      return { step: 2, entity: entity };
+      return { step: 2, entity };
     }
-
     if (this.step === 2 && this.pickedEntity1) {
       const sidePt = clickPoint || { x: 0, y: 0 };
-      const cmd = new OffsetCommand({
-        entityId: this.pickedEntity1.id,
-        distance: this.params.offsetDistance,
-        sidePoint: sidePt,
-      });
-
-      const res = this.cadSession.executeCommand(cmd);
-      this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
-
-      this.emit('debug:trace', { scope: 'cad-modify', event: 'OFFSET_COMMIT', ok: true, timestamp: Date.now(), details: { entityId: this.pickedEntity1.id, distance: this.params.offsetDistance, sidePoint: sidePt } });
+      const cmd = new OffsetCommand({ entityId: this.pickedEntity1.id, distance: this.params.offsetDistance, sidePoint: sidePt });
+      const res = this._execModify(cmd, 'OFFSET_COMMIT', { entityId: this.pickedEntity1.id, distance: this.params.offsetDistance, sidePoint: sidePt });
       this.step = 1;
       this.pickedEntity1 = null;
-      this._updatePrompt();
+      if (res.ok) this._updatePrompt();
       return res;
     }
     return null;
@@ -480,28 +481,14 @@ export class CadModifyController {
 
   _processTrim(entity, clickPoint) {
     if (!entity) return null;
-    const doc = this.cadSession.document;
-    if (!doc || !Array.isArray(doc.entities)) return null;
-
-    const cuttingEdgeIds = doc.entities.filter((e) => e && e.id !== entity.id && !e.state?.deleted).map((e) => e.id);
-    const cmd = new TrimEntitiesCommand({ entityId: entity.id, cuttingEdgeIds, clickPoint });
-    const res = this.cadSession.executeCommand(cmd);
-    this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
-    this.emit('debug:trace', { scope: 'cad-modify', event: 'TRIM_COMMIT', ok: true, timestamp: Date.now(), details: { entityId: entity.id, clickPoint } });
-    return res;
+    const cuttingEdgeIds = this._coplanarEdgeIds(entity, ['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE']);
+    return this._execModify(new TrimEntitiesCommand({ entityId: entity.id, cuttingEdgeIds, clickPoint }), 'TRIM_COMMIT', { entityId: entity.id, clickPoint });
   }
 
   _processExtend(entity, clickPoint) {
     if (!entity || entity.type !== 'LINE') return null;
-    const doc = this.cadSession.document;
-    if (!doc || !Array.isArray(doc.entities)) return null;
-
-    const boundaryEdgeIds = doc.entities.filter((e) => e && e.id !== entity.id && !e.state?.deleted).map((e) => e.id);
-    const cmd = new ExtendEntitiesCommand({ entityId: entity.id, boundaryEdgeIds, pickPoint: clickPoint });
-    const res = this.cadSession.executeCommand(cmd);
-    this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
-    this.emit('debug:trace', { scope: 'cad-modify', event: 'EXTEND_COMMIT', ok: true, timestamp: Date.now(), details: { entityId: entity.id, pickPoint: clickPoint } });
-    return res;
+    const boundaryEdgeIds = this._coplanarEdgeIds(entity, ['LINE']);
+    return this._execModify(new ExtendEntitiesCommand({ entityId: entity.id, boundaryEdgeIds, pickPoint: clickPoint }), 'EXTEND_COMMIT', { entityId: entity.id, pickPoint: clickPoint });
   }
 
   handleKeyDown(ev) {
@@ -511,31 +498,31 @@ export class CadModifyController {
     for (const d of [this.breakJoinController, this.routingModifyController]) {
       if (d?.activeTool && d.handleKeyDown(ev)) return;
     }
+    const isTyping = /input|textarea|select/i.test(ev.target?.tagName || '');
     if (ev.key === 'Escape') {
       if (this.activeTool) {
         this.cancelTool();
-        ev.preventDefault();
-        ev.stopPropagation();
+        ev.preventDefault?.();
+        ev.stopPropagation?.();
       }
+    } else if (!isTyping && this.activeTool && (ev.key === '+' || ev.key === '=' || ev.key === '-')) {
+      const delta = ev.key === '-' ? -10 : 10;
+      if (this.activeTool === CadModifyTool.FILLET) this.setParam('filletRadius', Math.max(0, this.params.filletRadius + delta));
+      else if (this.activeTool === CadModifyTool.OFFSET) this.setParam('offsetDistance', Math.max(1, this.params.offsetDistance + delta));
+      else if (this.activeTool === CadModifyTool.CHAMFER) {
+        this.setParam('chamferDist1', Math.max(0, this.params.chamferDist1 + delta));
+        this.setParam('chamferDist2', Math.max(0, this.params.chamferDist2 + delta));
+      }
+      ev.preventDefault?.();
     } else if (ev.key === 'Delete' || ev.key === 'Backspace') {
-      const isTyping = /input|textarea|select/i.test(ev.target?.tagName || '');
       if (!isTyping && this.cadSession?.hasDocument?.()) {
         const res = this.deleteSelection();
-        if (res) {
-          ev.preventDefault();
-          ev.stopPropagation();
-        }
+        if (res) { ev.preventDefault?.(); ev.stopPropagation?.(); }
       }
-    } else {
-      const isTyping = /input|textarea|select/i.test(ev.target?.tagName || '');
-      if (!isTyping && this.cadSession?.hasDocument?.() && !this.isToolActive()) {
-        const k = ev.key.toUpperCase();
-        if (k === 'M') { this.activateTool('MOVE'); ev.preventDefault(); }
-        else if (k === 'S') { this.activateTool('STRETCH'); ev.preventDefault(); }
-        else if (k === 'R') { this.activateTool('ROTATE'); ev.preventDefault(); }
-        else if (k === 'B') { this.activateTool('BREAK'); ev.preventDefault(); }
-        else if (k === 'J') { this.activateTool('JOIN'); ev.preventDefault(); }
-      }
+    } else if (!isTyping && this.cadSession?.hasDocument?.() && !this.isToolActive()) {
+      const map = { M: 'MOVE', S: 'STRETCH', R: 'ROTATE', B: 'BREAK', J: 'JOIN', T: 'TRIM', E: 'EXTEND', O: 'OFFSET', F: 'FILLET', C: 'CHAMFER' };
+      const tool = map[ev.key?.toUpperCase()];
+      if (tool) { this.activateTool(tool); ev.preventDefault?.(); }
     }
   }
 
