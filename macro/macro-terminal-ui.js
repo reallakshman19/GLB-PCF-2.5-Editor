@@ -11,7 +11,7 @@ const HTML = `
   </div>
   <div id="macro-output" style="max-height:140px;overflow:auto;padding:8px 10px;"></div>
   <div id="macro-script-panel" style="display:none;border-top:1px solid rgba(58,66,85,.5);padding:8px 10px;background:rgba(15,23,42,.75);">
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:6px;">
       <span style="font-weight:600;color:#93c5fd;">SCRIPT</span>
       <label style="display:flex;align-items:center;gap:4px;color:#cbd5e1;font-size:11px;"><input id="macro-script-stop-on-error" type="checkbox" checked>Stop on error</label>
       <label style="display:flex;align-items:center;gap:4px;color:#cbd5e1;font-size:11px;"><input id="macro-script-lint-before-run" type="checkbox" checked>Lint before run</label>

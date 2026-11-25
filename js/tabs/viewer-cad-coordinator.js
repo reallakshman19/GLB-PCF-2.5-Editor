@@ -47,7 +47,7 @@ export class ViewerCadCoordinator {
 
   _handlePromptChange(prompt) {
     if (!this._ctx) return;
-    this.commandBar?.setPrompt(prompt);
+    this.commandBar?.setPrompt(this.isAnyToolActive() ? prompt : '');
     if (prompt) {
       this._ctx.setViewerStatus(prompt, 'active');
     } else {
