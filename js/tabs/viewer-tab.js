@@ -25,10 +25,11 @@ import { CadModifyController } from '../renderer/cad-modify-controller.js';
 import { CadLayerManager } from '../ui/cad/cad-layer-manager.js';
 import { CadDraftController } from '../renderer/cad-draft-controller.js';
 import { CadMarqueeController } from '../renderer/cad-marquee-controller.js';
+import { CadInsertController } from '../renderer/cad-insert-controller.js';
 
 let _sceneRenderer = null;
 let _cadSession = createCadDocumentSession();
-let _cadGripOverlay = null, _cadGripController = null, _cadModifyController = null, _cadLayerManager = null, _cadDraftController = null, _cadMarqueeController = null, _cadInspectorController = null;
+let _cadGripOverlay = null, _cadGripController = null, _cadModifyController = null, _cadLayerManager = null, _cadDraftController = null, _cadMarqueeController = null, _cadInspectorController = null, _cadInsertController = null;
 let _components = [];
 let _selectedComponentId = null, _selectedComponent = null;
 let _lastLoadMeta = null;
@@ -125,7 +126,7 @@ function handleScenePick(ev) {
   if (ev.target?.closest?.('.hud-overlay')) return;
   const hudMode = _hudApi?.getState?.()?.mode;
   if (hudMode && hudMode !== 'idle') return;
-  if (_cadGripController?.isInteractionActive?.() || _cadModifyController?.isToolActive?.() || _cadDraftController?.isToolActive?.() || _cadMarqueeController?.isDragging) return;
+  if (_cadGripController?.isInteractionActive?.() || _cadModifyController?.isToolActive?.() || _cadDraftController?.isToolActive?.() || _cadInsertController?.isToolActive?.() || _cadMarqueeController?.isDragging) return;
   const container = byId(VIEWER_UI_IDS.canvas);
   if (!container) return;
   const rect = container.getBoundingClientRect();
@@ -242,7 +243,7 @@ function buildViewerUiBindingsConfig() {
     onShowHudSplineMode: () => _hudApi?.showSplineMode?.(),
     onShowHudCircleMode: () => (_cadSession?.hasDocument?.() ? _cadDraftController?.activateTool('circle') : _hudApi?.showCircleMode?.()),
     onShowHudArcMode: () => (_cadSession?.hasDocument?.() ? _cadDraftController?.activateTool('arc') : _hudApi?.showArcMode?.()),
-    onShowHudInsertMode: (component) => _hudApi?.showInsertMode?.(component),
+    onShowHudInsertMode: (component) => (_cadSession?.hasDocument?.() ? _cadInsertController?.activateTool(component) : _hudApi?.showInsertMode?.(component)),
     onActivateModifyTool: (tool) => {
       if (_cadSession?.hasDocument?.()) {
         if (['MOVE', 'STRETCH', 'ROTATE', 'SCALE', 'COPY'].includes(tool)) { _cadModifyController?.activateTool(tool); return; }
@@ -357,24 +358,16 @@ function destroyViewerTab() {
   _cadLayerManager?.close?.(); _cadLayerManager = null;
   _cadDraftController?.destroy?.(); _cadDraftController = null;
   _cadMarqueeController?.destroy?.(); _cadMarqueeController = null;
+  _cadInsertController?.destroy?.(); _cadInsertController = null;
   _cadSession?.clear?.();
   _cegGraph = null;
   _autoFitEnabled = false; _knownRouteCompIds = new Set();
   _routeRenderSnapshot = new Map();
   if (typeof window !== 'undefined') {
-    window._sceneRenderer = null;
-    window.__viewerShell  = null;
-    window.__viewerTab    = null;
-    window.__routeEngine  = null;
-    window.__hudApi       = null;
-    window.__cegGraph     = null;
-    window.__cadSession   = null;
-    window.__cadGripController = null;
-    window.__cadGripOverlay    = null;
-    window.__cadModifyController = null;
-    window.__cadDraftController  = null;
-    window.__cadMarqueeController = null;
-    window.__cadInspectorController = null;
+    window._sceneRenderer = null; window.__viewerShell = null; window.__viewerTab = null; window.__routeEngine = null;
+    window.__hudApi = null; window.__cegGraph = null; window.__cadSession = null; window.__cadGripController = null;
+    window.__cadGripOverlay = null; window.__cadModifyController = null; window.__cadDraftController = null;
+    window.__cadMarqueeController = null; window.__cadInspectorController = null; window.__cadInsertController = null;
   }
 }
 export function getViewerShellApi() {
@@ -383,6 +376,7 @@ export function getViewerShellApi() {
     getCadSession: () => _cadSession,
     getCadGripController: () => _cadGripController,
     getCadGripOverlay: () => _cadGripOverlay,
+    getCadInsertController: () => _cadInsertController,
     getCadModifyController: () => _cadModifyController,
     getCadDraftController: () => _cadDraftController,
     getCadMarqueeController: () => _cadMarqueeController,
@@ -492,6 +486,10 @@ export function initViewerTab() {
     container: sidePanel, renderer: _sceneRenderer, cadSession: _cadSession,
     gripController: _cadGripController, emit,
   });
+  _cadInsertController = new CadInsertController({
+    container, renderer: _sceneRenderer, cadSession: _cadSession,
+    onPromptChange: (p) => p && setViewerStatus(p, 'active'), emit,
+  });
   _routeEngine = createRouteEngine();
   _masterDbStore = createMasterDbStore();
   _masterDbResolver = createMasterDbResolver(_masterDbStore);
@@ -539,6 +537,7 @@ export function initViewerTab() {
     window.__cadDraftController = _cadDraftController;
     window.__cadMarqueeController = _cadMarqueeController;
     window.__cadInspectorController = _cadInspectorController;
+    window.__cadInsertController = _cadInsertController;
   }
   try {
     _hudApi = createHudOrchestrator({ container, shellApi: getViewerShellApi() });
@@ -547,6 +546,7 @@ export function initViewerTab() {
       if (_cadGripController) _cadGripController.snapController = sc;
       if (_cadDraftController) _cadDraftController.snapController = sc;
       if (_cadModifyController) _cadModifyController.snapController = sc;
+      if (_cadInsertController) _cadInsertController.snapController = sc;
     }
     if (typeof window !== 'undefined') window.__hudApi = _hudApi;
   } catch (err) {
