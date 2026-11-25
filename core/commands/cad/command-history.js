@@ -47,13 +47,14 @@ export class CommandHistory {
     command.validate(document);
     if(this._batch){if(this._batch.document && this._batch.document!==document)throw new Error('Batch document mismatch');this._batch.document=document;this._batch.commands.push(command);return new ChangeSet(this._batch.name);}
     const sourceBefore=[...document.entities];
+    const blocksBefore=[...(document.blockRecords || [])];
     const before=document.contentStateId,seedBefore=document.committedHandleSeed ?? document.handles.handseed;
     const changeSet=atomically(document,command,()=>{const result=command.execute(document);validateResult(result,document);return result;});
     if(!changeSet.hasChanges())return changeSet;
     this._document=document;
     const after=document.id+':content:revision:'+ (document.revision+1);
     this._serial++;document.committedHandleSeed=document.handles.handseed;this._advance(document,after);
-    this._states.set(command,{before,after,seedBefore,seedAfter:document.committedHandleSeed,plan:recordTransition(document,sourceBefore,changeSet,command),changeSet});
+    this._states.set(command,{before,after,seedBefore,seedAfter:document.committedHandleSeed,plan:recordTransition(document,sourceBefore,changeSet,command,blocksBefore),changeSet});
     Object.assign(changeSet,{documentId:document.id,transactionId:transactionId || document.id+':local:'+this._serial,baseRevision:document.revision-1,resultRevision:document.revision,sourceContentStateId:after});
     if(transactionId)this._ledger.set(transactionId,{payload,document,changeSet});
     this.undoStack.push(command);if(this.undoStack.length>this.maxHistory)this.undoStack.shift();this.redoStack=[];

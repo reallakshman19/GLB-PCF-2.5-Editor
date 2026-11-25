@@ -23,7 +23,7 @@ export class DxfDocumentWriter {
     if (baseline.readOnly) throw new Error('Invalid original source document; ordinary Save is unavailable');
     const patches = [], newline = doc.source.newline === 'mixed' ? '\n' : (doc.source.newline || '\n');
     const changes=entityOverlays(baseline,doc,newline,patches,validateReferences);
-    resourceOverlays(baseline,doc,baseline.tokenStream,newline,patches,changes.created);
+    resourceOverlays(baseline,doc,baseline.tokenStream,newline,patches,changes.created,changes.createdBlocks);
     const untouched=baseline.raw.records.filter(r=>!patches.some(p=>(p.start<r.span.end && p.end>r.span.start) || (p.start===p.end && p.start>r.span.start && p.start<r.span.end)))
       .map(r=>original.subarray(r.span.start,r.span.end));
     return {bytes:composeBytes(original, patches),untouched,modifiedSpanCount:patches.length};

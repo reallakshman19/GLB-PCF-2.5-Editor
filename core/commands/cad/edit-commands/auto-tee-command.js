@@ -1,4 +1,4 @@
-import { addGenerated } from './generated-entity.js';
+import { addGenerated, attachBlockDefinition, detachBlockDefinition } from './generated-entity.js';
 /**
  * core/commands/cad/edit-commands/auto-tee-command.js
  *
@@ -174,9 +174,9 @@ export class AutoTeeCommand extends CadCommand {
     // 3. Ensure SYM_TEE block exists and insert auto-oriented INSERT entity
     if (this.insertSymbol) {
       if (!document.getBlock(this.blockName)) {
-        const block = buildDefaultTeeBlock(this.blockName);
-        document.addBlock(block);
-        this.createdBlock = block;
+        const block = this._retainedBlock || buildDefaultTeeBlock(this.blockName);
+        this._retainedBlock = attachBlockDefinition(document, block);
+        this.createdBlock = this._retainedBlock;
       }
       const teeInsert = new DxfEntity({
         type: 'INSERT',
@@ -220,9 +220,7 @@ export class AutoTeeCommand extends CadCommand {
       if (res && res.entity) changeSet.addDeleted(res.entity, res.index);
     }
     if (this.createdBlock) {
-      document.blocks?.delete?.(this.createdBlock.name.toUpperCase());
-      const idx = document.blockRecords?.indexOf?.(this.createdBlock) ?? -1;
-      if (idx >= 0) document.blockRecords.splice(idx, 1);
+      detachBlockDefinition(document, this.createdBlock);
       this.createdBlock = null;
     }
     this.executed = false;

@@ -12,6 +12,7 @@
 import { DxfBlock } from '../../formats/dxf/model/dxf-block.js';
 import { DxfEntity } from '../../formats/dxf/model/dxf-entity.js';
 import { AddEntityCommand } from '../../core/commands/cad/entity-modify-commands.js';
+import { attachBlockDefinition } from '../../core/commands/cad/edit-commands/generated-entity.js';
 
 export const CAD_SYMBOL_NAMES = {
   VALVE: 'SYM_VALVE',
@@ -152,10 +153,6 @@ export class CadInsertController {
     this.currentRotation = 0;
     this.manualAngleOffset = 0;
 
-    if (this.cadSession?.hasDocument?.()) {
-      this.ensureSymbolBlock(this.cadSession.document, comp);
-    }
-
     this.onPromptChange(`${comp}: Hover over pipe to snap & align, Click to insert [R: Rotate 90°, Esc: Cancel]`);
     this.emit('cad:insert-tool-activated', { component: comp });
   }
@@ -171,21 +168,27 @@ export class CadInsertController {
     this.emit('cad:insert-tool-deactivated', {});
   }
 
+  _buildSymbolBlock(componentType) {
+    const defs = getStandardSymbolDefinitions();
+    const def = defs[String(componentType || '').toUpperCase()];
+    if (!def) return null;
+    return new DxfBlock({
+      name: def.blockName,
+      basePoint: { x: 0, y: 0, z: 0 },
+      entities: def.createEntities(),
+    });
+  }
+
   ensureSymbolBlock(cadDoc, componentType) {
     if (!cadDoc) return null;
     const defs = getStandardSymbolDefinitions();
-    const def = defs[componentType.toUpperCase()];
+    const def = defs[String(componentType || '').toUpperCase()];
     if (!def) return null;
 
     const blockName = def.blockName;
     if (!cadDoc.getBlock(blockName)) {
-      const entities = def.createEntities();
-      const block = new DxfBlock({
-        name: blockName,
-        basePoint: { x: 0, y: 0, z: 0 },
-        entities,
-      });
-      cadDoc.addBlock(block);
+      const block = this._buildSymbolBlock(componentType);
+      attachBlockDefinition(cadDoc, block);
     }
     return blockName;
   }
@@ -310,10 +313,11 @@ export class CadInsertController {
 
   insertComponent(componentType, insertionPoint, rotationDeg = 0) {
     if (!this.cadSession?.hasDocument?.()) return null;
-    const doc = this.cadSession.document;
     const comp = String(componentType || 'VALVE').toUpperCase();
-    const blockName = this.ensureSymbolBlock(doc, comp);
-    if (!blockName) return null;
+    const defs = getStandardSymbolDefinitions();
+    const def = defs[comp];
+    if (!def) return null;
+    const blockName = def.blockName;
 
     const activeLayer = this.cadSession.activeLayer || '0';
     const insertEntity = new DxfEntity({
@@ -330,7 +334,9 @@ export class CadInsertController {
       },
     });
 
-    const cmd = new AddEntityCommand(insertEntity);
+    const cmd = new AddEntityCommand(insertEntity, {
+      ensureBlock: { name: blockName, create: () => this._buildSymbolBlock(comp) },
+    });
     const res = this.cadSession.executeCommand(cmd);
     this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
 

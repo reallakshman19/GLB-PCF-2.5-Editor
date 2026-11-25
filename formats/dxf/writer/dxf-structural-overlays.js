@@ -1,5 +1,6 @@
 import { fieldOverlays, same } from './dxf-field-overlays.js';
 import { encodeRecord } from './dxf-record-writer.js';
+import { encodeDxfText } from './dxf-encoding.js';
 
 /** Record edits use preserved source identity, not moving array indexes. */
 export function entityOverlays(before, doc, newline, patches, validateReferences) {
@@ -12,8 +13,36 @@ export function entityOverlays(before, doc, newline, patches, validateReferences
     const end=before.blockRecords[i].source.endBlkRawTags[0]?.start;
     editList(before.blockRecords[i].entities,block.entities,end);
   }
+  const newBlockChunks=[];
+  for(let i=before.blockRecords.length;i<doc.blockRecords.length;i++) {
+    const block=doc.blockRecords[i];
+    if(!block || block.source?.headerRawTags?.length || block.source?.endBlkRawTags?.length) {
+      throw new Error('Unsupported BLOCK topology edit');
+    }
+    const {chunk,entities}=encodeNewBlock(block,doc,newline,used);
+    newBlockChunks.push(chunk);
+    created.push(...entities);
+  }
+  if(newBlockChunks.length) {
+    const combined=concatBytes(newBlockChunks);
+    const blocksSec=before.raw.sectionRecords.filter(s=>s.name==='BLOCKS');
+    if(blocksSec.length===1) {
+      const at=blocksSec[0].rawTags.findLast(t=>t.code===0).start;
+      patches.push({start:at,end:at,bytes:combined});
+    } else if(blocksSec.length===0) {
+      const entSec=before.raw.sectionRecords.find(s=>s.name==='ENTITIES');
+      const eofToken=before.raw.tokens.findLast(t=>t.code===0 && String(t.value).trim().toUpperCase()==='EOF');
+      const at=entSec?.rawTags?.[0]?.start ?? eofToken?.start;
+      if(!Number.isInteger(at))throw new Error('Absent native BLOCKS insertion boundary');
+      const prefix=encodeDxfText('0'+newline+'SECTION'+newline+'2'+newline+'BLOCKS'+newline,doc.source.encoding);
+      const suffix=encodeDxfText('0'+newline+'ENDSEC'+newline,doc.source.encoding);
+      patches.push({start:at,end:at,bytes:concatBytes([prefix,combined,suffix])});
+    } else {
+      throw new Error('Ambiguous native BLOCKS section');
+    }
+  }
   validateDeletionClosure();
-  return {created,deleted};
+  return {created,deleted,createdBlocks:doc.blockRecords.slice(before.blockRecords.length)};
 
   function sectionEnd(name) {
     const sections=before.raw.sectionRecords.filter(s=>s.name===name);
@@ -89,4 +118,54 @@ function collectHandles(e) {
   const end=e.source?.seqendHandle || e.sequenceEnd?.handle || e.source?.seqendRawTags?.find(t=>t.code===5)?.value;
   if(end)result.push(end.trim().toUpperCase());
   return result;
+}
+function encodeNewBlock(block,doc,newline,used) {
+  if(!block.name || /[\r\n\0]/.test(String(block.name)))throw new Error('Invalid native block name');
+  const version=Number(String(doc.source.acadVersion).replace('AC',''));
+  const modern=Number.isFinite(version) && version>=1012;
+  const rows=[];
+  const add=(c,v)=>rows.push(c+newline+String(v)+newline);
+  const reserveHandle=(h)=>{
+    if(!h || !doc.handles.has(h) || used.has(h))throw new Error('Duplicate or missing committed block handle');
+    used.add(h);
+  };
+  if(block.handle)reserveHandle(block.handle);
+  if(block.endBlkHandle)reserveHandle(block.endBlkHandle);
+  if(modern && (!block.handle || !block.endBlkHandle))throw new Error('Modern DXF BLOCK requires committed handles');
+  add(0,'BLOCK');
+  if(block.handle)add(5,block.handle);
+  if(block.ownerHandle)add(330,block.ownerHandle);
+  if(modern)add(100,'AcDbEntity');
+  add(8,block.layerId || '0');
+  if(modern)add(100,'AcDbBlockBegin');
+  add(2,block.name);
+  add(70,block.flags || 0);
+  add(10,block.basePoint?.x ?? 0);
+  add(20,block.basePoint?.y ?? 0);
+  add(30,block.basePoint?.z ?? 0);
+  add(3,block.name);
+  add(1,'');
+  const chunks=[encodeDxfText(rows.join(''),doc.source.encoding)];
+  const addedEntities=[];
+  for(const ent of block.entities || []) {
+    if(ent.state?.deleted)continue;
+    for(const h of collectHandles(ent))reserveHandle(h);
+    chunks.push(encodeRecord(ent,doc,newline));
+    addedEntities.push(ent);
+  }
+  const endRows=[];
+  endRows.push(0+newline+'ENDBLK'+newline);
+  if(block.endBlkHandle)endRows.push(5+newline+block.endBlkHandle+newline);
+  if(block.ownerHandle)endRows.push(330+newline+block.ownerHandle+newline);
+  if(modern)endRows.push(100+newline+'AcDbEntity'+newline);
+  endRows.push(8+newline+(block.layerId || '0')+newline);
+  if(modern)endRows.push(100+newline+'AcDbBlockEnd'+newline);
+  chunks.push(encodeDxfText(endRows.join(''),doc.source.encoding));
+  return {chunk:concatBytes(chunks),entities:addedEntities};
+}
+function concatBytes(parts) {
+  let total=0;for(const p of parts)total+=p.length;
+  const out=new Uint8Array(total);let off=0;
+  for(const p of parts){out.set(p,off);off+=p.length;}
+  return out;
 }

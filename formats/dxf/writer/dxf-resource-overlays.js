@@ -2,10 +2,14 @@ import { nativeTags } from '../parser/dxf-source-index.js';
 import { encodeDxfText } from './dxf-encoding.js';
 import { semantic, same, encodeValue } from './dxf-field-overlays.js';
 
-export function resourceOverlays(before, doc, stream, newline, patches, created) {
+export function resourceOverlays(before, doc, stream, newline, patches, created, createdBlocks = []) {
   if (doc.source.acadVersion!==before.source.acadVersion || doc.source.encoding!==before.source.encoding || doc.source.newline!==before.source.newline) throw new Error('Unsupported implicit source conversion');
   const old=resourceView(before), next=resourceView(doc);
+  validateBlockResourceExtension(before,doc,createdBlocks,newline,patches,stream.encoding);
   old.header=next.header;old.units=next.units;old.layers=next.layers;
+  delete old.blocks;delete next.blocks;
+  if(old.tables)delete old.tables.blockRecords;
+  if(next.tables)delete next.tables.blockRecords;
   if(!same(old,next))throw new Error('Unsupported resource topology/reference edit needs an explicit resource plan');
   for(let i=0;i<before.layerRecords.length;i++) {
     const a=before.layerRecords[i], b=doc.layerRecords[i];
@@ -31,7 +35,7 @@ export function resourceOverlays(before, doc, stream, newline, patches, created)
   for(const [key,field,code] of [['$INSUNITS','insunits',70],['$MEASUREMENT','measurement',70]]) {
     if(doc.units[field]!==before.units[field])changes.set(key,[{code,value:doc.units[field]}]);
   }
-  if(created.length)changes.set('$HANDSEED',[{code:5,value:doc.committedHandleSeed ?? doc.handles.handseed}]);
+  if(created.length || createdBlocks.length)changes.set('$HANDSEED',[{code:5,value:doc.committedHandleSeed ?? doc.handles.handseed}]);
   for(const key of before.header.keys())if(!changes.has(key))throw new Error('Unsupported header deletion');
   for(const [key,value] of changes) {
     if(same(value,before.header.get(key)))continue;
@@ -63,6 +67,55 @@ export function resourceOverlays(before, doc, stream, newline, patches, created)
     }
   }
 }
+function validateBlockResourceExtension(before, doc, createdBlocks, newline, patches, encoding) {
+  if (doc.blockRecords.length < before.blockRecords.length) {
+    throw new Error('Unsupported resource topology/reference edit needs an explicit resource plan');
+  }
+  const stripEntities = ({ entities, ...rest }) => semantic(rest);
+  for (let i = 0; i < before.blockRecords.length; i++) {
+    if (!same(stripEntities(before.blockRecords[i]), stripEntities(doc.blockRecords[i]))) {
+      throw new Error('Unsupported resource topology/reference edit needs an explicit resource plan');
+    }
+  }
+  const oldBr = before.tables?.blockRecords?.orderedRecords || [];
+  const nextBr = doc.tables?.blockRecords?.orderedRecords || [];
+  if (nextBr.length < oldBr.length) {
+    throw new Error('Unsupported resource topology/reference edit needs an explicit resource plan');
+  }
+  for (let i = 0; i < oldBr.length; i++) {
+    if (!same(semantic(oldBr[i]), semantic(nextBr[i]))) {
+      throw new Error('Unsupported resource topology/reference edit needs an explicit resource plan');
+    }
+  }
+  const addedBr = nextBr.slice(oldBr.length);
+  if (!addedBr.length) return;
+  const newBlockNames = new Set((createdBlocks || []).map((b) => String(b.name || '').trim().toUpperCase()));
+  const endTabAt = before.tables?.blockRecords?.source?.endTabRawTags?.[0]?.start;
+  const version = Number(String(doc.source.acadVersion).replace('AC', ''));
+  const modern = Number.isFinite(version) && version >= 1012;
+  const rows = [];
+  for (const rec of addedBr) {
+    if (!rec || rec.source?.rawTags?.length || !rec.name || !newBlockNames.has(String(rec.name).trim().toUpperCase())) {
+      throw new Error('Unsupported resource topology/reference edit needs an explicit resource plan');
+    }
+    if (modern && (!rec.handle || !doc.handles.has(rec.handle))) {
+      throw new Error('Modern BLOCK_RECORD requires a committed handle');
+    }
+    rows.push(0 + newline + 'BLOCK_RECORD' + newline);
+    if (rec.handle) rows.push(5 + newline + rec.handle + newline);
+    if (rec.ownerHandle) rows.push(330 + newline + rec.ownerHandle + newline);
+    if (modern) {
+      rows.push(100 + newline + 'AcDbSymbolTableRecord' + newline);
+      rows.push(100 + newline + 'AcDbBlockTableRecord' + newline);
+    }
+    rows.push(2 + newline + rec.name + newline);
+    rows.push(70 + newline + '0' + newline);
+  }
+  if (Number.isInteger(endTabAt)) {
+    patches.push({ start: endTabAt, end: endTabAt, bytes: encodeDxfText(rows.join(''), encoding) });
+  }
+}
+
 function resourceView(doc) {
   const tables=Object.fromEntries(Object.entries(doc.tables).filter(([k])=>!['layers','layerTable'].includes(k)));
   return semantic({header:[...doc.header],units:doc.units,tables,layers:doc.layerRecords,

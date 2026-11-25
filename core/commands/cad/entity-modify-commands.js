@@ -15,6 +15,7 @@
 import {insertionAnchor} from '../../geometry/cad-source-plane.js';
 import { CadCommand } from './cad-command.js';
 import { ChangeSet, snapshotEntityState, restoreEntityState } from './change-set.js';
+import { attachBlockDefinition, detachBlockDefinition } from './edit-commands/generated-entity.js';
 
 /**
  * Delete one or more entities from the document.
@@ -356,9 +357,12 @@ export class AddEntityCommand extends CadCommand {
   /**
    * @param {import('../../formats/dxf/model/dxf-entity.js').DxfEntity} entity
    */
-  constructor(entity) {
+  constructor(entity, options = {}) {
     super({ name: 'ADD_ENTITY', description: `Add ${entity?.type || 'Entity'}` });
     this.entity = entity;
+    this.ensureBlock = options?.ensureBlock || null;
+    this.createdBlock = null;
+    this._retainedBlock = null;
     this.allocatedHandle = null;
     this.addedIndex = -1;
   }
@@ -375,6 +379,15 @@ export class AddEntityCommand extends CadCommand {
   execute(document) {
     this.validate(document);
     const changeSet = new ChangeSet(this.name);
+
+    this.createdBlock = null;
+    if (this.ensureBlock?.name && !document.getBlock(this.ensureBlock.name)) {
+      const candidate = this._retainedBlock || (typeof this.ensureBlock.create === 'function' ? this.ensureBlock.create() : this.ensureBlock.block);
+      if (candidate) {
+        this._retainedBlock = attachBlockDefinition(document, candidate);
+        this.createdBlock = this._retainedBlock;
+      }
+    }
 
     if (!this.entity.handle) {
       this.allocatedHandle = document.handles.allocate();
@@ -400,6 +413,10 @@ export class AddEntityCommand extends CadCommand {
     const res = document.removeEntity(this.entity);
     if (res) {
       changeSet.addDeleted(res.entity, res.index);
+    }
+    if (this.createdBlock) {
+      detachBlockDefinition(document, this.createdBlock);
+      this.createdBlock = null;
     }
     this.executed = false;
     return changeSet;
