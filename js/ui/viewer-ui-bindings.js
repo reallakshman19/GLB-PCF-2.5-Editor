@@ -165,6 +165,10 @@ export function initViewerUiBindings(config) {
     onShowHudArcMode,
     onShowHudInsertMode,
     onActivateModifyTool,
+    onActivateAnnotateTool,
+    onNewDxf,
+    onUndo,
+    onRedo,
     onAutoBend,
     onAutoTee,
   } = config || {};
@@ -176,8 +180,11 @@ export function initViewerUiBindings(config) {
   const pcfInput = byId(VIEWER_UI_IDS.pcfInput);
   const glbInput = byId(VIEWER_UI_IDS.glbInput);
 
+  bindClick(VIEWER_UI_IDS.newDxf, () => onNewDxf?.(), unsubs);
   bindClick(VIEWER_UI_IDS.openPcf, () => pcfInput?.click(), unsubs);
   bindClick(VIEWER_UI_IDS.openGlb, () => glbInput?.click(), unsubs);
+  bindClick(VIEWER_UI_IDS.undo, () => onUndo?.(), unsubs);
+  bindClick(VIEWER_UI_IDS.redo, () => onRedo?.(), unsubs);
 
   bindChange(VIEWER_UI_IDS.pcfInput, async (event) => {
     const file = event.target?.files?.[0];
@@ -268,7 +275,17 @@ export function initViewerUiBindings(config) {
     [VIEWER_UI_IDS.toolStretch, 'stretch', () => onActivateModifyTool?.('STRETCH')],
     [VIEWER_UI_IDS.toolRotate, 'rotate', () => onActivateModifyTool?.('ROTATE')],
     [VIEWER_UI_IDS.toolBreak, 'break', () => onActivateModifyTool?.('BREAK')],
+    [VIEWER_UI_IDS.toolJoin, 'join', () => onActivateModifyTool?.('JOIN')],
+    [VIEWER_UI_IDS.toolTrim, 'trim', () => onActivateModifyTool?.('TRIM')],
+    [VIEWER_UI_IDS.toolExtend, 'extend', () => onActivateModifyTool?.('EXTEND')],
+    [VIEWER_UI_IDS.toolOffset, 'offset', () => onActivateModifyTool?.('OFFSET')],
+    [VIEWER_UI_IDS.toolFillet, 'fillet', () => onActivateModifyTool?.('FILLET')],
+    [VIEWER_UI_IDS.toolChamfer, 'chamfer', () => onActivateModifyTool?.('CHAMFER')],
     [VIEWER_UI_IDS.toolDelete, 'delete', () => onActivateModifyTool?.('DELETE')],
+    [VIEWER_UI_IDS.toolDimLinear, 'dim-linear', () => onActivateAnnotateTool?.('dim_linear')],
+    [VIEWER_UI_IDS.toolDimAligned, 'dim-aligned', () => onActivateAnnotateTool?.('dim_aligned')],
+    [VIEWER_UI_IDS.toolDimRadius, 'dim-radius', () => onActivateAnnotateTool?.('dim_radius')],
+    [VIEWER_UI_IDS.toolMText, 'mtext', () => onActivateAnnotateTool?.('mtext')],
   ];
 
   toolMap.forEach(([id, tool, handler]) => {

@@ -87,6 +87,7 @@ export class CadModifyController {
     this.pickedEntity2 = null;
     this.targetEntityIds = [];
     this.basePoint = null;
+    this.shouldAllowShortcut = null;
 
     // Tool parameters (in CAD drawing units, default mm)
     this.params = {
@@ -145,21 +146,18 @@ export class CadModifyController {
 
   activateTool(toolName, options = {}) {
     const upper = String(toolName || '').toUpperCase();
+    this.cancelTool();
     if (!Object.values(CadModifyTool).includes(upper)) {
-      this.cancelTool();
       return false;
     }
 
     if ([CadTransformTool.MOVE, CadTransformTool.COPY, CadTransformTool.ROTATE, CadTransformTool.SCALE, CadTransformTool.STRETCH].includes(upper)) {
-      this.cancelTool();
       return this.transformController.activateTool(upper, options);
     }
     if ([CadBreakJoinTool.BREAK, CadBreakJoinTool.JOIN].includes(upper)) {
-      this.cancelTool();
       return this.breakJoinController.activateTool(upper, options);
     }
     if ([CadRoutingTool.AUTO_BEND, CadRoutingTool.AUTO_TEE].includes(upper)) {
-      this.cancelTool();
       return this.routingModifyController.activateTool(upper, options);
     }
 
@@ -492,6 +490,7 @@ export class CadModifyController {
   }
 
   handleKeyDown(ev) {
+    if (ev.defaultPrevented) return;
     if (this.transformController?.activeTool) {
       this.transformController.handleKeyDown(ev);
     }
@@ -500,7 +499,7 @@ export class CadModifyController {
     }
     const isTyping = /input|textarea|select/i.test(ev.target?.tagName || '');
     if (ev.key === 'Escape') {
-      if (this.activeTool) {
+      if (this.isToolActive()) {
         this.cancelTool();
         ev.preventDefault?.();
         ev.stopPropagation?.();
@@ -520,6 +519,7 @@ export class CadModifyController {
         if (res) { ev.preventDefault?.(); ev.stopPropagation?.(); }
       }
     } else if (!isTyping && this.cadSession?.hasDocument?.() && !this.isToolActive()) {
+      if (typeof this.shouldAllowShortcut === 'function' && !this.shouldAllowShortcut(ev)) return;
       const map = { M: 'MOVE', S: 'STRETCH', R: 'ROTATE', B: 'BREAK', J: 'JOIN', T: 'TRIM', E: 'EXTEND', O: 'OFFSET', F: 'FILLET', C: 'CHAMFER' };
       const tool = map[ev.key?.toUpperCase()];
       if (tool) { this.activateTool(tool); ev.preventDefault?.(); }

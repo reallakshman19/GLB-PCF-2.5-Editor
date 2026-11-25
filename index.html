@@ -145,14 +145,20 @@
     #hifi-main {
       display: flex;
       flex: 1;
+      min-width: 0;
+      width: 100%;
       min-height: 0;
+      overflow: hidden;
       position: relative;
     }
 
     .hifi-tab-panel {
       display: none;
       flex: 1;
+      min-width: 0;
+      width: 100%;
       min-height: 0;
+      overflow: hidden;
     }
 
     .hifi-tab-panel.active {
@@ -165,18 +171,16 @@
     }
 
     #hifi-viewer-toolbar {
-      height: 36px;
+      min-height: 34px;
+      height: auto;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
+      gap: 4px 6px;
       padding: 4px 8px;
       border-bottom: 1px solid var(--steel, #3a4255);
       background: var(--bg-1, #141720);
       flex-shrink: 0;
-      overflow-x: auto;
-      overflow-y: hidden;
-      white-space: nowrap;
-      scrollbar-width: none;
     }
 
     #hifi-viewer-toolbar::-webkit-scrollbar {
@@ -674,10 +678,13 @@
       <section id="hifi-panel-viewer" class="hifi-tab-panel active" role="tabpanel">
         <div id="hifi-viewer-toolbar">
           <div class="hifi-tool-group">
+            <button class="hifi-btn" id="hifi-btn-new-dxf" title="Start blank 2D DXF drawing">New 2D</button>
             <input type="file" id="hifi-input-pcf" accept=".pcf,.pcfx,.dxf,.uxml,.xml" style="display:none">
             <button class="hifi-btn" id="hifi-btn-open-pcf">Open PCF/DXF</button>
             <input type="file" id="hifi-input-glb" accept=".glb,.gltf" style="display:none">
             <button class="hifi-btn" id="hifi-btn-open-glb">Open GLB</button>
+            <button class="hifi-btn" id="hifi-btn-undo" title="Undo (Ctrl+Z)">Undo</button>
+            <button class="hifi-btn" id="hifi-btn-redo" title="Redo (Ctrl+Y)">Redo</button>
           </div>
 
           <div class="hifi-tool-group">
@@ -739,8 +746,20 @@
               <button class="hifi-palette-btn" id="hifi-tool-move" data-hifi-tool="move" title="Move">M</button>
               <button class="hifi-palette-btn" id="hifi-tool-stretch" data-hifi-tool="stretch" title="Stretch">ST</button>
               <button class="hifi-palette-btn" id="hifi-tool-rotate" data-hifi-tool="rotate" title="Rotate">R</button>
-              <button class="hifi-palette-btn" id="hifi-tool-break" data-hifi-tool="break" title="Break">B</button>
+              <button class="hifi-palette-btn" id="hifi-tool-break" data-hifi-tool="break" title="Break / Split (B)">B</button>
+              <button class="hifi-palette-btn" id="hifi-tool-join" data-hifi-tool="join" title="Join (J)">J</button>
+              <button class="hifi-palette-btn" id="hifi-tool-trim" data-hifi-tool="trim" title="Trim (T)">TR</button>
+              <button class="hifi-palette-btn" id="hifi-tool-extend" data-hifi-tool="extend" title="Extend (E)">EX</button>
+              <button class="hifi-palette-btn" id="hifi-tool-offset" data-hifi-tool="offset" title="Offset (O)">OF</button>
+              <button class="hifi-palette-btn" id="hifi-tool-fillet" data-hifi-tool="fillet" title="Fillet (F)">FL</button>
+              <button class="hifi-palette-btn" id="hifi-tool-chamfer" data-hifi-tool="chamfer" title="Chamfer (C)">CH</button>
               <button class="hifi-palette-btn" id="hifi-tool-delete" data-hifi-tool="delete" title="Delete">D</button>
+
+              <div class="hifi-palette-label">Annotate</div>
+              <button class="hifi-palette-btn" id="hifi-tool-dim-linear" data-hifi-tool="dim-linear" title="Linear Dimension">DL</button>
+              <button class="hifi-palette-btn" id="hifi-tool-dim-aligned" data-hifi-tool="dim-aligned" title="Aligned Dimension">DA</button>
+              <button class="hifi-palette-btn" id="hifi-tool-dim-radius" data-hifi-tool="dim-radius" title="Radius Dimension">DR</button>
+              <button class="hifi-palette-btn" id="hifi-tool-mtext" data-hifi-tool="mtext" title="Multiline Text">MT</button>
 
               <div class="hifi-palette-label">Convert</div>
               <button class="hifi-palette-btn" id="hifi-btn-convert-bend" title="Auto bend">AB</button>

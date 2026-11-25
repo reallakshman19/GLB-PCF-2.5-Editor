@@ -335,22 +335,30 @@ export class CadDraftController {
 
   _onKeyDown(ev) {
     if (!this.activeTool) return;
+    const isTyping = /input|textarea|select/i.test(ev.target?.tagName || '');
+    if (isTyping) return;
     const key = ev.key?.toLowerCase();
 
     if (key === 'escape') {
       ev.preventDefault();
+      ev.stopPropagation?.();
+      ev.stopImmediatePropagation?.();
       this.deactivateTool();
       return;
     }
 
     if (key === 'enter') {
       ev.preventDefault();
+      ev.stopPropagation?.();
+      ev.stopImmediatePropagation?.();
       this.commitActiveChain(false);
       return;
     }
 
     if (key === 'c') {
       ev.preventDefault();
+      ev.stopPropagation?.();
+      ev.stopImmediatePropagation?.();
       this.commitActiveChain(true);
     }
   }

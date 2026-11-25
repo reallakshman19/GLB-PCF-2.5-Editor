@@ -16,21 +16,10 @@ import { initViewerUiBindings } from '../ui/viewer-ui-bindings.js';
 import { createViewerUiStore, VIEWER_UI_ACTIONS, VIEWER_UI_MODES } from '../ui/viewer-ui-state.js';
 import { VIEWER_UI_IDS, byId } from '../ui/viewer-ui-contract.js';
 import { buildRouteRenderSnapshot, diffRouteRenderSnapshot, summarizeRouteRenderDiff } from '../renderer/route-render-reconciler.js';
-import { createCadDocumentSession } from '../ui/cad/cad-document-session.js';
-import { formatCadInspectorSections } from '../ui/cad/cad-inspector-adapter.js';
-import { CadInspectorController } from '../ui/cad/cad-inspector-controller.js';
-import { CadGripOverlay } from '../renderer/cad-grip-overlay.js';
-import { CadGripController } from '../renderer/cad-grip-controller.js';
-import { CadModifyController } from '../renderer/cad-modify-controller.js';
-import { CadLayerManager } from '../ui/cad/cad-layer-manager.js';
-import { CadDraftController } from '../renderer/cad-draft-controller.js';
-import { CadMarqueeController } from '../renderer/cad-marquee-controller.js';
-import { CadInsertController } from '../renderer/cad-insert-controller.js';
-import { CadAnnotateController } from '../renderer/cad-annotate-controller.js';
+import { createViewerCadCoordinator } from './viewer-cad-coordinator.js';
 
 let _sceneRenderer = null;
-let _cadSession = createCadDocumentSession();
-let _cadGripOverlay = null, _cadGripController = null, _cadModifyController = null, _cadLayerManager = null, _cadDraftController = null, _cadMarqueeController = null, _cadInspectorController = null, _cadInsertController = null, _cadAnnotateController = null;
+let _cad = createViewerCadCoordinator();
 let _components = [];
 let _selectedComponentId = null, _selectedComponent = null;
 let _lastLoadMeta = null;
@@ -94,17 +83,8 @@ function setViewerMode(mode) {
 function openComponentPanel(component, mesh = null) {
   const sidePanel = byId(VIEWER_UI_IDS.inspector);
   if (!sidePanel) return;
-  if (!component) {
-    if (_cadSession?.hasDocument?.()) { _cadInspectorController?.renderSelection([]); return; }
-    clearPanel(sidePanel); return;
-  }
-  if (_cadSession?.hasDocument?.()) {
-    const entityId = component.sourceEntityId || component.compId || component.id;
-    const entity = _cadSession.getEntity(entityId);
-    if (entity) { _cadInspectorController?.renderSelection([entity]); return; }
-    const prim = _cadSession.getRenderPrimitive(component.primitiveId || entityId) || mesh?.userData || component;
-    if (prim) { renderPanel(formatCadInspectorSections(null, prim), sidePanel); return; }
-  }
+  if (_cad.syncPanel(component, mesh, sidePanel)) return;
+  if (!component) { clearPanel(sidePanel); return; }
   const domain = getDomain();
   renderPanel(domain?.getInfoPanelSections?.(component) || [], sidePanel);
 }
@@ -114,12 +94,7 @@ function selectComponent(component, mesh = null, reason = 'select-component') {
   _viewerUiStore?.dispatch({ type: VIEWER_UI_ACTIONS.setSelectedComponentId, componentId: _selectedComponentId });
   _sceneRenderer?.highlight(mesh || null);
   openComponentPanel(component || null, mesh || null);
-  if (_cadSession?.hasDocument?.() && _selectedComponentId) {
-    const entity = _cadSession.getEntity(_selectedComponentId);
-    _cadGripController?.setSelectedEntity(entity);
-  } else {
-    _cadGripController?.clearSelection();
-  }
+  _cad.syncSelection(_selectedComponentId);
   emit('component-selected', { id: _selectedComponentId, comp: _selectedComponent, component: _selectedComponent, mesh: mesh || null, reason, at: Date.now() });
 }
 function handleScenePick(ev) {
@@ -127,7 +102,7 @@ function handleScenePick(ev) {
   if (ev.target?.closest?.('.hud-overlay')) return;
   const hudMode = _hudApi?.getState?.()?.mode;
   if (hudMode && hudMode !== 'idle') return;
-  if (_cadGripController?.isInteractionActive?.() || _cadModifyController?.isToolActive?.() || _cadDraftController?.isToolActive?.() || _cadInsertController?.isToolActive?.() || _cadAnnotateController?.isToolActive?.() || _cadMarqueeController?.isDragging) return;
+  if (_cad.isAnyToolActive()) return;
   const container = byId(VIEWER_UI_IDS.canvas);
   if (!container) return;
   const rect = container.getBoundingClientRect();
@@ -148,22 +123,11 @@ async function openTextModel(text, sourceName = 'text-model') {
     const isDxf = lowerName.endsWith('.dxf');
     const isUxml = lowerName.endsWith('.uxml') || (lowerName.endsWith('.xml') && looksLikeUxml(text));
     if (isDxf) {
-      const { document: cadDoc, renderModel } = _cadSession.loadDxf(text, sourceName);
-      _cegGraph = null;
-      if (typeof window !== 'undefined') window.__cegGraph = null;
-      setComponents([]);
-      setViewerMode(VIEWER_UI_MODES.draft2d);
-      _sceneRenderer?.renderCadModel(renderModel, { autoFit: true });
-      selectComponent(null, null, 'file-import');
-      _cadLayerManager?.refresh?.();
-      const count = cadDoc.entities.length;
-      setViewerStatus(`${count} CAD entities loaded (${renderModel.primitives.length} primitives)`, 'ok');
-      appLogger.info('VIEWER_TAB_OPEN_DXF_NATIVE_DONE', { sourceName, entityCount: count, primitiveCount: renderModel.primitives.length });
-      _lastLoadMeta = buildLoadMeta('file-import', { sourceName, sourceType: 'dxf' });
-      emit('model-loaded', _lastLoadMeta);
+      const { document: cadDoc, renderModel } = _cad.openDxf(text, sourceName);
+      appLogger.info('VIEWER_TAB_OPEN_DXF_NATIVE_DONE', { sourceName, entityCount: cadDoc.entities.length, primitiveCount: renderModel.primitives.length });
       return [];
     }
-    _cadSession?.clear?.();
+    _cad.session?.clear?.();
     let components;
     if (isUxml) {
       const result = uxmlToCeg(text, { name: sourceName });
@@ -212,9 +176,22 @@ async function openGLBFile(file) {
     URL.revokeObjectURL(url);
   }
 }
+function ensureCadWorkspace() {
+  if (_cad.hasDocument()) return true;
+  const mode = _viewerUiStore?.getState?.()?.activeMode;
+  const hasRoutes = (_routeEngine?.getRoutes?.()?.length || 0) > 0;
+  if (mode === VIEWER_UI_MODES.draft2d && !_components.length && !hasRoutes) {
+    if (typeof window !== 'undefined' && window.__cegGraph) return false;
+    return Boolean(_cad.newBlankDocument('drawing-2d.dxf'));
+  }
+  return false;
+}
 function buildViewerUiBindingsConfig() {
   return {
     store: _viewerUiStore,
+    onNewDxf: () => _cad.newBlankDocument('drawing-2d.dxf'),
+    onUndo: () => _cad.undo(),
+    onRedo: () => _cad.redo(),
     onOpenTextModel: openTextModel,
     onOpenGlbFile: openGLBFile,
     onModeChange: (mode) => setViewerMode(mode),
@@ -228,9 +205,8 @@ function buildViewerUiBindingsConfig() {
     onThemeChange: (theme) => _sceneRenderer?.setTheme?.(theme || 'NavisDark'),
     onExportGlb: async () => _sceneRenderer?.exportGLB?.(),
     onExportDxf: () => {
-      if (_cadSession?.hasDocument?.()) {
-        _cadSession.saveDxf();
-        setViewerStatus('Exported native DXF', 'ok');
+      if (_cad.hasDocument()) {
+        _cad.saveDxf();
       } else if (_cegGraph) {
         exportCegToDXF(_cegGraph, 'scene-ceg.dxf');
       } else {
@@ -239,24 +215,25 @@ function buildViewerUiBindingsConfig() {
     },
     onExportUxml: () => { if (_cegGraph) exportCegToUXML(_cegGraph, 'scene.uxml'); else setViewerStatus('Export UXML needs a CEG model (open a DXF or UXML first)', 'error'); },
     onOpenMasterDb: () => _masterDbPopup?.open?.(),
-    onShowHudLineMode: () => (_cadSession?.hasDocument?.() ? _cadDraftController?.activateTool('line') : _hudApi?.showLineMode?.()),
-    onShowHudPolylineMode: () => (_cadSession?.hasDocument?.() ? _cadDraftController?.activateTool('polyline') : _hudApi?.showPolylineMode?.()),
-    onShowHudSplineMode: () => (_cadSession?.hasDocument?.() ? _cadDraftController?.activateTool('spline') : _hudApi?.showSplineMode?.()),
-    onShowHudCircleMode: () => (_cadSession?.hasDocument?.() ? _cadDraftController?.activateTool('circle') : _hudApi?.showCircleMode?.()),
-    onShowHudArcMode: () => (_cadSession?.hasDocument?.() ? _cadDraftController?.activateTool('arc') : _hudApi?.showArcMode?.()),
-    onShowHudInsertMode: (component) => (_cadSession?.hasDocument?.() ? _cadInsertController?.activateTool(component) : _hudApi?.showInsertMode?.(component)),
+    onShowHudLineMode: () => (ensureCadWorkspace() ? _cad.activateDraftTool('line') : _hudApi?.showLineMode?.()),
+    onShowHudPolylineMode: () => (ensureCadWorkspace() ? _cad.activateDraftTool('polyline') : _hudApi?.showPolylineMode?.()),
+    onShowHudSplineMode: () => (ensureCadWorkspace() ? _cad.activateDraftTool('spline') : _hudApi?.showSplineMode?.()),
+    onShowHudCircleMode: () => (ensureCadWorkspace() ? _cad.activateDraftTool('circle') : _hudApi?.showCircleMode?.()),
+    onShowHudArcMode: () => (ensureCadWorkspace() ? _cad.activateDraftTool('arc') : _hudApi?.showArcMode?.()),
+    onShowHudInsertMode: (component) => (ensureCadWorkspace() ? _cad.activateInsertTool(component) : _hudApi?.showInsertMode?.(component)),
     onActivateModifyTool: (tool) => {
-      if (_cadSession?.hasDocument?.()) {
-        if (['MOVE', 'STRETCH', 'ROTATE', 'SCALE', 'COPY', 'BREAK', 'JOIN', 'AUTO_BEND', 'AUTO_TEE', 'FILLET', 'CHAMFER', 'OFFSET', 'TRIM', 'EXTEND'].includes(tool)) { _cadModifyController?.activateTool(tool); return; }
-        if (tool === 'DELETE') { _cadModifyController?.deleteSelection?.(); return; }
-      }
+      if (_cad.hasDocument() && _cad.activateModifyTool(tool) !== false) return;
       _hudApi?.activateModifyTool?.(tool);
+    },
+    onActivateAnnotateTool: (tool) => {
+      if (ensureCadWorkspace()) _cad.activateAnnotateTool(tool);
+      else setViewerStatus('Open or create a 2D drawing first', 'idle');
     },
     onAutoBend: () => autoBendRoute({ source: 'toolbar-auto-bend' }),
     onAutoTee: () => autoTeeRoute({ source: 'toolbar-auto-tee' }),
     onPanelChange: (panelKey, open) => {
       const tone = open ? 'active' : 'idle';
-      if (panelKey === 'layers') { _cadLayerManager?.toggle(open); setViewerStatus(open ? 'Layer manager open' : 'Layer manager closed', tone); return; }
+      if (panelKey === 'layers') { _cad.layerManager?.toggle(open); setViewerStatus(open ? 'Layer manager open' : 'Layer manager closed', tone); return; }
       if (panelKey === 'macro') { setViewerStatus(open ? 'Macro tray open' : 'Macro tray closed', tone); return; }
       if (panelKey === 'inspector') { setViewerStatus(open ? 'Inspector open' : 'Inspector collapsed', tone); return; }
       if (panelKey === 'leftPalette') { setViewerStatus(open ? 'Left tools expanded' : 'Left tools collapsed', tone); return; }
@@ -291,7 +268,7 @@ function resolveAutoBendCandidate() {
   return _routeEngine.getAutoBendCandidate?.(route.id, null);
 }
 function autoBendRoute(meta = {}) {
-  if (_cadSession?.hasDocument?.()) return _cadModifyController?.activateTool('AUTO_BEND', meta);
+  if (_cad.hasDocument()) return _cad.activateModifyTool('AUTO_BEND', meta);
   if (!_routeEngine) throw new Error('Route engine not initialized');
   const candidate = resolveAutoBendCandidate();
   if (!candidate) throw new Error('No bend conversion candidate found');
@@ -313,7 +290,7 @@ function autoBendRoute(meta = {}) {
   return inserted;
 }
 function autoTeeRoute(meta = {}) {
-  if (_cadSession?.hasDocument?.()) return _cadModifyController?.activateTool('AUTO_TEE', meta);
+  if (_cad.hasDocument()) return _cad.activateModifyTool('AUTO_TEE', meta);
   if (!_routeEngine) throw new Error('Route engine not initialized');
   const ref = getSelectedRouteRef();
   const candidate = _routeEngine.getAutoTeeCandidate?.(ref.routeId, null) || _routeEngine.getAutoTeeCandidate?.(null, null);
@@ -355,40 +332,33 @@ function destroyViewerTab() {
   _routeEngine = null;
   _sceneRenderer?.dispose?.();
   _sceneRenderer = null;
-  _cadGripController?.destroy?.(); _cadGripController = null;
-  _cadGripOverlay?.destroy?.(); _cadGripOverlay = null;
-  _cadModifyController?.destroy?.(); _cadModifyController = null;
-  _cadLayerManager?.close?.(); _cadLayerManager = null;
-  _cadDraftController?.destroy?.(); _cadDraftController = null;
-  _cadMarqueeController?.destroy?.(); _cadMarqueeController = null;
-  _cadInsertController?.destroy?.(); _cadInsertController = null;
-  _cadAnnotateController?.destroy?.(); _cadAnnotateController = null;
-  _cadSession?.clear?.();
+  _cad.destroy();
   _cegGraph = null;
   _autoFitEnabled = false; _knownRouteCompIds = new Set();
   _routeRenderSnapshot = new Map();
   if (typeof window !== 'undefined') {
     window._sceneRenderer = null; window.__viewerShell = null; window.__viewerTab = null; window.__routeEngine = null;
-    window.__hudApi = null; window.__cegGraph = null; window.__cadSession = null; window.__cadGripController = null;
-    window.__cadGripOverlay = null; window.__cadModifyController = null; window.__cadDraftController = null;
-    window.__cadMarqueeController = null; window.__cadInspectorController = null; window.__cadInsertController = null; window.__cadAnnotateController = null;
+    window.__hudApi = null; window.__cegGraph = null;
   }
 }
 export function getViewerShellApi() {
   return {
     get renderer() { return _sceneRenderer; },
-    getCadSession: () => _cadSession,
-    getCadGripController: () => _cadGripController,
-    getCadGripOverlay: () => _cadGripOverlay,
-    getCadInsertController: () => _cadInsertController,
-    getCadAnnotateController: () => _cadAnnotateController,
-    getCadModifyController: () => _cadModifyController,
-    getCadDraftController: () => _cadDraftController,
-    getCadMarqueeController: () => _cadMarqueeController,
-    getCadInspectorController: () => _cadInspectorController,
-    activateCadModifyTool: (t, o) => _cadModifyController?.activateTool(t, o),
-    activateCadDraftTool: (t, o) => _cadDraftController?.activateTool(t, o),
-    activateCadAnnotateTool: (t, o) => _cadAnnotateController?.activateTool(t, o),
+    getCadSession: () => _cad.session,
+    getCadGripController: () => _cad.gripController,
+    getCadGripOverlay: () => _cad.gripOverlay,
+    getCadInsertController: () => _cad.insertController,
+    getCadAnnotateController: () => _cad.annotateController,
+    getCadModifyController: () => _cad.modifyController,
+    getCadDraftController: () => _cad.draftController,
+    getCadMarqueeController: () => _cad.marqueeController,
+    getCadInspectorController: () => _cad.inspectorController,
+    newBlankCadDocument: (name) => _cad.newBlankDocument(name),
+    undoCad: () => _cad.undo(),
+    redoCad: () => _cad.redo(),
+    activateCadModifyTool: (t, o) => _cad.activateModifyTool(t, o),
+    activateCadDraftTool: (t, o) => _cad.activateDraftTool(t, o),
+    activateCadAnnotateTool: (t, o) => _cad.activateAnnotateTool(t, o),
     getCegGraph: () => _cegGraph,
     getComponents,
     getSceneComponents,
@@ -461,44 +431,24 @@ export function initViewerTab() {
   const sidePanel = byId(VIEWER_UI_IDS.inspector);
   if (!container) { console.warn('[viewer-tab] Missing viewer canvas container'); return; }
   _sceneRenderer = new SceneRenderer(container);
-  const THREE = _sceneRenderer?.getThree?.() || (typeof window !== 'undefined' && window.THREE) || null;
-  _cadGripOverlay = new CadGripOverlay(THREE);
-  _sceneRenderer.addOverlayGroup?.(_cadGripOverlay.group);
-  _cadGripController = new CadGripController({
-    container, renderer: _sceneRenderer, overlay: _cadGripOverlay, cadSession: _cadSession,
-    onDeselect: () => selectComponent(null, null, 'grip-escape'), emit,
-  });
-  _cadModifyController = new CadModifyController({
-    container, renderer: _sceneRenderer, cadSession: _cadSession,
-    overlay: _cadGripOverlay, gripController: _cadGripController,
-    onPromptChange: (p) => p && setViewerStatus(p, 'active'), emit,
-  });
-  _cadLayerManager = new CadLayerManager({
-    container, renderer: _sceneRenderer, cadSession: _cadSession,
-  });
-  _cadDraftController = new CadDraftController({
-    container, renderer: _sceneRenderer, cadSession: _cadSession,
-    onPromptChange: (p) => p && setViewerStatus(p, 'active'), emit,
-  });
-  _cadMarqueeController = new CadMarqueeController({
-    container, renderer: _sceneRenderer, cadSession: _cadSession,
-    gripController: _cadGripController, draftController: _cadDraftController, modifyController: _cadModifyController,
-    onSelectionChange: (ids, entities) => {
-      _cadInspectorController?.renderSelection(entities);
-      setViewerStatus(ids.length ? `Selected ${ids.length} entities` : 'Selection cleared', 'idle');
-    }, emit,
-  });
-  _cadInspectorController = new CadInspectorController({
-    container: sidePanel, renderer: _sceneRenderer, cadSession: _cadSession,
-    gripController: _cadGripController, emit,
-  });
-  _cadInsertController = new CadInsertController({
-    container, renderer: _sceneRenderer, cadSession: _cadSession,
-    onPromptChange: (p) => p && setViewerStatus(p, 'active'), emit,
-  });
-  _cadAnnotateController = new CadAnnotateController({
-    container, renderer: _sceneRenderer, cadSession: _cadSession, gripController: _cadGripController,
-    onPromptChange: (p) => p && setViewerStatus(p, 'active'), emit,
+  _cad.init({
+    container,
+    sidePanel,
+    renderer: _sceneRenderer,
+    selectComponent,
+    setViewerStatus,
+    emit,
+    setViewerMode,
+    resetNonCadModel: () => {
+      _cegGraph = null;
+      if (typeof window !== 'undefined') window.__cegGraph = null;
+      setComponents([]);
+    },
+    emitModelLoaded: (reason, meta) => {
+      _lastLoadMeta = buildLoadMeta(reason, meta);
+      emit('model-loaded', _lastLoadMeta);
+    },
+    clearActiveToolUi: () => _viewerUiStore?.dispatch({ type: VIEWER_UI_ACTIONS.setActiveTool, tool: null }),
   });
   _routeEngine = createRouteEngine();
   _masterDbStore = createMasterDbStore();
@@ -537,21 +487,11 @@ export function initViewerTab() {
   emit('model-loaded', _lastLoadMeta);
   if (typeof window !== 'undefined') {
     window.__viewerShell = getViewerShellApi(); window.__viewerTab = getViewerShellApi(); window.__routeEngine = _routeEngine;
-    window.__masterDbStore = _masterDbStore; window.__cadSession = _cadSession; window.__cadGripController = _cadGripController;
-    window.__cadGripOverlay = _cadGripOverlay; window.__cadModifyController = _cadModifyController; window.__cadDraftController = _cadDraftController;
-    window.__cadMarqueeController = _cadMarqueeController; window.__cadInspectorController = _cadInspectorController;
-    window.__cadInsertController = _cadInsertController; window.__cadAnnotateController = _cadAnnotateController;
+    window.__masterDbStore = _masterDbStore;
   }
   try {
     _hudApi = createHudOrchestrator({ container, shellApi: getViewerShellApi() });
-    if (_hudApi?.getSnapController) {
-      const sc = _hudApi.getSnapController();
-      if (_cadGripController) _cadGripController.snapController = sc;
-      if (_cadDraftController) _cadDraftController.snapController = sc;
-      if (_cadModifyController) _cadModifyController.snapController = sc;
-      if (_cadInsertController) _cadInsertController.snapController = sc;
-      if (_cadAnnotateController) _cadAnnotateController.snapController = sc;
-    }
+    if (_hudApi?.getSnapController) _cad.setSnapController(_hudApi.getSnapController());
     if (typeof window !== 'undefined') window.__hudApi = _hudApi;
   } catch (err) {
     appLogger.warn('VIEWER_TAB_HUD_INIT_WARN', { message: String(err?.message || err) });

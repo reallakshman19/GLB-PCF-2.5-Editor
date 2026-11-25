@@ -1,0 +1,331 @@
+/**
+ * js/tabs/viewer-cad-coordinator.js
+ *
+ * Centralizes lifecycle, tool dispatch, blank-doc creation, Undo/Redo,
+ * DXF open/save, and selection/inspector syncing for native 2D CAD controllers.
+ */
+
+import { createCadDocumentSession } from '../ui/cad/cad-document-session.js';
+import { formatCadInspectorSections } from '../ui/cad/cad-inspector-adapter.js';
+import { CadInspectorController } from '../ui/cad/cad-inspector-controller.js';
+import { CadGripOverlay } from '../renderer/cad-grip-overlay.js';
+import { CadGripController } from '../renderer/cad-grip-controller.js';
+import { CadModifyController } from '../renderer/cad-modify-controller.js';
+import { CadLayerManager } from '../ui/cad/cad-layer-manager.js';
+import { CadDraftController } from '../renderer/cad-draft-controller.js';
+import { CadMarqueeController } from '../renderer/cad-marquee-controller.js';
+import { CadInsertController } from '../renderer/cad-insert-controller.js';
+import { CadAnnotateController } from '../renderer/cad-annotate-controller.js';
+import { renderPanel } from '../ui/component-panel.js';
+import { VIEWER_UI_MODES } from '../ui/viewer-ui-state.js';
+
+const MODIFY_TOOLS = new Set([
+  'MOVE', 'STRETCH', 'ROTATE', 'SCALE', 'COPY',
+  'BREAK', 'JOIN', 'AUTO_BEND', 'AUTO_TEE',
+  'FILLET', 'CHAMFER', 'OFFSET', 'TRIM', 'EXTEND',
+]);
+
+export class ViewerCadCoordinator {
+  constructor() {
+    this.session = createCadDocumentSession();
+    this.gripOverlay = null;
+    this.gripController = null;
+    this.modifyController = null;
+    this.layerManager = null;
+    this.draftController = null;
+    this.marqueeController = null;
+    this.inspectorController = null;
+    this.insertController = null;
+    this.annotateController = null;
+    this._ctx = null;
+    this._keyHandler = null;
+    this._unsubSession = null;
+  }
+
+  _handlePromptChange(prompt) {
+    if (!this._ctx) return;
+    if (prompt) {
+      this._ctx.setViewerStatus(prompt, 'active');
+    } else {
+      this._ctx.setViewerStatus('Ready', 'idle');
+      if (!this.isAnyToolActive()) this._ctx.clearActiveToolUi?.();
+    }
+  }
+
+  init(ctx) {
+    this._ctx = ctx;
+    const { container, sidePanel, renderer, selectComponent, setViewerStatus, emit } = ctx;
+    const THREE = renderer?.getThree?.() || (typeof window !== 'undefined' && window.THREE) || null;
+    const onPromptChange = (p) => this._handlePromptChange(p);
+
+    this.gripOverlay = new CadGripOverlay(THREE);
+    renderer.addOverlayGroup?.(this.gripOverlay.group);
+
+    this.gripController = new CadGripController({
+      container, renderer, overlay: this.gripOverlay, cadSession: this.session,
+      onDeselect: () => selectComponent(null, null, 'grip-escape'), emit,
+    });
+    this.modifyController = new CadModifyController({
+      container, renderer, cadSession: this.session,
+      overlay: this.gripOverlay, gripController: this.gripController,
+      onPromptChange, emit,
+    });
+    this.modifyController.shouldAllowShortcut = () => !this.isAnyToolActive();
+    this.layerManager = new CadLayerManager({
+      container, renderer, cadSession: this.session,
+    });
+    this.draftController = new CadDraftController({
+      container, renderer, cadSession: this.session,
+      onPromptChange, emit,
+    });
+    this.inspectorController = new CadInspectorController({
+      container: sidePanel, renderer, cadSession: this.session,
+      gripController: this.gripController, emit,
+    });
+    this.marqueeController = new CadMarqueeController({
+      container, renderer, cadSession: this.session,
+      gripController: this.gripController, draftController: this.draftController, modifyController: this.modifyController,
+      onSelectionChange: (ids, entities) => {
+        this.inspectorController?.renderSelection(entities);
+        setViewerStatus(ids.length ? `Selected ${ids.length} entities` : 'Selection cleared', 'idle');
+      }, emit,
+    });
+    this.insertController = new CadInsertController({
+      container, renderer, cadSession: this.session,
+      onPromptChange, emit,
+    });
+    this.annotateController = new CadAnnotateController({
+      container, renderer, cadSession: this.session, gripController: this.gripController,
+      onPromptChange, emit,
+    });
+
+    this._unsubSession = this.session.subscribe(({ reason }) => {
+      if (reason === 'execute' || reason === 'undo' || reason === 'redo') {
+        const current = (this.inspectorController?.selectedEntities || [])
+          .map((e) => this.session.getEntity(e.id))
+          .filter(Boolean);
+        this.inspectorController?.renderSelection(current);
+        this.layerManager?.refresh?.();
+      }
+    });
+
+    this._bindGlobalShortcuts();
+    this._exposeWindowRefs(true);
+  }
+
+  _bindGlobalShortcuts() {
+    if (typeof window === 'undefined') return;
+    this._keyHandler = (ev) => {
+      if (!this.hasDocument()) return;
+      const tag = document.activeElement?.tagName?.toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const mod = ev.ctrlKey || ev.metaKey;
+      if (!mod) return;
+      const key = String(ev.key || '').toLowerCase();
+      if (key === 'z' && !ev.shiftKey) {
+        ev.preventDefault();
+        this.undo();
+      } else if (key === 'y' || (key === 'z' && ev.shiftKey)) {
+        ev.preventDefault();
+        this.redo();
+      }
+    };
+    window.addEventListener('keydown', this._keyHandler);
+  }
+
+  _exposeWindowRefs(active) {
+    if (typeof window === 'undefined') return;
+    window.__cadSession = active ? this.session : null;
+    window.__cadGripController = active ? this.gripController : null;
+    window.__cadGripOverlay = active ? this.gripOverlay : null;
+    window.__cadModifyController = active ? this.modifyController : null;
+    window.__cadDraftController = active ? this.draftController : null;
+    window.__cadMarqueeController = active ? this.marqueeController : null;
+    window.__cadInspectorController = active ? this.inspectorController : null;
+    window.__cadInsertController = active ? this.insertController : null;
+    window.__cadAnnotateController = active ? this.annotateController : null;
+  }
+
+  hasDocument() { return Boolean(this.session?.hasDocument?.()); }
+  getEntity(entityId) { return this.session?.getEntity?.(entityId) || null; }
+  getRenderPrimitive(id) { return this.session?.getRenderPrimitive?.(id) || null; }
+  isAnyToolActive() {
+    return Boolean(
+      this.gripController?.isInteractionActive?.() ||
+      this.modifyController?.isToolActive?.() ||
+      this.draftController?.isToolActive?.() ||
+      this.insertController?.isToolActive?.() ||
+      this.annotateController?.isToolActive?.() ||
+      this.marqueeController?.isDragging
+    );
+  }
+
+  setSnapController(snapController) {
+    [this.gripController, this.draftController, this.modifyController, this.insertController, this.annotateController]
+      .forEach((ctrl) => { if (ctrl) ctrl.snapController = snapController; });
+  }
+
+  syncPanel(component, mesh, sidePanel) {
+    if (!this.hasDocument()) return false;
+    if (!component) {
+      this.inspectorController?.renderSelection([]);
+      return true;
+    }
+    const entityId = component.sourceEntityId || component.compId || component.id;
+    const entity = this.getEntity(entityId);
+    if (entity) {
+      this.inspectorController?.renderSelection([entity]);
+      return true;
+    }
+    const prim = this.getRenderPrimitive(component.primitiveId || entityId) || mesh?.userData || component;
+    if (prim && sidePanel) renderPanel(formatCadInspectorSections(null, prim), sidePanel);
+    return true;
+  }
+
+  syncSelection(selectedId) {
+    if (this.hasDocument() && selectedId) {
+      this.gripController?.setSelectedEntity(this.getEntity(selectedId));
+    } else {
+      this.gripController?.clearSelection();
+    }
+  }
+
+  _deactivateAllTools(except = null) {
+    if (except !== 'draft') {
+      this.draftController?.deactivateTool?.();
+      this.draftController?.cancel?.();
+    }
+    if (except !== 'insert') {
+      this.insertController?.deactivateTool?.();
+      this.insertController?.cancel?.();
+    }
+    if (except !== 'annotate') {
+      this.annotateController?.cancelTool?.();
+      this.annotateController?.cancel?.();
+    }
+    if (except !== 'modify') {
+      this.modifyController?.cancelTool?.();
+      this.modifyController?.cancel?.();
+    }
+  }
+
+  newBlankDocument(fileName = 'drawing-2d.dxf') {
+    const ctx = this._ctx;
+    if (!ctx) return null;
+    this._deactivateAllTools();
+    const { document: cadDoc, renderModel } = this.session.createBlankDocument(fileName);
+    ctx.resetNonCadModel();
+    ctx.setViewerMode(VIEWER_UI_MODES.draft2d);
+    ctx.renderer?.setView?.('plan');
+    ctx.renderer?.renderCadModel(renderModel, { autoFit: false });
+    const THREE = ctx.renderer?.getThree?.() || (typeof window !== 'undefined' && window.THREE) || null;
+    if (THREE && typeof ctx.renderer?.fitBox === 'function') {
+      const box = new THREE.Box3(new THREE.Vector3(-1000, -1000, 0), new THREE.Vector3(7000, 4000, 0));
+      ctx.renderer.fitBox(box, 0.04);
+    } else {
+      ctx.renderer?.fitAll?.();
+    }
+    ctx.selectComponent(null, null, 'new-blank-dxf');
+    this.layerManager?.refresh?.();
+    ctx.setViewerStatus(`New 2D drawing (${fileName})`, 'ok');
+    ctx.emitModelLoaded('new-blank-dxf', { sourceName: fileName, sourceType: 'dxf' });
+    return { document: cadDoc, renderModel };
+  }
+
+  openDxf(text, sourceName) {
+    const ctx = this._ctx;
+    if (!ctx) return null;
+    this._deactivateAllTools();
+    const { document: cadDoc, renderModel } = this.session.loadDxf(text, sourceName);
+    ctx.resetNonCadModel();
+    ctx.setViewerMode(VIEWER_UI_MODES.draft2d);
+    ctx.renderer?.renderCadModel(renderModel, { autoFit: true });
+    ctx.selectComponent(null, null, 'file-import');
+    this.layerManager?.refresh?.();
+    const count = cadDoc.entities.length;
+    ctx.setViewerStatus(`${count} CAD entities loaded (${renderModel.primitives.length} primitives)`, 'ok');
+    ctx.emitModelLoaded('file-import', { sourceName, sourceType: 'dxf', entityCount: count, primitiveCount: renderModel.primitives.length });
+    return { document: cadDoc, renderModel };
+  }
+
+  saveDxf(fileName = null) {
+    if (!this.hasDocument()) return false;
+    const out = this.session.saveDxf(fileName);
+    this._ctx?.setViewerStatus(`Exported DXF (${out.fileName})`, 'ok');
+    return out;
+  }
+
+  undo() {
+    if (!this.hasDocument()) return null;
+    const res = this.session.undo();
+    if (!res) {
+      this._ctx?.setViewerStatus('Nothing to undo', 'idle');
+      return null;
+    }
+    this._afterHistoryStep(res, 'Undo applied');
+    return res;
+  }
+
+  redo() {
+    if (!this.hasDocument()) return null;
+    const res = this.session.redo();
+    if (!res) {
+      this._ctx?.setViewerStatus('Nothing to redo', 'idle');
+      return null;
+    }
+    this._afterHistoryStep(res, 'Redo applied');
+    return res;
+  }
+
+  _afterHistoryStep(res, message) {
+    this._ctx?.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
+    this.gripController?.clearSelection?.();
+    this.inspectorController?.renderSelection([]);
+    this.layerManager?.refresh?.();
+    this._ctx?.setViewerStatus(message, 'ok');
+  }
+
+  activateDraftTool(tool, opts) {
+    this._deactivateAllTools('draft');
+    return this.draftController?.activateTool(tool, opts);
+  }
+  activateInsertTool(component, opts) {
+    this._deactivateAllTools('insert');
+    return this.insertController?.activateTool(component, opts);
+  }
+  activateAnnotateTool(tool, opts) {
+    this._deactivateAllTools('annotate');
+    return this.annotateController?.activateTool(tool, opts);
+  }
+  activateModifyTool(tool, meta) {
+    this._deactivateAllTools('modify');
+    if (tool === 'DELETE') return this.modifyController?.deleteSelection?.();
+    if (MODIFY_TOOLS.has(tool)) return this.modifyController?.activateTool(tool, meta);
+    return false;
+  }
+
+  destroy() {
+    if (typeof window !== 'undefined' && this._keyHandler) {
+      window.removeEventListener('keydown', this._keyHandler);
+    }
+    this._keyHandler = null;
+    this._unsubSession?.();
+    this._unsubSession = null;
+    this.gripController?.destroy?.(); this.gripController = null;
+    this.gripOverlay?.destroy?.(); this.gripOverlay = null;
+    this.modifyController?.destroy?.(); this.modifyController = null;
+    this.layerManager?.close?.(); this.layerManager = null;
+    this.draftController?.destroy?.(); this.draftController = null;
+    this.marqueeController?.destroy?.(); this.marqueeController = null;
+    this.inspectorController = null;
+    this.insertController?.destroy?.(); this.insertController = null;
+    this.annotateController?.destroy?.(); this.annotateController = null;
+    this.session?.clear?.();
+    this._ctx = null;
+    this._exposeWindowRefs(false);
+  }
+}
+
+export function createViewerCadCoordinator() {
+  return new ViewerCadCoordinator();
+}
