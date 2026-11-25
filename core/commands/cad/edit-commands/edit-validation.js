@@ -35,6 +35,14 @@ export function validateEditing(command,entities,document) {
    const e=entities[0];cleanClosure(e);
    if(!['LINE','ARC','CIRCLE','LWPOLYLINE','POLYLINE'].includes(e.type))throw new Error('Unsupported Break type');
  }
+ if(command.name==='AUTO_TEE') {
+   if(entities.length!==2 || entities.some(e=>e.type!=='LINE'))throw new Error('Auto-Tee requires two coplanar lines');
+   for(const e of entities)cleanClosure(e);
+ }
+ if(command.name==='AUTO_BEND_POLYLINE') {
+   const e=entities[0];cleanClosure(e);
+   if(e.type!=='LWPOLYLINE' || !(command.radius>0))throw new Error('Auto-Bend polyline requires LWPOLYLINE and positive radius');
+ }
  if(command.name==='EXPLODE')for(const e of entities) {
    cleanClosure(e);
    if(e.type==='INSERT') {

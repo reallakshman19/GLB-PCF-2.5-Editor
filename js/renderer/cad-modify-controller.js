@@ -26,6 +26,10 @@ import {
   CadBreakJoinController,
   CadBreakJoinTool,
 } from './cad-break-join-controller.js';
+import {
+  CadRoutingModifyController,
+  CadRoutingTool,
+} from './cad-routing-modify-controller.js';
 
 export const CadModifyTool = Object.freeze({
   FILLET: 'FILLET',
@@ -40,6 +44,8 @@ export const CadModifyTool = Object.freeze({
   STRETCH: 'STRETCH',
   BREAK: 'BREAK',
   JOIN: 'JOIN',
+  AUTO_BEND: 'AUTO_BEND',
+  AUTO_TEE: 'AUTO_TEE',
 });
 
 export class CadModifyController {
@@ -70,28 +76,10 @@ export class CadModifyController {
     this.onPromptChange = onPromptChange || (() => {});
     this.emit = emit || (() => {});
 
-    this.transformController = new CadTransformController({
-      container,
-      renderer,
-      cadSession,
-      overlay,
-      gripController,
-      snapController,
-      onPromptChange: (p) => this.onPromptChange(p),
-      emit: this.emit,
-      autoAttach: false,
-    });
-    this.breakJoinController = new CadBreakJoinController({
-      container,
-      renderer,
-      cadSession,
-      overlay,
-      gripController,
-      snapController,
-      onPromptChange: (p) => this.onPromptChange(p),
-      emit: this.emit,
-      autoAttach: false,
-    });
+    const subOpts = { container, renderer, cadSession, overlay, gripController, snapController, onPromptChange: (p) => this.onPromptChange(p), emit: this.emit, autoAttach: false };
+    this.transformController = new CadTransformController(subOpts);
+    this.breakJoinController = new CadBreakJoinController(subOpts);
+    this.routingModifyController = new CadRoutingModifyController(subOpts);
 
     this.activeTool = null;
     this.step = 0;
@@ -170,6 +158,10 @@ export class CadModifyController {
       this.cancelTool();
       return this.breakJoinController.activateTool(upper, options);
     }
+    if ([CadRoutingTool.AUTO_BEND, CadRoutingTool.AUTO_TEE].includes(upper)) {
+      this.cancelTool();
+      return this.routingModifyController.activateTool(upper, options);
+    }
 
     this.activeTool = upper;
     this.pickedEntity1 = null;
@@ -197,9 +189,12 @@ export class CadModifyController {
     return true;
   }
 
+  _delegates() {
+    return [this.transformController, this.breakJoinController, this.routingModifyController].filter(Boolean);
+  }
+
   cancelTool() {
-    this.transformController?.cancelTool?.();
-    this.breakJoinController?.cancelTool?.();
+    for (const d of this._delegates()) d.cancelTool?.();
     if (!this.activeTool) return;
     const priorTool = this.activeTool;
     this.activeTool = null;
@@ -231,21 +226,16 @@ export class CadModifyController {
 
   set snapController(v) {
     this._snapController = v;
-    if (this.transformController) this.transformController.snapController = v;
-    if (this.breakJoinController) this.breakJoinController.snapController = v;
+    for (const d of this._delegates()) d.snapController = v;
   }
 
   isToolActive() {
-    return Boolean(this.activeTool || this.transformController?.activeTool || this.breakJoinController?.activeTool);
+    return Boolean(this.activeTool || this._delegates().some((d) => d.activeTool));
   }
 
   getStatusPrompt() {
-    if (this.transformController?.activeTool) {
-      return this.transformController.getStatusPrompt();
-    }
-    if (this.breakJoinController?.activeTool) {
-      return this.breakJoinController.getStatusPrompt();
-    }
+    const active = this._delegates().find((d) => d.activeTool);
+    if (active) return active.getStatusPrompt();
     if (!this.activeTool) return '';
     switch (this.activeTool) {
       case CadModifyTool.MOVE:
@@ -309,9 +299,8 @@ export class CadModifyController {
       ev.stopPropagation();
       return;
     }
-    if (this.breakJoinController?.activeTool) {
-      this.breakJoinController.handlePointerClick(ev);
-      return;
+    for (const d of [this.breakJoinController, this.routingModifyController]) {
+      if (d?.activeTool) { d.handlePointerClick(ev); return; }
     }
 
     if (!this.activeTool || !this.cadSession?.hasDocument?.()) return;
@@ -325,8 +314,8 @@ export class CadModifyController {
   }
 
   processAction(hitEntity, clickPoint) {
-    if (this.breakJoinController?.activeTool) {
-      return this.breakJoinController.processAction(hitEntity, clickPoint);
+    for (const d of [this.breakJoinController, this.routingModifyController]) {
+      if (d?.activeTool) return d.processAction(hitEntity, clickPoint);
     }
     if (!this.activeTool || !this.cadSession?.hasDocument?.()) return null;
 
@@ -347,12 +336,7 @@ export class CadModifyController {
   }
 
   handlePointerMove(ev) {
-    if (this.transformController?.activeTool) {
-      this.transformController.handlePointerMove(ev);
-    }
-    if (this.breakJoinController?.activeTool) {
-      this.breakJoinController.handlePointerMove(ev);
-    }
+    for (const d of this._delegates()) if (d.activeTool) d.handlePointerMove(ev);
   }
 
   deleteSelection() {
@@ -524,8 +508,8 @@ export class CadModifyController {
     if (this.transformController?.activeTool) {
       this.transformController.handleKeyDown(ev);
     }
-    if (this.breakJoinController?.activeTool && this.breakJoinController.handleKeyDown(ev)) {
-      return;
+    for (const d of [this.breakJoinController, this.routingModifyController]) {
+      if (d?.activeTool && d.handleKeyDown(ev)) return;
     }
     if (ev.key === 'Escape') {
       if (this.activeTool) {
@@ -556,8 +540,7 @@ export class CadModifyController {
   }
 
   destroy() {
-    this.transformController?.destroy?.();
-    this.breakJoinController?.destroy?.();
+    for (const d of this._delegates()) d.destroy?.();
     this.cancelTool();
     this.detachEvents();
   }

@@ -23,3 +23,11 @@ export {
 export {
   BreakEntityCommand,
 } from './break-command.js';
+
+export {
+  AutoTeeCommand,
+} from './auto-tee-command.js';
+
+export {
+  AutoBendPolylineCommand,
+} from './auto-bend-polyline-command.js';

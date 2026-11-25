@@ -246,7 +246,7 @@ function buildViewerUiBindingsConfig() {
     onShowHudInsertMode: (component) => (_cadSession?.hasDocument?.() ? _cadInsertController?.activateTool(component) : _hudApi?.showInsertMode?.(component)),
     onActivateModifyTool: (tool) => {
       if (_cadSession?.hasDocument?.()) {
-        if (['MOVE', 'STRETCH', 'ROTATE', 'SCALE', 'COPY', 'BREAK', 'JOIN'].includes(tool)) { _cadModifyController?.activateTool(tool); return; }
+        if (['MOVE', 'STRETCH', 'ROTATE', 'SCALE', 'COPY', 'BREAK', 'JOIN', 'AUTO_BEND', 'AUTO_TEE'].includes(tool)) { _cadModifyController?.activateTool(tool); return; }
         if (tool === 'DELETE') { _cadModifyController?.deleteSelection?.(); return; }
       }
       _hudApi?.activateModifyTool?.(tool);
@@ -290,6 +290,7 @@ function resolveAutoBendCandidate() {
   return _routeEngine.getAutoBendCandidate?.(route.id, null);
 }
 function autoBendRoute(meta = {}) {
+  if (_cadSession?.hasDocument?.()) return _cadModifyController?.activateTool('AUTO_BEND', meta);
   if (!_routeEngine) throw new Error('Route engine not initialized');
   const candidate = resolveAutoBendCandidate();
   if (!candidate) throw new Error('No bend conversion candidate found');
@@ -311,6 +312,7 @@ function autoBendRoute(meta = {}) {
   return inserted;
 }
 function autoTeeRoute(meta = {}) {
+  if (_cadSession?.hasDocument?.()) return _cadModifyController?.activateTool('AUTO_TEE', meta);
   if (!_routeEngine) throw new Error('Route engine not initialized');
   const ref = getSelectedRouteRef();
   const candidate = _routeEngine.getAutoTeeCandidate?.(ref.routeId, null) || _routeEngine.getAutoTeeCandidate?.(null, null);

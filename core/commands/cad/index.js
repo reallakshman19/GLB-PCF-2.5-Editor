@@ -48,5 +48,7 @@ export {
   ExplodeCommand,
   JoinCommand,
   BreakEntityCommand,
+  AutoTeeCommand,
+  AutoBendPolylineCommand,
 } from './edit-commands/index.js';
 

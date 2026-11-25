@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>2D CAD Auto-Bend &amp; Auto-Tee Verification (Mini-Phase 7)</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://esm.sh/three@0.160.0",
+      "three/addons/": "https://esm.sh/three@0.160.0/examples/jsm/",
+      "pipe-component-data": "./vendor/pipe-component-data/src/index.js",
+      "node:assert": "./vendor/shims/node-assert.js",
+      "node:assert/strict": "./vendor/shims/node-assert.js",
+      "assert": "./vendor/shims/node-assert.js"
+    }
+  }
+  </script>
+  <style>
+    body {
+      margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+    }
+    #topbar {
+      display: flex; align-items: center; gap: 10px; padding: 10px 16px;
+      background: #1e293b; border-bottom: 1px solid #334155;
+    }
+    h1 { margin: 0; font-size: 15px; font-weight: 600; color: #38bdf8; }
+    .action-btn {
+      background: #0284c7; color: #fff; border: none; padding: 6px 12px;
+      border-radius: 4px; font-size: 12px; font-weight: 500; cursor: pointer;
+    }
+    .action-btn:hover { background: #0369a1; }
+    .action-btn.accent { background: #10b981; }
+    .action-btn.secondary { background: #475569; }
+    #main-area { flex: 1; display: flex; position: relative; }
+    #canvas-container { flex: 1; position: relative; background: #090d16; cursor: crosshair; }
+    #telemetry-panel {
+      width: 400px; background: #0f172a; border-left: 1px solid #334155;
+      padding: 14px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; overflow-y: auto;
+    }
+    .section-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin-bottom: 8px; }
+    .metric-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; font-size: 12px; border-bottom: 1px solid #1e293b; }
+    .metric-key { color: #94a3b8; }
+    .metric-val { font-weight: 600; font-family: monospace; color: #f1f5f9; }
+    .metric-val.ok { color: #34d399; }
+    .test-result { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 4px; background: #1e293b; font-size: 12px; font-weight: 500; }
+    .test-badge { font-size: 10px; padding: 2px 6px; border-radius: 3px; font-weight: 700; }
+    .test-badge.pass { background: #065f46; color: #34d399; }
+    .test-badge.pending { background: #374151; color: #9ca3af; }
+    #prompt-banner {
+      background: #1e293b; border: 1px solid #3b82f6; color: #60a5fa;
+      padding: 8px 12px; border-radius: 4px; font-size: 12px; font-family: monospace; min-height: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div id="topbar">
+    <h1>2D CAD Auto-Bend &amp; Auto-Tee Verification (Mini-Phase 7)</h1>
+    <button id="btn-auto-bend" class="action-btn">Auto-Bend (R=400)</button>
+    <button id="btn-auto-tee" class="action-btn">Auto-Tee</button>
+    <button id="btn-undo" class="action-btn secondary">Undo</button>
+    <button id="btn-redo" class="action-btn secondary">Redo</button>
+    <button id="btn-run-tests" class="action-btn accent">Run Suite</button>
+  </div>
+
+  <div id="main-area">
+    <div id="canvas-container"></div>
+    <div id="telemetry-panel">
+      <div>
+        <div class="section-title">Interactive Tool Prompt</div>
+        <div id="prompt-banner">Idle. Click Auto-Bend or Auto-Tee, or run automated suite.</div>
+      </div>
+
+      <div>
+        <div class="section-title">Telemetry &amp; State</div>
+        <div class="metric-row"><span class="metric-key">Active Tool:</span><span id="tel-tool" class="metric-val">NONE</span></div>
+        <div class="metric-row"><span class="metric-key">Document Entities:</span><span id="tel-entity-count" class="metric-val">0</span></div>
+        <div class="metric-row"><span class="metric-key">Render Primitives:</span><span id="tel-primitive-count" class="metric-val">0</span></div>
+        <div class="metric-row"><span class="metric-key">Selected Entity:</span><span id="tel-selected" class="metric-val">none</span></div>
+        <div class="metric-row"><span class="metric-key">Last Operation:</span><span id="tel-last-op" class="metric-val">none</span></div>
+      </div>
+
+      <div>
+        <div class="section-title">Verification Checklist</div>
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <div id="test-1" class="test-result"><span class="test-badge pending">PENDING</span> 1. 2-Line Auto-Bend (90° Corner → Tangent ARC)</div>
+          <div id="test-2" class="test-result"><span class="test-badge pending">PENDING</span> 2. Polyline Corner Auto-Bend (Bulge Elbow)</div>
+          <div id="test-3" class="test-result"><span class="test-badge pending">PENDING</span> 3. 2D Auto-Tee (Branch Weld + Oriented SYM_TEE)</div>
+          <div id="test-4" class="test-result"><span class="test-badge pending">PENDING</span> 4. Lossless Undo / Redo Verification</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    window.THREE = THREE;
+
+    import { SceneRenderer } from '../js/renderer/scene-renderer.js';
+    import { createCadDocumentSession } from '../js/ui/cad/cad-document-session.js';
+    import { CadGripOverlay } from '../js/renderer/cad-grip-overlay.js';
+    import { CadGripController } from '../js/renderer/cad-grip-controller.js';
+    import { CadModifyController } from '../js/renderer/cad-modify-controller.js';
+    import { AddEntityCommand } from '../core/commands/cad/index.js';
+    import { DxfEntity } from '../formats/dxf/model/dxf-entity.js';
+
+    const container = document.getElementById('canvas-container');
+    const renderer = new SceneRenderer(container);
+    window._sceneRenderer = renderer;
+
+    const overlay = new CadGripOverlay(THREE);
+    renderer.addOverlayGroup(overlay.group);
+
+    const session = createCadDocumentSession();
+    window._cadSession = session;
+
+    const gripController = new CadGripController({ container, renderer, overlay, cadSession: session });
+    const prompts = [];
+    let lastOp = 'none';
+
+    const modifyController = new CadModifyController({
+      container,
+      renderer,
+      cadSession: session,
+      overlay,
+      gripController,
+      onPromptChange: (msg) => {
+        prompts.push(msg);
+        const el = document.getElementById('prompt-banner');
+        if (el) el.textContent = msg || 'Idle';
+      },
+      emit: (_evt, payload) => {
+        if (payload?.event === 'AUTO_BEND_COMMIT') lastOp = `AUTO_BEND (R=${payload.details?.radius})`;
+        if (payload?.event === 'AUTO_BEND_POLY_COMMIT') lastOp = `AUTO_BEND_POLY (R=${payload.details?.radius})`;
+        if (payload?.event === 'AUTO_TEE_COMMIT') lastOp = `AUTO_TEE (${Math.round(payload.details?.rotation || 0)}°)`;
+        updateTelemetry();
+      },
+    });
+    window._modifyController = modifyController;
+
+    function updateTelemetry() {
+      const doc = session.document;
+      const activeTool = modifyController.routingModifyController?.activeTool || modifyController.activeTool || 'NONE';
+      document.getElementById('tel-tool').textContent = activeTool;
+      document.getElementById('tel-entity-count').textContent = doc ? doc.entities.length : 0;
+      document.getElementById('tel-primitive-count').textContent = session.renderModel?.primitives?.length || 0;
+      const selIds = session.selectionManager?.getIds() || [];
+      const selEnt = selIds.length ? doc?.getEntity(selIds[0]) : null;
+      document.getElementById('tel-selected').textContent = selEnt ? `${selEnt.type} (${selEnt.handle || selEnt.id.slice(-6)})` : 'none';
+      document.getElementById('tel-last-op').textContent = lastOp;
+    }
+
+    const res = await fetch('../test/benchmark-piping-rack.dxf');
+    const dxfText = await res.text();
+    const { renderModel } = session.loadDxf(dxfText, 'benchmark-piping-rack.dxf');
+
+    // Add visible sample corner + L-polyline + floating T-branch above main rack
+    const c1 = new DxfEntity({ type: 'LINE', layerId: '0', geometry: { start: { x: 15000, y: 8000, z: 0 }, end: { x: 20000, y: 8000, z: 0 } } });
+    const c2 = new DxfEntity({ type: 'LINE', layerId: '0', geometry: { start: { x: 20000, y: 8000, z: 0 }, end: { x: 20000, y: 12000, z: 0 } } });
+    const polyCorner = new DxfEntity({
+      type: 'LWPOLYLINE',
+      layerId: '0',
+      geometry: { vertices: [{ x: 22000, y: 8000, bulge: 0 }, { x: 26000, y: 8000, bulge: 0 }, { x: 26000, y: 12000, bulge: 0 }], closed: false, elevation: 0 },
+    });
+    const teeHeader = new DxfEntity({ type: 'LINE', layerId: '0', geometry: { start: { x: 28000, y: 9000, z: 0 }, end: { x: 35000, y: 9000, z: 0 } } });
+    const teeBranch = new DxfEntity({ type: 'LINE', layerId: '0', geometry: { start: { x: 31500, y: 9300, z: 0 }, end: { x: 31500, y: 12500, z: 0 } } });
+
+    for (const ent of [c1, c2, polyCorner, teeHeader, teeBranch]) {
+      session.executeCommand(new AddEntityCommand(ent));
+    }
+    renderer.renderCadModel(session.renderModel, { autoFit: true });
+    updateTelemetry();
+
+    document.getElementById('btn-auto-bend').onclick = () => { modifyController.activateTool('AUTO_BEND', { radius: 400 }); updateTelemetry(); };
+    document.getElementById('btn-auto-tee').onclick = () => { modifyController.activateTool('AUTO_TEE'); updateTelemetry(); };
+    document.getElementById('btn-undo').onclick = () => {
+      session.undo();
+      if (session.renderModel) renderer.renderCadModel(session.renderModel, { autoFit: false });
+      updateTelemetry();
+    };
+    document.getElementById('btn-redo').onclick = () => {
+      session.redo();
+      if (session.renderModel) renderer.renderCadModel(session.renderModel, { autoFit: false });
+      updateTelemetry();
+    };
+
+    function markTest(id, passed, label) {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = `<span class="test-badge ${passed ? 'pass' : 'pending'}">${passed ? 'PASS' : 'FAIL'}</span> ${label}`;
+    }
+
+    async function runSuite() {
+      const doc = session.document;
+
+      // 1. 2-Line Auto-Bend via 1-click corner
+      modifyController.activateTool('AUTO_BEND', { radius: 600 });
+      const bendRes = modifyController.processAction(null, { x: 20000, y: 8000, z: 0 });
+      const test1Pass = Boolean(bendRes?.ok && bendRes.createdArc?.type === 'ARC' && bendRes.createdArc.geometry.radius === 600);
+      markTest('test-1', test1Pass, '1. 2-Line Auto-Bend (90° Corner → Tangent ARC)');
+
+      // 2. Polyline corner Auto-Bend
+      modifyController.activateTool('AUTO_BEND', { radius: 600 });
+      const polyRes = modifyController.processAction(polyCorner, { x: 26000, y: 8000, z: 0 });
+      const test2Pass = Boolean(polyRes?.ok && polyRes.kind === 'polyline-bulge' && polyCorner.geometry.vertices.length === 4);
+      markTest('test-2', test2Pass, '2. Polyline Corner Auto-Bend (Bulge Elbow)');
+
+      // 3. 2D Auto-Tee
+      modifyController.activateTool('AUTO_TEE');
+      modifyController.processAction(teeHeader, { x: 29500, y: 9000, z: 0 });
+      const teeRes = modifyController.processAction(teeBranch, { x: 31500, y: 11000, z: 0 });
+      const teeInsert = teeRes?.createdEntities?.find((e) => e.type === 'INSERT');
+      const test3Pass = Boolean(teeRes?.ok && Math.abs(teeBranch.geometry.start.y - 9000) < 1e-3 && teeInsert?.attributes?.blockName === 'SYM_TEE');
+      markTest('test-3', test3Pass, '3. 2D Auto-Tee (Branch Weld + Oriented SYM_TEE)');
+
+      // 4. Undo/Redo
+      const countAfterTee = doc.entities.length;
+      session.undo();
+      const afterUndo = doc.entities.length;
+      session.redo();
+      if (session.renderModel) renderer.renderCadModel(session.renderModel, { autoFit: false });
+      const afterRedo = doc.entities.length;
+      const test4Pass = afterUndo < countAfterTee && afterRedo === countAfterTee;
+      markTest('test-4', test4Pass, '4. Lossless Undo / Redo Verification');
+
+      updateTelemetry();
+      const allPassed = test1Pass && test2Pass && test3Pass && test4Pass;
+      window.__verificationDone = true;
+      window.__verificationSuccess = allPassed;
+      if (allPassed) {
+        const el = document.getElementById('tel-tool');
+        el.textContent = 'ALL TESTS PASSED (4/4)';
+        el.classList.add('ok');
+      }
+    }
+
+    document.getElementById('btn-run-tests').onclick = runSuite;
+    setTimeout(runSuite, 700);
+  </script>
+</body>
+</html>
