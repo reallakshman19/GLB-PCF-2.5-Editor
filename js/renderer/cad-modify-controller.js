@@ -41,6 +41,7 @@ export const CadModifyTool = Object.freeze({
   COPY: 'COPY',
   ROTATE: 'ROTATE',
   SCALE: 'SCALE',
+  MIRROR: 'MIRROR',
   STRETCH: 'STRETCH',
   BREAK: 'BREAK',
   JOIN: 'JOIN',
@@ -151,7 +152,7 @@ export class CadModifyController {
       return false;
     }
 
-    if ([CadTransformTool.MOVE, CadTransformTool.COPY, CadTransformTool.ROTATE, CadTransformTool.SCALE, CadTransformTool.STRETCH].includes(upper)) {
+    if ([CadTransformTool.MOVE, CadTransformTool.COPY, CadTransformTool.ROTATE, CadTransformTool.SCALE, CadTransformTool.STRETCH, CadTransformTool.MIRROR].includes(upper)) {
       return this.transformController.activateTool(upper, options);
     }
     if ([CadBreakJoinTool.BREAK, CadBreakJoinTool.JOIN].includes(upper)) {

@@ -15,6 +15,7 @@ import {
   RotateEntitiesCommand,
   ScaleEntitiesCommand,
   CopyEntitiesCommand,
+  MirrorEntitiesCommand,
   CompositeCadCommand,
 } from '../../core/commands/cad/index.js';
 import { GripEditCommand } from '../../core/grips/grip-edit-command.js';
@@ -26,6 +27,7 @@ export const CadTransformTool = Object.freeze({
   ROTATE: 'ROTATE',
   SCALE: 'SCALE',
   STRETCH: 'STRETCH',
+  MIRROR: 'MIRROR',
 });
 
 function isPointInBox(pt, box) {
@@ -181,6 +183,11 @@ export class CadTransformController {
         if (this.step === 0) return 'STRETCH: Select objects by crossing window, then click base point';
         if (this.step === 1) return 'STRETCH: Specify base point';
         return 'STRETCH: Specify second point (displacement)';
+
+      case CadTransformTool.MIRROR:
+        if (this.step === 0) return 'MIRROR: Select objects to mirror, then click first mirror axis point';
+        if (this.step === 1) return 'MIRROR: Specify first point of mirror line';
+        return 'MIRROR: Specify second point of mirror line';
 
       default:
         return `${name}: Select target`;
@@ -346,10 +353,25 @@ export class CadTransformController {
       case CadTransformTool.STRETCH:
         result = this._executeStretch(ids, dx, dy, dz);
         break;
+
+      case CadTransformTool.MIRROR:
+        result = this._executeMirror(ids, this.basePoint, targetPt);
+        break;
     }
 
     this.cancelTool();
     return result;
+  }
+
+  executeScalarParam(val) {
+    if (!this.activeTool || this.step !== 2 || !this.basePoint || !Number.isFinite(Number(val))) return null;
+    const ids = this.targetEntityIds.length ? this.targetEntityIds : (this.cadSession.selectionManager?.getIds() || []);
+    if (!ids.length) { this.cancelTool(); return null; }
+    let res = null;
+    if (this.activeTool === CadTransformTool.ROTATE) res = this._executeRotate(ids, this.basePoint, Number(val));
+    else if (this.activeTool === CadTransformTool.SCALE && Number(val) > 0) res = this._executeScale(ids, this.basePoint, Number(val));
+    if (res) this.cancelTool();
+    return res;
   }
 
   _executeMove(ids, dx, dy, dz = 0) {
@@ -400,6 +422,21 @@ export class CadTransformController {
     const scaled = ids.map((id) => this.cadSession.getEntity(id)).filter(Boolean);
     this.gripController?.setSelectedEntities(scaled, this.cadSession.document);
     this.emit('debug:trace', { scope: 'cad-transform', event: 'SCALE_COMMIT', count: ids.length, scaleFactor });
+    return res;
+  }
+
+  _executeMirror(ids, point1, point2) {
+    if (Math.hypot((point2?.x || 0) - (point1?.x || 0), (point2?.y || 0) - (point1?.y || 0)) < 1e-4) return null;
+    const cmd = new MirrorEntitiesCommand(ids, point1, point2);
+    const res = this.cadSession.executeCommand(cmd);
+    this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
+
+    const created = cmd.createdEntities || [];
+    if (created.length) {
+      this.cadSession.selectionManager?.select(created.map((e) => e.id));
+      this.gripController?.setSelectedEntities(created, this.cadSession.document);
+    }
+    this.emit('debug:trace', { scope: 'cad-transform', event: 'MIRROR_COMMIT', count: created.length });
     return res;
   }
 

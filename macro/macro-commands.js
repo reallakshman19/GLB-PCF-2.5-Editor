@@ -372,7 +372,7 @@ export function registerBuiltinCommands() {
     return { message: `Validation results: ${results.length}`, lines };
   });
 
-  for (const cadKey of ['LINE', 'POLYLINE', 'SPLINE_GUIDE', 'SPLINE', 'FLANGE', 'VALVE', 'TEE', 'SUPPORT', 'LABEL', 'CIRCLE', 'ARC', 'LIST', 'DIST', 'INSPECT']) {
+  for (const cadKey of ['LINE', 'POLYLINE', 'SPLINE_GUIDE', 'SPLINE', 'FLANGE', 'VALVE', 'TEE', 'SUPPORT', 'LABEL', 'CIRCLE', 'ARC', 'MIRROR', 'LIST', 'DIST', 'INSPECT']) {
     const legacy = _commands.get(cadKey);
     if (legacy) {
       _commands.set(cadKey, (args, ctx) => (isCadMacroMode(ctx) ? executeCadMacroCommand(cadKey, args, ctx) : legacy(args, ctx)));

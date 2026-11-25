@@ -31,3 +31,7 @@ export {
 export {
   AutoBendPolylineCommand,
 } from './auto-bend-polyline-command.js';
+
+export {
+  MirrorEntitiesCommand,
+} from './mirror-command.js';

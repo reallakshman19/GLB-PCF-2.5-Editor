@@ -20,9 +20,10 @@ import { renderPanel } from '../ui/component-panel.js';
 import { VIEWER_UI_MODES } from '../ui/viewer-ui-state.js';
 import { VIEWER_UI_IDS, byId } from '../ui/viewer-ui-contract.js';
 import { CadCommandBar } from '../ui/cad/cad-command-bar.js';
+import { CopyEntitiesCommand } from '../../core/commands/cad/index.js';
 
 const MODIFY_TOOLS = new Set([
-  'MOVE', 'STRETCH', 'ROTATE', 'SCALE', 'COPY',
+  'MOVE', 'STRETCH', 'ROTATE', 'SCALE', 'COPY', 'MIRROR',
   'BREAK', 'JOIN', 'AUTO_BEND', 'AUTO_TEE',
   'FILLET', 'CHAMFER', 'OFFSET', 'TRIM', 'EXTEND',
 ]);
@@ -43,6 +44,8 @@ export class ViewerCadCoordinator {
     this._ctx = null;
     this._keyHandler = null;
     this._unsubSession = null;
+    this._clipboardIds = [];
+    this._pasteCount = 0;
   }
 
   _handlePromptChange(prompt) {
@@ -165,6 +168,10 @@ export class ViewerCadCoordinator {
       } else if (key === 'y' || (key === 'z' && ev.shiftKey)) {
         ev.preventDefault();
         this.redo();
+      } else if (key === 'c' && !this.isAnyToolActive()) {
+        if (this.copySelection()) ev.preventDefault();
+      } else if (key === 'v' && !this.isAnyToolActive()) {
+        if (this.pasteClipboard()) ev.preventDefault();
       }
     };
     window.addEventListener('keydown', this._keyHandler);
@@ -221,8 +228,10 @@ export class ViewerCadCoordinator {
 
   syncSelection(selectedId) {
     if (this.hasDocument() && selectedId) {
+      this.session.selectionManager?.select([selectedId]);
       this.gripController?.setSelectedEntity(this.getEntity(selectedId));
     } else {
+      this.session.selectionManager?.clear?.();
       this.gripController?.clearSelection();
     }
   }
@@ -349,6 +358,40 @@ export class ViewerCadCoordinator {
     if (tool === 'DELETE') return this.modifyController?.deleteSelection?.();
     if (MODIFY_TOOLS.has(tool)) return this.modifyController?.activateTool(tool, meta);
     return false;
+  }
+
+  copySelection() {
+    if (!this.hasDocument()) return false;
+    const ids = (this.session.selectionManager?.getIds() || []).filter((id) => this.session.getEntity(id));
+    if (!ids.length) {
+      this._ctx?.setViewerStatus('Select entities before copying (Ctrl+C)', 'idle');
+      return false;
+    }
+    this._clipboardIds = [...ids];
+    this._pasteCount = 0;
+    this._ctx?.setViewerStatus(`Copied ${ids.length} entity(s) to clipboard`, 'ok');
+    return true;
+  }
+
+  pasteClipboard() {
+    if (!this.hasDocument() || !this._clipboardIds.length) return false;
+    const validIds = this._clipboardIds.filter((id) => {
+      const e = this.session.getEntity(id);
+      return e && !e.state?.deleted;
+    });
+    if (!validIds.length) return false;
+    const offset = (++this._pasteCount) * 250;
+    const cmd = new CopyEntitiesCommand(validIds, offset, offset);
+    const res = this.session.executeCommand(cmd);
+    this._ctx?.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
+    const clones = cmd.createdEntities || [];
+    if (clones.length) {
+      this.session.selectionManager?.select(clones.map((c) => c.id));
+      this.gripController?.setSelectedEntities(clones, this.session.document);
+      this.inspectorController?.renderSelection(clones);
+    }
+    this._ctx?.setViewerStatus(`Pasted ${clones.length} entity(s)`, 'ok');
+    return clones;
   }
 
   destroy() {

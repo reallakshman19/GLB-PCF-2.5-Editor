@@ -18,6 +18,7 @@ import { AddEntityCommand } from '../../core/commands/cad/index.js';
 export const CadDraftTool = Object.freeze({
   LINE: 'line',
   POLYLINE: 'polyline',
+  RECTANGLE: 'rectangle',
   SPLINE: 'spline',
   CIRCLE: 'circle',
   ARC: 'arc',
@@ -197,6 +198,8 @@ export class CadDraftController {
         this.onPromptChange(`${toolName}: Next vertex (L: ${dist.toFixed(1)} mm, Vertices: ${this.chainPoints.length}) [Enter=Commit, C=Close]`);
       } else if (this.activeTool === CadDraftTool.CIRCLE) {
         this.onPromptChange(`CIRCLE: Radius: ${dist.toFixed(1)} mm [Click to create]`);
+      } else if (this.activeTool === CadDraftTool.RECTANGLE) {
+        this.onPromptChange(`RECTANGLE: W=${Math.abs(dx).toFixed(1)} × H=${Math.abs(dy).toFixed(1)} mm [Click opposite corner]`);
       } else if (this.activeTool === CadDraftTool.ARC) {
         this.onPromptChange(`ARC: Specify angle endpoint [Click to create]`);
       }
@@ -271,6 +274,25 @@ export class CadDraftController {
       this.anchorPoint = { ...p };
       this.onPromptChange(`SPLINE: Control point added (${this.chainPoints.length} points) [Enter=Commit, C=Close]`);
       this._updatePreview();
+    } else if (this.activeTool === CadDraftTool.RECTANGLE) {
+      const x1 = this.anchorPoint.x, y1 = this.anchorPoint.y;
+      const x2 = p.x, y2 = p.y;
+      if (Math.abs(x2 - x1) > 1e-4 && Math.abs(y2 - y1) > 1e-4) {
+        const rectPoly = new DxfEntity({
+          type: 'LWPOLYLINE',
+          layerId: targetLayer,
+          geometry: {
+            vertices: [{ x: x1, y: y1 }, { x: x2, y: y1 }, { x: x2, y: y2 }, { x: x1, y: y2 }],
+            closed: true,
+          },
+          state: { generated: true, modified: true },
+        });
+        this._executeAddEntity(rectPoly);
+      }
+      this.anchorPoint = null;
+      this.chainPoints = [];
+      this._clearPreview();
+      this.onPromptChange('RECTANGLE: Specify first corner [Esc to cancel]');
     } else if (this.activeTool === CadDraftTool.CIRCLE) {
       const radius = Math.hypot(p.x - this.anchorPoint.x, p.y - this.anchorPoint.y);
       if (radius > 0.001) {
@@ -426,14 +448,24 @@ export class CadDraftController {
 
   _updatePreview() {
     if (!this.renderer || !this.anchorPoint || !this.currentPreviewPoint) return;
+    const isRect = this.activeTool === CadDraftTool.RECTANGLE;
+    const draftPoints = isRect
+      ? [
+          this.anchorPoint,
+          { x: this.currentPreviewPoint.x, y: this.anchorPoint.y, z: this.anchorPoint.z || 0 },
+          this.currentPreviewPoint,
+          { x: this.anchorPoint.x, y: this.currentPreviewPoint.y, z: this.anchorPoint.z || 0 },
+          this.anchorPoint,
+        ]
+      : [...this.chainPoints];
     const hudState = {
       visible: true,
-      mode: `${this.activeTool}-draw`,
+      mode: isRect ? 'polyline-draw' : `${this.activeTool}-draw`,
       draft: {
         anchorPoint: this.anchorPoint,
         previewPoint: this.currentPreviewPoint,
       },
-      draftPoints: [...this.chainPoints],
+      draftPoints,
       currentPreviewPoint: this.currentPreviewPoint,
     };
     this.renderer.updateHudPreview?.(hudState);

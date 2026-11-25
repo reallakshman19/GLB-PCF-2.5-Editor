@@ -186,7 +186,31 @@ export class CadCommandBar {
       }
     }
 
-    // 4. Active Modify parameter entry (FILLET R, CHAMFER D, OFFSET D)
+    // 4. Active Transform tool (MOVE, COPY, ROTATE, SCALE, STRETCH, MIRROR)
+    const tc = modify?.transformController;
+    if (tc?.activeTool) {
+      if (!raw) return null;
+      const scalarMatch = raw.match(/^([+-]?\d+(?:\.\d+)?)$/);
+      if (tc.step === 2 && scalarMatch && ['ROTATE', 'SCALE'].includes(tc.activeTool)) {
+        const toolLabel = String(tc.activeTool).toLowerCase();
+        const res = tc.executeScalarParam(Number(scalarMatch[1]));
+        return { ok: Boolean(res), mode: `transform-${toolLabel}`, res };
+      }
+      if (tc.step >= 1) {
+        try {
+          const base = tc.basePoint || this.lastPoint;
+          const parsed = parseDraftCommandOrThrow(raw, base, { axisLock: 'X' });
+          const res = tc.processAction(null, parsed.toPoint);
+          this.lastPoint = { ...parsed.toPoint };
+          return { ok: true, mode: 'transform-point', point: parsed.toPoint, res };
+        } catch (err) {
+          this.setViewerStatus(`Transform input error: ${err.message}`, 'error');
+          return { ok: false, error: err.message };
+        }
+      }
+    }
+
+    // 5. Active Modify parameter entry (FILLET R, CHAMFER D, OFFSET D)
     if (modify?.activeTool && ['FILLET', 'CHAMFER', 'OFFSET'].includes(modify.activeTool)) {
       const m = raw.match(/^(?:[RD]\d?\s*=\s*)?([+-]?\d+(?:\.\d+)?)$/i);
       if (m) {

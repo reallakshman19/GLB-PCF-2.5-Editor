@@ -12,6 +12,9 @@ import { DxfBlock } from '../formats/dxf/model/dxf-block.js';
 import {
   AddEntityCommand,
   CreateLayerCommand,
+  CopyEntitiesCommand,
+  ScaleEntitiesCommand,
+  MirrorEntitiesCommand,
   FilletCommand,
   ChamferCommand,
   OffsetCommand,
@@ -186,6 +189,21 @@ export function executeCadMacroCommand(name, args, ctx) {
     });
     return commitEntity(target, poly, ctx, `CAD LWPOLYLINE created (${points.length} vertices${closed ? ', closed' : ''})`, { lastPoint: points.at(-1) });
   }
+  if (cmdName === 'RECTANGLE' || cmdName === 'RECT') {
+    if (values.length < 2 && !opts.START) throw new Error('RECTANGLE requires two corner points: RECTANGLE x1,y1 x2,y2');
+    const { points } = resolvePointSequence(values, opts, ctx);
+    if (points.length < 2) throw new Error('RECTANGLE requires two valid corners');
+    const c1 = points[0], c2 = points[1];
+    const rectPoly = new DxfEntity({
+      type: 'LWPOLYLINE', layerId,
+      geometry: {
+        vertices: [{ x: c1.x, y: c1.y }, { x: c2.x, y: c1.y }, { x: c2.x, y: c2.y }, { x: c1.x, y: c2.y }],
+        closed: true,
+      },
+      state: { generated: true, modified: true },
+    });
+    return commitEntity(target, rectPoly, ctx, `CAD RECTANGLE created (${Math.round(Math.abs(c2.x - c1.x))}×${Math.round(Math.abs(c2.y - c1.y))} mm)`, { lastPoint: c2 });
+  }
   if (cmdName === 'SPLINE' || cmdName === 'SPLINE_GUIDE') {
     const { points, closed } = resolvePointSequence(values, opts, ctx);
     if (points.length < 2) throw new Error('SPLINE requires at least 2 control points');
@@ -298,6 +316,31 @@ export function executeCadMacroCommand(name, args, ctx) {
     const sidePt = values[1] ? parseCadPoint(values[1], { x: 0, y: 0, z: 0 }) : { x: 0, y: 100, z: 0 };
     return commitCommand(target, new OffsetCommand({ entityId: values[0], distance: Number.isFinite(d) ? d : (mc?.params?.offsetDistance ?? 100), sidePoint: sidePt }), ctx, `OFFSET applied`);
   }
+  if (cmdName === 'MIRROR') {
+    if (values.length < 2) throw new Error('MIRROR requires axis points: MIRROR [id] p1 p2');
+    const hasId = values.length >= 3;
+    const ids = hasId ? [values[0]] : (session.selectionManager?.getIds()?.length ? session.selectionManager.getIds() : (ctx.lastEntities?.map((e) => e.id).filter(Boolean) || []));
+    const p1 = parseCadPoint(hasId ? values[1] : values[0], { x: 0, y: 0, z: 0 });
+    const p2 = parseCadPoint(hasId ? values[2] : values[1], p1);
+    const mCmd = new MirrorEntitiesCommand(ids, p1, p2);
+    const res = commitCommand(target, mCmd, ctx, `MIRROR created ${mCmd.createdEntities?.length || ids.length} entity(s)`);
+    ctx.lastEntities = mCmd.createdEntities || ctx.lastEntities;
+    return res;
+  }
+  if (cmdName === 'COPY' || cmdName === 'COPY_ENT') {
+    const ids = values.length >= 2 ? [values[0]] : (session.selectionManager?.getIds()?.length ? session.selectionManager.getIds() : (ctx.lastEntities?.map((e) => e.id).filter(Boolean) || []));
+    const deltaPt = parseCadPoint(values.length >= 2 ? values[1] : values[0], { x: 0, y: 0, z: 0 });
+    const cCmd = new CopyEntitiesCommand(ids, deltaPt.x, deltaPt.y, deltaPt.z || 0);
+    const res = commitCommand(target, cCmd, ctx, `COPY created ${cCmd.createdEntities?.length || ids.length} entity(s)`);
+    ctx.lastEntities = cCmd.createdEntities || ctx.lastEntities;
+    return res;
+  }
+  if (cmdName === 'SCALE' || cmdName === 'SCALE_ENT') {
+    const factor = Number(values.length >= 2 ? values[1] : values[0]);
+    const ids = values.length >= 2 ? [values[0]] : (session.selectionManager?.getIds()?.length ? session.selectionManager.getIds() : (ctx.lastEntities?.map((e) => e.id).filter(Boolean) || []));
+    const base = values[2] ? parseCadPoint(values[2], { x: 0, y: 0, z: 0 }) : { x: 0, y: 0, z: 0 };
+    return commitCommand(target, new ScaleEntitiesCommand(ids, base, factor), ctx, `SCALE (${factor}x) applied`);
+  }
   if (cmdName === 'AUTO_TEE') {
     let [hId, bId] = values;
     if (!hId || !bId) {
@@ -346,6 +389,7 @@ export function executeCadMacroCommand(name, args, ctx) {
 
 export const CAD_MACRO_COMMANDS = Object.freeze([
   'CAD_NEW', 'EXPORT_DXF', 'UNDO', 'REDO', 'FIT',
+  'RECTANGLE', 'RECT', 'COPY', 'COPY_ENT', 'SCALE', 'SCALE_ENT',
   'DIM_LINEAR', 'DIM_ALIGNED', 'MTEXT',
   'FILLET', 'CHAMFER', 'OFFSET', 'AUTO_TEE',
   'LAYER_NEW', 'LAYER_USE', 'LAYER_SET',
