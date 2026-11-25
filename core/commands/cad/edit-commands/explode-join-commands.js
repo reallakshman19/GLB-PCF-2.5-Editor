@@ -241,7 +241,7 @@ export class JoinCommand extends CadCommand {
     const changeSet = new ChangeSet(this.name);
     const entities = this.entityIds
       .map((id) => document.getEntity(id))
-      .filter((e) => e && (e.type === 'LINE' || e.type === 'ARC'));
+      .filter((e) => e && (e.type === 'LINE' || e.type === 'ARC' || (e.type === 'LWPOLYLINE' && !e.geometry?.closed && (e.geometry?.vertices?.length || 0) >= 2)));
 
     if (entities.length < 2) return changeSet;
 
@@ -253,6 +253,17 @@ export class JoinCommand extends CadCommand {
           type: 'LINE',
           p1: { x: ent.geometry.start.x, y: ent.geometry.start.y },
           p2: { x: ent.geometry.end.x, y: ent.geometry.end.y },
+          bulge: 0,
+        };
+      }
+      if (ent.type === 'LWPOLYLINE') {
+        const verts = ent.geometry.vertices.map((v) => ({ x: v.x, y: v.y, bulge: v.bulge || 0 }));
+        return {
+          entity: ent,
+          type: 'LWPOLYLINE',
+          p1: { x: verts[0].x, y: verts[0].y },
+          p2: { x: verts[verts.length - 1].x, y: verts[verts.length - 1].y },
+          vertices: verts,
           bulge: 0,
         };
       }
@@ -289,7 +300,10 @@ export class JoinCommand extends CadCommand {
       const [next]=remaining.splice(i,1);
       const atTail=pointDistance(tail,next.p1)<EPSILON || pointDistance(tail,next.p2)<EPSILON;
       const flip=atTail ? pointDistance(tail,next.p2)<EPSILON : pointDistance(head,next.p1)<EPSILON;
-      if(flip){[next.p1,next.p2]=[next.p2,next.p1];next.bulge=-next.bulge;}
+      if(flip){
+        [next.p1,next.p2]=[next.p2,next.p1];next.bulge=-next.bulge;
+        if(next.vertices){const orig=next.vertices,k=orig.length-1;next.vertices=orig.map((_,j)=>({x:orig[k-j].x,y:orig[k-j].y,bulge:j<k?-(orig[k-j-1].bulge||0):0}));}
+      }
       if(atTail)chain.push(next);else chain.unshift(next);
     }
     const originalPositions=new Map(document.entities.map((e,i)=>[e.id,i]));
@@ -301,11 +315,15 @@ export class JoinCommand extends CadCommand {
     const vertices = [];
     for (let i = 0; i < chain.length; i++) {
       const seg = chain[i];
-      vertices.push({
-        x: seg.p1.x,
-        y: seg.p1.y,
-        bulge: seg.bulge || 0,
-      });
+      if (seg.vertices) {
+        for (let j = 0; j < seg.vertices.length - 1; j++) vertices.push({ ...seg.vertices[j] });
+      } else {
+        vertices.push({
+          x: seg.p1.x,
+          y: seg.p1.y,
+          bulge: seg.bulge || 0,
+        });
+      }
     }
 
     if (!isClosed) {
@@ -339,7 +357,7 @@ export class JoinCommand extends CadCommand {
       geometry: {
         vertices,
         closed: isClosed,
-        elevation:primary.geometry.start?.z ?? primary.geometry.center?.z ?? 0,
+        elevation:primary.geometry.start?.z ?? primary.geometry.center?.z ?? primary.geometry.elevation ?? primary.geometry.vertices?.[0]?.z ?? 0,
       },
       state: { modified: true, generated: true },
     });

@@ -27,8 +27,13 @@ export function validateEditing(command,entities,document) {
  if(command.name==='FILLET' && (command.radius<0 || entities.length!==2 || entities.some(e=>e.type!=='LINE')))throw new Error('Fillet requires two coplanar lines and nonnegative radius');
  if(command.name==='CHAMFER' && (command.dist1<0 || command.dist2<0 || entities.length!==2 || entities.some(e=>e.type!=='LINE')))throw new Error('Chamfer requires two coplanar lines and nonnegative distances');
  if(command.name==='JOIN') {
-   if(entities.length<2 || entities.some(e=>!['LINE','ARC'].includes(e.type)))throw new Error('Join requires LINE/ARC operands');
+   const okPoly=e=>e.type==='LWPOLYLINE' && !e.geometry?.closed && (e.geometry?.vertices?.length||0)>=2 && !e.geometry?.constantWidth && !e.geometry.vertices.some(v=>v.startWidth||v.endWidth);
+   if(entities.length<2 || entities.some(e=>!['LINE','ARC'].includes(e.type) && !okPoly(e)))throw new Error('Join requires LINE/ARC/open LWPOLYLINE operands');
    for(const e of entities) {cleanClosure(e);if(e.layerId!==entities[0].layerId || e.space!==entities[0].space || JSON.stringify(e.style)!==JSON.stringify(entities[0].style))throw new Error('Join source styles/context differ');}
+ }
+ if(command.name==='BREAK') {
+   const e=entities[0];cleanClosure(e);
+   if(!['LINE','ARC','CIRCLE','LWPOLYLINE','POLYLINE'].includes(e.type))throw new Error('Unsupported Break type');
  }
  if(command.name==='EXPLODE')for(const e of entities) {
    cleanClosure(e);

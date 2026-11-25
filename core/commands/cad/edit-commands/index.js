@@ -19,3 +19,7 @@ export {
   ExplodeCommand,
   JoinCommand,
 } from './explode-join-commands.js';
+
+export {
+  BreakEntityCommand,
+} from './break-command.js';

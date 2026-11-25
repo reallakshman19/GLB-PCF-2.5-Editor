@@ -47,5 +47,6 @@ export {
   OffsetCommand,
   ExplodeCommand,
   JoinCommand,
+  BreakEntityCommand,
 } from './edit-commands/index.js';
 

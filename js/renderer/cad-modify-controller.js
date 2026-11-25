@@ -22,6 +22,10 @@ import {
   CadTransformController,
   CadTransformTool,
 } from './cad-transform-controller.js';
+import {
+  CadBreakJoinController,
+  CadBreakJoinTool,
+} from './cad-break-join-controller.js';
 
 export const CadModifyTool = Object.freeze({
   FILLET: 'FILLET',
@@ -34,6 +38,8 @@ export const CadModifyTool = Object.freeze({
   ROTATE: 'ROTATE',
   SCALE: 'SCALE',
   STRETCH: 'STRETCH',
+  BREAK: 'BREAK',
+  JOIN: 'JOIN',
 });
 
 export class CadModifyController {
@@ -60,11 +66,22 @@ export class CadModifyController {
     this.cadSession = cadSession;
     this.overlay = overlay;
     this.gripController = gripController;
-    this.snapController = snapController;
+    this._snapController = snapController;
     this.onPromptChange = onPromptChange || (() => {});
     this.emit = emit || (() => {});
 
     this.transformController = new CadTransformController({
+      container,
+      renderer,
+      cadSession,
+      overlay,
+      gripController,
+      snapController,
+      onPromptChange: (p) => this.onPromptChange(p),
+      emit: this.emit,
+      autoAttach: false,
+    });
+    this.breakJoinController = new CadBreakJoinController({
       container,
       renderer,
       cadSession,
@@ -149,6 +166,10 @@ export class CadModifyController {
       this.cancelTool();
       return this.transformController.activateTool(upper, options);
     }
+    if ([CadBreakJoinTool.BREAK, CadBreakJoinTool.JOIN].includes(upper)) {
+      this.cancelTool();
+      return this.breakJoinController.activateTool(upper, options);
+    }
 
     this.activeTool = upper;
     this.pickedEntity1 = null;
@@ -178,6 +199,7 @@ export class CadModifyController {
 
   cancelTool() {
     this.transformController?.cancelTool?.();
+    this.breakJoinController?.cancelTool?.();
     if (!this.activeTool) return;
     const priorTool = this.activeTool;
     this.activeTool = null;
@@ -203,13 +225,26 @@ export class CadModifyController {
     });
   }
 
+  get snapController() {
+    return this._snapController;
+  }
+
+  set snapController(v) {
+    this._snapController = v;
+    if (this.transformController) this.transformController.snapController = v;
+    if (this.breakJoinController) this.breakJoinController.snapController = v;
+  }
+
   isToolActive() {
-    return Boolean(this.activeTool || this.transformController?.activeTool);
+    return Boolean(this.activeTool || this.transformController?.activeTool || this.breakJoinController?.activeTool);
   }
 
   getStatusPrompt() {
     if (this.transformController?.activeTool) {
       return this.transformController.getStatusPrompt();
+    }
+    if (this.breakJoinController?.activeTool) {
+      return this.breakJoinController.getStatusPrompt();
     }
     if (!this.activeTool) return '';
     switch (this.activeTool) {
@@ -274,6 +309,10 @@ export class CadModifyController {
       ev.stopPropagation();
       return;
     }
+    if (this.breakJoinController?.activeTool) {
+      this.breakJoinController.handlePointerClick(ev);
+      return;
+    }
 
     if (!this.activeTool || !this.cadSession?.hasDocument?.()) return;
     if (ev.target?.closest?.('.hud-overlay') || ev.target?.closest?.('.masterdb-popup-portal')) return;
@@ -286,6 +325,9 @@ export class CadModifyController {
   }
 
   processAction(hitEntity, clickPoint) {
+    if (this.breakJoinController?.activeTool) {
+      return this.breakJoinController.processAction(hitEntity, clickPoint);
+    }
     if (!this.activeTool || !this.cadSession?.hasDocument?.()) return null;
 
     switch (this.activeTool) {
@@ -307,6 +349,9 @@ export class CadModifyController {
   handlePointerMove(ev) {
     if (this.transformController?.activeTool) {
       this.transformController.handlePointerMove(ev);
+    }
+    if (this.breakJoinController?.activeTool) {
+      this.breakJoinController.handlePointerMove(ev);
     }
   }
 
@@ -479,6 +524,9 @@ export class CadModifyController {
     if (this.transformController?.activeTool) {
       this.transformController.handleKeyDown(ev);
     }
+    if (this.breakJoinController?.activeTool && this.breakJoinController.handleKeyDown(ev)) {
+      return;
+    }
     if (ev.key === 'Escape') {
       if (this.activeTool) {
         this.cancelTool();
@@ -496,17 +544,20 @@ export class CadModifyController {
       }
     } else {
       const isTyping = /input|textarea|select/i.test(ev.target?.tagName || '');
-      if (!isTyping && this.cadSession?.hasDocument?.() && !this.activeTool && !this.transformController?.activeTool) {
+      if (!isTyping && this.cadSession?.hasDocument?.() && !this.isToolActive()) {
         const k = ev.key.toUpperCase();
         if (k === 'M') { this.activateTool('MOVE'); ev.preventDefault(); }
         else if (k === 'S') { this.activateTool('STRETCH'); ev.preventDefault(); }
         else if (k === 'R') { this.activateTool('ROTATE'); ev.preventDefault(); }
+        else if (k === 'B') { this.activateTool('BREAK'); ev.preventDefault(); }
+        else if (k === 'J') { this.activateTool('JOIN'); ev.preventDefault(); }
       }
     }
   }
 
   destroy() {
     this.transformController?.destroy?.();
+    this.breakJoinController?.destroy?.();
     this.cancelTool();
     this.detachEvents();
   }
