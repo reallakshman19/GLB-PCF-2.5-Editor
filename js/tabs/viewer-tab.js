@@ -26,10 +26,11 @@ import { CadLayerManager } from '../ui/cad/cad-layer-manager.js';
 import { CadDraftController } from '../renderer/cad-draft-controller.js';
 import { CadMarqueeController } from '../renderer/cad-marquee-controller.js';
 import { CadInsertController } from '../renderer/cad-insert-controller.js';
+import { CadAnnotateController } from '../renderer/cad-annotate-controller.js';
 
 let _sceneRenderer = null;
 let _cadSession = createCadDocumentSession();
-let _cadGripOverlay = null, _cadGripController = null, _cadModifyController = null, _cadLayerManager = null, _cadDraftController = null, _cadMarqueeController = null, _cadInspectorController = null, _cadInsertController = null;
+let _cadGripOverlay = null, _cadGripController = null, _cadModifyController = null, _cadLayerManager = null, _cadDraftController = null, _cadMarqueeController = null, _cadInspectorController = null, _cadInsertController = null, _cadAnnotateController = null;
 let _components = [];
 let _selectedComponentId = null, _selectedComponent = null;
 let _lastLoadMeta = null;
@@ -126,7 +127,7 @@ function handleScenePick(ev) {
   if (ev.target?.closest?.('.hud-overlay')) return;
   const hudMode = _hudApi?.getState?.()?.mode;
   if (hudMode && hudMode !== 'idle') return;
-  if (_cadGripController?.isInteractionActive?.() || _cadModifyController?.isToolActive?.() || _cadDraftController?.isToolActive?.() || _cadInsertController?.isToolActive?.() || _cadMarqueeController?.isDragging) return;
+  if (_cadGripController?.isInteractionActive?.() || _cadModifyController?.isToolActive?.() || _cadDraftController?.isToolActive?.() || _cadInsertController?.isToolActive?.() || _cadAnnotateController?.isToolActive?.() || _cadMarqueeController?.isDragging) return;
   const container = byId(VIEWER_UI_IDS.canvas);
   if (!container) return;
   const rect = container.getBoundingClientRect();
@@ -361,6 +362,7 @@ function destroyViewerTab() {
   _cadDraftController?.destroy?.(); _cadDraftController = null;
   _cadMarqueeController?.destroy?.(); _cadMarqueeController = null;
   _cadInsertController?.destroy?.(); _cadInsertController = null;
+  _cadAnnotateController?.destroy?.(); _cadAnnotateController = null;
   _cadSession?.clear?.();
   _cegGraph = null;
   _autoFitEnabled = false; _knownRouteCompIds = new Set();
@@ -369,7 +371,7 @@ function destroyViewerTab() {
     window._sceneRenderer = null; window.__viewerShell = null; window.__viewerTab = null; window.__routeEngine = null;
     window.__hudApi = null; window.__cegGraph = null; window.__cadSession = null; window.__cadGripController = null;
     window.__cadGripOverlay = null; window.__cadModifyController = null; window.__cadDraftController = null;
-    window.__cadMarqueeController = null; window.__cadInspectorController = null; window.__cadInsertController = null;
+    window.__cadMarqueeController = null; window.__cadInspectorController = null; window.__cadInsertController = null; window.__cadAnnotateController = null;
   }
 }
 export function getViewerShellApi() {
@@ -379,12 +381,14 @@ export function getViewerShellApi() {
     getCadGripController: () => _cadGripController,
     getCadGripOverlay: () => _cadGripOverlay,
     getCadInsertController: () => _cadInsertController,
+    getCadAnnotateController: () => _cadAnnotateController,
     getCadModifyController: () => _cadModifyController,
     getCadDraftController: () => _cadDraftController,
     getCadMarqueeController: () => _cadMarqueeController,
     getCadInspectorController: () => _cadInspectorController,
     activateCadModifyTool: (t, o) => _cadModifyController?.activateTool(t, o),
     activateCadDraftTool: (t, o) => _cadDraftController?.activateTool(t, o),
+    activateCadAnnotateTool: (t, o) => _cadAnnotateController?.activateTool(t, o),
     getCegGraph: () => _cegGraph,
     getComponents,
     getSceneComponents,
@@ -492,6 +496,10 @@ export function initViewerTab() {
     container, renderer: _sceneRenderer, cadSession: _cadSession,
     onPromptChange: (p) => p && setViewerStatus(p, 'active'), emit,
   });
+  _cadAnnotateController = new CadAnnotateController({
+    container, renderer: _sceneRenderer, cadSession: _cadSession, gripController: _cadGripController,
+    onPromptChange: (p) => p && setViewerStatus(p, 'active'), emit,
+  });
   _routeEngine = createRouteEngine();
   _masterDbStore = createMasterDbStore();
   _masterDbResolver = createMasterDbResolver(_masterDbStore);
@@ -528,18 +536,11 @@ export function initViewerTab() {
   _lastLoadMeta = buildLoadMeta('viewer-init', { sourceName: 'viewer-init', sourceType: 'shell' });
   emit('model-loaded', _lastLoadMeta);
   if (typeof window !== 'undefined') {
-    window.__viewerShell = getViewerShellApi();
-    window.__viewerTab = getViewerShellApi();
-    window.__routeEngine = _routeEngine;
-    window.__masterDbStore = _masterDbStore;
-    window.__cadSession = _cadSession;
-    window.__cadGripController = _cadGripController;
-    window.__cadGripOverlay = _cadGripOverlay;
-    window.__cadModifyController = _cadModifyController;
-    window.__cadDraftController = _cadDraftController;
-    window.__cadMarqueeController = _cadMarqueeController;
-    window.__cadInspectorController = _cadInspectorController;
-    window.__cadInsertController = _cadInsertController;
+    window.__viewerShell = getViewerShellApi(); window.__viewerTab = getViewerShellApi(); window.__routeEngine = _routeEngine;
+    window.__masterDbStore = _masterDbStore; window.__cadSession = _cadSession; window.__cadGripController = _cadGripController;
+    window.__cadGripOverlay = _cadGripOverlay; window.__cadModifyController = _cadModifyController; window.__cadDraftController = _cadDraftController;
+    window.__cadMarqueeController = _cadMarqueeController; window.__cadInspectorController = _cadInspectorController;
+    window.__cadInsertController = _cadInsertController; window.__cadAnnotateController = _cadAnnotateController;
   }
   try {
     _hudApi = createHudOrchestrator({ container, shellApi: getViewerShellApi() });
@@ -549,6 +550,7 @@ export function initViewerTab() {
       if (_cadDraftController) _cadDraftController.snapController = sc;
       if (_cadModifyController) _cadModifyController.snapController = sc;
       if (_cadInsertController) _cadInsertController.snapController = sc;
+      if (_cadAnnotateController) _cadAnnotateController.snapController = sc;
     }
     if (typeof window !== 'undefined') window.__hudApi = _hudApi;
   } catch (err) {

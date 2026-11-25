@@ -72,6 +72,48 @@ function createPrimitiveObject(prim, THREE, options = {}) {
       return createLineMesh(pts, color, prim, THREE);
     }
 
+    case 'dimension': {
+      const dp = prim.defPoints || {};
+      const dt = (prim.dimType ?? 0) & 7;
+      const grp = new THREE.Group();
+      const segPts = [];
+      let labelPos = dp.p11, rotDeg = 0, span = 1000;
+      if (dt === 4 && dp.p10 && (dp.p14 || dp.p11)) {
+        const tip = dp.p14 || dp.p11;
+        segPts.push(dp.p10, tip);
+        labelPos = tip;
+        span = Math.hypot(tip.x - dp.p10.x, tip.y - dp.p10.y) || 600;
+      } else if (dp.p13 && dp.p14 && dp.p10) {
+        const z = dp.p10.z ?? 0;
+        const horiz = dt === 0 && Math.abs(dp.p10.x - dp.p14.x) < 1e-3 && Math.abs(dp.p10.y - dp.p14.y) >= 1e-3;
+        const vert = dt === 0 && Math.abs(dp.p10.y - dp.p14.y) < 1e-3 && Math.abs(dp.p10.x - dp.p14.x) >= 1e-3;
+        const ext1 = horiz ? { x: dp.p13.x, y: dp.p10.y, z } : vert ? { x: dp.p10.x, y: dp.p13.y, z }
+          : { x: dp.p13.x + (dp.p10.x - dp.p14.x), y: dp.p13.y + (dp.p10.y - dp.p14.y), z };
+        const ext2 = dp.p10;
+        const ddx = ext2.x - ext1.x, ddy = ext2.y - ext1.y;
+        span = Math.hypot(ddx, ddy) || 500;
+        const ux = ddx / span, uy = ddy / span, nx = -uy, ny = ux;
+        const tk = Math.max(70, Math.min(span * 0.04, 150));
+        segPts.push(dp.p13, ext1, dp.p14, ext2, ext1, ext2);
+        segPts.push({ x: ext1.x - (ux + nx) * tk * 0.5, y: ext1.y - (uy + ny) * tk * 0.5, z }, { x: ext1.x + (ux + nx) * tk * 0.5, y: ext1.y + (uy + ny) * tk * 0.5, z });
+        segPts.push({ x: ext2.x - (ux + nx) * tk * 0.5, y: ext2.y - (uy + ny) * tk * 0.5, z }, { x: ext2.x + (ux + nx) * tk * 0.5, y: ext2.y + (uy + ny) * tk * 0.5, z });
+        const h = Math.max(120, Math.min(span * 0.075, 220));
+        labelPos = { x: (ext1.x + ext2.x) / 2 + nx * h * 0.75, y: (ext1.y + ext2.y) / 2 + ny * h * 0.75, z };
+        rotDeg = (Math.atan2(uy, ux) * 180) / Math.PI;
+        if (rotDeg > 90 || rotDeg <= -90) rotDeg = ((rotDeg + 180) % 360 + 360) % 360;
+      }
+      if (segPts.length >= 2) {
+        const geo = new THREE.BufferGeometry().setFromPoints(segPts.map((p) => new THREE.Vector3(p.x, p.y, p.z || 0)));
+        grp.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color })));
+      }
+      if (prim.text && labelPos) {
+        const h = Math.max(120, Math.min(span * 0.075, 220));
+        const txt = createTextObject({ text: prim.text, position: labelPos, height: h, rotation: rotDeg, style: prim.style }, THREE, options);
+        if (txt) grp.add(txt);
+      }
+      return grp.children.length ? grp : null;
+    }
+
     case 'polyline':
     case 'lwpolyline':
     case 'arc':

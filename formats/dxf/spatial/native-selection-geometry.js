@@ -38,6 +38,24 @@ export function sourcePaths(e,doc,m=identityAffine(),ancestors=[],inheritedLayer
       }
       return out;
     }
+    case 'DIMENSION': {
+      const block=doc?.getBlock?.(e.attributes?.blockName);
+      if(block && !stack.has(block.name) && stack.size<16) {
+        const next=new Set(stack);next.add(block.name);
+        return block.entities.flatMap(child=>sourcePaths(child,doc,m,[...ancestors,{entity:e,layer}],layer,next));
+      }
+      const dp=g.defPoints || {},dt=(e.attributes?.dimType??0)&7;
+      if(dt===4 && dp.p10 && (dp.p14 || dp.p11))return [line(dp.p10,dp.p14 || dp.p11)];
+      if(dp.p13 && dp.p14 && dp.p10) {
+        const z=dp.p10.z??0,horiz=dt===0 && Math.abs(dp.p10.x-dp.p14.x)<1e-3 && Math.abs(dp.p10.y-dp.p14.y)>=1e-3;
+        const vert=dt===0 && Math.abs(dp.p10.y-dp.p14.y)<1e-3 && Math.abs(dp.p10.x-dp.p14.x)>=1e-3;
+        const ext1=horiz?{x:dp.p13.x,y:dp.p10.y,z}:vert?{x:dp.p10.x,y:dp.p13.y,z}:{x:dp.p13.x+(dp.p10.x-dp.p14.x),y:dp.p13.y+(dp.p10.y-dp.p14.y),z};
+        return [line(dp.p13,ext1),line(dp.p14,dp.p10),line(ext1,dp.p10)];
+      }
+      const pts=[dp.p13,dp.p14,dp.p10,dp.p11].filter(Boolean),out=[];
+      for(let i=0;i<pts.length-1;i++)out.push(line(pts[i],pts[i+1]));
+      return out;
+    }
     case 'LINE':return [line(g.start,g.end)];
     case 'POINT':return [line(g.point,g.point)];
     case 'CIRCLE':case 'ARC': {

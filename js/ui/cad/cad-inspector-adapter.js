@@ -184,6 +184,19 @@ export function formatCadInspectorSections(entity, renderPrim = null) {
       break;
     }
 
+    case 'DIMENSION': {
+      const dp = geom.defPoints || {};
+      const dimText = entity?.attributes?.text || renderPrim?.text || '—';
+      const dimType = (entity?.attributes?.dimType ?? 0) & 7;
+      const typeLabel = dimType === 1 ? 'Aligned' : dimType === 4 ? 'Radius' : 'Linear';
+      geomRows.push({ label: 'Measurement', value: dimText, highlight: true });
+      geomRows.push({ label: 'Dim Type', value: typeLabel });
+      if (dp.p13) geomRows.push({ label: 'Origin 1', value: formatPoint(dp.p13) });
+      if (dp.p14) geomRows.push({ label: 'Origin 2', value: formatPoint(dp.p14) });
+      if (dp.p10) geomRows.push({ label: 'Dim Line Pt', value: formatPoint(dp.p10) });
+      break;
+    }
+
     case 'INSERT': {
       const blockName = entity?.attributes?.blockName || '—';
       const pos = geom.position || renderPrim?.position;
