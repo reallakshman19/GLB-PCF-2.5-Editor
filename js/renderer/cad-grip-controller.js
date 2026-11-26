@@ -51,6 +51,7 @@ export class CadGripController {
     this.sharedGripGroups = new Map();
     this.dragStartPoint = null;
     this.isDragging = false;
+    this._suppressClickUntil = 0;
     this._boundHandlers = null;
 
     if (this.container) {
@@ -295,6 +296,15 @@ export class CadGripController {
     }
   }
 
+  consumePostDragClick() {
+    if (Date.now() <= this._suppressClickUntil) {
+      this._suppressClickUntil = 0;
+      return true;
+    }
+    this._suppressClickUntil = 0;
+    return false;
+  }
+
   handlePointerUp(ev) {
     if (!this.isDragging || !this.hotGrip) return;
 
@@ -313,6 +323,7 @@ export class CadGripController {
     const dy = Math.abs(targetPt.y - this.dragStartPoint.y);
     const dz = Math.abs((targetPt.z || 0) - (this.dragStartPoint.z || 0));
     const moved = (dx + dy + dz) > 1e-3;
+    this._suppressClickUntil = Date.now() + 300;
 
     if (moved && this.cadSession?.hasDocument?.()) {
       try {
@@ -329,7 +340,9 @@ export class CadGripController {
         const updated = this.selectedEntities
           .map((e) => this.cadSession.getEntity(e.id))
           .filter(Boolean);
-        this.setSelectedEntities(updated.length ? updated : this.selectedEntities, cadDoc);
+        const nextList = updated.length ? updated : this.selectedEntities;
+        this.setSelectedEntities(nextList, cadDoc);
+        this.renderer?.highlightEntityIds?.(nextList.map((e) => e.id));
 
         this.emit('debug:trace', {
           scope: 'cad-grip',

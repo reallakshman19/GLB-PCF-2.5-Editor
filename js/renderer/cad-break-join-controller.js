@@ -397,6 +397,7 @@ export class CadBreakJoinController {
 
   handleKeyDown(ev) {
     if (!this.activeTool) return false;
+    if (/input|textarea|select/i.test(ev.target?.tagName || '')) return false;
     if (ev.key === 'Escape') {
       this.cancelTool();
       ev.preventDefault?.();

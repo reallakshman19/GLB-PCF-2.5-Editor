@@ -102,6 +102,7 @@ function handleScenePick(ev) {
   if (ev.target?.closest?.('.hud-overlay')) return;
   const hudMode = _hudApi?.getState?.()?.mode;
   if (hudMode && hudMode !== 'idle') return;
+  if (_cad.shouldSuppressCanvasClick?.()) return;
   if (_cad.isAnyToolActive()) return;
   const container = byId(VIEWER_UI_IDS.canvas);
   if (!container) return;

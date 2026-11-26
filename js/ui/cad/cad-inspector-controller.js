@@ -288,11 +288,9 @@ export class CadInspectorController {
               const cmd = new ChangeLayerCommand(targetIds, newLayer);
               const res = this.cadSession.executeCommand(cmd);
               this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
-              if (singleEntity) {
-                this.renderSelection([singleEntity]);
-              } else if (multiEntities) {
-                this.renderSelection(multiEntities);
-              }
+              const fresh = targetIds.map((id) => this.cadSession.getEntity(id)).filter((e) => e && !e.state?.deleted);
+              this.renderer?.highlightEntityIds?.(fresh.map((e) => e.id));
+              this.renderSelection(fresh);
             }
           };
 
@@ -310,9 +308,12 @@ export class CadInspectorController {
           input.onchange = () => {
             const nextVal = input.value;
             if (singleEntity.id && this.cadSession?.hasDocument?.()) {
-              const cmd = new EditTextCommand(singleEntity.id, nextVal);
+              const cmd = new EditTextCommand(singleEntity.id, { text: nextVal });
               const res = this.cadSession.executeCommand(cmd);
               this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
+              const fresh = this.cadSession.getEntity(singleEntity.id);
+              this.renderer?.highlightEntityIds?.([singleEntity.id]);
+              if (fresh) this.renderSelection([fresh]);
             }
           };
           tdValue.appendChild(input);

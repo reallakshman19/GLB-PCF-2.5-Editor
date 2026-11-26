@@ -224,6 +224,12 @@ export function computeItemBounds(item, options = {}) {
       return computePointsBounds(verts);
     }
 
+    case 'DIMENSION': {
+      const dp = geom.defPoints || {};
+      const pts = [dp.p10, dp.p11, dp.p13, dp.p14, ...(item.points || [])].filter(Boolean);
+      return computePointsBounds(pts);
+    }
+
     case 'SPLINE': {
       const pts = geom.fitPoints?.length ? geom.fitPoints : (geom.controlPoints || geom.points || []);
       return computePointsBounds(pts);

@@ -295,7 +295,9 @@ export class CadInsertController {
 
   _onPointerDown(ev) {
     if (!this.activeComponent || ev.button !== 0 || !this.cadSession?.hasDocument?.()) return;
+    if (ev.target?.closest?.('.hud-overlay, .masterdb-popup-portal, .hifi-layer-panel, #hifi-cad-cmdbar')) return;
     ev.preventDefault();
+    ev.stopPropagation?.();
 
     if (!this.currentPreviewPoint) {
       const raw = this._pickWorldPoint(ev);
@@ -365,6 +367,8 @@ export class CadInsertController {
 
   _onKeyDown(ev) {
     if (!this.activeComponent) return;
+    const isTyping = /input|textarea|select/i.test(ev.target?.tagName || '');
+    if (isTyping) return;
     const key = ev.key?.toLowerCase();
 
     if (key === 'escape') {

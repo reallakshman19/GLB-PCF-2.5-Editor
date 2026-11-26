@@ -88,11 +88,12 @@ export function fieldOverlays(before, after, tags, stream, newline, patches) {
     if (path === 'attributes.height' && !(value > 0)) throw new Error('Invalid text height');
     if (path === 'geometry.radius' && !(value > 0)) throw new Error('Invalid circle/arc radius');
     if (before.type === 'MTEXT' && path === 'attributes.text') {
-      encodeValue(value,stream.encoding);
+      const normalized = String(value).replace(/\r?\n/g, '\\P').replace(/\0/g, '');
+      encodeValue(normalized,stream.encoding);
       const textTags = native.filter(t => t.code === 1 || t.code === 3);
       for (const token of textTags) patches.push({start:token.start,end:token.end,bytes:new Uint8Array()});
       const at = textTags[0]?.start ?? tags.at(-1).end;
-      const chars=Array.from(value), chunks = []; for (let i=0;i<chars.length;i+=250) chunks.push(chars.slice(i,i+250).join(''));
+      const chars=Array.from(normalized), chunks = []; for (let i=0;i<chars.length;i+=250) chunks.push(chars.slice(i,i+250).join(''));
       if (!chunks.length) chunks.push('');
       patches.push({start:at,end:at,bytes:encodeDxfText(chunks.map((s,i)=>(i===chunks.length-1?1:3)+newline+s+newline).join(''),stream.encoding)});
     } else change(code, value);

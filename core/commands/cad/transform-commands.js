@@ -41,6 +41,21 @@ function scalePoint(p, center, sx, sy, sz = 1) {
   }
 }
 
+function transformDefPoints(entity, seen, fn) {
+  const dp = entity.geometry?.defPoints;
+  if (!dp || typeof dp !== 'object') return;
+  for (const key of ['p10', 'p11', 'p13', 'p14']) {
+    const pt = dp[key];
+    if (pt && !seen.has(pt)) {
+      seen.add(pt);
+      fn(pt);
+    }
+  }
+  if (entity.type === 'DIMENSION' && entity.attributes?.blockName) {
+    entity.attributes.blockName = '';
+  }
+}
+
 function applyTranslation(entity, dx, dy, dz, seen=new Set()) {
   const is2D=['LWPOLYLINE','POLYLINE'].includes(entity.type) && !(entity.attributes.flags&8);
   const vertexDz=is2D?0:dz;
@@ -79,6 +94,8 @@ function applyTranslation(entity, dx, dy, dz, seen=new Set()) {
       if (c && !seen.has(c)) {seen.add(c); translatePoint(c, dx, dy, dz);}
     }
   }
+
+  transformDefPoints(entity, seen, (pt) => translatePoint(pt, dx, dy, dz));
 
   if ((entity.type==='LWPOLYLINE' || (entity.type==='POLYLINE' && !((g.flags || 0)&8))) && g.elevation!=null) g.elevation+=dz;
   // Also translate subEntities if compound entity (e.g. POLYLINE with VERTEX records)
@@ -129,6 +146,8 @@ function applyRotation(entity, center, angleDeg, seen=new Set()) {
       if (c && !seen.has(c)) {seen.add(c); rotatePoint(c, center, cos, sin);}
     }
   }
+
+  transformDefPoints(entity, seen, (pt) => rotatePoint(pt, center, cos, sin));
 
   // Update angles on angle-aware entities
   if (entity.type === 'ARC') {
@@ -197,6 +216,8 @@ function applyScaling(entity, center, sx, sy, sz, seen=new Set()) {
       if (c && !seen.has(c)) {seen.add(c); scalePoint(c, center, sx, sy, sz);}
     }
   }
+
+  transformDefPoints(entity, seen, (pt) => scalePoint(pt, center, sx, sy, sz));
 
   if(g.elevation!=null)g.elevation=(center.z ?? 0)+(g.elevation-(center.z ?? 0))*sz;
   // Dimension scaling

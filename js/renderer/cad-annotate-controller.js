@@ -351,6 +351,7 @@ export class CadAnnotateController {
         height: Math.max(10, Number(height) || this.textHeight),
         rotation: 0,
         attachmentPoint: 1,
+        rectWidth: Math.max(1200, String(text || '').length * (Number(height) || this.textHeight) * 0.8),
         width: Math.max(1200, String(text || '').length * (Number(height) || this.textHeight) * 0.8),
       },
       state: { generated: true, modified: true },

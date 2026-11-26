@@ -212,7 +212,7 @@ export class EditTextCommand extends CadCommand {
   constructor(entityId, updates = {}) {
     super({ name: 'EDIT_TEXT', description: `Edit text for ${entityId}` });
     this.entityId = entityId;
-    this.updates = updates;
+    this.updates = typeof updates === 'string' ? { text: updates } : (updates || {});
     this.beforeSnapshot = null;
   }
 

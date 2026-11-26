@@ -4,6 +4,7 @@ import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { exportSceneToGLB } from '../glb/exportSceneToGLB.js';
 import { buildCadScene } from './cad-scene-builder.js';
+import { SceneSelectionHighlighter } from './scene-selection-highlighter.js';
 import { applyHeatmap, clearHeatmap } from '../ui/heatmap.js';
 import { appLogger } from '../debug/logger.js';
 import { componentFromUserData } from '../../core/component-model.js';
@@ -57,8 +58,7 @@ export class SceneRenderer {
     this._scene.add(this._meshGroup, this._labelGroup, this._symbolGroup, this._previewGroup, this._grid.group, this._snapOverlay.group);
     this._compIndex = new Map();
     this._meshIndex = new Map();
-    this._highlighted = null;
-    this._highlightedOriginalColor = null;
+    this._highlighter = new SceneSelectionHighlighter();
     this._theme = 'NavisDark';
     this._lineDiagram = false;
     this._visualProfile = 'draft2d';
@@ -277,7 +277,7 @@ export class SceneRenderer {
     });
     this._compIndex.clear();
     this._meshIndex.clear();
-    this.highlight(null);
+    this._highlighter?.clear();
   }
 
   setHeatmap(field, components) {
@@ -489,32 +489,11 @@ export class SceneRenderer {
   }
 
   highlight(mesh) {
-    if (this._highlighted && this._highlighted !== mesh) {
-      if (this._highlightOriginalMaterial && this._highlighted) {
-        this._highlighted.material = this._highlightOriginalMaterial;
-        this._highlightOriginalMaterial = null;
-      } else if (this._highlightedOriginalColor?.material?.emissive && this._highlightedOriginalColor?.color) {
-        this._highlightedOriginalColor.material.emissive.copy(this._highlightedOriginalColor.color);
-      }
-      this._highlighted = null;
-      this._highlightedOriginalColor = null;
-    }
-    if (mesh && mesh !== this._highlighted) {
-      this._highlighted = mesh;
-      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      const emissive = materials.find((m) => m?.emissive && typeof m.emissive.clone === 'function');
-      if (emissive) {
-        this._highlightedOriginalColor = { mode: 'emissive', material: emissive, color: emissive.emissive.clone() };
-        emissive.emissive.setHex(0x223344);
-      } else {
-        const color = materials.find((m) => m?.color && typeof m.color.clone === 'function');
-        if (color) {
-          this._highlightOriginalMaterial = mesh.material;
-          mesh.material = color.clone();
-          mesh.material.color.setHex(0xf59e0b);
-        } else this._highlightedOriginalColor = null;
-      }
-    }
+    this._highlighter?.highlight(mesh);
+  }
+
+  highlightEntityIds(entityIds = []) {
+    return this._highlighter?.highlightEntityIds(this._meshGroup, entityIds) || 0;
   }
 
   async exportGLB() {

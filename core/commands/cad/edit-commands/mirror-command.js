@@ -14,7 +14,7 @@ import { DxfEntity } from '../../../../formats/dxf/model/dxf-entity.js';
 import { addGenerated } from './generated-entity.js';
 
 const MIRRORABLE_TYPES = new Set([
-  'LINE', 'POINT', 'CIRCLE', 'ARC', 'ELLIPSE', 'LWPOLYLINE', 'POLYLINE', 'SPLINE', 'TEXT', 'MTEXT', 'ATTRIB', 'INSERT',
+  'LINE', 'POINT', 'CIRCLE', 'ARC', 'ELLIPSE', 'LWPOLYLINE', 'POLYLINE', 'SPLINE', 'TEXT', 'MTEXT', 'ATTRIB', 'INSERT', 'DIMENSION',
 ]);
 
 const normDeg = (deg) => ((Number(deg) % 360) + 360) % 360;
@@ -73,6 +73,18 @@ function applyMirror(entity, p1, ux, uy, seen = new Set()) {
   }
   if (entity.type === 'ELLIPSE' && g.majorAxis) {
     mirrorPoint(g.majorAxis, { x: 0, y: 0 }, ux, uy);
+  }
+  if (g.defPoints && typeof g.defPoints === 'object') {
+    for (const key of ['p10', 'p11', 'p13', 'p14']) {
+      const pt = g.defPoints[key];
+      if (pt && !seen.has(pt)) {
+        seen.add(pt);
+        mirrorPoint(pt, p1, ux, uy);
+      }
+    }
+    if (entity.type === 'DIMENSION' && entity.attributes?.blockName) {
+      entity.attributes.blockName = '';
+    }
   }
   if (Array.isArray(entity.attributes?.subEntities)) {
     for (const sub of entity.attributes.subEntities) {

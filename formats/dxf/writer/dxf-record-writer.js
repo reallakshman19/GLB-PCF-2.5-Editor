@@ -12,7 +12,8 @@ const GEOMETRY_CODES={LINE:[10,20,30,11,21,31],CIRCLE:[10,20,30,40],ARC:[10,20,3
   TEXT:[10,20,30,11,21,31,1,7,40,41,50,51,71,72,73],MTEXT:[10,20,30,1,3,7,40,41,50,71,72],
   LWPOLYLINE:[10,20,38,40,41,42,43,70,90],POLYLINE:[10,20,30,40,41,66,70],VERTEX:[10,20,30,40,41,42,70],
   INSERT:[2,10,20,30,41,42,43,50,66,70,71,44,45],SPLINE:[10,20,30,11,21,31,40,41,70,71,72,73,74],
-  ELLIPSE:[10,20,30,11,21,31,40,41,42],SOLID:[10,20,30,11,21,31,12,22,32,13,23,33],LEADER:[10,20,30,76]};
+  ELLIPSE:[10,20,30,11,21,31,40,41,42],SOLID:[10,20,30,11,21,31,12,22,32,13,23,33],LEADER:[10,20,30,76],
+  DIMENSION:[1,2,10,20,30,11,21,31,13,23,33,14,24,34,70]};
 
 export function validateNativeEntity(entity, doc) {
   if (!SUBCLASS[entity.type]) throw new Error('Unsupported native record type: '+entity.type);
@@ -98,7 +99,12 @@ export function encodeRecord(entity, doc, newline, preserveFrom = null) {
       seqend();
     }
     if(modern && entity.type==='ARC') {
-      const marker=rows.findIndex(x=>typeof x==='string' && x.startsWith('50'+newline));rows.splice(marker,0,'100'+newline+'AcDbArc'+newline);
+      const marker=rows.findIndex(x=>typeof x==='string' && x.startsWith('50'+newline));
+      if(marker>=0)rows.splice(marker,0,'100'+newline+'AcDbArc'+newline);
+    }
+    if(modern && entity.type==='DIMENSION' && ((entity.attributes?.dimType??0)&7)<=1) {
+      const marker=rows.findIndex(x=>typeof x==='string' && x.startsWith('13'+newline));
+      if(marker>=0)rows.splice(marker,0,'100'+newline+'AcDbAlignedDimension'+newline);
     }
   }
   const raw=preserveFrom?.source?.rawTags || entity.source?.copiedRawTags || [];

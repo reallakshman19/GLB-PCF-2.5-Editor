@@ -2,7 +2,7 @@ import {validateRemoval} from './native-reference-validation.js';
 import {validateEditing} from './edit-commands/edit-validation.js';
 /** Validate the entire source operand plan before the first mutation. */
 const supported = new Set(['MOVE','ROTATE','SCALE','COPY','MIRROR','DELETE','CHANGE_LAYER','CREATE_LAYER','CHANGE_PROPERTIES','EDIT_TEXT','GRIP_EDIT','TRIM','EXTEND','OFFSET','FILLET','CHAMFER','EXPLODE','JOIN','BREAK','AUTO_TEE','AUTO_BEND_POLYLINE','ADD_ENTITY']);
-const geometric = new Set(['LINE','POINT','CIRCLE','ARC','ELLIPSE','LWPOLYLINE','POLYLINE','SPLINE','TEXT','MTEXT','ATTRIB','INSERT','SOLID','TRACE','3DFACE']);
+const geometric = new Set(['LINE','POINT','CIRCLE','ARC','ELLIPSE','LWPOLYLINE','POLYLINE','SPLINE','TEXT','MTEXT','ATTRIB','INSERT','DIMENSION','SOLID','TRACE','3DFACE']);
 function finite(value,seen=new Set()) {
   if(typeof value === 'number' && !Number.isFinite(value)) throw new Error('Non-finite command operand');
   if(value && typeof value === 'object' && !seen.has(value)) {seen.add(value);for(const [key,v] of Object.entries(value))if(!['source','rawTags','stream'].includes(key))finite(v,seen);}
@@ -29,7 +29,7 @@ export function validateCommand(command,document) {
     if(command.name==='COPY' && (e.attributes.subEntities?.length || e.attributes.attribs?.length || e.source.rawTags.some(t=>[102,340,350,360].includes(t.code)))) throw new Error('Copy of an owned compound or reference closure is not supported');
     if(command.name==='SCALE') {
       if(command.sx<=0 || command.sy<=0 || command.sz<=0) throw new Error('Scale must be positive');
-      if(command.sx!==command.sy && (['CIRCLE','ARC','ELLIPSE','TEXT','MTEXT','ATTRIB','INSERT'].includes(e.type) || e.geometry.vertices?.some(v=>v.bulge))) throw new Error('Unsupported nonuniform native curve or annotation scale');
+      if(command.sx!==command.sy && (['CIRCLE','ARC','ELLIPSE','TEXT','MTEXT','ATTRIB','INSERT','DIMENSION'].includes(e.type) || e.geometry.vertices?.some(v=>v.bulge))) throw new Error('Unsupported nonuniform native curve or annotation scale');
     }
   }
   if(command.name==='CHANGE_LAYER') {

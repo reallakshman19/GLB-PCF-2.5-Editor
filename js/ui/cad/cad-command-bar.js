@@ -169,7 +169,7 @@ export class CadCommandBar {
     // 3. Active Annotate tool (Dim Linear / Aligned / MText)
     if (annotate?.isToolActive?.()) {
       if (!raw) return null;
-      if (annotate.activeTool === 'mtext' && !/^[+-]?@?[\d.]/.test(raw)) {
+      if (String(annotate.activeTool).toUpperCase() === 'MTEXT' && !/^[+-]?@?[\d.]/.test(raw)) {
         annotate.pendingText = raw.replace(/^["']|["']$/g, '');
         this.setViewerStatus(`MTEXT: Next click places "${annotate.pendingText}" [Esc: Cancel]`, 'active');
         return { ok: true, mode: 'mtext-text' };
@@ -208,6 +208,8 @@ export class CadCommandBar {
           return { ok: false, error: err.message };
         }
       }
+      this.setViewerStatus(`${tc.activeTool}: Select entity or drag marquee on canvas first [Esc: Cancel]`, 'active');
+      return { ok: false, mode: 'transform-select-required' };
     }
 
     // 5. Active Modify parameter entry (FILLET R, CHAMFER D, OFFSET D)

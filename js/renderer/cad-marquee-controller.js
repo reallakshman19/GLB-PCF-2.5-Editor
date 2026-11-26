@@ -30,6 +30,8 @@ export class CadMarqueeController {
     gripController = null,
     draftController = null,
     modifyController = null,
+    insertController = null,
+    annotateController = null,
     onSelectionChange = null,
     emit = null,
   } = {}) {
@@ -39,6 +41,8 @@ export class CadMarqueeController {
     this.gripController = gripController;
     this.draftController = draftController;
     this.modifyController = modifyController;
+    this.insertController = insertController;
+    this.annotateController = annotateController;
     this.onSelectionChange = onSelectionChange || (() => {});
     this.emit = emit || (() => {});
 
@@ -47,6 +51,7 @@ export class CadMarqueeController {
     this.startWorld = null;
     this.isWindowMode = true; // true = Left-to-Right (Window), false = Right-to-Left (Crossing)
     this.marqueeEl = null;
+    this._suppressClickUntil = 0;
 
     this._boundHandlers = null;
 
@@ -125,11 +130,11 @@ export class CadMarqueeController {
     if (ev.button !== 0 || !this.cadSession?.hasDocument?.()) return;
     if (ev.target?.closest?.('.hud-overlay, .masterdb-popup-portal, .hifi-layer-panel, #hifi-cad-cmdbar')) return;
 
-    // Yield precedence to active drafting tool
+    // Yield precedence to active drafting, insert, annotate, or pick-first modify tools
     if (this.draftController?.isToolActive?.()) return;
-
-    // Yield precedence to modify tool when expecting picking
-    if (this.modifyController?.isToolActive?.() && this.modifyController.step > 0) return;
+    if (this.insertController?.isToolActive?.()) return;
+    if (this.annotateController?.isToolActive?.()) return;
+    if (this.modifyController?.isToolActive?.() && (!this.modifyController.transformController?.activeTool || this.modifyController.step > 0)) return;
 
     // Yield precedence to grip interactions (hovering over grip or hot grip drag)
     if (this.gripController?.isInteractionActive?.() || this.gripController?.hoveredGrip) return;
@@ -191,6 +196,15 @@ export class CadMarqueeController {
     });
   }
 
+  consumePostDragClick() {
+    if (Date.now() <= this._suppressClickUntil) {
+      this._suppressClickUntil = 0;
+      return true;
+    }
+    this._suppressClickUntil = 0;
+    return false;
+  }
+
   handlePointerUp(ev) {
     if (!this.isDragging) return;
     this.isDragging = false;
@@ -215,6 +229,8 @@ export class CadMarqueeController {
 
     const distPx = Math.hypot(currX - this.startScreen.x, currY - this.startScreen.y);
     if (distPx < 4) {
+      this.startScreen = null;
+      this.startWorld = null;
       // Point click on empty canvas: deselect unless Shift is held
       if (!ev.shiftKey) {
         this.cadSession?.selectionManager?.clear();
@@ -223,6 +239,9 @@ export class CadMarqueeController {
       }
       return;
     }
+
+    // Prevent trailing browser 'click' from wiping out the marquee selection
+    this._suppressClickUntil = Date.now() + 300;
 
     const endWorld = this._pickWorldPoint(ev, 0);
     if (!endWorld) return;

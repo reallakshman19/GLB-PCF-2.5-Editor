@@ -100,6 +100,7 @@ export class ViewerCadCoordinator {
       container, renderer, cadSession: this.session,
       gripController: this.gripController, draftController: this.draftController, modifyController: this.modifyController,
       onSelectionChange: (ids, entities) => {
+        renderer?.highlightEntityIds?.(ids);
         this.inspectorController?.renderSelection(entities);
         setViewerStatus(ids.length ? `Selected ${ids.length} entities` : 'Selection cleared', 'idle');
       }, emit,
@@ -112,6 +113,8 @@ export class ViewerCadCoordinator {
       container, renderer, cadSession: this.session, gripController: this.gripController,
       onPromptChange, emit,
     });
+    this.marqueeController.insertController = this.insertController;
+    this.marqueeController.annotateController = this.annotateController;
     this.commandBar = new CadCommandBar({
       container: byId(VIEWER_UI_IDS.cadCmdBar),
       promptEl: byId(VIEWER_UI_IDS.cadCmdPrompt),
@@ -132,7 +135,7 @@ export class ViewerCadCoordinator {
         }
         const current = (this.inspectorController?.selectedEntities || [])
           .map((e) => this.session.getEntity(e.id))
-          .filter(Boolean);
+          .filter((e) => e && !e.state?.deleted);
         this.inspectorController?.renderSelection(current);
         this.layerManager?.refresh?.();
         this._syncLayerPill();
@@ -204,6 +207,10 @@ export class ViewerCadCoordinator {
     );
   }
 
+  shouldSuppressCanvasClick() {
+    return Boolean(this.marqueeController?.consumePostDragClick?.() || this.gripController?.consumePostDragClick?.());
+  }
+
   setSnapController(snapController) {
     [this.gripController, this.draftController, this.modifyController, this.insertController, this.annotateController]
       .forEach((ctrl) => { if (ctrl) ctrl.snapController = snapController; });
@@ -230,9 +237,11 @@ export class ViewerCadCoordinator {
     if (this.hasDocument() && selectedId) {
       this.session.selectionManager?.select([selectedId]);
       this.gripController?.setSelectedEntity(this.getEntity(selectedId));
+      this._ctx?.renderer?.highlightEntityIds?.([selectedId]);
     } else {
       this.session.selectionManager?.clear?.();
       this.gripController?.clearSelection();
+      this._ctx?.renderer?.highlightEntityIds?.([]);
     }
   }
 
@@ -335,6 +344,8 @@ export class ViewerCadCoordinator {
 
   _afterHistoryStep(res, message) {
     this._ctx?.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
+    this._ctx?.renderer?.highlightEntityIds?.([]);
+    this.session.selectionManager?.clear?.();
     this.gripController?.clearSelection?.();
     this.inspectorController?.renderSelection([]);
     this.layerManager?.refresh?.();
@@ -386,8 +397,10 @@ export class ViewerCadCoordinator {
     this._ctx?.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
     const clones = cmd.createdEntities || [];
     if (clones.length) {
-      this.session.selectionManager?.select(clones.map((c) => c.id));
+      const cloneIds = clones.map((c) => c.id);
+      this.session.selectionManager?.select(cloneIds);
       this.gripController?.setSelectedEntities(clones, this.session.document);
+      this._ctx?.renderer?.highlightEntityIds?.(cloneIds);
       this.inspectorController?.renderSelection(clones);
     }
     this._ctx?.setViewerStatus(`Pasted ${clones.length} entity(s)`, 'ok');
