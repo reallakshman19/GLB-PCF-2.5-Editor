@@ -166,9 +166,11 @@ export class CadAnnotateController {
     if (!this.activeTool || !this.cadSession?.hasDocument?.()) return;
     const rawPt = this._pickWorldPoint(ev, 0);
     if (!rawPt) return;
-    const snap = this.snapController?.isSnapEnabled?.() ? this.snapController.resolveSnap(rawPt, this.points[0]) : null;
+    const shiftKey = Boolean(ev?.shiftKey);
+    const shouldResolve = this.snapController?.shouldResolvePoint?.(shiftKey) ?? this.snapController?.isSnapEnabled?.();
+    const snap = shouldResolve ? this.snapController.resolveSnap(rawPt, this.points[0], { shiftKey }) : null;
     const pt = snap?.point || rawPt;
-    if (snap?.point) this.renderer?.setSnapGlyph?.(snap);
+    if (snap?.isObjectSnap || snap?.isConstrained) this.renderer?.setSnapGlyph?.(snap);
     else this.renderer?.clearSnapGlyph?.();
 
     if ((this.activeTool === CadAnnotateTool.DIM_LINEAR || this.activeTool === CadAnnotateTool.DIM_ALIGNED) && this.points.length === 2) {
@@ -184,7 +186,9 @@ export class CadAnnotateController {
     if (!this.activeTool || !this.cadSession?.hasDocument?.()) return;
     if (ev.target?.closest?.('.hud-overlay, .masterdb-popup-portal, .hifi-layer-panel, #hifi-cad-cmdbar')) return;
     const rawPt = this._pickWorldPoint(ev, 0) || { x: 0, y: 0, z: 0 };
-    const snap = this.snapController?.isSnapEnabled?.() ? this.snapController.resolveSnap(rawPt, this.points[0]) : null;
+    const shiftKey = Boolean(ev?.shiftKey);
+    const shouldResolve = this.snapController?.shouldResolvePoint?.(shiftKey) ?? this.snapController?.isSnapEnabled?.();
+    const snap = shouldResolve ? this.snapController.resolveSnap(rawPt, this.points[0], { shiftKey }) : null;
     const pt = snap?.point || rawPt;
     const curve = this.activeTool === CadAnnotateTool.DIM_RADIUS && !this.targetCurve ? this._findNearbyCurve(pt) : null;
     this.processAction(pt, curve);

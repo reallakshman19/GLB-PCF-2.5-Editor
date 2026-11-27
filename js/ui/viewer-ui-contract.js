@@ -28,6 +28,8 @@ export const VIEWER_UI_IDS = Object.freeze({
   snapBar: 'hifi-canvas-snapbar',
   cursorCoord: 'hifi-cursor-coord',
   snapMode: 'hifi-snap-mode',
+  orthoMode: 'hifi-ortho-mode',
+  polarMode: 'hifi-polar-mode',
   activeProfile: 'hifi-active-profile',
   activeLayerPill: 'hifi-active-layer-pill',
 

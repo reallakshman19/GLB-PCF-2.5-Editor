@@ -25,6 +25,8 @@ export const VIEWER_UI_ACTIONS = Object.freeze({
   toggleStick: 'toggle-stick',
 
   toggleSnap: 'toggle-snap',
+  toggleOrtho: 'toggle-ortho',
+  togglePolar: 'toggle-polar',
   toggleLayers: 'toggle-layers',
   toggleViewLock: 'toggle-view-lock',
   setCursorPoint: 'set-cursor-point',
@@ -143,6 +145,25 @@ function reduceViewerUiState(state, action) {
     return { ...state, snapEnabled: next };
   }
 
+  if (action.type === VIEWER_UI_ACTIONS.toggleOrtho) {
+    const next = action.enabled == null ? !Boolean(state.orthoEnabled) : Boolean(action.enabled);
+    return {
+      ...state,
+      orthoEnabled: next,
+      polarEnabled: next ? false : Boolean(state.polarEnabled),
+    };
+  }
+
+  if (action.type === VIEWER_UI_ACTIONS.togglePolar) {
+    const next = action.enabled == null ? !Boolean(state.polarEnabled) : Boolean(action.enabled);
+    return {
+      ...state,
+      polarEnabled: next,
+      orthoEnabled: next ? false : Boolean(state.orthoEnabled),
+      polarIncrementDeg: Number(action.polarIncrementDeg) > 0 ? Number(action.polarIncrementDeg) : (state.polarIncrementDeg || 45),
+    };
+  }
+
   if (action.type === VIEWER_UI_ACTIONS.toggleLayers) {
     const next = action.open == null ? !Boolean(state.layersOpen) : Boolean(action.open);
     return { ...state, layersOpen: next };
@@ -199,6 +220,9 @@ export function createViewerUiStore(initialState = {}) {
     solid3d: false,
 
     snapEnabled: true,
+    orthoEnabled: false,
+    polarEnabled: false,
+    polarIncrementDeg: 45,
     layersOpen: false,
     viewLocked: false,
     cursorPoint: null,

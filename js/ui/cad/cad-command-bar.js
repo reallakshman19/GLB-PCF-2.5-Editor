@@ -11,6 +11,77 @@
 
 import { parseDraftCommandOrThrow } from '../../../editor/draft-command-parser.js';
 
+const IDLE_TOOL_ALIASES = Object.freeze({
+  L: ['draft', 'line'],
+  LINE: ['draft', 'line'],
+  PL: ['draft', 'polyline'],
+  PLINE: ['draft', 'polyline'],
+  POLYLINE: ['draft', 'polyline'],
+  REC: ['draft', 'rectangle'],
+  RECT: ['draft', 'rectangle'],
+  RECTANG: ['draft', 'rectangle'],
+  RECTANGLE: ['draft', 'rectangle'],
+  SPL: ['draft', 'spline'],
+  SPLINE: ['draft', 'spline'],
+  C: ['draft', 'circle'],
+  CI: ['draft', 'circle'],
+  CIRCLE: ['draft', 'circle'],
+  A: ['draft', 'arc'],
+  ARC: ['draft', 'arc'],
+  VALVE: ['insert', 'VALVE'],
+  FLANGE: ['insert', 'FLANGE'],
+  TEE: ['insert', 'TEE'],
+  SUPPORT: ['insert', 'SUPPORT'],
+  M: ['modify', 'MOVE'],
+  MOVE: ['modify', 'MOVE'],
+  CO: ['modify', 'COPY'],
+  CP: ['modify', 'COPY'],
+  COPY: ['modify', 'COPY'],
+  ST: ['modify', 'STRETCH'],
+  STRETCH: ['modify', 'STRETCH'],
+  RO: ['modify', 'ROTATE'],
+  ROT: ['modify', 'ROTATE'],
+  ROTATE: ['modify', 'ROTATE'],
+  SC: ['modify', 'SCALE'],
+  SCALE: ['modify', 'SCALE'],
+  MI: ['modify', 'MIRROR'],
+  MIRROR: ['modify', 'MIRROR'],
+  BR: ['modify', 'BREAK'],
+  BREAK: ['modify', 'BREAK'],
+  J: ['modify', 'JOIN'],
+  JOIN: ['modify', 'JOIN'],
+  TR: ['modify', 'TRIM'],
+  TRIM: ['modify', 'TRIM'],
+  EX: ['modify', 'EXTEND'],
+  EXTEND: ['modify', 'EXTEND'],
+  O: ['modify', 'OFFSET'],
+  OFFSET: ['modify', 'OFFSET'],
+  F: ['modify', 'FILLET'],
+  FILLET: ['modify', 'FILLET'],
+  CH: ['modify', 'CHAMFER'],
+  CHA: ['modify', 'CHAMFER'],
+  CHAMFER: ['modify', 'CHAMFER'],
+  E: ['modify', 'DELETE'],
+  ERASE: ['modify', 'DELETE'],
+  DEL: ['modify', 'DELETE'],
+  DELETE: ['modify', 'DELETE'],
+  AB: ['modify', 'AUTO_BEND'],
+  AUTOBEND: ['modify', 'AUTO_BEND'],
+  AT: ['modify', 'AUTO_TEE'],
+  AUTOTEE: ['modify', 'AUTO_TEE'],
+  DL: ['annotate', 'dim_linear'],
+  DIMLIN: ['annotate', 'dim_linear'],
+  DIMLINEAR: ['annotate', 'dim_linear'],
+  DA: ['annotate', 'dim_aligned'],
+  DIMALIGNED: ['annotate', 'dim_aligned'],
+  DR: ['annotate', 'dim_radius'],
+  DIMRAD: ['annotate', 'dim_radius'],
+  DIMRADIUS: ['annotate', 'dim_radius'],
+  MT: ['annotate', 'mtext'],
+  MTEXT: ['annotate', 'mtext'],
+  TEXT: ['annotate', 'mtext'],
+});
+
 export class CadCommandBar {
   constructor({
     container = null,
@@ -236,12 +307,75 @@ export class CadCommandBar {
 
     if (!raw) return null;
 
-    // 5. Idle or explicit Macro Command -> delegate straight to MacroTerminal!
+    // 6. Idle CAD Tool & Drafting Aid Launcher (single-keyword or aid toggle)
+    const idleRes = this._tryIdleCadCommand(raw);
+    if (idleRes) return idleRes;
+
+    // 7. Idle or explicit Macro Command -> delegate straight to MacroTerminal!
     const macro = this.getMacroTerminal?.();
     if (macro?.executeInputLine) {
       return macro.executeInputLine(raw);
     }
     this.setViewerStatus('Macro terminal unavailable', 'error');
     return { ok: false };
+  }
+
+  _tryIdleCadCommand(raw) {
+    const coord = this.coordinator;
+    if (!coord?.hasDocument?.()) return null;
+
+    const tokens = String(raw || '').trim().split(/\s+/);
+    const cmd = tokens[0]?.toUpperCase();
+    const arg = tokens[1]?.toUpperCase();
+    if (!cmd) return null;
+
+    if (cmd === 'ORTHO' && tokens.length <= 2) {
+      const next = arg === 'ON' || arg === '1' ? true : (arg === 'OFF' || arg === '0' ? false : null);
+      if (tokens.length === 2 && next === null) return null;
+      const enabled = next === null ? coord.toggleOrtho?.() : coord.setOrthoEnabled?.(next);
+      return { ok: true, mode: 'aid-ortho', enabled: Boolean(enabled) };
+    }
+
+    if (cmd === 'POLAR' && tokens.length <= 2) {
+      const num = arg ? Number(arg) : NaN;
+      if (tokens.length === 2 && Number.isFinite(num) && num > 0 && num <= 90) {
+        const enabled = coord.setPolarEnabled?.(true, num);
+        return { ok: true, mode: 'aid-polar', enabled: Boolean(enabled), angleDeg: num };
+      }
+      const next = arg === 'ON' || arg === '1' ? true : (arg === 'OFF' || arg === '0' ? false : null);
+      if (tokens.length === 2 && next === null) return null;
+      const enabled = next === null ? coord.togglePolar?.() : coord.setPolarEnabled?.(next);
+      return { ok: true, mode: 'aid-polar', enabled: Boolean(enabled) };
+    }
+
+    if ((cmd === 'SNAP' || cmd === 'OSNAP') && tokens.length <= 2) {
+      const next = arg === 'ON' || arg === '1' ? true : (arg === 'OFF' || arg === '0' ? false : null);
+      if (tokens.length === 2 && next === null) return null;
+      const enabled = next === null ? coord.toggleSnap?.() : coord.setSnapEnabled?.(next);
+      return { ok: true, mode: 'aid-snap', enabled: Boolean(enabled) };
+    }
+
+    if (tokens.length === 1) {
+      if (cmd === 'LAYERS' || cmd === 'LA') {
+        coord.layerManager?.toggle?.();
+        return { ok: true, mode: 'aid-layers' };
+      }
+      if (cmd === 'FIT' || cmd === 'ZE') {
+        coord._ctx?.renderer?.fitAll?.();
+        this.setViewerStatus('View fitted to drawing extents', 'ok');
+        return { ok: true, mode: 'aid-fit' };
+      }
+      const spec = IDLE_TOOL_ALIASES[cmd];
+      if (spec) {
+        const [kind, target] = spec;
+        if (kind === 'draft') coord.activateDraftTool?.(target);
+        else if (kind === 'insert') coord.activateInsertTool?.(target);
+        else if (kind === 'annotate') coord.activateAnnotateTool?.(target);
+        else if (kind === 'modify') coord.activateModifyTool?.(target);
+        return { ok: true, mode: 'idle-tool-launch', kind, tool: target };
+      }
+    }
+
+    return null;
   }
 }

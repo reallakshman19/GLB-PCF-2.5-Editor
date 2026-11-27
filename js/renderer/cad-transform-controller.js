@@ -231,10 +231,13 @@ export class CadTransformController {
     const hitEntity = this._pickEntityAt(ev);
     const clickPoint = this._pickWorldPoint(ev, hitEntity?.geometry?.start?.z || 0) || { x: 0, y: 0, z: 0 };
 
-    this.processAction(hitEntity, clickPoint);
+    this.processAction(hitEntity, clickPoint, { shiftKey: Boolean(ev?.shiftKey) });
   }
 
-  processAction(hitEntity, clickPoint) {
+  processAction(hitEntity, clickPoint, options = {}) {
+    const shiftKey = Boolean(options?.shiftKey);
+    const shouldResolve = this.snapController?.shouldResolvePoint?.(shiftKey) ?? this.snapController?.isSnapEnabled?.();
+
     // Step 0: Object selection phase
     if (this.step === 0) {
       if (hitEntity) {
@@ -255,8 +258,8 @@ export class CadTransformController {
     // Step 1: Base point phase
     if (this.step === 1) {
       let basePt = clickPoint;
-      if (this.snapController?.isSnapEnabled?.()) {
-        const snap = this.snapController.resolveSnap(clickPoint);
+      if (shouldResolve) {
+        const snap = this.snapController.resolveSnap(clickPoint, null, { shiftKey });
         if (snap?.point) basePt = snap.point;
       }
       this.basePoint = { ...basePt };
@@ -268,8 +271,8 @@ export class CadTransformController {
     // Step 2: Target / Displacement phase
     if (this.step === 2 && this.basePoint) {
       let targetPt = clickPoint;
-      if (this.snapController?.isSnapEnabled?.()) {
-        const snap = this.snapController.resolveSnap(clickPoint, this.basePoint);
+      if (shouldResolve) {
+        const snap = this.snapController.resolveSnap(clickPoint, this.basePoint, { shiftKey });
         if (snap?.point) targetPt = snap.point;
       }
 
@@ -286,8 +289,10 @@ export class CadTransformController {
     if (!this.activeTool || this.step !== 2 || !this.basePoint) return;
 
     let targetPt = this._pickWorldPoint(ev, this.basePoint.z || 0) || { x: 0, y: 0, z: 0 };
-    if (this.snapController?.isSnapEnabled?.()) {
-      const snap = this.snapController.resolveSnap(targetPt, this.basePoint);
+    const shiftKey = Boolean(ev?.shiftKey);
+    const shouldResolve = this.snapController?.shouldResolvePoint?.(shiftKey) ?? this.snapController?.isSnapEnabled?.();
+    if (shouldResolve) {
+      const snap = this.snapController.resolveSnap(targetPt, this.basePoint, { shiftKey });
       if (snap?.point) targetPt = snap.point;
     }
 

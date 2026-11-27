@@ -114,6 +114,8 @@ function updateCanvasOverlays(state) {
   const viewBadge = byId(VIEWER_UI_IDS.viewBadge);
   const cursorCoord = byId(VIEWER_UI_IDS.cursorCoord);
   const snapMode = byId(VIEWER_UI_IDS.snapMode);
+  const orthoMode = byId(VIEWER_UI_IDS.orthoMode);
+  const polarMode = byId(VIEWER_UI_IDS.polarMode);
   const activeProfile = byId(VIEWER_UI_IDS.activeProfile);
 
   if (activeToolPill) {
@@ -130,6 +132,17 @@ function updateCanvasOverlays(state) {
 
   if (snapMode) {
     snapMode.textContent = `SNAP: ${state.snapEnabled ? 'Grid' : 'Off'}`;
+    snapMode.classList?.toggle?.('active', Boolean(state.snapEnabled));
+  }
+
+  if (orthoMode) {
+    orthoMode.textContent = `ORTHO: ${state.orthoEnabled ? 'On' : 'Off'}`;
+    orthoMode.classList?.toggle?.('active', Boolean(state.orthoEnabled));
+  }
+
+  if (polarMode) {
+    polarMode.textContent = `POLAR: ${state.polarEnabled ? `${state.polarIncrementDeg || 45}°` : 'Off'}`;
+    polarMode.classList?.toggle?.('active', Boolean(state.polarEnabled));
   }
 
   if (activeProfile) {
@@ -167,6 +180,9 @@ export function initViewerUiBindings(config) {
     onShowHudInsertMode,
     onActivateModifyTool,
     onActivateAnnotateTool,
+    onToggleSnap,
+    onToggleOrtho,
+    onTogglePolar,
     onNewDxf,
     onUndo,
     onRedo,
@@ -235,8 +251,21 @@ export function initViewerUiBindings(config) {
   bindClick(VIEWER_UI_IDS.fitMain, () => onCameraAction?.('fit-all'), unsubs);
   bindClick(VIEWER_UI_IDS.fitViewbar, () => onCameraAction?.('fit-all'), unsubs);
 
-  bindClick(VIEWER_UI_IDS.snapToggle, () => {
-    store.dispatch({ type: VIEWER_UI_ACTIONS.toggleSnap });
+  const triggerSnapToggle = () => {
+    const nextState = store.dispatch({ type: VIEWER_UI_ACTIONS.toggleSnap });
+    onToggleSnap?.(Boolean(nextState.snapEnabled));
+  };
+  bindClick(VIEWER_UI_IDS.snapToggle, triggerSnapToggle, unsubs);
+  bindClick(VIEWER_UI_IDS.snapMode, triggerSnapToggle, unsubs);
+
+  bindClick(VIEWER_UI_IDS.orthoMode, () => {
+    const nextState = store.dispatch({ type: VIEWER_UI_ACTIONS.toggleOrtho });
+    onToggleOrtho?.(Boolean(nextState.orthoEnabled));
+  }, unsubs);
+
+  bindClick(VIEWER_UI_IDS.polarMode, () => {
+    const nextState = store.dispatch({ type: VIEWER_UI_ACTIONS.togglePolar });
+    onTogglePolar?.(Boolean(nextState.polarEnabled));
   }, unsubs);
 
   bindClick(VIEWER_UI_IDS.layerToggle, () => {

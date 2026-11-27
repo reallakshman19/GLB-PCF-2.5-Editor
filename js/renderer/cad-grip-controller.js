@@ -248,15 +248,21 @@ export class CadGripController {
       let targetPt = rawPt;
       let snapCandidate = null;
 
-      if (this.snapController?.isSnapEnabled?.()) {
-        snapCandidate = this.snapController.resolveSnap(rawPt, this.dragStartPoint);
+      const shiftKey = Boolean(ev?.shiftKey);
+      const shouldResolve = this.snapController?.shouldResolvePoint?.(shiftKey) ?? this.snapController?.isSnapEnabled?.();
+      if (shouldResolve) {
+        snapCandidate = this.snapController.resolveSnap(rawPt, this.dragStartPoint, { shiftKey });
         if (snapCandidate?.point) {
           targetPt = {
             x: snapCandidate.point.x,
             y: snapCandidate.point.y,
             z: zPlane,
           };
-          this.renderer?.setSnapGlyph?.(snapCandidate);
+          if (snapCandidate.isObjectSnap || snapCandidate.isConstrained) {
+            this.renderer?.setSnapGlyph?.(snapCandidate);
+          } else {
+            this.renderer?.clearSnapGlyph?.();
+          }
         } else {
           this.renderer?.clearSnapGlyph?.();
         }
@@ -312,8 +318,10 @@ export class CadGripController {
     const rawPt = this._pickWorldPoint(ev, zPlane) || this.hotGrip.point;
     let targetPt = rawPt;
 
-    if (this.snapController?.isSnapEnabled?.()) {
-      const snapCandidate = this.snapController.resolveSnap(rawPt, this.dragStartPoint);
+    const shiftKey = Boolean(ev?.shiftKey);
+    const shouldResolve = this.snapController?.shouldResolvePoint?.(shiftKey) ?? this.snapController?.isSnapEnabled?.();
+    if (shouldResolve) {
+      const snapCandidate = this.snapController.resolveSnap(rawPt, this.dragStartPoint, { shiftKey });
       if (snapCandidate?.point) {
         targetPt = { x: snapCandidate.point.x, y: snapCandidate.point.y, z: zPlane };
       }

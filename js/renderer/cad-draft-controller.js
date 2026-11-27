@@ -169,13 +169,19 @@ export class CadDraftController {
     const rawPoint = this._pickWorldPoint(ev);
     if (!rawPoint) return;
 
-    // Magnetic O-Snap resolution
+    // Magnetic O-Snap & Ortho/Polar constraint resolution
     let snappedPoint = rawPoint;
-    if (this.snapController?.isSnapEnabled?.()) {
-      const snapCandidate = this.snapController.resolveSnap(rawPoint, this.anchorPoint);
+    const shiftKey = Boolean(ev?.shiftKey);
+    const shouldResolve = this.snapController?.shouldResolvePoint?.(shiftKey) ?? this.snapController?.isSnapEnabled?.();
+    if (shouldResolve) {
+      const snapCandidate = this.snapController.resolveSnap(rawPoint, this.anchorPoint, { shiftKey });
       if (snapCandidate?.point) {
         snappedPoint = snapCandidate.point;
-        this.renderer?.setSnapGlyph?.(snapCandidate);
+        if (snapCandidate.isObjectSnap || snapCandidate.isConstrained) {
+          this.renderer?.setSnapGlyph?.(snapCandidate);
+        } else {
+          this.renderer?.clearSnapGlyph?.();
+        }
       } else {
         this.renderer?.clearSnapGlyph?.();
       }
@@ -216,7 +222,13 @@ export class CadDraftController {
     const rawPoint = this._pickWorldPoint(ev);
     if (!rawPoint) return;
 
-    const pt = this.currentPreviewPoint || rawPoint;
+    const shiftKey = Boolean(ev?.shiftKey);
+    const shouldResolve = this.snapController?.shouldResolvePoint?.(shiftKey) ?? this.snapController?.isSnapEnabled?.();
+    let pt = this.currentPreviewPoint || rawPoint;
+    if (shouldResolve) {
+      const snapCandidate = this.snapController.resolveSnap(rawPoint, this.anchorPoint, { shiftKey });
+      if (snapCandidate?.point) pt = snapCandidate.point;
+    }
     this.handlePointClick(pt);
     ev.stopPropagation();
   }

@@ -77,6 +77,26 @@ function createHourglassGeom(s, THREE) {
   return new THREE.BufferGeometry().setFromPoints(pts);
 }
 
+function createOrthoGeom(s, THREE) {
+  const pts = [
+    new THREE.Vector3(-s * 1.1, 0, 0), new THREE.Vector3(s * 1.1, 0, 0),
+    new THREE.Vector3(0, -s * 1.1, 0), new THREE.Vector3(0, s * 1.1, 0),
+    new THREE.Vector3(0, s * 0.55, 0), new THREE.Vector3(s * 0.55, s * 0.55, 0),
+    new THREE.Vector3(s * 0.55, s * 0.55, 0), new THREE.Vector3(s * 0.55, 0, 0),
+  ];
+  return new THREE.BufferGeometry().setFromPoints(pts);
+}
+
+function createPolarGeom(s, THREE) {
+  const d = s * 0.85;
+  const pts = [
+    new THREE.Vector3(-d, -d, 0), new THREE.Vector3(d, d, 0),
+    new THREE.Vector3(-d, d, 0), new THREE.Vector3(d, -d, 0),
+    new THREE.Vector3(-s * 1.15, 0, 0), new THREE.Vector3(s * 1.15, 0, 0),
+  ];
+  return new THREE.BufferGeometry().setFromPoints(pts);
+}
+
 export class CadSnapOverlay {
   constructor(THREE = globalThis.THREE) {
     this.THREE = THREE;
@@ -103,6 +123,8 @@ export class CadSnapOverlay {
       PERP: createPerpGeom(1, THREE),
       QUAD: createDiamondGeom(1, THREE),
       NEA: createHourglassGeom(1, THREE),
+      ORTHO: createOrthoGeom(1, THREE),
+      POLAR: createPolarGeom(1, THREE),
     } : {};
 
     this._markerMesh = null;
@@ -123,7 +145,7 @@ export class CadSnapOverlay {
 
     if (!this._markerMesh || this._currentMode !== mode) {
       if (this._markerMesh) this.group.remove(this._markerMesh);
-      const isSegments = mode === 'INT' || mode === 'PERP' || mode === 'NEA';
+      const isSegments = mode === 'INT' || mode === 'PERP' || mode === 'NEA' || mode === 'ORTHO' || mode === 'POLAR';
       this._markerMesh = isSegments
         ? new THREE.LineSegments(geom, this._material)
         : new THREE.Line(geom, this._material);

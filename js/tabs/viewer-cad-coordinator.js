@@ -42,6 +42,7 @@ export class ViewerCadCoordinator {
     this.annotateController = null;
     this.commandBar = null;
     this._ctx = null;
+    this._snapController = null;
     this._keyHandler = null;
     this._unsubSession = null;
     this._clipboardIds = [];
@@ -160,8 +161,25 @@ export class ViewerCadCoordinator {
     if (typeof window === 'undefined') return;
     this._keyHandler = (ev) => {
       if (!this.hasDocument()) return;
+      const fnKey = String(ev.key || '').toUpperCase();
       const tag = document.activeElement?.tagName?.toUpperCase();
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const isInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+      if (fnKey === 'F8') {
+        ev.preventDefault();
+        this.toggleOrtho();
+        return;
+      }
+      if (fnKey === 'F10') {
+        ev.preventDefault();
+        this.togglePolar();
+        return;
+      }
+      if (fnKey === 'F3' && !isInput) {
+        ev.preventDefault();
+        this.toggleSnap();
+        return;
+      }
+      if (isInput) return;
       const mod = ev.ctrlKey || ev.metaKey;
       if (!mod) return;
       const key = String(ev.key || '').toLowerCase();
@@ -212,8 +230,60 @@ export class ViewerCadCoordinator {
   }
 
   setSnapController(snapController) {
+    this._snapController = snapController || null;
     [this.gripController, this.draftController, this.modifyController, this.insertController, this.annotateController]
       .forEach((ctrl) => { if (ctrl) ctrl.snapController = snapController; });
+  }
+
+  getSnapController() {
+    return this._snapController
+      || this.draftController?.snapController
+      || this.gripController?.snapController
+      || null;
+  }
+
+  setSnapEnabled(enabled) {
+    const next = Boolean(enabled);
+    const snapCtrl = this.getSnapController();
+    snapCtrl?.setSnapEnabled?.(next);
+    this._ctx?.syncDraftAidUi?.('snap', next);
+    this._ctx?.setViewerStatus?.(`Snap ${next ? 'ON' : 'OFF'}`, next ? 'ok' : 'idle');
+    return next;
+  }
+
+  toggleSnap() {
+    const cur = this.getSnapController()?.isSnapEnabled?.() ?? true;
+    return this.setSnapEnabled(!cur);
+  }
+
+  setOrthoEnabled(enabled) {
+    const next = Boolean(enabled);
+    const snapCtrl = this.getSnapController();
+    snapCtrl?.setOrthoEnabled?.(next);
+    this._ctx?.syncDraftAidUi?.('ortho', next);
+    this._ctx?.setViewerStatus?.(`ORTHO ${next ? 'ON (90°)' : 'OFF'}`, next ? 'active' : 'idle');
+    return next;
+  }
+
+  toggleOrtho() {
+    const cur = this.getSnapController()?.isOrthoEnabled?.() ?? false;
+    return this.setOrthoEnabled(!cur);
+  }
+
+  setPolarEnabled(enabled, angleDeg = null) {
+    const next = Boolean(enabled);
+    const snapCtrl = this.getSnapController();
+    if (angleDeg != null) snapCtrl?.setPolarIncrementDeg?.(angleDeg);
+    snapCtrl?.setPolarEnabled?.(next);
+    const inc = snapCtrl?.polarIncrementDeg || 45;
+    this._ctx?.syncDraftAidUi?.('polar', next, { polarIncrementDeg: inc });
+    this._ctx?.setViewerStatus?.(`POLAR ${next ? `ON (${inc}°)` : 'OFF'}`, next ? 'active' : 'idle');
+    return next;
+  }
+
+  togglePolar() {
+    const cur = this.getSnapController()?.isPolarEnabled?.() ?? false;
+    return this.setPolarEnabled(!cur);
   }
 
   syncPanel(component, mesh, sidePanel) {
@@ -354,20 +424,36 @@ export class ViewerCadCoordinator {
 
   activateDraftTool(tool, opts) {
     this._deactivateAllTools('draft');
-    return this.draftController?.activateTool(tool, opts);
+    const res = this.draftController?.activateTool(tool, opts);
+    this._ctx?.setActiveToolUi?.(String(tool || '').toLowerCase());
+    return res;
   }
   activateInsertTool(component, opts) {
     this._deactivateAllTools('insert');
-    return this.insertController?.activateTool(component, opts);
+    const res = this.insertController?.activateTool(component, opts);
+    this._ctx?.setActiveToolUi?.(String(component || '').toLowerCase());
+    return res;
   }
   activateAnnotateTool(tool, opts) {
     this._deactivateAllTools('annotate');
-    return this.annotateController?.activateTool(tool, opts);
+    const res = this.annotateController?.activateTool(tool, opts);
+    this._ctx?.setActiveToolUi?.(String(tool || '').toLowerCase().replace(/_/g, '-'));
+    return res;
   }
   activateModifyTool(tool, meta) {
     this._deactivateAllTools('modify');
-    if (tool === 'DELETE') return this.modifyController?.deleteSelection?.();
-    if (MODIFY_TOOLS.has(tool)) return this.modifyController?.activateTool(tool, meta);
+    if (tool === 'DELETE') {
+      const delRes = this.modifyController?.deleteSelection?.();
+      this._ctx?.clearActiveToolUi?.();
+      return delRes;
+    }
+    if (MODIFY_TOOLS.has(tool)) {
+      const ok = this.modifyController?.activateTool(tool, meta);
+      if (ok !== false) {
+        this._ctx?.setActiveToolUi?.(String(tool || '').toLowerCase().replace(/_/g, '-'));
+      }
+      return ok;
+    }
     return false;
   }
 

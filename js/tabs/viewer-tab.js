@@ -231,6 +231,9 @@ function buildViewerUiBindingsConfig() {
       if (ensureCadWorkspace()) _cad.activateAnnotateTool(tool);
       else setViewerStatus('Open or create a 2D drawing first', 'idle');
     },
+    onToggleSnap: (enabled) => _cad.setSnapEnabled(enabled),
+    onToggleOrtho: (enabled) => _cad.setOrthoEnabled(enabled),
+    onTogglePolar: (enabled) => _cad.setPolarEnabled(enabled),
     onAutoBend: () => autoBendRoute({ source: 'toolbar-auto-bend' }),
     onAutoTee: () => autoTeeRoute({ source: 'toolbar-auto-tee' }),
     onPanelChange: (panelKey, open) => {
@@ -450,7 +453,22 @@ export function initViewerTab() {
       _lastLoadMeta = buildLoadMeta(reason, meta);
       emit('model-loaded', _lastLoadMeta);
     },
+    setActiveToolUi: (tool) => _viewerUiStore?.dispatch({ type: VIEWER_UI_ACTIONS.setActiveTool, tool: tool || null }),
     clearActiveToolUi: () => _viewerUiStore?.dispatch({ type: VIEWER_UI_ACTIONS.setActiveTool, tool: null }),
+    syncDraftAidUi: (kind, enabled, extra = {}) => {
+      if (!_viewerUiStore) return;
+      if (kind === 'snap') {
+        _viewerUiStore.dispatch({ type: VIEWER_UI_ACTIONS.toggleSnap, enabled: Boolean(enabled) });
+      } else if (kind === 'ortho') {
+        _viewerUiStore.dispatch({ type: VIEWER_UI_ACTIONS.toggleOrtho, enabled: Boolean(enabled) });
+      } else if (kind === 'polar') {
+        _viewerUiStore.dispatch({
+          type: VIEWER_UI_ACTIONS.togglePolar,
+          enabled: Boolean(enabled),
+          polarIncrementDeg: extra.polarIncrementDeg,
+        });
+      }
+    },
     getMacroTerminal: () => _macroTerminalApi,
   });
   _routeEngine = createRouteEngine();
