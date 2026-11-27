@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const terminal = fs.readFileSync('macro/macro-terminal.js', 'utf8');
+const terminalUi = fs.readFileSync('macro/macro-terminal-ui.js', 'utf8');
+const terminalCombined = terminal + '\n' + terminalUi;
 const library = fs.readFileSync('macro/macro-script-library.js', 'utf8');
 const pkg = fs.readFileSync('package.json', 'utf8');
 
@@ -17,12 +19,12 @@ function mustContain(source, text, label = text) {
   'macro-script-library-file',
   'function readTextFile(file)',
   'function importScriptLibraryFromJson(jsonText = \'\', options = {})',
-  'async function importScriptLibraryFromFile(file, options = {})',
-  'scriptLibraryImport.addEventListener',
-  'scriptLibraryFile.addEventListener',
+  'const importScriptLibraryFromFile = async (file, options = {})',
+  'el.scriptLibraryImport.addEventListener',
+  'el.scriptLibraryFile.addEventListener',
   'importScriptLibraryFromJson,',
   'importScriptLibraryFromFile,',
-].forEach((text) => mustContain(terminal, text, `terminal ${text}`));
+].forEach((text) => mustContain(terminalCombined, text, `terminal ${text}`));
 
 [
   'mergeMacroScriptLibraryEntries',

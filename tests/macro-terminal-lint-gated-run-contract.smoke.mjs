@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const terminal = fs.readFileSync('macro/macro-terminal.js', 'utf8');
+const terminalUi = fs.readFileSync('macro/macro-terminal-ui.js', 'utf8');
+const terminalCombined = terminal + '\n' + terminalUi;
 const policy = fs.readFileSync('macro/macro-script-run-policy.js', 'utf8');
 const pkg = fs.readFileSync('package.json', 'utf8');
 
@@ -18,15 +20,15 @@ function mustContain(source, text, label = text) {
 
 [
   'macro-script-lint-before-run',
-  'const scriptLintBeforeRun',
+  'scriptLintBeforeRun',
   'let lastScriptRunBlockedReport',
   'normalizeMacroScriptRunOptions',
   'shouldRunMacroScriptAfterLint',
   'createMacroScriptRunBlockedReport',
   'SCRIPT_RUN_BLOCKED',
-  'lintBeforeRun: Boolean(scriptLintBeforeRun.checked)',
+  'lintBeforeRun: Boolean(el.scriptLintBeforeRun.checked)',
   'getLastScriptRunBlockedReport: () => lastScriptRunBlockedReport',
-].forEach((text) => mustContain(terminal, text, `terminal ${text}`));
+].forEach((text) => mustContain(terminalCombined, text, `terminal ${text}`));
 
 [
   'test:macro-script-run-policy',

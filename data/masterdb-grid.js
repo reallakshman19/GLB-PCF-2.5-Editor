@@ -15,7 +15,7 @@ export function renderMasterDbGrid(container, state, handlers = {}) {
   const filtered = (state.rows || []).filter((row) => {
     if (!tokens.length) return true;
     const view = toVisibleRow(row);
-    const rowText = Object.values(view).map((value) => String(value ?? '').toLowerCase()).join(' ');
+    const rowText = MASTERDB_VISIBLE_COLUMNS.map((col) => String(view[col] ?? '').toLowerCase()).join(' ');
     return tokens.every((token) => rowText.includes(token));
   });
 

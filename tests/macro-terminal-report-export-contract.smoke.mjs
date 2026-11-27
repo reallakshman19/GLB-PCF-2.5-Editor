@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const terminal = fs.readFileSync('macro/macro-terminal.js', 'utf8');
+const terminalUi = fs.readFileSync('macro/macro-terminal-ui.js', 'utf8');
+const terminalCombined = terminal + '\n' + terminalUi;
 const reportIo = fs.readFileSync('macro/macro-report-io.js', 'utf8');
 const pkg = fs.readFileSync('package.json', 'utf8');
 
@@ -14,17 +16,17 @@ function mustContain(source, text, label = text) {
   'createMacroReportDownloadPayload',
   'macro-script-export-lint',
   'macro-script-export-blocked',
-  'const scriptExportLint',
-  'const scriptExportBlocked',
-  'function exportMacroReport(report = null, prefix = \'macro-report\')',
-  'function exportLastLintReport()',
-  'function exportLastRunBlockedReport()',
-  'scriptExportLint.addEventListener',
-  'scriptExportBlocked.addEventListener',
+  'scriptExportLint:',
+  'scriptExportBlocked:',
+  'const exportMacroReport = (report = null, prefix = \'macro-report\')',
+  'const exportLastLintReport =',
+  'const exportLastRunBlockedReport =',
+  'el.scriptExportLint.addEventListener',
+  'el.scriptExportBlocked.addEventListener',
   'exportMacroReport,',
   'exportLastLintReport,',
   'exportLastRunBlockedReport,',
-].forEach((text) => mustContain(terminal, text, `terminal ${text}`));
+].forEach((text) => mustContain(terminalCombined, text, `terminal ${text}`));
 
 [
   'MACRO_REPORT_IO_CONTRACT',

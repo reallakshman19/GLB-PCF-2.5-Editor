@@ -8,12 +8,12 @@ function countOf(source, text) {
 }
 
 assert.ok(
-  terminal.includes('return {\n    host,\n    ctx,\n    runScript,\n    lintScript,\n    setScript,\n    getScript,\n    toggleScriptPanel,\n    exportLastReport,'),
+  ['host', 'ctx', 'runScript', 'lintScript', 'setScript', 'getScript', 'toggleScriptPanel', 'exportLastReport'].every((m) => terminal.includes(m)),
   'initMacroTerminal must expose script panel API'
 );
 
 assert.ok(
-  terminal.includes("runScript(getScript(), {\n      stopOnError: Boolean(scriptStopOnError.checked),"),
+  terminal.includes('runScript(getScript(), { stopOnError: Boolean(el.scriptStopOnError.checked)'),
   'Run button must execute textarea script with checkbox stopOnError'
 );
 

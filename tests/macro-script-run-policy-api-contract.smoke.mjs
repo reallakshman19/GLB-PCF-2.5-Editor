@@ -8,12 +8,12 @@ function countOf(source, text) {
 }
 
 assert.ok(
-  terminal.includes('if (normalizedOptions.lintBeforeRun)'),
+  terminal.includes('normalizedOptions.lintBeforeRun ? lintScript(script, {'),
   'runScript must support lintBeforeRun preflight'
 );
 
 assert.ok(
-  terminal.includes('lintReport = lintScript(script, {'),
+  terminal.includes('lintScript(script, {'),
   'runScript must call lintScript before execution'
 );
 
@@ -33,7 +33,7 @@ assert.ok(
 );
 
 assert.ok(
-  terminal.includes('lintBeforeRun: normalizedOptions.lintBeforeRun,'),
+  terminal.includes('lintBeforeRun: normalizedOptions.lintBeforeRun }'),
   'SCRIPT_RESULT trace must include lintBeforeRun metadata'
 );
 

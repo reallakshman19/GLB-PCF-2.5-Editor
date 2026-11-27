@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const terminal = fs.readFileSync('macro/macro-terminal.js', 'utf8');
+const terminalUi = fs.readFileSync('macro/macro-terminal-ui.js', 'utf8');
+const terminalCombined = terminal + '\n' + terminalUi;
 const library = fs.readFileSync('macro/macro-script-library.js', 'utf8');
 const pkg = fs.readFileSync('package.json', 'utf8');
 
@@ -14,12 +16,12 @@ function mustContain(source, text, label = text) {
   'formatMacroScriptLibraryOptionLabel',
   'macro-script-library-filter',
   'let scriptLibraryFilterQuery =',
-  'function getFilteredScriptLibrary()',
-  'function getScriptLibraryFilter()',
+  'const getFilteredScriptLibrary =',
+  'const getScriptLibraryFilter =',
   'function setScriptLibraryFilter(query = \'\')',
-  'scriptLibraryFilter.addEventListener',
+  'el.scriptLibraryFilter.addEventListener',
   'getFilteredScriptLibrary,',
-].forEach((text) => mustContain(terminal, text, `terminal ${text}`));
+].forEach((text) => mustContain(terminalCombined, text, `terminal ${text}`));
 
 [
   'tokenizeMacroScriptLibraryQuery',

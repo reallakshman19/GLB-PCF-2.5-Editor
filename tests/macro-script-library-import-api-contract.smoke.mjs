@@ -18,12 +18,12 @@ assert.ok(
 );
 
 assert.ok(
-  terminal.includes("mode: scriptLibraryImportMode.value || 'merge'"),
+  terminal.includes("mode: el.scriptLibraryImportMode.value || 'merge'"),
   'File import must respect UI merge/replace mode'
 );
 
 assert.ok(
-  terminal.includes('scriptLibraryFile.click()'),
+  terminal.includes('el.scriptLibraryFile.click()'),
   'Import button must open hidden file input'
 );
 
@@ -33,7 +33,7 @@ assert.ok(
 );
 
 assert.ok(
-  terminal.includes('importScriptLibraryFromJson,\n    importScriptLibraryFromFile,'),
+  terminal.includes('importScriptLibraryFromJson, importScriptLibraryFromFile,'),
   'initMacroTerminal must expose import API methods'
 );
 
@@ -44,7 +44,7 @@ assert.equal(
 );
 
 assert.equal(
-  countOf(terminal, 'async function importScriptLibraryFromFile'),
+  countOf(terminal, 'const importScriptLibraryFromFile = async'),
   1,
   'importScriptLibraryFromFile should be declared once'
 );

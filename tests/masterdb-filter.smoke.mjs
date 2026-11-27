@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MASTERDB_SEED_ROWS } from '../data/masterdb-schema.js';
+import { MASTERDB_SEED_ROWS, MASTERDB_VISIBLE_COLUMNS } from '../data/masterdb-schema.js';
 import { normalizeMasterRow, toVisibleRow } from '../data/masterdb-normalize.js';
 import { renderMasterDbGrid } from '../data/masterdb-grid.js';
 
@@ -11,7 +11,7 @@ test('Master DB Filter - Multi-token matching across columns', () => {
     return rows.filter((row) => {
       if (!tokens.length) return true;
       const view = toVisibleRow(row);
-      const rowText = Object.values(view).map((v) => String(v ?? '').toLowerCase()).join(' ');
+      const rowText = MASTERDB_VISIBLE_COLUMNS.map((col) => String(view[col] ?? '').toLowerCase()).join(' ');
       return tokens.every((tok) => rowText.includes(tok));
     });
   };

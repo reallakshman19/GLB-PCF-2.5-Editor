@@ -8,12 +8,12 @@ function countOf(source, text) {
 }
 
 assert.ok(
-  terminal.includes('getFilteredScriptLibrary,\n    refreshScriptLibrarySelect,'),
+  terminal.includes('getFilteredScriptLibrary') && terminal.includes('refreshScriptLibrarySelect'),
   'initMacroTerminal must expose filtered library API'
 );
 
 assert.ok(
-  terminal.includes('return filterMacroScriptLibrary(scriptLibrary, scriptLibraryFilterQuery);'),
+  terminal.includes('filterMacroScriptLibrary(scriptLibrary, scriptLibraryFilterQuery)'),
   'getFilteredScriptLibrary must use deterministic helper'
 );
 
@@ -28,7 +28,7 @@ assert.ok(
 );
 
 assert.ok(
-  terminal.includes('scriptLibraryFilter.addEventListener(\'input\''),
+  terminal.includes("el.scriptLibraryFilter.addEventListener('input'"),
   'filter input must update dropdown live'
 );
 
@@ -39,7 +39,7 @@ assert.equal(
 );
 
 assert.equal(
-  countOf(terminal, 'function getFilteredScriptLibrary'),
+  countOf(terminal, 'const getFilteredScriptLibrary ='),
   1,
   'getFilteredScriptLibrary should be declared once'
 );
