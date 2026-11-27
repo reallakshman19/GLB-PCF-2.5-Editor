@@ -25,7 +25,7 @@ function ensureBuiltins() {
   registerMacroRouteAutoFitCommands(getCommandHandler.register);
   registerMacroRouteBreakSupportCommands(getCommandHandler.register);
   registerMacroRouteFlangeCommands(getCommandHandler.register);
-  registerCadMacroCommands(getCommandHandler.register);
+  registerCadMacroCommands(getCommandHandler.register, getCommandHandler);
   _bootstrapped = true;
 }
 

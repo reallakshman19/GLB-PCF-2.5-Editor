@@ -211,7 +211,7 @@ export class CadDraftController {
   _onPointerDown(ev) {
     if (!this.activeTool || !this.cadSession?.hasDocument?.()) return;
     if (ev.button !== 0) return; // left click only
-    if (ev.target?.closest?.('.hud-overlay') || ev.target?.closest?.('.masterdb-popup-portal')) return;
+    if (ev.target?.closest?.('.hud-overlay, .masterdb-popup-portal, .hifi-layer-panel, #hifi-cad-cmdbar')) return;
 
     const rawPoint = this._pickWorldPoint(ev);
     if (!rawPoint) return;

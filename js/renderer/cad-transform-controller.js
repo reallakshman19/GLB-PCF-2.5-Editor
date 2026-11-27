@@ -226,7 +226,7 @@ export class CadTransformController {
 
   handlePointerClick(ev) {
     if (!this.activeTool || !this.cadSession?.hasDocument?.()) return;
-    if (ev.target?.closest?.('.hud-overlay') || ev.target?.closest?.('.masterdb-popup-portal')) return;
+    if (ev.target?.closest?.('.hud-overlay, .masterdb-popup-portal, .hifi-layer-panel, #hifi-cad-cmdbar')) return;
 
     const hitEntity = this._pickEntityAt(ev);
     const clickPoint = this._pickWorldPoint(ev, hitEntity?.geometry?.start?.z || 0) || { x: 0, y: 0, z: 0 };

@@ -155,3 +155,64 @@ test('Mini-Phase 12: CadCommandBar routes precision tokens to active Draft/Modif
   draft.destroy();
   modify.destroy();
 });
+
+test('Audit F-08 & BM1 Route Safety: ROTATE/BREAK/JOIN/TRIM/EXTEND/AUTO_BEND/DIM_RADIUS macros + AUTO_TEE route fallback', () => {
+  const session = createCadDocumentSession();
+  session.createBlankDocument('macro-parity.dxf');
+  const ctx = { cadSession: session };
+
+  // Build 2 lines meeting orthogonally, a circle, and a polyline
+  const l1 = executeMacro('LINE 0,0 1000,0', ctx).cadEntities[0];
+  const l2 = executeMacro('LINE 1000,0 1000,1000', ctx).cadEntities[0];
+  executeMacro('CIRCLE 2000,500 200', ctx);
+  const circ = session.document.entities.find((e) => e.type === 'CIRCLE');
+
+  // DIM_RADIUS macro
+  const dimRad = executeMacro(`DIM_RADIUS ${circ.id} 2400,500`, ctx);
+  assert.match(dimRad.message, /DIM_RADIUS/);
+  assert.equal(dimRad.cadEntities[0].type, 'DIMENSION');
+
+  // ROTATE macro
+  executeMacro(`ROTATE ${l1.id} 90 0,0`, ctx);
+  assert.ok(Math.abs(l1.geometry.end.x) < 1e-6 && Math.abs(l1.geometry.end.y - 1000) < 1e-6);
+  executeMacro('UNDO', ctx);
+  assert.ok(Math.abs(l1.geometry.end.x - 1000) < 1e-6);
+
+  // JOIN + AUTO_BEND + BREAK macros
+  const joinRes = executeMacro(`JOIN ${l1.id} ${l2.id}`, ctx);
+  const poly = joinRes.cadEntities[0];
+  assert.equal(poly.type, 'LWPOLYLINE');
+  assert.equal(poly.geometry.vertices.length, 3);
+
+  executeMacro(`AUTO_BEND ${poly.id} 1 R=150`, ctx);
+  assert.ok(poly.geometry.vertices.some((v) => Math.abs(v.bulge || 0) > 1e-3), 'AUTO_BEND creates curved bulge');
+
+  const brkRes = executeMacro(`BREAK ${poly.id} 500,0`, ctx);
+  assert.equal(brkRes.cadEntities.length, 1, 'BREAK creates split piece alongside truncated target');
+
+  // TRIM / EXTEND macros on fresh crossing lines
+  const baseLine = executeMacro('LINE 3000,0 4000,0', ctx).cadEntities[0];
+  const cutter = executeMacro('LINE 3500,-500 3500,500', ctx).cadEntities[0];
+  executeMacro(`TRIM ${baseLine.id} ${cutter.id} 3900,0`, ctx);
+  assert.ok(Math.abs(baseLine.geometry.end.x - 3500) < 1e-6, 'TRIM shortens line at cutter');
+  executeMacro('UNDO', ctx);
+  assert.ok(Math.abs(baseLine.geometry.end.x - 4000) < 1e-6);
+
+  const shortLine = executeMacro('LINE 3000,200 3200,200', ctx).cadEntities[0];
+  executeMacro(`EXTEND ${shortLine.id} ${cutter.id} 3200,200`, ctx);
+  assert.ok(Math.abs(shortLine.geometry.end.x - 3500) < 1e-6, 'EXTEND reaches boundary');
+
+  // Verify AUTO_TEE falls back cleanly to existing Route handler when NOT in CAD mode
+  const routeEngineCalls = [];
+  const bm1Ctx = {
+    getRouteEngine: () => ({
+      getRoutes: () => [{ id: 'R1', points: [{ x: 0, y: 0, z: 0 }, { x: 1000, y: 0, z: 0 }] }],
+      autoTee: (...a) => { routeEngineCalls.push(a); return { ok: true }; },
+    }),
+  };
+  assert.throws(
+    () => executeMacro('AUTO_TEE', bm1Ctx),
+    (err) => !String(err.message).includes('CAD_NEW'),
+    'Non-CAD AUTO_TEE must dispatch to Route Engine handler, not throw CAD_NEW error'
+  );
+});

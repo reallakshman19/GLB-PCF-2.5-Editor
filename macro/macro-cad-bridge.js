@@ -13,11 +13,17 @@ import {
   AddEntityCommand,
   CreateLayerCommand,
   CopyEntitiesCommand,
+  RotateEntitiesCommand,
   ScaleEntitiesCommand,
   MirrorEntitiesCommand,
   FilletCommand,
   ChamferCommand,
   OffsetCommand,
+  TrimEntitiesCommand,
+  ExtendEntitiesCommand,
+  BreakEntityCommand,
+  JoinCommand,
+  AutoBendPolylineCommand,
   AutoTeeCommand,
 } from '../core/commands/cad/index.js';
 
@@ -110,7 +116,9 @@ function commitCommand(target, cmd, ctx, message) {
   const { session, renderer } = target;
   const res = session.executeCommand(cmd);
   renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
-  return { cadEntities: cmd.createdEntities || [], renderModel: res.renderModel, message };
+  const outEntities = cmd.createdEntities?.length ? cmd.createdEntities : (cmd.createdPolyline ? [cmd.createdPolyline] : []);
+  if (outEntities.length) ctx.lastEntities = outEntities;
+  return { cadEntities: outEntities, renderModel: res.renderModel, message };
 }
 
 function buildSymbolBlockFallback(compType, blockName) {
@@ -283,6 +291,26 @@ export function executeCadMacroCommand(name, args, ctx) {
     });
     return commitEntity(target, dim, ctx, `CAD ${cmdName} created (${dimText})`, { lastPoint: p3 });
   }
+  if (cmdName === 'DIM_RADIUS') {
+    if (values.length < 2) throw new Error('DIM_RADIUS requires curveId and placement point');
+    const curve = doc.getEntity(values[0]) || session.getEntity(values[0]);
+    if (!curve || !['CIRCLE', 'ARC'].includes(curve.type)) throw new Error('DIM_RADIUS requires a CIRCLE or ARC entity ID');
+    const c = curve.geometry.center, r = curve.geometry.radius;
+    const p3 = parseCadPoint(values[1], c);
+    let dx = p3.x - c.x, dy = p3.y - c.y, d = Math.hypot(dx, dy);
+    if (d < 1e-4) { dx = 1; dy = 0; d = 1; }
+    const ux = dx / d, uy = dy / d, outLen = Math.max(r * 1.45, d);
+    const pEdge = { x: c.x + r * ux, y: c.y + r * uy, z: c.z ?? 0 };
+    const pOut = { x: c.x + outLen * ux, y: c.y + outLen * uy, z: c.z ?? 0 };
+    const dimText = `R${Math.round(r * 100) / 100} mm`;
+    const dim = new DxfEntity({
+      type: 'DIMENSION', layerId,
+      geometry: { defPoints: { p10: c, p11: pOut, p13: pEdge, p14: pOut } },
+      attributes: { dimType: 4, text: dimText },
+      state: { generated: true, modified: true },
+    });
+    return commitEntity(target, dim, ctx, `CAD DIM_RADIUS created (${dimText})`, { lastPoint: pOut });
+  }
   if (cmdName === 'MTEXT' || cmdName === 'LABEL') {
     const textArgs = splitArgsAndOpts(args, false);
     const pt = parseCadPoint(textArgs.values[0] || values[0], ctx.lastPoint || { x: 0, y: 0, z: 0 });
@@ -341,6 +369,46 @@ export function executeCadMacroCommand(name, args, ctx) {
     const base = values[2] ? parseCadPoint(values[2], { x: 0, y: 0, z: 0 }) : { x: 0, y: 0, z: 0 };
     return commitCommand(target, new ScaleEntitiesCommand(ids, base, factor), ctx, `SCALE (${factor}x) applied`);
   }
+  if (cmdName === 'ROTATE') {
+    const hasId = values.length >= 2 && doc.getEntity(values[0]);
+    const ids = hasId ? [values[0]] : (session.selectionManager?.getIds()?.length ? session.selectionManager.getIds() : (ctx.lastEntities?.map((e) => e.id).filter(Boolean) || []));
+    const angleDeg = Number(hasId ? values[1] : values[0]);
+    if (!Number.isFinite(angleDeg)) throw new Error('ROTATE requires numeric angle: ROTATE [id] angle [px,py]');
+    const pivotTok = hasId ? values[2] : values[1];
+    const base = pivotTok ? parseCadPoint(pivotTok, { x: 0, y: 0, z: 0 }) : { x: 0, y: 0, z: 0 };
+    return commitCommand(target, new RotateEntitiesCommand(ids, base, angleDeg), ctx, `ROTATE (${angleDeg}°) applied`);
+  }
+  if (cmdName === 'BREAK') {
+    if (values.length < 2) throw new Error('BREAK requires entityId and point1 [point2]');
+    const p1 = parseCadPoint(values[1], { x: 0, y: 0, z: 0 });
+    const p2 = values[2] ? parseCadPoint(values[2], p1) : null;
+    const bCmd = new BreakEntityCommand({ entityId: values[0], point1: p1, point2: p2 });
+    const res = commitCommand(target, bCmd, ctx, `BREAK applied to ${values[0]}`);
+    if (bCmd.createdEntities?.length) ctx.lastEntities = bCmd.createdEntities;
+    return res;
+  }
+  if (cmdName === 'JOIN') {
+    const ids = values.length ? values : (session.selectionManager?.getIds()?.length ? session.selectionManager.getIds() : (ctx.lastEntities?.map((e) => e.id).filter(Boolean) || []));
+    if (ids.length < 2) throw new Error('JOIN requires at least 2 entity IDs');
+    const jCmd = new JoinCommand(ids);
+    const res = commitCommand(target, jCmd, ctx, `JOIN merged ${ids.length} entities`);
+    if (jCmd.createdPolyline) ctx.lastEntities = [jCmd.createdPolyline];
+    return res;
+  }
+  if (cmdName === 'TRIM' || cmdName === 'EXTEND') {
+    if (values.length < 3) throw new Error(`${cmdName} requires entityId edgeId[,edgeId2] pickX,pickY`);
+    const edges = String(values[1]).split(',').map((s) => s.trim()).filter(Boolean);
+    const pt = parseCadPoint(values[2], { x: 0, y: 0, z: 0 });
+    const cmd = cmdName === 'TRIM'
+      ? new TrimEntitiesCommand({ entityId: values[0], cuttingEdgeIds: edges, clickPoint: pt })
+      : new ExtendEntitiesCommand({ entityId: values[0], boundaryEdgeIds: edges, pickPoint: pt });
+    return commitCommand(target, cmd, ctx, `${cmdName} applied to ${values[0]}`);
+  }
+  if (cmdName === 'AUTO_BEND') {
+    if (values.length < 2) throw new Error('AUTO_BEND requires polylineId vertexIndex [R=150]');
+    const radius = Number(opts.R ?? opts.RADIUS ?? values[2] ?? 150);
+    return commitCommand(target, new AutoBendPolylineCommand({ entityId: values[0], vertexIndex: Number(values[1]), radius }), ctx, `AUTO_BEND applied (R=${radius})`);
+  }
   if (cmdName === 'AUTO_TEE') {
     let [hId, bId] = values;
     if (!hId || !bId) {
@@ -389,15 +457,20 @@ export function executeCadMacroCommand(name, args, ctx) {
 
 export const CAD_MACRO_COMMANDS = Object.freeze([
   'CAD_NEW', 'EXPORT_DXF', 'UNDO', 'REDO', 'FIT',
-  'RECTANGLE', 'RECT', 'COPY', 'COPY_ENT', 'SCALE', 'SCALE_ENT',
-  'DIM_LINEAR', 'DIM_ALIGNED', 'MTEXT',
-  'FILLET', 'CHAMFER', 'OFFSET', 'AUTO_TEE',
+  'RECTANGLE', 'RECT', 'COPY', 'COPY_ENT', 'SCALE', 'SCALE_ENT', 'ROTATE',
+  'DIM_LINEAR', 'DIM_ALIGNED', 'DIM_RADIUS', 'MTEXT',
+  'FILLET', 'CHAMFER', 'OFFSET', 'TRIM', 'EXTEND', 'BREAK', 'JOIN', 'AUTO_BEND', 'AUTO_TEE',
   'LAYER_NEW', 'LAYER_USE', 'LAYER_SET',
 ]);
 
-export function registerCadMacroCommands(registerFn) {
+export function registerCadMacroCommands(registerFn, getExistingFn = null) {
   for (const name of CAD_MACRO_COMMANDS) {
-    registerFn(name, (args, ctx) => executeCadMacroCommand(name, args, ctx));
+    const existing = typeof getExistingFn === 'function' ? getExistingFn(name) : null;
+    if (existing) {
+      registerFn(name, (args, ctx) => (isCadMacroMode(ctx) ? executeCadMacroCommand(name, args, ctx) : existing(args, ctx)));
+    } else {
+      registerFn(name, (args, ctx) => executeCadMacroCommand(name, args, ctx));
+    }
   }
 }
 

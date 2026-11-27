@@ -212,7 +212,7 @@ export class CadCommandBar {
       return { ok: false, mode: 'transform-select-required' };
     }
 
-    // 5. Active Modify parameter entry (FILLET R, CHAMFER D, OFFSET D)
+    // 5. Active Modify / Auto-Bend parameter entry (FILLET R, CHAMFER D, OFFSET D, AUTO_BEND R)
     if (modify?.activeTool && ['FILLET', 'CHAMFER', 'OFFSET'].includes(modify.activeTool)) {
       const m = raw.match(/^(?:[RD]\d?\s*=\s*)?([+-]?\d+(?:\.\d+)?)$/i);
       if (m) {
@@ -221,6 +221,16 @@ export class CadCommandBar {
         else if (modify.activeTool === 'OFFSET') modify.setParam('offsetDistance', Math.max(0.1, val));
         else { modify.setParam('chamferDist1', Math.max(0, val)); modify.setParam('chamferDist2', Math.max(0, val)); }
         return { ok: true, mode: 'modify-param', val };
+      }
+    }
+    if (modify?.routingModifyController?.activeTool === 'AUTO_BEND') {
+      const m = raw.match(/^(?:R\s*=\s*)?([+-]?\d+(?:\.\d+)?)$/i);
+      if (m) {
+        const val = Number(m[1]);
+        if (val > 0) {
+          modify.routingModifyController.setBendRadius(val);
+          return { ok: true, mode: 'autobend-radius', val };
+        }
       }
     }
 
