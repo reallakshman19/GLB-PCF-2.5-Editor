@@ -62,12 +62,17 @@ export function encodeValue(value, encoding) {
   return encodeDxfText(text, encoding);
 }
 
+const COMMON_CODES = new Set([8, 62, 420, 6, 370, 440, 67, 410]);
+
 /** Patch only changed, uniquely selected native fields. Opaque control groups/XDATA never participate. */
 export function fieldOverlays(before, after, tags, stream, newline, patches) {
   const fields = FIELDS[before.type];
   if (!fields || before.type !== after.type) throw new Error('Unsupported modified entity type: ' + after.type);
   const expected = semantic(before), actual = semantic(after);
   const native = nativeTags(tags);
+  const baseStart = native.findIndex(t => t.code === 100 && String(t.value).trim() === 'AcDbEntity');
+  const nextSubclass = baseStart >= 0 ? native.slice(baseStart + 1).find(t => t.code === 100) : null;
+  const commonExtra = [];
   const extra = [];
   const plans = [...COMMON, ...fields, ...point('geometry.extrusion', 210)];
   if (['POLYLINE', 'LWPOLYLINE'].includes(before.type)) {
@@ -132,6 +137,9 @@ export function fieldOverlays(before, after, tags, stream, newline, patches) {
     if (expected.attributes[key]) expected.attributes[key] = actual.attributes[key];
   }
   if (!same(expected, actual)) throw new Error('Unsupported mutation outside field overlay contract: ' + before.type);
+  if (commonExtra.length) {
+    patches.push({ start: nextSubclass.start, end: nextSubclass.start, bytes: encodeValueBlock(commonExtra.join(''), stream.encoding) });
+  }
   if (extra.length) {
     const last = tags.at(-1);
     const suffix = stream.decodeSpan(last.valueEnd, last.end) ? '' : newline;
@@ -146,6 +154,7 @@ export function fieldOverlays(before, after, tags, stream, newline, patches) {
     if (hits.length > 1) throw new Error('Unsupported ambiguous native field selector: ' + code);
     const bytes = encodeValue(value, stream.encoding);
     if (hits.length) patches.push({ start: hits[0].valueStart, end: hits[0].valueEnd, bytes });
+    else if (nextSubclass && COMMON_CODES.has(code)) commonExtra.push(code + newline + String(value) + newline);
     else extra.push(code + newline + String(value) + newline);
   }
   function patchVertices() {

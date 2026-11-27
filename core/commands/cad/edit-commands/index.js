@@ -35,3 +35,7 @@ export {
 export {
   MirrorEntitiesCommand,
 } from './mirror-command.js';
+
+export {
+  EditGeometryCommand,
+} from './edit-geometry-command.js';

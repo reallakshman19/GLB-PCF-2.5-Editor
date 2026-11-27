@@ -6,6 +6,39 @@
  * Supports both single-entity detailed inspection and multi-entity aggregation.
  */
 
+export const CAD_ACI_OPTIONS = Object.freeze([
+  { value: 256, label: 'ByLayer (256)' },
+  { value: 0, label: 'ByBlock (0)' },
+  { value: 1, label: '1 - Red' },
+  { value: 2, label: '2 - Yellow' },
+  { value: 3, label: '3 - Green' },
+  { value: 4, label: '4 - Cyan' },
+  { value: 5, label: '5 - Blue' },
+  { value: 6, label: '6 - Magenta' },
+  { value: 7, label: '7 - White/Black' },
+  { value: 30, label: '30 - Orange' },
+  { value: 8, label: '8 - Dark Gray' },
+  { value: 9, label: '9 - Light Gray' },
+]);
+
+export function buildColorPropertyPatch(rawIndex) {
+  const num = Number(rawIndex);
+  if (!Number.isFinite(num)) return null;
+  const ci = Math.max(0, Math.min(256, Math.round(num)));
+  const colorMode = ci === 256 ? 'BYLAYER' : (ci === 0 ? 'BYBLOCK' : 'INDEX');
+  return { colorIndex: ci, trueColor: null, colorMode };
+}
+
+export function buildLineTypePropertyPatch(rawLt) {
+  const clean = String(rawLt || 'BYLAYER').trim() || 'BYLAYER';
+  const upper = clean.toUpperCase();
+  const isSpecial = upper === 'BYLAYER' || upper === 'BYBLOCK';
+  return {
+    lineType: isSpecial ? upper : clean,
+    lineTypeMode: isSpecial ? upper : 'EXPLICIT',
+  };
+}
+
 function formatNum(n, decimals = 3) {
   if (n == null || !Number.isFinite(Number(n))) return '—';
   return Number(n).toFixed(decimals);
@@ -90,20 +123,19 @@ export function formatCadInspectorSections(entity, renderPrim = null) {
   const handle = entity?.handle || renderPrim?.sourceEntityId?.replace(/^dxf:entity:/, '') || '—';
   const type = String(entity?.type || renderPrim?.type || 'UNKNOWN').toUpperCase();
   const layer = entity?.layerId || entity?.layer || renderPrim?.layer || '0';
+  const rawColorIndex = entity?.style?.colorIndex ?? 256;
   const colorIndex = entity?.style?.colorIndex ?? renderPrim?.style?.colorIndex;
   const colorHex = renderPrim?.style?.colorHex || (entity?.style?.trueColor ? `#${Number(entity.style.trueColor).toString(16)}` : '—');
   const colorLabel = colorIndex != null ? `ACI ${colorIndex} (${colorHex})` : colorHex;
+  const rawLineType = String(entity?.style?.lineType || renderPrim?.style?.lineType || 'BYLAYER');
 
   const idRows = [
     { label: 'Handle', value: handle },
     { label: 'Entity Type', value: type, highlight: true },
     { label: 'Layer', value: layer, editable: true, field: 'layer', type: 'select' },
-    { label: 'Color', value: colorLabel },
+    { label: 'Color', value: colorLabel, editable: Boolean(entity), field: 'color', type: 'color-select', rawValue: rawColorIndex },
+    { label: 'Linetype', value: rawLineType, editable: Boolean(entity), field: 'lineType', type: 'linetype-select', rawValue: rawLineType },
   ];
-
-  if (entity?.style?.lineType || renderPrim?.style?.lineType) {
-    idRows.push({ label: 'Linetype', value: entity?.style?.lineType || renderPrim?.style?.lineType });
-  }
 
   const sections = [
     { title: 'CAD Entity', rows: idRows },
@@ -116,8 +148,8 @@ export function formatCadInspectorSections(entity, renderPrim = null) {
     case 'LINE': {
       const start = geom.start || renderPrim?.start;
       const end = geom.end || renderPrim?.end;
-      geomRows.push({ label: 'Start (X, Y, Z)', value: formatPoint(start) });
-      geomRows.push({ label: 'End (X, Y, Z)', value: formatPoint(end) });
+      geomRows.push({ label: 'Start (X, Y, Z)', value: formatPoint(start), editable: Boolean(entity && start), field: 'start', type: 'point2', rawPoint: start });
+      geomRows.push({ label: 'End (X, Y, Z)', value: formatPoint(end), editable: Boolean(entity && end), field: 'end', type: 'point2', rawPoint: end });
       const len = computeEntityLength(entity);
       geomRows.push({ label: 'Length', value: formatNum(len) });
       if (start && end) {
@@ -132,8 +164,8 @@ export function formatCadInspectorSections(entity, renderPrim = null) {
     case 'CIRCLE': {
       const center = geom.center || renderPrim?.center;
       const radius = geom.radius ?? renderPrim?.radius;
-      geomRows.push({ label: 'Center (X, Y, Z)', value: formatPoint(center) });
-      geomRows.push({ label: 'Radius', value: formatNum(radius), editable: true, field: 'radius', type: 'number' });
+      geomRows.push({ label: 'Center (X, Y, Z)', value: formatPoint(center), editable: Boolean(entity && center), field: 'center', type: 'point2', rawPoint: center });
+      geomRows.push({ label: 'Radius', value: formatNum(radius), editable: true, field: 'radius', type: 'number', min: 0.001, rawValue: Number(radius) });
       if (radius != null) {
         geomRows.push({ label: 'Diameter', value: formatNum(radius * 2) });
         geomRows.push({ label: 'Circumference', value: formatNum(2 * Math.PI * radius) });
@@ -147,10 +179,10 @@ export function formatCadInspectorSections(entity, renderPrim = null) {
       const radius = geom.radius ?? renderPrim?.radius;
       const startAngle = geom.startAngle ?? renderPrim?.startAngle;
       const endAngle = geom.endAngle ?? renderPrim?.endAngle;
-      geomRows.push({ label: 'Center (X, Y, Z)', value: formatPoint(center) });
-      geomRows.push({ label: 'Radius', value: formatNum(radius) });
-      geomRows.push({ label: 'Start Angle', value: `${formatNum(startAngle, 2)}°` });
-      geomRows.push({ label: 'End Angle', value: `${formatNum(endAngle, 2)}°` });
+      geomRows.push({ label: 'Center (X, Y, Z)', value: formatPoint(center), editable: Boolean(entity && center), field: 'center', type: 'point2', rawPoint: center });
+      geomRows.push({ label: 'Radius', value: formatNum(radius), editable: Boolean(entity), field: 'radius', type: 'number', min: 0.001, rawValue: Number(radius) });
+      geomRows.push({ label: 'Start Angle', value: `${formatNum(startAngle, 2)}°`, editable: Boolean(entity), field: 'startAngle', type: 'number', rawValue: Number(startAngle ?? 0) });
+      geomRows.push({ label: 'End Angle', value: `${formatNum(endAngle, 2)}°`, editable: Boolean(entity), field: 'endAngle', type: 'number', rawValue: Number(endAngle ?? 360) });
       const arcLen = computeEntityLength(entity);
       if (arcLen > 0) {
         geomRows.push({ label: 'Arc Length', value: formatNum(arcLen) });
@@ -161,13 +193,13 @@ export function formatCadInspectorSections(entity, renderPrim = null) {
     case 'LWPOLYLINE':
     case 'POLYLINE': {
       const vertices = Array.isArray(geom.vertices) ? geom.vertices : [];
-      geomRows.push({ label: 'Closed', value: geom.closed ? 'Yes' : 'No' });
+      geomRows.push({ label: 'Closed', value: geom.closed ? 'Yes' : 'No', editable: Boolean(entity), field: 'closed', type: 'boolean-select', rawValue: Boolean(geom.closed) });
       geomRows.push({ label: 'Vertices', value: String(vertices.length) });
       const polyLen = computeEntityLength(entity);
       if (polyLen > 0) geomRows.push({ label: 'Total Length', value: formatNum(polyLen) });
       const polyArea = computeEntityArea(entity);
       if (polyArea > 0) geomRows.push({ label: 'Area', value: formatNum(polyArea) });
-      if (geom.elevation != null) geomRows.push({ label: 'Elevation', value: formatNum(geom.elevation) });
+      geomRows.push({ label: 'Elevation', value: formatNum(geom.elevation ?? 0), editable: Boolean(entity), field: 'elevation', type: 'number', rawValue: Number(geom.elevation ?? 0) });
       break;
     }
 
@@ -176,11 +208,12 @@ export function formatCadInspectorSections(entity, renderPrim = null) {
       const text = entity?.attributes?.text || renderPrim?.text || entity?.attributes?.rawText || '—';
       const pos = geom.insertionPoint || geom.position || renderPrim?.position;
       const height = entity?.attributes?.height ?? geom.height ?? renderPrim?.height;
-      const rotation = entity?.attributes?.rotation ?? geom.rotation ?? renderPrim?.rotation ?? 0;
-      geomRows.push({ label: 'Text Content', value: text, highlight: true, editable: true, field: 'text', type: 'text' });
+      const rawRot = entity?.attributes?.rotation ?? geom.rotation ?? renderPrim?.rotation ?? 0;
+      const rotDeg = type === 'MTEXT' ? (Number(rawRot) * 180) / Math.PI : Number(rawRot);
+      geomRows.push({ label: 'Text Content', value: text, highlight: true, editable: true, field: 'text', type: 'text', rawValue: String(entity?.attributes?.text ?? '') });
       geomRows.push({ label: 'Position', value: formatPoint(pos) });
-      geomRows.push({ label: 'Height', value: formatNum(height), editable: true, field: 'height', type: 'number' });
-      geomRows.push({ label: 'Rotation', value: `${formatNum(rotation, 2)}°` });
+      geomRows.push({ label: 'Height', value: formatNum(height), editable: true, field: 'height', type: 'number', min: 0.001, rawValue: Number(height) });
+      geomRows.push({ label: 'Rotation', value: `${formatNum(rotDeg, 2)}°`, editable: Boolean(entity), field: 'rotation', type: 'number', rawValue: rotDeg, isMTextRad: type === 'MTEXT' });
       break;
     }
 
@@ -199,13 +232,13 @@ export function formatCadInspectorSections(entity, renderPrim = null) {
 
     case 'INSERT': {
       const blockName = entity?.attributes?.blockName || '—';
-      const pos = geom.position || renderPrim?.position;
+      const pos = geom.insertionPoint || geom.position || renderPrim?.position;
       geomRows.push({ label: 'Block Name', value: blockName, highlight: true });
-      geomRows.push({ label: 'Insertion Point', value: formatPoint(pos) });
+      geomRows.push({ label: 'Insertion Point', value: formatPoint(pos), editable: Boolean(entity && pos), field: 'insertionPoint', type: 'point2', rawPoint: pos });
       if (geom.scale) {
         geomRows.push({ label: 'Scale', value: `${formatNum(geom.scale.x)}, ${formatNum(geom.scale.y)}, ${formatNum(geom.scale.z)}` });
       }
-      if (geom.rotation != null) geomRows.push({ label: 'Rotation', value: `${formatNum(geom.rotation, 2)}°` });
+      geomRows.push({ label: 'Rotation', value: `${formatNum(geom.rotation ?? 0, 2)}°`, editable: Boolean(entity), field: 'rotation', type: 'number', rawValue: Number(geom.rotation ?? 0) });
       break;
     }
 
@@ -233,6 +266,8 @@ export function formatCadMultiEntitySections(entities = [], cadDoc = null) {
   let totalLength = 0;
   let totalArea = 0;
   const layers = new Set();
+  const colors = new Set();
+  const lineTypes = new Set();
 
   for (const ent of list) {
     const t = String(ent.type || 'UNKNOWN').toUpperCase();
@@ -240,6 +275,8 @@ export function formatCadMultiEntitySections(entities = [], cadDoc = null) {
 
     const layer = ent.layerId || ent.layer || '0';
     layers.add(layer);
+    colors.add(ent.style?.colorIndex ?? 256);
+    lineTypes.add(String(ent.style?.lineType || 'BYLAYER').toUpperCase());
 
     totalLength += computeEntityLength(ent);
     totalArea += computeEntityArea(ent);
@@ -250,11 +287,15 @@ export function formatCadMultiEntitySections(entities = [], cadDoc = null) {
     .join(', ');
 
   const commonLayer = layers.size === 1 ? Array.from(layers)[0] : '*VARIES*';
+  const commonColor = colors.size === 1 ? Array.from(colors)[0] : '*VARIES*';
+  const commonLineType = lineTypes.size === 1 ? Array.from(lineTypes)[0] : '*VARIES*';
 
   const summaryRows = [
     { label: 'Total Entities', value: String(list.length), highlight: true },
     { label: 'Type Breakdown', value: breakdown },
     { label: 'Layer', value: commonLayer, editable: true, field: 'batch-layer', type: 'select' },
+    { label: 'Color', value: String(commonColor), editable: true, field: 'batch-color', type: 'color-select', rawValue: commonColor === '*VARIES*' ? '' : commonColor },
+    { label: 'Linetype', value: String(commonLineType), editable: true, field: 'batch-lineType', type: 'linetype-select', rawValue: commonLineType === '*VARIES*' ? '' : commonLineType },
   ];
 
   const sections = [

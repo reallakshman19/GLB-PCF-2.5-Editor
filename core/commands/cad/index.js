@@ -52,5 +52,6 @@ export {
   AutoTeeCommand,
   AutoBendPolylineCommand,
   MirrorEntitiesCommand,
+  EditGeometryCommand,
 } from './edit-commands/index.js';
 
