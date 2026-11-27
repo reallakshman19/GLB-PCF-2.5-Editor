@@ -50,6 +50,13 @@ const IDLE_TOOL_ALIASES = Object.freeze({
   BREAK: ['modify', 'BREAK'],
   J: ['modify', 'JOIN'],
   JOIN: ['modify', 'JOIN'],
+  X: ['modify', 'EXPLODE'],
+  EXPLODE: ['modify', 'EXPLODE'],
+  MA: ['modify', 'MATCHPROP'],
+  MATCHPROP: ['modify', 'MATCHPROP'],
+  DI: ['modify', 'DIST'],
+  DIST: ['modify', 'DIST'],
+  MEASURE: ['modify', 'DIST'],
   TR: ['modify', 'TRIM'],
   TRIM: ['modify', 'TRIM'],
   EX: ['modify', 'EXTEND'],
@@ -302,6 +309,22 @@ export class CadCommandBar {
           modify.routingModifyController.setBendRadius(val);
           return { ok: true, mode: 'autobend-radius', val };
         }
+      }
+    }
+
+    // 5b. Active Utility Inquiry tool (DIST coordinate entry)
+    const uc = modify?.utilityController;
+    if (uc?.activeTool === 'DIST') {
+      if (!raw) return null;
+      try {
+        const base = uc.firstPoint || this.lastPoint;
+        const parsed = parseDraftCommandOrThrow(raw, base, { axisLock: 'X' });
+        const res = uc.processAction(null, parsed.toPoint);
+        this.lastPoint = { ...parsed.toPoint };
+        return { ok: true, mode: 'utility-dist', point: parsed.toPoint, res };
+      } catch (err) {
+        this.setViewerStatus(`DIST input error: ${err.message}`, 'error');
+        return { ok: false, error: err.message };
       }
     }
 

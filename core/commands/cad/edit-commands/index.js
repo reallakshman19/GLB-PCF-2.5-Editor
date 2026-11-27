@@ -39,3 +39,8 @@ export {
 export {
   EditGeometryCommand,
 } from './edit-geometry-command.js';
+
+export {
+  MatchPropertiesCommand,
+  extractMatchStylePayload,
+} from './match-properties-command.js';

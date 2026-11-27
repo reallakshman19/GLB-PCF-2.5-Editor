@@ -26,6 +26,7 @@ const MODIFY_TOOLS = new Set([
   'MOVE', 'STRETCH', 'ROTATE', 'SCALE', 'COPY', 'MIRROR',
   'BREAK', 'JOIN', 'AUTO_BEND', 'AUTO_TEE',
   'FILLET', 'CHAMFER', 'OFFSET', 'TRIM', 'EXTEND',
+  'EXPLODE', 'MATCHPROP', 'DIST',
 ]);
 
 export class ViewerCadCoordinator {
@@ -449,8 +450,10 @@ export class ViewerCadCoordinator {
     }
     if (MODIFY_TOOLS.has(tool)) {
       const ok = this.modifyController?.activateTool(tool, meta);
-      if (ok !== false) {
+      if (this.modifyController?.isToolActive?.()) {
         this._ctx?.setActiveToolUi?.(String(tool || '').toLowerCase().replace(/_/g, '-'));
+      } else {
+        this._ctx?.clearActiveToolUi?.();
       }
       return ok;
     }

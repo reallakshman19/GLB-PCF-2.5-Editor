@@ -22,7 +22,9 @@ import {
   TrimEntitiesCommand,
   ExtendEntitiesCommand,
   BreakEntityCommand,
+  ExplodeCommand,
   JoinCommand,
+  MatchPropertiesCommand,
   AutoBendPolylineCommand,
   AutoTeeCommand,
 } from '../core/commands/cad/index.js';
@@ -395,6 +397,24 @@ export function executeCadMacroCommand(name, args, ctx) {
     if (jCmd.createdPolyline) ctx.lastEntities = [jCmd.createdPolyline];
     return res;
   }
+  if (cmdName === 'EXPLODE') {
+    const ids = values.length ? values : (session.selectionManager?.getIds()?.length ? session.selectionManager.getIds() : (ctx.lastEntities?.map((e) => e.id).filter(Boolean) || []));
+    if (!ids.length) throw new Error('EXPLODE requires at least 1 entity ID or active selection');
+    const xCmd = new ExplodeCommand(ids);
+    const res = commitCommand(target, xCmd, ctx, `EXPLODE expanded ${ids.length} entity(s)`);
+    if (xCmd.createdEntities?.length) ctx.lastEntities = xCmd.createdEntities;
+    return res;
+  }
+  if (cmdName === 'MATCHPROP') {
+    if (!values[0]) throw new Error('MATCHPROP requires sourceId and targetId(s)');
+    const srcId = values[0];
+    const tgtIds = values.slice(1).length
+      ? values.slice(1)
+      : (session.selectionManager?.getIds()?.filter((id) => id !== srcId) || []);
+    if (!tgtIds.length) throw new Error('MATCHPROP requires at least 1 target entity ID');
+    const mCmd = new MatchPropertiesCommand(srcId, tgtIds);
+    return commitCommand(target, mCmd, ctx, `MATCHPROP applied from ${srcId} to ${tgtIds.length} entity(s)`);
+  }
   if (cmdName === 'TRIM' || cmdName === 'EXTEND') {
     if (values.length < 3) throw new Error(`${cmdName} requires entityId edgeId[,edgeId2] pickX,pickY`);
     const edges = String(values[1]).split(',').map((s) => s.trim()).filter(Boolean);
@@ -428,7 +448,10 @@ export function executeCadMacroCommand(name, args, ctx) {
     if (values.length < 2) throw new Error('DIST requires 2 points');
     const a = parseCadPoint(values[0], ctx.lastPoint || { x: 0, y: 0, z: 0 });
     const b = parseCadPoint(values[1], a);
-    return { message: `Distance: ${Math.round(dist3(a, b) * 100) / 100} mm` };
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const ang = ((Math.atan2(dy, dx) * 180) / Math.PI + 360) % 360;
+    return { message: `DIST: ${Math.round(dist3(a, b) * 100) / 100} mm (ΔX=${dx.toFixed(1)}, ΔY=${dy.toFixed(1)}, ∠=${ang.toFixed(1)}°)` };
   }
   if (cmdName === 'INSPECT') {
     const ent = doc.getEntity(values[0]) || session.getEntity(values[0]);
@@ -459,7 +482,7 @@ export const CAD_MACRO_COMMANDS = Object.freeze([
   'CAD_NEW', 'EXPORT_DXF', 'UNDO', 'REDO', 'FIT',
   'RECTANGLE', 'RECT', 'COPY', 'COPY_ENT', 'SCALE', 'SCALE_ENT', 'ROTATE',
   'DIM_LINEAR', 'DIM_ALIGNED', 'DIM_RADIUS', 'MTEXT',
-  'FILLET', 'CHAMFER', 'OFFSET', 'TRIM', 'EXTEND', 'BREAK', 'JOIN', 'AUTO_BEND', 'AUTO_TEE',
+  'FILLET', 'CHAMFER', 'OFFSET', 'TRIM', 'EXTEND', 'BREAK', 'JOIN', 'EXPLODE', 'MATCHPROP', 'AUTO_BEND', 'AUTO_TEE',
   'LAYER_NEW', 'LAYER_USE', 'LAYER_SET',
 ]);
 

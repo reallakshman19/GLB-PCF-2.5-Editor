@@ -53,5 +53,6 @@ export {
   AutoBendPolylineCommand,
   MirrorEntitiesCommand,
   EditGeometryCommand,
+  MatchPropertiesCommand,
 } from './edit-commands/index.js';
 

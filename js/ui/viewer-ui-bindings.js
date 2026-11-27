@@ -310,6 +310,8 @@ export function initViewerUiBindings(config) {
     [VIEWER_UI_IDS.toolMirror, 'mirror', () => onActivateModifyTool?.('MIRROR')],
     [VIEWER_UI_IDS.toolBreak, 'break', () => onActivateModifyTool?.('BREAK')],
     [VIEWER_UI_IDS.toolJoin, 'join', () => onActivateModifyTool?.('JOIN')],
+    [VIEWER_UI_IDS.toolExplode, 'explode', () => onActivateModifyTool?.('EXPLODE')],
+    [VIEWER_UI_IDS.toolMatchProp, 'matchprop', () => onActivateModifyTool?.('MATCHPROP')],
     [VIEWER_UI_IDS.toolTrim, 'trim', () => onActivateModifyTool?.('TRIM')],
     [VIEWER_UI_IDS.toolExtend, 'extend', () => onActivateModifyTool?.('EXTEND')],
     [VIEWER_UI_IDS.toolOffset, 'offset', () => onActivateModifyTool?.('OFFSET')],
@@ -320,6 +322,7 @@ export function initViewerUiBindings(config) {
     [VIEWER_UI_IDS.toolDimAligned, 'dim-aligned', () => onActivateAnnotateTool?.('dim_aligned')],
     [VIEWER_UI_IDS.toolDimRadius, 'dim-radius', () => onActivateAnnotateTool?.('dim_radius')],
     [VIEWER_UI_IDS.toolMText, 'mtext', () => onActivateAnnotateTool?.('mtext')],
+    [VIEWER_UI_IDS.toolDist, 'dist', () => onActivateModifyTool?.('DIST')],
   ];
 
   toolMap.forEach(([id, tool, handler]) => {

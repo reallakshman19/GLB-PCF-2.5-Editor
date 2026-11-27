@@ -30,6 +30,10 @@ import {
   CadRoutingModifyController,
   CadRoutingTool,
 } from './cad-routing-modify-controller.js';
+import {
+  CadUtilityToolsController,
+  CadUtilityTool,
+} from './cad-utility-tools-controller.js';
 
 export const CadModifyTool = Object.freeze({
   FILLET: 'FILLET',
@@ -47,6 +51,9 @@ export const CadModifyTool = Object.freeze({
   JOIN: 'JOIN',
   AUTO_BEND: 'AUTO_BEND',
   AUTO_TEE: 'AUTO_TEE',
+  EXPLODE: 'EXPLODE',
+  MATCHPROP: 'MATCHPROP',
+  DIST: 'DIST',
 });
 
 export class CadModifyController {
@@ -81,6 +88,10 @@ export class CadModifyController {
     this.transformController = new CadTransformController(subOpts);
     this.breakJoinController = new CadBreakJoinController(subOpts);
     this.routingModifyController = new CadRoutingModifyController(subOpts);
+    this.utilityController = new CadUtilityToolsController({
+      ...subOpts,
+      onPromptChange: (p) => this.onPromptChange(p),
+    });
 
     this.activeTool = null;
     this.step = 0;
@@ -161,6 +172,9 @@ export class CadModifyController {
     if ([CadRoutingTool.AUTO_BEND, CadRoutingTool.AUTO_TEE].includes(upper)) {
       return this.routingModifyController.activateTool(upper, options);
     }
+    if ([CadUtilityTool.EXPLODE, CadUtilityTool.MATCHPROP, CadUtilityTool.DIST].includes(upper)) {
+      return this.utilityController.activateTool(upper, options);
+    }
 
     this.activeTool = upper;
     this.pickedEntity1 = null;
@@ -189,7 +203,7 @@ export class CadModifyController {
   }
 
   _delegates() {
-    return [this.transformController, this.breakJoinController, this.routingModifyController].filter(Boolean);
+    return [this.transformController, this.breakJoinController, this.routingModifyController, this.utilityController].filter(Boolean);
   }
 
   cancelTool() {
@@ -312,7 +326,7 @@ export class CadModifyController {
       ev.stopPropagation();
       return;
     }
-    for (const d of [this.breakJoinController, this.routingModifyController]) {
+    for (const d of [this.breakJoinController, this.routingModifyController, this.utilityController]) {
       if (d?.activeTool) { d.handlePointerClick(ev); return; }
     }
 
@@ -330,7 +344,7 @@ export class CadModifyController {
   }
 
   processAction(hitEntity, clickPoint) {
-    for (const d of [this.breakJoinController, this.routingModifyController]) {
+    for (const d of [this.breakJoinController, this.routingModifyController, this.utilityController]) {
       if (d?.activeTool) return d.processAction(hitEntity, clickPoint);
     }
     if (!this.activeTool || !this.cadSession?.hasDocument?.()) return null;
@@ -495,7 +509,7 @@ export class CadModifyController {
     if (this.transformController?.activeTool) {
       this.transformController.handleKeyDown(ev);
     }
-    for (const d of [this.breakJoinController, this.routingModifyController]) {
+    for (const d of [this.breakJoinController, this.routingModifyController, this.utilityController]) {
       if (d?.activeTool && d.handleKeyDown(ev)) return;
     }
     const isTyping = /input|textarea|select/i.test(ev.target?.tagName || '');
@@ -521,7 +535,7 @@ export class CadModifyController {
       }
     } else if (!isTyping && this.cadSession?.hasDocument?.() && !this.isToolActive()) {
       if (typeof this.shouldAllowShortcut === 'function' && !this.shouldAllowShortcut(ev)) return;
-      const map = { M: 'MOVE', S: 'STRETCH', R: 'ROTATE', B: 'BREAK', J: 'JOIN', T: 'TRIM', E: 'EXTEND', O: 'OFFSET', F: 'FILLET', C: 'CHAMFER' };
+      const map = { M: 'MOVE', S: 'STRETCH', R: 'ROTATE', B: 'BREAK', J: 'JOIN', T: 'TRIM', E: 'EXTEND', O: 'OFFSET', F: 'FILLET', C: 'CHAMFER', X: 'EXPLODE' };
       const tool = map[ev.key?.toUpperCase()];
       if (tool) { this.activateTool(tool); ev.preventDefault?.(); }
     }

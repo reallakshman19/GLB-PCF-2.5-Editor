@@ -90,6 +90,8 @@ export const VIEWER_UI_IDS = Object.freeze({
   toolMirror: 'hifi-tool-mirror',
   toolBreak: 'hifi-tool-break',
   toolJoin: 'hifi-tool-join',
+  toolExplode: 'hifi-tool-explode',
+  toolMatchProp: 'hifi-tool-matchprop',
   toolTrim: 'hifi-tool-trim',
   toolExtend: 'hifi-tool-extend',
   toolOffset: 'hifi-tool-offset',
@@ -100,6 +102,7 @@ export const VIEWER_UI_IDS = Object.freeze({
   toolDimAligned: 'hifi-tool-dim-aligned',
   toolDimRadius: 'hifi-tool-dim-radius',
   toolMText: 'hifi-tool-mtext',
+  toolDist: 'hifi-tool-dist',
   convertBend: 'hifi-btn-convert-bend',
   convertTee: 'hifi-btn-convert-tee',
 
