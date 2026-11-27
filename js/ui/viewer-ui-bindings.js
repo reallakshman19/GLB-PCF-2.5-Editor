@@ -304,6 +304,7 @@ export function initViewerUiBindings(config) {
     [VIEWER_UI_IDS.toolSupport, 'support', () => onShowHudInsertMode?.('SUPPORT')],
     [VIEWER_UI_IDS.toolMove, 'move', () => onActivateModifyTool?.('MOVE')],
     [VIEWER_UI_IDS.toolCopy, 'copy', () => onActivateModifyTool?.('COPY')],
+    [VIEWER_UI_IDS.toolArray, 'array', () => onActivateModifyTool?.('ARRAY')],
     [VIEWER_UI_IDS.toolStretch, 'stretch', () => onActivateModifyTool?.('STRETCH')],
     [VIEWER_UI_IDS.toolRotate, 'rotate', () => onActivateModifyTool?.('ROTATE')],
     [VIEWER_UI_IDS.toolScale, 'scale', () => onActivateModifyTool?.('SCALE')],
@@ -323,6 +324,7 @@ export function initViewerUiBindings(config) {
     [VIEWER_UI_IDS.toolDimRadius, 'dim-radius', () => onActivateAnnotateTool?.('dim_radius')],
     [VIEWER_UI_IDS.toolMText, 'mtext', () => onActivateAnnotateTool?.('mtext')],
     [VIEWER_UI_IDS.toolDist, 'dist', () => onActivateModifyTool?.('DIST')],
+    [VIEWER_UI_IDS.toolArea, 'area', () => onActivateModifyTool?.('AREA')],
   ];
 
   toolMap.forEach(([id, tool, handler]) => {

@@ -9,8 +9,10 @@
 import { parseDraftCommandOrThrow } from '../editor/draft-command-parser.js';
 import { DxfEntity } from '../formats/dxf/model/dxf-entity.js';
 import { DxfBlock } from '../formats/dxf/model/dxf-block.js';
+import { computeEntityAreaAndPerimeter, computePolygonAreaAndPerimeter } from '../core/geometry/cad-area-math.js';
 import {
   AddEntityCommand,
+  ArrayEntitiesCommand,
   CreateLayerCommand,
   CopyEntitiesCommand,
   RotateEntitiesCommand,
@@ -415,6 +417,48 @@ export function executeCadMacroCommand(name, args, ctx) {
     const mCmd = new MatchPropertiesCommand(srcId, tgtIds);
     return commitCommand(target, mCmd, ctx, `MATCHPROP applied from ${srcId} to ${tgtIds.length} entity(s)`);
   }
+  if (cmdName === 'ARRAY') {
+    let idx = 0;
+    let ids = [];
+    if (values[0] && !/^(RECT|POLAR)$/i.test(values[0]) && doc.getEntity(values[0])) {
+      ids = [values[0]];
+      idx = 1;
+    } else {
+      ids = session.selectionManager?.getIds()?.length ? session.selectionManager.getIds() : (ctx.lastEntities?.map((e) => e.id).filter(Boolean) || []);
+    }
+    if (!ids.length) throw new Error('ARRAY requires source entities');
+    const mode = String(values[idx] || 'RECT').toUpperCase();
+    let params;
+    if (mode === 'POLAR') {
+      const count = Number(values[idx + 1]);
+      const center = parseCadPoint(values[idx + 2] || '0,0', { x: 0, y: 0, z: 0 });
+      const angTok = values[idx + 3];
+      const fillAngleDeg = angTok && !/NOROTATE/i.test(angTok) ? Number(angTok) : 360;
+      const rotateItems = !values.some((v) => /NOROTATE/i.test(v));
+      params = { mode: 'POLAR', count, center, fillAngleDeg, rotateItems };
+    } else {
+      params = {
+        mode: 'RECT',
+        rows: Number(values[idx + 1] ?? 1),
+        cols: Number(values[idx + 2] ?? 2),
+        rowSpacing: Number(values[idx + 3] ?? 500),
+        colSpacing: Number(values[idx + 4] ?? 500),
+      };
+    }
+    return commitCommand(target, new ArrayEntitiesCommand(ids, params), ctx, `ARRAY (${mode}) created copies`);
+  }
+  if (cmdName === 'AREA') {
+    if (values.length === 1) {
+      const ent = doc.getEntity(values[0]) || session.getEntity(values[0]);
+      const m = computeEntityAreaAndPerimeter(ent);
+      if (!m) throw new Error(`AREA unsupported or missing entity: ${values[0]}`);
+      return { message: m.summary, areaMm2: m.areaMm2, perimeterMm: m.perimeterMm };
+    }
+    if (values.length < 3) throw new Error('AREA requires entityId or >= 3 polygon points');
+    const { points } = resolvePointSequence(values, opts, ctx);
+    const m = computePolygonAreaAndPerimeter(points, true);
+    return { message: m.summary, areaMm2: m.areaMm2, perimeterMm: m.perimeterMm };
+  }
   if (cmdName === 'TRIM' || cmdName === 'EXTEND') {
     if (values.length < 3) throw new Error(`${cmdName} requires entityId edgeId[,edgeId2] pickX,pickY`);
     const edges = String(values[1]).split(',').map((s) => s.trim()).filter(Boolean);
@@ -480,7 +524,7 @@ export function executeCadMacroCommand(name, args, ctx) {
 
 export const CAD_MACRO_COMMANDS = Object.freeze([
   'CAD_NEW', 'EXPORT_DXF', 'UNDO', 'REDO', 'FIT',
-  'RECTANGLE', 'RECT', 'COPY', 'COPY_ENT', 'SCALE', 'SCALE_ENT', 'ROTATE',
+  'RECTANGLE', 'RECT', 'COPY', 'COPY_ENT', 'SCALE', 'SCALE_ENT', 'ROTATE', 'ARRAY', 'AREA',
   'DIM_LINEAR', 'DIM_ALIGNED', 'DIM_RADIUS', 'MTEXT',
   'FILLET', 'CHAMFER', 'OFFSET', 'TRIM', 'EXTEND', 'BREAK', 'JOIN', 'EXPLODE', 'MATCHPROP', 'AUTO_BEND', 'AUTO_TEE',
   'LAYER_NEW', 'LAYER_USE', 'LAYER_SET',

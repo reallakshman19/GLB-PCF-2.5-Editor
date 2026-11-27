@@ -54,6 +54,9 @@ export const CadModifyTool = Object.freeze({
   EXPLODE: 'EXPLODE',
   MATCHPROP: 'MATCHPROP',
   DIST: 'DIST',
+  AREA: 'AREA',
+  ARRAY: 'ARRAY',
+  SELECTSIMILAR: 'SELECTSIMILAR',
 });
 
 export class CadModifyController {
@@ -73,6 +76,7 @@ export class CadModifyController {
     gripController = null,
     snapController = null,
     onPromptChange = null,
+    onSelectSimilar = null,
     emit = null,
   } = {}) {
     this.container = container;
@@ -84,7 +88,7 @@ export class CadModifyController {
     this.onPromptChange = onPromptChange || (() => {});
     this.emit = emit || (() => {});
 
-    const subOpts = { container, renderer, cadSession, overlay, gripController, snapController, onPromptChange: (p) => this.onPromptChange(p), emit: this.emit, autoAttach: false };
+    const subOpts = { container, renderer, cadSession, overlay, gripController, snapController, onPromptChange: (p) => this.onPromptChange(p), onSelectSimilar, emit: this.emit, autoAttach: false };
     this.transformController = new CadTransformController(subOpts);
     this.breakJoinController = new CadBreakJoinController(subOpts);
     this.routingModifyController = new CadRoutingModifyController(subOpts);
@@ -172,7 +176,7 @@ export class CadModifyController {
     if ([CadRoutingTool.AUTO_BEND, CadRoutingTool.AUTO_TEE].includes(upper)) {
       return this.routingModifyController.activateTool(upper, options);
     }
-    if ([CadUtilityTool.EXPLODE, CadUtilityTool.MATCHPROP, CadUtilityTool.DIST].includes(upper)) {
+    if ([CadUtilityTool.EXPLODE, CadUtilityTool.MATCHPROP, CadUtilityTool.DIST, CadUtilityTool.AREA, CadUtilityTool.ARRAY, CadUtilityTool.SELECTSIMILAR].includes(upper)) {
       return this.utilityController.activateTool(upper, options);
     }
 

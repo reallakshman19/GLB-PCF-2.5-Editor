@@ -54,5 +54,6 @@ export {
   MirrorEntitiesCommand,
   EditGeometryCommand,
   MatchPropertiesCommand,
+  ArrayEntitiesCommand,
 } from './edit-commands/index.js';
 

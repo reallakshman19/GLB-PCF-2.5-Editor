@@ -56,7 +56,7 @@ function transformDefPoints(entity, seen, fn) {
   }
 }
 
-function applyTranslation(entity, dx, dy, dz, seen=new Set()) {
+export function applyTranslation(entity, dx, dy, dz, seen=new Set()) {
   const is2D=['LWPOLYLINE','POLYLINE'].includes(entity.type) && !(entity.attributes.flags&8);
   const vertexDz=is2D?0:dz;
   const g = entity.geometry;
@@ -106,7 +106,7 @@ function applyTranslation(entity, dx, dy, dz, seen=new Set()) {
   }
 }
 
-function applyRotation(entity, center, angleDeg, seen=new Set()) {
+export function applyRotation(entity, center, angleDeg, seen=new Set()) {
   const g = entity.geometry;
   if (!g) return;
 

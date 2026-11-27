@@ -44,3 +44,7 @@ export {
   MatchPropertiesCommand,
   extractMatchStylePayload,
 } from './match-properties-command.js';
+
+export {
+  ArrayEntitiesCommand,
+} from './array-command.js';

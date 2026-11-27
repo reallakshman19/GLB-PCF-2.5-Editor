@@ -21,12 +21,14 @@ import { VIEWER_UI_MODES } from '../ui/viewer-ui-state.js';
 import { VIEWER_UI_IDS, byId } from '../ui/viewer-ui-contract.js';
 import { CadCommandBar } from '../ui/cad/cad-command-bar.js';
 import { CopyEntitiesCommand } from '../../core/commands/cad/index.js';
+import { collectVisibleEntities, collectSimilarEntities } from '../ui/cad/cad-selection-helpers.js';
 
 const MODIFY_TOOLS = new Set([
   'MOVE', 'STRETCH', 'ROTATE', 'SCALE', 'COPY', 'MIRROR',
   'BREAK', 'JOIN', 'AUTO_BEND', 'AUTO_TEE',
   'FILLET', 'CHAMFER', 'OFFSET', 'TRIM', 'EXTEND',
   'EXPLODE', 'MATCHPROP', 'DIST',
+  'ARRAY', 'AREA', 'SELECTSIMILAR',
 ]);
 
 export class ViewerCadCoordinator {
@@ -77,7 +79,7 @@ export class ViewerCadCoordinator {
     this.modifyController = new CadModifyController({
       container, renderer, cadSession: this.session,
       overlay: this.gripOverlay, gripController: this.gripController,
-      onPromptChange, emit,
+      onPromptChange, onSelectSimilar: (ent) => this.selectSimilar(ent), emit,
     });
     this.modifyController.shouldAllowShortcut = () => !this.isAnyToolActive();
     const stageContainer = (container?.parentElement?.id === 'hifi-viewer-stage' ? container.parentElement : null) || byId('hifi-panel-viewer') || container;
@@ -184,7 +186,10 @@ export class ViewerCadCoordinator {
       const mod = ev.ctrlKey || ev.metaKey;
       if (!mod) return;
       const key = String(ev.key || '').toLowerCase();
-      if (key === 'z' && !ev.shiftKey) {
+      if (key === 'a' && !this.isAnyToolActive()) {
+        ev.preventDefault();
+        this.selectAllVisible();
+      } else if (key === 'z' && !ev.shiftKey) {
         ev.preventDefault();
         this.undo();
       } else if (key === 'y' || (key === 'z' && ev.shiftKey)) {
@@ -494,6 +499,40 @@ export class ViewerCadCoordinator {
     }
     this._ctx?.setViewerStatus(`Pasted ${clones.length} entity(s)`, 'ok');
     return clones;
+  }
+
+  _applySelection(entities, label) {
+    const ids = entities.map((e) => e.id);
+    this.session.selectionManager?.select?.(ids);
+    this.gripController?.setSelectedEntities?.(entities, this.session.document);
+    this._ctx?.renderer?.highlightEntityIds?.(ids);
+    this.inspectorController?.renderSelection?.(entities);
+    this._ctx?.setViewerStatus(label, ids.length ? 'ok' : 'idle');
+    return entities;
+  }
+
+  selectAllVisible() {
+    if (!this.hasDocument()) return [];
+    const visible = collectVisibleEntities(this.session.document);
+    return this._applySelection(visible, `Selected ${visible.length} visible entity(s)`);
+  }
+
+  selectSimilar(seedEntity = null) {
+    if (!this.hasDocument()) return [];
+    const doc = this.session.document;
+    let seed = seedEntity;
+    if (!seed) {
+      const firstId = this.session.selectionManager?.getIds?.()?.[0];
+      seed = firstId ? this.session.getEntity(firstId) : null;
+    }
+    if (!seed || seed.state?.deleted) {
+      this._ctx?.setViewerStatus('SELECTSIMILAR: Select or click a source entity first', 'idle');
+      return [];
+    }
+    const seedType = String(seed.type || '').toUpperCase();
+    const seedLayer = String(seed.layerId || '0');
+    const matched = collectSimilarEntities(doc, seed);
+    return this._applySelection(matched, `SELECTSIMILAR: ${matched.length} ${seedType} on layer '${seedLayer}'`);
   }
 
   destroy() {

@@ -37,6 +37,8 @@ const IDLE_TOOL_ALIASES = Object.freeze({
   CO: ['modify', 'COPY'],
   CP: ['modify', 'COPY'],
   COPY: ['modify', 'COPY'],
+  AR: ['modify', 'ARRAY'],
+  ARRAY: ['modify', 'ARRAY'],
   ST: ['modify', 'STRETCH'],
   STRETCH: ['modify', 'STRETCH'],
   RO: ['modify', 'ROTATE'],
@@ -57,6 +59,10 @@ const IDLE_TOOL_ALIASES = Object.freeze({
   DI: ['modify', 'DIST'],
   DIST: ['modify', 'DIST'],
   MEASURE: ['modify', 'DIST'],
+  AA: ['modify', 'AREA'],
+  AREA: ['modify', 'AREA'],
+  SS: ['modify', 'SELECTSIMILAR'],
+  SELECTSIMILAR: ['modify', 'SELECTSIMILAR'],
   TR: ['modify', 'TRIM'],
   TRIM: ['modify', 'TRIM'],
   EX: ['modify', 'EXTEND'],
@@ -312,7 +318,7 @@ export class CadCommandBar {
       }
     }
 
-    // 5b. Active Utility Inquiry tool (DIST coordinate entry)
+    // 5b. Active Utility Inquiry / Pattern tool (DIST, AREA, ARRAY)
     const uc = modify?.utilityController;
     if (uc?.activeTool === 'DIST') {
       if (!raw) return null;
@@ -324,6 +330,50 @@ export class CadCommandBar {
         return { ok: true, mode: 'utility-dist', point: parsed.toPoint, res };
       } catch (err) {
         this.setViewerStatus(`DIST input error: ${err.message}`, 'error');
+        return { ok: false, error: err.message };
+      }
+    }
+
+    if (uc?.activeTool === 'AREA') {
+      const upper = raw.toUpperCase();
+      if (!raw || upper === 'C' || upper === 'CLOSE' || upper === 'DONE' || upper === 'END') {
+        const res = uc.finishAreaContour?.();
+        if (!res) this.setViewerStatus('AREA: Need at least 3 vertices or click a closed entity', 'idle');
+        return { ok: Boolean(res), mode: 'utility-area-finish', res };
+      }
+      try {
+        const base = uc.areaPoints?.at?.(-1) || this.lastPoint;
+        const parsed = parseDraftCommandOrThrow(raw, base, { axisLock: 'X' });
+        const res = uc.processAction(null, parsed.toPoint);
+        this.lastPoint = { ...parsed.toPoint };
+        return { ok: true, mode: 'utility-area-point', point: parsed.toPoint, res };
+      } catch (err) {
+        this.setViewerStatus(`AREA input error: ${err.message}`, 'error');
+        return { ok: false, error: err.message };
+      }
+    }
+
+    if (uc?.activeTool === 'ARRAY' && uc.step === 2) {
+      if (!raw) return null;
+      try {
+        const parts = raw.split(/\s+/);
+        const mode = String(parts[0] || '').toUpperCase();
+        let params;
+        if (mode === 'RECT') {
+          params = { mode: 'RECT', rows: Number(parts[1]), cols: Number(parts[2]), rowSpacing: Number(parts[3] ?? 0), colSpacing: Number(parts[4] ?? 0) };
+        } else if (mode === 'POLAR') {
+          const center = parseDraftCommandOrThrow(parts[2] || '0,0', this.lastPoint, { axisLock: 'X' }).toPoint;
+          const fillAngleDeg = parts[3] && !/NOROTATE/i.test(parts[3]) ? Number(parts[3]) : 360;
+          const rotateItems = !parts.some((p) => /NOROTATE/i.test(p));
+          params = { mode: 'POLAR', count: Number(parts[1]), center, fillAngleDeg, rotateItems };
+        } else {
+          throw new Error('Use RECT rows cols rowSpacing colSpacing OR POLAR count cx,cy [angle]');
+        }
+        const res = uc.executeArray?.(params);
+        coord?._ctx?.clearActiveToolUi?.();
+        return { ok: Boolean(res?.ok), mode: 'utility-array', res };
+      } catch (err) {
+        this.setViewerStatus(`ARRAY input error: ${err.message}`, 'error');
         return { ok: false, error: err.message };
       }
     }
@@ -382,6 +432,10 @@ export class CadCommandBar {
       if (cmd === 'LAYERS' || cmd === 'LA') {
         coord.layerManager?.toggle?.();
         return { ok: true, mode: 'aid-layers' };
+      }
+      if (cmd === 'SELALL' || cmd === 'SELECTALL') {
+        coord.selectAllVisible?.();
+        return { ok: true, mode: 'aid-selall' };
       }
       if (cmd === 'FIT' || cmd === 'ZE') {
         coord._ctx?.renderer?.fitAll?.();

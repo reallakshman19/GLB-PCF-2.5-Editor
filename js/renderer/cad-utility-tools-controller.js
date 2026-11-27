@@ -7,12 +7,16 @@
  * - DIST (DI): Non-destructive O-Snapped / Ortho / Polar two-point distance & angle inquiry.
  */
 
-import { ExplodeCommand, MatchPropertiesCommand } from '../../core/commands/cad/index.js';
+import { ArrayEntitiesCommand, ExplodeCommand, MatchPropertiesCommand } from '../../core/commands/cad/index.js';
+import { computeEntityAreaAndPerimeter, computePolygonAreaAndPerimeter } from '../../core/geometry/cad-area-math.js';
 
 export const CadUtilityTool = Object.freeze({
   EXPLODE: 'EXPLODE',
   MATCHPROP: 'MATCHPROP',
   DIST: 'DIST',
+  AREA: 'AREA',
+  ARRAY: 'ARRAY',
+  SELECTSIMILAR: 'SELECTSIMILAR',
 });
 
 const EXPLODABLE_TYPES = new Set(['LWPOLYLINE', 'POLYLINE', 'INSERT']);
@@ -44,6 +48,7 @@ export class CadUtilityToolsController {
     gripController = null,
     snapController = null,
     onPromptChange = null,
+    onSelectSimilar = null,
     emit = null,
   } = {}) {
     this.container = container;
@@ -53,12 +58,15 @@ export class CadUtilityToolsController {
     this.gripController = gripController;
     this.snapController = snapController;
     this.onPromptChange = onPromptChange || (() => {});
+    this.onSelectSimilar = onSelectSimilar || null;
     this.emit = emit || (() => {});
 
     this.activeTool = null;
     this.step = 0;
     this.sourceEntity = null;
     this.firstPoint = null;
+    this.areaPoints = [];
+    this.arraySourceIds = [];
     this.lastMeasurement = null;
   }
 
@@ -67,33 +75,47 @@ export class CadUtilityToolsController {
     if (!Object.values(CadUtilityTool).includes(upper)) return false;
     this.cancelTool(false);
 
+    const preIds = this.cadSession?.selectionManager?.getIds?.() || [];
     if (upper === CadUtilityTool.EXPLODE) {
-      const preIds = this.cadSession?.selectionManager?.getIds?.() || [];
       const explodable = preIds.filter((id) => {
         const ent = this.cadSession?.getEntity?.(id);
         return ent && !ent.state?.deleted && EXPLODABLE_TYPES.has(String(ent.type).toUpperCase());
       });
-      if (explodable.length > 0) {
-        return this._executeExplode(explodable);
+      if (explodable.length > 0) return this._executeExplode(explodable);
+    }
+
+    if (upper === CadUtilityTool.AREA && preIds.length === 1) {
+      const pre = this.cadSession?.getEntity?.(preIds[0]);
+      const preArea = computeEntityAreaAndPerimeter(pre);
+      if (preArea) {
+        this.lastMeasurement = preArea;
+        this.emit('debug:trace', { scope: 'cad-modify', event: 'AREA_MEASURE', ok: true, timestamp: Date.now(), details: preArea });
+        this.onPromptChange(preArea.summary);
+        return { ok: true, stage: 'complete', measurement: preArea };
       }
-      this.activeTool = upper;
-      this.step = 1;
-      if (this.container) this.container.style.cursor = 'crosshair';
-      this.onPromptChange(this.getStatusPrompt());
-      return true;
+    }
+
+    if (upper === CadUtilityTool.SELECTSIMILAR && preIds.length >= 1) {
+      const seed = this.cadSession?.getEntity?.(preIds[0]);
+      if (seed && !seed.state?.deleted && typeof this.onSelectSimilar === 'function') {
+        return this.onSelectSimilar(seed);
+      }
     }
 
     this.activeTool = upper;
     this.step = 1;
-    if (upper === CadUtilityTool.MATCHPROP) {
-      const preIds = this.cadSession?.selectionManager?.getIds?.() || [];
-      if (preIds.length === 1) {
-        const pre = this.cadSession?.getEntity?.(preIds[0]);
-        if (pre && !pre.state?.deleted) {
-          this.sourceEntity = pre;
-          this.step = 2;
-        }
+    if (upper === CadUtilityTool.MATCHPROP && preIds.length === 1) {
+      const pre = this.cadSession?.getEntity?.(preIds[0]);
+      if (pre && !pre.state?.deleted) {
+        this.sourceEntity = pre;
+        this.step = 2;
       }
+    } else if (upper === CadUtilityTool.ARRAY && preIds.length > 0) {
+      this.arraySourceIds = preIds.filter((id) => {
+        const e = this.cadSession?.getEntity?.(id);
+        return e && !e.state?.deleted;
+      });
+      if (this.arraySourceIds.length > 0) this.step = 2;
     }
 
     if (this.container) this.container.style.cursor = 'crosshair';
@@ -107,6 +129,8 @@ export class CadUtilityToolsController {
     this.step = 0;
     this.sourceEntity = null;
     this.firstPoint = null;
+    this.areaPoints = [];
+    this.arraySourceIds = [];
     this.overlay?.clearPreviewStretch?.();
     this.renderer?.clearSnapGlyph?.();
     if (this.container) this.container.style.cursor = '';
@@ -115,18 +139,25 @@ export class CadUtilityToolsController {
 
   getStatusPrompt() {
     if (!this.activeTool) return '';
-    if (this.activeTool === CadUtilityTool.EXPLODE) {
-      return 'EXPLODE: Click Polyline or Block Insert to explode [Esc: Cancel]';
-    }
+    if (this.activeTool === CadUtilityTool.EXPLODE) return 'EXPLODE: Click Polyline or Block Insert to explode [Esc: Cancel]';
+    if (this.activeTool === CadUtilityTool.SELECTSIMILAR) return 'SELECTSIMILAR: Click source entity to match type & layer [Esc: Cancel]';
     if (this.activeTool === CadUtilityTool.MATCHPROP) {
       return this.step === 1
         ? 'MATCHPROP: Select source entity [Esc: Cancel]'
         : `MATCHPROP (${this.sourceEntity?.type || 'SRC'}): Click target entity to match properties [Esc: Done]`;
     }
     if (this.activeTool === CadUtilityTool.DIST) {
+      return this.step === 1 ? 'DIST: Specify first point [Esc: Cancel]' : 'DIST: Specify second point [Esc: Cancel]';
+    }
+    if (this.activeTool === CadUtilityTool.AREA) {
+      return this.areaPoints.length === 0
+        ? 'AREA: Click Circle/Polyline or specify first corner point [Esc: Cancel]'
+        : `AREA: Specify next vertex (${this.areaPoints.length} pts) [Enter=Compute, Esc=Cancel]`;
+    }
+    if (this.activeTool === CadUtilityTool.ARRAY) {
       return this.step === 1
-        ? 'DIST: Specify first point [Esc: Cancel]'
-        : 'DIST: Specify second point [Esc: Cancel]';
+        ? 'ARRAY: Click source entity to pattern [Esc: Cancel]'
+        : `ARRAY (${this.arraySourceIds.length} sel): Type "RECT rows cols dx dy" or "POLAR count cx,cy [angle]" [Esc: Cancel]`;
     }
     return '';
   }
@@ -290,7 +321,100 @@ export class CadUtilityToolsController {
       return { ok: true, stage: 'complete', measurement: m };
     }
 
+    if (this.activeTool === CadUtilityTool.AREA) {
+      if (this.areaPoints.length === 0 && hitEntity) {
+        const entityArea = computeEntityAreaAndPerimeter(hitEntity);
+        if (entityArea) {
+          this.lastMeasurement = entityArea;
+          this.activeTool = null;
+          this.step = 0;
+          this.areaPoints = [];
+          this.overlay?.clearPreviewStretch?.();
+          this.renderer?.clearSnapGlyph?.();
+          if (this.container) this.container.style.cursor = '';
+          this.emit('debug:trace', { scope: 'cad-modify', event: 'AREA_MEASURE', ok: true, timestamp: Date.now(), details: entityArea });
+          this.onPromptChange(entityArea.summary);
+          return { ok: true, stage: 'complete', measurement: entityArea };
+        }
+      }
+      if (!clickPoint) return null;
+      this.areaPoints.push({ x: clickPoint.x, y: clickPoint.y, z: clickPoint.z || 0 });
+      this.firstPoint = this.areaPoints.at(-1);
+      this.onPromptChange(this.getStatusPrompt());
+      return { ok: true, stage: 'vertex', count: this.areaPoints.length };
+    }
+
+    if (this.activeTool === CadUtilityTool.ARRAY) {
+      if (this.step === 1 || !this.arraySourceIds.length) {
+        const picked = hitEntity || this._pickEntityAt(null, clickPoint);
+        if (!picked) {
+          this.onPromptChange(this.getStatusPrompt());
+          return null;
+        }
+        this.arraySourceIds = [picked.id];
+        this.cadSession.selectionManager?.select?.([picked.id]);
+        this.renderer?.highlightEntityIds?.([picked.id]);
+        this.step = 2;
+        this.onPromptChange(this.getStatusPrompt());
+        return { ok: true, stage: 'source', entityIds: this.arraySourceIds };
+      }
+      return null;
+    }
+
+    if (this.activeTool === CadUtilityTool.SELECTSIMILAR) {
+      const picked = hitEntity || this._pickEntityAt(null, clickPoint);
+      if (!picked || typeof this.onSelectSimilar !== 'function') return null;
+      this.activeTool = null;
+      this.step = 0;
+      if (this.container) this.container.style.cursor = '';
+      return this.onSelectSimilar(picked);
+    }
+
     return null;
+  }
+
+  finishAreaContour() {
+    if (this.activeTool !== CadUtilityTool.AREA || this.areaPoints.length < 3) return null;
+    const m = computePolygonAreaAndPerimeter(this.areaPoints, true);
+    this.lastMeasurement = m;
+    this.activeTool = null;
+    this.step = 0;
+    this.firstPoint = null;
+    this.areaPoints = [];
+    this.overlay?.clearPreviewStretch?.();
+    this.renderer?.clearSnapGlyph?.();
+    if (this.container) this.container.style.cursor = '';
+    this.emit('debug:trace', { scope: 'cad-modify', event: 'AREA_MEASURE', ok: true, timestamp: Date.now(), details: m });
+    this.onPromptChange(m.summary);
+    return { ok: true, stage: 'complete', measurement: m };
+  }
+
+  executeArray(params = {}) {
+    const ids = this.arraySourceIds.length ? this.arraySourceIds : (this.cadSession?.selectionManager?.getIds?.() || []);
+    if (!ids.length) {
+      this.onPromptChange('ARRAY: Select entities first');
+      return { ok: false, error: 'No source entities selected' };
+    }
+    try {
+      const cmd = new ArrayEntitiesCommand(ids, params);
+      const res = this.cadSession.executeCommand(cmd);
+      this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
+      const created = cmd.createdEntities || [];
+      const createdIds = created.map((e) => e.id);
+      this.cadSession.selectionManager?.select?.(createdIds);
+      this.gripController?.setSelectedEntities?.(created, this.cadSession.document);
+      this.renderer?.highlightEntityIds?.(createdIds);
+      this.activeTool = null;
+      this.step = 0;
+      this.arraySourceIds = [];
+      if (this.container) this.container.style.cursor = '';
+      this.emit('debug:trace', { scope: 'cad-modify', event: 'ARRAY_COMMIT', ok: true, timestamp: Date.now(), details: { mode: cmd.mode, count: created.length } });
+      this.onPromptChange(`ARRAY: Created ${created.length} copies`);
+      return { ok: true, entities: created, renderModel: res.renderModel };
+    } catch (err) {
+      this.onPromptChange(`ARRAY error: ${err?.message || err}`);
+      return { ok: false, error: err?.message || String(err) };
+    }
   }
 
   handlePointerMove(ev) {
@@ -310,11 +434,26 @@ export class CadUtilityToolsController {
       this.overlay?.setPreviewStretch?.(this.firstPoint, pt);
       const m = formatDistanceMeasurement(this.firstPoint, pt);
       this.onPromptChange(`DIST: L=${m.distance.toFixed(1)} mm (ΔX=${m.dx.toFixed(1)}, ΔY=${m.dy.toFixed(1)}, ∠=${m.angleDeg.toFixed(1)}°)`);
+    } else if (this.activeTool === CadUtilityTool.AREA && this.areaPoints.length >= 1) {
+      this.overlay?.setPreviewStretch?.(this.areaPoints.at(-1), pt);
+      if (this.areaPoints.length >= 2) {
+        const live = computePolygonAreaAndPerimeter([...this.areaPoints, pt], true);
+        this.onPromptChange(`AREA: ${live.areaMm2.toFixed(1)} mm² (${this.areaPoints.length} pts) [Enter=Compute]`);
+      }
     }
   }
 
   handleKeyDown(ev) {
     if (!this.activeTool) return false;
+    if (ev.key === 'Enter' && this.activeTool === CadUtilityTool.AREA && this.areaPoints.length >= 3) {
+      const isTyping = /input|textarea|select/i.test(ev.target?.tagName || '');
+      if (!isTyping) {
+        this.finishAreaContour();
+        ev.preventDefault?.();
+        ev.stopPropagation?.();
+        return true;
+      }
+    }
     if (ev.key === 'Escape') {
       this.cancelTool();
       ev.preventDefault?.();
