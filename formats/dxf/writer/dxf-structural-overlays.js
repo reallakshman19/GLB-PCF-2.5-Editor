@@ -70,7 +70,9 @@ export function entityOverlays(before, doc, newline, patches, validateReferences
       last=start;retained.add(start);
       const topology=['LWPOLYLINE','POLYLINE'].includes(after.type) && old.geometry.vertices?.length!==after.geometry.vertices?.length;
       const splineTopology=after.type==='SPLINE' && ['controlPoints','fitPoints','knots','weights'].some(k=>old.geometry[k]?.length!==after.geometry[k]?.length);
-      if(old.type!==after.type || topology || splineTopology) {
+      const leaderTopology=after.type==='LEADER' && old.geometry.vertices?.length!==after.geometry.vertices?.length;
+      const hatchRewrite=after.type==='HATCH' && (after.state.modified || !same(old,after));
+      if(old.type!==after.type || topology || splineTopology || leaderTopology || hatchRewrite) {
         const span=old.source.sequenceSpan || old.source.span;
         patches.push({start:span.start,end:span.end,bytes:encodeRecord(after,doc,newline,old)});
       } else {

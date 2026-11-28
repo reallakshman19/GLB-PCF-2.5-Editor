@@ -6,6 +6,8 @@
  * Supports both single-entity detailed inspection and multi-entity aggregation.
  */
 
+import { computeEntityAreaAndPerimeter } from '../../../core/geometry/cad-area-math.js';
+
 export const CAD_ACI_OPTIONS = Object.freeze([
   { value: 256, label: 'ByLayer (256)' },
   { value: 0, label: 'ByBlock (0)' },
@@ -56,65 +58,26 @@ export function computeEntityLength(entity) {
   if (!entity || !entity.geometry) return 0;
   const g = entity.geometry;
   const type = String(entity.type || '').toUpperCase();
-
-  switch (type) {
-    case 'LINE': {
-      if (!g.start || !g.end) return 0;
-      const dx = (g.end.x || 0) - (g.start.x || 0);
-      const dy = (g.end.y || 0) - (g.start.y || 0);
-      const dz = (g.end.z || 0) - (g.start.z || 0);
-      return Math.sqrt(dx * dx + dy * dy + dz * dz);
-    }
-    case 'CIRCLE': {
-      const r = Number(g.radius) || 0;
-      return r > 0 ? 2 * Math.PI * r : 0;
-    }
-    case 'ARC': {
-      const r = Number(g.radius) || 0;
-      let span = (g.endAngle ?? 360) - (g.startAngle ?? 0);
-      if (span < 0) span += 360;
-      return r > 0 ? (span * Math.PI / 180) * r : 0;
-    }
-    case 'LWPOLYLINE':
-    case 'POLYLINE': {
-      const v = Array.isArray(g.vertices) ? g.vertices : [];
-      if (v.length < 2) return 0;
-      let total = 0;
-      const count = g.closed ? v.length : v.length - 1;
-      for (let i = 0; i < count; i++) {
-        const p1 = v[i];
-        const p2 = v[(i + 1) % v.length];
-        const dx = (p2.x || 0) - (p1.x || 0);
-        const dy = (p2.y || 0) - (p1.y || 0);
-        total += Math.sqrt(dx * dx + dy * dy);
-      }
-      return total;
-    }
-    default:
-      return 0;
+  if (type === 'LINE') {
+    if (!g.start || !g.end) return 0;
+    const dx = (g.end.x || 0) - (g.start.x || 0);
+    const dy = (g.end.y || 0) - (g.start.y || 0);
+    const dz = (g.end.z || 0) - (g.start.z || 0);
+    return Math.sqrt(dx * dx + dy * dy + dz * dz);
   }
+  const metrics = computeEntityAreaAndPerimeter(entity);
+  return metrics?.perimeterMm || 0;
 }
 
 export function computeEntityArea(entity) {
   if (!entity || !entity.geometry) return 0;
-  const g = entity.geometry;
   const type = String(entity.type || '').toUpperCase();
-
-  if (type === 'CIRCLE') {
-    const r = Number(g.radius) || 0;
-    return r > 0 ? Math.PI * r * r : 0;
+  if (type === 'LWPOLYLINE' || type === 'POLYLINE') {
+    if (!(entity.geometry.closed ?? entity.geometry.isClosed)) return 0;
   }
-  if ((type === 'LWPOLYLINE' || type === 'POLYLINE') && g.closed) {
-    const v = Array.isArray(g.vertices) ? g.vertices : [];
-    if (v.length < 3) return 0;
-    let sum = 0;
-    for (let i = 0; i < v.length; i++) {
-      const j = (i + 1) % v.length;
-      sum += (v[i].x || 0) * (v[j].y || 0) - (v[j].x || 0) * (v[i].y || 0);
-    }
-    return Math.abs(sum) / 2;
-  }
-  return 0;
+  if (type === 'ARC') return 0;
+  const metrics = computeEntityAreaAndPerimeter(entity);
+  return metrics?.areaMm2 || 0;
 }
 
 export function formatCadInspectorSections(entity, renderPrim = null) {
@@ -219,14 +182,87 @@ export function formatCadInspectorSections(entity, renderPrim = null) {
 
     case 'DIMENSION': {
       const dp = geom.defPoints || {};
-      const dimText = entity?.attributes?.text || renderPrim?.text || '—';
+      const rawText = entity?.attributes?.text ?? renderPrim?.text ?? '';
+      const dimText = rawText || '<auto>';
       const dimType = (entity?.attributes?.dimType ?? 0) & 7;
       const typeLabel = dimType === 1 ? 'Aligned' : dimType === 4 ? 'Radius' : 'Linear';
-      geomRows.push({ label: 'Measurement', value: dimText, highlight: true });
+      geomRows.push({ label: 'Measurement', value: dimText, highlight: true, editable: Boolean(entity), field: 'text', type: 'text', rawValue: String(rawText) });
       geomRows.push({ label: 'Dim Type', value: typeLabel });
       if (dp.p13) geomRows.push({ label: 'Origin 1', value: formatPoint(dp.p13) });
       if (dp.p14) geomRows.push({ label: 'Origin 2', value: formatPoint(dp.p14) });
       if (dp.p10) geomRows.push({ label: 'Dim Line Pt', value: formatPoint(dp.p10) });
+      break;
+    }
+
+    case 'ELLIPSE': {
+      const center = geom.center || renderPrim?.center;
+      const majorAxis = geom.majorAxis || renderPrim?.majorAxis || { x: 1, y: 0, z: 0 };
+      const majorRadius = Math.hypot(majorAxis.x || 0, majorAxis.y || 0);
+      const majorAngleDeg = (Math.atan2(majorAxis.y || 0, majorAxis.x || 1) * 180) / Math.PI;
+      const ratio = geom.ratio ?? renderPrim?.sourceRatio ?? 1;
+      const startParam = geom.startParam ?? renderPrim?.startParam ?? 0;
+      const endParam = geom.endParam ?? renderPrim?.endParam ?? (Math.PI * 2);
+      geomRows.push({ label: 'Center (X, Y, Z)', value: formatPoint(center), editable: Boolean(entity && center), field: 'center', type: 'point2', rawPoint: center });
+      geomRows.push({ label: 'Major Radius', value: formatNum(majorRadius), editable: Boolean(entity), field: 'majorRadius', type: 'number', min: 0.001, rawValue: majorRadius });
+      geomRows.push({ label: 'Major Angle', value: `${formatNum(majorAngleDeg, 2)}°`, editable: Boolean(entity), field: 'rotation', type: 'number', rawValue: majorAngleDeg });
+      geomRows.push({ label: 'Axis Ratio', value: formatNum(ratio), editable: Boolean(entity), field: 'ratio', type: 'number', min: 0.01, max: 1, rawValue: Number(ratio) });
+      geomRows.push({ label: 'Start Param', value: formatNum(startParam), editable: Boolean(entity), field: 'startParam', type: 'number', rawValue: Number(startParam) });
+      geomRows.push({ label: 'End Param', value: formatNum(endParam), editable: Boolean(entity), field: 'endParam', type: 'number', rawValue: Number(endParam) });
+      const perim = computeEntityLength(entity);
+      const area = computeEntityArea(entity);
+      if (perim > 0) geomRows.push({ label: 'Perimeter', value: formatNum(perim) });
+      if (area > 0) geomRows.push({ label: 'Area', value: formatNum(area) });
+      break;
+    }
+
+    case 'SPLINE': {
+      const cps = Array.isArray(geom.controlPoints) ? geom.controlPoints : (renderPrim?.controlPoints || []);
+      const isClosed = Boolean(entity ? (entity.attributes?.flags & 1) : renderPrim?.closed);
+      const degree = geom.degree ?? renderPrim?.degree ?? 3;
+      geomRows.push({ label: 'Degree', value: String(degree) });
+      geomRows.push({ label: 'Closed', value: isClosed ? 'Yes' : 'No', editable: Boolean(entity), field: 'closed', type: 'boolean-select', rawValue: isClosed });
+      geomRows.push({ label: 'Control Points', value: String(cps.length) });
+      const len = computeEntityLength(entity);
+      if (len > 0) geomRows.push({ label: 'Approx Length', value: formatNum(len) });
+      break;
+    }
+
+    case 'LEADER': {
+      const verts = Array.isArray(geom.vertices) ? geom.vertices : (renderPrim?.vertices || []);
+      const tip = verts[0];
+      const landing = verts[verts.length - 1];
+      if (tip) geomRows.push({ label: 'Tip (X, Y, Z)', value: formatPoint(tip), editable: Boolean(entity), field: 'start', type: 'point2', rawPoint: tip });
+      if (landing) geomRows.push({ label: 'Landing (X, Y, Z)', value: formatPoint(landing), editable: Boolean(entity), field: 'end', type: 'point2', rawPoint: landing });
+      geomRows.push({ label: 'Vertices', value: String(verts.length) });
+      const len = computeEntityLength(entity);
+      if (len > 0) geomRows.push({ label: 'Total Length', value: formatNum(len) });
+      break;
+    }
+
+    case 'HATCH': {
+      const attrs = entity?.attributes || {};
+      const patternName = String(attrs.patternName || renderPrim?.pattern || 'SOLID');
+      const isSolid = Boolean(attrs.isSolid ?? renderPrim?.isSolid);
+      const angle = attrs.angle ?? renderPrim?.angle ?? 0;
+      const scale = attrs.scale ?? renderPrim?.scale ?? 1;
+      const boundaries = Array.isArray(geom.boundaries) ? geom.boundaries : (renderPrim?.boundaries || []);
+      geomRows.push({
+        label: 'Pattern',
+        value: patternName,
+        editable: Boolean(entity),
+        field: 'patternName',
+        type: 'geometry-select',
+        options: ['SOLID', 'ANSI31', 'ANSI32', 'ANSI37', 'NET'],
+        rawValue: patternName,
+      });
+      geomRows.push({ label: 'Solid Fill', value: isSolid ? 'Yes' : 'No', editable: Boolean(entity), field: 'isSolid', type: 'boolean-select', rawValue: isSolid });
+      geomRows.push({ label: 'Angle', value: `${formatNum(angle, 2)}°`, editable: Boolean(entity), field: 'angle', type: 'number', rawValue: Number(angle) });
+      geomRows.push({ label: 'Scale', value: formatNum(scale), editable: Boolean(entity), field: 'hatchScale', type: 'number', min: 0.01, rawValue: Number(scale) });
+      geomRows.push({ label: 'Boundary Loops', value: String(boundaries.length) });
+      const perim = computeEntityLength(entity);
+      const area = computeEntityArea(entity);
+      if (perim > 0) geomRows.push({ label: 'Perimeter', value: formatNum(perim) });
+      if (area > 0) geomRows.push({ label: 'Area', value: formatNum(area) });
       break;
     }
 

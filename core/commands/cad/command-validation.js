@@ -37,7 +37,7 @@ export function validateCommand(command,document) {
     if(!target || target.locked || target.frozen) throw new Error('Unavailable target layer');
   }
   if(command.name==='EDIT_TEXT') {
-    if(entities.some(e=>!['TEXT','MTEXT','ATTRIB'].includes(e.type))) throw new Error('Text entity required');
+    if(entities.some(e=>!['TEXT','MTEXT','ATTRIB','DIMENSION'].includes(e.type))) throw new Error('Text entity required');
     if(command.updates.height!=null && command.updates.height<=0) throw new Error('Text height must be positive');
     if(command.updates.styleName && !document.tables.textStyles.getRecord?.(command.updates.styleName)) throw new Error('Unknown text style');
   }

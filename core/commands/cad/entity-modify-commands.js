@@ -225,7 +225,13 @@ export class EditTextCommand extends CadCommand {
     this.beforeSnapshot = snapshotEntityState(entity);
 
     if (this.updates.text != null) {
-      if (entity.attributes) entity.attributes.text = String(this.updates.text);
+      if (entity.attributes) {
+        entity.attributes.text = String(this.updates.text);
+        // Clear cached anonymous *D dimension block when overriding dimension text so 2D projection reflects the override.
+        if (entity.type === 'DIMENSION' && entity.attributes.blockName) {
+          entity.attributes.blockName = '';
+        }
+      }
     }
     if (this.updates.height != null) {
       if (entity.attributes) entity.attributes.height = Number(this.updates.height);

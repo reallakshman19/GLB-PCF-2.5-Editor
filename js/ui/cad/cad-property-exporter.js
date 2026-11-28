@@ -22,7 +22,7 @@ function roundNum(n, decimals = 3) {
 }
 
 export function buildEntityPropertyRecord(entity) {
-  if (!entity) return null;
+  if (!entity || entity.state?.deleted) return null;
   const g = entity.geometry || {};
   const a = entity.attributes || {};
   const s = entity.style || {};
@@ -35,34 +35,96 @@ export function buildEntityPropertyRecord(entity) {
   const length = computeEntityLength(entity);
   const area = computeEntityArea(entity);
 
+  const verts = Array.isArray(g.vertices) ? g.vertices : [];
+  const startPt = g.start || ((type === 'LEADER' || type === 'LWPOLYLINE' || type === 'POLYLINE') && verts.length ? verts[0] : null) || g.insertionPoint || g.point || null;
+  const endPt = g.end || ((type === 'LEADER' || type === 'LWPOLYLINE' || type === 'POLYLINE') && verts.length >= 2 ? verts[verts.length - 1] : null);
+  const majorRadius = type === 'ELLIPSE' && g.majorAxis
+    ? Math.hypot(g.majorAxis.x ?? 0, g.majorAxis.y ?? 0)
+    : null;
+  const radiusVal = g.radius ?? majorRadius;
+  const angleVal = type === 'LINE' && g.start && g.end
+    ? (Math.atan2((g.end.y || 0) - (g.start.y || 0), (g.end.x || 0) - (g.start.x || 0)) * 180) / Math.PI
+    : type === 'ELLIPSE' && g.majorAxis
+      ? (Math.atan2(g.majorAxis.y || 0, g.majorAxis.x || 1) * 180) / Math.PI
+      : type === 'HATCH'
+        ? (a.angle ?? null)
+        : type === 'INSERT'
+          ? (g.rotation ?? null)
+          : type === 'ARC'
+            ? (g.startAngle ?? null)
+            : null;
+  const scaleVal = type === 'HATCH'
+    ? roundNum(a.scale, 3)
+    : type === 'ELLIPSE'
+      ? roundNum(g.ratio, 3)
+      : type === 'INSERT' && g.scale
+        ? roundNum(g.scale.x ?? 1, 3)
+        : '';
+  const patternOrBlock = type === 'HATCH'
+    ? String(a.patternName || (a.isSolid ? 'SOLID' : 'ANSI31'))
+    : type === 'INSERT'
+      ? String(a.blockName || '')
+      : type === 'DIMENSION'
+        ? `DIM_${(a.dimType ?? 0) & 7}`
+        : '';
+
   return {
     handle,
     type,
     layer,
     color,
-    startX: roundNum(g.start?.x),
-    startY: roundNum(g.start?.y),
-    startZ: roundNum(g.start?.z),
-    endX: roundNum(g.end?.x),
-    endY: roundNum(g.end?.y),
-    endZ: roundNum(g.end?.z),
+    startX: roundNum(startPt?.x),
+    startY: roundNum(startPt?.y),
+    startZ: roundNum(startPt?.z),
+    endX: roundNum(endPt?.x),
+    endY: roundNum(endPt?.y),
+    endZ: roundNum(endPt?.z),
     centerX: roundNum(g.center?.x),
     centerY: roundNum(g.center?.y),
-    radius: roundNum(g.radius),
+    radius: roundNum(radiusVal),
     length: length > 0 ? roundNum(length) : '',
     area: area > 0 ? roundNum(area) : '',
     text: a.text || a.rawText || '',
+    patternOrBlock,
+    angle: roundNum(angleVal, 2),
+    scale: scaleVal,
+  };
+}
+
+export function buildScheduleSummary(entities = []) {
+  const list = Array.isArray(entities) ? entities.filter((e) => e && !e.state?.deleted) : [];
+  const byType = {};
+  const byLayer = {};
+  let totalLengthMm = 0;
+  let totalAreaMm2 = 0;
+
+  for (const ent of list) {
+    const type = String(ent.type || 'UNKNOWN').toUpperCase();
+    const layer = ent.layerId || ent.layer || '0';
+    byType[type] = (byType[type] || 0) + 1;
+    byLayer[layer] = (byLayer[layer] || 0) + 1;
+    totalLengthMm += computeEntityLength(ent);
+    totalAreaMm2 += computeEntityArea(ent);
+  }
+
+  return {
+    totalEntities: list.length,
+    totalLengthMm,
+    totalAreaMm2,
+    byType,
+    byLayer,
   };
 }
 
 export function entitiesToCsvString(entities = []) {
-  const list = Array.isArray(entities) ? entities.filter(Boolean) : [];
+  const list = Array.isArray(entities) ? entities.filter((e) => e && !e.state?.deleted) : [];
   const headers = [
     'Handle', 'Type', 'Layer', 'Color',
     'Start_X', 'Start_Y', 'Start_Z',
     'End_X', 'End_Y', 'End_Z',
     'Center_X', 'Center_Y', 'Radius',
     'Length', 'Area', 'Text',
+    'Pattern_Or_Block', 'Angle', 'Scale',
   ];
 
   const rows = [headers.join(',')];
@@ -86,6 +148,9 @@ export function entitiesToCsvString(entities = []) {
       escCsv(rec.length),
       escCsv(rec.area),
       escCsv(rec.text),
+      escCsv(rec.patternOrBlock),
+      escCsv(rec.angle),
+      escCsv(rec.scale),
     ];
     rows.push(values.join(','));
   }
@@ -94,13 +159,16 @@ export function entitiesToCsvString(entities = []) {
 }
 
 export function entitiesToJsonString(entities = []) {
-  const list = Array.isArray(entities) ? entities.filter(Boolean) : [];
+  const list = Array.isArray(entities) ? entities.filter((e) => e && !e.state?.deleted) : [];
   const records = list.map(buildEntityPropertyRecord).filter(Boolean);
-  return JSON.stringify({ count: records.length, exportedAt: new Date().toISOString(), entities: records }, null, 2);
+  const summary = buildScheduleSummary(list);
+  return JSON.stringify({ count: records.length, exportedAt: new Date().toISOString(), summary, entities: records }, null, 2);
 }
 
 export function downloadBlob(content, filename, mimeType = 'text/plain') {
-  if (typeof document === 'undefined') return false;
+  if (typeof document === 'undefined' || !document.body || typeof Blob === 'undefined' || typeof URL?.createObjectURL !== 'function') {
+    return false;
+  }
   try {
     const blob = new Blob([content], { type: mimeType });
     const url = URL.createObjectURL(blob);

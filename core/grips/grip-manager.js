@@ -226,6 +226,67 @@ export class GripManager {
         break;
       }
 
+      case 'ELLIPSE': {
+        const c = g.center ? { x: g.center.x, y: g.center.y, z: g.center.z ?? 0 } : null;
+        const m = g.majorAxis || { x: 1, y: 0, z: 0 };
+        const majorLen = Math.hypot(m.x ?? 0, m.y ?? 0);
+        const ratio = Math.min(1, Math.max(0.01, Number(g.ratio) || 1));
+        if (!c || majorLen <= 1e-9) break;
+
+        grips.push(new GripPoint({
+          id: `grip:${id}:CENTER`,
+          entityId: id,
+          role: GripRole.CENTER,
+          point: c,
+        }));
+
+        const minor = { x: -(m.y ?? 0) * ratio, y: (m.x ?? 0) * ratio, z: 0 };
+        const pts = [
+          { idx: 0, pt: { x: c.x + (m.x ?? 0), y: c.y + (m.y ?? 0), z: c.z } },
+          { idx: 1, pt: { x: c.x - (m.x ?? 0), y: c.y - (m.y ?? 0), z: c.z } },
+          { idx: 2, pt: { x: c.x + minor.x, y: c.y + minor.y, z: c.z } },
+          { idx: 3, pt: { x: c.x - minor.x, y: c.y - minor.y, z: c.z } },
+        ];
+        for (const item of pts) {
+          grips.push(new GripPoint({
+            id: `grip:${id}:QUADRANT:${item.idx}`,
+            entityId: id,
+            role: GripRole.QUADRANT,
+            point: item.pt,
+            vertexIndex: item.idx,
+          }));
+        }
+        break;
+      }
+
+      case 'SPLINE': {
+        const cps = Array.isArray(g.controlPoints) ? g.controlPoints : [];
+        cps.forEach((cp, idx) => {
+          grips.push(new GripPoint({
+            id: `grip:${id}:VERTEX:${idx}`,
+            entityId: id,
+            role: GripRole.VERTEX,
+            point: { x: cp.x ?? 0, y: cp.y ?? 0, z: cp.z ?? 0 },
+            vertexIndex: idx,
+          }));
+        });
+        break;
+      }
+
+      case 'LEADER': {
+        const verts = Array.isArray(g.vertices) ? g.vertices : [];
+        verts.forEach((v, idx) => {
+          grips.push(new GripPoint({
+            id: `grip:${id}:VERTEX:${idx}`,
+            entityId: id,
+            role: GripRole.VERTEX,
+            point: { x: v.x ?? 0, y: v.y ?? 0, z: v.z ?? 0 },
+            vertexIndex: idx,
+          }));
+        });
+        break;
+      }
+
       default:
         break;
     }

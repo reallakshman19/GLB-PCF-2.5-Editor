@@ -317,6 +317,23 @@ export class CadInspectorController {
       return;
     }
 
+    if (row.type === 'geometry-select' && singleEntity) {
+      const raw = String(row.rawValue ?? row.value ?? '').trim();
+      const baseOpts = Array.isArray(row.options) ? [...row.options] : [];
+      if (raw && !baseOpts.includes(raw)) baseOpts.push(raw);
+      const select = this._createStyledSelect(
+        row.field,
+        baseOpts.map((v) => ({ value: v, label: v })),
+        raw
+      );
+      select.onchange = () => {
+        if (!select.value) return;
+        this._commitInspectorCommand(new EditGeometryCommand(singleEntity.id, { [row.field]: select.value }), [singleEntity.id]);
+      };
+      tdValue.appendChild(select);
+      return;
+    }
+
     if (row.type === 'boolean-select' && singleEntity) {
       const select = this._createStyledSelect(
         row.field,
@@ -387,7 +404,7 @@ export class CadInspectorController {
       this._styleInput(input);
       input.onchange = () => {
         const num = Number(input.value);
-        if (!Number.isFinite(num) || (row.min != null && num < row.min)) {
+        if (!Number.isFinite(num) || (row.min != null && num < row.min) || (row.max != null && num > row.max)) {
           input.value = String(Math.round(initialNum * 1000) / 1000);
           return;
         }

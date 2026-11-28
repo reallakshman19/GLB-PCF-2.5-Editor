@@ -53,12 +53,14 @@ export class GripEditCommand extends CadCommand {
   validateOperands(document,[entity]) {
     const g=entity.geometry,role=this.grip.role,n=this.grip.vertexIndex,z=sourcePlaneZ(entity);
     if(z==null || this.grip.entityId!==entity.id)throw new Error('Unsupported or mismatched source grip');
-    const roles={LINE:['START','END','MID'],CIRCLE:['CENTER','QUADRANT'],ARC:['CENTER','START','END','MID'],LWPOLYLINE:['VERTEX','MID'],POLYLINE:['VERTEX','MID'],TEXT:['INSERTION'],MTEXT:['INSERTION'],INSERT:['INSERTION']};
+    const roles={LINE:['START','END','MID'],CIRCLE:['CENTER','QUADRANT'],ARC:['CENTER','START','END','MID'],LWPOLYLINE:['VERTEX','MID'],POLYLINE:['VERTEX','MID'],TEXT:['INSERTION'],MTEXT:['INSERTION'],INSERT:['INSERTION'],ELLIPSE:['CENTER','QUADRANT'],SPLINE:['VERTEX'],LEADER:['VERTEX']};
     if(!roles[entity.type]?.includes(role))throw new Error('Unsupported native grip role');
+    if(entity.type==='SPLINE' && (!Number.isInteger(n) || n<0 || n>=(g.controlPoints?.length||0)))throw new Error('Invalid native spline grip vertex');
     if(g.vertices && (!Number.isInteger(n) || n<0 || n>=g.vertices.length || (role==='MID' && !(g.closed ?? g.isClosed) && n===g.vertices.length-1)))throw new Error('Invalid native grip vertex');
     if(g.vertices && !(entity.attributes.flags&8) && this.newPosition.z!==z)throw new Error('2D polyline vertex must retain source elevation');
-    if(['CIRCLE','ARC'].includes(entity.type) && role!=='CENTER') {
+    if(['CIRCLE','ARC','ELLIPSE'].includes(entity.type) && role!=='CENTER') {
       if(this.newPosition.z!==z || Math.hypot(this.newPosition.x-g.center.x,this.newPosition.y-g.center.y)<=1e-9)throw new Error('Invalid circular grip target plane/radius');
+      if(entity.type==='ELLIPSE' && ![0,1,2,3].includes(n))throw new Error('Invalid ellipse quadrant grip index');
     }
     if(entity.type==='INSERT' && entity.attributes.attribs?.length)throw new Error('Owned INSERT grip requires native association closure');
     for(const point of [this.newPosition,this.basePosition])if(!Number.isFinite(point.x) || !Number.isFinite(point.y) || !Number.isFinite(point.z))throw new Error('Non-finite grip operand');
@@ -159,6 +161,49 @@ export class GripEditCommand extends CadCommand {
       case 'INSERT': {
         if (role === GripRole.INSERTION) {
           for(const key of ['insertionPoint','alignmentPoint','point'])if(g[key])g[key]={x:g[key].x+dx,y:g[key].y+dy,z:(g[key].z ?? 0)+dz};
+        }
+        break;
+      }
+
+      case 'ELLIPSE': {
+        const c = g.center || { x: 0, y: 0, z: 0 };
+        if (role === GripRole.CENTER) {
+          g.center = { x: this.newPosition.x, y: this.newPosition.y, z: this.newPosition.z };
+        } else if (role === GripRole.QUADRANT) {
+          const vx = this.newPosition.x - c.x;
+          const vy = this.newPosition.y - c.y;
+          const vIdx = this.grip.vertexIndex;
+          if (vIdx === 0 || vIdx === 1) {
+            const sign = vIdx === 0 ? 1 : -1;
+            if (Math.hypot(vx, vy) > 1e-6) {
+              g.majorAxis = { x: vx * sign, y: vy * sign, z: g.majorAxis?.z ?? 0 };
+            }
+          } else if (vIdx === 2 || vIdx === 3) {
+            const m = g.majorAxis || { x: 1, y: 0 };
+            const majorLen = Math.hypot(m.x ?? 0, m.y ?? 0);
+            const dist = Math.hypot(vx, vy);
+            if (majorLen > 1e-6 && dist > 1e-6) {
+              g.ratio = Math.min(1, Math.max(0.01, dist / majorLen));
+            }
+          }
+        }
+        break;
+      }
+
+      case 'SPLINE': {
+        const cps = g.controlPoints || [];
+        const vIdx = this.grip.vertexIndex;
+        if (role === GripRole.VERTEX && vIdx != null && vIdx >= 0 && vIdx < cps.length) {
+          cps[vIdx] = { x: this.newPosition.x, y: this.newPosition.y, z: this.newPosition.z };
+        }
+        break;
+      }
+
+      case 'LEADER': {
+        const verts = g.vertices || [];
+        const vIdx = this.grip.vertexIndex;
+        if (role === GripRole.VERTEX && vIdx != null && vIdx >= 0 && vIdx < verts.length) {
+          verts[vIdx] = { x: this.newPosition.x, y: this.newPosition.y, z: this.newPosition.z };
         }
         break;
       }

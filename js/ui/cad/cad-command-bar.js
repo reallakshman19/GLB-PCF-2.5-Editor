@@ -10,6 +10,7 @@
  */
 
 import { parseDraftCommandOrThrow } from '../../../editor/draft-command-parser.js';
+import { buildScheduleSummary, exportToCsv, exportToJson } from './cad-property-exporter.js';
 
 const IDLE_TOOL_ALIASES = Object.freeze({
   L: ['draft', 'line'],
@@ -469,6 +470,26 @@ export class CadCommandBar {
         coord._ctx?.renderer?.fitAll?.();
         this.setViewerStatus('View fitted to drawing extents', 'ok');
         return { ok: true, mode: 'aid-fit' };
+      }
+      if (cmd === 'EXPORTCSV' || cmd === 'CSV' || cmd === 'EXPORTJSON' || cmd === 'SCHEDULE' || cmd === 'BOM') {
+        const selected = coord.inspectorController?.selectedEntities;
+        const targetList = selected?.length ? selected : (coord.cadSession?.document?.entities || []);
+        if (cmd === 'EXPORTCSV' || cmd === 'CSV') {
+          const csv = exportToCsv(targetList);
+          this.setViewerStatus(`Exported ${targetList.length} entities to CSV`, 'ok');
+          return { ok: true, mode: 'schedule-export-csv', count: targetList.length, csv };
+        }
+        if (cmd === 'EXPORTJSON') {
+          const json = exportToJson(targetList);
+          this.setViewerStatus(`Exported ${targetList.length} entities to JSON`, 'ok');
+          return { ok: true, mode: 'schedule-export-json', count: targetList.length, json };
+        }
+        const summary = buildScheduleSummary(targetList);
+        this.setViewerStatus(
+          `Schedule: ${summary.totalEntities} entities | Length=${summary.totalLengthMm.toFixed(1)} mm | Area=${summary.totalAreaMm2.toFixed(1)} mm²`,
+          'ok'
+        );
+        return { ok: true, mode: 'schedule-summary', summary };
       }
       const spec = IDLE_TOOL_ALIASES[cmd];
       if (spec) {
