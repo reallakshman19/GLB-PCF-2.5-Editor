@@ -7,6 +7,7 @@
  */
 
 import { buildCadPlanarText } from './cad-text-builder.js';
+import { computeHatchPatternLines } from '../../core/geometry/cad-primitive-generators.js';
 
 const DEFAULT_LINE_COLOR = 0xffffff;
 
@@ -70,6 +71,65 @@ function createPrimitiveObject(prim, THREE, options = {}) {
         : [prim.start || { x: 0, y: 0, z: 0 }, prim.end || { x: 0, y: 0, z: 0 }];
       const pts = rawPoints.map((p) => new THREE.Vector3(p.x, p.y, p.z || 0));
       return createLineMesh(pts, color, prim, THREE);
+    }
+
+    case 'leader': {
+      const rawPoints = Array.isArray(prim.points) ? prim.points : [];
+      if (rawPoints.length < 2) return null;
+      const grp = new THREE.Group();
+      const stemPts = rawPoints.map((p) => new THREE.Vector3(p.x, p.y, p.z || 0));
+      grp.add(createLineMesh(stemPts, color, prim, THREE));
+      if (prim.arrow?.tip && prim.arrow?.left && prim.arrow?.right) {
+        const aPts = [
+          prim.arrow.tip,
+          prim.arrow.left,
+          prim.arrow.right,
+          prim.arrow.tip,
+        ].map((p) => new THREE.Vector3(p.x, p.y, p.z || 0));
+        grp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(aPts), new THREE.LineBasicMaterial({ color })));
+      }
+      return grp;
+    }
+
+    case 'hatch': {
+      const bounds = Array.isArray(prim.boundaries) && prim.boundaries.length
+        ? prim.boundaries
+        : (Array.isArray(prim.points) && prim.points.length >= 3 ? [{ points: prim.points }] : []);
+      if (!bounds.length) return null;
+      const grp = new THREE.Group();
+      for (const b of bounds) {
+        const bPts = b?.points || [];
+        if (bPts.length < 3) continue;
+        const closedPts = [...bPts, bPts[0]].map((p) => new THREE.Vector3(p.x, p.y, p.z || 0));
+        grp.add(createLineMesh(closedPts, color, prim, THREE));
+        if (prim.isSolid && typeof THREE.Shape === 'function' && typeof THREE.ShapeGeometry === 'function') {
+          const shape = new THREE.Shape(bPts.map((p) => new THREE.Vector2(p.x, p.y)));
+          const fillGeo = new THREE.ShapeGeometry(shape);
+          const fillMat = new THREE.MeshBasicMaterial({
+            color,
+            transparent: true,
+            opacity: 0.24,
+            side: THREE.DoubleSide ?? 2,
+          });
+          const fillMesh = new THREE.Mesh(fillGeo, fillMat);
+          fillMesh.position.z = Number(bPts[0]?.z) || 0;
+          grp.add(fillMesh);
+        }
+      }
+      if (!prim.isSolid) {
+        const hatchSegs = computeHatchPatternLines(bounds, {
+          angleDeg: prim.angle ?? 45,
+          spacing: Math.max(10, 120 * (Number(prim.scale) || 1)),
+        });
+        if (hatchSegs.length) {
+          const flat = [];
+          for (const [a, b] of hatchSegs) {
+            flat.push(new THREE.Vector3(a.x, a.y, a.z || 0), new THREE.Vector3(b.x, b.y, b.z || 0));
+          }
+          grp.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(flat), new THREE.LineBasicMaterial({ color })));
+        }
+      }
+      return grp.children.length ? grp : null;
     }
 
     case 'dimension': {

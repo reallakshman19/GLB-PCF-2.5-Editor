@@ -219,9 +219,11 @@ function buildViewerUiBindingsConfig() {
     onShowHudLineMode: () => (ensureCadWorkspace() ? _cad.activateDraftTool('line') : _hudApi?.showLineMode?.()),
     onShowHudPolylineMode: () => (ensureCadWorkspace() ? _cad.activateDraftTool('polyline') : _hudApi?.showPolylineMode?.()),
     onShowHudRectangleMode: () => (ensureCadWorkspace() ? _cad.activateDraftTool('rectangle') : _hudApi?.showPolylineMode?.()),
+    onShowHudPolygonMode: () => (ensureCadWorkspace() ? _cad.activateDraftTool('polygon') : _hudApi?.showPolylineMode?.()),
     onShowHudSplineMode: () => (ensureCadWorkspace() ? _cad.activateDraftTool('spline') : _hudApi?.showSplineMode?.()),
     onShowHudCircleMode: () => (ensureCadWorkspace() ? _cad.activateDraftTool('circle') : _hudApi?.showCircleMode?.()),
     onShowHudArcMode: () => (ensureCadWorkspace() ? _cad.activateDraftTool('arc') : _hudApi?.showArcMode?.()),
+    onShowHudEllipseMode: () => (ensureCadWorkspace() ? _cad.activateDraftTool('ellipse') : _hudApi?.showCircleMode?.()),
     onShowHudInsertMode: (component) => (ensureCadWorkspace() ? _cad.activateInsertTool(component) : _hudApi?.showInsertMode?.(component)),
     onActivateModifyTool: (tool) => {
       if (_cad.hasDocument() && _cad.activateModifyTool(tool) !== false) return;

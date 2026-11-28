@@ -131,3 +131,51 @@ export const DimensionWriter = {
     }
   },
 };
+
+export const HatchWriter = {
+  type: 'HATCH',
+  write(entity, lines) {
+    pushTag(lines, 0, 'HATCH');
+    writeCommonEntityTags(entity, lines);
+
+    const elev = Number(entity.geometry?.elevation) || 0;
+    pushTag(lines, 10, '0');
+    pushTag(lines, 20, '0');
+    pushTag(lines, 30, fmtNum(elev));
+    pushTag(lines, 210, '0');
+    pushTag(lines, 220, '0');
+    pushTag(lines, 230, '1');
+
+    const attrs = entity.attributes || {};
+    const isSolid = Boolean(attrs.isSolid);
+    pushTag(lines, 2, String(attrs.patternName || (isSolid ? 'SOLID' : 'ANSI31')));
+    pushTag(lines, 70, isSolid ? 1 : 0);
+    pushTag(lines, 71, 0);
+
+    const boundaries = (entity.geometry?.boundaries || []).filter((b) => Array.isArray(b?.points) && b.points.length >= 2);
+    pushTag(lines, 91, boundaries.length);
+    for (const b of boundaries) {
+      pushTag(lines, 92, 2);
+      pushTag(lines, 72, 0);
+      pushTag(lines, 73, 1);
+      pushTag(lines, 93, b.points.length);
+      for (const p of b.points) {
+        pushTag(lines, 10, fmtNum(p.x));
+        pushTag(lines, 20, fmtNum(p.y));
+      }
+      pushTag(lines, 97, 0);
+    }
+
+    pushTag(lines, 75, 0);
+    pushTag(lines, 76, 1);
+    if (!isSolid) {
+      pushTag(lines, 52, fmtNum(attrs.angle ?? 45));
+      pushTag(lines, 41, fmtNum(attrs.scale ?? 1));
+      pushTag(lines, 77, 0);
+      pushTag(lines, 78, 0);
+    }
+    pushTag(lines, 98, 1);
+    pushTag(lines, 10, '0');
+    pushTag(lines, 20, '0');
+  },
+};

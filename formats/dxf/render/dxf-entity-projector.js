@@ -286,6 +286,9 @@ export function projectEntity(entity, style, transform, blockContext, ctx) {
             style,
             pattern: entity.attributes?.patternName || 'SOLID',
             isSolid: Boolean(entity.attributes?.isSolid),
+            angle: entity.attributes?.angle ?? 45,
+            scale: entity.attributes?.scale ?? 1,
+            boundaries: entity.geometry?.boundaries || [],
             points: boundaryPoints,
             blockContext: blockContext || null,
           });

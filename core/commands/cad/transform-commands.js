@@ -97,6 +97,14 @@ export function applyTranslation(entity, dx, dy, dz, seen=new Set()) {
 
   transformDefPoints(entity, seen, (pt) => translatePoint(pt, dx, dy, dz));
 
+  if (Array.isArray(g.boundaries)) {
+    for (const b of g.boundaries) {
+      for (const pt of b?.points || []) {
+        if (pt && !seen.has(pt)) { seen.add(pt); translatePoint(pt, dx, dy, dz); }
+      }
+    }
+  }
+
   if ((entity.type==='LWPOLYLINE' || (entity.type==='POLYLINE' && !((g.flags || 0)&8))) && g.elevation!=null) g.elevation+=dz;
   // Also translate subEntities if compound entity (e.g. POLYLINE with VERTEX records)
   if (Array.isArray(entity.attributes?.subEntities)) {
@@ -148,6 +156,17 @@ export function applyRotation(entity, center, angleDeg, seen=new Set()) {
   }
 
   transformDefPoints(entity, seen, (pt) => rotatePoint(pt, center, cos, sin));
+
+  if (Array.isArray(g.boundaries)) {
+    for (const b of g.boundaries) {
+      for (const pt of b?.points || []) {
+        if (pt && !seen.has(pt)) { seen.add(pt); rotatePoint(pt, center, cos, sin); }
+      }
+    }
+  }
+  if (entity.type === 'HATCH' && entity.attributes && Number.isFinite(entity.attributes.angle)) {
+    entity.attributes.angle = (entity.attributes.angle + angleDeg) % 360;
+  }
 
   // Update angles on angle-aware entities
   if (entity.type === 'ARC') {
@@ -218,6 +237,14 @@ function applyScaling(entity, center, sx, sy, sz, seen=new Set()) {
   }
 
   transformDefPoints(entity, seen, (pt) => scalePoint(pt, center, sx, sy, sz));
+
+  if (Array.isArray(g.boundaries)) {
+    for (const b of g.boundaries) {
+      for (const pt of b?.points || []) {
+        if (pt && !seen.has(pt)) { seen.add(pt); scalePoint(pt, center, sx, sy, sz); }
+      }
+    }
+  }
 
   if(g.elevation!=null)g.elevation=(center.z ?? 0)+(g.elevation-(center.z ?? 0))*sz;
   // Dimension scaling

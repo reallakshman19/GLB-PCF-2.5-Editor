@@ -10,6 +10,7 @@ import { parseDraftCommandOrThrow } from '../editor/draft-command-parser.js';
 import { DxfEntity } from '../formats/dxf/model/dxf-entity.js';
 import { DxfBlock } from '../formats/dxf/model/dxf-block.js';
 import { computeEntityAreaAndPerimeter, computePolygonAreaAndPerimeter } from '../core/geometry/cad-area-math.js';
+import { executeShapeMacroCommand } from './macro-cad-bridge-shapes.js';
 import {
   AddEntityCommand,
   ArrayEntitiesCommand,
@@ -47,6 +48,7 @@ function buildClampedKnots(n, degree) {
 const KNOWN_OPT_KEYS = new Set([
   'START', 'END', 'AXIS', 'LAYER', 'RADIUS', 'R', 'ROT', 'H', 'HEIGHT',
   'D', 'D1', 'D2', 'DISTANCE', 'OD', 'BORE', 'PLANE', 'TYPE', 'COLOR',
+  'SIDES', 'RATIO', 'PATTERN', 'ANGLE', 'SCALE', 'SOLID',
 ]);
 
 function splitArgsAndOpts(args = [], knownKeysOnly = false) {
@@ -174,6 +176,10 @@ export function executeCadMacroCommand(name, args, ctx) {
     renderer?.fitAll?.();
     return { message: 'FIT: Framed active drawing' };
   }
+  const shapeRes = executeShapeMacroCommand(cmdName, args, ctx, {
+    target, values, opts, layerId, parseCadPoint, resolvePointSequence, commitEntity,
+  });
+  if (shapeRes) return shapeRes;
   if (cmdName === 'LINE') {
     const { points, closed } = resolvePointSequence(values, opts, ctx);
     if (points.length < 2) throw new Error('LINE requires at least 2 points or START + displacement');
@@ -524,7 +530,8 @@ export function executeCadMacroCommand(name, args, ctx) {
 
 export const CAD_MACRO_COMMANDS = Object.freeze([
   'CAD_NEW', 'EXPORT_DXF', 'UNDO', 'REDO', 'FIT',
-  'RECTANGLE', 'RECT', 'COPY', 'COPY_ENT', 'SCALE', 'SCALE_ENT', 'ROTATE', 'ARRAY', 'AREA',
+  'RECTANGLE', 'RECT', 'POLYGON', 'ELLIPSE', 'LEADER', 'HATCH',
+  'COPY', 'COPY_ENT', 'SCALE', 'SCALE_ENT', 'ROTATE', 'ARRAY', 'AREA',
   'DIM_LINEAR', 'DIM_ALIGNED', 'DIM_RADIUS', 'MTEXT',
   'FILLET', 'CHAMFER', 'OFFSET', 'TRIM', 'EXTEND', 'BREAK', 'JOIN', 'EXPLODE', 'MATCHPROP', 'AUTO_BEND', 'AUTO_TEE',
   'LAYER_NEW', 'LAYER_USE', 'LAYER_SET',

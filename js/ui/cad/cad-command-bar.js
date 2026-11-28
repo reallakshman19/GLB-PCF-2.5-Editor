@@ -21,6 +21,9 @@ const IDLE_TOOL_ALIASES = Object.freeze({
   RECT: ['draft', 'rectangle'],
   RECTANG: ['draft', 'rectangle'],
   RECTANGLE: ['draft', 'rectangle'],
+  PG: ['draft', 'polygon'],
+  POL: ['draft', 'polygon'],
+  POLYGON: ['draft', 'polygon'],
   SPL: ['draft', 'spline'],
   SPLINE: ['draft', 'spline'],
   C: ['draft', 'circle'],
@@ -28,6 +31,8 @@ const IDLE_TOOL_ALIASES = Object.freeze({
   CIRCLE: ['draft', 'circle'],
   A: ['draft', 'arc'],
   ARC: ['draft', 'arc'],
+  EL: ['draft', 'ellipse'],
+  ELLIPSE: ['draft', 'ellipse'],
   VALVE: ['insert', 'VALVE'],
   FLANGE: ['insert', 'FLANGE'],
   TEE: ['insert', 'TEE'],
@@ -93,6 +98,12 @@ const IDLE_TOOL_ALIASES = Object.freeze({
   MT: ['annotate', 'mtext'],
   MTEXT: ['annotate', 'mtext'],
   TEXT: ['annotate', 'mtext'],
+  LE: ['annotate', 'leader'],
+  QL: ['annotate', 'leader'],
+  LEADER: ['annotate', 'leader'],
+  H: ['annotate', 'hatch'],
+  BH: ['annotate', 'hatch'],
+  HATCH: ['annotate', 'hatch'],
 });
 
 export class CadCommandBar {
@@ -209,6 +220,13 @@ export class CadCommandBar {
         return { ok: true, mode: 'draft-finish' };
       }
       const anchor = draft.anchorPoint || this.lastPoint;
+      if (draft.activeTool === 'polygon') {
+        const sidesMatch = raw.match(/^(?:[SN]\s*=\s*)?(\d+)$/i);
+        if (sidesMatch && (!draft.anchorPoint || /^[SN]\s*=/i.test(raw))) {
+          const sides = draft.setPolygonSides(Number(sidesMatch[1]));
+          return { ok: true, mode: 'polygon-sides', sides };
+        }
+      }
       const scalarMatch = raw.match(/^(?:R\s*=\s*)?([+-]?\d+(?:\.\d+)?)$/i);
       if (draft.activeTool === 'circle' && draft.anchorPoint && scalarMatch) {
         const radius = Number(scalarMatch[1]);
@@ -253,10 +271,20 @@ export class CadCommandBar {
     // 3. Active Annotate tool (Dim Linear / Aligned / MText)
     if (annotate?.isToolActive?.()) {
       if (!raw) return null;
-      if (String(annotate.activeTool).toUpperCase() === 'MTEXT' && !/^[+-]?@?[\d.]/.test(raw)) {
+      const aTool = String(annotate.activeTool).toUpperCase();
+      if (aTool === 'HATCH') {
+        const up = raw.toUpperCase();
+        if (up === 'SOLID' || up === 'ANSI31') {
+          annotate.hatchSolid = up === 'SOLID';
+          annotate.hatchPattern = up;
+          annotate._updatePrompt?.();
+          return { ok: true, mode: 'hatch-pattern', pattern: up };
+        }
+      }
+      if ((aTool === 'MTEXT' || aTool === 'LEADER') && !/^[+-]?@?[\d.]/.test(raw)) {
         annotate.pendingText = raw.replace(/^["']|["']$/g, '');
-        this.setViewerStatus(`MTEXT: Next click places "${annotate.pendingText}" [Esc: Cancel]`, 'active');
-        return { ok: true, mode: 'mtext-text' };
+        this.setViewerStatus(`${aTool}: Text set to "${annotate.pendingText}" [Esc: Cancel]`, 'active');
+        return { ok: true, mode: `${aTool.toLowerCase()}-text` };
       }
       try {
         const base = annotate.points?.at?.(-1) || this.lastPoint;

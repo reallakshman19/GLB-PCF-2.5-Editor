@@ -12,13 +12,16 @@
  */
 
 import { DxfEntity } from '../../formats/dxf/model/dxf-entity.js';
-import { AddEntityCommand } from '../../core/commands/cad/index.js';
+import { AddEntityCommand, CompositeCadCommand } from '../../core/commands/cad/index.js';
+import { buildRegularPolygonVertices } from '../../core/geometry/cad-primitive-generators.js';
 
 export const CadAnnotateTool = Object.freeze({
   DIM_LINEAR: 'DIM_LINEAR',
   DIM_ALIGNED: 'DIM_ALIGNED',
   DIM_RADIUS: 'DIM_RADIUS',
   MTEXT: 'MTEXT',
+  LEADER: 'LEADER',
+  HATCH: 'HATCH',
 });
 
 function fmtDimValue(val, unitSuffix = '') {
@@ -50,6 +53,8 @@ export class CadAnnotateController {
     this.textHeight = 220;
     this.pendingText = 'PIPE NOTE';
     this.unitSuffix = 'mm';
+    this.hatchPattern = 'ANSI31';
+    this.hatchSolid = false;
 
     this.THREE = renderer?._three || (typeof window !== 'undefined' && window.THREE) || null;
     this._previewGroup = null;
@@ -130,6 +135,13 @@ export class CadAnnotateController {
     if (!this.activeTool) return;
     if (this.activeTool === CadAnnotateTool.MTEXT) {
       this.onPromptChange(`MTEXT ("${this.pendingText}"): Click text insertion point [Esc: Cancel]`);
+    } else if (this.activeTool === CadAnnotateTool.LEADER) {
+      this.onPromptChange(this.points.length === 0
+        ? `LEADER ("${this.pendingText}"): Click arrow tip point [type text or coords, Esc: Cancel]`
+        : `LEADER ("${this.pendingText}"): Click landing point [Esc: Cancel]`);
+    } else if (this.activeTool === CadAnnotateTool.HATCH) {
+      const pat = this.hatchSolid ? 'SOLID' : this.hatchPattern;
+      this.onPromptChange(`HATCH (${pat}): Click inside or on closed Polyline / Circle [SOLID|ANSI31, Esc: Cancel]`);
     } else if (this.activeTool === CadAnnotateTool.DIM_RADIUS) {
       this.onPromptChange(this.targetCurve
         ? 'DIM RADIUS: Click leader text location [Esc: Cancel]'
@@ -176,6 +188,8 @@ export class CadAnnotateController {
     if ((this.activeTool === CadAnnotateTool.DIM_LINEAR || this.activeTool === CadAnnotateTool.DIM_ALIGNED) && this.points.length === 2) {
       const geom = this._computeDimGeometry(this.activeTool, this.points[0], this.points[1], pt);
       if (geom) this._renderDimPreview(geom);
+    } else if (this.activeTool === CadAnnotateTool.LEADER && this.points.length === 1) {
+      this._renderPreviewLines([[this.points[0], pt]]);
     } else if (this.activeTool === CadAnnotateTool.DIM_RADIUS && this.targetCurve) {
       const rGeom = this._computeRadiusDimGeometry(this.targetCurve, pt);
       if (rGeom) this._renderPreviewLines([[rGeom.center, rGeom.pOut]]);
@@ -190,8 +204,10 @@ export class CadAnnotateController {
     const shouldResolve = this.snapController?.shouldResolvePoint?.(shiftKey) ?? this.snapController?.isSnapEnabled?.();
     const snap = shouldResolve ? this.snapController.resolveSnap(rawPt, this.points[0], { shiftKey }) : null;
     const pt = snap?.point || rawPt;
-    const curve = this.activeTool === CadAnnotateTool.DIM_RADIUS && !this.targetCurve ? this._findNearbyCurve(pt) : null;
-    this.processAction(pt, curve);
+    let target = null;
+    if (this.activeTool === CadAnnotateTool.DIM_RADIUS && !this.targetCurve) target = this._findNearbyCurve(pt);
+    else if (this.activeTool === CadAnnotateTool.HATCH) target = this._findNearbyBoundary(pt);
+    this.processAction(pt, target);
     ev.stopPropagation();
   }
 
@@ -203,6 +219,28 @@ export class CadAnnotateController {
       const text = options.text || this.pendingText;
       const height = options.height || this.textHeight;
       return this._commitMText(p, text, height);
+    }
+
+    if (this.activeTool === CadAnnotateTool.LEADER) {
+      this.points.push(p);
+      if (this.points.length < 2) {
+        this._updatePrompt();
+        return { step: 2, point: p };
+      }
+      const [tip, landing] = this.points;
+      const res = this._commitLeader(tip, landing, options.text || this.pendingText, options.height || this.textHeight);
+      this.points = [];
+      this._clearPreview();
+      return res;
+    }
+
+    if (this.activeTool === CadAnnotateTool.HATCH) {
+      const boundaryEnt = (hitEntity && ['CIRCLE', 'LWPOLYLINE', 'POLYLINE'].includes(hitEntity.type)) ? hitEntity : this._findNearbyBoundary(p);
+      if (!boundaryEnt) {
+        this.onPromptChange('HATCH: No closed Circle or Polyline boundary found at cursor.');
+        return { ok: false, error: 'No closed boundary found' };
+      }
+      return this._commitHatchFromEntity(boundaryEnt, options);
     }
 
     if (this.activeTool === CadAnnotateTool.DIM_RADIUS) {
@@ -361,6 +399,88 @@ export class CadAnnotateController {
       state: { generated: true, modified: true },
     });
     return this._commitEntity(mtext, 'MTEXT_COMMIT', { text: mtext.attributes.text, height: mtext.attributes.height });
+  }
+
+  _findNearbyBoundary(pt) {
+    if (!pt || !this.cadSession?.hasDocument?.()) return null;
+    const doc = this.cadSession.document;
+    const tol = Math.max(120, this.snapController?.calculateWorldTolerance?.(this.renderer?._camera, this.container?.clientHeight || 800) || 280);
+    const ids = this.cadSession.spatialIndex?.searchPoint?.(pt.x, pt.y, tol) || [];
+    for (const id of ids) {
+      const ent = this.cadSession.getEntity(id);
+      if (ent && !ent.state?.deleted && (ent.type === 'CIRCLE' || ((ent.type === 'LWPOLYLINE' || ent.type === 'POLYLINE') && (ent.geometry?.vertices?.length || 0) >= 3))) {
+        return ent;
+      }
+    }
+    for (const ent of doc?.entities || []) {
+      if (!ent || ent.state?.deleted) continue;
+      if (ent.type === 'CIRCLE' && ent.geometry?.center && ent.geometry?.radius > 0) {
+        if (Math.hypot(pt.x - ent.geometry.center.x, pt.y - ent.geometry.center.y) <= ent.geometry.radius) return ent;
+      } else if ((ent.type === 'LWPOLYLINE' || ent.type === 'POLYLINE') && (ent.geometry?.vertices?.length || 0) >= 3) {
+        const verts = ent.geometry.vertices;
+        let inside = false;
+        for (let i = 0, j = verts.length - 1; i < verts.length; j = i++) {
+          const xi = verts[i].x, yi = verts[i].y, xj = verts[j].x, yj = verts[j].y;
+          if (((yi > pt.y) !== (yj > pt.y)) && (pt.x < ((xj - xi) * (pt.y - yi)) / ((yj - yi) || 1e-12) + xi)) inside = !inside;
+        }
+        if (inside) return ent;
+      }
+    }
+    return null;
+  }
+
+  _commitLeader(tip, landing, text, height) {
+    const layerId = this.cadSession.activeLayer || '0';
+    const cleanText = String(text || 'NOTE');
+    const leader = new DxfEntity({
+      type: 'LEADER',
+      layerId,
+      geometry: { vertices: [{ ...tip }, { ...landing }] },
+      state: { generated: true, modified: true },
+    });
+    const dx = landing.x - tip.x;
+    const h = Math.max(10, Number(height) || this.textHeight);
+    const labelPt = { x: landing.x + (dx >= 0 ? 40 : -40), y: landing.y + h * 0.5, z: landing.z || 0 };
+    const mtext = new DxfEntity({
+      type: 'MTEXT',
+      layerId,
+      geometry: { insertionPoint: labelPt, direction: { x: 1, y: 0, z: 0 }, extrusion: { x: 0, y: 0, z: 1 } },
+      attributes: { text: cleanText, height: h, rotation: 0, attachmentPoint: dx >= 0 ? 1 : 3, rectWidth: Math.max(1200, cleanText.length * h * 0.8), width: Math.max(1200, cleanText.length * h * 0.8) },
+      state: { generated: true, modified: true },
+    });
+    try {
+      const cmd = new CompositeCadCommand([new AddEntityCommand(leader), new AddEntityCommand(mtext)], 'ADD_LEADER', 'Create Leader Callout');
+      const res = this.cadSession.executeCommand(cmd);
+      this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
+      this.cadSession.selectionManager?.select?.([leader.id, mtext.id]);
+      this.gripController?.setSelectedEntities?.([leader, mtext], this.cadSession.document);
+      this.onPromptChange(`LEADER created ("${cleanText}"). Click arrow tip for next [Esc: Cancel]`);
+      return { ok: true, entity: leader, textEntity: mtext, entities: [leader, mtext], renderModel: res.renderModel };
+    } catch (err) {
+      this.onPromptChange(`Leader error: ${err.message}`);
+      return { ok: false, error: err.message };
+    }
+  }
+
+  _commitHatchFromEntity(entity, options = {}) {
+    const layerId = this.cadSession.activeLayer || entity.layerId || '0';
+    const g = entity.geometry || {};
+    let pts = [];
+    if (entity.type === 'CIRCLE' && g.center && g.radius > 0) {
+      pts = buildRegularPolygonVertices(g.center, { x: g.center.x + g.radius, y: g.center.y, z: g.center.z || 0 }, 48);
+    } else if (Array.isArray(g.vertices) && g.vertices.length >= 3) {
+      pts = g.vertices.map((v) => ({ x: v.x, y: v.y, z: v.z ?? g.elevation ?? 0 }));
+    }
+    const isSolid = options.isSolid != null ? Boolean(options.isSolid) : this.hatchSolid;
+    const patternName = String(options.patternName || (isSolid ? 'SOLID' : this.hatchPattern));
+    const hatch = new DxfEntity({
+      type: 'HATCH',
+      layerId,
+      geometry: { boundaries: [{ points: pts }], elevation: g.elevation ?? 0 },
+      attributes: { patternName, isSolid, scale: Number(options.scale ?? 1) || 1, angle: Number(options.angle ?? 45) },
+      state: { generated: true, modified: true },
+    });
+    return this._commitEntity(hatch, 'HATCH_COMMIT', { patternName, isSolid });
   }
 
   _commitEntity(entity, eventName, details) {

@@ -80,6 +80,7 @@ export function sourcePaths(e,doc,m=identityAffine(),ancestors=[],inheritedLayer
     }
     case 'SOLID':case '3DFACE':return [{kind:'polygon',points:(g.points || []).map(toWorld),meta}];
     case 'LEADER':return [{kind:'polyline',points:(g.vertices || []).map(toWorld),meta}];
+    case 'HATCH':return (g.boundaries || []).filter(b=>Array.isArray(b?.points)&&b.points.length>=2).map(b=>({kind:'polygon',points:b.points.map(toWorld),meta}));
     default:return [];
   }
 }

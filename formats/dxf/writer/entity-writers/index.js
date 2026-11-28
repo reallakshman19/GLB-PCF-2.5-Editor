@@ -20,6 +20,7 @@ import {
   PointWriter,
   LeaderWriter,
   DimensionWriter,
+  HatchWriter,
 } from './misc-writers.js';
 import { pushTag } from './writer-utils.js';
 
@@ -38,6 +39,7 @@ const WRITER_MAP = new Map([
   ['POINT', PointWriter],
   ['LEADER', LeaderWriter],
   ['DIMENSION', DimensionWriter],
+  ['HATCH', HatchWriter],
 ]);
 
 export function writeEntity(entity, lines) {

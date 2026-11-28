@@ -14,7 +14,7 @@ import { DxfEntity } from '../../../../formats/dxf/model/dxf-entity.js';
 import { addGenerated } from './generated-entity.js';
 
 const MIRRORABLE_TYPES = new Set([
-  'LINE', 'POINT', 'CIRCLE', 'ARC', 'ELLIPSE', 'LWPOLYLINE', 'POLYLINE', 'SPLINE', 'TEXT', 'MTEXT', 'ATTRIB', 'INSERT', 'DIMENSION',
+  'LINE', 'POINT', 'CIRCLE', 'ARC', 'ELLIPSE', 'LWPOLYLINE', 'POLYLINE', 'SPLINE', 'TEXT', 'MTEXT', 'ATTRIB', 'INSERT', 'DIMENSION', 'LEADER', 'HATCH',
 ]);
 
 const normDeg = (deg) => ((Number(deg) % 360) + 360) % 360;
@@ -84,6 +84,13 @@ function applyMirror(entity, p1, ux, uy, seen = new Set()) {
     }
     if (entity.type === 'DIMENSION' && entity.attributes?.blockName) {
       entity.attributes.blockName = '';
+    }
+  }
+  if (Array.isArray(g.boundaries)) {
+    for (const b of g.boundaries) {
+      for (const pt of b?.points || []) {
+        if (pt && !seen.has(pt)) { seen.add(pt); mirrorPoint(pt, p1, ux, uy); }
+      }
     }
   }
   if (Array.isArray(entity.attributes?.subEntities)) {

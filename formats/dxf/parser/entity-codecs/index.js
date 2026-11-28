@@ -20,6 +20,7 @@ import {
   PointCodec,
   LeaderCodec,
   DimensionCodec,
+  HatchCodec,
   UnknownCodec,
 } from './misc-codecs.js';
 
@@ -40,6 +41,7 @@ const CODEC_MAP = new Map([
   ['POINT', PointCodec],
   ['LEADER', LeaderCodec],
   ['DIMENSION', DimensionCodec],
+  ['HATCH', HatchCodec],
 ]);
 
 export function decodeEntity(type, tags, order, subEntities = []) {
