@@ -425,10 +425,13 @@ export class SceneRenderer {
 
   pick(ndcX, ndcY) {
     const raycaster = new THREE.Raycaster();
+    const zoom = Math.max(this._camera?.zoom || 1, 1e-6);
     const pixelSize = this._camera?.isOrthographicCamera
-      ? ((this._camera.top - this._camera.bottom) / Math.max(this._container?.clientHeight || 600, 1))
+      ? ((this._camera.top - this._camera.bottom) / (Math.max(this._container?.clientHeight || 600, 1) * zoom))
       : 1;
-    raycaster.params.Line.threshold = Math.max(0.05, Math.abs(pixelSize) * 8);
+    const threshold = Math.max(0.05, Math.abs(pixelSize) * 8);
+    raycaster.params.Line.threshold = threshold;
+    raycaster.params.Points.threshold = threshold;
     raycaster.setFromCamera({ x: ndcX, y: ndcY }, this._camera);
     const intersects = raycaster.intersectObjects([...this._meshGroup.children, ...this._symbolGroup.children], true);
     if (intersects.length > 0) {

@@ -12,6 +12,7 @@
 
 const FONT_FAMILY = '500 96px "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif';
 const BASE_FONT_SIZE = 96;
+const LINE_HEIGHT_PX = 120;
 const PADDING_X = 12;
 
 /**
@@ -61,13 +62,15 @@ export function buildCadPlanarText(prim, THREE, options = {}) {
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d', { willReadFrequently: false });
       if (ctx) {
+        const lines = text.split(/\r?\n/);
         ctx.font = FONT_FAMILY;
-        const metrics = ctx.measureText(text);
-        const textWidthPx = Math.max(metrics.width, 10) * widthFactor;
+        const lineWidths = lines.map((line) => ctx.measureText(line).width);
+        const textWidthPx = Math.max(...lineWidths, 10) * widthFactor;
 
-        // Texture dimensions with generous headroom for crisp downsampling
+        // Texture dimensions with generous headroom for crisp multi-line downsampling
+        const lineCount = Math.max(1, lines.length);
         const canvasW = Math.ceil(textWidthPx + PADDING_X * 2);
-        const canvasH = 136;
+        const canvasH = Math.max(136, Math.ceil((lineCount - 1) * LINE_HEIGHT_PX + BASE_FONT_SIZE + 40));
         canvas.width = canvasW;
         canvas.height = canvasH;
 
@@ -75,11 +78,22 @@ export function buildCadPlanarText(prim, THREE, options = {}) {
         ctx.font = FONT_FAMILY;
         ctx.fillStyle = resolveTextColorHex(prim, options.theme);
         ctx.textBaseline = 'alphabetic';
-        ctx.textAlign = 'left';
 
-        // Draw at standard baseline
+        const hAlign = String(prim.hAlign || 'LEFT').toUpperCase();
         const baselineY = 100;
-        ctx.fillText(text, PADDING_X, baselineY);
+        if (hAlign === 'CENTER' || hAlign === 'MIDDLE') {
+          ctx.textAlign = 'center';
+        } else if (hAlign === 'RIGHT') {
+          ctx.textAlign = 'right';
+        } else {
+          ctx.textAlign = 'left';
+        }
+        const drawX = hAlign === 'CENTER' || hAlign === 'MIDDLE'
+          ? canvasW / 2
+          : (hAlign === 'RIGHT' ? canvasW - PADDING_X : PADDING_X);
+        lines.forEach((line, idx) => {
+          ctx.fillText(line, drawX, baselineY + idx * LINE_HEIGHT_PX);
+        });
 
         const texture = new THREE.CanvasTexture(canvas);
         texture.generateMipmaps = true;
@@ -87,31 +101,32 @@ export function buildCadPlanarText(prim, THREE, options = {}) {
         texture.magFilter = THREE.LinearFilter;
 
         // Physical dimensions in CAD drawing units (mm)
-        // Ratio of canvas height to base font size gives quad height
         const pxToUnits = height / BASE_FONT_SIZE;
         const planeW = canvasW * pxToUnits;
         const planeH = canvasH * pxToUnits;
         const textWidthUnits = textWidthPx * pxToUnits;
         const leftPaddingUnits = PADDING_X * pxToUnits;
-        const baselineOffsetUnits = (canvasH - baselineY) * pxToUnits;
+        const firstBaselineOffsetUnits = (canvasH - baselineY) * pxToUnits;
+        const lastBaselineY = baselineY + (lineCount - 1) * LINE_HEIGHT_PX;
+        const lastBaselineOffsetUnits = (canvasH - lastBaselineY) * pxToUnits;
+        const blockHeightUnits = height + (lineCount - 1) * LINE_HEIGHT_PX * pxToUnits;
 
         // Calculate anchor offset relative to (0, 0)
         let originX = leftPaddingUnits;
-        const hAlign = String(prim.hAlign || 'LEFT').toUpperCase();
         if (hAlign === 'CENTER' || hAlign === 'MIDDLE') {
-          originX = leftPaddingUnits + textWidthUnits / 2;
+          originX = planeW / 2;
         } else if (hAlign === 'RIGHT') {
           originX = leftPaddingUnits + textWidthUnits;
         }
 
-        let originY = baselineOffsetUnits;
+        let originY = firstBaselineOffsetUnits;
         const vAlign = String(prim.vAlign || 'BASELINE').toUpperCase();
         if (vAlign === 'BOTTOM') {
-          originY = 0;
+          originY = Math.max(0, lastBaselineOffsetUnits - 16 * pxToUnits);
         } else if (vAlign === 'MIDDLE') {
-          originY = baselineOffsetUnits + height * 0.35;
+          originY = lastBaselineOffsetUnits + blockHeightUnits * 0.5 - 8 * pxToUnits;
         } else if (vAlign === 'TOP') {
-          originY = baselineOffsetUnits + height;
+          originY = firstBaselineOffsetUnits + height;
         }
 
         const geometry = new THREE.PlaneGeometry(planeW, planeH);

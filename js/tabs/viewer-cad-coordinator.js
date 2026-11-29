@@ -129,7 +129,8 @@ export class ViewerCadCoordinator {
     });
 
     this._unsubSession = this.session.subscribe(({ reason }) => {
-      if (reason === 'active-layer' || reason === 'clear') {
+      this._syncDirtyIndicator();
+      if (reason === 'active-layer' || reason === 'clear' || reason === 'load' || reason === 'save') {
         this._syncLayerPill();
         return;
       }
@@ -199,6 +200,9 @@ export class ViewerCadCoordinator {
         if (this.copySelection()) ev.preventDefault();
       } else if (key === 'v' && !this.isAnyToolActive()) {
         if (this.pasteClipboard()) ev.preventDefault();
+      } else if (key === 's') {
+        ev.preventDefault();
+        this.saveDxf();
       }
     };
     window.addEventListener('keydown', this._keyHandler);
@@ -325,6 +329,12 @@ export class ViewerCadCoordinator {
     const pill = byId(VIEWER_UI_IDS.activeLayerPill);
     if (!pill) return;
     pill.textContent = `LAYER: ${this.session?.activeLayer || '0'}`;
+  }
+
+  _syncDirtyIndicator() {
+    const exportBtn = byId(VIEWER_UI_IDS.exportDxf);
+    if (!exportBtn) return;
+    exportBtn.textContent = this.session?.isDirty?.() ? 'Export DXF *' : 'Export DXF';
   }
 
   _deactivateAllTools(except = null) {

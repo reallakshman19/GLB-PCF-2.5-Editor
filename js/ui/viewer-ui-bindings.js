@@ -59,6 +59,14 @@ function readTextFile(file) {
   });
 }
 
+async function readModelFileInput(file) {
+  const lower = String(file?.name || '').toLowerCase();
+  if (lower.endsWith('.dxf') && typeof file?.arrayBuffer === 'function') {
+    return new Uint8Array(await file.arrayBuffer());
+  }
+  return readTextFile(file);
+}
+
 function formatCoord(value) {
   const n = Number(value);
   return Number.isFinite(n) ? n.toFixed(1) : '0.0';
@@ -190,26 +198,45 @@ export function initViewerUiBindings(config) {
     onRedo,
     onAutoBend,
     onAutoTee,
+    isDirty,
+    onPointerMoveCanvas,
   } = config || {};
 
   if (!store) throw new Error('Viewer UI bindings require a store');
 
   const unsubs = [];
 
+  const confirmDiscardIfDirty = () => {
+    if (!isDirty?.()) return true;
+    if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+      return window.confirm('You have unsaved DXF changes. Discard them and continue?');
+    }
+    return true;
+  };
+
   const pcfInput = byId(VIEWER_UI_IDS.pcfInput);
   const glbInput = byId(VIEWER_UI_IDS.glbInput);
 
-  bindClick(VIEWER_UI_IDS.newDxf, () => onNewDxf?.(), unsubs);
-  bindClick(VIEWER_UI_IDS.openPcf, () => pcfInput?.click(), unsubs);
-  bindClick(VIEWER_UI_IDS.openGlb, () => glbInput?.click(), unsubs);
+  bindClick(VIEWER_UI_IDS.newDxf, () => {
+    if (!confirmDiscardIfDirty()) return;
+    return onNewDxf?.();
+  }, unsubs);
+  bindClick(VIEWER_UI_IDS.openPcf, () => {
+    if (!confirmDiscardIfDirty()) return;
+    pcfInput?.click();
+  }, unsubs);
+  bindClick(VIEWER_UI_IDS.openGlb, () => {
+    if (!confirmDiscardIfDirty()) return;
+    glbInput?.click();
+  }, unsubs);
   bindClick(VIEWER_UI_IDS.undo, () => onUndo?.(), unsubs);
   bindClick(VIEWER_UI_IDS.redo, () => onRedo?.(), unsubs);
 
   bindChange(VIEWER_UI_IDS.pcfInput, async (event) => {
     const file = event.target?.files?.[0];
     if (!file) return;
-    const text = await readTextFile(file);
-    await onOpenTextModel?.(text, file.name);
+    const payload = await readModelFileInput(file);
+    await onOpenTextModel?.(payload, file.name);
     event.target.value = '';
   }, unsubs);
 
@@ -219,6 +246,54 @@ export function initViewerUiBindings(config) {
     await onOpenGlbFile?.(file);
     event.target.value = '';
   }, unsubs);
+
+  const canvasEl = byId(VIEWER_UI_IDS.canvas);
+  if (canvasEl && typeof canvasEl.addEventListener === 'function') {
+    if (typeof onPointerMoveCanvas === 'function') {
+      const onCanvasMove = (ev) => {
+        const rect = canvasEl.getBoundingClientRect?.();
+        if (!rect?.width || !rect?.height) return;
+        const ndcX = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+        const ndcY = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+        onPointerMoveCanvas(ndcX, ndcY, ev);
+      };
+      canvasEl.addEventListener('pointermove', onCanvasMove);
+      unsubs.push(() => canvasEl.removeEventListener('pointermove', onCanvasMove));
+    }
+    const onDragOver = (ev) => {
+      ev.preventDefault();
+      if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'copy';
+    };
+    const onDrop = async (ev) => {
+      const file = ev.dataTransfer?.files?.[0];
+      if (!file) return;
+      ev.preventDefault();
+      if (!confirmDiscardIfDirty()) return;
+      const lower = String(file.name || '').toLowerCase();
+      if (lower.endsWith('.glb') || lower.endsWith('.gltf')) {
+        await onOpenGlbFile?.(file);
+      } else if (/\.(dxf|pcf|pcfx|uxml|xml)$/.test(lower)) {
+        const payload = await readModelFileInput(file);
+        await onOpenTextModel?.(payload, file.name);
+      }
+    };
+    canvasEl.addEventListener('dragover', onDragOver);
+    canvasEl.addEventListener('drop', onDrop);
+    unsubs.push(() => {
+      canvasEl.removeEventListener('dragover', onDragOver);
+      canvasEl.removeEventListener('drop', onDrop);
+    });
+  }
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && typeof isDirty === 'function') {
+    const onBeforeUnload = (ev) => {
+      if (!isDirty()) return;
+      ev.preventDefault();
+      ev.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    unsubs.push(() => window.removeEventListener('beforeunload', onBeforeUnload));
+  }
 
   bindClick(VIEWER_UI_IDS.modeDraft2d, () => {
     store.dispatch({ type: VIEWER_UI_ACTIONS.setActiveMode, mode: VIEWER_UI_MODES.draft2d });

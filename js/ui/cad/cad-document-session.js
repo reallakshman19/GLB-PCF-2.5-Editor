@@ -14,6 +14,7 @@ import { DxfDocumentWriter } from '../../../formats/dxf/writer/dxf-document-writ
 import { DxfRenderAdapter } from '../../../formats/dxf/render/dxf-render-adapter.js';
 import { DxfSpatialIndex } from '../../../formats/dxf/spatial/dxf-spatial-index.js';
 import { CommandHistory } from '../../../core/commands/cad/command-history.js';
+import { IncrementalUpdater } from '../../../core/commands/cad/incremental-updater.js';
 import { SelectionManager } from '../../../core/selection/selection-manager.js';
 import { appLogger } from '../../debug/logger.js';
 
@@ -67,7 +68,47 @@ export class CadDocumentSession {
     this.selectionManager = null;
     this.sourceName = null;
     this.activeLayer = '0';
+    this.dirty = false;
+    this._savedContentStateId = null;
+    this._lastBlockCount = 0;
+    this._lastLayerCount = 0;
     this._listeners = new Set();
+  }
+
+  isDirty() {
+    return Boolean(this.document && this.dirty);
+  }
+
+  _syncDirtyFlag() {
+    this.dirty = Boolean(this.document && this.document.contentStateId !== this._savedContentStateId);
+    return this.dirty;
+  }
+
+  _reconcileAfterMutation(changeSet) {
+    const blockCount = this.document?.blockRecords?.length || 0;
+    const layerCount = this.document?.layerRecords?.length || 0;
+    const canIncremental = Boolean(
+      changeSet?.affectedIds?.length &&
+      this.renderModel &&
+      this.spatialIndex &&
+      blockCount === this._lastBlockCount &&
+      layerCount === this._lastLayerCount
+    );
+    if (canIncremental) {
+      IncrementalUpdater.reconcile(
+        changeSet,
+        this.renderModel,
+        this.spatialIndex,
+        this.document,
+        this.selectionManager
+      );
+    } else {
+      this.renderModel = DxfRenderAdapter.buildRenderModel(this.document);
+      this.spatialIndex.loadFromDocument(this.document);
+    }
+    this._lastBlockCount = blockCount;
+    this._lastLayerCount = layerCount;
+    this._syncDirtyFlag();
   }
 
   setActiveLayer(layerName) {
@@ -108,6 +149,10 @@ export class CadDocumentSession {
     this.commandHistory = new CommandHistory();
     this.selectionManager = new SelectionManager();
     this.activeLayer = '0';
+    this._savedContentStateId = this.document.contentStateId;
+    this.dirty = false;
+    this._lastBlockCount = this.document.blockRecords?.length || 0;
+    this._lastLayerCount = this.document.layerRecords?.length || 0;
 
     appLogger.info('CAD_SESSION_LOAD_SUCCESS', {
       fileName,
@@ -115,6 +160,7 @@ export class CadDocumentSession {
       primitiveCount: this.renderModel.primitives.length,
       revision: this.document.revision,
     });
+    this._notify('load', { fileName, dirty: false });
 
     return {
       document: this.document,
@@ -127,6 +173,8 @@ export class CadDocumentSession {
     if (!this.document) throw new Error('No active CAD document to save');
     const name = fileName || this.sourceName || 'document.dxf';
     const bytes = DxfDocumentWriter.writeBytes(this.document);
+    this._savedContentStateId = this.document.contentStateId;
+    this.dirty = false;
 
     if (typeof window !== 'undefined' && typeof document !== 'undefined' && typeof document.createElement === 'function') {
       try {
@@ -142,15 +190,15 @@ export class CadDocumentSession {
       }
     }
 
+    this._notify('save', { fileName: name, dirty: false });
     return { bytes, fileName: name };
   }
 
   executeCommand(command) {
     if (!this.document) throw new Error('No active CAD document');
     const changeSet = this.commandHistory.execute(command, this.document);
-    this.renderModel = DxfRenderAdapter.buildRenderModel(this.document);
-    this.spatialIndex.loadFromDocument(this.document);
-    this._notify('execute', { changeSet });
+    this._reconcileAfterMutation(changeSet);
+    this._notify('execute', { changeSet, dirty: this.dirty });
     return { changeSet, renderModel: this.renderModel, document: this.document };
   }
 
@@ -158,9 +206,8 @@ export class CadDocumentSession {
     if (!this.document || !this.commandHistory?.canUndo) return null;
     const changeSet = this.commandHistory.undo(this.document);
     if (changeSet) {
-      this.renderModel = DxfRenderAdapter.buildRenderModel(this.document);
-      this.spatialIndex.loadFromDocument(this.document);
-      this._notify('undo', { changeSet });
+      this._reconcileAfterMutation(changeSet);
+      this._notify('undo', { changeSet, dirty: this.dirty });
     }
     return { changeSet, renderModel: this.renderModel, document: this.document };
   }
@@ -169,9 +216,8 @@ export class CadDocumentSession {
     if (!this.document || !this.commandHistory?.canRedo) return null;
     const changeSet = this.commandHistory.redo(this.document);
     if (changeSet) {
-      this.renderModel = DxfRenderAdapter.buildRenderModel(this.document);
-      this.spatialIndex.loadFromDocument(this.document);
-      this._notify('redo', { changeSet });
+      this._reconcileAfterMutation(changeSet);
+      this._notify('redo', { changeSet, dirty: this.dirty });
     }
     return { changeSet, renderModel: this.renderModel, document: this.document };
   }
@@ -208,7 +254,11 @@ export class CadDocumentSession {
     this.selectionManager = null;
     this.sourceName = null;
     this.activeLayer = '0';
-    this._notify('clear');
+    this.dirty = false;
+    this._savedContentStateId = null;
+    this._lastBlockCount = 0;
+    this._lastLayerCount = 0;
+    this._notify('clear', { dirty: false });
   }
 }
 
