@@ -3,14 +3,21 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { exportSceneToGLB } from '../glb/exportSceneToGLB.js';
+import { buildCadScene } from './cad-scene-builder.js';
+import { SceneSelectionHighlighter } from './scene-selection-highlighter.js';
 import { applyHeatmap, clearHeatmap } from '../ui/heatmap.js';
 import { appLogger } from '../debug/logger.js';
 import { componentFromUserData } from '../../core/component-model.js';
 import { capabilities } from '../capabilities/capability-registry.js';
 import { SCALE as SCENE_SCALE } from '../../geometry/pipe-geometry.js';
+import { CadGridBuilder } from './cad-grid-builder.js';
+import { CadSnapOverlay } from './cad-snap-overlay.js';
+import { buildHudPreviewObject } from './hud-preview-builder.js';
 
 const PAN_MOUSE = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
 const ROTATE_MOUSE = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+const PRESET_ALIASES = { ne: 'iso-ne', nw: 'iso-nw', se: 'iso-se', sw: 'iso-sw', t: 'plan', top: 'plan', f: 'front', r: 'right', l: 'left', b: 'back' };
+const resolvePreset = (p) => PRESET_ALIASES[String(p || '').trim().toLowerCase()] || String(p || '').trim().toLowerCase();
 
 export class SceneRenderer {
   constructor(container) {
@@ -46,17 +53,20 @@ export class SceneRenderer {
     this._symbolGroup = new THREE.Group();
     this._previewGroup = new THREE.Group();
     this._previewGroup.renderOrder = 999;
-    this._scene.add(this._meshGroup, this._labelGroup, this._symbolGroup, this._previewGroup);
+    this._grid = new CadGridBuilder(THREE);
+    this._snapOverlay = new CadSnapOverlay(THREE);
+    this._scene.add(this._meshGroup, this._labelGroup, this._symbolGroup, this._previewGroup, this._grid.group, this._snapOverlay.group);
     this._compIndex = new Map();
     this._meshIndex = new Map();
-    this._highlighted = null;
-    this._highlightedOriginalColor = null;
+    this._highlighter = new SceneSelectionHighlighter();
     this._theme = 'NavisDark';
     this._lineDiagram = false;
     this._visualProfile = 'draft2d';
     this._lastComponents = null;
     this._lastDomain = null;
     this._animId = null;
+    this._isCadMode = false;
+    this._lastCadModel = null;
     this.onResize();
     this._animate();
   }
@@ -146,11 +156,7 @@ export class SceneRenderer {
     let removed = 0, updatedCount = 0, addedCount = 0;
     for (const compId of removedIds) removed += this.removeComponentById(compId);
     for (const comp of updated) if (this.replaceComponent(comp, domain, false)) updatedCount += 1;
-    for (const comp of added) {
-      if (!comp) continue;
-      this.addComponent(comp, domain, false);
-      addedCount += 1;
-    }
+    for (const comp of added) if (comp) { this.addComponent(comp, domain, false); addedCount += 1; }
     if (Array.isArray(options.allComponents)) {
       this._lastComponents = options.allComponents;
       this._lastDomain = domain;
@@ -161,6 +167,8 @@ export class SceneRenderer {
   }
 
   loadComponents(components, domain, autoFit = true) {
+    this._isCadMode = false;
+    this._lastCadModel = null;
     this._lastComponents = components;
     this._lastDomain = domain;
     this.clear();
@@ -212,6 +220,7 @@ export class SceneRenderer {
   }
 
   async loadGLB(url) {
+    this._isCadMode = false;
     return new Promise((resolve, reject) => {
       new GLTFLoader().load(url, (gltf) => {
         this.clear();
@@ -234,6 +243,30 @@ export class SceneRenderer {
     });
   }
 
+  renderCadModel(renderModel, options = {}) {
+    this.clear();
+    this._isCadMode = true;
+    this._lastCadModel = renderModel;
+    this._lastComponents = null;
+    this._lastDomain = null;
+    const cadGroup = buildCadScene(renderModel, THREE, { ...options, theme: this._theme });
+    this._meshGroup.add(cadGroup);
+    cadGroup.traverse((node) => {
+      if (node.userData && (node.userData.compId || node.userData.sourceEntityId)) {
+        const id = node.userData.sourceEntityId || node.userData.compId;
+        this._meshIndex.set(node.uuid, node.userData);
+        this._compIndex.set(id, node.userData);
+      }
+    });
+    if (options.autoFit !== false) {
+      const box = this._sceneBoundsBox();
+      if (box) this.fitBox(box, 0.04);
+      else this.fitAll();
+    }
+    this.updateGrid();
+    return cadGroup;
+  }
+
   clear() {
     [this._meshGroup, this._labelGroup, this._symbolGroup, this._previewGroup].forEach((group) => {
       while (group.children.length > 0) {
@@ -244,7 +277,7 @@ export class SceneRenderer {
     });
     this._compIndex.clear();
     this._meshIndex.clear();
-    this.highlight(null);
+    this._highlighter?.clear();
   }
 
   setHeatmap(field, components) {
@@ -255,17 +288,13 @@ export class SceneRenderer {
   setTheme(theme) {
     const normalizedTheme = theme === 'DrawLight' ? 'DraftLight' : (theme === 'DrawDark' ? 'DraftDark' : theme);
     this._theme = normalizedTheme;
-    let clearColor = 0x0f172a;
-    switch (normalizedTheme) {
-      case 'DraftLight': clearColor = 0xe2e8f0; break;
-      case 'Blueprint': clearColor = 0x1e3a8a; break;
-      case 'MonochromeTechnical': clearColor = 0x171717; break;
-      case 'HighContrastReview': clearColor = 0x000000; break;
-      case 'DraftDark':
-      case 'NavisDark':
-      default: clearColor = 0x0f172a; break;
+    const clearColors = { DraftLight: 0xe2e8f0, Blueprint: 0x1e3a8a, MonochromeTechnical: 0x171717, HighContrastReview: 0x000000 };
+    this._renderer.setClearColor(clearColors[normalizedTheme] || 0x0f172a);
+    if (this._isCadMode && this._lastCadModel) {
+      this.renderCadModel(this._lastCadModel, { autoFit: false });
+    } else if (this._lastComponents && this._lastDomain) {
+      this.loadComponents(this._lastComponents, this._lastDomain, false);
     }
-    this._renderer.setClearColor(clearColor);
   }
 
   setLabelsVisible(visible) { this._labelGroup.visible = visible; }
@@ -307,10 +336,16 @@ export class SceneRenderer {
     if (this._camera === this._orthoCamera) this._syncOrthoFrustum(r * (preset ? 1.05 : 1.1));
     const dist = this._camera === this._perspectiveCamera ? this._perspectiveFitDistance(r) : (r * 2.2);
     const dir = new THREE.Vector3(0, 0, 1);
-    if (preset) {
-      const dirs = { 'iso-ne': [1, 1, 1], 'iso-nw': [-1, 1, 1], 'iso-se': [1, 1, -1], 'iso-sw': [-1, 1, -1], plan: [0, 1, 0], front: [0, 0, 1], right: [1, 0, 0], left: [-1, 0, 0], back: [0, 0, -1] };
-      dir.set(...(dirs[preset] || dirs.front));
+    const pKey = preset ? resolvePreset(preset) : null;
+    if (pKey) {
+      const dirs = this._isCadMode
+        ? { 'iso-ne': [1, 1, 1], 'iso-nw': [-1, 1, 1], 'iso-se': [1, -1, 1], 'iso-sw': [-1, -1, 1], plan: [0, 0, 1], front: [0, 0, 1], right: [1, 0, 0], left: [-1, 0, 0], back: [0, 0, -1] }
+        : { 'iso-ne': [1, 1, 1], 'iso-nw': [-1, 1, 1], 'iso-se': [1, 1, -1], 'iso-sw': [-1, 1, -1], plan: [0, 1, 0], front: [0, 0, 1], right: [1, 0, 0], left: [-1, 0, 0], back: [0, 0, -1] };
+      dir.set(...(dirs[pKey] || (this._isCadMode ? dirs.plan : dirs.front)));
     } else if (this._visualProfile === '3d') dir.set(1, 1, 1);
+    const upVector = (!this._isCadMode && pKey === 'plan') ? [0, 0, -1] : [0, 1, 0];
+    this._camera.up.set(...upVector);
+    this._controls.object.up.set(...upVector);
     this._camera.position.copy(sphere.center).add(dir.normalize().multiplyScalar(dist));
     this._camera.lookAt(sphere.center);
     if (this._camera === this._perspectiveCamera) {
@@ -320,28 +355,90 @@ export class SceneRenderer {
     }
     this._controls.target.copy(sphere.center);
     this._controls.update();
+    this.updateGrid();
   }
 
   setView(preset) {
-    const sphere = this._sceneBoundsSphere();
-    if (sphere) this._fitCameraToSphere(sphere, preset);
+    const sphere = this._sceneBoundsSphere() || new THREE.Sphere(new THREE.Vector3(0, 0, 0), 500);
+    this._fitCameraToSphere(sphere, preset);
+  }
+
+  _sceneBoundsBox() {
+    if (this._meshGroup.children.length === 0 && this._symbolGroup.children.length === 0) return null;
+    const box = new THREE.Box3();
+    if (this._meshGroup.children.length > 0) box.expandByObject(this._meshGroup);
+    if (this._symbolGroup.children.length > 0) box.expandByObject(this._symbolGroup);
+    if (box.isEmpty()) return null;
+    return box;
+  }
+
+  fitBox(box, marginRatio = 0.04) {
+    if (!box || box.isEmpty?.()) return;
+    const center = new THREE.Vector3();
+    box.getCenter(center);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+
+    const width = Math.max(this._container.clientWidth, 1);
+    const height = Math.max(this._container.clientHeight, 1);
+    const aspect = width / height;
+
+    const boxW = Math.max(size.x, 0.001);
+    const boxH = Math.max(size.y, 0.001);
+    const boxAspect = boxW / boxH;
+
+    let orthoRadius;
+    if (aspect >= boxAspect) {
+      orthoRadius = (boxH / 2) * (1 + marginRatio);
+    } else {
+      orthoRadius = ((boxW / aspect) / 2) * (1 + marginRatio);
+    }
+
+    this._orthoRadius = orthoRadius;
+    this._orthoCamera.left = -orthoRadius * aspect;
+    this._orthoCamera.right = orthoRadius * aspect;
+    this._orthoCamera.top = orthoRadius;
+    this._orthoCamera.bottom = -orthoRadius;
+    this._orthoCamera.updateProjectionMatrix();
+
+    const dist = Math.max(orthoRadius * 2, 500);
+    if (this._isCadMode) this._camera.up.set(0, 1, 0);
+    this._camera.position.set(center.x, center.y, center.z + dist);
+    this._camera.lookAt(center);
+    this._controls.target.copy(center);
+    this._controls.update();
+    this.updateGrid();
   }
 
   fitAll() {
-    const sphere = this._sceneBoundsSphere();
-    if (sphere) this._fitCameraToSphere(sphere);
+    if (this._camera === this._orthoCamera) {
+      const box = this._sceneBoundsBox();
+      if (box) {
+        this.fitBox(box, 0.04);
+        return;
+      }
+    }
+    const sphere = this._sceneBoundsSphere() || new THREE.Sphere(new THREE.Vector3(0, 0, 0), 500);
+    this._fitCameraToSphere(sphere);
+    this.updateGrid();
   }
 
   pick(ndcX, ndcY) {
     const raycaster = new THREE.Raycaster();
-    raycaster.params.Line.threshold = 0.05;
+    const pixelSize = this._camera?.isOrthographicCamera
+      ? ((this._camera.top - this._camera.bottom) / Math.max(this._container?.clientHeight || 600, 1))
+      : 1;
+    raycaster.params.Line.threshold = Math.max(0.05, Math.abs(pixelSize) * 8);
     raycaster.setFromCamera({ x: ndcX, y: ndcY }, this._camera);
     const intersects = raycaster.intersectObjects([...this._meshGroup.children, ...this._symbolGroup.children], true);
     if (intersects.length > 0) {
       let node = intersects[0].object;
       while (node) {
-        if (node.userData && node.userData.compId) {
-          const comp = this._meshIndex.get(node.uuid) || this._compIndex.get(node.userData.compId);
+        if (node.userData && (node.userData.compId || node.userData.sourceEntityId)) {
+          const comp = this._meshIndex.get(node.uuid)
+            || this._compIndex.get(node.userData.compId)
+            || this._compIndex.get(node.userData.sourceEntityId)
+            || node.userData;
           if (comp) return { comp, mesh: node };
         }
         node = node.parent;
@@ -350,51 +447,64 @@ export class SceneRenderer {
     return null;
   }
 
-  pickPlane(ndcX, ndcY, planeZ = 0) {
+  pickPlane(ndcX, ndcY, planeCoord = 0) {
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera({ x: ndcX, y: ndcY }, this._camera);
-    const sceneY = Number(planeZ || 0) * SCENE_SCALE;
     const hit = new THREE.Vector3();
-    if (!raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -sceneY), hit)) return null;
+
+    if (this._isCadMode) {
+      const cadPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -Number(planeCoord || 0));
+      const denom = raycaster.ray.direction.dot(cadPlane.normal);
+      if (Math.abs(denom) < 1e-4) return null;
+      if (!raycaster.ray.intersectPlane(cadPlane, hit)) return null;
+      if (!Number.isFinite(hit.x) || !Number.isFinite(hit.y) || Math.abs(hit.x) > 1e7 || Math.abs(hit.y) > 1e7) return null;
+      return { x: hit.x, y: hit.y, z: Number.isFinite(hit.z) ? hit.z : 0 };
+    }
+
+    const camDir = new THREE.Vector3();
+    this._camera.getWorldDirection(camDir);
+
+    let planeNormal = new THREE.Vector3(0, 1, 0);
+    const planeDist = -Number(planeCoord || 0) * SCENE_SCALE;
+
+    if (Math.abs(camDir.z) > 0.7) {
+      planeNormal.set(0, 0, 1);
+    } else if (Math.abs(camDir.y) > 0.7) {
+      planeNormal.set(0, 1, 0);
+    } else if (Math.abs(camDir.x) > 0.7) {
+      planeNormal.set(1, 0, 0);
+    }
+
+    const denom = raycaster.ray.direction.dot(planeNormal);
+    if (Math.abs(denom) < 1e-4) {
+      planeNormal.copy(camDir).negate();
+    }
+
+    const plane = new THREE.Plane(planeNormal, planeDist);
+    if (!raycaster.ray.intersectPlane(plane, hit)) return null;
+    if (!Number.isFinite(hit.x) || !Number.isFinite(hit.y) || !Number.isFinite(hit.z)) return null;
+    if (Math.abs(hit.x) > 1e8 || Math.abs(hit.y) > 1e8 || Math.abs(hit.z) > 1e8) return null;
+
     return { x: hit.z / SCENE_SCALE, y: hit.x / SCENE_SCALE, z: hit.y / SCENE_SCALE };
   }
 
   highlight(mesh) {
-    if (this._highlighted && this._highlighted !== mesh) {
-      if (this._highlightedOriginalColor?.mode === 'emissive' && this._highlightedOriginalColor?.material?.emissive && this._highlightedOriginalColor?.color) this._highlightedOriginalColor.material.emissive.copy(this._highlightedOriginalColor.color);
-      if (this._highlightedOriginalColor?.mode === 'color' && this._highlightedOriginalColor?.material?.color && this._highlightedOriginalColor?.color) this._highlightedOriginalColor.material.color.copy(this._highlightedOriginalColor.color);
-      this._highlighted = null;
-      this._highlightedOriginalColor = null;
-    }
-    if (mesh && mesh !== this._highlighted) {
-      this._highlighted = mesh;
-      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      const emissiveMaterial = materials.find((mat) => mat && mat.emissive && typeof mat.emissive.clone === 'function' && typeof mat.emissive.setHex === 'function');
-      if (emissiveMaterial) {
-        this._highlightedOriginalColor = { mode: 'emissive', material: emissiveMaterial, color: emissiveMaterial.emissive.clone() };
-        emissiveMaterial.emissive.setHex(0x223344);
-      } else {
-        const colorMaterial = materials.find((mat) => mat && mat.color && typeof mat.color.clone === 'function' && typeof mat.color.setHex === 'function');
-        if (colorMaterial) {
-          this._highlightedOriginalColor = { mode: 'color', material: colorMaterial, color: colorMaterial.color.clone() };
-          colorMaterial.color.setHex(0xf59e0b);
-        } else this._highlightedOriginalColor = null;
-      }
-    }
+    this._highlighter?.highlight(mesh);
+  }
+
+  highlightEntityIds(entityIds = []) {
+    return this._highlighter?.highlightEntityIds(this._meshGroup, entityIds) || 0;
   }
 
   async exportGLB() {
     try {
       const blob = await exportSceneToGLB(this._scene);
-      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url;
+      a.href = URL.createObjectURL(blob);
       a.download = 'scene.glb';
       a.click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      appLogger.error('GLB_EXPORT_FAIL', { message: err.message });
-    }
+      URL.revokeObjectURL(a.href);
+    } catch (err) { appLogger.error('GLB_EXPORT_FAIL', { message: err.message }); }
   }
 
   onResize() {
@@ -419,8 +529,19 @@ export class SceneRenderer {
     this._renderer.dispose();
     this._renderer.domElement.parentNode?.removeChild(this._renderer.domElement);
     this._css2dRenderer.domElement.parentNode?.removeChild(this._css2dRenderer.domElement);
+    this._grid?.destroy?.();
+    this._snapOverlay?.destroy?.();
     this.clear();
   }
+
+  setSnapGlyph(candidate) { this._snapOverlay.setSnapGlyph(candidate, this._camera, this._container.clientHeight, this._isCadMode); }
+  clearSnapGlyph() { this._snapOverlay.clear(); }
+  updateGrid() { const box = this._sceneBoundsBox(); if (box) this._grid.update(box, this._theme, this._isCadMode); }
+  setGridVisible(visible) { this._grid.setVisible(visible); }
+  getLastCadModel() { return this._lastCadModel; }
+  getThree() { return THREE; }
+  addOverlayGroup(group) { if (group && group.isObject3D) this._scene.add(group); }
+  removeOverlayGroup(group) { if (group && group.isObject3D) this._scene.remove(group); }
 
   updateHudPreview(hudState) {
     while (this._previewGroup.children.length > 0) {
@@ -430,24 +551,8 @@ export class SceneRenderer {
       if (Array.isArray(child.material)) child.material.forEach((m) => m.dispose?.());
       else child.material?.dispose?.();
     }
-    if (!hudState?.visible || !hudState?.mode || hudState.mode === 'idle') return;
-    const rawPts = [];
-    if (hudState.mode === 'line-draw') {
-      const a = hudState.draft?.anchorPoint;
-      const b = hudState.draft?.previewPoint;
-      if (a && b) rawPts.push(a, b);
-    } else if (hudState.mode === 'polyline-draw' || hudState.mode === 'spline-draw') {
-      for (const p of hudState.draftPoints || []) rawPts.push(p);
-      if (hudState.currentPreviewPoint) rawPts.push(hudState.currentPreviewPoint);
-    }
-    if (rawPts.length < 2) return;
-    const toV = (p) => new THREE.Vector3(p.y * SCENE_SCALE, p.z * SCENE_SCALE, p.x * SCENE_SCALE);
-    const vecs = rawPts.map(toV);
-    const mat = new THREE.LineBasicMaterial({ color: 0xffff00, depthTest: false });
-    const points = hudState.mode === 'spline-draw' && vecs.length >= 2 ? new THREE.CatmullRomCurve3(vecs).getPoints(Math.max(60, vecs.length * 12)) : vecs;
-    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), mat);
-    line.renderOrder = 999;
-    this._previewGroup.add(line);
+    const preview = buildHudPreviewObject(hudState, THREE, this._isCadMode);
+    if (preview) this._previewGroup.add(preview);
   }
 
   _animate() {
@@ -459,34 +564,8 @@ export class SceneRenderer {
   }
 }
 
-async function _selfCheck() {
-  const { MOCK_PCF_TEXT, MOCK_EXPECTED } = await import('../../js/mock/mock-data.js');
-  const { parsePcf } = await import('../../domains/piping/parser.js');
-  const { domain } = await import('../../domains/piping/index.js');
-  const failures = [];
-  const container = document.createElement('div');
-  container.style.width = '800px';
-  container.style.height = '600px';
-  document.body.appendChild(container);
-  try {
-    const components = parsePcf(MOCK_PCF_TEXT, { info:()=>{}, warn:()=>{}, error:()=>{}, count:()=>0 });
-    const renderer = new SceneRenderer(container);
-    renderer.loadComponents(components, domain);
-    let meshCount = 0;
-    renderer._meshGroup.traverse((child) => { if (child.isMesh) meshCount += 1; });
-    if (meshCount < MOCK_EXPECTED.scene.meshCountMin) failures.push(`meshCount: expected >= ${MOCK_EXPECTED.scene.meshCountMin}, got ${meshCount}`);
-    renderer.dispose();
-  } catch (err) {
-    failures.push(`Renderer threw error: ${err.message}`);
-  } finally {
-    container.parentNode?.removeChild(container);
-  }
-  return { pass: failures.length === 0, failures };
-}
-
 if (typeof window !== 'undefined' && window.__GLB_PCF_DEV__) {
-  _selfCheck().then(({ pass, failures }) => {
-    if (pass) capabilities.ready('scene-renderer');
-    else capabilities.fail('scene-renderer', failures);
+  import('./scene-self-check.js').then(({ runSceneRendererSelfCheck }) => {
+    runSceneRendererSelfCheck(SceneRenderer, capabilities);
   });
 }

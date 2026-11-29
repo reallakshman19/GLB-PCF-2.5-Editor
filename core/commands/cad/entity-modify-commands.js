@@ -15,6 +15,7 @@
 import {insertionAnchor} from '../../geometry/cad-source-plane.js';
 import { CadCommand } from './cad-command.js';
 import { ChangeSet, snapshotEntityState, restoreEntityState } from './change-set.js';
+import { attachBlockDefinition, detachBlockDefinition, attachLayerDefinition, detachLayerDefinition } from './edit-commands/generated-entity.js';
 
 /**
  * Delete one or more entities from the document.
@@ -211,7 +212,7 @@ export class EditTextCommand extends CadCommand {
   constructor(entityId, updates = {}) {
     super({ name: 'EDIT_TEXT', description: `Edit text for ${entityId}` });
     this.entityId = entityId;
-    this.updates = updates;
+    this.updates = typeof updates === 'string' ? { text: updates } : (updates || {});
     this.beforeSnapshot = null;
   }
 
@@ -224,7 +225,13 @@ export class EditTextCommand extends CadCommand {
     this.beforeSnapshot = snapshotEntityState(entity);
 
     if (this.updates.text != null) {
-      if (entity.attributes) entity.attributes.text = String(this.updates.text);
+      if (entity.attributes) {
+        entity.attributes.text = String(this.updates.text);
+        // Clear cached anonymous *D dimension block when overriding dimension text so 2D projection reflects the override.
+        if (entity.type === 'DIMENSION' && entity.attributes.blockName) {
+          entity.attributes.blockName = '';
+        }
+      }
     }
     if (this.updates.height != null) {
       if (entity.attributes) entity.attributes.height = Number(this.updates.height);
@@ -344,6 +351,140 @@ export class GripEditCommand extends CadCommand {
     restoreEntityState(entity, this.beforeSnapshot, document);
 
     changeSet.addModified(entity.id, entity, current, this.beforeSnapshot);
+    this.executed = false;
+    return changeSet;
+  }
+}
+
+/**
+ * Add a new entity to the document (with handle allocation and undo/redo support).
+ */
+export class AddEntityCommand extends CadCommand {
+  /**
+   * @param {import('../../formats/dxf/model/dxf-entity.js').DxfEntity} entity
+   */
+  constructor(entity, options = {}) {
+    super({ name: 'ADD_ENTITY', description: `Add ${entity?.type || 'Entity'}` });
+    this.entity = entity;
+    this.ensureBlock = options?.ensureBlock || null;
+    this.createdBlock = null;
+    this._retainedBlock = null;
+    this.allocatedHandle = null;
+    this.addedIndex = -1;
+  }
+
+  validateOperands(document) {
+    if (!this.entity) throw new Error('AddEntityCommand requires entity');
+    const layerId = this.entity.layerId || this.entity.layer || '0';
+    const layer = document.getLayer(layerId);
+    if (layer && (layer.locked || layer.frozen)) {
+      throw new Error(`Target layer '${layerId}' is locked or frozen`);
+    }
+  }
+
+  execute(document) {
+    this.validate(document);
+    const changeSet = new ChangeSet(this.name);
+
+    this.createdBlock = null;
+    if (this.ensureBlock?.name && !document.getBlock(this.ensureBlock.name)) {
+      const candidate = this._retainedBlock || (typeof this.ensureBlock.create === 'function' ? this.ensureBlock.create() : this.ensureBlock.block);
+      if (candidate) {
+        this._retainedBlock = attachBlockDefinition(document, candidate);
+        this.createdBlock = this._retainedBlock;
+      }
+    }
+
+    if (!this.entity.handle) {
+      this.allocatedHandle = document.handles.allocate();
+      this.entity.handle = this.allocatedHandle;
+    }
+    this.entity.documentId = document.id;
+    this.entity.state = this.entity.state || {};
+    this.entity.state.generated = true;
+    this.entity.state.modified = true;
+
+    this.addedIndex = document.entities.length;
+    document.addEntity(this.entity);
+
+    changeSet.addAdded(this.entity);
+    this.executed = true;
+    return changeSet;
+  }
+
+  undo(document) {
+    const changeSet = new ChangeSet(`UNDO_${this.name}`);
+    if (!this.entity) return changeSet;
+
+    const res = document.removeEntity(this.entity);
+    if (res) {
+      changeSet.addDeleted(res.entity, res.index);
+    }
+    if (this.createdBlock) {
+      detachBlockDefinition(document, this.createdBlock);
+      this.createdBlock = null;
+    }
+    this.executed = false;
+    return changeSet;
+  }
+}
+
+/**
+ * Create a new DXF layer definition with committed handle allocation and Undo/Redo support.
+ */
+export class CreateLayerCommand extends CadCommand {
+  constructor(options = {}) {
+    const name = String(options.name || '').trim();
+    super({ name: 'CREATE_LAYER', description: `Create layer ${name}` });
+    this.layerName = name;
+    this.colorIndex = options.colorIndex ?? 7;
+    this.lineType = String(options.lineType || 'CONTINUOUS').trim() || 'CONTINUOUS';
+    this.lineWeight = options.lineWeight ?? -3;
+    this.createdLayer = null;
+    this._retainedLayer = null;
+  }
+
+  validateOperands(document) {
+    if (!this.layerName || /[\r\n\0]/.test(this.layerName)) {
+      throw new Error('CreateLayerCommand requires a valid non-empty layer name');
+    }
+    if (document.getLayer(this.layerName)) {
+      throw new Error(`Layer '${this.layerName}' already exists`);
+    }
+    const c = Number(this.colorIndex);
+    if (!Number.isInteger(c) || c < 1 || c > 255) {
+      throw new Error('CreateLayerCommand requires integer ACI colorIndex in [1..255]');
+    }
+    const lt = this.lineType.toUpperCase();
+    if (!['CONTINUOUS', 'BYLAYER', 'BYBLOCK'].includes(lt) && !document.tables?.lineTypes?.hasRecord(this.lineType)) {
+      throw new Error(`Unknown line type '${this.lineType}'`);
+    }
+  }
+
+  execute(document) {
+    this.validate(document);
+    const changeSet = new ChangeSet(this.name);
+    const candidate = this._retainedLayer || {
+      name: this.layerName,
+      colorIndex: Number(this.colorIndex),
+      lineType: this.lineType,
+      lineWeight: Number(this.lineWeight),
+      flags: 0,
+    };
+    this._retainedLayer = attachLayerDefinition(document, candidate);
+    this.createdLayer = this._retainedLayer;
+    changeSet.addResource('LAYER', this.createdLayer.name);
+    this.executed = true;
+    return changeSet;
+  }
+
+  undo(document) {
+    const changeSet = new ChangeSet(`UNDO_${this.name}`);
+    if (this.createdLayer) {
+      detachLayerDefinition(document, this.createdLayer);
+      changeSet.addResource('LAYER', this.createdLayer.name);
+      this.createdLayer = null;
+    }
     this.executed = false;
     return changeSet;
   }

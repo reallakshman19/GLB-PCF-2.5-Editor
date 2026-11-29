@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>2D CAD Dimensioning &amp; Annotations Verification (Mini-Phase 9)</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://esm.sh/three@0.160.0",
+      "three/addons/": "https://esm.sh/three@0.160.0/examples/jsm/",
+      "pipe-component-data": "./vendor/pipe-component-data/src/index.js",
+      "node:assert": "./vendor/shims/node-assert.js",
+      "node:assert/strict": "./vendor/shims/node-assert.js",
+      "assert": "./vendor/shims/node-assert.js"
+    }
+  }
+  </script>
+  <style>
+    body {
+      margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+    }
+    #topbar {
+      display: flex; align-items: center; gap: 8px; padding: 10px 16px;
+      background: #1e293b; border-bottom: 1px solid #334155; flex-wrap: wrap;
+    }
+    h1 { margin: 0 8px 0 0; font-size: 15px; font-weight: 600; color: #38bdf8; }
+    .action-btn {
+      background: #0284c7; color: #fff; border: none; padding: 6px 10px;
+      border-radius: 4px; font-size: 12px; font-weight: 500; cursor: pointer;
+    }
+    .action-btn:hover { background: #0369a1; }
+    .action-btn.accent { background: #10b981; }
+    .action-btn.secondary { background: #475569; }
+    #main-area { flex: 1; display: flex; position: relative; }
+    #canvas-container { flex: 1; position: relative; background: #090d16; cursor: crosshair; }
+    #telemetry-panel {
+      width: 400px; background: #0f172a; border-left: 1px solid #334155;
+      padding: 14px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; overflow-y: auto;
+    }
+    .section-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin-bottom: 8px; }
+    .metric-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; font-size: 12px; border-bottom: 1px solid #1e293b; }
+    .metric-key { color: #94a3b8; }
+    .metric-val { font-weight: 600; font-family: monospace; color: #f1f5f9; }
+    .metric-val.ok { color: #34d399; }
+    .test-result { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 4px; background: #1e293b; font-size: 12px; font-weight: 500; }
+    .test-badge { font-size: 10px; padding: 2px 6px; border-radius: 3px; font-weight: 700; }
+    .test-badge.pass { background: #065f46; color: #34d399; }
+    .test-badge.pending { background: #374151; color: #9ca3af; }
+    #prompt-banner {
+      background: #1e293b; border: 1px solid #3b82f6; color: #60a5fa;
+      padding: 8px 12px; border-radius: 4px; font-size: 12px; font-family: monospace; min-height: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div id="topbar">
+    <h1>2D CAD Dimensioning &amp; Annotations (Mini-Phase 9)</h1>
+    <button id="btn-dim-linear" class="action-btn">Linear Dim</button>
+    <button id="btn-dim-aligned" class="action-btn">Aligned Dim</button>
+    <button id="btn-dim-radius" class="action-btn">Radius Dim</button>
+    <button id="btn-mtext" class="action-btn">MText Note</button>
+    <button id="btn-undo" class="action-btn secondary">Undo</button>
+    <button id="btn-redo" class="action-btn secondary">Redo</button>
+    <button id="btn-run-tests" class="action-btn accent">Run Suite</button>
+  </div>
+
+  <div id="main-area">
+    <div id="canvas-container"></div>
+    <div id="telemetry-panel">
+      <div>
+        <div class="section-title">Interactive Tool Prompt</div>
+        <div id="prompt-banner">Idle. Select Linear Dim, Aligned Dim, Radius Dim, or MText Note.</div>
+      </div>
+
+      <div>
+        <div class="section-title">Telemetry &amp; State</div>
+        <div class="metric-row"><span class="metric-key">Active Tool:</span><span id="tel-tool" class="metric-val">NONE</span></div>
+        <div class="metric-row"><span class="metric-key">Document Entities:</span><span id="tel-entity-count" class="metric-val">0</span></div>
+        <div class="metric-row"><span class="metric-key">Render Primitives:</span><span id="tel-primitive-count" class="metric-val">0</span></div>
+        <div class="metric-row"><span class="metric-key">Selected Measurement:</span><span id="tel-measure" class="metric-val">none</span></div>
+        <div class="metric-row"><span class="metric-key">Last Operation:</span><span id="tel-last-op" class="metric-val">none</span></div>
+      </div>
+
+      <div>
+        <div class="section-title">Verification Checklist</div>
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <div id="test-1" class="test-result"><span class="test-badge pending">PENDING</span> 1. Linear Dimension (12000 mm) + Ticks &amp; Text</div>
+          <div id="test-2" class="test-result"><span class="test-badge pending">PENDING</span> 2. Aligned Dimension (5000 mm) on 3-4-5 Diagonal</div>
+          <div id="test-3" class="test-result"><span class="test-badge pending">PENDING</span> 3. Radial Dimension (R800 mm) on Circle + Leader</div>
+          <div id="test-4" class="test-result"><span class="test-badge pending">PENDING</span> 4. MTEXT Callout + Live Edit &amp; Undo/Redo</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    window.THREE = THREE;
+
+    import { SceneRenderer } from '../js/renderer/scene-renderer.js';
+    import { createCadDocumentSession } from '../js/ui/cad/cad-document-session.js';
+    import { CadGripOverlay } from '../js/renderer/cad-grip-overlay.js';
+    import { CadGripController } from '../js/renderer/cad-grip-controller.js';
+    import { CadAnnotateController, CadAnnotateTool } from '../js/renderer/cad-annotate-controller.js';
+    import { AddEntityCommand, EditTextCommand } from '../core/commands/cad/index.js';
+    import { DxfEntity } from '../formats/dxf/model/dxf-entity.js';
+
+    const container = document.getElementById('canvas-container');
+    const renderer = new SceneRenderer(container);
+    window._sceneRenderer = renderer;
+
+    const overlay = new CadGripOverlay(THREE);
+    renderer.addOverlayGroup(overlay.group);
+
+    const session = createCadDocumentSession();
+    window._cadSession = session;
+
+    const gripController = new CadGripController({ container, renderer, overlay, cadSession: session });
+    let lastOp = 'none';
+    const setPrompt = (msg) => {
+      const el = document.getElementById('prompt-banner');
+      if (el) el.textContent = msg || 'Idle';
+    };
+
+    const annotate = new CadAnnotateController({
+      container,
+      renderer,
+      cadSession: session,
+      gripController,
+      onPromptChange: setPrompt,
+      emit: (_evt, p) => {
+        if (p?.event) lastOp = `${p.event} (${p.details?.text || ''})`;
+        updateTelemetry();
+      },
+    });
+    window._annotateController = annotate;
+
+    function updateTelemetry() {
+      const doc = session.document;
+      document.getElementById('tel-tool').textContent = annotate.activeTool || 'NONE';
+      document.getElementById('tel-entity-count').textContent = doc ? doc.entities.length : 0;
+      document.getElementById('tel-primitive-count').textContent = session.renderModel?.primitives?.length || 0;
+      const selIds = session.selectionManager?.getIds() || [];
+      const selEnt = selIds.length ? doc?.getEntity(selIds[0]) : null;
+      document.getElementById('tel-measure').textContent = selEnt?.attributes?.text || 'none';
+      document.getElementById('tel-last-op').textContent = lastOp;
+    }
+
+    const res = await fetch('../test/benchmark-piping-rack.dxf');
+    const dxfText = await res.text();
+    session.loadDxf(dxfText, 'benchmark-piping-rack.dxf');
+
+    // Add reference geometry in upper canvas: horizontal pipe, 3-4-5 diagonal pipe, and circle vessel
+    const hLine = new DxfEntity({ type: 'LINE', layerId: '0', geometry: { start: { x: 10000, y: 8000, z: 0 }, end: { x: 22000, y: 8000, z: 0 } } });
+    const diagLine = new DxfEntity({ type: 'LINE', layerId: '0', geometry: { start: { x: 24000, y: 7500, z: 0 }, end: { x: 27000, y: 11500, z: 0 } } });
+    const vessel = new DxfEntity({ type: 'CIRCLE', layerId: '0', geometry: { center: { x: 32000, y: 9500, z: 0 }, radius: 800 } });
+    for (const ent of [hLine, diagLine, vessel]) session.executeCommand(new AddEntityCommand(ent));
+    renderer.renderCadModel(session.renderModel, { autoFit: true });
+    updateTelemetry();
+
+    document.getElementById('btn-dim-linear').onclick = () => { annotate.activateTool(CadAnnotateTool.DIM_LINEAR); updateTelemetry(); };
+    document.getElementById('btn-dim-aligned').onclick = () => { annotate.activateTool(CadAnnotateTool.DIM_ALIGNED); updateTelemetry(); };
+    document.getElementById('btn-dim-radius').onclick = () => { annotate.activateTool(CadAnnotateTool.DIM_RADIUS); updateTelemetry(); };
+    document.getElementById('btn-mtext').onclick = () => { annotate.activateTool(CadAnnotateTool.MTEXT, { text: 'NOTE: WELD JOINT' }); updateTelemetry(); };
+    document.getElementById('btn-undo').onclick = () => { session.undo(); renderer.renderCadModel(session.renderModel, { autoFit: false }); updateTelemetry(); };
+    document.getElementById('btn-redo').onclick = () => { session.redo(); renderer.renderCadModel(session.renderModel, { autoFit: false }); updateTelemetry(); };
+
+    function markTest(id, passed, label) {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = `<span class="test-badge ${passed ? 'pass' : 'pending'}">${passed ? 'PASS' : 'FAIL'}</span> ${label}`;
+    }
+
+    async function runSuite() {
+      const doc = session.document;
+
+      // 1. Linear Dim (12000 mm)
+      annotate.activateTool(CadAnnotateTool.DIM_LINEAR, { height: 260 });
+      annotate.processAction({ x: 10000, y: 8000 });
+      annotate.processAction({ x: 22000, y: 8000 });
+      const linRes = annotate.processAction({ x: 16000, y: 10200 });
+      const test1Pass = Boolean(linRes?.ok && linRes.text === '12000 mm');
+      markTest('test-1', test1Pass, '1. Linear Dimension (12000 mm) + Ticks & Text');
+
+      // 2. Aligned Dim (5000 mm)
+      annotate.activateTool(CadAnnotateTool.DIM_ALIGNED, { height: 260 });
+      annotate.processAction({ x: 24000, y: 7500 });
+      annotate.processAction({ x: 27000, y: 11500 });
+      const alnRes = annotate.processAction({ x: 24000, y: 10500 });
+      const test2Pass = Boolean(alnRes?.ok && alnRes.text === '5000 mm');
+      markTest('test-2', test2Pass, '2. Aligned Dimension (5000 mm) on 3-4-5 Diagonal');
+
+      // 3. Radius Dim (R800 mm)
+      annotate.activateTool(CadAnnotateTool.DIM_RADIUS, { height: 240 });
+      annotate.processAction({ x: 32800, y: 9500 }, vessel);
+      const radRes = annotate.processAction({ x: 34000, y: 11200 });
+      const test3Pass = Boolean(radRes?.ok && radRes.text === 'R800 mm');
+      markTest('test-3', test3Pass, '3. Radial Dimension (R800 mm) on Circle + Leader');
+
+      // 4. MTEXT Callout + Live Edit & Undo/Redo
+      annotate.activateTool(CadAnnotateTool.MTEXT, { text: 'INITIAL NOTE', height: 280 });
+      const mtRes = annotate.processAction({ x: 35000, y: 8000 });
+      const note = mtRes?.entity;
+      session.executeCommand(new EditTextCommand(note.id, { text: 'SPEC: 150-CS-G1', height: 280 }));
+      const afterEdit = note.attributes.text;
+      session.undo();
+      const afterUndo = note.attributes.text;
+      session.redo();
+      renderer.renderCadModel(session.renderModel, { autoFit: false });
+      const afterRedo = note.attributes.text;
+      const test4Pass = Boolean(mtRes?.ok && afterEdit === 'SPEC: 150-CS-G1' && afterUndo === 'INITIAL NOTE' && afterRedo === 'SPEC: 150-CS-G1');
+      markTest('test-4', test4Pass, '4. MTEXT Callout + Live Edit & Undo/Redo');
+
+      annotate.cancelTool();
+      updateTelemetry();
+      const allPassed = test1Pass && test2Pass && test3Pass && test4Pass;
+      window.__verificationDone = true;
+      window.__verificationSuccess = allPassed;
+      if (allPassed) {
+        const el = document.getElementById('tel-tool');
+        el.textContent = 'ALL TESTS PASSED (4/4)';
+        el.classList.add('ok');
+      }
+    }
+
+    document.getElementById('btn-run-tests').onclick = runSuite;
+    setTimeout(runSuite, 700);
+  </script>
+</body>
+</html>

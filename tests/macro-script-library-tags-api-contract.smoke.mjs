@@ -9,12 +9,12 @@ function countOf(source, text) {
 }
 
 assert.ok(
-  terminal.includes('tags: parseMacroScriptTags(scriptLibraryTags.value || existing?.tags || [])'),
+  terminal.includes('tags: parseMacroScriptTags(el.scriptLibraryTags.value || existing?.tags || [])'),
   'Save must persist normalized tags'
 );
 
 assert.ok(
-  terminal.includes('scriptLibraryTags.value = formatMacroScriptTags(entry.tags);'),
+  terminal.includes('el.scriptLibraryTags.value = formatMacroScriptTags(entry.tags);'),
   'Load/select must restore formatted tags'
 );
 

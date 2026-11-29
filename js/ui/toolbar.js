@@ -110,13 +110,14 @@ function normalizeActions(actionsOrRenderer, _getComponents, _getDomain, shellAp
       setLabelsVisible: (visible) => actionsOrRenderer?.setLabelsVisible?.(visible),
       setTheme: (theme) => actionsOrRenderer?.setTheme?.(theme),
       exportGLB: () => actionsOrRenderer?.exportGLB?.(),
-      exportDXF: () => {},
+      exportDXF: () => shellApi?.onExportDxf?.() || actionsOrRenderer?.exportDXF?.(),
       openMasterDb: () => shellApi.openMasterDb?.(),
       showHudLineMode: () => shellApi.showHudLineMode?.(),
       showHudPolylineMode: () => shellApi.showHudPolylineMode?.(),
       showHudSplineMode: () => shellApi.showHudSplineMode?.(),
       showHudInsertMode: (component) => shellApi.showHudInsertMode?.(component),
       activateModifyTool: (tool) => shellApi.activateModifyTool?.(tool),
+      activateCadModifyTool: (tool, opts) => shellApi.activateCadModifyTool?.(tool, opts),
       autoBend: () => shellApi.autoBendRoute?.({ source: 'toolbar-auto-bend' }),
       autoTee: () => shellApi.autoTeeRoute?.({ source: 'toolbar-auto-tee' }),
       setStatus: (tone, text) => shellApi.setViewerStatus?.(text, tone),
@@ -176,6 +177,11 @@ export function initToolbar(actionsOrRenderer = {}, getComponents, getDomain, sh
   unsubs.push(bindClick('btn-tool-rotate', () => actions.activateModifyTool?.('ROTATE')));
   unsubs.push(bindClick('btn-tool-break', () => actions.activateModifyTool?.('BREAK')));
   unsubs.push(bindClick('btn-tool-delete', () => actions.activateModifyTool?.('DELETE')));
+  unsubs.push(bindClick('btn-tool-fillet', () => actions.activateCadModifyTool?.('FILLET')));
+  unsubs.push(bindClick('btn-tool-chamfer', () => actions.activateCadModifyTool?.('CHAMFER')));
+  unsubs.push(bindClick('btn-tool-offset', () => actions.activateCadModifyTool?.('OFFSET')));
+  unsubs.push(bindClick('btn-tool-trim', () => actions.activateCadModifyTool?.('TRIM')));
+  unsubs.push(bindClick('btn-tool-extend', () => actions.activateCadModifyTool?.('EXTEND')));
   unsubs.push(bindClick('btn-convert-bend', () => actions.autoBend?.()));
   unsubs.push(bindClick('btn-convert-tee', () => actions.autoTee?.()));
 

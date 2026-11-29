@@ -32,6 +32,8 @@ export {
   ChangePropertiesCommand,
   EditTextCommand,
   GripEditCommand,
+  AddEntityCommand,
+  CreateLayerCommand,
 } from './entity-modify-commands.js';
 
 export {
@@ -42,8 +44,16 @@ export {
   TrimEntitiesCommand,
   ExtendEntitiesCommand,
   FilletCommand,
+  ChamferCommand,
   OffsetCommand,
   ExplodeCommand,
   JoinCommand,
+  BreakEntityCommand,
+  AutoTeeCommand,
+  AutoBendPolylineCommand,
+  MirrorEntitiesCommand,
+  EditGeometryCommand,
+  MatchPropertiesCommand,
+  ArrayEntitiesCommand,
 } from './edit-commands/index.js';
 

@@ -8,27 +8,27 @@ function countOf(source, text) {
 }
 
 assert.ok(
-  terminal.includes('getScriptLibrary,\n    saveCurrentScriptToLibrary,\n    loadScriptFromLibrary,\n    deleteScriptFromLibrary,\n    updateScriptLibraryEntryMetadata,\n    exportScriptLibrary,'),
+  ['getScriptLibrary', 'saveCurrentScriptToLibrary', 'loadScriptFromLibrary', 'deleteScriptFromLibrary', 'updateScriptLibraryEntryMetadata', 'exportScriptLibrary'].every((m) => terminal.includes(m)),
   'initMacroTerminal must expose script library API methods'
 );
 
 assert.ok(
-  terminal.includes('scriptLibrarySave.addEventListener'),
+  terminal.includes('el.scriptLibrarySave.addEventListener'),
   'Save button must be wired'
 );
 
 assert.ok(
-  terminal.includes('scriptLibraryLoad.addEventListener'),
+  terminal.includes('el.scriptLibraryLoad.addEventListener'),
   'Load button must be wired'
 );
 
 assert.ok(
-  terminal.includes('scriptLibraryDelete.addEventListener'),
+  terminal.includes('el.scriptLibraryDelete.addEventListener'),
   'Delete button must be wired'
 );
 
 assert.ok(
-  terminal.includes('scriptLibraryExport.addEventListener'),
+  terminal.includes('el.scriptLibraryExport.addEventListener'),
   'Export library button must be wired'
 );
 

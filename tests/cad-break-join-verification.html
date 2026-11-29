@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>2D CAD Break & Split / Join Toolset Verification (Mini-Phase 6)</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://esm.sh/three@0.160.0",
+      "three/addons/": "https://esm.sh/three@0.160.0/examples/jsm/",
+      "pipe-component-data": "./vendor/pipe-component-data/src/index.js",
+      "node:assert": "./vendor/shims/node-assert.js",
+      "node:assert/strict": "./vendor/shims/node-assert.js",
+      "assert": "./vendor/shims/node-assert.js"
+    }
+  }
+  </script>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #topbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+    }
+    h1 { margin: 0; font-size: 15px; font-weight: 600; color: #38bdf8; }
+    .action-btn {
+      background: #0284c7; color: #ffffff; border: none; padding: 6px 12px;
+      border-radius: 4px; font-size: 12px; font-weight: 500; cursor: pointer;
+    }
+    .action-btn:hover { background: #0369a1; }
+    .action-btn.accent { background: #10b981; }
+    .action-btn.accent:hover { background: #059669; }
+    .action-btn.secondary { background: #475569; }
+    #main-area { flex: 1; display: flex; position: relative; }
+    #canvas-container { flex: 1; position: relative; background: #090d16; cursor: crosshair; }
+    #telemetry-panel {
+      width: 400px; background: #0f172a; border-left: 1px solid #334155;
+      padding: 14px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; overflow-y: auto;
+    }
+    .section-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin-bottom: 8px; }
+    .metric-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; font-size: 12px; border-bottom: 1px solid #1e293b; }
+    .metric-key { color: #94a3b8; }
+    .metric-val { font-weight: 600; font-family: monospace; color: #f1f5f9; }
+    .metric-val.ok { color: #34d399; }
+    .test-result { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 4px; background: #1e293b; font-size: 12px; font-weight: 500; }
+    .test-badge { font-size: 10px; padding: 2px 6px; border-radius: 3px; font-weight: 700; }
+    .test-badge.pass { background: #065f46; color: #34d399; }
+    .test-badge.pending { background: #374151; color: #9ca3af; }
+    #prompt-banner {
+      background: #1e293b; border: 1px solid #3b82f6; color: #60a5fa;
+      padding: 8px 12px; border-radius: 4px; font-size: 12px; font-family: monospace; min-height: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div id="topbar">
+    <h1>2D CAD Break &amp; Split / Join Toolset (Mini-Phase 6)</h1>
+    <button id="btn-break" class="action-btn">Break (2-Pt)</button>
+    <button id="btn-split" class="action-btn">Split at Point</button>
+    <button id="btn-join" class="action-btn">Join</button>
+    <button id="btn-undo" class="action-btn secondary">Undo</button>
+    <button id="btn-redo" class="action-btn secondary">Redo</button>
+    <button id="btn-run-tests" class="action-btn accent">Run Suite</button>
+  </div>
+
+  <div id="main-area">
+    <div id="canvas-container"></div>
+    <div id="telemetry-panel">
+      <div>
+        <div class="section-title">Interactive Tool Prompt</div>
+        <div id="prompt-banner">Idle. Select Break, Split, or Join, or run automated suite.</div>
+      </div>
+
+      <div>
+        <div class="section-title">Telemetry &amp; State</div>
+        <div class="metric-row"><span class="metric-key">Active Tool:</span><span id="tel-tool" class="metric-val">NONE</span></div>
+        <div class="metric-row"><span class="metric-key">Document Entities:</span><span id="tel-entity-count" class="metric-val">0</span></div>
+        <div class="metric-row"><span class="metric-key">Render Primitives:</span><span id="tel-primitive-count" class="metric-val">0</span></div>
+        <div class="metric-row"><span class="metric-key">Selected Count:</span><span id="tel-selected-count" class="metric-val">0</span></div>
+        <div class="metric-row"><span class="metric-key">Primary Selection:</span><span id="tel-selected" class="metric-val">none</span></div>
+        <div class="metric-row"><span class="metric-key">Last Operation:</span><span id="tel-last-op" class="metric-val">none</span></div>
+      </div>
+
+      <div>
+        <div class="section-title">Verification Checklist</div>
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <div id="test-1" class="test-result"><span class="test-badge pending">PENDING</span> 1. Split LINE at Point (Zero-Gap Cut)</div>
+          <div id="test-2" class="test-result"><span class="test-badge pending">PENDING</span> 2. Break LINE with 2-Point Gap</div>
+          <div id="test-3" class="test-result"><span class="test-badge pending">PENDING</span> 3. Join Split Segments into LWPOLYLINE</div>
+          <div id="test-4" class="test-result"><span class="test-badge pending">PENDING</span> 4. Lossless Undo/Redo &amp; Gap Restoration</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    window.THREE = THREE;
+
+    import { SceneRenderer } from '../js/renderer/scene-renderer.js';
+    import { createCadDocumentSession } from '../js/ui/cad/cad-document-session.js';
+    import { CadGripOverlay } from '../js/renderer/cad-grip-overlay.js';
+    import { CadGripController } from '../js/renderer/cad-grip-controller.js';
+    import { CadModifyController } from '../js/renderer/cad-modify-controller.js';
+
+    const container = document.getElementById('canvas-container');
+    const renderer = new SceneRenderer(container);
+    window._sceneRenderer = renderer;
+
+    const overlay = new CadGripOverlay(THREE);
+    renderer.addOverlayGroup(overlay.group);
+
+    const session = createCadDocumentSession();
+    window._cadSession = session;
+
+    const gripController = new CadGripController({ container, renderer, overlay, cadSession: session });
+    window._gripController = gripController;
+
+    let lastOp = 'none';
+    const modifyController = new CadModifyController({
+      container,
+      renderer,
+      cadSession: session,
+      overlay,
+      gripController,
+      onPromptChange: (msg) => {
+        const el = document.getElementById('prompt-banner');
+        if (el) el.textContent = msg || 'Idle';
+      },
+      emit: (_evt, payload) => {
+        if (payload?.event === 'BREAK_COMMIT') lastOp = `BREAK (${payload.details?.mode})`;
+        if (payload?.event === 'JOIN_COMMIT') lastOp = `JOIN (${payload.details?.mergedCount} merged)`;
+        updateTelemetry();
+      },
+    });
+    window._modifyController = modifyController;
+
+    function updateTelemetry() {
+      const doc = session.document;
+      const activeTool = modifyController.breakJoinController?.activeTool || modifyController.activeTool || 'NONE';
+      document.getElementById('tel-tool').textContent = activeTool;
+      document.getElementById('tel-entity-count').textContent = doc ? doc.entities.length : 0;
+      document.getElementById('tel-primitive-count').textContent = session.renderModel?.primitives?.length || 0;
+
+      const selIds = session.selectionManager?.getIds() || [];
+      document.getElementById('tel-selected-count').textContent = selIds.length;
+      const selEnt = selIds.length ? doc?.getEntity(selIds[0]) : null;
+      document.getElementById('tel-selected').textContent = selEnt ? `${selEnt.type} (${selEnt.handle || selEnt.id.slice(-6)})` : 'none';
+      document.getElementById('tel-last-op').textContent = lastOp;
+    }
+
+    const res = await fetch('../test/benchmark-piping-rack.dxf');
+    const dxfText = await res.text();
+    const { renderModel } = session.loadDxf(dxfText, 'benchmark-piping-rack.dxf');
+    renderer.renderCadModel(renderModel, { autoFit: true });
+    updateTelemetry();
+
+    document.getElementById('btn-break').onclick = () => { modifyController.activateTool('BREAK'); updateTelemetry(); };
+    document.getElementById('btn-split').onclick = () => { modifyController.activateTool('BREAK', { splitAtPoint: true }); updateTelemetry(); };
+    document.getElementById('btn-join').onclick = () => { modifyController.activateTool('JOIN'); updateTelemetry(); };
+    document.getElementById('btn-undo').onclick = () => {
+      session.undo();
+      if (session.renderModel) renderer.renderCadModel(session.renderModel, { autoFit: false });
+      updateTelemetry();
+    };
+    document.getElementById('btn-redo').onclick = () => {
+      session.redo();
+      if (session.renderModel) renderer.renderCadModel(session.renderModel, { autoFit: false });
+      updateTelemetry();
+    };
+
+    function markTest(id, passed, label) {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = `<span class="test-badge ${passed ? 'pass' : 'pending'}">${passed ? 'PASS' : 'FAIL'}</span> ${label}`;
+    }
+
+    async function runSuite() {
+      const doc = session.document;
+      const horizLine = doc.entities.find((e) => e.type === 'LINE' && Math.abs(e.geometry.end.y - e.geometry.start.y) < 1e-4);
+      const vertLine = doc.entities.find((e) => e.type === 'LINE' && Math.abs(e.geometry.end.x - e.geometry.start.x) < 1e-4);
+
+      // 1. Split horizontal line at (15000, 0)
+      const beforeSplit = doc.entities.length;
+      modifyController.activateTool('BREAK');
+      modifyController.processAction(horizLine, { x: 15000, y: 0, z: 0 });
+      const splitRes = modifyController.breakJoinController.confirmAction();
+      const horizPart2 = splitRes?.createdEntities?.[0];
+      const test1Pass = Boolean(splitRes?.ok && splitRes.mode === 'split' && doc.entities.length === beforeSplit + 1 && horizPart2);
+      markTest('test-1', test1Pass, '1. Split LINE at Point (Zero-Gap Cut)');
+
+      // 2. Break vertical branch with gap [4500..7500]
+      const beforeGap = doc.entities.length;
+      modifyController.activateTool('BREAK');
+      modifyController.processAction(vertLine, { x: vertLine.geometry.start.x, y: 4500, z: 0 });
+      const gapRes = modifyController.processAction(vertLine, { x: vertLine.geometry.start.x, y: 7500, z: 0 });
+      const test2Pass = Boolean(gapRes?.ok && gapRes.mode === 'gap' && doc.entities.length === beforeGap + 1);
+      markTest('test-2', test2Pass, '2. Break LINE with 2-Point Gap');
+
+      // 3. Join the two split horizontal parts back into LWPOLYLINE
+      session.selectionManager.select([horizLine.id, horizPart2.id]);
+      const joinRes = modifyController.activateTool('JOIN');
+      const test3Pass = Boolean(joinRes?.ok && joinRes.createdPolyline?.type === 'LWPOLYLINE' && doc.entities.length === beforeGap);
+      markTest('test-3', test3Pass, '3. Join Split Segments into LWPOLYLINE');
+
+      // 4. Undo/Redo restoration check
+      const afterJoinCount = doc.entities.length;
+      session.undo(); // Undo JOIN -> +1 entity
+      const afterUndoJoin = doc.entities.length;
+      session.redo(); // Redo JOIN -> back to afterJoinCount
+      if (session.renderModel) renderer.renderCadModel(session.renderModel, { autoFit: false });
+      const afterRedoJoin = doc.entities.length;
+      const test4Pass = afterUndoJoin === afterJoinCount + 1 && afterRedoJoin === afterJoinCount;
+      markTest('test-4', test4Pass, '4. Lossless Undo/Redo & Gap Restoration');
+
+      updateTelemetry();
+      const allPassed = test1Pass && test2Pass && test3Pass && test4Pass;
+      window.__verificationDone = true;
+      window.__verificationSuccess = allPassed;
+      if (allPassed) {
+        const el = document.getElementById('tel-tool');
+        el.textContent = 'ALL TESTS PASSED (4/4)';
+        el.classList.add('ok');
+      }
+    }
+
+    document.getElementById('btn-run-tests').onclick = runSuite;
+    setTimeout(runSuite, 700);
+  </script>
+</body>
+</html>

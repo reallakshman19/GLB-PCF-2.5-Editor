@@ -1,8 +1,8 @@
 import {validateRemoval} from './native-reference-validation.js';
 import {validateEditing} from './edit-commands/edit-validation.js';
 /** Validate the entire source operand plan before the first mutation. */
-const supported = new Set(['MOVE','ROTATE','SCALE','COPY','DELETE','CHANGE_LAYER','CHANGE_PROPERTIES','EDIT_TEXT','GRIP_EDIT','TRIM','EXTEND','OFFSET','FILLET','EXPLODE','JOIN']);
-const geometric = new Set(['LINE','POINT','CIRCLE','ARC','ELLIPSE','LWPOLYLINE','POLYLINE','SPLINE','TEXT','MTEXT','ATTRIB','INSERT','SOLID','TRACE','3DFACE']);
+const supported = new Set(['MOVE','ROTATE','SCALE','COPY','MIRROR','ARRAY','DELETE','CHANGE_LAYER','CREATE_LAYER','CHANGE_PROPERTIES','MATCH_PROPERTIES','EDIT_TEXT','EDIT_GEOMETRY','GRIP_EDIT','TRIM','EXTEND','OFFSET','FILLET','CHAMFER','EXPLODE','JOIN','BREAK','AUTO_TEE','AUTO_BEND_POLYLINE','ADD_ENTITY']);
+const geometric = new Set(['LINE','POINT','CIRCLE','ARC','ELLIPSE','LWPOLYLINE','POLYLINE','SPLINE','TEXT','MTEXT','ATTRIB','INSERT','DIMENSION','LEADER','HATCH','SOLID','TRACE','3DFACE']);
 function finite(value,seen=new Set()) {
   if(typeof value === 'number' && !Number.isFinite(value)) throw new Error('Non-finite command operand');
   if(value && typeof value === 'object' && !seen.has(value)) {seen.add(value);for(const [key,v] of Object.entries(value))if(!['source','rawTags','stream'].includes(key))finite(v,seen);}
@@ -20,8 +20,8 @@ export function validateCommand(command,document) {
     if(layer?.locked || layer?.frozen) throw new Error('Layer is locked or frozen');
     return e;
   });
-  for(const point of [command.basePoint,command.clickPoint,command.pickPoint,command.sidePoint])if(point && (!Number.isFinite(point.x) || !Number.isFinite(point.y)))throw new Error('Finite source point required');
-  for(const key of ['dx','dy','dz','angleDeg','sx','sy','sz','basePoint','newPoint','updates','properties','radius','distance','clickPoint','pickPoint','sidePoint']) finite(command[key]);
+  for(const point of [command.basePoint,command.clickPoint,command.pickPoint,command.sidePoint,command.point1,command.point2])if(point && (!Number.isFinite(point.x) || !Number.isFinite(point.y)))throw new Error('Finite source point required');
+  for(const key of ['dx','dy','dz','angleDeg','sx','sy','sz','basePoint','newPoint','updates','properties','radius','distance','dist1','dist2','clickPoint','pickPoint','sidePoint','point1','point2']) finite(command[key]);
   if(['MOVE','COPY','ROTATE','SCALE'].includes(command.name)) for(const e of entities) {
     if(!geometric.has(e.type)) throw new Error('Unsupported native transform: '+e.type);
     const n=e.geometry.extrusion || e.attributes.extrusion;
@@ -29,7 +29,7 @@ export function validateCommand(command,document) {
     if(command.name==='COPY' && (e.attributes.subEntities?.length || e.attributes.attribs?.length || e.source.rawTags.some(t=>[102,340,350,360].includes(t.code)))) throw new Error('Copy of an owned compound or reference closure is not supported');
     if(command.name==='SCALE') {
       if(command.sx<=0 || command.sy<=0 || command.sz<=0) throw new Error('Scale must be positive');
-      if(command.sx!==command.sy && (['CIRCLE','ARC','ELLIPSE','TEXT','MTEXT','ATTRIB','INSERT'].includes(e.type) || e.geometry.vertices?.some(v=>v.bulge))) throw new Error('Unsupported nonuniform native curve or annotation scale');
+      if(command.sx!==command.sy && (['CIRCLE','ARC','ELLIPSE','TEXT','MTEXT','ATTRIB','INSERT','DIMENSION'].includes(e.type) || e.geometry.vertices?.some(v=>v.bulge))) throw new Error('Unsupported nonuniform native curve or annotation scale');
     }
   }
   if(command.name==='CHANGE_LAYER') {
@@ -37,7 +37,7 @@ export function validateCommand(command,document) {
     if(!target || target.locked || target.frozen) throw new Error('Unavailable target layer');
   }
   if(command.name==='EDIT_TEXT') {
-    if(entities.some(e=>!['TEXT','MTEXT','ATTRIB'].includes(e.type))) throw new Error('Text entity required');
+    if(entities.some(e=>!['TEXT','MTEXT','ATTRIB','DIMENSION'].includes(e.type))) throw new Error('Text entity required');
     if(command.updates.height!=null && command.updates.height<=0) throw new Error('Text height must be positive');
     if(command.updates.styleName && !document.tables.textStyles.getRecord?.(command.updates.styleName)) throw new Error('Unknown text style');
   }
@@ -55,7 +55,7 @@ export function validateCommand(command,document) {
     if(g.vertices && !(e.attributes.flags&8) && command.newPoint.z!=null && command.newPoint.z!==(g.elevation ?? g.vertices[0].z ?? 0))throw new Error('2D grip must retain native elevation');
     if(!Number.isFinite(command.newPoint.x) || !Number.isFinite(command.newPoint.y))throw new Error('Finite grip coordinates required');
   }
-  if(['TRIM','EXTEND','OFFSET','FILLET','EXPLODE','JOIN'].includes(command.name))validateEditing(command,entities,document);
+  if(['TRIM','EXTEND','OFFSET','FILLET','EXPLODE','JOIN','BREAK','AUTO_TEE','AUTO_BEND_POLYLINE'].includes(command.name))validateEditing(command,entities,document);
   if(['DELETE','JOIN','EXPLODE'].includes(command.name))validateRemoval(document,entities);
   command.validateOperands?.(document,entities);
 }

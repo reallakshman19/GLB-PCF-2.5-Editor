@@ -41,7 +41,22 @@ function scalePoint(p, center, sx, sy, sz = 1) {
   }
 }
 
-function applyTranslation(entity, dx, dy, dz, seen=new Set()) {
+function transformDefPoints(entity, seen, fn) {
+  const dp = entity.geometry?.defPoints;
+  if (!dp || typeof dp !== 'object') return;
+  for (const key of ['p10', 'p11', 'p13', 'p14']) {
+    const pt = dp[key];
+    if (pt && !seen.has(pt)) {
+      seen.add(pt);
+      fn(pt);
+    }
+  }
+  if (entity.type === 'DIMENSION' && entity.attributes?.blockName) {
+    entity.attributes.blockName = '';
+  }
+}
+
+export function applyTranslation(entity, dx, dy, dz, seen=new Set()) {
   const is2D=['LWPOLYLINE','POLYLINE'].includes(entity.type) && !(entity.attributes.flags&8);
   const vertexDz=is2D?0:dz;
   const g = entity.geometry;
@@ -80,6 +95,16 @@ function applyTranslation(entity, dx, dy, dz, seen=new Set()) {
     }
   }
 
+  transformDefPoints(entity, seen, (pt) => translatePoint(pt, dx, dy, dz));
+
+  if (Array.isArray(g.boundaries)) {
+    for (const b of g.boundaries) {
+      for (const pt of b?.points || []) {
+        if (pt && !seen.has(pt)) { seen.add(pt); translatePoint(pt, dx, dy, dz); }
+      }
+    }
+  }
+
   if ((entity.type==='LWPOLYLINE' || (entity.type==='POLYLINE' && !((g.flags || 0)&8))) && g.elevation!=null) g.elevation+=dz;
   // Also translate subEntities if compound entity (e.g. POLYLINE with VERTEX records)
   if (Array.isArray(entity.attributes?.subEntities)) {
@@ -89,7 +114,7 @@ function applyTranslation(entity, dx, dy, dz, seen=new Set()) {
   }
 }
 
-function applyRotation(entity, center, angleDeg, seen=new Set()) {
+export function applyRotation(entity, center, angleDeg, seen=new Set()) {
   const g = entity.geometry;
   if (!g) return;
 
@@ -128,6 +153,19 @@ function applyRotation(entity, center, angleDeg, seen=new Set()) {
     for (const c of g.corners) {
       if (c && !seen.has(c)) {seen.add(c); rotatePoint(c, center, cos, sin);}
     }
+  }
+
+  transformDefPoints(entity, seen, (pt) => rotatePoint(pt, center, cos, sin));
+
+  if (Array.isArray(g.boundaries)) {
+    for (const b of g.boundaries) {
+      for (const pt of b?.points || []) {
+        if (pt && !seen.has(pt)) { seen.add(pt); rotatePoint(pt, center, cos, sin); }
+      }
+    }
+  }
+  if (entity.type === 'HATCH' && entity.attributes && Number.isFinite(entity.attributes.angle)) {
+    entity.attributes.angle = (entity.attributes.angle + angleDeg) % 360;
   }
 
   // Update angles on angle-aware entities
@@ -195,6 +233,16 @@ function applyScaling(entity, center, sx, sy, sz, seen=new Set()) {
   if (Array.isArray(g.corners)) {
     for (const c of g.corners) {
       if (c && !seen.has(c)) {seen.add(c); scalePoint(c, center, sx, sy, sz);}
+    }
+  }
+
+  transformDefPoints(entity, seen, (pt) => scalePoint(pt, center, sx, sy, sz));
+
+  if (Array.isArray(g.boundaries)) {
+    for (const b of g.boundaries) {
+      for (const pt of b?.points || []) {
+        if (pt && !seen.has(pt)) { seen.add(pt); scalePoint(pt, center, sx, sy, sz); }
+      }
     }
   }
 

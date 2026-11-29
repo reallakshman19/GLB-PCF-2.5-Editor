@@ -1,0 +1,487 @@
+/**
+ * js/ui/cad/cad-inspector-controller.js
+ *
+ * Interactive Two-Way CAD Inspector Controller.
+ * Mounts editable property controls (layer dropdown, text string/height, circle radius),
+ * multi-entity aggregate summaries, and one-click property table export.
+ */
+
+import {
+  formatCadInspectorSections,
+  formatCadMultiEntitySections,
+  computeEntityLength,
+  computeEntityArea,
+  CAD_ACI_OPTIONS,
+  buildColorPropertyPatch,
+  buildLineTypePropertyPatch,
+} from './cad-inspector-adapter.js';
+import {
+  exportToCsv,
+  exportToJson,
+  copyTableToClipboard,
+} from './cad-property-exporter.js';
+import {
+  ChangeLayerCommand,
+  ChangePropertiesCommand,
+  DeleteEntitiesCommand,
+  EditTextCommand,
+  EditGeometryCommand,
+} from '../../../core/commands/cad/index.js';
+
+export class CadInspectorController {
+  /**
+   * @param {Object} options
+   * @param {HTMLElement} [options.container] Inspector side panel DOM container
+   * @param {import('../../renderer/scene-renderer.js').SceneRenderer} [options.renderer]
+   * @param {import('./cad-document-session.js').CadDocumentSession} [options.cadSession]
+   * @param {import('../../renderer/cad-grip-controller.js').CadGripController} [options.gripController]
+   * @param {Function} [options.emit] Custom event emitter
+   */
+  constructor({
+    container = null,
+    renderer = null,
+    cadSession = null,
+    gripController = null,
+    emit = null,
+  } = {}) {
+    this.container = container;
+    this.renderer = renderer;
+    this.cadSession = cadSession;
+    this.gripController = gripController;
+    this.emit = emit || (() => {});
+
+    this.selectedEntities = [];
+  }
+
+  setContainer(container) {
+    this.container = container;
+  }
+
+  /**
+   * Render single-entity, multi-entity, or drawing overview sheet.
+   * @param {Array<import('../../../formats/dxf/model/dxf-entity.js').DxfEntity>} [entities=[]]
+   */
+  renderSelection(entities = []) {
+    if (!this.container || typeof document === 'undefined') return;
+    const list = Array.isArray(entities) ? entities.filter(Boolean) : (entities ? [entities] : []);
+    this.selectedEntities = list;
+
+    this.container.innerHTML = '';
+    this.container.classList.remove('empty');
+
+    // 1. Render Top Export & Actions Toolbar
+    const toolbar = this._createToolbar(list);
+    this.container.appendChild(toolbar);
+
+    // 2. Render Body Content
+    if (list.length === 0) {
+      this._renderDrawingOverview();
+    } else if (list.length === 1) {
+      this._renderSingleEntitySheet(list[0]);
+    } else {
+      this._renderMultiEntitySheet(list);
+    }
+  }
+
+  _createToolbar(entities) {
+    const bar = document.createElement('div');
+    bar.className = 'cad-inspector-toolbar';
+    Object.assign(bar.style, {
+      display: 'flex',
+      gap: '6px',
+      paddingBottom: '10px',
+      marginBottom: '10px',
+      borderBottom: '1px solid rgba(148, 163, 184, 0.2)',
+      flexWrap: 'wrap',
+    });
+
+    const targetList = entities.length ? entities : (this.cadSession?.document?.entities || []);
+
+    const btnCsv = document.createElement('button');
+    btnCsv.className = 'cad-inspector-btn';
+    btnCsv.textContent = 'Export CSV';
+    btnCsv.title = 'Download property table as CSV';
+    this._styleButton(btnCsv);
+    btnCsv.onclick = () => {
+      exportToCsv(targetList);
+      this.emit('debug:trace', { scope: 'cad-inspector', event: 'EXPORT_CSV', ok: true, count: targetList.length });
+    };
+
+    const btnJson = document.createElement('button');
+    btnJson.className = 'cad-inspector-btn';
+    btnJson.textContent = 'Export JSON';
+    btnJson.title = 'Download properties as JSON';
+    this._styleButton(btnJson);
+    btnJson.onclick = () => {
+      exportToJson(targetList);
+      this.emit('debug:trace', { scope: 'cad-inspector', event: 'EXPORT_JSON', ok: true, count: targetList.length });
+    };
+
+    const btnCopy = document.createElement('button');
+    btnCopy.className = 'cad-inspector-btn';
+    btnCopy.textContent = 'Copy Table';
+    btnCopy.title = 'Copy TSV table to clipboard';
+    this._styleButton(btnCopy);
+    btnCopy.onclick = async () => {
+      await copyTableToClipboard(targetList);
+      btnCopy.textContent = 'Copied!';
+      setTimeout(() => { btnCopy.textContent = 'Copy Table'; }, 1500);
+      this.emit('debug:trace', { scope: 'cad-inspector', event: 'COPY_TABLE', ok: true, count: targetList.length });
+    };
+
+    bar.appendChild(btnCsv);
+    bar.appendChild(btnJson);
+    bar.appendChild(btnCopy);
+    return bar;
+  }
+
+  _styleButton(btn, isDanger = false) {
+    Object.assign(btn.style, {
+      background: isDanger ? '#ef4444' : '#1e293b',
+      border: isDanger ? '1px solid #dc2626' : '1px solid #475569',
+      color: '#f8fafc',
+      padding: '4px 8px',
+      borderRadius: '4px',
+      fontSize: '11px',
+      fontWeight: '500',
+      cursor: 'pointer',
+    });
+  }
+
+  _renderDrawingOverview() {
+    const doc = this.cadSession?.document;
+    if (!doc) {
+      const p = document.createElement('div');
+      p.style.color = '#94a3b8';
+      p.style.fontSize = '12px';
+      p.textContent = 'No drawing loaded';
+      this.container.appendChild(p);
+      return;
+    }
+
+    const totalEntities = doc.entities?.length || 0;
+    const layers = doc?.getAllLayers ? doc.getAllLayers().map(l => l.name) : Array.from(doc?.tables?.layers?.keys?.() || ['0']);
+
+    let totalLen = 0;
+    for (const ent of doc.entities) {
+      totalLen += computeEntityLength(ent);
+    }
+
+    const sections = [
+      {
+        title: 'Drawing Overview',
+        rows: [
+          { label: 'Total Entities', value: String(totalEntities), highlight: true },
+          { label: 'Total Layers', value: String(layers.length) },
+          { label: 'Cumulative Length', value: `${Number(totalLen).toFixed(2)} mm` },
+          { label: 'Selection', value: 'None (select entities or drag marquee)' },
+        ],
+      },
+    ];
+
+    this._renderSectionsTable(sections);
+  }
+
+  _renderSingleEntitySheet(entity) {
+    const sections = formatCadInspectorSections(entity);
+    this._renderSectionsTable(sections, entity);
+  }
+
+  _renderMultiEntitySheet(entities) {
+    const sections = formatCadMultiEntitySections(entities, this.cadSession?.document);
+    this._renderSectionsTable(sections, null, entities);
+
+    // Add Batch Delete Button
+    const actionsDiv = document.createElement('div');
+    actionsDiv.style.marginTop = '14px';
+
+    const btnDelete = document.createElement('button');
+    btnDelete.className = 'cad-inspector-btn danger';
+    btnDelete.textContent = `Delete Selected (${entities.length})`;
+    this._styleButton(btnDelete, true);
+    btnDelete.style.width = '100%';
+    btnDelete.style.padding = '6px 12px';
+
+    btnDelete.onclick = () => {
+      const ids = entities.map((e) => e.id).filter(Boolean);
+      if (!ids.length || !this.cadSession?.hasDocument?.()) return;
+
+      const cmd = new DeleteEntitiesCommand(ids);
+      const res = this.cadSession.executeCommand(cmd);
+      this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
+      this.cadSession.selectionManager?.clear();
+      this.gripController?.clearSelection();
+      this.renderSelection([]);
+    };
+
+    actionsDiv.appendChild(btnDelete);
+    this.container.appendChild(actionsDiv);
+  }
+
+  _commitInspectorCommand(cmd, targetIds = []) {
+    if (!cmd || !targetIds.length || !this.cadSession?.hasDocument?.()) return false;
+    const res = this.cadSession.executeCommand(cmd);
+    this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
+    const fresh = targetIds
+      .map((id) => this.cadSession.getEntity(id))
+      .filter((e) => e && !e.state?.deleted);
+    this.renderer?.highlightEntityIds?.(fresh.map((e) => e.id));
+    this.gripController?.setSelectedEntities?.(fresh, this.cadSession.document);
+    this.renderSelection(fresh);
+    return true;
+  }
+
+  _createStyledSelect(field, options, currentVal, includeVaries = false) {
+    const select = document.createElement('select');
+    select.className = 'cad-inspector-select';
+    select.setAttribute('data-cad-field', field);
+    Object.assign(select.style, {
+      background: '#0f172a',
+      border: '1px solid #334155',
+      color: '#f8fafc',
+      padding: '2px 4px',
+      borderRadius: '3px',
+      width: '100%',
+      fontSize: '12px',
+    });
+    if (includeVaries) {
+      const optV = document.createElement('option');
+      optV.value = '';
+      optV.textContent = '*VARIES*';
+      optV.selected = true;
+      select.appendChild(optV);
+    }
+    for (const item of options) {
+      const opt = document.createElement('option');
+      opt.value = String(item.value);
+      opt.textContent = item.label;
+      if (!includeVaries && String(item.value) === String(currentVal)) opt.selected = true;
+      select.appendChild(opt);
+    }
+    return select;
+  }
+
+  _renderEditableValueCell(row, tdValue, singleEntity, multiEntities, doc, availableLayers) {
+    const targetIds = singleEntity
+      ? [singleEntity.id]
+      : (multiEntities ? multiEntities.map((e) => e.id).filter(Boolean) : []);
+
+    if (row.field === 'layer' || row.field === 'batch-layer') {
+      const select = this._createStyledSelect(
+        row.field,
+        availableLayers.map((l) => ({ value: l, label: l })),
+        row.value,
+        row.value === '*VARIES*'
+      );
+      select.onchange = () => {
+        if (select.value) this._commitInspectorCommand(new ChangeLayerCommand(targetIds, select.value), targetIds);
+      };
+      tdValue.appendChild(select);
+      return;
+    }
+
+    if (row.field === 'color' || row.field === 'batch-color') {
+      const varies = row.value === '*VARIES*';
+      const opts = [...CAD_ACI_OPTIONS];
+      if (!varies && row.rawValue !== '' && !opts.some((o) => String(o.value) === String(row.rawValue))) {
+        opts.push({ value: row.rawValue, label: `ACI ${row.rawValue}` });
+      }
+      const select = this._createStyledSelect(row.field, opts, row.rawValue, varies);
+      select.onchange = () => {
+        const patch = buildColorPropertyPatch(select.value);
+        if (patch) this._commitInspectorCommand(new ChangePropertiesCommand(targetIds, patch), targetIds);
+      };
+      tdValue.appendChild(select);
+      return;
+    }
+
+    if (row.field === 'lineType' || row.field === 'batch-lineType') {
+      const varies = row.value === '*VARIES*';
+      const tableNames = (doc?.tables?.lineTypes?.orderedRecords || []).map((r) => r.name).filter(Boolean);
+      const uniqueNames = Array.from(new Set(['BYLAYER', 'BYBLOCK', 'CONTINUOUS', ...tableNames.map((n) => n.toUpperCase())]));
+      if (!varies && row.rawValue && !uniqueNames.includes(String(row.rawValue).toUpperCase())) {
+        uniqueNames.push(String(row.rawValue));
+      }
+      const select = this._createStyledSelect(
+        row.field,
+        uniqueNames.map((n) => ({ value: n, label: n })),
+        String(row.rawValue || '').toUpperCase(),
+        varies
+      );
+      select.onchange = () => {
+        if (!select.value) return;
+        const patch = buildLineTypePropertyPatch(select.value);
+        this._commitInspectorCommand(new ChangePropertiesCommand(targetIds, patch), targetIds);
+      };
+      tdValue.appendChild(select);
+      return;
+    }
+
+    if (row.type === 'geometry-select' && singleEntity) {
+      const raw = String(row.rawValue ?? row.value ?? '').trim();
+      const baseOpts = Array.isArray(row.options) ? [...row.options] : [];
+      if (raw && !baseOpts.includes(raw)) baseOpts.push(raw);
+      const select = this._createStyledSelect(
+        row.field,
+        baseOpts.map((v) => ({ value: v, label: v })),
+        raw
+      );
+      select.onchange = () => {
+        if (!select.value) return;
+        this._commitInspectorCommand(new EditGeometryCommand(singleEntity.id, { [row.field]: select.value }), [singleEntity.id]);
+      };
+      tdValue.appendChild(select);
+      return;
+    }
+
+    if (row.type === 'boolean-select' && singleEntity) {
+      const select = this._createStyledSelect(
+        row.field,
+        [{ value: 'true', label: 'Yes' }, { value: 'false', label: 'No' }],
+        String(Boolean(row.rawValue))
+      );
+      select.onchange = () => {
+        this._commitInspectorCommand(new EditGeometryCommand(singleEntity.id, { [row.field]: select.value === 'true' }), [singleEntity.id]);
+      };
+      tdValue.appendChild(select);
+      return;
+    }
+
+    if (row.type === 'point2' && singleEntity && row.rawPoint) {
+      const wrap = document.createElement('div');
+      Object.assign(wrap.style, { display: 'flex', gap: '4px' });
+      const mkAxis = (axis, initial) => {
+        const inp = document.createElement('input');
+        inp.type = 'number';
+        inp.step = 'any';
+        inp.className = 'cad-inspector-input';
+        inp.setAttribute('data-cad-field', `${row.field}.${axis}`);
+        inp.value = Number(initial ?? 0).toFixed(2);
+        this._styleInput(inp);
+        return inp;
+      };
+      const inpX = mkAxis('x', row.rawPoint.x);
+      const inpY = mkAxis('y', row.rawPoint.y);
+      const commitPoint = () => {
+        const nx = Number(inpX.value), ny = Number(inpY.value);
+        if (!Number.isFinite(nx) || !Number.isFinite(ny)) {
+          inpX.value = Number(row.rawPoint.x ?? 0).toFixed(2);
+          inpY.value = Number(row.rawPoint.y ?? 0).toFixed(2);
+          return;
+        }
+        this._commitInspectorCommand(new EditGeometryCommand(singleEntity.id, { [row.field]: { x: nx, y: ny } }), [singleEntity.id]);
+      };
+      inpX.onchange = commitPoint;
+      inpY.onchange = commitPoint;
+      wrap.appendChild(inpX);
+      wrap.appendChild(inpY);
+      tdValue.appendChild(wrap);
+      return;
+    }
+
+    if (row.type === 'text' && singleEntity) {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'cad-inspector-input';
+      input.setAttribute('data-cad-field', row.field);
+      input.value = row.rawValue ?? row.value ?? '';
+      this._styleInput(input);
+      input.onchange = () => {
+        this._commitInspectorCommand(new EditTextCommand(singleEntity.id, { text: input.value }), [singleEntity.id]);
+      };
+      tdValue.appendChild(input);
+      return;
+    }
+
+    if (row.type === 'number' && singleEntity) {
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.step = 'any';
+      input.className = 'cad-inspector-input';
+      input.setAttribute('data-cad-field', row.field);
+      const initialNum = Number.isFinite(Number(row.rawValue)) ? Number(row.rawValue) : 0;
+      input.value = String(Math.round(initialNum * 1000) / 1000);
+      this._styleInput(input);
+      input.onchange = () => {
+        const num = Number(input.value);
+        if (!Number.isFinite(num) || (row.min != null && num < row.min) || (row.max != null && num > row.max)) {
+          input.value = String(Math.round(initialNum * 1000) / 1000);
+          return;
+        }
+        const isTextAttr = (singleEntity.type === 'TEXT' || singleEntity.type === 'MTEXT') && (row.field === 'height' || row.field === 'rotation');
+        const cmd = isTextAttr
+          ? new EditTextCommand(singleEntity.id, row.isMTextRad ? { rotation: (num * Math.PI) / 180 } : { [row.field]: num })
+          : new EditGeometryCommand(singleEntity.id, { [row.field]: num });
+        this._commitInspectorCommand(cmd, [singleEntity.id]);
+      };
+      tdValue.appendChild(input);
+      return;
+    }
+
+    tdValue.textContent = row.value || '—';
+  }
+
+  _renderSectionsTable(sections, singleEntity = null, multiEntities = null) {
+    const doc = this.cadSession?.document;
+    const availableLayers = doc?.getAllLayers ? doc.getAllLayers().map(l => l.name) : Array.from(doc?.tables?.layers?.keys?.() || ['0']);
+
+    for (const sec of sections) {
+      if (!sec.rows || sec.rows.length === 0) continue;
+
+      const secDiv = document.createElement('div');
+      secDiv.className = 'panel-section';
+      secDiv.style.marginBottom = '12px';
+
+      const titleDiv = document.createElement('div');
+      titleDiv.className = 'panel-section-title';
+      titleDiv.textContent = sec.title;
+      secDiv.appendChild(titleDiv);
+
+      const table = document.createElement('table');
+      table.className = 'panel-table';
+      table.style.width = '100%';
+
+      for (const row of sec.rows) {
+        const tr = document.createElement('tr');
+        if (row.highlight) tr.className = 'row-highlight';
+
+        const tdLabel = document.createElement('td');
+        tdLabel.className = 'panel-label';
+        tdLabel.textContent = row.label;
+        tdLabel.style.width = '40%';
+
+        const tdValue = document.createElement('td');
+        tdValue.className = 'panel-value';
+
+        if (row.editable) {
+          this._renderEditableValueCell(row, tdValue, singleEntity, multiEntities, doc, availableLayers);
+        } else {
+          tdValue.textContent = row.value || '—';
+        }
+
+        tr.appendChild(tdLabel);
+        tr.appendChild(tdValue);
+        table.appendChild(tr);
+      }
+
+      secDiv.appendChild(table);
+      this.container.appendChild(secDiv);
+    }
+  }
+
+  _styleInput(input) {
+    Object.assign(input.style, {
+      background: '#0f172a',
+      border: '1px solid #334155',
+      color: '#f8fafc',
+      padding: '2px 6px',
+      borderRadius: '3px',
+      width: '100%',
+      boxSizing: 'border-box',
+      fontSize: '12px',
+    });
+    input.addEventListener?.('keydown', (ev) => {
+      if (ev.key === 'Enter') input.blur?.();
+    });
+  }
+}

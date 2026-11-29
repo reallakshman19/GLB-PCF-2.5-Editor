@@ -23,7 +23,10 @@
       "zustand/vanilla":     "https://esm.sh/zustand@5.0.11/vanilla",
       "zustand/middleware":  "https://esm.sh/zustand@5.0.11/middleware",
       "dxf-parser":          "https://esm.sh/dxf-parser@1.1.2",
-      "pipe-component-data": "./vendor/pipe-component-data/src/index.js"
+      "pipe-component-data": "./vendor/pipe-component-data/src/index.js",
+      "node:assert":         "./vendor/shims/node-assert.js",
+      "node:assert/strict":  "./vendor/shims/node-assert.js",
+      "assert":              "./vendor/shims/node-assert.js"
     }
   }
   </script>
@@ -142,14 +145,20 @@
     #hifi-main {
       display: flex;
       flex: 1;
+      min-width: 0;
+      width: 100%;
       min-height: 0;
+      overflow: hidden;
       position: relative;
     }
 
     .hifi-tab-panel {
       display: none;
       flex: 1;
+      min-width: 0;
+      width: 100%;
       min-height: 0;
+      overflow: hidden;
     }
 
     .hifi-tab-panel.active {
@@ -162,18 +171,16 @@
     }
 
     #hifi-viewer-toolbar {
-      height: 36px;
+      min-height: 34px;
+      height: auto;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
+      gap: 4px 6px;
       padding: 4px 8px;
       border-bottom: 1px solid var(--steel, #3a4255);
       background: var(--bg-1, #141720);
       flex-shrink: 0;
-      overflow-x: auto;
-      overflow-y: hidden;
-      white-space: nowrap;
-      scrollbar-width: none;
     }
 
     #hifi-viewer-toolbar::-webkit-scrollbar {
@@ -451,7 +458,8 @@
     }
 
     #hifi-macro-tray.open {
-      max-height: 220px;
+      max-height: 300px;
+      overflow-y: auto;
     }
 
     #hifi-panel-debug {
@@ -636,8 +644,82 @@
   overflow: hidden;
 }
 
+#hifi-cad-cmdbar {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 40px;
+  min-height: 28px;
+  z-index: 19;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  background: rgba(15, 23, 42, 0.90);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #e2e8f0;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18);
+  backdrop-filter: blur(8px);
+  font-family: var(--font-code, 'JetBrains Mono', monospace);
+  font-size: 11px;
+}
+
+#hifi-cad-cmd-prompt {
+  color: #fbbf24;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#hifi-cad-cmd-input {
+  flex: 1;
+  min-width: 120px;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 11px;
+}
+
+#hifi-cad-cmd-input::placeholder {
+  color: #94a3b8;
+}
+
 .hifi-snap-sep {
   color: rgba(31, 41, 55, 0.38);
+}
+
+.hifi-snap-toggle {
+  pointer-events: auto;
+  cursor: pointer;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-weight: 600;
+  color: #475569;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.hifi-snap-toggle:hover {
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.hifi-snap-toggle.active {
+  background: rgba(14, 165, 233, 0.16);
+  color: #0369a1;
+  font-weight: 700;
+}
+
+#hifi-active-layer-pill {
+  pointer-events: auto;
+  cursor: pointer;
+  color: #0369a1;
+  font-weight: 700;
+}
+
+#hifi-active-layer-pill:hover {
+  text-decoration: underline;
 }
 
 .hifi-viewcube-btn {
@@ -671,10 +753,13 @@
       <section id="hifi-panel-viewer" class="hifi-tab-panel active" role="tabpanel">
         <div id="hifi-viewer-toolbar">
           <div class="hifi-tool-group">
+            <button class="hifi-btn" id="hifi-btn-new-dxf" title="Start blank 2D DXF drawing">New 2D</button>
             <input type="file" id="hifi-input-pcf" accept=".pcf,.pcfx,.dxf,.uxml,.xml" style="display:none">
             <button class="hifi-btn" id="hifi-btn-open-pcf">Open PCF/DXF</button>
             <input type="file" id="hifi-input-glb" accept=".glb,.gltf" style="display:none">
             <button class="hifi-btn" id="hifi-btn-open-glb">Open GLB</button>
+            <button class="hifi-btn" id="hifi-btn-undo" title="Undo (Ctrl+Z)">Undo</button>
+            <button class="hifi-btn" id="hifi-btn-redo" title="Redo (Ctrl+Y)">Redo</button>
           </div>
 
           <div class="hifi-tool-group">
@@ -722,9 +807,12 @@
               <div class="hifi-palette-label">Draw</div>
               <button class="hifi-palette-btn" id="hifi-tool-line" data-hifi-tool="line" title="Line">L</button>
               <button class="hifi-palette-btn" id="hifi-tool-polyline" data-hifi-tool="polyline" title="Polyline">PL</button>
+              <button class="hifi-palette-btn" id="hifi-tool-rectangle" data-hifi-tool="rectangle" title="Rectangle (2 corners)">REC</button>
+              <button class="hifi-palette-btn" id="hifi-tool-polygon" data-hifi-tool="polygon" title="Polygon (PG)">PG</button>
               <button class="hifi-palette-btn" id="hifi-tool-spline" data-hifi-tool="spline" title="Spline">SP</button>
               <button class="hifi-palette-btn" id="hifi-tool-circle" data-hifi-tool="circle" title="Circle (click center then radius point)">&#9711;</button>
               <button class="hifi-palette-btn" id="hifi-tool-arc" data-hifi-tool="arc" title="Arc (click center, then start-point, then end-point)">&#8978;</button>
+              <button class="hifi-palette-btn" id="hifi-tool-ellipse" data-hifi-tool="ellipse" title="Ellipse (EL)">EL</button>
 
               <div class="hifi-palette-label">Insert</div>
               <button class="hifi-palette-btn" id="hifi-tool-valve" data-hifi-tool="valve" title="Valve">V</button>
@@ -734,10 +822,32 @@
 
               <div class="hifi-palette-label">Modify</div>
               <button class="hifi-palette-btn" id="hifi-tool-move" data-hifi-tool="move" title="Move">M</button>
+              <button class="hifi-palette-btn" id="hifi-tool-copy" data-hifi-tool="copy" title="Copy (Ctrl+C / Ctrl+V)">CO</button>
+              <button class="hifi-palette-btn" id="hifi-tool-array" data-hifi-tool="array" title="Array Rect/Polar (AR)">AR</button>
               <button class="hifi-palette-btn" id="hifi-tool-stretch" data-hifi-tool="stretch" title="Stretch">ST</button>
               <button class="hifi-palette-btn" id="hifi-tool-rotate" data-hifi-tool="rotate" title="Rotate">R</button>
-              <button class="hifi-palette-btn" id="hifi-tool-break" data-hifi-tool="break" title="Break">B</button>
+              <button class="hifi-palette-btn" id="hifi-tool-scale" data-hifi-tool="scale" title="Scale">SC</button>
+              <button class="hifi-palette-btn" id="hifi-tool-mirror" data-hifi-tool="mirror" title="Mirror">MI</button>
+              <button class="hifi-palette-btn" id="hifi-tool-break" data-hifi-tool="break" title="Break / Split (B)">B</button>
+              <button class="hifi-palette-btn" id="hifi-tool-join" data-hifi-tool="join" title="Join (J)">J</button>
+              <button class="hifi-palette-btn" id="hifi-tool-explode" data-hifi-tool="explode" title="Explode Block/Polyline (X)">X</button>
+              <button class="hifi-palette-btn" id="hifi-tool-matchprop" data-hifi-tool="matchprop" title="Match Properties (MA)">MA</button>
+              <button class="hifi-palette-btn" id="hifi-tool-trim" data-hifi-tool="trim" title="Trim (T)">TR</button>
+              <button class="hifi-palette-btn" id="hifi-tool-extend" data-hifi-tool="extend" title="Extend (E)">EX</button>
+              <button class="hifi-palette-btn" id="hifi-tool-offset" data-hifi-tool="offset" title="Offset (O)">OF</button>
+              <button class="hifi-palette-btn" id="hifi-tool-fillet" data-hifi-tool="fillet" title="Fillet (F)">FL</button>
+              <button class="hifi-palette-btn" id="hifi-tool-chamfer" data-hifi-tool="chamfer" title="Chamfer (C)">CH</button>
               <button class="hifi-palette-btn" id="hifi-tool-delete" data-hifi-tool="delete" title="Delete">D</button>
+
+              <div class="hifi-palette-label">Annotate</div>
+              <button class="hifi-palette-btn" id="hifi-tool-dim-linear" data-hifi-tool="dim-linear" title="Linear Dimension">DL</button>
+              <button class="hifi-palette-btn" id="hifi-tool-dim-aligned" data-hifi-tool="dim-aligned" title="Aligned Dimension">DA</button>
+              <button class="hifi-palette-btn" id="hifi-tool-dim-radius" data-hifi-tool="dim-radius" title="Radius Dimension">DR</button>
+              <button class="hifi-palette-btn" id="hifi-tool-mtext" data-hifi-tool="mtext" title="Multiline Text">MT</button>
+              <button class="hifi-palette-btn" id="hifi-tool-leader" data-hifi-tool="leader" title="Leader Callout (LE)">LE</button>
+              <button class="hifi-palette-btn" id="hifi-tool-hatch" data-hifi-tool="hatch" title="Hatch Fill (H)">H</button>
+              <button class="hifi-palette-btn" id="hifi-tool-dist" data-hifi-tool="dist" title="Distance Inquiry (DI)">DI</button>
+              <button class="hifi-palette-btn" id="hifi-tool-area" data-hifi-tool="area" title="Area & Perimeter Inquiry (AA)">AA</button>
 
               <div class="hifi-palette-label">Convert</div>
               <button class="hifi-palette-btn" id="hifi-btn-convert-bend" title="Auto bend">AB</button>
@@ -749,12 +859,22 @@
             <div id="hifi-viewer-canvas"></div>
             <div id="hifi-canvas-active-pill">Tool: Select</div>
             <div id="hifi-canvas-view-badge">Draft 2D</div>
+            <div id="hifi-cad-cmdbar">
+              <span id="hifi-cad-cmd-prompt">CMD ›</span>
+              <input id="hifi-cad-cmd-input" autocomplete="off" spellcheck="false" placeholder="Type coords (1000,500 | @500,0 | @1200<45) or Macro (LINE 0,0 @2000,0 | VALVE 1000,0 | UNDO) [/]" />
+            </div>
             <div id="hifi-canvas-snapbar">
               <span id="hifi-cursor-coord">X 0.0&nbsp;&nbsp;Y 0.0&nbsp;&nbsp;Z 0.0</span>
               <span class="hifi-snap-sep">|</span>
-              <span id="hifi-snap-mode">SNAP: Grid</span>
+              <span id="hifi-snap-mode" class="hifi-snap-toggle active" title="Toggle Object/Grid Snap (F3)">SNAP: Grid</span>
+              <span class="hifi-snap-sep">|</span>
+              <span id="hifi-ortho-mode" class="hifi-snap-toggle" title="Toggle Ortho 90° Constraint (F8 or hold Shift)">ORTHO: Off</span>
+              <span class="hifi-snap-sep">|</span>
+              <span id="hifi-polar-mode" class="hifi-snap-toggle" title="Toggle Polar 45° Tracking (F10)">POLAR: Off</span>
               <span class="hifi-snap-sep">|</span>
               <span id="hifi-active-profile">PROFILE: Draft 2D</span>
+              <span class="hifi-snap-sep">|</span>
+              <span id="hifi-active-layer-pill" title="Click to open Layer Manager">LAYER: 0</span>
             </div>
           </div>
 

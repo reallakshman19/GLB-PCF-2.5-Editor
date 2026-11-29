@@ -28,7 +28,7 @@ function mustContain(source, text, label = text) {
 ].forEach((text) => mustContain(editResults + commands, text, `route session integration ${text}`));
 
 [
-  'resolveInventoryRouteId(parsed, routeEngine, ctx)',
+  'resolveInventoryRouteId(parseRouteInventoryArgs(args), routeEngine, ctx)',
   "register('USE_ROUTE'",
   "register('CURRENT_ROUTE'",
   "register('CLEAR_ROUTE'",

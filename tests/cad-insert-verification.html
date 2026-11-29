@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>2D CAD Component & Symbol Insertion Verification (Mini-Phase 5)</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://esm.sh/three@0.160.0",
+      "three/addons/": "https://esm.sh/three@0.160.0/examples/jsm/",
+      "pipe-component-data": "./vendor/pipe-component-data/src/index.js",
+      "node:assert": "./vendor/shims/node-assert.js",
+      "node:assert/strict": "./vendor/shims/node-assert.js",
+      "assert": "./vendor/shims/node-assert.js"
+    }
+  }
+  </script>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #topbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+    }
+    h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: #38bdf8;
+    }
+    .action-btn {
+      background: #0284c7;
+      color: #ffffff;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .action-btn:hover { background: #0369a1; }
+    .action-btn.accent { background: #10b981; }
+    .action-btn.accent:hover { background: #059669; }
+    .action-btn.secondary { background: #475569; }
+    .action-btn.warning { background: #f59e0b; color: #1e293b; }
+    #main-area {
+      flex: 1;
+      display: flex;
+      position: relative;
+    }
+    #canvas-container {
+      flex: 1;
+      position: relative;
+      background: #090d16;
+      cursor: crosshair;
+    }
+    #telemetry-panel {
+      width: 400px;
+      background: #0f172a;
+      border-left: 1px solid #334155;
+      padding: 14px 16px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+    }
+    .section-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #94a3b8;
+      margin-bottom: 8px;
+    }
+    .metric-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 0;
+      font-size: 12px;
+      border-bottom: 1px solid #1e293b;
+    }
+    .metric-key { color: #94a3b8; }
+    .metric-val { font-weight: 600; font-family: monospace; color: #f1f5f9; }
+    .metric-val.ok { color: #34d399; }
+    .test-result {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 4px;
+      background: #1e293b;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .test-badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-weight: 700;
+    }
+    .test-badge.pass { background: #065f46; color: #34d399; }
+    .test-badge.pending { background: #374151; color: #9ca3af; }
+    #prompt-banner {
+      background: #1e293b;
+      border: 1px solid #3b82f6;
+      color: #60a5fa;
+      padding: 8px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-family: monospace;
+      min-height: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div id="topbar">
+    <h1>2D CAD Component & Symbol Insertion (Mini-Phase 5)</h1>
+    <button id="btn-insert-valve" class="action-btn">Insert Valve</button>
+    <button id="btn-insert-flange" class="action-btn">Insert Flange</button>
+    <button id="btn-insert-tee" class="action-btn">Insert Tee</button>
+    <button id="btn-insert-support" class="action-btn">Insert Support</button>
+    <button id="btn-undo" class="action-btn secondary">Undo</button>
+    <button id="btn-redo" class="action-btn secondary">Redo</button>
+    <button id="btn-run-tests" class="action-btn accent">Run Suite</button>
+  </div>
+
+  <div id="main-area">
+    <div id="canvas-container"></div>
+    <div id="telemetry-panel">
+      <div>
+        <div class="section-title">Interactive Tool Prompt</div>
+        <div id="prompt-banner">Idle. Select a component or run automated suite.</div>
+      </div>
+
+      <div>
+        <div class="section-title">Telemetry & State</div>
+        <div class="metric-row"><span class="metric-key">Active Tool:</span><span id="tel-tool" class="metric-val">NONE</span></div>
+        <div class="metric-row"><span class="metric-key">Document Entities:</span><span id="tel-entity-count" class="metric-val">0</span></div>
+        <div class="metric-row"><span class="metric-key">Render Primitives:</span><span id="tel-primitive-count" class="metric-val">0</span></div>
+        <div class="metric-row"><span class="metric-key">Selected Entity:</span><span id="tel-selected" class="metric-val">none</span></div>
+        <div class="metric-row"><span class="metric-key">Block Name:</span><span id="tel-block-name" class="metric-val">none</span></div>
+        <div class="metric-row"><span class="metric-key">Rotation Angle:</span><span id="tel-rotation" class="metric-val">0°</span></div>
+      </div>
+
+      <div>
+        <div class="section-title">Verification Checklist</div>
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <div id="test-1" class="test-result"><span class="test-badge pending">PENDING</span> 1. Valve Auto-Aligned along Horizontal Pipe (0°)</div>
+          <div id="test-2" class="test-result"><span class="test-badge pending">PENDING</span> 2. Flange Auto-Aligned along Vertical Pipe (90°)</div>
+          <div id="test-3" class="test-result"><span class="test-badge pending">PENDING</span> 3. Tee Insertion at Branch Intersection</div>
+          <div id="test-4" class="test-result"><span class="test-badge pending">PENDING</span> 4. Support Placement & Lossless Undo/Redo</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    window.THREE = THREE;
+
+    import { SceneRenderer } from '../js/renderer/scene-renderer.js';
+    import { createCadDocumentSession } from '../js/ui/cad/cad-document-session.js';
+    import { CadGripOverlay } from '../js/renderer/cad-grip-overlay.js';
+    import { CadGripController } from '../js/renderer/cad-grip-controller.js';
+    import { CadInsertController, CAD_SYMBOL_NAMES } from '../js/renderer/cad-insert-controller.js';
+
+    const container = document.getElementById('canvas-container');
+    const renderer = new SceneRenderer(container);
+    window._sceneRenderer = renderer;
+
+    const overlay = new CadGripOverlay(THREE);
+    renderer.addOverlayGroup(overlay.group);
+
+    const session = createCadDocumentSession();
+    window._cadSession = session;
+
+    const gripController = new CadGripController({
+      container,
+      renderer,
+      overlay,
+      cadSession: session,
+    });
+    window._gripController = gripController;
+
+    const insertController = new CadInsertController({
+      container,
+      renderer,
+      cadSession: session,
+      onPromptChange: (msg) => {
+        const el = document.getElementById('prompt-banner');
+        if (el) el.textContent = msg || 'Idle';
+      },
+      emit: (evt, data) => {
+        if (evt === 'cad:component-inserted') {
+          updateTelemetry();
+        }
+      },
+    });
+    window._insertController = insertController;
+
+    function updateTelemetry() {
+      const doc = session.document;
+      document.getElementById('tel-tool').textContent = insertController.activeComponent || 'NONE';
+      document.getElementById('tel-entity-count').textContent = doc ? doc.entities.length : 0;
+      document.getElementById('tel-primitive-count').textContent = session.renderModel?.primitives?.length || 0;
+
+      const selIds = session.selectionManager?.getIds() || [];
+      const selEnt = selIds.length ? doc?.getEntity(selIds[0]) : null;
+      document.getElementById('tel-selected').textContent = selEnt ? `${selEnt.type} (${selEnt.handle || selEnt.id.slice(-6)})` : 'none';
+      document.getElementById('tel-block-name').textContent = selEnt?.attributes?.blockName || 'none';
+      document.getElementById('tel-rotation').textContent = selEnt ? `${Math.round(selEnt.geometry?.rotation || 0)}°` : '0°';
+    }
+
+    // Load benchmark drawing
+    const res = await fetch('../test/benchmark-piping-rack.dxf');
+    const dxfText = await res.text();
+    const { document: cadDoc, renderModel } = session.loadDxf(dxfText, 'benchmark-piping-rack.dxf');
+    renderer.renderCadModel(renderModel, { autoFit: true });
+    updateTelemetry();
+
+    // Toolbar button bindings
+    document.getElementById('btn-insert-valve').onclick = () => { insertController.activateTool('VALVE'); updateTelemetry(); };
+    document.getElementById('btn-insert-flange').onclick = () => { insertController.activateTool('FLANGE'); updateTelemetry(); };
+    document.getElementById('btn-insert-tee').onclick = () => { insertController.activateTool('TEE'); updateTelemetry(); };
+    document.getElementById('btn-insert-support').onclick = () => { insertController.activateTool('SUPPORT'); updateTelemetry(); };
+    document.getElementById('btn-undo').onclick = () => {
+      session.undo();
+      if (session.renderModel) renderer.renderCadModel(session.renderModel, { autoFit: false });
+      updateTelemetry();
+    };
+    document.getElementById('btn-redo').onclick = () => {
+      session.redo();
+      if (session.renderModel) renderer.renderCadModel(session.renderModel, { autoFit: false });
+      updateTelemetry();
+    };
+
+    function markTest(id, passed, label) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.innerHTML = `<span class="test-badge ${passed ? 'pass' : 'pending'}">${passed ? 'PASS' : 'FAIL'}</span> ${label}`;
+      }
+    }
+
+    async function runSuite() {
+      console.log('[Verification] Starting Mini-Phase 5 2D CAD Component Insertion Suite...');
+      const doc = session.document;
+      const initialCount = doc.entities.length;
+
+      // 1. Valve on horizontal pipe (x: 10000, y: 0)
+      console.log('[Verification] Test 1: Insert Valve on horizontal pipe...');
+      insertController.activateTool('VALVE');
+      const valve = insertController.processAction('VALVE', { x: 10000, y: 5 }); // close to horizontal pipe
+      updateTelemetry();
+      const test1Pass = valve && valve.type === 'INSERT' && valve.attributes.blockName === CAD_SYMBOL_NAMES.VALVE && Math.abs(valve.geometry.rotation - 0) < 1e-2;
+      markTest('test-1', test1Pass, '1. Valve Auto-Aligned along Horizontal Pipe (0°)');
+
+      // 2. Flange on vertical pipe (x: 12500, y: 3000)
+      console.log('[Verification] Test 2: Insert Flange on vertical pipe...');
+      insertController.activateTool('FLANGE');
+      const flange = insertController.processAction('FLANGE', { x: 12505, y: 3000 }); // close to vertical pipe
+      updateTelemetry();
+      const test2Pass = flange && flange.type === 'INSERT' && flange.attributes.blockName === CAD_SYMBOL_NAMES.FLANGE && (Math.abs(flange.geometry.rotation - 90) < 1e-2 || Math.abs(flange.geometry.rotation - 270) < 1e-2);
+      markTest('test-2', test2Pass, '2. Flange Auto-Aligned along Vertical Pipe (90°)');
+
+      // 3. Tee at branch intersection (x: 25000, y: 0)
+      console.log('[Verification] Test 3: Insert Tee at intersection...');
+      insertController.activateTool('TEE');
+      const tee = insertController.processAction('TEE', { x: 25000, y: 0 });
+      updateTelemetry();
+      const test3Pass = tee && tee.type === 'INSERT' && tee.attributes.blockName === CAD_SYMBOL_NAMES.TEE;
+      markTest('test-3', test3Pass, '3. Tee Insertion at Branch Intersection');
+
+      // 4. Support placement & Undo/Redo
+      console.log('[Verification] Test 4: Support placement and Undo/Redo...');
+      insertController.activateTool('SUPPORT');
+      const support = insertController.processAction('SUPPORT', { x: 20000, y: 0 });
+      updateTelemetry();
+      const countAfterSupport = doc.entities.length;
+
+      session.undo();
+      if (session.renderModel) renderer.renderCadModel(session.renderModel, { autoFit: false });
+      const countAfterUndo = doc.entities.length;
+
+      session.redo();
+      if (session.renderModel) renderer.renderCadModel(session.renderModel, { autoFit: false });
+      const countAfterRedo = doc.entities.length;
+      updateTelemetry();
+
+      const test4Pass = support && countAfterUndo === countAfterSupport - 1 && countAfterRedo === countAfterSupport;
+      markTest('test-4', test4Pass, '4. Support Placement & Lossless Undo/Redo');
+
+      const allPassed = test1Pass && test2Pass && test3Pass && test4Pass;
+      console.log(`[Verification] Suite finished. All passed: ${allPassed}`);
+      window.__verificationDone = true;
+      window.__verificationSuccess = allPassed;
+      document.getElementById('tel-tool').textContent = allPassed ? 'ALL TESTS PASSED (4/4)' : 'SUITE FINISHED';
+      document.getElementById('tel-tool').classList.add('ok');
+    }
+
+    document.getElementById('btn-run-tests').onclick = runSuite;
+
+    // Auto-run verification suite on load
+    setTimeout(runSuite, 800);
+  </script>
+</body>
+</html>

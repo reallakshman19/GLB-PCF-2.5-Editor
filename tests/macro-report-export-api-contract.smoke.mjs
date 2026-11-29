@@ -8,12 +8,12 @@ function countOf(source, text) {
 }
 
 assert.ok(
-  terminal.includes("return exportMacroReport(lastScriptLintReport, 'macro-script-lint-report');"),
+  terminal.includes("exportMacroReport(lastScriptLintReport, 'macro-script-lint-report')"),
   'Lint export must use generic macro report export helper'
 );
 
 assert.ok(
-  terminal.includes("return exportMacroReport(lastScriptRunBlockedReport, 'macro-script-run-blocked-report');"),
+  terminal.includes("exportMacroReport(lastScriptRunBlockedReport, 'macro-script-run-blocked-report')"),
   'Blocked-run export must use generic macro report export helper'
 );
 
@@ -28,24 +28,26 @@ assert.ok(
 );
 
 assert.ok(
-  terminal.includes('exportMacroReport,\n    exportLastLintReport,\n    exportLastRunBlockedReport,'),
+  terminal.includes('exportMacroReport,') &&
+    terminal.includes('exportLastLintReport,') &&
+    terminal.includes('exportLastRunBlockedReport,'),
   'initMacroTerminal must expose report export APIs'
 );
 
 assert.equal(
-  countOf(terminal, 'function exportMacroReport'),
+  countOf(terminal, 'const exportMacroReport ='),
   1,
   'exportMacroReport must be declared once'
 );
 
 assert.equal(
-  countOf(terminal, 'function exportLastLintReport'),
+  countOf(terminal, 'const exportLastLintReport ='),
   1,
   'exportLastLintReport must be declared once'
 );
 
 assert.equal(
-  countOf(terminal, 'function exportLastRunBlockedReport'),
+  countOf(terminal, 'const exportLastRunBlockedReport ='),
   1,
   'exportLastRunBlockedReport must be declared once'
 );

@@ -14,7 +14,7 @@ export const TextWriter = {
     const height = entity.attributes?.height ?? 2.5;
     pushTag(lines, 40, fmtNum(height));
 
-    const text = entity.attributes?.text ?? '';
+    const text = String(entity.attributes?.text ?? '').replace(/\r?\n/g, ' ').replace(/\0/g, '');
     pushTag(lines, 1, text);
 
     if (entity.attributes?.rotation) {
@@ -62,8 +62,9 @@ export const MtextWriter = {
     const height = entity.attributes?.height ?? 2.5;
     pushTag(lines, 40, fmtNum(height));
 
-    if (entity.attributes?.rectWidth) {
-      pushTag(lines, 41, fmtNum(entity.attributes.rectWidth));
+    const rectWidth = entity.attributes?.rectWidth ?? entity.attributes?.width;
+    if (rectWidth) {
+      pushTag(lines, 41, fmtNum(rectWidth));
     }
     if (entity.attributes?.attachmentPoint) {
       pushTag(lines, 71, entity.attributes.attachmentPoint);
@@ -72,7 +73,7 @@ export const MtextWriter = {
       pushTag(lines, 72, entity.attributes.drawingDir);
     }
 
-    const text = entity.attributes?.text ?? '';
+    const text = String(entity.attributes?.text ?? '').replace(/\r?\n/g, '\\P').replace(/\0/g, '');
     const chars=Array.from(text);
     while(chars.length>250)pushTag(lines,3,chars.splice(0,250).join(''));
     pushTag(lines,1,chars.join(''));

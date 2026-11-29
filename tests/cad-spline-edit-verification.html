@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>2D CAD Spline, Arc &amp; Hardened Modify Verification (Mini-Phase 8)</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://esm.sh/three@0.160.0",
+      "three/addons/": "https://esm.sh/three@0.160.0/examples/jsm/",
+      "pipe-component-data": "./vendor/pipe-component-data/src/index.js",
+      "node:assert": "./vendor/shims/node-assert.js",
+      "node:assert/strict": "./vendor/shims/node-assert.js",
+      "assert": "./vendor/shims/node-assert.js"
+    }
+  }
+  </script>
+  <style>
+    body {
+      margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+    }
+    #topbar {
+      display: flex; align-items: center; gap: 8px; padding: 10px 16px;
+      background: #1e293b; border-bottom: 1px solid #334155; flex-wrap: wrap;
+    }
+    h1 { margin: 0 8px 0 0; font-size: 15px; font-weight: 600; color: #38bdf8; }
+    .action-btn {
+      background: #0284c7; color: #fff; border: none; padding: 6px 10px;
+      border-radius: 4px; font-size: 12px; font-weight: 500; cursor: pointer;
+    }
+    .action-btn:hover { background: #0369a1; }
+    .action-btn.accent { background: #10b981; }
+    .action-btn.secondary { background: #475569; }
+    #main-area { flex: 1; display: flex; position: relative; }
+    #canvas-container { flex: 1; position: relative; background: #090d16; cursor: crosshair; }
+    #telemetry-panel {
+      width: 400px; background: #0f172a; border-left: 1px solid #334155;
+      padding: 14px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; overflow-y: auto;
+    }
+    .section-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin-bottom: 8px; }
+    .metric-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; font-size: 12px; border-bottom: 1px solid #1e293b; }
+    .metric-key { color: #94a3b8; }
+    .metric-val { font-weight: 600; font-family: monospace; color: #f1f5f9; }
+    .metric-val.ok { color: #34d399; }
+    .test-result { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 4px; background: #1e293b; font-size: 12px; font-weight: 500; }
+    .test-badge { font-size: 10px; padding: 2px 6px; border-radius: 3px; font-weight: 700; }
+    .test-badge.pass { background: #065f46; color: #34d399; }
+    .test-badge.pending { background: #374151; color: #9ca3af; }
+    #prompt-banner {
+      background: #1e293b; border: 1px solid #3b82f6; color: #60a5fa;
+      padding: 8px 12px; border-radius: 4px; font-size: 12px; font-family: monospace; min-height: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div id="topbar">
+    <h1>2D CAD Spline, Arc &amp; Modify Hardening (Mini-Phase 8)</h1>
+    <button id="btn-spline" class="action-btn">Spline (SP)</button>
+    <button id="btn-arc" class="action-btn">Arc</button>
+    <button id="btn-trim" class="action-btn">Trim (T)</button>
+    <button id="btn-extend" class="action-btn">Extend (E)</button>
+    <button id="btn-offset" class="action-btn">Offset (O)</button>
+    <button id="btn-undo" class="action-btn secondary">Undo</button>
+    <button id="btn-redo" class="action-btn secondary">Redo</button>
+    <button id="btn-run-tests" class="action-btn accent">Run Suite</button>
+  </div>
+
+  <div id="main-area">
+    <div id="canvas-container"></div>
+    <div id="telemetry-panel">
+      <div>
+        <div class="section-title">Interactive Tool Prompt</div>
+        <div id="prompt-banner">Idle. Select Spline, Arc, Trim, Extend, or Offset.</div>
+      </div>
+
+      <div>
+        <div class="section-title">Telemetry &amp; State</div>
+        <div class="metric-row"><span class="metric-key">Active Tool:</span><span id="tel-tool" class="metric-val">NONE</span></div>
+        <div class="metric-row"><span class="metric-key">Document Entities:</span><span id="tel-entity-count" class="metric-val">0</span></div>
+        <div class="metric-row"><span class="metric-key">Render Primitives:</span><span id="tel-primitive-count" class="metric-val">0</span></div>
+        <div class="metric-row"><span class="metric-key">Spline Degree / Knots:</span><span id="tel-spline-info" class="metric-val">none</span></div>
+        <div class="metric-row"><span class="metric-key">Last Operation:</span><span id="tel-last-op" class="metric-val">none</span></div>
+      </div>
+
+      <div>
+        <div class="section-title">Verification Checklist</div>
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <div id="test-1" class="test-result"><span class="test-badge pending">PENDING</span> 1. Native 2D Cubic SPLINE Drafting &amp; Sampling</div>
+          <div id="test-2" class="test-result"><span class="test-badge pending">PENDING</span> 2. 3-Click ARC Drafting (0° → 90° Degree Fix)</div>
+          <div id="test-3" class="test-result"><span class="test-badge pending">PENDING</span> 3. Hardened EXTEND &amp; TRIM on Benchmark DXF</div>
+          <div id="test-4" class="test-result"><span class="test-badge pending">PENDING</span> 4. OFFSET Parallel Pipe + Graceful Error Guard</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    window.THREE = THREE;
+
+    import { SceneRenderer } from '../js/renderer/scene-renderer.js';
+    import { createCadDocumentSession } from '../js/ui/cad/cad-document-session.js';
+    import { CadGripOverlay } from '../js/renderer/cad-grip-overlay.js';
+    import { CadGripController } from '../js/renderer/cad-grip-controller.js';
+    import { CadDraftController, CadDraftTool } from '../js/renderer/cad-draft-controller.js';
+    import { CadModifyController, CadModifyTool } from '../js/renderer/cad-modify-controller.js';
+    import { AddEntityCommand } from '../core/commands/cad/index.js';
+    import { DxfEntity } from '../formats/dxf/model/dxf-entity.js';
+
+    const container = document.getElementById('canvas-container');
+    const renderer = new SceneRenderer(container);
+    window._sceneRenderer = renderer;
+
+    const overlay = new CadGripOverlay(THREE);
+    renderer.addOverlayGroup(overlay.group);
+
+    const session = createCadDocumentSession();
+    window._cadSession = session;
+
+    const gripController = new CadGripController({ container, renderer, overlay, cadSession: session });
+    let lastOp = 'none';
+    const setPrompt = (msg) => {
+      const el = document.getElementById('prompt-banner');
+      if (el) el.textContent = msg || 'Idle';
+    };
+
+    const draftController = new CadDraftController({
+      container,
+      renderer,
+      cadSession: session,
+      onPromptChange: setPrompt,
+      emit: (evt, p) => {
+        if (evt === 'draft:entity-created') lastOp = `DRAFT ${p?.type}`;
+        updateTelemetry();
+      },
+    });
+    const modifyController = new CadModifyController({
+      container,
+      renderer,
+      cadSession: session,
+      overlay,
+      gripController,
+      onPromptChange: setPrompt,
+      emit: (_evt, p) => {
+        if (p?.event) lastOp = p.event;
+        updateTelemetry();
+      },
+    });
+    window._draftController = draftController;
+    window._modifyController = modifyController;
+
+    function updateTelemetry() {
+      const doc = session.document;
+      const activeTool = draftController.activeTool?.toUpperCase() || modifyController.activeTool || 'NONE';
+      document.getElementById('tel-tool').textContent = activeTool;
+      document.getElementById('tel-entity-count').textContent = doc ? doc.entities.length : 0;
+      document.getElementById('tel-primitive-count').textContent = session.renderModel?.primitives?.length || 0;
+      const sp = doc?.entities?.slice().reverse().find((e) => e.type === 'SPLINE');
+      document.getElementById('tel-spline-info').textContent = sp ? `deg ${sp.geometry.degree} / ${sp.geometry.knots.length} knots` : 'none';
+      document.getElementById('tel-last-op').textContent = lastOp;
+    }
+
+    const res = await fetch('../test/benchmark-piping-rack.dxf');
+    const dxfText = await res.text();
+    session.loadDxf(dxfText, 'benchmark-piping-rack.dxf');
+
+    // Sample lines in upper-right area for visible EXTEND, TRIM, OFFSET tests
+    const boundary = new DxfEntity({ type: 'LINE', layerId: '0', geometry: { start: { x: 35000, y: 7000, z: 0 }, end: { x: 35000, y: 12000, z: 0 } } });
+    const stub = new DxfEntity({ type: 'LINE', layerId: '0', geometry: { start: { x: 26000, y: 9500, z: 0 }, end: { x: 32000, y: 9500, z: 0 } } });
+    const cutter = new DxfEntity({ type: 'LINE', layerId: '0', geometry: { start: { x: 29000, y: 7000, z: 0 }, end: { x: 29000, y: 12000, z: 0 } } });
+    for (const ent of [boundary, stub, cutter]) session.executeCommand(new AddEntityCommand(ent));
+    renderer.renderCadModel(session.renderModel, { autoFit: true });
+    updateTelemetry();
+
+    document.getElementById('btn-spline').onclick = () => { modifyController.cancelTool(); draftController.activateTool(CadDraftTool.SPLINE); updateTelemetry(); };
+    document.getElementById('btn-arc').onclick = () => { modifyController.cancelTool(); draftController.activateTool(CadDraftTool.ARC); updateTelemetry(); };
+    document.getElementById('btn-trim').onclick = () => { draftController.deactivateTool(); modifyController.activateTool(CadModifyTool.TRIM); updateTelemetry(); };
+    document.getElementById('btn-extend').onclick = () => { draftController.deactivateTool(); modifyController.activateTool(CadModifyTool.EXTEND); updateTelemetry(); };
+    document.getElementById('btn-offset').onclick = () => { draftController.deactivateTool(); modifyController.activateTool(CadModifyTool.OFFSET, { distance: 450 }); updateTelemetry(); };
+    document.getElementById('btn-undo').onclick = () => { session.undo(); renderer.renderCadModel(session.renderModel, { autoFit: false }); updateTelemetry(); };
+    document.getElementById('btn-redo').onclick = () => { session.redo(); renderer.renderCadModel(session.renderModel, { autoFit: false }); updateTelemetry(); };
+
+    function markTest(id, passed, label) {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = `<span class="test-badge ${passed ? 'pass' : 'pending'}">${passed ? 'PASS' : 'FAIL'}</span> ${label}`;
+    }
+
+    async function runSuite() {
+      const doc = session.document;
+
+      // 1. Draft 4-point cubic SPLINE
+      draftController.activateTool(CadDraftTool.SPLINE);
+      draftController.handlePointClick({ x: 15000, y: 8000 });
+      draftController.handlePointClick({ x: 18000, y: 11500 });
+      draftController.handlePointClick({ x: 21500, y: 7500 });
+      draftController.handlePointClick({ x: 24500, y: 11000 });
+      draftController.commitActiveChain(false);
+      const sp = doc.entities.at(-1);
+      const spPrim = session.renderModel.primitives.find((p) => p.sourceEntityId === sp?.id);
+      const test1Pass = Boolean(sp?.type === 'SPLINE' && sp.geometry.degree === 3 && spPrim && !spPrim.approximate);
+      markTest('test-1', test1Pass, '1. Native 2D Cubic SPLINE Drafting & Sampling');
+
+      // 2. Draft 3-click ARC (0° -> 90°)
+      draftController.activateTool(CadDraftTool.ARC);
+      draftController.handlePointClick({ x: 11000, y: 8500 });
+      draftController.handlePointClick({ x: 12800, y: 8500 });
+      draftController.handlePointClick({ x: 11000, y: 10300 });
+      const arc = doc.entities.at(-1);
+      const test2Pass = Boolean(arc?.type === 'ARC' && Math.abs(arc.geometry.startAngle - 0) < 1e-3 && Math.abs(arc.geometry.endAngle - 90) < 1e-3);
+      markTest('test-2', test2Pass, '2. 3-Click ARC Drafting (0° → 90° Degree Fix)');
+
+      // 3. Hardened EXTEND then TRIM using spatial-index fallback
+      modifyController.activateTool(CadModifyTool.EXTEND);
+      const extRes = modifyController.processAction(null, { x: 31950, y: 9520 });
+      modifyController.activateTool(CadModifyTool.TRIM);
+      const trimRes = modifyController.processAction(null, { x: 27000, y: 9510 });
+      const test3Pass = Boolean(extRes?.ok && trimRes?.ok && Math.abs(stub.geometry.end.x - 35000) < 1e-2 && Math.abs(stub.geometry.start.x - 29000) < 1e-2);
+      markTest('test-3', test3Pass, '3. Hardened EXTEND & TRIM on Benchmark DXF');
+
+      // 4. OFFSET parallel line + graceful error guard
+      const beforeOff = doc.entities.length;
+      modifyController.activateTool(CadModifyTool.OFFSET, { distance: 450 });
+      modifyController.processAction(stub, { x: 32000, y: 9500 });
+      const offRes = modifyController.processAction(null, { x: 32000, y: 10500 });
+      const curved = new DxfEntity({ type: 'LWPOLYLINE', layerId: '0', geometry: { vertices: [{ x: 0, y: 0, bulge: 1 }, { x: 100, y: 0, bulge: 0 }], closed: false, elevation: 0 } });
+      session.executeCommand(new AddEntityCommand(curved));
+      modifyController.processAction(curved, { x: 50, y: 0 });
+      const errCatch = modifyController.processAction(null, { x: 50, y: 50 });
+      const test4Pass = Boolean(offRes?.ok && doc.entities.length === beforeOff + 2 && errCatch?.ok === false);
+      markTest('test-4', test4Pass, '4. OFFSET Parallel Pipe + Graceful Error Guard');
+
+      modifyController.cancelTool();
+      renderer.renderCadModel(session.renderModel, { autoFit: false });
+      updateTelemetry();
+      const allPassed = test1Pass && test2Pass && test3Pass && test4Pass;
+      window.__verificationDone = true;
+      window.__verificationSuccess = allPassed;
+      if (allPassed) {
+        const el = document.getElementById('tel-tool');
+        el.textContent = 'ALL TESTS PASSED (4/4)';
+        el.classList.add('ok');
+      }
+    }
+
+    document.getElementById('btn-run-tests').onclick = runSuite;
+    setTimeout(runSuite, 700);
+  </script>
+</body>
+</html>

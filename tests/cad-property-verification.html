@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CAD Reactive Inspector & Two-Way Property Sheet Verification (Mini-Phase 3)</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://esm.sh/three@0.160.0",
+      "three/addons/": "https://esm.sh/three@0.160.0/examples/jsm/",
+      "pipe-component-data": "./vendor/pipe-component-data/src/index.js",
+      "node:assert": "./vendor/shims/node-assert.js",
+      "node:assert/strict": "./vendor/shims/node-assert.js",
+      "assert": "./vendor/shims/node-assert.js"
+    }
+  }
+  </script>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #topbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+    }
+    h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: #38bdf8;
+    }
+    .action-btn {
+      background: #0284c7;
+      color: #ffffff;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .action-btn:hover { background: #0369a1; }
+    .action-btn.accent { background: #10b981; }
+    .action-btn.accent:hover { background: #059669; }
+    .action-btn.secondary { background: #475569; }
+    #main-area {
+      flex: 1;
+      display: flex;
+      position: relative;
+    }
+    #canvas-container {
+      flex: 1;
+      position: relative;
+      background: #090d16;
+      cursor: crosshair;
+    }
+    #inspector-panel-container {
+      width: 360px;
+      background: #1e293b;
+      border-left: 1px solid #334155;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+    #telemetry-panel {
+      width: 340px;
+      background: #0f172a;
+      border-left: 1px solid #334155;
+      padding: 14px 16px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+    }
+    .section-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #94a3b8;
+      margin-bottom: 8px;
+    }
+    .metric-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 0;
+      font-size: 12px;
+      border-bottom: 1px solid #1e293b;
+    }
+    .metric-key { color: #94a3b8; }
+    .metric-val { font-weight: 600; font-family: monospace; color: #f1f5f9; }
+    .metric-val.ok { color: #34d399; }
+    .test-result {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      border-radius: 4px;
+      background: #1e293b;
+      margin-bottom: 6px;
+      font-size: 12px;
+    }
+    .test-result.passed { border-left: 4px solid #10b981; }
+    .test-result.failed { border-left: 4px solid #ef4444; }
+  </style>
+</head>
+<body>
+  <div id="topbar">
+    <h1>CAD Inspector & Two-Way Properties Verification (Mini-Phase 3)</h1>
+    <button class="action-btn accent" id="btn-run-all">Run Verification Suite</button>
+    <button class="action-btn" id="btn-select-single">Select Single Line</button>
+    <button class="action-btn" id="btn-select-multi">Select Multiple Entities</button>
+    <button class="action-btn secondary" id="btn-test-layer">Change Layer via UI</button>
+    <button class="action-btn secondary" id="btn-test-undo">Undo / Redo</button>
+  </div>
+  <div id="main-area">
+    <div id="canvas-container"></div>
+    <div id="inspector-panel-container">
+      <div id="cad-inspector-mount" style="padding: 12px;"></div>
+    </div>
+    <div id="telemetry-panel">
+      <div>
+        <div class="section-title">Inspector Telemetry</div>
+        <div class="metric-row"><span class="metric-key">Selected Entities:</span><span class="metric-val" id="val-sel-count">0</span></div>
+        <div class="metric-row"><span class="metric-key">Primary Handle:</span><span class="metric-val" id="val-primary-handle">—</span></div>
+        <div class="metric-row"><span class="metric-key">Active Layer:</span><span class="metric-val" id="val-active-layer">—</span></div>
+        <div class="metric-row"><span class="metric-key">Export Status:</span><span class="metric-val ok" id="val-export-status">READY</span></div>
+      </div>
+      <div>
+        <div class="section-title">Automated Verification Suite</div>
+        <div id="test-results-container">
+          <div class="test-result" id="res-t1"><span>1. Single Entity Sheet & Layer Dropdown</span><span class="metric-val">PENDING</span></div>
+          <div class="test-result" id="res-t2"><span>2. Two-Way Layer Change & Undo</span><span class="metric-val">PENDING</span></div>
+          <div class="test-result" id="res-t3"><span>3. Multi-Entity Aggregation & Measurements</span><span class="metric-val">PENDING</span></div>
+          <div class="test-result" id="res-t4"><span>4. Property Table Export (CSV & JSON)</span><span class="metric-val">PENDING</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    window.THREE = THREE;
+
+    import { SceneRenderer } from '../js/renderer/scene-renderer.js';
+    import { createCadDocumentSession } from '../js/ui/cad/cad-document-session.js';
+    import { CadGripOverlay } from '../js/renderer/cad-grip-overlay.js';
+    import { CadGripController } from '../js/renderer/cad-grip-controller.js';
+    import { CadInspectorController } from '../js/ui/cad/cad-inspector-controller.js';
+    import { DxfEntity } from '../formats/dxf/model/dxf-entity.js';
+    import { entitiesToCsvString, entitiesToJsonString } from '../js/ui/cad/cad-property-exporter.js';
+
+    let renderer, session, gripController, inspectorController;
+
+    async function init() {
+      const container = document.getElementById('canvas-container');
+      renderer = new SceneRenderer(container);
+      renderer.setVisualProfile?.('draft-2d');
+
+      session = createCadDocumentSession();
+
+      const gripOverlay = new CadGripOverlay(THREE);
+      renderer.addOverlayGroup(gripOverlay.group);
+
+      gripController = new CadGripController({
+        container,
+        renderer,
+        overlay: gripOverlay,
+        cadSession: session,
+      });
+
+      const inspectorMount = document.getElementById('cad-inspector-mount');
+      inspectorController = new CadInspectorController({
+        container: inspectorMount,
+        renderer,
+        cadSession: session,
+        gripController,
+      });
+
+      // Load benchmark DXF
+      const resp = await fetch('../test/benchmark-piping-rack.dxf');
+      const text = await resp.text();
+      const { renderModel } = session.loadDxf(text, 'benchmark-piping-rack.dxf');
+
+      renderer.renderCadModel(renderModel, { autoFit: true });
+
+      window.harness = {
+        session,
+        renderer,
+        gripController,
+        inspectorController,
+        runAllTests,
+        selectSingleEntity,
+        selectMultipleEntities,
+        changeLayerViaUI,
+        testExport,
+      };
+
+      document.getElementById('btn-run-all').addEventListener('click', runAllTests);
+      document.getElementById('btn-select-single').addEventListener('click', selectSingleEntity);
+      document.getElementById('btn-select-multi').addEventListener('click', selectMultipleEntities);
+      document.getElementById('btn-test-layer').addEventListener('click', changeLayerViaUI);
+      document.getElementById('btn-test-undo').addEventListener('click', () => {
+        session.undo();
+        const cur = session.selectionManager.getIds().map(id => session.getEntity(id)).filter(Boolean);
+        inspectorController.renderSelection(cur);
+        renderer.renderCadModel(session.renderModel);
+      });
+
+      // Default: select first line
+      selectSingleEntity();
+    }
+
+    function selectSingleEntity() {
+      const line = session.document.entities.find((e) => e.type === 'LINE');
+      if (!line) return;
+
+      session.selectionManager.select([line.id]);
+      gripController.setSelectedEntities([line]);
+      inspectorController.renderSelection([line]);
+
+      document.getElementById('val-sel-count').textContent = '1';
+      document.getElementById('val-primary-handle').textContent = line.handle || line.id;
+      document.getElementById('val-active-layer').textContent = line.layerId || line.layer || '0';
+    }
+
+    function selectMultipleEntities() {
+      const entities = session.document.entities.slice(0, 4);
+      session.selectionManager.select(entities.map(e => e.id));
+      gripController.setSelectedEntities(entities);
+      inspectorController.renderSelection(entities);
+
+      document.getElementById('val-sel-count').textContent = String(entities.length);
+      document.getElementById('val-primary-handle').textContent = `${entities.length} items`;
+      document.getElementById('val-active-layer').textContent = '*VARIES*';
+    }
+
+    function changeLayerViaUI() {
+      const select = document.querySelector('select[data-cad-field="layer"], select[data-cad-field="batch-layer"]');
+      if (!select) return false;
+
+      const options = Array.from(select.options);
+      const nextOpt = options.find((o) => o.value !== select.value);
+      if (!nextOpt) return false;
+
+      select.value = nextOpt.value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+
+      document.getElementById('val-active-layer').textContent = nextOpt.value;
+      renderer.renderCadModel(session.renderModel);
+      return true;
+    }
+
+    function testExport() {
+      const selected = session.selectionManager.getIds().map(id => session.getEntity(id)).filter(Boolean);
+      const csv = entitiesToCsvString(selected);
+      const json = entitiesToJsonString(selected);
+      return { csv, json };
+    }
+
+    function setTestStatus(id, passed, msg) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.className = `test-result ${passed ? 'passed' : 'failed'}`;
+      el.querySelector('.metric-val').textContent = passed ? 'PASS' : `FAIL (${msg})`;
+      el.querySelector('.metric-val').className = `metric-val ${passed ? 'ok' : ''}`;
+    }
+
+    async function runAllTests() {
+      console.log('Running CAD Inspector & Two-Way Property Verification Suite...');
+
+      // Test 1: Single entity inspection & layer dropdown
+      try {
+        selectSingleEntity();
+        const line = session.document.entities.find((e) => e.type === 'LINE');
+        const select = document.querySelector('select[data-cad-field="layer"], .cad-inspector-select');
+        if (!select) throw new Error('Layer select dropdown not mounted in inspector DOM');
+        if (select.value !== (line.layerId || line.layer)) throw new Error('Select dropdown layer mismatch');
+
+        setTestStatus('res-t1', true);
+      } catch (err) {
+        console.error(err);
+        setTestStatus('res-t1', false, err.message);
+      }
+
+      // Test 2: Two-way layer change & undo
+      try {
+        selectSingleEntity();
+        const line = session.document.entities.find((e) => e.type === 'LINE');
+        const initialLayer = line.layerId || line.layer;
+
+        const select = document.querySelector('select[data-cad-field="layer"], .cad-inspector-select');
+        if (!select) throw new Error('Layer select dropdown not mounted in inspector DOM');
+        const targetOption = Array.from(select.options).find(o => o.value && o.value !== initialLayer);
+        if (!targetOption) throw new Error('No alternate layer available');
+
+        select.value = targetOption.value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+
+        // Verify entity updated
+        if (line.layerId !== targetOption.value) throw new Error('Entity layerId did not update after change event');
+
+        // Verify session undo works
+        session.undo();
+        if (line.layerId !== initialLayer) throw new Error('Undo did not restore original entity layer');
+
+        // Re-render
+        inspectorController.renderSelection([line]);
+        renderer.renderCadModel(session.renderModel);
+
+        setTestStatus('res-t2', true);
+      } catch (err) {
+        console.error(err);
+        setTestStatus('res-t2', false, err.message);
+      }
+
+      // Test 3: Multi-entity aggregation & measurements
+      try {
+        selectMultipleEntities();
+        const selected = session.selectionManager.getIds().map(id => session.getEntity(id)).filter(Boolean);
+
+        const summarySection = Array.from(document.querySelectorAll('.panel-section-title'))
+          .find(el => el.textContent.includes('Selection Summary'));
+        if (!summarySection) throw new Error('Multi-entity inspector summary not found');
+
+        const labels = Array.from(document.querySelectorAll('.panel-label')).map(el => el.textContent);
+        if (!labels.includes('Total Entities') || !labels.includes('Type Breakdown')) {
+          throw new Error('Selection Summary missing required breakdown labels');
+        }
+
+        setTestStatus('res-t3', true);
+      } catch (err) {
+        console.error(err);
+        setTestStatus('res-t3', false, err.message);
+      }
+
+      // Test 4: Property Table Export (CSV & JSON)
+      try {
+        const selected = session.selectionManager.getIds().map(id => session.getEntity(id)).filter(Boolean);
+        const { csv, json } = testExport();
+
+        if (!csv || !csv.startsWith('Handle,Type,Layer')) throw new Error('Invalid CSV export structure');
+        const parsed = JSON.parse(json);
+        if (!parsed || parsed.count !== selected.length) throw new Error('Invalid JSON export structure');
+
+        document.getElementById('val-export-status').textContent = `OK (${selected.length} items)`;
+        setTestStatus('res-t4', true);
+      } catch (err) {
+        console.error(err);
+        setTestStatus('res-t4', false, err.message);
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

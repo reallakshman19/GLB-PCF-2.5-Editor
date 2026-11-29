@@ -322,3 +322,163 @@ export class OffsetCommand extends CadCommand {
     return changeSet;
   }
 }
+
+/**
+ * Chamfer two lines with beveled straight segment at distances dist1 and dist2.
+ * If dist1=0 and dist2=0, acts as sharp corner join.
+ */
+export class ChamferCommand extends CadCommand {
+  /**
+   * @param {Object} params
+   * @param {string} params.entity1Id
+   * @param {string} params.entity2Id
+   * @param {number} [params.dist1=0]
+   * @param {number} [params.dist2=0]
+   */
+  constructor(params) {
+    super({
+      name: 'CHAMFER',
+      description: `Chamfer entities ${params.entity1Id} & ${params.entity2Id} (D1=${params.dist1 ?? 0}, D2=${params.dist2 ?? params.dist1 ?? 0})`,
+    });
+    this.entity1Id = params.entity1Id;
+    this.entity2Id = params.entity2Id;
+    this.dist1 = Math.max(0, Number(params.dist1 ?? 0));
+    this.dist2 = Math.max(0, Number(params.dist2 ?? params.dist1 ?? 0));
+
+    this.snapshots = new Map();
+    this.createdLine = null;
+  }
+
+  execute(document) {
+    this.validate(document);
+    const changeSet = new ChangeSet(this.name);
+    const line1 = document.getEntity(this.entity1Id);
+    const line2 = document.getEntity(this.entity2Id);
+
+    if (!line1 || !line2 || line1.id === line2.id) return changeSet;
+    if (line1.type !== 'LINE' || line2.type !== 'LINE') return changeSet;
+
+    const p1 = line1.geometry.start;
+    const p2 = line1.geometry.end;
+    const p3 = line2.geometry.start;
+    const p4 = line2.geometry.end;
+
+    // Intersection of infinite lines
+    const hit = intersectLineLine(p1, p2, p3, p4, { asSegments: false });
+    if (!hit) return changeSet; // Lines are parallel
+
+    const P = hit.point;
+    this.snapshots.set(line1.id, snapshotEntityState(line1));
+    this.snapshots.set(line2.id, snapshotEntityState(line2));
+
+    const dist1S = pointDistance(p1, P);
+    const dist1E = pointDistance(p2, P);
+    const line1NearEnd = dist1E < dist1S;
+
+    const dist2S = pointDistance(p3, P);
+    const dist2E = pointDistance(p4, P);
+    const line2NearEnd = dist2E < dist2S;
+
+    const farPt1 = line1NearEnd ? p1 : p2;
+    const farPt2 = line2NearEnd ? p3 : p4;
+
+    const d1x = farPt1.x - P.x;
+    const d1y = farPt1.y - P.y;
+    const len1 = Math.sqrt(d1x * d1x + d1y * d1y);
+
+    const d2x = farPt2.x - P.x;
+    const d2y = farPt2.y - P.y;
+    const len2 = Math.sqrt(d2x * d2x + d2y * d2y);
+
+    if (len1 < EPSILON || len2 < EPSILON) return changeSet;
+
+    const u1 = { x: d1x / len1, y: d1y / len1 };
+    const u2 = { x: d2x / len2, y: d2y / len2 };
+
+    const cleanFloat = (n) => Math.round(n * 1e10) / 1e10;
+
+    if (this.dist1 === 0 && this.dist2 === 0) {
+      if (line1NearEnd) {
+        line1.geometry.end = { x: P.x, y: P.y, z: p2.z ?? 0 };
+      } else {
+        line1.geometry.start = { x: P.x, y: P.y, z: p1.z ?? 0 };
+      }
+      if (line2NearEnd) {
+        line2.geometry.end = { x: P.x, y: P.y, z: p4.z ?? 0 };
+      } else {
+        line2.geometry.start = { x: P.x, y: P.y, z: p3.z ?? 0 };
+      }
+
+      line1.markModified();
+      line2.markModified();
+
+      changeSet.addModified(line1.id, line1, this.snapshots.get(line1.id), snapshotEntityState(line1));
+      changeSet.addModified(line2.id, line2, this.snapshots.get(line2.id), snapshotEntityState(line2));
+    } else {
+      const c1 = { x: cleanFloat(P.x + u1.x * this.dist1), y: cleanFloat(P.y + u1.y * this.dist1) };
+      const c2 = { x: cleanFloat(P.x + u2.x * this.dist2), y: cleanFloat(P.y + u2.y * this.dist2) };
+
+      if (line1NearEnd) {
+        line1.geometry.end = { x: c1.x, y: c1.y, z: p2.z ?? 0 };
+      } else {
+        line1.geometry.start = { x: c1.x, y: c1.y, z: p1.z ?? 0 };
+      }
+
+      if (line2NearEnd) {
+        line2.geometry.end = { x: c2.x, y: c2.y, z: p4.z ?? 0 };
+      } else {
+        line2.geometry.start = { x: c2.x, y: c2.y, z: p3.z ?? 0 };
+      }
+
+      line1.markModified();
+      line2.markModified();
+
+      this.createdLine = new DxfEntity({
+        type: 'LINE',
+        layerId: line1.layerId,
+        space: line1.space,
+        style: cloneNativeValue(line1.style || {}),
+        geometry: {
+          start: { x: c1.x, y: c1.y, z: p1.z ?? 0 },
+          end: { x: c2.x, y: c2.y, z: p2.z ?? 0 },
+        },
+        state: { modified: true, generated: true },
+      });
+
+      this.createdLine.ownerHandle = line1.ownerHandle;
+      this.createdLine.layoutId = line1.layoutId;
+      addGenerated(document, this.createdLine);
+
+      changeSet.addModified(line1.id, line1, this.snapshots.get(line1.id), snapshotEntityState(line1));
+      changeSet.addModified(line2.id, line2, this.snapshots.get(line2.id), snapshotEntityState(line2));
+      changeSet.addAdded(this.createdLine);
+    }
+
+    this.executed = true;
+    return changeSet;
+  }
+
+  undo(document) {
+    const changeSet = new ChangeSet(`UNDO_${this.name}`);
+
+    for (const [id, snap] of this.snapshots.entries()) {
+      const ent = document.getEntity(id);
+      if (ent) {
+        const cur = snapshotEntityState(ent);
+        restoreEntityState(ent, snap, document);
+        changeSet.addModified(id, ent, cur, snap);
+      }
+    }
+
+    if (this.createdLine) {
+      const res = document.removeEntity(this.createdLine.id);
+      if (res && res.entity) {
+        changeSet.addDeleted(res.entity, res.index);
+      }
+      this.createdLine = null;
+    }
+
+    this.executed = false;
+    return changeSet;
+  }
+}

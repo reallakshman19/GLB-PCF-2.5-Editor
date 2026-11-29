@@ -114,6 +114,8 @@ function updateCanvasOverlays(state) {
   const viewBadge = byId(VIEWER_UI_IDS.viewBadge);
   const cursorCoord = byId(VIEWER_UI_IDS.cursorCoord);
   const snapMode = byId(VIEWER_UI_IDS.snapMode);
+  const orthoMode = byId(VIEWER_UI_IDS.orthoMode);
+  const polarMode = byId(VIEWER_UI_IDS.polarMode);
   const activeProfile = byId(VIEWER_UI_IDS.activeProfile);
 
   if (activeToolPill) {
@@ -130,6 +132,17 @@ function updateCanvasOverlays(state) {
 
   if (snapMode) {
     snapMode.textContent = `SNAP: ${state.snapEnabled ? 'Grid' : 'Off'}`;
+    snapMode.classList?.toggle?.('active', Boolean(state.snapEnabled));
+  }
+
+  if (orthoMode) {
+    orthoMode.textContent = `ORTHO: ${state.orthoEnabled ? 'On' : 'Off'}`;
+    orthoMode.classList?.toggle?.('active', Boolean(state.orthoEnabled));
+  }
+
+  if (polarMode) {
+    polarMode.textContent = `POLAR: ${state.polarEnabled ? `${state.polarIncrementDeg || 45}°` : 'Off'}`;
+    polarMode.classList?.toggle?.('active', Boolean(state.polarEnabled));
   }
 
   if (activeProfile) {
@@ -160,11 +173,21 @@ export function initViewerUiBindings(config) {
     onOpenMasterDb,
     onShowHudLineMode,
     onShowHudPolylineMode,
+    onShowHudRectangleMode,
+    onShowHudPolygonMode,
     onShowHudSplineMode,
     onShowHudCircleMode,
     onShowHudArcMode,
+    onShowHudEllipseMode,
     onShowHudInsertMode,
     onActivateModifyTool,
+    onActivateAnnotateTool,
+    onToggleSnap,
+    onToggleOrtho,
+    onTogglePolar,
+    onNewDxf,
+    onUndo,
+    onRedo,
     onAutoBend,
     onAutoTee,
   } = config || {};
@@ -176,8 +199,11 @@ export function initViewerUiBindings(config) {
   const pcfInput = byId(VIEWER_UI_IDS.pcfInput);
   const glbInput = byId(VIEWER_UI_IDS.glbInput);
 
+  bindClick(VIEWER_UI_IDS.newDxf, () => onNewDxf?.(), unsubs);
   bindClick(VIEWER_UI_IDS.openPcf, () => pcfInput?.click(), unsubs);
   bindClick(VIEWER_UI_IDS.openGlb, () => glbInput?.click(), unsubs);
+  bindClick(VIEWER_UI_IDS.undo, () => onUndo?.(), unsubs);
+  bindClick(VIEWER_UI_IDS.redo, () => onRedo?.(), unsubs);
 
   bindChange(VIEWER_UI_IDS.pcfInput, async (event) => {
     const file = event.target?.files?.[0];
@@ -227,8 +253,21 @@ export function initViewerUiBindings(config) {
   bindClick(VIEWER_UI_IDS.fitMain, () => onCameraAction?.('fit-all'), unsubs);
   bindClick(VIEWER_UI_IDS.fitViewbar, () => onCameraAction?.('fit-all'), unsubs);
 
-  bindClick(VIEWER_UI_IDS.snapToggle, () => {
-    store.dispatch({ type: VIEWER_UI_ACTIONS.toggleSnap });
+  const triggerSnapToggle = () => {
+    const nextState = store.dispatch({ type: VIEWER_UI_ACTIONS.toggleSnap });
+    onToggleSnap?.(Boolean(nextState.snapEnabled));
+  };
+  bindClick(VIEWER_UI_IDS.snapToggle, triggerSnapToggle, unsubs);
+  bindClick(VIEWER_UI_IDS.snapMode, triggerSnapToggle, unsubs);
+
+  bindClick(VIEWER_UI_IDS.orthoMode, () => {
+    const nextState = store.dispatch({ type: VIEWER_UI_ACTIONS.toggleOrtho });
+    onToggleOrtho?.(Boolean(nextState.orthoEnabled));
+  }, unsubs);
+
+  bindClick(VIEWER_UI_IDS.polarMode, () => {
+    const nextState = store.dispatch({ type: VIEWER_UI_ACTIONS.togglePolar });
+    onTogglePolar?.(Boolean(nextState.polarEnabled));
   }, unsubs);
 
   bindClick(VIEWER_UI_IDS.layerToggle, () => {
@@ -257,18 +296,41 @@ export function initViewerUiBindings(config) {
   const toolMap = [
     [VIEWER_UI_IDS.toolLine, 'line', () => onShowHudLineMode?.()],
     [VIEWER_UI_IDS.toolPolyline, 'polyline', () => onShowHudPolylineMode?.()],
+    [VIEWER_UI_IDS.toolRectangle, 'rectangle', () => onShowHudRectangleMode?.()],
+    [VIEWER_UI_IDS.toolPolygon, 'polygon', () => onShowHudPolygonMode?.()],
     [VIEWER_UI_IDS.toolSpline, 'spline', () => onShowHudSplineMode?.()],
     [VIEWER_UI_IDS.toolCircle, 'circle', () => onShowHudCircleMode?.()],
     [VIEWER_UI_IDS.toolArc,    'arc',    () => onShowHudArcMode?.()],
+    [VIEWER_UI_IDS.toolEllipse, 'ellipse', () => onShowHudEllipseMode?.()],
     [VIEWER_UI_IDS.toolValve,  'valve',  () => onShowHudInsertMode?.('VALVE')],
     [VIEWER_UI_IDS.toolFlange, 'flange', () => onShowHudInsertMode?.('FLANGE')],
     [VIEWER_UI_IDS.toolTee, 'tee', () => onShowHudInsertMode?.('TEE')],
     [VIEWER_UI_IDS.toolSupport, 'support', () => onShowHudInsertMode?.('SUPPORT')],
     [VIEWER_UI_IDS.toolMove, 'move', () => onActivateModifyTool?.('MOVE')],
+    [VIEWER_UI_IDS.toolCopy, 'copy', () => onActivateModifyTool?.('COPY')],
+    [VIEWER_UI_IDS.toolArray, 'array', () => onActivateModifyTool?.('ARRAY')],
     [VIEWER_UI_IDS.toolStretch, 'stretch', () => onActivateModifyTool?.('STRETCH')],
     [VIEWER_UI_IDS.toolRotate, 'rotate', () => onActivateModifyTool?.('ROTATE')],
+    [VIEWER_UI_IDS.toolScale, 'scale', () => onActivateModifyTool?.('SCALE')],
+    [VIEWER_UI_IDS.toolMirror, 'mirror', () => onActivateModifyTool?.('MIRROR')],
     [VIEWER_UI_IDS.toolBreak, 'break', () => onActivateModifyTool?.('BREAK')],
+    [VIEWER_UI_IDS.toolJoin, 'join', () => onActivateModifyTool?.('JOIN')],
+    [VIEWER_UI_IDS.toolExplode, 'explode', () => onActivateModifyTool?.('EXPLODE')],
+    [VIEWER_UI_IDS.toolMatchProp, 'matchprop', () => onActivateModifyTool?.('MATCHPROP')],
+    [VIEWER_UI_IDS.toolTrim, 'trim', () => onActivateModifyTool?.('TRIM')],
+    [VIEWER_UI_IDS.toolExtend, 'extend', () => onActivateModifyTool?.('EXTEND')],
+    [VIEWER_UI_IDS.toolOffset, 'offset', () => onActivateModifyTool?.('OFFSET')],
+    [VIEWER_UI_IDS.toolFillet, 'fillet', () => onActivateModifyTool?.('FILLET')],
+    [VIEWER_UI_IDS.toolChamfer, 'chamfer', () => onActivateModifyTool?.('CHAMFER')],
     [VIEWER_UI_IDS.toolDelete, 'delete', () => onActivateModifyTool?.('DELETE')],
+    [VIEWER_UI_IDS.toolDimLinear, 'dim-linear', () => onActivateAnnotateTool?.('dim_linear')],
+    [VIEWER_UI_IDS.toolDimAligned, 'dim-aligned', () => onActivateAnnotateTool?.('dim_aligned')],
+    [VIEWER_UI_IDS.toolDimRadius, 'dim-radius', () => onActivateAnnotateTool?.('dim_radius')],
+    [VIEWER_UI_IDS.toolMText, 'mtext', () => onActivateAnnotateTool?.('mtext')],
+    [VIEWER_UI_IDS.toolLeader, 'leader', () => onActivateAnnotateTool?.('leader')],
+    [VIEWER_UI_IDS.toolHatch, 'hatch', () => onActivateAnnotateTool?.('hatch')],
+    [VIEWER_UI_IDS.toolDist, 'dist', () => onActivateModifyTool?.('DIST')],
+    [VIEWER_UI_IDS.toolArea, 'area', () => onActivateModifyTool?.('AREA')],
   ];
 
   toolMap.forEach(([id, tool, handler]) => {
