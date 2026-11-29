@@ -531,6 +531,7 @@ export function executeCadMacroCommand(name, args, ctx) {
 export const CAD_MACRO_COMMANDS = Object.freeze([
   'CAD_NEW', 'EXPORT_DXF', 'UNDO', 'REDO', 'FIT',
   'RECTANGLE', 'RECT', 'POLYGON', 'ELLIPSE', 'LEADER', 'HATCH',
+  'BLOCK', 'INSERT', 'LAYISO', 'LAYOFF', 'LAYON', 'LAYCUR',
   'COPY', 'COPY_ENT', 'SCALE', 'SCALE_ENT', 'ROTATE', 'ARRAY', 'AREA',
   'DIM_LINEAR', 'DIM_ALIGNED', 'DIM_RADIUS', 'MTEXT',
   'FILLET', 'CHAMFER', 'OFFSET', 'TRIM', 'EXTEND', 'BREAK', 'JOIN', 'EXPLODE', 'MATCHPROP', 'AUTO_BEND', 'AUTO_TEE',

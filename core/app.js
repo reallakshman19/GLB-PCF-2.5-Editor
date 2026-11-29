@@ -86,6 +86,7 @@ function initBm1Dashboard() {
   if (_bm1DashboardApi && typeof window !== 'undefined') window.__bm1Dashboard = _bm1DashboardApi;
   if (shellApi) shellApi.bm1Dashboard = _bm1DashboardApi;
   initBm1DashboardToolbarToggle(shellApi);
+  _bm1DashboardApi?.hide?.();
   syncBm1DashboardToggle(!(_bm1DashboardApi?.isHidden?.()));
 }
 

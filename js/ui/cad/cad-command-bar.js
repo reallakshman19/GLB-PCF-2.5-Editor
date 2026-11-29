@@ -255,7 +255,7 @@ export class CadCommandBar {
       const rotKv = raw.match(/^(?:ROT|R)\s*=\s*([+-]?\d+(?:\.\d+)?)$/i);
       if (rotKv) {
         insert.manualAngleOffset = Number(rotKv[1]) || 0;
-        this.setViewerStatus(`${insert.activeComponent} rotation offset: ${insert.manualAngleOffset}°`, 'active');
+        this.setViewerStatus(`${insert.activeBlockName || insert.activeComponent} rotation offset: ${insert.manualAngleOffset}°`, 'active');
         return { ok: true, mode: 'insert-rot' };
       }
       try {
@@ -457,7 +457,44 @@ export class CadCommandBar {
       return { ok: true, mode: 'aid-snap', enabled: Boolean(enabled) };
     }
 
+    if ((cmd === 'BLOCK' || cmd === 'BDEF') && tokens.length >= 2) {
+      const name = tokens[1];
+      let basePoint = null;
+      if (tokens[2]) {
+        try { basePoint = parseDraftCommandOrThrow(tokens[2], this.lastPoint, { axisLock: 'X' }).toPoint; } catch (_) {}
+      }
+      const created = coord.createBlockFromSelection?.(name, basePoint);
+      return { ok: Boolean(created), mode: 'cad-block', block: created };
+    }
+
+    if (cmd === 'INSERT' && tokens.length >= 2) {
+      const targetName = tokens[1];
+      const upperSym = targetName.toUpperCase();
+      if (tokens.length === 2) {
+        const ok = coord.activateBlockInsertTool?.(targetName)
+          || (['VALVE', 'FLANGE', 'TEE', 'SUPPORT'].includes(upperSym) && coord.activateInsertTool?.(upperSym));
+        return { ok: Boolean(ok), mode: 'cad-insert-activate', blockName: targetName };
+      }
+      const coordTok = tokens.slice(2).find((t) => !/^(?:ROT|R|SCALE|S)=/i.test(t));
+      const rotTok = tokens.find((t) => /^(?:ROT|R)=/i.test(t));
+      const scaleTok = tokens.find((t) => /^(?:SCALE|S)=/i.test(t));
+      const rot = rotTok ? Number(rotTok.split('=')[1]) || 0 : 0;
+      const scale = scaleTok ? Number(scaleTok.split('=')[1]) || 1 : 1;
+      if (coordTok) {
+        const pt = parseDraftCommandOrThrow(coordTok, this.lastPoint, { axisLock: 'X' }).toPoint;
+        const ent = coord.insertController?.insertBlock?.(targetName, pt, rot, scale)
+          || (['VALVE', 'FLANGE', 'TEE', 'SUPPORT'].includes(upperSym) && coord.insertController?.insertComponent?.(upperSym, pt, rot));
+        if (ent) this.lastPoint = { ...pt };
+        return { ok: Boolean(ent), mode: 'cad-insert-direct', entity: ent };
+      }
+    }
+
     if (tokens.length === 1) {
+      if (cmd === 'LAYISO') return { ok: true, mode: 'layer-quick-iso', result: coord.isolateSelectedLayers?.() };
+      if (cmd === 'LAYOFF') return { ok: true, mode: 'layer-quick-off', result: coord.turnOffSelectedLayers?.() };
+      if (cmd === 'LAYON') return { ok: true, mode: 'layer-quick-on', result: coord.turnAllLayersOn?.() };
+      if (cmd === 'LAYCUR') return { ok: true, mode: 'layer-quick-cur', result: coord.makeEntityLayerCurrent?.() };
+      if (cmd === 'CUT') return { ok: Boolean(coord.cutSelection?.()), mode: 'cad-cut' };
       if (cmd === 'LAYERS' || cmd === 'LA') {
         coord.layerManager?.toggle?.();
         return { ok: true, mode: 'aid-layers' };
