@@ -88,7 +88,7 @@ export function assembleContours(segments,tolerance=1e-3){
  }
  return {chains,issues};
 }
-function asEntity(s){
+export function contourSegmentEntity(s){
  if(s.native)return s.native;
  if(!s.bulge)return {type:'LINE',geometry:{start:s.p1,end:s.p2}};
  const a=bulgeArc(s.p1,s.p2,s.bulge),u=a.startAngle,v=u+a.sweep;
@@ -138,7 +138,7 @@ function curveContact(A,B,tol,adj){
  const check=(a,b)=>{
   if(!a.native&&!b.native)return false;
   const c=nativeContourCurve(a),q=c?c.at(.5):a.bulge?(()=>{const x=bulgeArc(a.p1,a.p2,a.bulge);return arcPoint(x.center,x.radius,x.startAngle+x.sweep/2);})():p((a.p1.x+a.p2.x)/2,(a.p1.y+a.p2.y)/2,a.p1.z??0);
-  const e=asEntity(b);
+  const e=contourSegmentEntity(b);
   let d;
   if(e.type==='SPLINE')d=projectNativeSpline(e.geometry,q,{projectXY:true,tolerance:tol*.01,maxNodes:2048}).distance;
   else if(e.type==='ARC'||e.type==='ELLIPSE')d=projectNativeConic(conicBasis(e),q,{projectXY:true}).distance;
@@ -196,7 +196,7 @@ export function reconstructContours(entities,tolerance=1e-3){
   for(let m=0;m<a.segments.length&&!conflict;m++)for(let n=i===j?m+1:0;n<b.segments.length&&!conflict;n++){
    const A=a.segments[m],B=b.segments[n],adj=i===j&&(n===m+1||(m===0&&n===a.segments.length-1));
    if(overlap(A,B,tolerance)||curveContact(A,B,tolerance,adj)){conflict=true;break;}
-   const hits=findEntityIntersections(asEntity(A),asEntity(B),{asSegments:true});
+   const hits=findEntityIntersections(contourSegmentEntity(A),contourSegmentEntity(B),{asSegments:true});
    if(hits.some(h=>!adj||!([A.p1,A.p2].some(p=>pointDistance(p,h)<=tolerance)&&[B.p1,B.p2].some(p=>pointDistance(p,h)<=tolerance))))conflict=true;
   }
   if(conflict){bad.add(i);bad.add(j);issues.push({code:'intersecting-or-overlapping-contours',loops:[i,j]});}
