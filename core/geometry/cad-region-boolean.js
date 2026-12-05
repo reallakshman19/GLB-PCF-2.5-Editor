@@ -1,4 +1,5 @@
-import {reconstructContours,assembleContours,pointInContour,nativeContourCurve,contourSegmentEntity} from './cad-contours.js';
+import {integrate} from './cad-area-math.js';
+import {reconstructContours,assembleContours,contourSegments,pointInContour,nativeContourCurve,contourSegmentEntity} from './cad-contours.js';
 import {bulgeArc,conicPickOffset,projectNativeConic,projectNativeSpline,nativeSplineSubcurve,intersectNativeSplines,intersectNativeLineConic,intersectNativeConics,intersectNativeSplineLine,intersectNativeSplineConic} from '../../geometry/cad/native-curves.js';
 import {conicBasis,conicPoint,nativeConicInterval} from '../../geometry/cad/affine3d.js';
 import {intersectLineLine} from './cad-intersections.js';
@@ -35,27 +36,22 @@ function discreteHits(a,b,tol){
  if(al||bl){const l=al?A:B,c=al?b:a;return intersectNativeLineConic(l.geometry.start,l.geometry.end,c.basis).map(h=>h.point);}
  return intersectNativeConics(a.basis,b.basis).map(h=>h.point);
 }
-/** Native edge arrangement for two valid horizontal regions, including holes.
- * Curves are split at native intersections; no display tessellation is used.
- * Result consists of finite native boundary entities, source operands are untouched.
+
+/** Directed native edge arrangement. Interior is always to the left of an output edge.
+ * Shared vertices may belong to multiple loops (XOR, tangencies and self crossings).
  */
-export function booleanRegions(left,right,operation='union',{tolerance=1e-7}={}){
- if(!['union','intersection','difference','xor'].includes(operation))throw Error('Unknown Boolean operation');
- if(!(tolerance>0&&Number.isFinite(tolerance)))throw Error('Positive Boolean tolerance required');
- const regions=[reconstructContours(left,tolerance),reconstructContours(right,tolerance)];
- if(regions.some(r=>!r.complete||!r.loops.length))throw Error('Boolean requires closed, non-self-intersecting input regions');
- const z=regions[0].loops[0].elevation;
- if(regions.some(r=>r.loops.some(l=>Math.abs(l.elevation-z)>tolerance)))throw Error('Boolean regions must share a horizontal plane');
+function arrange(regions,operation,tolerance,{selfIntersections=false}={}){
  const contains=(q,r)=>Boolean(r.loops.reduce((n,l)=>n+(pointInContour(q,l)?1:0),0)%2);
  const groups=regions.map(r=>r.loops.flatMap(l=>l.segments).map(s=>({s,...evaluator(s),cuts:[0,1]})));
  const add=(e,q)=>{const h=e.project(q);if(h.distance<=tolerance*2&&h.t>1e-10&&h.t<1-1e-10&&!e.cuts.some(t=>Math.abs(t-h.t)<1e-10))e.cuts.push(h.t);};
- for(const a of groups[0])for(const b of groups[1]){
-  // Endpoints also split collinear/coincident intervals, not just isolated crossings.
+ const pair=(a,b)=>{
   for(const q of [a.s.p1,a.s.p2])add(b,q);
   for(const q of [b.s.p1,b.s.p2])add(a,q);
   for(const q of discreteHits(a,b,tolerance)){add(a,q);add(b,q);}
- }
- const edges=[];
+ };
+ for(const a of groups[0])for(const b of groups[1]||[])pair(a,b);
+ if(selfIntersections)for(const group of groups)for(let i=0;i<group.length;i++)for(let j=i+1;j<group.length;j++)pair(group[i],group[j]);
+ const edges=[],origin=groups[0][0]?.s.p1||{x:0,y:0};
  for(const e of groups.flat()){
   e.cuts.sort((a,b)=>a-b);
   for(let i=1;i<e.cuts.length;i++){
@@ -64,16 +60,60 @@ export function booleanRegions(left,right,operation='union',{tolerance=1e-7}={})
    const step=Math.min(distance(p,q)*.01,tolerance*.25);
    const l={x:m.x-m.dy/speed*step,y:m.y+m.dx/speed*step},r={x:m.x+m.dy/speed*step,y:m.y-m.dx/speed*step};
    if(l.x===r.x&&l.y===r.y)throw Error('Boolean tolerance below coordinate resolution');
-   const inL=combine(operation,contains(l,regions[0]),contains(l,regions[1])),inR=combine(operation,contains(r,regions[0]),contains(r,regions[1]));
+   const inside=(q)=>combine(operation,contains(q,regions[0]),regions[1]?contains(q,regions[1]):false);
+   const inL=inside(l),inR=inside(r);
    if(inL===inR)continue;
    if(edges.some(x=>distance(x.mid,m)<=tolerance&&((distance(x.p1,p)<=tolerance&&distance(x.p2,q)<=tolerance)||(distance(x.p1,q)<=tolerance&&distance(x.p2,p)<=tolerance))))continue;
-   const piece=e.piece(a,b);edges.push({entity:piece,p1:p,p2:q,mid:m});
+   const sign=inL?1:-1,scale=Math.max(1,distance(p,origin),distance(q,origin));
+   const area=integrate(t=>{const v=e.at(t);return .5*((v.x-origin.x)*v.dy-(v.y-origin.y)*v.dx);},a,b,scale*scale*1e-11)*sign;
+   const length=integrate(t=>{const v=e.at(t);return Math.hypot(v.dx,v.dy);},a,b,scale*1e-11);
+   const start=inL?p:q,end=inL?q:p;
+   edges.push({entity:e.piece(a,b),p1:start,p2:end,mid:m,area,length,
+    startAngle:Math.atan2(sign*start.dy,sign*start.dx),endAngle:Math.atan2(sign*end.dy,sign*end.dx)});
   }
  }
- const entities=edges.map((e,i)=>({...e.entity,id:'boolean:'+i}));
- if(!entities.length)return {entities:[],area:0,perimeter:0,loops:[],method:'native-edge-arrangement'};
- const result=reconstructContours(entities,tolerance*4);
- // Do not silently turn a branched/tangent result into a different region.
- if(!result.complete)throw Error('Boolean output contains unresolved topology: '+result.issues.map(x=>x.code).join(', '));
- return {entities,area:result.areaMm2,perimeter:result.perimeterMm,loops:result.loops,method:'native-edge-arrangement'};
+ const nodes=[],bins=new Map(),key=(x,y)=>x+','+y;
+ const node=p=>{
+  const x=Math.floor(p.x/tolerance),y=Math.floor(p.y/tolerance);
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const n of bins.get(key(x+i,y+j))||[])if(distance(nodes[n].p,p)<=tolerance*2)return n;
+  const n=nodes.length;nodes.push({p,out:[],incoming:0});const k=key(x,y);if(!bins.has(k))bins.set(k,[]);bins.get(k).push(n);return n;
+ };
+ for(let i=0;i<edges.length;i++){const e=edges[i];e.from=node(e.p1);e.to=node(e.p2);nodes[e.from].out.push(i);nodes[e.to].incoming++;}
+ if(nodes.some(n=>n.incoming!==n.out.length))throw Error('Boolean boundary has unmatched endpoints');
+ const turn=t=>((t%(2*Math.PI))+2*Math.PI)%(2*Math.PI),used=new Set(),loops=[];
+ for(let seed=0;seed<edges.length;seed++){
+  if(used.has(seed))continue;const chain=[];let cur=seed;
+  while(!used.has(cur)){
+   used.add(cur);const e=edges[cur];chain.push(e);
+   const candidates=nodes[e.to].out.filter(i=>!used.has(i)||i===seed);
+   if(!candidates.length)throw Error('Open Boolean boundary');
+   // First clockwise outgoing edge from the reversed incoming ray keeps material on the left.
+   candidates.sort((a,b)=>turn(e.endAngle+Math.PI-edges[a].startAngle)-turn(e.endAngle+Math.PI-edges[b].startAngle)||a-b);
+   cur=candidates[0];
+  }
+  if(cur!==seed)throw Error('Ambiguous Boolean boundary traversal');
+  const signedArea=chain.reduce((s,e)=>s+e.area,0),perimeter=chain.reduce((s,e)=>s+e.length,0);
+  if(Math.abs(signedArea)<=tolerance*tolerance)continue;
+  loops.push({entities:chain.map(e=>e.entity),edges:chain,closed:true,signedArea,area:Math.abs(signedArea),perimeter,role:signedArea>0?'outer':'hole'});
+ }
+ const entities=loops.flatMap(l=>l.entities).map((e,i)=>({...e,id:'boolean:'+i}));
+ return {entities,area:loops.reduce((s,l)=>s+l.signedArea,0),perimeter:loops.reduce((s,l)=>s+l.perimeter,0),loops,method:'native-directed-edge-arrangement'};
+}
+/** Native closed region union/intersection/difference/XOR. */
+export function booleanRegions(left,right,operation='union',{tolerance=1e-7}={}){
+ if(!['union','intersection','difference','xor'].includes(operation))throw Error('Unknown Boolean operation');
+ if(!(tolerance>0&&Number.isFinite(tolerance)))throw Error('Positive Boolean tolerance required');
+ const regions=[reconstructContours(left,tolerance),reconstructContours(right,tolerance)];
+ if(regions.some(r=>!r.complete||!r.loops.length))throw Error('Boolean requires closed, non-self-intersecting input regions');
+ const z=regions[0].loops[0].elevation;
+ if(regions.some(r=>r.loops.some(l=>Math.abs(l.elevation-z)>tolerance)))throw Error('Boolean regions must share a horizontal plane');
+ return arrange(regions,operation,tolerance);
+}
+/** Normalize a closed offset path by even-odd fill, preserving native line/arc pieces.
+ * This resolves self crossings; it does not redefine the chosen offset join policy.
+ */
+export function normalizeOffsetRegion(vertices,{tolerance=1e-7}={}){
+ const segments=contourSegments({type:'LWPOLYLINE',geometry:{vertices,closed:true}});
+ if(!segments.length)return {entities:[],loops:[],area:0,perimeter:0,method:'native-directed-edge-arrangement'};
+ return arrange([{loops:[{segments}]}],'union',tolerance,{selfIntersections:true});
 }
