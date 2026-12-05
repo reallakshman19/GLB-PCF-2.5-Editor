@@ -159,7 +159,8 @@ export function sampleEllipse(center, majorAxis, ratio, startParam = 0, endParam
     return [{ x: cx, y: cy, z: cz }];
   }
 
-  const r = Math.min(1.0, Math.max(1e-6, Number(ratio) || 1.0));
+  const r = Number(ratio ?? 1);
+  if (!(r>0 && r<=1)) throw new Error('Invalid ellipse ratio');
   // Perpendicular vector for minor axis
   const cross={x:normal.y*mz-normal.z*my,y:normal.z*mx-normal.x*mz,z:normal.x*my-normal.y*mx};
   const minorDirectionLen=Math.hypot(cross.x,cross.y,cross.z);

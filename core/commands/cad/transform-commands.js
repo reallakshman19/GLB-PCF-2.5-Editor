@@ -1,3 +1,4 @@
+import { translationAffine, rotationAffine, scaleAffine, transformConic } from '../../../geometry/cad/affine3d.js';
 /**
  * core/commands/cad/transform-commands.js
  *
@@ -57,6 +58,7 @@ function transformDefPoints(entity, seen, fn) {
 }
 
 export function applyTranslation(entity, dx, dy, dz, seen=new Set()) {
+  if(['CIRCLE','ARC','ELLIPSE'].includes(entity.type)){Object.assign(entity,transformConic(entity,translationAffine(dx,dy,dz)));return;}
   const is2D=['LWPOLYLINE','POLYLINE'].includes(entity.type) && !(entity.attributes.flags&8);
   const vertexDz=is2D?0:dz;
   const g = entity.geometry;
@@ -115,6 +117,7 @@ export function applyTranslation(entity, dx, dy, dz, seen=new Set()) {
 }
 
 export function applyRotation(entity, center, angleDeg, seen=new Set()) {
+  if(['CIRCLE','ARC','ELLIPSE'].includes(entity.type)){Object.assign(entity,transformConic(entity,rotationAffine(center,angleDeg)));return;}
   const g = entity.geometry;
   if (!g) return;
 
@@ -168,12 +171,6 @@ export function applyRotation(entity, center, angleDeg, seen=new Set()) {
     entity.attributes.angle = (entity.attributes.angle + angleDeg) % 360;
   }
 
-  // Update angles on angle-aware entities
-  if (entity.type === 'ARC') {
-    if (g.startAngle != null) g.startAngle = (g.startAngle + angleDeg) % 360;
-    if (g.endAngle != null) g.endAngle = (g.endAngle + angleDeg) % 360;
-  }
-
   if (entity.type === 'TEXT' || entity.type === 'MTEXT' || entity.type === 'ATTRIB') {
     if (entity.attributes) {
       entity.attributes.rotation = (entity.attributes.rotation || 0) + (entity.type === 'MTEXT' ? rad : angleDeg);
@@ -186,10 +183,6 @@ export function applyRotation(entity, center, angleDeg, seen=new Set()) {
     }
   }
 
-  if (entity.type === 'ELLIPSE' && g.majorAxis) {
-    rotatePoint(g.majorAxis, { x: 0, y: 0 }, cos, sin);
-  }
-
   if (Array.isArray(entity.attributes?.subEntities)) {
     for (const sub of entity.attributes.subEntities) {
       applyRotation(sub, center, angleDeg,seen);
@@ -198,6 +191,7 @@ export function applyRotation(entity, center, angleDeg, seen=new Set()) {
 }
 
 function applyScaling(entity, center, sx, sy, sz, seen=new Set()) {
+  if(['CIRCLE','ARC','ELLIPSE'].includes(entity.type)){Object.assign(entity,transformConic(entity,scaleAffine(center,sx,sy,sz)));return;}
   const is2D=['LWPOLYLINE','POLYLINE'].includes(entity.type) && !(entity.attributes.flags&8);
   const vertexCenter=is2D?{...center,z:0}:center,vertexSz=is2D?1:sz;
   const g = entity.geometry;
@@ -247,12 +241,6 @@ function applyScaling(entity, center, sx, sy, sz, seen=new Set()) {
   }
 
   if(g.elevation!=null)g.elevation=(center.z ?? 0)+(g.elevation-(center.z ?? 0))*sz;
-  // Dimension scaling
-  if (entity.type === 'CIRCLE' || entity.type === 'ARC') {
-    const avgScale = (Math.abs(sx) + Math.abs(sy)) / 2;
-    if (g.radius != null) g.radius *= avgScale;
-  }
-
   if (entity.type === 'TEXT' || entity.type === 'MTEXT' || entity.type === 'ATTRIB') {
     if (entity.attributes && entity.attributes.height != null) {
       entity.attributes.height *= Math.abs(sy);
@@ -263,12 +251,6 @@ function applyScaling(entity, center, sx, sy, sz, seen=new Set()) {
     g.scale.x = (g.scale.x ?? 1) * sx;
     g.scale.y = (g.scale.y ?? 1) * sy;
     g.scale.z = (g.scale.z ?? 1) * sz;
-  }
-
-  if (entity.type === 'ELLIPSE' && g.majorAxis) {
-    g.majorAxis.x *= sx;
-    g.majorAxis.y *= sy;
-    g.majorAxis.z=(g.majorAxis.z ?? 0)*sz;
   }
 
   if (Array.isArray(entity.attributes?.subEntities)) {

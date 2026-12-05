@@ -303,6 +303,8 @@ export class CadCommandBar {
     const tc = modify?.transformController;
     if (tc?.activeTool) {
       if (!raw) return null;
+      const axes=tc.step===2&&tc.activeTool==='SCALE'?raw.match(/^XYZ\s*=\s*([^,]+),([^,]+)(?:,([^,]+))?$/i):null;
+      if(axes){try{const res=tc.executeScalarParam({x:Number(axes[1]),y:Number(axes[2]),z:Number(axes[3]??1)});return {ok:Boolean(res),mode:'transform-scale',res};}catch(err){this.setViewerStatus(err.message,'error');return {ok:false,error:err.message};}}
       const scalarMatch = raw.match(/^([+-]?\d+(?:\.\d+)?)$/);
       if (tc.step === 2 && scalarMatch && ['ROTATE', 'SCALE'].includes(tc.activeTool)) {
         const toolLabel = String(tc.activeTool).toLowerCase();

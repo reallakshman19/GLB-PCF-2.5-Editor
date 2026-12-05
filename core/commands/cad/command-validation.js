@@ -1,3 +1,4 @@
+import { transformConic, scaleAffine } from '../../../geometry/cad/affine3d.js';
 import {validateRemoval} from './native-reference-validation.js';
 import {validateEditing} from './edit-commands/edit-validation.js';
 /** Validate the entire source operand plan before the first mutation. */
@@ -25,11 +26,14 @@ export function validateCommand(command,document) {
   if(['MOVE','COPY','ROTATE','SCALE'].includes(command.name)) for(const e of entities) {
     if(!geometric.has(e.type)) throw new Error('Unsupported native transform: '+e.type);
     const n=e.geometry.extrusion || e.attributes.extrusion;
-    if(n && (n.x || n.y || n.z !== 1)) throw new Error('Tilted OCS transform requires a native basis conversion');
+    const conic=['CIRCLE','ARC','ELLIPSE'].includes(e.type);
+    if(!conic && n && (n.x || n.y || n.z !== 1)) throw new Error('Tilted OCS transform requires a native basis conversion');
     if(command.name==='COPY' && (e.attributes.subEntities?.length || e.attributes.attribs?.length || e.source.rawTags.some(t=>[102,340,350,360].includes(t.code)))) throw new Error('Copy of an owned compound or reference closure is not supported');
     if(command.name==='SCALE') {
       if(command.sx<=0 || command.sy<=0 || command.sz<=0) throw new Error('Scale must be positive');
-      if(command.sx!==command.sy && (['CIRCLE','ARC','ELLIPSE','TEXT','MTEXT','ATTRIB','INSERT','DIMENSION'].includes(e.type) || e.geometry.vertices?.some(v=>v.bulge))) throw new Error('Unsupported nonuniform native curve or annotation scale');
+      const version=Number(String(document.source?.acadVersion||'').replace('AC',''));
+      if(conic && version>0 && version<1012 && e.type!=='ELLIPSE' && transformConic(e,scaleAffine(command.basePoint,command.sx,command.sy,command.sz)).type==='ELLIPSE')throw new Error('Legacy DXF requires explicit version conversion for elliptical geometry');
+      if(command.sx!==command.sy && (['TEXT','MTEXT','ATTRIB','INSERT','DIMENSION'].includes(e.type) || e.geometry.vertices?.some(v=>v.bulge))) throw new Error('Unsupported nonuniform native curve or annotation scale');
     }
   }
   if(command.name==='CHANGE_LAYER') {

@@ -375,10 +375,11 @@ export function executeCadMacroCommand(name, args, ctx) {
     return res;
   }
   if (cmdName === 'SCALE' || cmdName === 'SCALE_ENT') {
-    const factor = Number(values.length >= 2 ? values[1] : values[0]);
+    const rawFactor=values.length>=2?values[1]:values[0],axis=String(rawFactor).split(',');
+    const factor=axis.length===2||axis.length===3?{x:Number(axis[0]),y:Number(axis[1]),z:Number(axis[2]??1)}:Number(rawFactor);
     const ids = values.length >= 2 ? [values[0]] : (session.selectionManager?.getIds()?.length ? session.selectionManager.getIds() : (ctx.lastEntities?.map((e) => e.id).filter(Boolean) || []));
     const base = values[2] ? parseCadPoint(values[2], { x: 0, y: 0, z: 0 }) : { x: 0, y: 0, z: 0 };
-    return commitCommand(target, new ScaleEntitiesCommand(ids, base, factor), ctx, `SCALE (${factor}x) applied`);
+    return commitCommand(target, new ScaleEntitiesCommand(ids, base, factor), ctx, `SCALE (${typeof factor==='number'?factor:[factor.x,factor.y,factor.z].join(',')}x) applied`);
   }
   if (cmdName === 'ROTATE') {
     const hasId = values.length >= 2 && doc.getEntity(values[0]);

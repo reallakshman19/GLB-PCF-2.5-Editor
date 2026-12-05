@@ -1,3 +1,4 @@
+import { mirrorAffine, transformConic } from '../../../../geometry/cad/affine3d.js';
 /**
  * core/commands/cad/edit-commands/mirror-command.js
  *
@@ -31,6 +32,7 @@ function mirrorPoint(p, p1, ux, uy) {
 }
 
 function applyMirror(entity, p1, ux, uy, seen = new Set()) {
+  if(['CIRCLE','ARC','ELLIPSE'].includes(entity.type)){Object.assign(entity,transformConic(entity,mirrorAffine(p1,ux,uy)));return;}
   const g = entity.geometry;
   if (!g) return;
   const axisRad = Math.atan2(uy, ux);
@@ -56,12 +58,6 @@ function applyMirror(entity, p1, ux, uy, seen = new Set()) {
     }
   }
 
-  if (entity.type === 'ARC' && g.startAngle != null && g.endAngle != null) {
-    const s = g.startAngle;
-    const e = g.endAngle;
-    g.startAngle = normDeg(2 * axisDeg - e);
-    g.endAngle = normDeg(2 * axisDeg - s);
-  }
   if ((entity.type === 'TEXT' || entity.type === 'ATTRIB') && entity.attributes) {
     entity.attributes.rotation = normDeg(2 * axisDeg - (entity.attributes.rotation || 0));
   }
@@ -70,9 +66,6 @@ function applyMirror(entity, p1, ux, uy, seen = new Set()) {
   }
   if (entity.type === 'INSERT') {
     g.rotation = normDeg(2 * axisDeg - (g.rotation || 0));
-  }
-  if (entity.type === 'ELLIPSE' && g.majorAxis) {
-    mirrorPoint(g.majorAxis, { x: 0, y: 0 }, ux, uy);
   }
   if (g.defPoints && typeof g.defPoints === 'object') {
     for (const key of ['p10', 'p11', 'p13', 'p14']) {
