@@ -1,6 +1,6 @@
 import {identityAffine, multiplyAffine, affinePoint, affineVector, ocsAffine, conicBasis, conicExtremaPoints} from '../../../geometry/cad/affine3d.js';
 import {projectBlockInstance,occurrenceWorldMatrix} from '../render/dxf-block-renderer.js';
-import {bulgeArc, adaptiveNativeSpline, projectNativeConic} from '../../../geometry/cad/native-curves.js';
+import {bulgeArc, adaptiveNativeSpline, projectNativeConic, projectNativeSpline} from '../../../geometry/cad/native-curves.js';
 const tau=2*Math.PI, p=(x=0,y=0,z=0)=>({x,y,z}), mod=a=>(a%tau+tau)%tau;
 const inside=(a,start,sweep)=>Math.abs(sweep)>=tau-1e-12 || mod((a-start)*Math.sign(sweep))<=Math.abs(sweep)+1e-12;
 const curvePoint=(c,t)=>p(c.center.x+c.u.x*Math.cos(t)+c.v.x*Math.sin(t),c.center.y+c.u.y*Math.cos(t)+c.v.y*Math.sin(t),c.center.z+c.u.z*Math.cos(t)+c.v.z*Math.sin(t));
@@ -79,7 +79,7 @@ export function sourcePaths(e,doc,m=identityAffine(),ancestors=[],inheritedLayer
     }
     case 'TEXT':case 'MTEXT':return [{kind:'polygon',points:nativeTextCorners(e).map(toWorld),approximate:true,meta}];
     case 'SPLINE': {
-      try {return [{kind:'polyline',points:adaptiveNativeSpline({...g,controlPoints:g.controlPoints.map(toWorld)}),approximate:true,meta}];}catch{return [];}
+      try {const spline={...g,controlPoints:g.controlPoints.map(toWorld)};return [{kind:'polyline',points:adaptiveNativeSpline(spline),spline,approximate:true,meta}];}catch{return [];}
     }
     case 'SOLID':case '3DFACE':return [{kind:'polygon',points:(g.points || []).map(toWorld),meta}];
     case 'LEADER':return [{kind:'polyline',points:(g.vertices || []).map(toWorld),meta}];
@@ -113,6 +113,7 @@ function inPolygon(q,points) {
   return result;
 }
 export function pathDistance(q,path) {
+  if(path.spline){try{return projectNativeSpline(path.spline,q,{projectXY:true,tolerance:1e-6,maxNodes:4096}).distance;}catch{/* preserve sampled fallback for nonclamped bases */}}
   if(path.kind==='line')return segmentDistance(q,path.a,path.b);
   if(path.kind==='conic') {
     return projectNativeConic(path,q,{projectXY:true}).distance;

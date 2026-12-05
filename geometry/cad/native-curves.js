@@ -16,20 +16,120 @@ export function sampleBulge(a,b,bulge,segments=32) {
   out[0]={...a};out[out.length-1]={...b};return out;
 }
 /** Rational de Boor evaluation uses native degree, knot domain and homogeneous weights. */
-export function evaluateSpline(g,u) {
-  const p=g.degree,n=g.controlPoints.length-1,k=g.knots,w=g.weights || [];
-  if(!Number.isInteger(p) || p<1 || n<p || k.length!==n+p+2 || k.some((v,i)=>!Number.isFinite(v)||(i>0 && v<k[i-1])) ||
-     (w.length && (w.length!==n+1 || w.some(v=>!Number.isFinite(v) || !(v>0)))))throw new Error('Unsupported or invalid native spline basis');
-  const lo=k[p],hi=k[n+1];if(!(hi>lo))throw new Error('Degenerate spline domain');
-  u=Math.max(lo,Math.min(hi,u));let span=n;
-  if(u<hi)for(let i=p;i<=n;i++)if(u>=k[i] && u<k[i+1]){span=i;break;}
-  const d=[];for(let j=0;j<=p;j++) {const q=g.controlPoints[span-p+j],weight=w[span-p+j]??1;d.push([q.x*weight,q.y*weight,(q.z??0)*weight,weight]);}
-  for(let r=1;r<=p;r++)for(let j=p;j>=r;j--) {
-    const index=span-p+j,denom=k[index+p-r+1]-k[index],a=denom===0?0:(u-k[index])/denom;
-    for(let axis=0;axis<4;axis++)d[j][axis]=(1-a)*d[j-1][axis]+a*d[j][axis];
-  }
-  if(!(d[p][3]>0))throw new Error('Invalid spline homogeneous weight');
-  return {x:d[p][0]/d[p][3],y:d[p][1]/d[p][3],z:d[p][2]/d[p][3]};
+function homogeneousSpline(g){
+ const p=g.degree,n=g.controlPoints.length-1,k=g.knots,w=g.weights||[];
+ if(!Number.isInteger(p)||p<1||n<p||k.length!==n+p+2||k.some((v,i)=>!Number.isFinite(v)||(i>0&&v<k[i-1]))||
+   (w.length&&(w.length!==n+1||w.some(v=>!Number.isFinite(v)||!(v>0))))||
+   g.controlPoints.some(q=>![q.x,q.y,q.z??0].every(Number.isFinite)))throw Error('Unsupported or invalid native spline basis');
+ const lo=k[p],hi=k[n+1];if(!(hi>lo))throw Error('Degenerate spline domain');
+ return {p,k:[...k],h:g.controlPoints.map((q,i)=>{const s=w[i]??1;return [q.x*s,q.y*s,(q.z??0)*s,s];}),lo,hi};
+}
+const hblend=(a,b,t)=>a.map((v,i)=>(1-t)*v+t*b[i]);
+function splineSpan(p,k,n,u){
+ if(u>=k[n+1])return n;
+ let lo=p,hi=n+1;
+ while(hi-lo>1){const m=(lo+hi)>>1;if(k[m]<=u)lo=m;else hi=m;}
+ return lo;
+}
+function deBoorHomogeneous(p,k,h,u){
+ const span=splineSpan(p,k,h.length-1,u),d=h.slice(span-p,span+1).map(q=>[...q]);
+ for(let r=1;r<=p;r++)for(let j=p;j>=r;j--){
+  const i=span-p+j,den=k[i+p-r+1]-k[i];
+  d[j]=hblend(d[j-1],d[j],den===0?0:(u-k[i])/den);
+ }
+ return d[p];
+}
+function euclideanH(h){
+ if(!(h[3]>0))throw Error('Invalid spline homogeneous weight');
+ return {x:h[0]/h[3],y:h[1]/h[3],z:h[2]/h[3]};
+}
+export function evaluateSpline(g,u){
+ const s=homogeneousSpline(g);
+ return euclideanH(deBoorHomogeneous(s.p,s.k,s.h,Math.max(s.lo,Math.min(s.hi,u))));
+}
+/** Rational first derivative via the homogeneous derivative control polygon. */
+export function evaluateSplineDerivative(g,u){
+ const s=homogeneousSpline(g),{p,k,h}=s,t=Math.max(s.lo,Math.min(s.hi,u));
+ const H=deBoorHomogeneous(p,k,h,t),point=euclideanH(H);
+ const d=h.slice(1).map((q,i)=>{const den=k[i+p+1]-k[i+1];return q.map((v,j)=>den===0?0:p*(v-h[i][j])/den);});
+ const D=deBoorHomogeneous(p-1,k.slice(1,-1),d,t);
+ const derivative={x:(D[0]-point.x*D[3])/H[3],y:(D[1]-point.y*D[3])/H[3],z:(D[2]-point.z*D[3])/H[3]};
+ return {point,derivative};
+}
+function insertedKnot(s,u){
+ const {p,k,h}=s,n=h.length-1,span=splineSpan(p,k,n,u),mult=k.filter(x=>x===u).length;
+ if(!(u>s.lo&&u<s.hi)||mult>=p)throw Error('Knot insertion requires interior multiplicity below degree');
+ const q=Array(n+2);
+ for(let i=0;i<=span-p;i++)q[i]=[...h[i]];
+ for(let i=span-mult;i<=n;i++)q[i+1]=[...h[i]];
+ for(let i=span-p+1;i<=span-mult;i++)q[i]=hblend(h[i-1],h[i],(u-k[i])/(k[i+p]-k[i]));
+ return {...s,k:[...k.slice(0,span+1),u,...k.slice(span+1)],h:q};
+}
+function splineGeometry(g,s){
+ const {fitPoints,startTangent,endTangent,...rest}=g;
+ return {...rest,degree:s.p,knots:s.k,controlPoints:s.h.map(euclideanH),weights:g.weights?.length?s.h.map(q=>q[3]):[],fitPoints:[]};
+}
+export function insertSplineKnot(g,u){
+ return splineGeometry(g,insertedKnot(homogeneousSpline(g),u));
+}
+function clampedSpline(s){
+ return s.k.slice(0,s.p+1).every(t=>t===s.lo)&&s.k.slice(-s.p-1).every(t=>t===s.hi);
+}
+/** Exact open clamped NURBS split in the original parameter domain, not a fitted approximation. */
+export function splitNativeSpline(g,u){
+ let s=homogeneousSpline(g);
+ if(!clampedSpline(s)||!(u>s.lo&&u<s.hi))throw Error('Split requires an interior parameter of a clamped spline');
+ let mult=s.k.filter(x=>x===u).length;
+ if(mult>s.p)throw Error('Discontinuous knot split is not supported');
+ while(mult++<s.p)s=insertedKnot(s,u);
+ const i=s.k.indexOf(u),p=s.p;
+ return [splineGeometry(g,{p,k:[...s.k.slice(0,i+p),u],h:s.h.slice(0,i)}),
+         splineGeometry(g,{p,k:[u,...s.k.slice(i)],h:s.h.slice(i-1)})];
+}
+/** Bezier spans share exact knot insertion; positive homogeneous weights preserve convex hulls. */
+export function nativeSplineBezierSpans(g){
+ let s=homogeneousSpline(g);
+ if(!clampedSpline(s))throw Error('Bezier spans require a clamped spline');
+ const breaks=[...new Set(s.k.filter(t=>t>=s.lo&&t<=s.hi))];
+ for(const u of breaks.slice(1,-1)){
+  let mult=s.k.filter(t=>t===u).length;
+  if(mult>s.p)throw Error('Discontinuous spline span');
+  while(mult++<s.p)s=insertedKnot(s,u);
+ }
+ return breaks.slice(0,-1).map((lo,i)=>({lo,hi:breaks[i+1],h:s.h.slice(i*s.p,i*s.p+s.p+1)}));
+}
+function bisectBezier(h){
+ const left=[h[0]],right=[h.at(-1)];let row=h;
+ while(row.length>1){row=row.slice(1).map((q,i)=>hblend(row[i],q,.5));left.push(row[0]);right.push(row.at(-1));}
+ return [left,right.reverse()];
+}
+/** Global distance branch-and-bound on exact rational Bezier control hulls.
+ * Returns a native parameter and an explicit distance error bound when depth/budget is exhausted.
+ */
+export function projectNativeSpline(g,q,{projectXY=false,tolerance=1e-8,maxNodes=20000,maxDepth=40}={}){
+ const axes=projectXY?['x','y']:['x','y','z'];
+ if(!(tolerance>0)||!Number.isFinite(tolerance))throw Error('Positive spline projection tolerance required');
+ const distance=p=>Math.hypot(...axes.map(k=>(p[k]??0)-(q[k]??0)));
+ let best=null,unresolved=Infinity,visited=0;
+ function candidate(h,t){const point=euclideanH(h),d=distance(point);if(!best||d<best.distance)best={point,parameter:t,distance:d};}
+ function bound(h){
+  const pts=h.map(euclideanH);
+  return Math.hypot(...axes.map(k=>{const a=Math.min(...pts.map(p=>p[k])),b=Math.max(...pts.map(p=>p[k])),v=q[k]??0;return Math.max(a-v,0,v-b);}));
+ }
+ const queue=nativeSplineBezierSpans(g).map(s=>({...s,depth:0,lower:bound(s.h)}));
+ for(const s of queue){candidate(s.h[0],s.lo);candidate(s.h.at(-1),s.hi);}
+ while(queue.length){
+  // Pop the least promising first? Sort descending so pop selects smallest lower bound.
+  queue.sort((a,b)=>b.lower-a.lower);
+  const s=queue.pop();
+  if(s.lower>=best.distance-tolerance){unresolved=Math.min(unresolved,s.lower);continue;}
+  if(++visited>maxNodes){unresolved=Math.min(unresolved,s.lower,...queue.map(r=>r.lower));break;}
+  const [l,r]=bisectBezier(s.h),mid=(s.lo+s.hi)/2;candidate(l.at(-1),mid);
+  if(s.depth>=maxDepth||mid===s.lo||mid===s.hi){unresolved=Math.min(unresolved,s.lower);continue;}
+  for(const [h,lo,hi] of [[l,s.lo,mid],[r,mid,s.hi]])queue.push({h,lo,hi,depth:s.depth+1,lower:bound(h)});
+ }
+ const errorBound=Math.max(0,best.distance-Math.min(best.distance,unresolved));
+ return {...best,errorBound,converged:errorBound<=tolerance};
 }
 export function sampleNativeSpline(g,segments=64) {
   const p=g.degree,n=g.controlPoints.length,lo=g.knots[p],hi=g.knots[n],out=[];
