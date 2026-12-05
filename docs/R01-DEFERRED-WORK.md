@@ -56,3 +56,5 @@ Reuses C04 contour graph and native bulge math; fixed circular endpoint ray-pari
 - C05-P02 agent: verify macro command registry/routing/help, Inspector display, clipboard/XLSX using existing exporter, Windows browser workspace D:\\.
 - C05-P03 agent: user-defined axes, independent multiple section reports and material selection. Preserve source geometry.
 Critical remaining: tilted/ellipse/spline/occurrence boundaries, torsion and warping, curved Boolean regions, multi-material plastic analysis. No new runtime qualification system.
+
+C05 integration correction: SECTION commands now dispatch before the single-token command branch, so DENSITY and MM_PER_UNIT options are accepted. Registered SECTIONPROPS in existing CAD_MACRO_COMMANDS registry; CSV includes source identity and physical section values. Browser execution remains pending.
