@@ -1,3 +1,4 @@
+import {polylineStroke} from '../../../geometry/cad/native-polyline-stroke.js';
 import {constructionDirection} from '../../../geometry/cad/native-construction-line.js';
 import {isMeshEntity,meshTopology,triangulateMeshFace} from '../../../geometry/cad/native-mesh.js';
 import {sampleHatchBoundary} from '../../../geometry/cad/native-hatch.js';
@@ -93,6 +94,8 @@ export function projectEntity(entity, style, transform, blockContext, ctx) {
             allPoints.push(...(allPoints.length?points.slice(1):points));
           }
 
+          const stroke=polylineStroke(entity,{arcSegments:Math.max(72,arcSegments)});
+          const strokeTriangles=stroke.triangles.map(triangle=>triangle.map(mapPoint));
           stats.polylines++;
           addPrimitive({
             type: 'polyline',
@@ -101,6 +104,7 @@ export function projectEntity(entity, style, transform, blockContext, ctx) {
             style,
             vertices: transformedVertices,
             segments,
+            strokeTriangles,strokeApproximate:stroke.approximate,
             points: allPoints,
             closed,
             is3D: Boolean(entity.geometry?.is3D),

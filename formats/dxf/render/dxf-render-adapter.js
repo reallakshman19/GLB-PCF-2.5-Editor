@@ -123,6 +123,7 @@ export class DxfRenderAdapter {
       if (Array.isArray(prim.points)) {
         for (const p of prim.points) updateBounds(p);
       }
+      for(const t of prim.strokeTriangles||[])for(const p of t)updateBounds(p);
       if (prim.start) updateBounds(prim.start);
       if (prim.end) updateBounds(prim.end);
       if (prim.position) updateBounds(prim.position);

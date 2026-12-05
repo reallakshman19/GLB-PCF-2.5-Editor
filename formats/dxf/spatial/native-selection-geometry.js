@@ -1,3 +1,4 @@
+import {polylineStroke} from '../../../geometry/cad/native-polyline-stroke.js';
 import {constructionDistance,clipConstructionLine} from '../../../geometry/cad/native-construction-line.js';
 import {isMeshEntity,meshTopology} from '../../../geometry/cad/native-mesh.js';
 import {sampleHatchBoundary} from '../../../geometry/cad/native-hatch.js';
@@ -81,6 +82,7 @@ export function sourcePaths(e,doc,m=identityAffine(),ancestors=[],inheritedLayer
         const a=v[i],b=v[(i+1)%v.length],arc=bulgeArc(a,b,Number(a.bulge)||0);
         out.push(arc?conic(arc.center,p(arc.radius),p(0,arc.radius),arc.startAngle,arc.sweep,!is3D):line(a,b,!is3D));
       }
+      for(const points of polylineStroke(e).polygons)out.push({kind:'polygon',points:points.map(q=>affinePoint(q,plane)),approximate:true,presentationOnly:true,meta});
       return out;
     }
     case 'ATTRIB':case 'ATTDEF':case 'TEXT':case 'MTEXT':return [{kind:'polygon',points:nativeTextCorners(e).map(toWorld),approximate:true,meta}];

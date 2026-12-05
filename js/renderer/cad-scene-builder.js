@@ -193,7 +193,14 @@ function createPrimitiveObject(prim, THREE, options = {}) {
     }
 
     case 'polyline':
-    case 'lwpolyline':
+    case 'lwpolyline': {
+      if(prim.strokeTriangles?.length){
+        const pts=prim.strokeTriangles.flat().map(p=>new THREE.Vector3(p.x,p.y,p.z??0));
+        const geometry=new THREE.BufferGeometry().setFromPoints(pts);
+        return new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide??2}));
+      }
+      const raw=prim.points||[];return raw.length>=2?createLineMesh(raw.map(p=>new THREE.Vector3(p.x,p.y,p.z??0)),color,prim,THREE):null;
+    }
     case 'arc':
     case 'circle':
     case 'ellipse':

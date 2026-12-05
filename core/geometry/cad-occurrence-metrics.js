@@ -63,7 +63,7 @@ export function occurrenceMetrics(entity,m,document){
    const closed=Boolean(entity.attributes?.flags&1),m=spatialPolylineMetrics(pts,closed);
    result.length=m.perimeterMm;result.area=closed?m.areaMm2:0;result.method=fallback?'fallback-polygon':'native-rational-spline';return result;
   }
-  const paths=sourcePaths(entity,document,m);
+  const paths=sourcePaths(entity,document,m).filter(p=>!p.presentationOnly);
   if(!paths.length){result.method='unavailable';return result;}
   if(type==='HATCH'){const h=measureHatch(g,entity.attributes,plane);if(h){result.length=h.perimeter;result.area=h.area;result.method=h.method;}else result.method='unavailable';return result;}
   result.length=paths.reduce((n,p)=>n+pathLength(p),0);
