@@ -295,3 +295,101 @@ export function conicBreakIntervals(b,first,second=null){
  if(second==null&&(a<=eps||a>=span-eps))throw Error('Split point must lie inside conic');
  return [[0,a],[z,span]].filter(([l,r])=>r-l>eps);
 }
+
+/** Restrict a clamped rational spline to an exact native parameter interval. */
+export function nativeSplineSubcurve(g,from,to){
+ const s=homogeneousSpline(g);
+ if(!clampedSpline(s)||!(from>=s.lo&&to<=s.hi&&to>from))throw Error('Invalid clamped spline interval');
+ let piece=g;
+ if(to<s.hi)piece=splitNativeSpline(piece,to)[0];
+ if(from>s.lo)piece=splitNativeSpline(piece,from)[1];
+ return piece;
+}
+function bernsteinValue(coeff,t){
+ let q=coeff.slice();
+ while(q.length>1)q=q.slice(1).map((v,i)=>(1-t)*q[i]+t*v);
+ return q[0];
+}
+/** Isolate polynomial roots between derivative roots; catches isolated even-multiplicity tangencies. */
+function bernsteinRoots(coeff){
+ const scale=Math.max(...coeff.map(Math.abs));
+ if(!(scale>0)||!Number.isFinite(scale)||coeff.length<2)return [];
+ const p=coeff.map(v=>v/scale),n=p.length-1;
+ if(n===1){
+  const d=p[1]-p[0];if(d===0)return [];
+  const t=-p[0]/d;return t>=-1e-12&&t<=1+1e-12?[Math.max(0,Math.min(1,t))]:[];
+ }
+ const knots=[0,...bernsteinRoots(p.slice(1).map((v,i)=>n*(v-p[i]))).filter(t=>t>0&&t<1),1].sort((a,b)=>a-b);
+ const roots=[];
+ const add=t=>{if(!roots.some(x=>Math.abs(x-t)<1e-10))roots.push(t);};
+ for(const t of knots)if(Math.abs(bernsteinValue(p,t))<=1e-12)add(t);
+ for(let i=1;i<knots.length;i++){
+  let a=knots[i-1],b=knots[i],fa=bernsteinValue(p,a),fb=bernsteinValue(p,b);
+  if(fa*fb>=0)continue;
+  for(let j=0;j<60;j++){
+   const m=(a+b)/2,f=bernsteinValue(p,m);
+   if(f===0||m===a||m===b){a=b=m;break;}
+   if(Math.sign(f)===Math.sign(fa)){a=m;fa=f;}else b=m;
+  }
+  add((a+b)/2);
+ }
+ return roots.sort((a,b)=>a-b);
+}
+function binomial(n,k){
+ let c=1;for(let i=1;i<=Math.min(k,n-k);i++)c=c*(n-i+1)/i;return c;
+}
+function bernsteinProduct(a,b){
+ const m=a.length-1,n=b.length-1;
+ return Array.from({length:m+n+1},(_,k)=>{
+  let sum=0;for(let i=Math.max(0,k-n);i<=Math.min(m,k);i++)
+   sum+=a[i]*b[k-i]*binomial(m,i)*binomial(n,k-i)/binomial(m+n,k);
+  return sum;
+ });
+}
+function splineImplicitHits(g,coefficients,verify){
+ const spans=nativeSplineBezierSpans(g),hits=[],domain=spans.at(-1).hi-spans[0].lo;
+ for(const span of spans){
+  const coeff=coefficients(span.h);
+  if(!coeff)continue; // coincident span has no discrete intersections
+  for(const t of bernsteinRoots(coeff)){
+   const parameter=span.lo+(span.hi-span.lo)*t,point=evaluateSpline(g,parameter);
+   const hit=verify(point,parameter);
+   if(hit&&!hits.some(h=>Math.abs(h.parameter-parameter)<=domain*1e-10))hits.push({point,parameter,...hit});
+  }
+ }
+ return hits.sort((a,b)=>a.parameter-b.parameter);
+}
+/** Native rational spline / XY line intersections, including tangencies and finite line clipping. */
+export function intersectNativeSplineLine(g,a,b,{asSegment=true}={}){
+ const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
+ if(!(length>0))return [];
+ const ux=dx/length,uy=dy/length;
+ return splineImplicitHits(g,h=>{
+  const c=h.map(q=>(q[0]-a.x*q[3])*uy-(q[1]-a.y*q[3])*ux);
+  const scale=Math.max(...h.map(q=>Math.hypot(q[0]-a.x*q[3],q[1]-a.y*q[3])));
+  return Math.max(...c.map(Math.abs))<=scale*32*Number.EPSILON?null:c;
+ },point=>{
+  const x=point.x-a.x,y=point.y-a.y,t=(x*ux+y*uy)/length;
+  if(asSegment&&(t< -1e-10||t>1+1e-10))return null;
+  if(Math.abs(x*uy-y*ux)>1e-9*Math.max(length,Math.hypot(x,y),1e-12))return null;
+  return {t};
+ });
+}
+/** Native rational spline / XY conic intersections using a homogeneous quadratic implicit equation. */
+export function intersectNativeSplineConic(g,b){
+ const det=b.u.x*b.v.y-b.u.y*b.v.x;
+ if(!Number.isFinite(det)||det===0)return [];
+ return splineImplicitHits(g,h=>{
+  const w=h.map(q=>q[3]);
+  const xy=h.map(q=>unitConicCoordinates(b,{x:q[0]-b.center.x*q[3],y:q[1]-b.center.y*q[3]}));
+  if(xy.some(q=>!q))return null;
+  const x=bernsteinProduct(xy.map(q=>q.x),xy.map(q=>q.x)),y=bernsteinProduct(xy.map(q=>q.y),xy.map(q=>q.y)),ww=bernsteinProduct(w,w);
+  const c=x.map((v,i)=>v+y[i]-ww[i]),scale=Math.max(...x.map(Math.abs),...y.map(Math.abs),...ww.map(Math.abs));
+  return Math.max(...c.map(Math.abs))<=scale*64*Number.EPSILON?null:c;
+ },point=>{
+  const q=unitConicCoordinates(b,curveSub(point,b.center));
+  if(!q||Math.abs(Math.hypot(q.x,q.y)-1)>1e-8)return null;
+  const otherParameter=curveWrap(Math.atan2(q.y,q.x));
+  return conicContainsParameter(b,otherParameter)?{otherParameter}:null;
+ });
+}
