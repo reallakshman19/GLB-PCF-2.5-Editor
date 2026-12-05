@@ -22,7 +22,7 @@ export function ocsAffine(normal={x:0,y:0,z:1}) {
 export function affineMetrics(m) {
   const x=Math.hypot(m[0],m[4],m[8]), y=Math.hypot(m[1],m[5],m[9]), z=Math.hypot(m[2],m[6],m[10]);
   const dot=m[0]*m[1]+m[4]*m[5]+m[8]*m[9];
-  return {x,y,z,similarity:Math.abs(x-y)<=1e-12*Math.max(x,y,1) && Math.abs(dot)<=1e-12*Math.max(x*y,1)};
+  return {x,y,z,similarity:x>0 && y>0 && Math.abs(x-y)<=1e-12*Math.max(x,y) && Math.abs(dot)<=1e-12*x*y};
 }
 export function boundsOfPoints(points) {
   if(!points.length)return null;
@@ -91,4 +91,37 @@ export function transformConic(entity,m){
   const start=wrap(Math.atan2(dot3(q,minor)/(minorLength*minorLength),dot3(q,major)/(majorLength*majorLength)));
   const full=b.sweep>=TAU-1e-12;
   return {type:'ELLIPSE',geometry:{center:c,majorAxis:major,ratio:Math.min(1,minorLength/majorLength),extrusion:normal,startParam:full?0:start,endParam:full?TAU:wrap(start+b.sweep)}};
+}
+
+/** General affine inverse, including shear and reflection. */
+export function inverseAffine(m){
+  if(m.length!==12 || !m.every(Number.isFinite))throw Error('Invalid affine matrix');
+  const a=Array.from({length:3},(_,r)=>[...m.slice(4*r,4*r+3),Number(r===0),Number(r===1),Number(r===2)]);
+  const scales=a.map(row=>Math.max(...row.slice(0,3).map(Math.abs)));
+  if(scales.some(s=>s===0))throw Error('Singular affine matrix');
+  for(let k=0;k<3;k++){
+    let p=k;
+    for(let r=k+1;r<3;r++)if(Math.abs(a[r][k])/scales[r]>Math.abs(a[p][k])/scales[p])p=r;
+    if(Math.abs(a[p][k])/scales[p]<=32*Number.EPSILON)throw Error('Singular or ill-conditioned affine matrix');
+    [a[k],a[p]]=[a[p],a[k]];[scales[k],scales[p]]=[scales[p],scales[k]];
+    const pivot=a[k][k];a[k]=a[k].map(v=>v/pivot);
+    for(let r=0;r<3;r++)if(r!==k){const f=a[r][k];a[r]=a[r].map((v,c)=>v-f*a[k][c]);}
+  }
+  const out=a.flatMap(row=>[...row.slice(3),-(row[3]*m[3]+row[4]*m[7]+row[5]*m[11])]);
+  if(!out.every(Number.isFinite))throw Error('Affine inverse exceeds numeric range');
+  return out;
+}
+
+/** Exact signed-sweep conic extrema in WCS, shared by selection and bounds. */
+export function conicExtremaPoints(b){
+  const tau=2*Math.PI,mod=t=>((t%tau)+tau)%tau;
+  const contains=t=>Math.abs(b.sweep)>=tau-1e-12||mod((t-b.start)*Math.sign(b.sweep))<=Math.abs(b.sweep)+1e-12;
+  const angles=[b.start,b.start+b.sweep];
+  for(const axis of ['x','y','z']){
+    const u=b.u[axis]??0,v=b.v[axis]??0;
+    if(u===0&&v===0)continue;
+    const t=Math.atan2(v,u);
+    for(const candidate of [t,t+Math.PI])if(contains(candidate))angles.push(candidate);
+  }
+  return angles.map(t=>conicPoint(b,t));
 }

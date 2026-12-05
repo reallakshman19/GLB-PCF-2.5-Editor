@@ -1,6 +1,6 @@
-import {identityAffine, multiplyAffine, affinePoint, affineVector, ocsAffine} from '../../../geometry/cad/affine3d.js';
+import {identityAffine, multiplyAffine, affinePoint, affineVector, ocsAffine, conicBasis, conicExtremaPoints} from '../../../geometry/cad/affine3d.js';
 import {projectBlockInstance,occurrenceWorldMatrix} from '../render/dxf-block-renderer.js';
-import {bulgeArc, sampleNativeSpline} from '../../../geometry/cad/native-curves.js';
+import {bulgeArc, adaptiveNativeSpline} from '../../../geometry/cad/native-curves.js';
 const tau=2*Math.PI, p=(x=0,y=0,z=0)=>({x,y,z}), mod=a=>(a%tau+tau)%tau;
 const inside=(a,start,sweep)=>Math.abs(sweep)>=tau-1e-12 || mod((a-start)*Math.sign(sweep))<=Math.abs(sweep)+1e-12;
 const curvePoint=(c,t)=>p(c.center.x+c.u.x*Math.cos(t)+c.v.x*Math.sin(t),c.center.y+c.u.y*Math.cos(t)+c.v.y*Math.sin(t),c.center.z+c.u.z*Math.cos(t)+c.v.z*Math.sin(t));
@@ -58,9 +58,9 @@ export function sourcePaths(e,doc,m=identityAffine(),ancestors=[],inheritedLayer
     }
     case 'LINE':return [line(g.start,g.end)];
     case 'POINT':return [line(g.point,g.point)];
-    case 'CIRCLE':case 'ARC': {
-      const start=(g.startAngle??0)*Math.PI/180,end=(g.endAngle??360)*Math.PI/180;
-      return [conic(g.center,p(g.radius),p(0,g.radius),e.type==='CIRCLE'?0:start,e.type==='CIRCLE'?tau:mod(end-start)||tau)];
+    case 'CIRCLE':case 'ARC':case 'ELLIPSE': {
+      const b=conicBasis(e);
+      return [conic(b.center,b.u,b.v,b.start,b.sweep,false)];
     }
     case 'LWPOLYLINE':case 'POLYLINE': {
       const is3D=g.is3D || Boolean(e.attributes?.flags&8),v=(g.vertices || []).map(q=>({...q,z:is3D?(q.z??0):(g.elevation??q.z??0)})),out=[];
@@ -70,13 +70,9 @@ export function sourcePaths(e,doc,m=identityAffine(),ancestors=[],inheritedLayer
       }
       return out;
     }
-    case 'ELLIPSE': {
-      const axis=g.majorAxis,n=g.extrusion || p(0,0,1),cross=p(n.y*axis.z-n.z*axis.y,n.z*axis.x-n.x*axis.z,n.x*axis.y-n.y*axis.x),k=Math.hypot(axis.x,axis.y,axis.z)*g.ratio/Math.hypot(cross.x,cross.y,cross.z);
-      return [conic(g.center,axis,p(cross.x*k,cross.y*k,cross.z*k),g.startParam??0,mod((g.endParam??tau)-(g.startParam??0))||tau,false)];
-    }
     case 'TEXT':case 'MTEXT':return [{kind:'polygon',points:nativeTextCorners(e).map(toWorld),approximate:true,meta}];
     case 'SPLINE': {
-      try {return [{kind:'polyline',points:sampleNativeSpline(g,128).map(toWorld),approximate:true,meta}];}catch{return [];}
+      try {return [{kind:'polyline',points:adaptiveNativeSpline({...g,controlPoints:g.controlPoints.map(toWorld)}),approximate:true,meta}];}catch{return [];}
     }
     case 'SOLID':case '3DFACE':return [{kind:'polygon',points:(g.points || []).map(toWorld),meta}];
     case 'LEADER':return [{kind:'polyline',points:(g.vertices || []).map(toWorld),meta}];
@@ -96,11 +92,7 @@ export function pathVisible(path,doc,options={}) {
 export function pathBoundsPoints(path) {
   if(path.kind==='line')return [path.a,path.b];
   if(path.kind!=='conic')return path.points || [];
-  const angles=[path.start,path.start+path.sweep];
-  for(const axis of ['x','y','z']) {
-    const t=Math.atan2(path.v[axis],path.u[axis]);for(const a of [t,t+Math.PI])if(inside(a,path.start,path.sweep))angles.push(a);
-  }
-  return angles.map(t=>curvePoint(path,t));
+  return conicExtremaPoints(path);
 }
 const segmentDistance=(q,a,b)=>{
   const dx=b.x-a.x,dy=b.y-a.y,den=dx*dx+dy*dy,t=den?Math.max(0,Math.min(1,((q.x-a.x)*dx+(q.y-a.y)*dy)/den)):0;
