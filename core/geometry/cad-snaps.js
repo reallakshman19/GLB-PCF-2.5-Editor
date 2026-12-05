@@ -1,5 +1,5 @@
 import { conicBasis, conicPoint } from '../../geometry/cad/affine3d.js';
-import { conicContainsParameter, projectNativeConic } from '../../geometry/cad/native-curves.js';
+import { conicContainsParameter, projectNativeConic, projectNativeSpline, evaluateSpline } from '../../geometry/cad/native-curves.js';
 import {sourceVertices,sourcePlaneZ} from './cad-source-plane.js';
 import {snapEntities} from './cad-snap-candidates.js';
 /**
@@ -261,6 +261,17 @@ export function extractEntitySnaps(entity, modes = DEFAULT_SNAP_MODES, basePoint
       break;
     }
 
+    case 'SPLINE': {
+      try{
+        const lo=g.knots[g.degree],hi=g.knots[g.controlPoints.length];
+        if(want(CadSnapMode.END)&&!(entity.attributes?.flags&1)){
+          candidates.push({mode:CadSnapMode.END,point:evaluateSpline(g,lo),entityId,subIndex:0});
+          candidates.push({mode:CadSnapMode.END,point:evaluateSpline(g,hi),entityId,subIndex:1});
+        }
+        if(want(CadSnapMode.MID))candidates.push({mode:CadSnapMode.MID,point:evaluateSpline(g,(lo+hi)/2),entityId});
+      }catch{/* unsupported native basis */}
+      break;
+    }
     case 'ELLIPSE': {
       let b;try{b=conicBasis(entity);}catch{break;}
       const add=(mode,point,subIndex)=>candidates.push({mode,point,entityId,subIndex});
@@ -477,6 +488,9 @@ export class CadSnapService {
       case 'ARC': {
         if (!g.center || g.radius <= 0) return null;
         return nearestPointOnArc(p, g.center, g.radius, g.startAngle, g.endAngle);
+      }
+      case 'SPLINE': {
+        try{return projectNativeSpline(g,p,{projectXY:true,tolerance:1e-6,maxNodes:4096}).point;}catch{return null;}
       }
       case 'ELLIPSE': {
         try{return projectNativeConic(conicBasis(entity),p,{projectXY:true}).point;}catch{return null;}

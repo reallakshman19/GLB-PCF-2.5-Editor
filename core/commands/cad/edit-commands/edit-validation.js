@@ -1,6 +1,8 @@
+import {sourcePlaneZ} from '../../../geometry/cad-source-plane.js';
 import {planInsertExplosion} from './explode-occurrence.js';
 /** Horizontal edit tools retain their existing working-plane semantics. */
 export function planeZ(entity) {
+ if(entity.type==='SPLINE'){const z=sourcePlaneZ(entity);if(z==null)throw Error('Nonplanar native edit is unsupported');return z;}
  const g=entity.geometry,n=g.extrusion;
  if(n && (n.x || n.y || n.z!==1))throw new Error('Tilted OCS edit is unsupported');
  const points=g.start ? [g.start,g.end] : g.center ? [g.center] : g.vertices?.map(p=>({...p,z:g.elevation ?? p.z ?? 0})) || [g.insertionPoint || g.point].filter(Boolean);
@@ -19,8 +21,8 @@ export function validateEditing(command,entities,document) {
   const z=planeZ(entities[0]);
   for(const e of [...entities,...reads])if(Math.abs(planeZ(e)-z)>1e-8)throw new Error('Source operands are not coplanar');
  }
- if(command.name==='TRIM' && !['LINE','CIRCLE','ARC','ELLIPSE'].includes(entities[0].type))throw new Error('Unsupported Trim type');
- if(command.name==='EXTEND' && (entities[0].type!=='LINE' || reads.some(e=>!['LINE','CIRCLE','ARC','ELLIPSE','LWPOLYLINE','POLYLINE'].includes(e.type))))throw new Error('Unsupported Extend boundary');
+ if(command.name==='TRIM' && !['LINE','CIRCLE','ARC','ELLIPSE','SPLINE'].includes(entities[0].type))throw new Error('Unsupported Trim type');
+ if(command.name==='EXTEND' && (entities[0].type!=='LINE' || reads.some(e=>!['LINE','CIRCLE','ARC','ELLIPSE','SPLINE','LWPOLYLINE','POLYLINE'].includes(e.type))))throw new Error('Unsupported Extend boundary');
  if(command.name==='OFFSET') {
    const e=entities[0],g=e.geometry;
    if(!(command.distance>0))throw new Error('Positive offset required');
@@ -36,7 +38,7 @@ export function validateEditing(command,entities,document) {
  }
  if(command.name==='BREAK') {
    const e=entities[0];cleanClosure(e);
-   if(!['LINE','ARC','CIRCLE','ELLIPSE','LWPOLYLINE','POLYLINE'].includes(e.type))throw new Error('Unsupported Break type');
+   if(!['LINE','ARC','CIRCLE','ELLIPSE','SPLINE','LWPOLYLINE','POLYLINE'].includes(e.type))throw new Error('Unsupported Break type');
  }
  if(command.name==='AUTO_TEE') {
    if(entities.length!==2 || entities.some(e=>e.type!=='LINE'))throw new Error('Auto-Tee requires two coplanar lines');

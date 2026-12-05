@@ -1,3 +1,4 @@
+import {planSplineTrim} from './spline-edit-intervals.js';
 import {planConicTrim,applyConicPieces} from './conic-edit-intervals.js';
 import {addGenerated} from './generated-entity.js';
 /**
@@ -159,6 +160,10 @@ export class TrimEntitiesCommand extends CadCommand {
         this.createdEntities.push(splitLine);
         changeSet.addAdded(splitLine);
       }
+    } else if(type==='SPLINE'){
+      const pieces=planSplineTrim(target,allHits,this.clickPoint);
+      if(!pieces.length)return changeSet;
+      applyConicPieces(document,target,pieces,changeSet,this.beforeSnapshot,this.createdEntities);
     } else if (['CIRCLE','ARC','ELLIPSE'].includes(type)) {
       const pieces=planConicTrim(target,allHits,this.clickPoint);
       if(!pieces.length)return changeSet;

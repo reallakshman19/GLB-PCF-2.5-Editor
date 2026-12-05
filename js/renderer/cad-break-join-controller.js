@@ -15,8 +15,8 @@ export const CadBreakJoinTool = Object.freeze({
   JOIN: 'JOIN',
 });
 
-const BREAKABLE_TYPES = new Set(['LINE', 'ARC', 'CIRCLE', 'ELLIPSE', 'LWPOLYLINE', 'POLYLINE']);
-const requiresTwoPoints=e=>{if(e?.type==='CIRCLE')return true;if(e?.type!=='ELLIPSE')return false;const sweep=Math.abs((e.geometry?.endParam??2*Math.PI)-(e.geometry?.startParam??0));return sweep<1e-12||sweep>=2*Math.PI-1e-9;};
+const BREAKABLE_TYPES = new Set(['LINE', 'ARC', 'CIRCLE', 'ELLIPSE', 'SPLINE', 'LWPOLYLINE', 'POLYLINE']);
+const requiresTwoPoints=e=>{if(e?.type==='CIRCLE'||(e?.type==='SPLINE'&&(e.attributes?.flags&1)))return true;if(e?.type!=='ELLIPSE')return false;const sweep=Math.abs((e.geometry?.endParam??2*Math.PI)-(e.geometry?.startParam??0));return sweep<1e-12||sweep>=2*Math.PI-1e-9;};
 const JOINABLE_TYPES = new Set(['LINE', 'ARC', 'LWPOLYLINE']);
 
 export class CadBreakJoinController {
@@ -164,7 +164,7 @@ export class CadBreakJoinController {
     if (this.activeTool === CadBreakJoinTool.BREAK) {
       if (this.step === 1) {
         return this.splitOnly
-          ? 'SPLIT: Click line, arc, ellipse, or polyline at split point (O-Snap enabled) [Esc: Cancel]'
+          ? 'SPLIT: Click line, arc, ellipse, spline, or polyline at split point (O-Snap enabled) [Esc: Cancel]'
           : 'BREAK: Click entity at first break point (O-Snap enabled) [Esc: Cancel]';
       }
       if (requiresTwoPoints(this.targetEntity)) {
@@ -267,7 +267,7 @@ export class CadBreakJoinController {
 
     if (this.step === 1) {
       if (!allowed) {
-        this.onPromptChange('BREAK: No breakable entity found. Click a line, arc, circle, ellipse, or polyline.');
+        this.onPromptChange('BREAK: No breakable entity found. Click a line, arc, circle, ellipse, spline, or polyline.');
         return null;
       }
       const pt1 = clickPoint || allowed.geometry?.start || allowed.geometry?.center || { x: 0, y: 0, z: 0 };
