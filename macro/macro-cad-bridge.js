@@ -1,3 +1,6 @@
+import {sectionPropertyReport} from '../core/geometry/cad-section-properties.js';
+import {contourMeasurement} from '../core/geometry/cad-contours.js';
+import { nativeMeasurementUnits } from '../formats/dxf/dxf-units.js';
 /**
  * macro/macro-cad-bridge.js
  *
@@ -9,7 +12,7 @@
 import { parseDraftCommandOrThrow } from '../editor/draft-command-parser.js';
 import { DxfEntity } from '../formats/dxf/model/dxf-entity.js';
 import { DxfBlock } from '../formats/dxf/model/dxf-block.js';
-import { computeEntityAreaAndPerimeter, computePolygonAreaAndPerimeter } from '../core/geometry/cad-area-math.js';
+import { computeEntityAreaAndPerimeter, computePolygonAreaAndPerimeter, documentMeasurement } from '../core/geometry/cad-area-math.js';
 import { executeShapeMacroCommand } from './macro-cad-bridge-shapes.js';
 import {
   AddEntityCommand,
@@ -158,7 +161,7 @@ export function executeCadMacroCommand(name, args, ctx) {
 
   if (cmdName === 'EXPORT_DXF') {
     const out = coordinator ? coordinator.saveDxf(values[0] || null) : session.saveDxf(values[0] || null);
-    return { message: `EXPORT_DXF: Saved ${out.fileName || 'drawing-2d.dxf'}` };
+    return { message: out.delivery==='download-failed' ? `EXPORT_DXF: Download failed (${out.error}); bytes prepared` : `EXPORT_DXF: ${out.delivery==='download-initiated'?'Download requested':'Bytes prepared'} ${out.fileName || 'drawing-2d.dxf'}`,delivery:out.delivery };
   }
   if (cmdName === 'UNDO') {
     const res = coordinator ? coordinator.undo() : session.undo();
@@ -374,10 +377,11 @@ export function executeCadMacroCommand(name, args, ctx) {
     return res;
   }
   if (cmdName === 'SCALE' || cmdName === 'SCALE_ENT') {
-    const factor = Number(values.length >= 2 ? values[1] : values[0]);
+    const rawFactor=values.length>=2?values[1]:values[0],axis=String(rawFactor).split(',');
+    const factor=axis.length===2||axis.length===3?{x:Number(axis[0]),y:Number(axis[1]),z:Number(axis[2]??1)}:Number(rawFactor);
     const ids = values.length >= 2 ? [values[0]] : (session.selectionManager?.getIds()?.length ? session.selectionManager.getIds() : (ctx.lastEntities?.map((e) => e.id).filter(Boolean) || []));
     const base = values[2] ? parseCadPoint(values[2], { x: 0, y: 0, z: 0 }) : { x: 0, y: 0, z: 0 };
-    return commitCommand(target, new ScaleEntitiesCommand(ids, base, factor), ctx, `SCALE (${factor}x) applied`);
+    return commitCommand(target, new ScaleEntitiesCommand(ids, base, factor), ctx, `SCALE (${typeof factor==='number'?factor:[factor.x,factor.y,factor.z].join(',')}x) applied`);
   }
   if (cmdName === 'ROTATE') {
     const hasId = values.length >= 2 && doc.getEntity(values[0]);
@@ -453,17 +457,24 @@ export function executeCadMacroCommand(name, args, ctx) {
     }
     return commitCommand(target, new ArrayEntitiesCommand(ids, params), ctx, `ARRAY (${mode}) created copies`);
   }
+  if(cmdName==='SECTIONPROPS'){
+    const ids=values.flatMap(x=>String(x).split(',')).filter(Boolean),selected=ids.map(id=>doc.getEntity(id));
+    const report=sectionPropertyReport(selected.filter(Boolean),doc,{densityKgM3:opts.DENSITY,mmPerUnit:opts.MM_PER_UNIT});
+    if(selected.some(e=>!e)){report.issues.push({code:'missing-source-entity'});report.properties=null;report.physical=null;}
+    return {message:report.properties?'Section area='+report.properties.area+' '+report.unit+'²':'Section: '+report.issues.map(x=>x.code).join(', '),report};
+  }
   if (cmdName === 'AREA') {
+    if(values.length>1){const selected=values.map(id=>doc.getEntity(id));if(selected.every(Boolean)){const m=documentMeasurement(contourMeasurement(selected),doc);return {message:m.summary,areaMm2:m.areaMm2,perimeterMm:m.perimeterMm,nativeArea:m.nativeArea,nativePerimeter:m.nativePerimeter,unit:m.unit,issues:m.issues};}}
     if (values.length === 1) {
       const ent = doc.getEntity(values[0]) || session.getEntity(values[0]);
-      const m = computeEntityAreaAndPerimeter(ent);
+      const m = documentMeasurement(computeEntityAreaAndPerimeter(ent),doc);
       if (!m) throw new Error(`AREA unsupported or missing entity: ${values[0]}`);
-      return { message: m.summary, areaMm2: m.areaMm2, perimeterMm: m.perimeterMm };
+      return { message: m.summary, areaMm2: m.areaMm2, perimeterMm: m.perimeterMm,nativeArea:m.nativeArea,nativePerimeter:m.nativePerimeter,unit:m.unit };
     }
     if (values.length < 3) throw new Error('AREA requires entityId or >= 3 polygon points');
     const { points } = resolvePointSequence(values, opts, ctx);
-    const m = computePolygonAreaAndPerimeter(points, true);
-    return { message: m.summary, areaMm2: m.areaMm2, perimeterMm: m.perimeterMm };
+    const m = documentMeasurement(computePolygonAreaAndPerimeter(points, true),doc);
+    return { message: m.summary, areaMm2: m.areaMm2, perimeterMm: m.perimeterMm,nativeArea:m.nativeArea,nativePerimeter:m.nativePerimeter,unit:m.unit };
   }
   if (cmdName === 'TRIM' || cmdName === 'EXTEND') {
     if (values.length < 3) throw new Error(`${cmdName} requires entityId edgeId[,edgeId2] pickX,pickY`);
@@ -501,7 +512,7 @@ export function executeCadMacroCommand(name, args, ctx) {
     const dx = b.x - a.x;
     const dy = b.y - a.y;
     const ang = ((Math.atan2(dy, dx) * 180) / Math.PI + 360) % 360;
-    return { message: `DIST: ${Math.round(dist3(a, b) * 100) / 100} mm (ΔX=${dx.toFixed(1)}, ΔY=${dy.toFixed(1)}, ∠=${ang.toFixed(1)}°)` };
+    return { message: `DIST: ${Math.round(dist3(a, b) * 100) / 100} ${nativeMeasurementUnits(doc).unit} (ΔX=${dx.toFixed(1)}, ΔY=${dy.toFixed(1)}, ∠=${ang.toFixed(1)}°)` };
   }
   if (cmdName === 'INSPECT') {
     const ent = doc.getEntity(values[0]) || session.getEntity(values[0]);
@@ -532,7 +543,7 @@ export const CAD_MACRO_COMMANDS = Object.freeze([
   'CAD_NEW', 'EXPORT_DXF', 'UNDO', 'REDO', 'FIT',
   'RECTANGLE', 'RECT', 'POLYGON', 'ELLIPSE', 'LEADER', 'HATCH',
   'BLOCK', 'INSERT', 'LAYISO', 'LAYOFF', 'LAYON', 'LAYCUR',
-  'COPY', 'COPY_ENT', 'SCALE', 'SCALE_ENT', 'ROTATE', 'ARRAY', 'AREA',
+  'COPY', 'COPY_ENT', 'SCALE', 'SCALE_ENT', 'ROTATE', 'ARRAY', 'AREA', 'SECTIONPROPS',
   'DIM_LINEAR', 'DIM_ALIGNED', 'DIM_RADIUS', 'MTEXT',
   'FILLET', 'CHAMFER', 'OFFSET', 'TRIM', 'EXTEND', 'BREAK', 'JOIN', 'EXPLODE', 'MATCHPROP', 'AUTO_BEND', 'AUTO_TEE',
   'LAYER_NEW', 'LAYER_USE', 'LAYER_SET',

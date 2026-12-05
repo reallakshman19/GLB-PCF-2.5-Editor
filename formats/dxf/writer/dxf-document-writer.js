@@ -1,3 +1,7 @@
+import {exportDxfR12} from './dxf-r12-export.js';
+import {upgradeDxfVersion} from './dxf-version-upgrade.js';
+import {convertDxfFormat} from './dxf-format-conversion.js';
+import { DxfTokenStream } from '../parser/dxf-token-stream.js';
 import { DxfDocumentParser } from '../parser/dxf-document-parser.js';
 import { composeBytes } from './dxf-field-overlays.js';
 import { resourceOverlays } from './dxf-resource-overlays.js';
@@ -30,10 +34,14 @@ export class DxfDocumentWriter {
 
   }
   static writeBytes(doc,options={}) { return this.#prepare(doc,options).bytes; }
+  static writeAsR12(doc,options={}){return exportDxfR12(this.writeBytes(doc),options);}
+  static writeAsVersion(doc,version,options={}){if(version==='AC1009')return this.writeAsR12(doc,options).bytes;return upgradeDxfVersion(this.writeBytes(doc),version,options);}
+  static writeAsFormat(doc,format){return convertDxfFormat(this.writeBytes(doc),format);}
 
   // String API is for decoded text consumers; file/download integrations must use writeBytes.
   static write(doc, options = {}) {
-    return new TextDecoder(doc?.source?.encoding || 'utf-8').decode(this.writeBytes(doc, options));
+    const bytes=this.writeBytes(doc,options);
+    return doc.tokenStream.binary?new DxfTokenStream(bytes).text:new TextDecoder(doc?.source?.encoding || 'utf-8').decode(bytes);
   }
 
   static recoverOriginalBytes(doc) {

@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { computeEntityAreaAndPerimeter, computePolygonAreaAndPerimeter, spatialPolylineMetrics, documentMeasurement } from '../../core/geometry/cad-area-math.js';
+import { computeEntityLength, computeEntityArea } from '../../js/ui/cad/cad-inspector-adapter.js';
+import { buildEntityPropertyRecord, buildScheduleSummary, entitiesToCsvString, entitiesToJsonString } from '../../js/ui/cad/cad-property-exporter.js';
+const near=(a,b,t=1e-6)=>assert.ok(Math.abs(a-b)<=t,`${a} != ${b}`);
+const line={"type":"LINE","geometry":{"start":{"x":0,"y":0,"z":0},"end":{"x":3,"y":0,"z":4}}},poly={"type":"POLYLINE","attributes":{"flags":8},"geometry":{"vertices":[{"x":0,"y":0,"z":0},{"x":300,"y":0,"z":400}]}},ell={"type":"ELLIPSE","geometry":{"center":{"x":0,"y":0,"z":0},"majorAxis":{"x":0,"y":0,"z":10},"ratio":0.5}},spl={"type":"SPLINE","geometry":{"degree":2,"knots":[0,0,0,1,1,1],"weights":[1,0.7071067811865476,1],"controlPoints":[{"x":1,"y":0,"z":0},{"x":1,"y":1,"z":0},{"x":0,"y":1,"z":0}],"fitPoints":[{"x":1,"y":0,"z":0},{"x":0,"y":1,"z":0}]}};
+const metre={units:{insunits:6}},unitless={units:{insunits:0}};
+test('native rational spline wins over fit polygon',()=>{near(computeEntityLength(spl),Math.PI/2);assert.equal(buildEntityPropertyRecord(spl).measurementMethod,'native-rational-spline');});
+test('spatial polyline and tilted ellipse',()=>{near(computeEntityLength(poly),500);near(computeEntityLength(line),5);near(computeEntityArea(ell),Math.PI*50);near(Number(buildEntityPropertyRecord(ell).radius),10);});
+test('unit-aware properties',()=>{near(buildScheduleSummary([line],metre).totalLengthMm,5000);assert.equal(buildScheduleSummary([line],unitless).totalLengthMm,null);assert.ok(entitiesToCsvString([ell],metre).includes(',m,'));assert.equal(JSON.parse(entitiesToJsonString([line],metre)).summary.totalLength,5);near(documentMeasurement(computeEntityAreaAndPerimeter(ell),metre).areaMm2,Math.PI*50*1e6);assert.equal(documentMeasurement(computeEntityAreaAndPerimeter(ell),unitless).areaMm2,null);});
+test('open contour and planar spatial area',()=>{near(computePolygonAreaAndPerimeter([{x:0,y:0},{x:1,y:0},{x:1,y:1}],false).areaMm2,0);near(spatialPolylineMetrics([{x:0,y:0,z:0},{x:0,y:2,z:0},{x:0,y:2,z:2},{x:0,y:0,z:2}],true).areaMm2,4);});

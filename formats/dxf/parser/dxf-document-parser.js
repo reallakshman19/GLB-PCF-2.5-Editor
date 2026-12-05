@@ -16,12 +16,13 @@ export class DxfDocumentParser {
         encoding: stream.encoding,
         declaredCodepage: stream.declaredCodepage,
         newline: stream.newline,
+        format:stream.binary?'binary':'ascii',binaryCodeWidth:stream.binaryCodeWidth,
         inputKind: stream.inputKind,
         byteFidelity: stream.inputKind === 'bytes' ? 'exact-input-bytes' : 'provided-utf8-text',
       },
     });
     doc.diagnostics = stream.diagnostics;
-    if (stream.binary) return doc;
+    if (stream.diagnostics.some(d=>d.code==='INVALID_BINARY_TAG')) return doc;
     indexSource(stream, doc);
     const sections = indexSections(stream, doc);
     const structuralErrors = new Set(['INVALID_GROUP_CODE', 'MISSING_GROUP_VALUE', 'NESTED_SECTION', 'SECTION_NAME_MISSING', 'UNEXPECTED_ENDSEC', 'UNTERMINATED_SECTION', 'EOF_MISSING', 'DATA_AFTER_EOF', 'ORPHAN_TAG']);

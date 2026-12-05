@@ -15,7 +15,8 @@ export const CadBreakJoinTool = Object.freeze({
   JOIN: 'JOIN',
 });
 
-const BREAKABLE_TYPES = new Set(['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE']);
+const BREAKABLE_TYPES = new Set(['LINE', 'ARC', 'CIRCLE', 'ELLIPSE', 'SPLINE', 'LWPOLYLINE', 'POLYLINE']);
+const requiresTwoPoints=e=>{if(e?.type==='CIRCLE'||(e?.type==='SPLINE'&&(e.attributes?.flags&1)))return true;if(e?.type!=='ELLIPSE')return false;const sweep=Math.abs((e.geometry?.endParam??2*Math.PI)-(e.geometry?.startParam??0));return sweep<1e-12||sweep>=2*Math.PI-1e-9;};
 const JOINABLE_TYPES = new Set(['LINE', 'ARC', 'LWPOLYLINE']);
 
 export class CadBreakJoinController {
@@ -163,11 +164,11 @@ export class CadBreakJoinController {
     if (this.activeTool === CadBreakJoinTool.BREAK) {
       if (this.step === 1) {
         return this.splitOnly
-          ? 'SPLIT: Click line, arc, or polyline at split point (O-Snap enabled) [Esc: Cancel]'
+          ? 'SPLIT: Click line, arc, ellipse, spline, or polyline at split point (O-Snap enabled) [Esc: Cancel]'
           : 'BREAK: Click entity at first break point (O-Snap enabled) [Esc: Cancel]';
       }
-      if (this.targetEntity?.type === 'CIRCLE') {
-        return 'BREAK (CIRCLE): Click 2nd point on circle to remove CCW arc [Esc: Cancel]';
+      if (requiresTwoPoints(this.targetEntity)) {
+        return 'BREAK (closed curve): Click 2nd point to remove CCW interval [Esc: Cancel]';
       }
       return 'BREAK: Click 2nd point for gap, or press Enter / click same point to split [Esc: Cancel]';
     }
@@ -266,11 +267,11 @@ export class CadBreakJoinController {
 
     if (this.step === 1) {
       if (!allowed) {
-        this.onPromptChange('BREAK: No breakable entity found. Click a line, arc, circle, or polyline.');
+        this.onPromptChange('BREAK: No breakable entity found. Click a line, arc, circle, ellipse, spline, or polyline.');
         return null;
       }
       const pt1 = clickPoint || allowed.geometry?.start || allowed.geometry?.center || { x: 0, y: 0, z: 0 };
-      if (this.splitOnly && String(allowed.type).toUpperCase() !== 'CIRCLE') {
+      if (this.splitOnly && !requiresTwoPoints(allowed)) {
         return this._commitBreak(allowed, pt1, null);
       }
       this.targetEntity = allowed;
@@ -285,7 +286,7 @@ export class CadBreakJoinController {
       const pt2 = clickPoint || this.breakPoint1;
       const dist = pointDistance(this.breakPoint1, pt2);
       const splitTol = this.snapController?.calculateWorldTolerance?.(this.renderer?._camera, this.container?.clientHeight || 800) * 0.25 || 1e-2;
-      const useSplit = dist <= Math.max(splitTol, 1e-3) && String(this.targetEntity.type).toUpperCase() !== 'CIRCLE';
+      const useSplit = dist <= Math.max(splitTol, 1e-3) && !requiresTwoPoints(this.targetEntity);
       return this._commitBreak(this.targetEntity, this.breakPoint1, useSplit ? null : pt2);
     }
     return null;
@@ -383,8 +384,8 @@ export class CadBreakJoinController {
 
   confirmAction() {
     if (this.activeTool === CadBreakJoinTool.BREAK && this.step === 2 && this.targetEntity) {
-      if (String(this.targetEntity.type).toUpperCase() === 'CIRCLE') {
-        this.onPromptChange('BREAK (CIRCLE): Pick a 2nd point on the circle to remove an arc.');
+      if (requiresTwoPoints(this.targetEntity)) {
+        this.onPromptChange('BREAK (closed curve): Pick a 2nd point to remove a curve interval.');
         return null;
       }
       return this._commitBreak(this.targetEntity, this.breakPoint1, null);

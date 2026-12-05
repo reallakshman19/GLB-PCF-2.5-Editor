@@ -17,6 +17,7 @@ export const VertexCodec = {
     let bulge = 0;
     let flags = 0;
     let tangentDir = 0;
+    const faceIndices=[0,0,0,0];
 
     for (const tag of tags) {
       switch (tag.code) {
@@ -27,6 +28,7 @@ export const VertexCodec = {
         case 41: endWidth = parseNumber(tag.value); break;
         case 42: bulge = parseNumber(tag.value); break;
         case 70: flags = parseInt(tag.value, 10); break;
+        case 71:case 72:case 73:case 74:faceIndices[tag.code-71]=parseInt(tag.value,10);break;
         case 50: tangentDir = parseNumber(tag.value); break;
       }
     }
@@ -41,7 +43,7 @@ export const VertexCodec = {
         endWidth,
         tangentDir,
       },
-      attributes: { flags },
+      attributes: { flags,...((flags&128)&&!(flags&64)?{faceIndices}:{}) },
       source: { order, rawTags: tags },
     });
   },

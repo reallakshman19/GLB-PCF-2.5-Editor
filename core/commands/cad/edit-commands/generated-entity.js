@@ -22,30 +22,34 @@ export function attachBlockDefinition(document, block) {
   if (!block.handle) block.handle = document.handles.allocate();
   if (!block.endBlkHandle) block.endBlkHandle = document.handles.allocate();
 
-  for (const ent of block.entities || []) {
-    if (!ent || ent.state?.deleted) continue;
-    if (!ent.handle) {
-      ent.id = document.id + ':committed:' + document.handles.handseed;
-      ent.handle = document.handles.allocate();
+  // Allocate the BLOCK_RECORD before its owned entities; generated handles are committed once.
+  const version=Number(String(document.source?.acadVersion||'').replace('AC',''));
+  const brTable=version>=1012?document.tables?.blockRecords:null;
+  if(brTable&&!brTable.handle){brTable.handle=block._generatedTableHandle||document.handles.allocate();block._generatedTableHandle=brTable.handle;}
+  if(brTable&&!brTable.hasRecord(block.name)){
+    const rec=new DxfTableRecord(block.name,{handle:block._blockRecordHandle||document.handles.allocate(),ownerHandle:brTable.handle||null});
+    brTable.addRecord(block.name,rec);block._blockRecordHandle=rec.handle;block._addedBlockRecord=rec;
+  }
+  const owner=block._blockRecordHandle;
+  if(owner)block.ownerHandle=owner;
+  for(const ent of block.entities||[]){
+    if(!ent||ent.state?.deleted)continue;
+    if(!ent.handle){ent.id=document.id+':committed:'+document.handles.handseed;ent.handle=document.handles.allocate();}
+    ent.documentId=document.id;if(owner)ent.ownerHandle=owner;
+    ent.state=ent.state||{};ent.state.generated=true;
+    const children=ent.attributes?.attribs||ent.attributes?.subEntities||[];
+    for(const [i,child] of children.entries()){
+      if(!child.handle){child.id=document.id+':committed:'+document.handles.handseed;child.handle=document.handles.allocate();}
+      child.documentId=document.id;child.ownerHandle=ent.handle;
+      if(ent.type==='POLYLINE'&&ent.geometry.vertices[i]){
+        ent.geometry.vertices[i].handle=child.handle;ent.geometry.vertices[i].rawTags=[];
+      }
+      validateNativeEntity(child,document);
     }
-    ent.documentId = document.id;
-    ent.state = ent.state || {};
-    ent.state.generated = true;
-    validateNativeEntity(ent, document);
+    if(children.length&&!ent.source.seqendHandle&&!ent.source.seqendRawTags?.length)ent.source.seqendHandle=document.handles.allocate();
+    validateNativeEntity(ent,document);
   }
-
   document.addBlock(block);
-
-  const brTable = document.tables?.blockRecords;
-  if (brTable && !brTable.hasRecord(block.name)) {
-    const rec = new DxfTableRecord(block.name, {
-      handle: block._blockRecordHandle || document.handles.allocate(),
-      ownerHandle: brTable.handle || null,
-    });
-    brTable.addRecord(block.name, rec);
-    block._blockRecordHandle = rec.handle;
-    block._addedBlockRecord = rec;
-  }
   return block;
 }
 
@@ -60,9 +64,8 @@ export function detachBlockDefinition(document, block) {
   const bIdx = document.blockRecords?.indexOf?.(block) ?? -1;
   if (bIdx >= 0) document.blockRecords.splice(bIdx, 1);
 
-  for (const ent of block.entities || []) {
-    if (ent?.id) document.entityIndex?.delete?.(ent.id);
-  }
+  const remove=e=>{if(e?.id)document.entityIndex?.delete?.(e.id);for(const child of [...(e?.attributes?.attribs||[]),...(e?.attributes?.subEntities||[])])remove(child);};
+  for (const ent of block.entities || []) remove(ent);
 
   const brTable = document.tables?.blockRecords;
   if (block._addedBlockRecord && brTable) {
@@ -70,6 +73,7 @@ export function detachBlockDefinition(document, block) {
     const rIdx = brTable.orderedRecords?.indexOf?.(block._addedBlockRecord) ?? -1;
     if (rIdx >= 0) brTable.orderedRecords.splice(rIdx, 1);
     block._addedBlockRecord = null;
+    if(!brTable.orderedRecords.length&&!brTable.source?.headerRawTags?.length)brTable.handle=null;
   }
 }
 

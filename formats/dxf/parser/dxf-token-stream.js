@@ -1,11 +1,12 @@
+import {BINARY_DXF_SIGNATURE,binaryGroupType,binaryValue} from '../dxf-binary-tags.js';
 /** Lossless byte-backed token views. Values are decoded lazily; source bytes never normalize. */
 class DxfToken {
-  constructor(stream, code, line, start, codeEnd, valueStart, valueEnd, end) {
-    Object.assign(this, { stream, code, line, start, codeEnd, valueStart, valueEnd, end });
+  constructor(stream, code, line, start, codeEnd, valueStart, valueEnd, end, binaryLexeme=null) {
+    Object.assign(this, { stream, code, line, start, codeEnd, valueStart, valueEnd, end, binaryLexeme });
     Object.freeze(this);
   }
-  get value() { return this.stream.decodeSpan(this.valueStart, this.valueEnd); }
-  get rawCode() { return this.stream.decodeSpan(this.start, this.codeEnd); }
+  get value() { return this.binaryLexeme ?? this.stream.decodeSpan(this.valueStart, this.valueEnd); }
+  get rawCode() { return this.stream.binary ? String(this.code) : this.stream.decodeSpan(this.start, this.codeEnd); }
   get span() { return { start: this.start, end: this.end }; }
   get codeSpan() { return { start: this.start, end: this.codeEnd }; }
   get valueSpan() { return { start: this.valueStart, end: this.valueEnd }; }
@@ -36,18 +37,16 @@ export class DxfTokenStream {
     this.declaredCodepage = null;
     this.acadVersion = null;
     this.newline = null;
-    const signature = 'AutoCAD Binary DXF\r\n\x1a\0';
+    const signature = BINARY_DXF_SIGNATURE;
     this.binary = this.#bytes.length >= signature.length && [...signature].every((c, i) => this.#bytes[i] === c.charCodeAt(0));
-    if (this.binary) {
-      this.diagnostics.push({ code: 'UNSUPPORTED_BINARY_DXF', severity: 'error', offset: 0 });
-      return;
-    }
-    this._tokenize();
+    this.binaryCodeWidth=null;
+    if(this.binary)this._tokenizeBinary(signature.length);
+    else this._tokenize();
     this._encoding();
   }
   get originalBytes() { return this.#bytes.slice(); }
   get byteLength() { return this.#bytes.length; }
-  get text() { return this.decodeSpan(0, this.#bytes.length); }
+  get text() { return this.binary?this.tokens.map(t=>t.code+'\n'+t.value+'\n').join(''):this.decodeSpan(0, this.#bytes.length); }
   byteSlice(start = 0, end = this.#bytes.length) { return this.#bytes.slice(start, end); }
   decodeSpan(start, end) {
     try { return this.#decoder.decode(this.#bytes.subarray(start, end)); }
@@ -57,6 +56,25 @@ export class DxfTokenStream {
         this.diagnostics.push({ code: 'DECODE_ERROR', severity: 'error', offset: start, encoding: this.encoding });
       }
       return new TextDecoder(this.encoding).decode(this.#bytes.subarray(start, end));
+    }
+  }
+  _tokenizeBinary(offset) {
+    // The canonical first tag is 0/SECTION (or 0/EOF). Its code width is distinguishable
+    // before reading the header, including headerless R12 files.
+    this.binaryCodeWidth=this.#bytes[offset+1]===0?2:1;
+    const width=this.binaryCodeWidth,bytes=this.#bytes;
+    let at=offset;
+    while(at<bytes.length){
+      const start=at;
+      try{
+        let code=bytes[at++];
+        if(width===2){if(at>=bytes.length)throw Error('Truncated group code');code+=bytes[at++]*256;}
+        else if(code===255){if(at+2>bytes.length)throw Error('Truncated extended group code');code=bytes[at]+bytes[at+1]*256;at+=2;}
+        if(code>1071)throw Error('Invalid binary DXF group code '+code);
+        const v=binaryValue(bytes,at,binaryGroupType(code));
+        this.tokens.push(new DxfToken(this,code,this.tokens.length+1,start,at,at,v.valueEnd,v.end,v.value));
+        at=v.end;
+      }catch(err){this.diagnostics.push({code:'INVALID_BINARY_TAG',severity:'error',offset:start,message:err.message});break;}
     }
   }
   _tokenize() {
@@ -97,11 +115,14 @@ export class DxfTokenStream {
   _encoding() {
     for (let i = 0; i + 1 < this.tokens.length; i++) {
       const t = this.tokens[i], next = this.tokens[i + 1];
-      if (t.code === 9 && t.value.trim() === '$ACADVER') this.acadVersion = next.value.trim();
-      if (t.code === 9 && t.value.trim() === '$DWGCODEPAGE') this.declaredCodepage = next.value.trim();
+      if(t.code!==9)continue;
+      const ascii=new TextDecoder('utf-8');
+      const key=ascii.decode(this.#bytes.subarray(t.valueStart,t.valueEnd)).trim();
+      if(key==='$ACADVER')this.acadVersion=ascii.decode(this.#bytes.subarray(next.valueStart,next.valueEnd)).trim();
+      if(key==='$DWGCODEPAGE')this.declaredCodepage=ascii.decode(this.#bytes.subarray(next.valueStart,next.valueEnd)).trim();
     }
     if (this.inputKind === 'text' || this.bomLength || (this.acadVersion && this.acadVersion >= 'AC1021')) return;
-    const label = this.declaredCodepage ? CODEPAGES[this.declaredCodepage.toUpperCase()] : 'utf-8';
+    const label = this.declaredCodepage ? CODEPAGES[this.declaredCodepage.toUpperCase()] : this.binary ? 'windows-1252' : 'utf-8';
     try {
       if (!label) throw new RangeError('Unsupported codepage');
       this.#decoder = new TextDecoder(label, { fatal: true });
@@ -117,6 +138,7 @@ export class DxfTokenStream {
     child.tokens = this.tokens.slice(start, end);
     child.diagnostics = this.diagnostics;
     child.encoding = this.encoding;
+    child.binary=this.binary;child.binaryCodeWidth=this.binaryCodeWidth;child.acadVersion=this.acadVersion;
     return child;
   }
   get length() { return this.tokens.length; }
