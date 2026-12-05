@@ -48,3 +48,7 @@ export {
 export {
   ArrayEntitiesCommand,
 } from './array-command.js';
+
+export {
+  CreateBlockCommand,
+} from './create-block-command.js';

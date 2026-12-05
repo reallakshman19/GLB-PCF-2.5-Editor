@@ -114,7 +114,7 @@ function handleScenePick(ev) {
   if (!hit?.comp) { selectComponent(null, null, 'pick-empty'); return; }
   selectComponent(hit.comp, hit.mesh, 'pick');
 }
-async function openTextModel(text, sourceName = 'text-model') {
+async function openTextModel(textOrBytes, sourceName = 'text-model') {
   const domain = getDomain();
   if (!domain) throw new Error('No active domain registered');
   setViewerStatus(`Loading ${sourceName}...`, 'active');
@@ -122,12 +122,15 @@ async function openTextModel(text, sourceName = 'text-model') {
   try {
     const lowerName = String(sourceName || '').toLowerCase();
     const isDxf = lowerName.endsWith('.dxf');
-    const isUxml = lowerName.endsWith('.uxml') || (lowerName.endsWith('.xml') && looksLikeUxml(text));
     if (isDxf) {
-      const { document: cadDoc, renderModel } = _cad.openDxf(text, sourceName);
+      const { document: cadDoc, renderModel } = _cad.openDxf(textOrBytes, sourceName);
       appLogger.info('VIEWER_TAB_OPEN_DXF_NATIVE_DONE', { sourceName, entityCount: cadDoc.entities.length, primitiveCount: renderModel.primitives.length });
       return [];
     }
+    const text = typeof textOrBytes === 'string'
+      ? textOrBytes
+      : new TextDecoder('utf-8').decode(textOrBytes);
+    const isUxml = lowerName.endsWith('.uxml') || (lowerName.endsWith('.xml') && looksLikeUxml(text));
     _cad.session?.clear?.();
     let components;
     if (isUxml) {
@@ -193,6 +196,12 @@ function buildViewerUiBindingsConfig() {
     onNewDxf: () => _cad.newBlankDocument('drawing-2d.dxf'),
     onUndo: () => _cad.undo(),
     onRedo: () => _cad.redo(),
+    isDirty: () => Boolean(_cad.session?.isDirty?.()),
+    onPointerMoveCanvas: (ndcX, ndcY) => {
+      const snapPt = _cad.getSnapController?.()?.lastCandidate?.point;
+      const pt = snapPt || _sceneRenderer?.pickPlane?.(ndcX, ndcY, 0);
+      if (pt) _viewerUiBindings?.setCursorPoint?.(pt);
+    },
     onOpenTextModel: openTextModel,
     onOpenGlbFile: openGLBFile,
     onModeChange: (mode) => setViewerMode(mode),

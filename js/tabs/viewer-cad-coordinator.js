@@ -22,6 +22,12 @@ import { VIEWER_UI_IDS, byId } from '../ui/viewer-ui-contract.js';
 import { CadCommandBar } from '../ui/cad/cad-command-bar.js';
 import { CopyEntitiesCommand } from '../../core/commands/cad/index.js';
 import { collectVisibleEntities, collectSimilarEntities } from '../ui/cad/cad-selection-helpers.js';
+import {
+  createBlockFromSelectionOp,
+  cutSelectionOp,
+  pasteCutSnapshotsOp,
+  runQuickLayerActionOp,
+} from '../ui/cad/cad-layer-quick-ops.js';
 
 const MODIFY_TOOLS = new Set([
   'MOVE', 'STRETCH', 'ROTATE', 'SCALE', 'COPY', 'MIRROR',
@@ -49,6 +55,7 @@ export class ViewerCadCoordinator {
     this._keyHandler = null;
     this._unsubSession = null;
     this._clipboardIds = [];
+    this._clipboardCutSnapshots = [];
     this._pasteCount = 0;
   }
 
@@ -129,7 +136,8 @@ export class ViewerCadCoordinator {
     });
 
     this._unsubSession = this.session.subscribe(({ reason }) => {
-      if (reason === 'active-layer' || reason === 'clear') {
+      this._syncDirtyIndicator();
+      if (reason === 'active-layer' || reason === 'clear' || reason === 'load' || reason === 'save') {
         this._syncLayerPill();
         return;
       }
@@ -197,8 +205,13 @@ export class ViewerCadCoordinator {
         this.redo();
       } else if (key === 'c' && !this.isAnyToolActive()) {
         if (this.copySelection()) ev.preventDefault();
+      } else if (key === 'x' && !this.isAnyToolActive()) {
+        if (this.cutSelection()) ev.preventDefault();
       } else if (key === 'v' && !this.isAnyToolActive()) {
         if (this.pasteClipboard()) ev.preventDefault();
+      } else if (key === 's') {
+        ev.preventDefault();
+        this.saveDxf();
       }
     };
     window.addEventListener('keydown', this._keyHandler);
@@ -325,6 +338,12 @@ export class ViewerCadCoordinator {
     const pill = byId(VIEWER_UI_IDS.activeLayerPill);
     if (!pill) return;
     pill.textContent = `LAYER: ${this.session?.activeLayer || '0'}`;
+  }
+
+  _syncDirtyIndicator() {
+    const exportBtn = byId(VIEWER_UI_IDS.exportDxf);
+    if (!exportBtn) return;
+    exportBtn.textContent = this.session?.isDirty?.() ? 'Export DXF *' : 'Export DXF';
   }
 
   _deactivateAllTools(except = null) {
@@ -468,17 +487,22 @@ export class ViewerCadCoordinator {
   copySelection() {
     if (!this.hasDocument()) return false;
     const ids = (this.session.selectionManager?.getIds() || []).filter((id) => this.session.getEntity(id));
-    if (!ids.length) {
-      this._ctx?.setViewerStatus('Select entities before copying (Ctrl+C)', 'idle');
-      return false;
-    }
+    if (!ids.length) { this._ctx?.setViewerStatus('Select entities before copying (Ctrl+C)', 'idle'); return false; }
+    this._clipboardCutSnapshots = [];
     this._clipboardIds = [...ids];
     this._pasteCount = 0;
     this._ctx?.setViewerStatus(`Copied ${ids.length} entity(s) to clipboard`, 'ok');
     return true;
   }
-
+  cutSelection() { return cutSelectionOp(this); }
+  createBlockFromSelection(name, basePoint = null, opts = {}) { return createBlockFromSelectionOp(this, name, basePoint, opts); }
+  activateBlockInsertTool(name, opts = {}) { this._deactivateAllTools('insert'); return this.insertController?.activateBlockTool?.(name, opts); }
+  isolateSelectedLayers() { return runQuickLayerActionOp(this, 'LAYISO'); }
+  turnOffSelectedLayers() { return runQuickLayerActionOp(this, 'LAYOFF'); }
+  turnAllLayersOn() { return runQuickLayerActionOp(this, 'LAYON'); }
+  makeEntityLayerCurrent() { return runQuickLayerActionOp(this, 'LAYCUR'); }
   pasteClipboard() {
+    if (this._clipboardCutSnapshots?.length) return pasteCutSnapshotsOp(this);
     if (!this.hasDocument() || !this._clipboardIds.length) return false;
     const validIds = this._clipboardIds.filter((id) => {
       const e = this.session.getEntity(id);

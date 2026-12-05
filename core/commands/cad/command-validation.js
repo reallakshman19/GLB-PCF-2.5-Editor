@@ -1,7 +1,7 @@
 import {validateRemoval} from './native-reference-validation.js';
 import {validateEditing} from './edit-commands/edit-validation.js';
 /** Validate the entire source operand plan before the first mutation. */
-const supported = new Set(['MOVE','ROTATE','SCALE','COPY','MIRROR','ARRAY','DELETE','CHANGE_LAYER','CREATE_LAYER','CHANGE_PROPERTIES','MATCH_PROPERTIES','EDIT_TEXT','EDIT_GEOMETRY','GRIP_EDIT','TRIM','EXTEND','OFFSET','FILLET','CHAMFER','EXPLODE','JOIN','BREAK','AUTO_TEE','AUTO_BEND_POLYLINE','ADD_ENTITY']);
+const supported = new Set(['MOVE','ROTATE','SCALE','COPY','MIRROR','ARRAY','CREATE_BLOCK','DELETE','CHANGE_LAYER','CREATE_LAYER','CHANGE_PROPERTIES','MATCH_PROPERTIES','EDIT_TEXT','EDIT_GEOMETRY','GRIP_EDIT','TRIM','EXTEND','OFFSET','FILLET','CHAMFER','EXPLODE','JOIN','BREAK','AUTO_TEE','AUTO_BEND_POLYLINE','ADD_ENTITY']);
 const geometric = new Set(['LINE','POINT','CIRCLE','ARC','ELLIPSE','LWPOLYLINE','POLYLINE','SPLINE','TEXT','MTEXT','ATTRIB','INSERT','DIMENSION','LEADER','HATCH','SOLID','TRACE','3DFACE']);
 function finite(value,seen=new Set()) {
   if(typeof value === 'number' && !Number.isFinite(value)) throw new Error('Non-finite command operand');

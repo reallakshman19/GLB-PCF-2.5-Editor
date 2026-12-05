@@ -6,8 +6,10 @@
  */
 
 import { DxfEntity } from '../formats/dxf/model/dxf-entity.js';
-import { AddEntityCommand, CompositeCadCommand } from '../core/commands/cad/index.js';
+import { AddEntityCommand, CompositeCadCommand, CreateBlockCommand } from '../core/commands/cad/index.js';
 import { buildRegularPolygonVertices, buildEllipseGeometry } from '../core/geometry/cad-primitive-generators.js';
+import { isolateLayers, turnOffLayers, turnAllLayersOn } from '../js/ui/cad/cad-layer-quick-ops.js';
+import { DxfRenderAdapter } from '../formats/dxf/render/dxf-render-adapter.js';
 
 export function executeShapeMacroCommand(cmdName, args, ctx, helpers) {
   const { target, values, opts, layerId, parseCadPoint, resolvePointSequence, commitEntity } = helpers;
@@ -117,6 +119,57 @@ export function executeShapeMacroCommand(cmdName, args, ctx, helpers) {
       state: { generated: true, modified: true },
     });
     return commitEntity(target, hatch, ctx, `CAD HATCH (${patternName}) created`, { lastPoint: boundaryPts.at(-1) });
+  }
+
+  if (cmdName === 'BLOCK') {
+    if (!values.length) throw new Error('BLOCK requires name: BLOCK <name> [ids...] [BASE=x,y]');
+    const blockName = values[0];
+    const base = opts.BASE ? parseCadPoint(opts.BASE, { x: 0, y: 0, z: 0 }) : { x: 0, y: 0, z: 0 };
+    const selIds = session.selectionManager?.getIds?.() || [];
+    const targetIds = values.slice(1).length
+      ? values.slice(1).flatMap((v) => String(v).split(',')).map((s) => s.trim()).filter(Boolean)
+      : (selIds.length ? selIds : (ctx.lastEntities || []).map((e) => e?.id).filter(Boolean));
+    if (!targetIds.length) throw new Error('BLOCK requires selected or listed entity IDs');
+    const cmd = new CreateBlockCommand(blockName, targetIds, base, { layerId });
+    const res = session.executeCommand(cmd);
+    renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
+    ctx.lastPoint = { ...base };
+    ctx.lastEntities = cmd.createdEntity ? [cmd.createdEntity] : [];
+    return { cadEntity: cmd.createdEntity, cadBlock: cmd.createdBlock, renderModel: res.renderModel, message: `CAD BLOCK '${blockName}' created (${targetIds.length} entities)` };
+  }
+
+  if (cmdName === 'INSERT') {
+    if (values.length < 2) throw new Error('INSERT requires blockName and point: INSERT <name> x,y [ROT=0] [SCALE=1]');
+    const blockName = values[0];
+    if (!doc.getBlock(blockName)) throw new Error(`Unknown DXF block: ${blockName}`);
+    const pt = parseCadPoint(values[1], ctx.lastPoint || { x: 0, y: 0, z: 0 });
+    const rot = Number(opts.ROT ?? opts.ANGLE ?? 0) || 0;
+    const scale = Number(opts.SCALE ?? 1) || 1;
+    const ins = new DxfEntity({
+      type: 'INSERT',
+      layerId,
+      geometry: { insertionPoint: pt, scale: { x: scale, y: scale, z: scale }, rotation: rot },
+      attributes: { blockName },
+      state: { generated: true, modified: true },
+    });
+    return commitEntity(target, ins, ctx, `CAD INSERT '${blockName}' at (${Math.round(pt.x)}, ${Math.round(pt.y)})`, { lastPoint: pt });
+  }
+
+  if (cmdName === 'LAYISO' || cmdName === 'LAYOFF' || cmdName === 'LAYON' || cmdName === 'LAYCUR') {
+    if (cmdName === 'LAYCUR') {
+      const targetLayer = values[0] || session.getEntity(session.selectionManager?.getIds?.()?.[0])?.layerId || '0';
+      if (!doc.getLayer(targetLayer)) throw new Error(`Layer not found: ${targetLayer}`);
+      session.setActiveLayer?.(targetLayer);
+      target.coordinator?.layerManager?.refresh?.();
+      return { message: `LAYCUR: active layer set to '${targetLayer}'` };
+    }
+    if (cmdName === 'LAYON') turnAllLayersOn(doc);
+    else if (cmdName === 'LAYISO') isolateLayers(doc, values.length ? values : [session.activeLayer || '0'], session);
+    else if (cmdName === 'LAYOFF') turnOffLayers(doc, values.length ? values : [session.activeLayer || '0'], session);
+    session.renderModel = DxfRenderAdapter.buildRenderModel(doc);
+    renderer?.renderCadModel?.(session.renderModel, { autoFit: false });
+    target.coordinator?.layerManager?.refresh?.();
+    return { message: `${cmdName} applied`, renderModel: session.renderModel };
   }
 
   return null;

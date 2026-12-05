@@ -55,5 +55,6 @@ export {
   EditGeometryCommand,
   MatchPropertiesCommand,
   ArrayEntitiesCommand,
+  CreateBlockCommand,
 } from './edit-commands/index.js';
 

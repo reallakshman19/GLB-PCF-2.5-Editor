@@ -101,6 +101,8 @@ export class CadInsertController {
     this.emit = options.emit || (() => {});
 
     this.activeComponent = null; // 'VALVE' | 'FLANGE' | 'TEE' | 'SUPPORT'
+    this.activeBlockName = null;
+    this.activeScale = 1;
     this.currentPreviewPoint = null;
     this.currentRotation = 0; // in degrees
     this.manualAngleOffset = 0; // user-adjusted angle offset
@@ -138,7 +140,7 @@ export class CadInsertController {
   }
 
   isToolActive() {
-    return Boolean(this.activeComponent);
+    return Boolean(this.activeComponent || this.activeBlockName);
   }
 
   activateTool(componentType = 'VALVE') {
@@ -146,19 +148,41 @@ export class CadInsertController {
     const defs = getStandardSymbolDefinitions();
     if (!defs[comp]) {
       this.onPromptChange(`Unknown symbol type: ${comp}`);
-      return;
+      return false;
     }
 
+    this.activeBlockName = null;
+    this.activeScale = 1;
     this.activeComponent = comp;
     this.currentRotation = 0;
     this.manualAngleOffset = 0;
 
     this.onPromptChange(`${comp}: Hover over pipe to snap & align, Click to insert [R: Rotate 90°, Esc: Cancel]`);
     this.emit('cad:insert-tool-activated', { component: comp });
+    return true;
+  }
+
+  activateBlockTool(blockName, options = {}) {
+    const doc = this.cadSession?.document;
+    const block = doc?.getBlock?.(String(blockName || '').trim());
+    if (!block) {
+      this.onPromptChange(`Unknown block: ${blockName}`);
+      return false;
+    }
+    this.activeComponent = null;
+    this.activeBlockName = block.name;
+    this.activeScale = Number(options.scale) > 0 ? Number(options.scale) : 1;
+    this.currentRotation = 0;
+    this.manualAngleOffset = Number(options.rotation) || 0;
+    this.onPromptChange(`INSERT ${block.name}: Click placement point [R: Rotate 90°, Esc: Cancel]`);
+    this.emit('cad:insert-tool-activated', { blockName: block.name });
+    return true;
   }
 
   deactivateTool() {
     this.activeComponent = null;
+    this.activeBlockName = null;
+    this.activeScale = 1;
     this.currentPreviewPoint = null;
     this.currentRotation = 0;
     this.manualAngleOffset = 0;
@@ -269,7 +293,7 @@ export class CadInsertController {
   }
 
   _onPointerMove(ev) {
-    if (!this.activeComponent || !this.cadSession?.hasDocument?.()) return;
+    if (!this.isToolActive() || !this.cadSession?.hasDocument?.()) return;
     const rawPoint = this._pickWorldPoint(ev);
     if (!rawPoint) return;
 
@@ -284,17 +308,20 @@ export class CadInsertController {
       }
     }
 
-    const alignment = this.computeAlignment(targetPoint);
+    const label = this.activeBlockName || this.activeComponent;
+    const alignment = this.activeComponent
+      ? this.computeAlignment(targetPoint)
+      : { point: targetPoint, angleDeg: (this.manualAngleOffset + 360) % 360, snappedEntityId: null };
     this.currentPreviewPoint = alignment.point;
     this.currentRotation = alignment.angleDeg;
 
     const snapInfo = alignment.snappedEntityId ? ` [Aligned along pipe: ${Math.round(alignment.angleDeg)}°]` : ` [Angle: ${Math.round(alignment.angleDeg)}°]`;
-    this.onPromptChange(`${this.activeComponent}: Click to insert${snapInfo} [R: Rotate 90°, Esc: Cancel]`);
+    this.onPromptChange(`${label}: Click to insert${snapInfo} [R: Rotate 90°, Esc: Cancel]`);
     this._renderPreview(this.currentPreviewPoint, this.currentRotation);
   }
 
   _onPointerDown(ev) {
-    if (!this.activeComponent || ev.button !== 0 || !this.cadSession?.hasDocument?.()) return;
+    if (!this.isToolActive() || ev.button !== 0 || !this.cadSession?.hasDocument?.()) return;
     if (ev.target?.closest?.('.hud-overlay, .masterdb-popup-portal, .hifi-layer-panel, #hifi-cad-cmdbar')) return;
     ev.preventDefault();
     ev.stopPropagation?.();
@@ -302,15 +329,55 @@ export class CadInsertController {
     if (!this.currentPreviewPoint) {
       const raw = this._pickWorldPoint(ev);
       if (raw) {
-        const align = this.computeAlignment(raw);
+        const align = this.activeComponent
+          ? this.computeAlignment(raw)
+          : { point: raw, angleDeg: (this.manualAngleOffset + 360) % 360 };
         this.currentPreviewPoint = align.point;
         this.currentRotation = align.angleDeg;
       }
     }
 
     if (this.currentPreviewPoint) {
-      this.insertComponent(this.activeComponent, this.currentPreviewPoint, this.currentRotation);
+      if (this.activeBlockName) {
+        this.insertBlock(this.activeBlockName, this.currentPreviewPoint, this.currentRotation, this.activeScale);
+      } else {
+        this.insertComponent(this.activeComponent, this.currentPreviewPoint, this.currentRotation);
+      }
     }
+  }
+
+  insertBlock(blockName, insertionPoint, rotationDeg = 0, scale = 1) {
+    const doc = this.cadSession?.document;
+    if (!doc) return null;
+    const block = doc.getBlock?.(String(blockName || '').trim());
+    if (!block) return null;
+
+    const s = Number.isFinite(Number(scale)) && Number(scale) > 0 ? Number(scale) : 1;
+    const activeLayer = this.cadSession.activeLayer || '0';
+    const insertEntity = new DxfEntity({
+      type: 'INSERT',
+      layerId: activeLayer,
+      geometry: {
+        insertionPoint: { x: insertionPoint.x, y: insertionPoint.y, z: insertionPoint.z || 0 },
+        scale: { x: s, y: s, z: s },
+        rotation: Number(rotationDeg) || 0,
+      },
+      attributes: {
+        blockName: block.name,
+      },
+    });
+    const res = this.cadSession.executeCommand(new AddEntityCommand(insertEntity));
+    this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
+    this.cadSession.selectionManager?.select?.([insertEntity.id]);
+    this.emit('cad:component-inserted', {
+      blockName: block.name,
+      entityId: insertEntity.id,
+      handle: insertEntity.handle,
+      insertionPoint,
+      rotation: Number(rotationDeg) || 0,
+    });
+    this.onPromptChange(`INSERT ${block.name} at (${Math.round(insertionPoint.x)}, ${Math.round(insertionPoint.y)}). Click to insert another or Esc to finish.`);
+    return insertEntity;
   }
 
   insertComponent(componentType, insertionPoint, rotationDeg = 0) {
@@ -360,13 +427,17 @@ export class CadInsertController {
   }
 
   processAction(componentType, point, rotationDeg = null) {
+    if (this.activeBlockName && !componentType) {
+      const rot = rotationDeg !== null ? rotationDeg : (this.manualAngleOffset + 360) % 360;
+      return this.insertBlock(this.activeBlockName, point, rot, this.activeScale);
+    }
     const comp = componentType || this.activeComponent || 'VALVE';
     const align = rotationDeg !== null ? { point, angleDeg: rotationDeg } : this.computeAlignment(point);
     return this.insertComponent(comp, align.point, align.angleDeg);
   }
 
   _onKeyDown(ev) {
-    if (!this.activeComponent) return;
+    if (!this.isToolActive()) return;
     const isTyping = /input|textarea|select/i.test(ev.target?.tagName || '');
     if (isTyping) return;
     const key = ev.key?.toLowerCase();
@@ -381,7 +452,9 @@ export class CadInsertController {
       ev.preventDefault();
       this.manualAngleOffset = (this.manualAngleOffset + 90) % 360;
       if (this.currentPreviewPoint) {
-        const align = this.computeAlignment(this.currentPreviewPoint);
+        const align = this.activeComponent
+          ? this.computeAlignment(this.currentPreviewPoint)
+          : { angleDeg: (this.manualAngleOffset + 360) % 360 };
         this.currentRotation = align.angleDeg;
         this._renderPreview(this.currentPreviewPoint, this.currentRotation);
       }
@@ -399,15 +472,31 @@ export class CadInsertController {
     }
 
     const defs = getStandardSymbolDefinitions();
-    const def = defs[this.activeComponent];
-    if (!def || !def.previewLines) {
+    const def = this.activeComponent ? defs[this.activeComponent] : null;
+    const previewSegs = def?.previewLines ? [...def.previewLines] : [];
+    if (!def && this.activeBlockName) {
+      const block = this.cadSession?.document?.getBlock?.(this.activeBlockName);
+      for (const ent of block?.entities || []) {
+        const g = ent.geometry || {};
+        if (ent.type === 'LINE' && g.start && g.end) previewSegs.push([g.start.x, g.start.y, g.end.x, g.end.y]);
+        else if (ent.type === 'CIRCLE' && g.center && g.radius > 0) {
+          const { x: cx, y: cy } = g.center;
+          const r = g.radius;
+          previewSegs.push([cx - r, cy, cx, cy + r], [cx, cy + r, cx + r, cy], [cx + r, cy, cx, cy - r], [cx, cy - r, cx - r, cy]);
+        } else if (Array.isArray(g.vertices) && g.vertices.length >= 2) {
+          for (let i = 0; i < g.vertices.length - 1; i++) previewSegs.push([g.vertices[i].x, g.vertices[i].y, g.vertices[i + 1].x, g.vertices[i + 1].y]);
+        }
+      }
+    }
+    if (!previewSegs.length) {
       this._overlayGroup.visible = false;
       return;
     }
 
+    const s = this.activeBlockName ? this.activeScale : 1;
     const positions = [];
-    for (const [x1, y1, x2, y2] of def.previewLines) {
-      positions.push(x1, y1, 0, x2, y2, 0);
+    for (const [x1, y1, x2, y2] of previewSegs) {
+      positions.push(x1 * s, y1 * s, 0, x2 * s, y2 * s, 0);
     }
 
     const geom = new this.THREE.BufferGeometry();
