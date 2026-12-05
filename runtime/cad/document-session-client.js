@@ -15,6 +15,7 @@ export class DocumentSessionClient {
     this._latestViews = new Map();
     this.maxPendingRequests = options.maxPendingRequests ?? 256;
     this._unsubscribeTransport = this.transport.onMessage(envelope => this._handleInboundEnvelope(envelope));
+    this._unsubscribeFailure=this.transport.onFailure?.(err=>{this._invalidate(SessionErrorCode.EXECUTION_FAILED);this._openingDocumentId=null;this.transportError=err;});
   }
   get isReady() { return !this.disposed && this.documentId !== null; }
   _invalidate(code = SessionErrorCode.REQUEST_CANCELLED) {
@@ -106,6 +107,7 @@ export class DocumentSessionClient {
     this._openingDocumentId = null;
     this._unsubscribeTransport?.();
     this._unsubscribeTransport = null;
+    this._unsubscribeFailure?.();this._unsubscribeFailure=null;
     this.transport.terminate();
   }
   _sendRequest(envelope) {
@@ -141,6 +143,9 @@ export class DocumentSessionClient {
     }
     if (![EnvelopeType.OPEN_RESPONSE, EnvelopeType.CLOSE_RESPONSE].includes(envelope.type))
       this.currentRevision = Math.max(this.currentRevision, envelope.sourceRevision);
+    if(envelope.data?.changeSet&&!Array.isArray(envelope.data.changeSet.affectedIds)){
+      const cs=envelope.data.changeSet;cs.affectedIds=Array.from(cs.affectedEntityIds||[]);
+    }
     pending.resolve(envelope.data);
   }
   _ensureReady() {
@@ -149,5 +154,6 @@ export class DocumentSessionClient {
   }
   _ensureNotDisposed() {
     if (this.disposed) throw error(SessionErrorCode.SESSION_DISPOSED, 'Client disposed');
+    if(this.transportError)throw this.transportError;
   }
 }

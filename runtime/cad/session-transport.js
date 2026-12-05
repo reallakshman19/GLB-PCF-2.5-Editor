@@ -234,6 +234,8 @@ export class WorkerSessionTransport {
     this.worker = worker;
     this.messageListeners = new Set();
     this.terminated = false;
+    this.failureListeners=new Set();this.failure=null;
+    this._onWorkerError=event=>{if(this.terminated||this.failure)return;this.failure=Object.assign(new Error(event?.message||'CAD worker transport failed'),{code:SessionErrorCode.EXECUTION_FAILED});for(const f of this.failureListeners)f(this.failure);};
 
     this._onWorkerMessage = (event) => {
       const data = this._usesEventTarget ? event.data : event;
@@ -247,8 +249,9 @@ export class WorkerSessionTransport {
     this._usesEventTarget = typeof this.worker.addEventListener === 'function';
     if (this._usesEventTarget) {
       this.worker.addEventListener('message', this._onWorkerMessage);
+      this.worker.addEventListener('error',this._onWorkerError);this.worker.addEventListener('messageerror',this._onWorkerError);
     } else if (this.worker.on) {
-      this.worker.on('message', this._onWorkerMessage);
+      this.worker.on('message', this._onWorkerMessage);this.worker.on('error',this._onWorkerError);this.worker.on('messageerror',this._onWorkerError);
     }
   }
 
@@ -257,8 +260,10 @@ export class WorkerSessionTransport {
     return () => this.messageListeners.delete(listener);
   }
 
+  onFailure(listener){this.failureListeners.add(listener);return ()=>this.failureListeners.delete(listener);}
   send(envelope) {
-    if (this.terminated) return;
+    if(this.failure)throw this.failure;
+    if (this.terminated) throw Error('CAD worker transport terminated');
     if(envelope.type===EnvelopeType.COMMAND_REQUEST)envelope={...envelope,payload:{...envelope.payload,command:encodeCommand(envelope.payload.command)}};
     const source=envelope.type===EnvelopeType.OPEN_REQUEST?envelope.payload?.source:null;
     if(source instanceof Uint8Array||source instanceof ArrayBuffer){
@@ -269,9 +274,9 @@ export class WorkerSessionTransport {
 
   terminate() {
     this.terminated = true;
-    this.messageListeners.clear();
-    if (this._usesEventTarget) this.worker.removeEventListener?.('message', this._onWorkerMessage);
-    else this.worker.off?.('message', this._onWorkerMessage);
+    this.messageListeners.clear();this.failureListeners.clear();
+    if (this._usesEventTarget){this.worker.removeEventListener?.('message',this._onWorkerMessage);this.worker.removeEventListener?.('error',this._onWorkerError);this.worker.removeEventListener?.('messageerror',this._onWorkerError);}
+    else{this.worker.off?.('message',this._onWorkerMessage);this.worker.off?.('error',this._onWorkerError);this.worker.off?.('messageerror',this._onWorkerError);}
     if (typeof this.worker.terminate === 'function') {
       this.worker.terminate();
     }

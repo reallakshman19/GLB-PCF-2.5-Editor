@@ -9,11 +9,9 @@
  * - Lossless byte-backed DXF export via DxfDocumentWriter
  */
 
-import { DxfDocumentParser } from '../../../formats/dxf/parser/dxf-document-parser.js';
-import { DxfDocumentWriter } from '../../../formats/dxf/writer/dxf-document-writer.js';
+import {DocumentAuthority} from '../../../runtime/cad/document-authority.js';
 import { DxfRenderAdapter } from '../../../formats/dxf/render/dxf-render-adapter.js';
 import { DxfSpatialIndex } from '../../../formats/dxf/spatial/dxf-spatial-index.js';
-import { CommandHistory } from '../../../core/commands/cad/command-history.js';
 import { IncrementalUpdater } from '../../../core/commands/cad/incremental-updater.js';
 import { SelectionManager } from '../../../core/selection/selection-manager.js';
 import { appLogger } from '../../debug/logger.js';
@@ -61,6 +59,7 @@ const MINIMAL_BLANK_DXF = [
 
 export class CadDocumentSession {
   constructor() {
+    this.authority=new DocumentAuthority();
     this.document = null;
     this.renderModel = null;
     this.spatialIndex = null;
@@ -142,11 +141,12 @@ export class CadDocumentSession {
   loadDxf(input, fileName = 'untitled.dxf') {
     appLogger.info('CAD_SESSION_LOAD_START', { fileName });
     this.sourceName = fileName;
-    this.document = DxfDocumentParser.parse(input, { fileName });
+    this.authority.open({source:input,options:{fileName}});
+    this.document=this.authority.document;
     this.renderModel = DxfRenderAdapter.buildRenderModel(this.document);
     this.spatialIndex = new DxfSpatialIndex();
     this.spatialIndex.loadFromDocument(this.document);
-    this.commandHistory = new CommandHistory();
+    this.commandHistory=this.authority.commandHistory;
     this.selectionManager = new SelectionManager();
     this.activeLayer = '0';
     this._savedContentStateId = this.document.contentStateId;
@@ -173,7 +173,7 @@ export class CadDocumentSession {
     if (!this.document) throw new Error('No active CAD document to save');
     const name = fileName || this.sourceName || 'document.dxf';
     const sourceDocument=this.document, checkpoint=sourceDocument.contentStateId;
-    const bytes=options.format?DxfDocumentWriter.writeAsFormat(sourceDocument,options.format):DxfDocumentWriter.writeBytes(sourceDocument);
+    const bytes=this.authority.save(options).bytes;
     let delivery='bytes-returned', error=null;
     if(typeof window!=='undefined' && typeof document!=='undefined' && typeof document.createElement==='function'){
       let url=null;
@@ -203,7 +203,7 @@ export class CadDocumentSession {
 
   executeCommand(command) {
     if (!this.document) throw new Error('No active CAD document');
-    const changeSet = this.commandHistory.execute(command, this.document);
+    const changeSet = this.authority.executeLocalCommand(command);
     this._reconcileAfterMutation(changeSet);
     this._notify('execute', { changeSet, dirty: this.dirty });
     return { changeSet, renderModel: this.renderModel, document: this.document };
@@ -211,7 +211,7 @@ export class CadDocumentSession {
 
   undo() {
     if (!this.document || !this.commandHistory?.canUndo) return null;
-    const changeSet = this.commandHistory.undo(this.document);
+    const changeSet = this.authority.undo(this.document.revision).changeSet;
     if (changeSet) {
       this._reconcileAfterMutation(changeSet);
       this._notify('undo', { changeSet, dirty: this.dirty });
@@ -221,7 +221,7 @@ export class CadDocumentSession {
 
   redo() {
     if (!this.document || !this.commandHistory?.canRedo) return null;
-    const changeSet = this.commandHistory.redo(this.document);
+    const changeSet = this.authority.redo(this.document.revision).changeSet;
     if (changeSet) {
       this._reconcileAfterMutation(changeSet);
       this._notify('redo', { changeSet, dirty: this.dirty });
@@ -254,6 +254,7 @@ export class CadDocumentSession {
   }
 
   clear() {
+    this.authority.close();
     this.document = null;
     this.renderModel = null;
     this.spatialIndex = null;

@@ -4,6 +4,7 @@ import {EnvelopeType,createErrorEnvelope,SessionErrorCode} from './session-envel
 const host=new DirectSessionTransport();
 // Do not transfer authority-owned arrays: only the defensive Save output is transferable.
 host.onMessage(response=>{
+ const cs=response.data?.changeSet;if(cs)response={...response,data:{...response.data,changeSet:{...cs,affectedIds:cs.affectedIds}}};
  const bytes=response.type===EnvelopeType.SAVE_RESPONSE?response.data?.bytes:null;
  self.postMessage(response,bytes instanceof Uint8Array?[bytes.buffer]:[]);
 });
