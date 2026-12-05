@@ -1,3 +1,4 @@
+import {RayWriter,XlineWriter} from './construction-line-writer.js';
 /**
  * formats/dxf/writer/entity-writers/index.js
  *
@@ -26,7 +27,7 @@ import {
 import { pushTag } from './writer-utils.js';
 
 const WRITER_MAP = new Map([
-  ['MESH',MeshWriter],['LINE', LineWriter],
+  ['MESH',MeshWriter],['LINE', LineWriter],['RAY',RayWriter],['XLINE',XlineWriter],
   ['CIRCLE', CircleWriter],
   ['ARC', ArcWriter],
   ['LWPOLYLINE', LwpolylineWriter],

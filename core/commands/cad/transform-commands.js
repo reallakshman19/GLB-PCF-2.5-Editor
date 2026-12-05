@@ -1,3 +1,4 @@
+import {transformConstructionLine} from '../../../geometry/cad/native-construction-line.js';
 import {transformPolylineCenterline} from '../../../geometry/cad/polyline-affine.js';
 import {addGenerated} from './edit-commands/generated-entity.js';
 import {isMeshEntity,transformMeshVertices} from '../../../geometry/cad/native-mesh.js';
@@ -63,6 +64,7 @@ function transformDefPoints(entity, seen, fn) {
 }
 
 export function applyTranslation(entity, dx, dy, dz, seen=new Set()) {
+  if(['RAY','XLINE'].includes(entity.type)){entity.geometry=transformConstructionLine(entity,translationAffine(dx,dy,dz));return;}
   if(['CIRCLE','ARC','ELLIPSE'].includes(entity.type)){Object.assign(entity,transformConic(entity,translationAffine(dx,dy,dz)));return;}
   if(entity.type==='LWPOLYLINE'){Object.assign(entity,transformPolylineCenterline(entity,translationAffine(dx,dy,dz))[0]);return;}
   if(entity.type==='HATCH'){transformHatch(entity,translationAffine(dx,dy,dz));return;}
@@ -126,6 +128,7 @@ export function applyTranslation(entity, dx, dy, dz, seen=new Set()) {
 }
 
 export function applyRotation(entity, center, angleDeg, seen=new Set()) {
+  if(['RAY','XLINE'].includes(entity.type)){entity.geometry=transformConstructionLine(entity,rotationAffine(center,angleDeg));return;}
   if(['CIRCLE','ARC','ELLIPSE'].includes(entity.type)){Object.assign(entity,transformConic(entity,rotationAffine(center,angleDeg)));return;}
   if(entity.type==='LWPOLYLINE'){Object.assign(entity,transformPolylineCenterline(entity,rotationAffine(center,angleDeg))[0]);return;}
   if(entity.type==='HATCH'){transformHatch(entity,rotationAffine(center,angleDeg));return;}
@@ -204,6 +207,7 @@ export function applyRotation(entity, center, angleDeg, seen=new Set()) {
 }
 
 function applyScaling(entity, center, sx, sy, sz, seen=new Set()) {
+  if(['RAY','XLINE'].includes(entity.type)){entity.geometry=transformConstructionLine(entity,scaleAffine(center,sx,sy,sz));return;}
   if(['CIRCLE','ARC','ELLIPSE'].includes(entity.type)){Object.assign(entity,transformConic(entity,scaleAffine(center,sx,sy,sz)));return;}
   if(entity.type==='HATCH'){transformHatch(entity,scaleAffine(center,sx,sy,sz));return;}
   if(isMeshEntity(entity)){const m=scaleAffine(center,sx,sy,sz);transformMeshVertices(entity,p=>affinePoint(p,m));return;}

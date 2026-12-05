@@ -1,3 +1,4 @@
+import {RayCodec,XlineCodec} from './construction-line-codec.js';
 import { nativeTags } from '../dxf-source-index.js';
 /**
  * formats/dxf/parser/entity-codecs/index.js
@@ -26,7 +27,7 @@ import {
 } from './misc-codecs.js';
 
 const CODEC_MAP = new Map([
-  ['MESH',MeshCodec],['LINE', LineCodec],
+  ['MESH',MeshCodec],['LINE', LineCodec],['RAY',RayCodec],['XLINE',XlineCodec],
   ['CIRCLE', CircleCodec],
   ['ARC', ArcCodec],
   ['LWPOLYLINE', LwpolylineCodec],

@@ -7,6 +7,7 @@ const COMMON = [['layerId', 8], ['style.colorIndex', 62], ['style.trueColor', 42
   ['style.lineType', 6], ['style.lineWeight', 370], ['style.transparency', 440]];
 const FIELDS = {
   LINE: [...point('geometry.start', 10), ...point('geometry.end', 11)],
+  RAY:[...point('geometry.point',10),...point('geometry.direction',11)],XLINE:[...point('geometry.point',10),...point('geometry.direction',11)],
   CIRCLE: [...point('geometry.center', 10), ['geometry.radius', 40]],
   ARC: [...point('geometry.center', 10), ['geometry.radius', 40],
     ['geometry.startAngle', 50], ['geometry.endAngle', 51]],

@@ -4,7 +4,7 @@ import {validateRemoval} from './native-reference-validation.js';
 import {validateEditing} from './edit-commands/edit-validation.js';
 /** Validate the entire source operand plan before the first mutation. */
 const supported = new Set(['MOVE','ROTATE','SCALE','COPY','MIRROR','ARRAY','CREATE_BLOCK','DELETE','CHANGE_LAYER','CREATE_LAYER','CHANGE_PROPERTIES','MATCH_PROPERTIES','EDIT_TEXT','EDIT_GEOMETRY','GRIP_EDIT','TRIM','EXTEND','OFFSET','FILLET','CHAMFER','EXPLODE','JOIN','BREAK','AUTO_TEE','AUTO_BEND_POLYLINE','ADD_ENTITY']);
-const geometric = new Set(['LINE','POINT','CIRCLE','ARC','ELLIPSE','LWPOLYLINE','POLYLINE','SPLINE','TEXT','MTEXT','ATTRIB','INSERT','DIMENSION','LEADER','HATCH','SOLID','TRACE','3DFACE','MESH']);
+const geometric = new Set(['LINE','RAY','XLINE','POINT','CIRCLE','ARC','ELLIPSE','LWPOLYLINE','POLYLINE','SPLINE','TEXT','MTEXT','ATTRIB','INSERT','DIMENSION','LEADER','HATCH','SOLID','TRACE','3DFACE','MESH']);
 function finite(value,seen=new Set()) {
   if(typeof value === 'number' && !Number.isFinite(value)) throw new Error('Non-finite command operand');
   if(value && typeof value === 'object' && !seen.has(value)) {seen.add(value);for(const [key,v] of Object.entries(value))if(!['source','rawTags','stream'].includes(key))finite(v,seen);}
@@ -28,7 +28,7 @@ export function validateCommand(command,document) {
     if(!geometric.has(e.type)) throw new Error('Unsupported native transform: '+e.type);
     const n=e.geometry.extrusion || e.attributes.extrusion;
     const conic=['CIRCLE','ARC','ELLIPSE'].includes(e.type);
-    if(!conic && e.type!=='LWPOLYLINE' && n && (n.x || n.y || n.z !== 1)) throw new Error('Tilted OCS transform requires a native basis conversion');
+    if(!conic && !['LWPOLYLINE','RAY','XLINE'].includes(e.type) && n && (n.x || n.y || n.z !== 1)) throw new Error('Tilted OCS transform requires a native basis conversion');
     if(command.name==='COPY' && (e.attributes.subEntities?.length || e.attributes.attribs?.length || e.source.rawTags.some(t=>[102,340,350,360].includes(t.code)))) throw new Error('Copy of an owned compound or reference closure is not supported');
     if(command.name==='SCALE') {
       if(command.sx<=0 || command.sy<=0 || command.sz<=0) throw new Error('Scale must be positive');

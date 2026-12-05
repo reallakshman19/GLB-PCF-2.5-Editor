@@ -3,12 +3,12 @@ import {encodeNativeTagBlock} from './dxf-native-encoding.js';
 import { nativeTags } from '../parser/dxf-source-index.js';
 import { normalizeHandle } from '../model/dxf-handle-registry.js';
 
-const SUBCLASS = {MESH:'AcDbSubDMesh',LINE:'AcDbLine',CIRCLE:'AcDbCircle',ARC:'AcDbCircle',POINT:'AcDbPoint',
+const SUBCLASS = {RAY:'AcDbRay',XLINE:'AcDbXline',MESH:'AcDbSubDMesh',LINE:'AcDbLine',CIRCLE:'AcDbCircle',ARC:'AcDbCircle',POINT:'AcDbPoint',
   TEXT:'AcDbText',MTEXT:'AcDbMText',INSERT:'AcDbBlockReference',LWPOLYLINE:'AcDbPolyline',
   POLYLINE:'AcDb2dPolyline',VERTEX:'AcDb2dVertex',ATTRIB:'AcDbText',
   ELLIPSE:'AcDbEllipse',SPLINE:'AcDbSpline',SOLID:'AcDbTrace',TRACE:'AcDbTrace','3DFACE':'AcDbFace',LEADER:'AcDbLeader',DIMENSION:'AcDbDimension',HATCH:'AcDbHatch'};
 const COMMON = new Set([0,5,105,330,8,67,410,62,420,6,370,440]);
-const GEOMETRY_CODES={MESH:[71,72,91,92,93,94,95,10,20,30,90,140],LINE:[10,20,30,11,21,31],CIRCLE:[10,20,30,40],ARC:[10,20,30,40,50,51],POINT:[10,20,30],
+const GEOMETRY_CODES={RAY:[10,20,30,11,21,31],XLINE:[10,20,30,11,21,31],MESH:[71,72,91,92,93,94,95,10,20,30,90,140],LINE:[10,20,30,11,21,31],CIRCLE:[10,20,30,40],ARC:[10,20,30,40,50,51],POINT:[10,20,30],
   TEXT:[10,20,30,11,21,31,1,7,40,41,50,51,71,72,73],MTEXT:[10,20,30,1,3,7,40,41,50,71,72],
   LWPOLYLINE:[10,20,38,40,41,42,43,70,90],POLYLINE:[10,20,30,40,41,66,70],VERTEX:[10,20,30,40,41,42,70],
   INSERT:[2,10,20,30,41,42,43,50,66,70,71,44,45],SPLINE:[10,20,30,11,21,31,40,41,70,71,72,73,74],
@@ -25,6 +25,7 @@ export function validateNativeEntity(entity, doc) {
   checkFinite(entity.geometry); checkFinite(entity.style); checkFinite(entity.attributes);
   if (['TEXT','MTEXT','ATTRIB'].includes(entity.type) && !(entity.attributes.height > 0)) throw new Error('Required native text height missing or invalid');
   if (['CIRCLE','ARC'].includes(entity.type) && !(entity.geometry.radius > 0)) throw new Error('Invalid native radius');
+  if(['RAY','XLINE'].includes(entity.type)&&!(Math.hypot(entity.geometry.direction?.x??0,entity.geometry.direction?.y??0,entity.geometry.direction?.z??0)>0))throw Error('Invalid native construction direction');
   if(entity.type==='SPLINE') {
     const g=entity.geometry,n=g.controlPoints?.length??0;
     if(!Number.isInteger(g.degree) || g.degree<1 || n<=g.degree || g.knots?.length!==n+g.degree+1 ||
