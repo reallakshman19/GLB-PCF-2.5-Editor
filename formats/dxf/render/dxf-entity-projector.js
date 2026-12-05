@@ -1,3 +1,4 @@
+import {sampleHatchBoundary} from '../../../geometry/cad/native-hatch.js';
 import {faceTopology} from '../../../geometry/cad/native-face.js';
 import { affinePoint, affineVector, ocsAffine } from '../../../geometry/cad/affine3d.js';
 import { occurrenceIdentity } from './dxf-occurrence.js';
@@ -244,17 +245,9 @@ export function projectEntity(entity, style, transform, blockContext, ctx) {
 
         case 'HATCH': {
           stats.hatches++;
-          const boundaryPoints = [];
-          if (Array.isArray(entity.geometry?.boundaries)) {
-            for (const b of entity.geometry.boundaries) {
-              if (Array.isArray(b.points)) {
-                boundaryPoints.push(
-                  ...b.points.map((p) => (transform ? transformPoint(p, transform, basePoint) : { ...p }))
-                );
-              }
-            }
-          }
-
+          const boundaries=[];
+          for(const b of entity.geometry?.boundaries||[]){try{const points=sampleHatchBoundary(b).map(q=>ocsWorld({...q,z:entity.geometry.elevation??q.z??0}));if(points.length>=2)boundaries.push({...b,points});}catch{ctx.diagnostics?.push({entityId:entity.id,code:'HATCH_BOUNDARY_UNSUPPORTED'});}}
+          const boundaryPoints=boundaries.flatMap(b=>b.points);
           if (!boundaryPoints.length) { ctx.diagnostics?.push({entityId:entity.id,code:'HATCH_BOUNDARY_UNSUPPORTED'}); break; }
           addPrimitive({
             type: 'hatch',
@@ -265,7 +258,7 @@ export function projectEntity(entity, style, transform, blockContext, ctx) {
             isSolid: Boolean(entity.attributes?.isSolid),
             angle: entity.attributes?.angle ?? 45,
             scale: entity.attributes?.scale ?? 1,
-            boundaries: entity.geometry?.boundaries || [],
+            boundaries,
             points: boundaryPoints,
             blockContext: blockContext || null,
           });

@@ -1,3 +1,4 @@
+import {measureHatch} from '../../geometry/cad/native-hatch.js';
 import {faceMetrics} from '../../geometry/cad/native-face.js';
 import {affinePoint,affineVector,ocsAffine,multiplyAffine,cross3,dot3,transformConic,conicBasis,conicPoint} from '../../geometry/cad/affine3d.js';
 import {adaptiveNativeSpline} from '../../geometry/cad/native-curves.js';
@@ -59,12 +60,7 @@ export function occurrenceMetrics(entity,m,document){
   }
   const paths=sourcePaths(entity,document,m);
   if(!paths.length){result.method='unavailable';return result;}
-  // HATCH paths currently contain linear boundary points only; use native OCS for length.
-  if(type==='HATCH'){
-   const local=computeEntityAreaAndPerimeter(entity);
-   result.length=(g.boundaries||[]).reduce((n,b)=>n+polyLength((b.points||[]).map(q=>affinePoint({...q,z:g.elevation??q.z??0},plane)),true),0);
-   result.area=local?local.areaMm2*planeFactor(plane):null;result.method='decoded-linear-hatch';return result;
-  }
+  if(type==='HATCH'){const h=measureHatch(g,entity.attributes,plane);if(h){result.length=h.perimeter;result.area=h.area;result.method=h.method;}else result.method='unavailable';return result;}
   result.length=paths.reduce((n,p)=>n+pathLength(p),0);
   if(type==='CIRCLE'||type==='ELLIPSE'){
    const q=paths[0];result.area=Math.abs(q.sweep)>=2*Math.PI-1e-9?Math.PI*norm(cross3(q.u,q.v)):0;

@@ -1,3 +1,4 @@
+import {transformHatch} from '../../../../geometry/cad/native-hatch.js';
 import { mirrorAffine, transformConic } from '../../../../geometry/cad/affine3d.js';
 /**
  * core/commands/cad/edit-commands/mirror-command.js
@@ -33,6 +34,7 @@ function mirrorPoint(p, p1, ux, uy) {
 
 function applyMirror(entity, p1, ux, uy, seen = new Set()) {
   if(['CIRCLE','ARC','ELLIPSE'].includes(entity.type)){Object.assign(entity,transformConic(entity,mirrorAffine(p1,ux,uy)));return;}
+  if(entity.type==='HATCH'){transformHatch(entity,mirrorAffine(p1,ux,uy));return;}
   const g = entity.geometry;
   if (!g) return;
   const axisRad = Math.atan2(uy, ux);

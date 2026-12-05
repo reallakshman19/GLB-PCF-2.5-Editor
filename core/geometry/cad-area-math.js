@@ -1,3 +1,4 @@
+import {measureHatch} from '../../geometry/cad/native-hatch.js';
 import {faceMetrics} from '../../geometry/cad/native-face.js';
 import { adaptiveNativeSpline, bulgeArc } from '../../geometry/cad/native-curves.js';
 import { nativeMeasurementUnits } from '../../formats/dxf/dxf-units.js';
@@ -157,34 +158,9 @@ export function computeEntityAreaAndPerimeter(entity) {
     };
   }
 
-  if (type === 'HATCH') {
-    const boundaries = Array.isArray(g.boundaries) ? g.boundaries.filter((b) => Array.isArray(b?.points) && b.points.length >= 2) : [];
-    if (!boundaries.length) return null;
-    const loops = boundaries
-      .map((b) => ({
-        pts: b.points,
-        metrics: computePolygonAreaAndPerimeter(b.points, true),
-      }))
-      .sort((a, b) => b.metrics.areaMm2 - a.metrics.areaMm2);
-    let perimeterMm = 0;
-    let netAreaMm2 = 0;
-    for (let i = 0; i < loops.length; i++) {
-      perimeterMm += loops[i].metrics.perimeterMm;
-      const testPt = loops[i].pts[0];
-      let depth = 0;
-      for (let j = 0; j < i; j++) {
-        if (pointInPolygon2D(testPt, loops[j].pts)) depth++;
-      }
-      netAreaMm2 += (depth % 2 === 0 ? 1 : -1) * loops[i].metrics.areaMm2;
-    }
-    const areaMm2 = Math.abs(netAreaMm2);
-    return {
-      areaMm2,
-      areaM2: areaMm2 / 1e6,
-      perimeterMm,
-      entityType: type,
-      summary: formatAreaSummary(areaMm2, perimeterMm, 'HATCH'),
-    };
+  if(type==='HATCH'){
+    const m=measureHatch(g,entity.attributes);if(!m)return null;
+    return {areaMm2:m.area,areaM2:m.area/1e6,perimeterMm:m.perimeter,entityType:type,method:m.method,approximate:m.approximate,summary:formatAreaSummary(m.area,m.perimeter,type)};
   }
 
   if (type === 'LEADER') {

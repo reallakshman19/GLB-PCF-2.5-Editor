@@ -1,3 +1,4 @@
+import {sampleHatchBoundary} from '../../../geometry/cad/native-hatch.js';
 import {faceTopology} from '../../../geometry/cad/native-face.js';
 import {identityAffine, multiplyAffine, affinePoint, affineVector, ocsAffine} from '../../../geometry/cad/affine3d.js';
 import {projectBlockInstance,occurrenceWorldMatrix} from '../render/dxf-block-renderer.js';
@@ -81,7 +82,7 @@ export function sourcePaths(e,doc,m=identityAffine(),ancestors=[],inheritedLayer
     }
     case 'SOLID':case 'TRACE':case '3DFACE':return [{kind:'polygon',points:faceTopology(e.type,g.points).boundary.map(q=>affinePoint(q,e.type==='3DFACE'?m:plane)),meta}];
     case 'LEADER':return [{kind:'polyline',points:(g.vertices || []).map(toWorld),meta}];
-    case 'HATCH':return (g.boundaries || []).filter(b=>Array.isArray(b?.points)&&b.points.length>=2).map(b=>({kind:'polygon',points:b.points.map(toWorld),meta}));
+    case 'HATCH':return (g.boundaries||[]).flatMap(b=>{try{const points=sampleHatchBoundary(b).map(q=>affinePoint({...q,z:g.elevation??q.z??0},plane));return points.length>=2?[{kind:b.closed===false?'polyline':'polygon',points,approximate:true,meta}]:[];}catch{return [];}});
     default:return [];
   }
 }

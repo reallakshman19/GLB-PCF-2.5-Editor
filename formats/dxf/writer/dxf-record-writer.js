@@ -87,7 +87,8 @@ export function encodeRecord(entity, doc, newline, preserveFrom = null) {
     if(entity.type==='LWPOLYLINE')synthetic.geometry.vertices=entity.geometry.vertices.map(v=>({...v,rawTags:[]}));
     writeEntity(synthetic,lines);
     const pairs=[];for(let i=0;i<lines.length;i+=2)pairs.push({code:Number(lines[i]),value:lines[i+1]});
-    for(const t of pairs)if(!COMMON.has(t.code))add(t.code,t.value);
+    let hatchPayload=false;
+    for(const t of pairs){if(entity.type==='HATCH'&&t.code===10)hatchPayload=true;if(!COMMON.has(t.code)||hatchPayload)add(t.code,t.value);}
     if(entity.type==='SPLINE')for(const w of entity.geometry.weights || [])add(41,w);
     if(entity.geometry.extrusion && !pairs.some(t=>t.code===210)) {
       const ex=entity.geometry.extrusion;
@@ -112,7 +113,7 @@ export function encodeRecord(entity, doc, newline, preserveFrom = null) {
   const native=new Set(nativeTags(raw)), codes=new Set(GEOMETRY_CODES[originalType] || []);
   // Opaque application groups/XDATA are copied verbatim, including original spacing/newlines.
   const opaque=[];
-  for(const t of raw)if(!native.has(t) || (!COMMON.has(t.code) && t.code!==100 && !codes.has(t.code) && ![210,220,230].includes(t.code)))opaque.push(doc.tokenStream.byteSlice(t.start,t.end));
+  for(const t of raw)if(!native.has(t) || (originalType!=='HATCH' && !COMMON.has(t.code) && t.code!==100 && !codes.has(t.code) && ![210,220,230].includes(t.code)))opaque.push(doc.tokenStream.byteSlice(t.start,t.end));
   let at=rows.findIndex((r,i)=>i>0 && ((typeof r==='string' && /^0(?:\r\n|\n|\r)/.test(r)) || (entity.type==='INSERT' && r instanceof Uint8Array)));if(at<0)at=rows.length;
   rows.splice(at,0,...opaque);
   const chunks=rows.map(r=>typeof r==='string'?encodeNativeTagBlock(r,doc.tokenStream):r);

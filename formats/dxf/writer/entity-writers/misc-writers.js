@@ -1,3 +1,4 @@
+import {writeHatchPaths} from '../../hatch-boundary-tags.js';
 import { pushTag, fmtNum, writeCommonEntityTags } from './writer-utils.js';
 
 export const SplineWriter = {
@@ -143,29 +144,17 @@ export const HatchWriter = {
     pushTag(lines, 10, '0');
     pushTag(lines, 20, '0');
     pushTag(lines, 30, fmtNum(elev));
-    pushTag(lines, 210, '0');
-    pushTag(lines, 220, '0');
-    pushTag(lines, 230, '1');
+    pushTag(lines,210,entity.geometry?.extrusion?.x??0);pushTag(lines,220,entity.geometry?.extrusion?.y??0);pushTag(lines,230,entity.geometry?.extrusion?.z??1);
 
     const attrs = entity.attributes || {};
     const isSolid = Boolean(attrs.isSolid);
     pushTag(lines, 2, String(attrs.patternName || (isSolid ? 'SOLID' : 'ANSI31')));
     pushTag(lines, 70, isSolid ? 1 : 0);
-    pushTag(lines, 71, 0);
-
-    const boundaries = (entity.geometry?.boundaries || []).filter((b) => Array.isArray(b?.points) && b.points.length >= 2);
-    pushTag(lines, 91, boundaries.length);
-    for (const b of boundaries) {
-      pushTag(lines, 92, 2);
-      pushTag(lines, 72, 0);
-      pushTag(lines, 73, 1);
-      pushTag(lines, 93, b.points.length);
-      for (const p of b.points) {
-        pushTag(lines, 10, fmtNum(p.x));
-        pushTag(lines, 20, fmtNum(p.y));
-      }
-      pushTag(lines, 97, 0);
-    }
+    pushTag(lines,71,attrs.associative?1:0);
+    const add=(code,value)=>pushTag(lines,code,String(value));
+    if(attrs.hatchPayloadError){for(const t of attrs.hatchRawPayload||[])add(t.code,t.value);return;}
+    writeHatchPaths(entity.geometry?.boundaries||[],add);
+    if(attrs.hatchTail){for(const t of attrs.hatchTail)add(t.code,t.code===52?attrs.angle??t.value:t.code===41?attrs.scale??t.value:t.value);return;}
 
     pushTag(lines, 75, 0);
     pushTag(lines, 76, 1);

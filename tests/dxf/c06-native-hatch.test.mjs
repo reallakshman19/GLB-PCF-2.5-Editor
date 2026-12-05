@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DxfDocumentParser as P} from '../../formats/dxf/parser/dxf-document-parser.js';
+import {DxfDocumentWriter as W} from '../../formats/dxf/writer/dxf-document-writer.js';
+import {measureHatch,transformHatch} from '../../geometry/cad/native-hatch.js';
+import {scaleAffine} from '../../geometry/cad/affine3d.js';
+const payload=[{"code":2,"value":"SOLID"},{"code":70,"value":"1"},{"code":71,"value":"0"},{"code":30,"value":"0"},{"code":91,"value":"2"},{"code":92,"value":"1"},{"code":93,"value":"1"},{"code":72,"value":"2"},{"code":10,"value":"0"},{"code":20,"value":"0"},{"code":40,"value":"5"},{"code":50,"value":"0"},{"code":51,"value":"360"},{"code":73,"value":"1"},{"code":97,"value":"0"},{"code":92,"value":"1"},{"code":93,"value":"1"},{"code":72,"value":"2"},{"code":10,"value":"0"},{"code":20,"value":"0"},{"code":40,"value":"3"},{"code":50,"value":"0"},{"code":51,"value":"360"},{"code":73,"value":"0"},{"code":97,"value":"0"},{"code":75,"value":"0"},{"code":76,"value":"1"},{"code":98,"value":"0"}];
+const input=[[0,'SECTION'],[2,'HEADER'],[9,'$ACADVER'],[1,'AC1015'],[0,'ENDSEC'],[0,'SECTION'],[2,'ENTITIES'],[0,'HATCH'],[5,'A1'],[8,'0'],...payload.map(t=>[t.code,t.value]),[0,'ENDSEC'],[0,'EOF']].flat().join('\n')+'\n';
+test('native hatch concentric edges and preserved save',()=>{const d=P.parse(input),e=d.entities[0];assert.equal(e.geometry.boundaries.length,2);assert.ok(Math.abs(measureHatch(e.geometry,e.attributes).area-16*Math.PI)<1e-8);assert.deepEqual(W.writeBytes(d),new TextEncoder().encode(input));transformHatch(e,scaleAffine({x:0,y:0,z:0},2,1,1));e.markModified();const q=P.parse(W.writeBytes(d)).entities[0];assert.equal(q.geometry.boundaries[0].edges[0].type,3);assert.ok(Math.abs(measureHatch(q.geometry,q.attributes).area-32*Math.PI)<1e-7);});

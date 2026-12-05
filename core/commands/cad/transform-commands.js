@@ -1,3 +1,4 @@
+import {transformHatch} from '../../../geometry/cad/native-hatch.js';
 import { translationAffine, rotationAffine, scaleAffine, transformConic } from '../../../geometry/cad/affine3d.js';
 /**
  * core/commands/cad/transform-commands.js
@@ -59,6 +60,7 @@ function transformDefPoints(entity, seen, fn) {
 
 export function applyTranslation(entity, dx, dy, dz, seen=new Set()) {
   if(['CIRCLE','ARC','ELLIPSE'].includes(entity.type)){Object.assign(entity,transformConic(entity,translationAffine(dx,dy,dz)));return;}
+  if(entity.type==='HATCH'){transformHatch(entity,translationAffine(dx,dy,dz));return;}
   const is2D=['LWPOLYLINE','POLYLINE'].includes(entity.type) && !(entity.attributes.flags&8);
   const vertexDz=is2D?0:dz;
   const g = entity.geometry;
@@ -119,6 +121,7 @@ export function applyTranslation(entity, dx, dy, dz, seen=new Set()) {
 
 export function applyRotation(entity, center, angleDeg, seen=new Set()) {
   if(['CIRCLE','ARC','ELLIPSE'].includes(entity.type)){Object.assign(entity,transformConic(entity,rotationAffine(center,angleDeg)));return;}
+  if(entity.type==='HATCH'){transformHatch(entity,rotationAffine(center,angleDeg));return;}
   const g = entity.geometry;
   if (!g) return;
 
@@ -194,6 +197,7 @@ export function applyRotation(entity, center, angleDeg, seen=new Set()) {
 
 function applyScaling(entity, center, sx, sy, sz, seen=new Set()) {
   if(['CIRCLE','ARC','ELLIPSE'].includes(entity.type)){Object.assign(entity,transformConic(entity,scaleAffine(center,sx,sy,sz)));return;}
+  if(entity.type==='HATCH'){transformHatch(entity,scaleAffine(center,sx,sy,sz));return;}
   const is2D=['LWPOLYLINE','POLYLINE'].includes(entity.type) && !(entity.attributes.flags&8);
   const vertexCenter=is2D?{...center,z:0}:center,vertexSz=is2D?1:sz;
   const g = entity.geometry;
