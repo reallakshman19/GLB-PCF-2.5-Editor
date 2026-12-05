@@ -1,6 +1,6 @@
 import {identityAffine, multiplyAffine, affinePoint, affineVector, ocsAffine, conicBasis, conicExtremaPoints} from '../../../geometry/cad/affine3d.js';
 import {projectBlockInstance,occurrenceWorldMatrix} from '../render/dxf-block-renderer.js';
-import {bulgeArc, adaptiveNativeSpline} from '../../../geometry/cad/native-curves.js';
+import {bulgeArc, adaptiveNativeSpline, projectNativeConic} from '../../../geometry/cad/native-curves.js';
 const tau=2*Math.PI, p=(x=0,y=0,z=0)=>({x,y,z}), mod=a=>(a%tau+tau)%tau;
 const inside=(a,start,sweep)=>Math.abs(sweep)>=tau-1e-12 || mod((a-start)*Math.sign(sweep))<=Math.abs(sweep)+1e-12;
 const curvePoint=(c,t)=>p(c.center.x+c.u.x*Math.cos(t)+c.v.x*Math.sin(t),c.center.y+c.u.y*Math.cos(t)+c.v.y*Math.sin(t),c.center.z+c.u.z*Math.cos(t)+c.v.z*Math.sin(t));
@@ -115,13 +115,7 @@ function inPolygon(q,points) {
 export function pathDistance(q,path) {
   if(path.kind==='line')return segmentDistance(q,path.a,path.b);
   if(path.kind==='conic') {
-    // Minimize source conic distance in parameter space, including arc endpoints.
-    const distance=t=>{const p=curvePoint(path,t);return Math.hypot(q.x-p.x,q.y-p.y);};
-    const n=128,step=path.sweep/n;let min=Infinity,index=0;
-    for(let i=0;i<=n;i++){const d=distance(path.start+i*step);if(d<min){min=d;index=i;}}
-    let lo=path.start+Math.max(0,index-1)*step,hi=path.start+Math.min(n,index+1)*step;if(lo>hi)[lo,hi]=[hi,lo];
-    for(let i=0;i<70;i++){const a=lo+(hi-lo)/3,b=hi-(hi-lo)/3;if(distance(a)<distance(b))hi=b;else lo=a;}
-    return Math.min(min,distance((lo+hi)/2));
+    return projectNativeConic(path,q,{projectXY:true}).distance;
   }
   if(path.kind==='polygon' && inPolygon(q,path.points))return 0;
   let min=Infinity;for(let i=0;i<path.points.length-1;i++)min=Math.min(min,segmentDistance(q,path.points[i],path.points[i+1]));

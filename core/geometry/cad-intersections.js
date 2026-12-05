@@ -1,3 +1,6 @@
+import { conicBasis } from '../../geometry/cad/affine3d.js';
+import { intersectNativeLineConic, intersectNativeConics } from '../../geometry/cad/native-curves.js';
+import { sourcePlaneZ } from './cad-source-plane.js';
 import {bulgeArc} from '../../geometry/cad/native-curves.js';
 /**
  * core/geometry/cad-intersections.js
@@ -232,6 +235,9 @@ export function getEntitySegments(entity) {
         entity,
       }];
     }
+    case 'ELLIPSE': {
+      try{return [{type:'ELLIPSE',basis:conicBasis(entity),entity}];}catch{return [];}
+    }
     case 'LWPOLYLINE':
     case 'POLYLINE': {
       const vertices = (g.vertices || []).map(v=>({...v,z:(g.is3D || (entity.attributes?.flags&8)) ? v.z ?? 0 : g.elevation ?? v.z ?? 0}));
@@ -283,13 +289,27 @@ export function getEntitySegments(entity) {
 export function findEntityIntersections(entA, entB, options = { asSegments: true }) {
   if (!entA || !entB || entA === entB) return [];
 
+  // Ellipse operations use the same horizontal native plane as existing edit/snap callers.
+  const ellipsePair=entA.type==='ELLIPSE'||entB.type==='ELLIPSE';
+  if(ellipsePair){const z=sourcePlaneZ(entA),other=sourcePlaneZ(entB);if(z==null||other==null||Math.abs(z-other)>1e-8)return [];}
   const segsA = getEntitySegments(entA);
   const segsB = getEntitySegments(entB);
   const results = [];
 
   for (const sA of segsA) {
     for (const sB of segsB) {
-      if (sA.type === 'LINE' && sB.type === 'LINE') {
+      if (sA.type==='ELLIPSE'||sB.type==='ELLIPSE'){
+        const basis=s=>s.basis||conicBasis({type:s.type,geometry:s});
+        if(sA.type==='LINE'){
+          for(const h of intersectNativeLineConic(sA.start,sA.end,basis(sB),{asSegment:options.asSegments!==false}))
+            results.push({x:h.point.x,y:h.point.y,tA:h.t,parameterB:h.parameter});
+        }else if(sB.type==='LINE'){
+          for(const h of intersectNativeLineConic(sB.start,sB.end,basis(sA),{asSegment:options.asSegments!==false}))
+            results.push({x:h.point.x,y:h.point.y,tB:h.t,parameterA:h.parameter});
+        }else{
+          try{for(const h of intersectNativeConics(basis(sA),basis(sB)))results.push({x:h.point.x,y:h.point.y,parameterA:h.parameter,parameterB:h.otherParameter});}catch{/* malformed source conic */}
+        }
+      } else if (sA.type === 'LINE' && sB.type === 'LINE') {
         const hit = intersectLineLine(sA.start, sA.end, sB.start, sB.end, options);
         if (hit) results.push({ x: hit.point.x, y: hit.point.y, tA: hit.t, tB: hit.u });
       } else if (sA.type === 'LINE' && (sB.type === 'CIRCLE' || sB.type === 'ARC')) {
@@ -326,7 +346,7 @@ export function findEntityIntersections(entA, entB, options = { asSegments: true
   // De-duplicate points within tolerance
   const unique = [];
   for (const pt of results) {
-    if (!unique.some((u) => pointDistance(u, pt) < 1e-4)) {
+    if (!unique.some((u) => pointDistance(u, pt) < (ellipsePair ? 1e-9 : 1e-4))) {
       unique.push(pt);
     }
   }

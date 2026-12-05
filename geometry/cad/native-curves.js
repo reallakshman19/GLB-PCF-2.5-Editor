@@ -59,3 +59,91 @@ export function adaptiveNativeSpline(g, relativeTolerance=1e-7, maxDepth=14) {
   for(let j=1;j<breaks.length;j++)subdiv(breaks[j-1],j===1?first:evaluateSpline(g,breaks[j-1]),breaks[j],j===breaks.length-1?last:evaluateSpline(g,breaks[j]),0);
   return out;
 }
+
+
+/* Native parametric conics. No display tessellation enters these calculations.
+ * Two bounded tangent-half-angle charts avoid roots at infinity.
+ */
+const curveTau=2*Math.PI;
+const curveWrap=t=>((t%curveTau)+curveTau)%curveTau;
+export function conicContainsParameter(b,t,tolerance=1e-10){
+ return Math.abs(b.sweep)>=curveTau-tolerance || curveWrap((t-b.start)*Math.sign(b.sweep||1))<=Math.abs(b.sweep)+tolerance ||
+ curveWrap((b.start-t)*Math.sign(b.sweep||1))<=tolerance;
+}
+const polyEval=(p,x)=>p.reduceRight((s,v)=>s*x+v,0);
+function boundedPolynomialRoots(coeff){
+ const scale=Math.max(...coeff.map(Math.abs));if(!scale)return [];
+ const p=coeff.map(v=>v/scale);
+ while(p.length>1&&Math.abs(p.at(-1))<1e-15)p.pop();
+ if(p.length===1)return [];
+ if(p.length===2){const x=-p[0]/p[1];return x>=-1-1e-12&&x<=1+1e-12?[Math.max(-1,Math.min(1,x))]:[];}
+ const knots=[-1,...boundedPolynomialRoots(p.slice(1).map((v,i)=>v*(i+1))).filter(x=>x>-1&&x<1),1].sort((a,b)=>a-b);
+ const roots=[];
+ const add=x=>{if(!roots.some(y=>Math.abs(x-y)<1e-10))roots.push(x);};
+ for(const x of knots)if(Math.abs(polyEval(p,x))<=2e-13)add(x);
+ for(let i=1;i<knots.length;i++){
+  let a=knots[i-1],b=knots[i],fa=polyEval(p,a),fb=polyEval(p,b);
+  if(fa*fb>=0)continue;
+  for(let j=0;j<64;j++){const m=(a+b)/2,f=polyEval(p,m);if(f===0){a=b=m;break;}if(Math.sign(f)===Math.sign(fa)){a=m;fa=f;}else b=m;}
+  add((a+b)/2);
+ }
+ return roots;
+}
+/** Solve a + b cos(t) + c sin(t) + d cos(2t) + e sin(2t) = 0. */
+export function conicTrigRoots(a,b,c,d,e){
+ if(![a,b,c,d,e].every(Number.isFinite))return [];
+ const roots=[];
+ for(const shift of [0,Math.PI]){
+  const k=shift===0?1:-1,B=b*k,C=c*k;
+  for(const x of boundedPolynomialRoots([a+B+d,2*C+4*e,2*a-6*d,2*C-4*e,a-B+d])){
+   const t=curveWrap(shift+2*Math.atan(x));
+   if(!roots.some(y=>Math.abs(Math.atan2(Math.sin(t-y),Math.cos(t-y)))<1e-9))roots.push(t);
+  }
+ }
+ return roots.sort((a,b)=>a-b);
+}
+const curveDot=(a,b,axes)=>axes.reduce((s,k)=>s+(a[k]??0)*(b[k]??0),0);
+const curveSub=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:(a.z??0)-(b.z??0)});
+const curveAt=(b,t)=>({x:b.center.x+b.u.x*Math.cos(t)+b.v.x*Math.sin(t),y:b.center.y+b.u.y*Math.cos(t)+b.v.y*Math.sin(t),z:(b.center.z??0)+(b.u.z??0)*Math.cos(t)+(b.v.z??0)*Math.sin(t)});
+/** All stationary points and nearest endpoint on a finite native conic, in XY or XYZ. */
+export function projectNativeConic(b,q,{projectXY=false}={}){
+ const axes=projectXY?['x','y']:['x','y','z'],w=curveSub(b.center,q),dot=(a,b)=>curveDot(a,b,axes);
+ const stationary=conicTrigRoots(0,dot(w,b.v),-dot(w,b.u),dot(b.u,b.v),(dot(b.v,b.v)-dot(b.u,b.u))/2)
+  .filter(t=>conicContainsParameter(b,t));
+ const candidates=[b.start,b.start+b.sweep,...stationary];
+ const hits=candidates.map(parameter=>{const point=curveAt(b,parameter),delta=curveSub(point,q);return {point,parameter,distance:Math.sqrt(dot(delta,delta))};});
+ hits.sort((a,b)=>a.distance-b.distance);
+ return {...hits[0],stationary:stationary.map(parameter=>({parameter,point:curveAt(b,parameter)}))};
+}
+/** Map the XY conic to unit-circle coordinates without assuming orthogonal axes. */
+function unitConicCoordinates(b,q){
+ const det=b.u.x*b.v.y-b.u.y*b.v.x;
+ if(!Number.isFinite(det)||det===0)return null;
+ return {x:(q.x*b.v.y-q.y*b.v.x)/det,y:(b.u.x*q.y-b.u.y*q.x)/det};
+}
+export function intersectNativeLineConic(p,q,b,{asSegment=true}={}){
+ const origin=unitConicCoordinates(b,curveSub(p,b.center)),dir=unitConicCoordinates(b,curveSub(q,p));
+ if(!origin||!dir)return [];
+ const length=Math.hypot(dir.x,dir.y);if(!(length>0)||!Number.isFinite(length))return [];
+ const ux=dir.x/length,uy=dir.y/length;
+ const along=origin.x*ux+origin.y*uy,perp=origin.x*uy-origin.y*ux;
+ if(Math.abs(perp)>1+1e-12)return [];
+ const span=Math.sqrt(Math.max(0,(1-perp)*(1+perp)));
+ const roots=span<=1e-12?[-along/length]:[(-along-span)/length,(-along+span)/length];
+ return roots.filter(t=>!asSegment||(t>=-1e-10&&t<=1+1e-10)).map(t=>{
+  const parameter=curveWrap(Math.atan2(origin.y+t*dir.y,origin.x+t*dir.x));
+  return {t,parameter,point:curveAt(b,parameter)};
+ }).filter(h=>conicContainsParameter(b,h.parameter));
+}
+/** XY conic/conic intersections including isolated tangencies; coincident curves have no discrete hits. */
+export function intersectNativeConics(a,b){
+ const w=unitConicCoordinates(b,curveSub(a.center,b.center)),u=unitConicCoordinates(b,a.u),v=unitConicCoordinates(b,a.v);
+ if(!w||!u||!v)return [];
+ const dot=(p,q)=>p.x*q.x+p.y*q.y,uu=dot(u,u),vv=dot(v,v);
+ const coeff=[dot(w,w)+(uu+vv)/2-1,2*dot(w,u),2*dot(w,v),(uu-vv)/2,dot(u,v)];
+ if(Math.max(...coeff.map(Math.abs))<=1e-13)return [];
+ return conicTrigRoots(...coeff).filter(t=>conicContainsParameter(a,t)).map(parameter=>{
+  const point=curveAt(a,parameter),z=unitConicCoordinates(b,curveSub(point,b.center)),otherParameter=curveWrap(Math.atan2(z.y,z.x));
+  return {point,parameter,otherParameter,residual:Math.abs(Math.hypot(z.x,z.y)-1)};
+ }).filter(h=>h.residual<=1e-8&&conicContainsParameter(b,h.otherParameter));
+}
