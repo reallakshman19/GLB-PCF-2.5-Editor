@@ -1,4 +1,5 @@
 /** Revisioned client: lifecycle generations prevent stale replies from restoring old sessions. */
+import {snapshotSubmission} from './session-command-identity.js';
 import {DirectSessionTransport} from './session-transport.js';
 import {EnvelopeType, SessionErrorCode, createRequestEnvelope, generateRequestId, validateEnvelope} from './session-envelope.js';
 const error = (code, message) => Object.assign(new Error(message), {code});
@@ -14,12 +15,14 @@ export class DocumentSessionClient {
     this._openingDocumentId = null;
     this._latestViews = new Map();
     this.maxPendingRequests = options.maxPendingRequests ?? 256;
+    this._editTail = Promise.resolve();
     this._unsubscribeTransport = this.transport.onMessage(envelope => this._handleInboundEnvelope(envelope));
     this._unsubscribeFailure=this.transport.onFailure?.(err=>{this._invalidate(SessionErrorCode.EXECUTION_FAILED);this._openingDocumentId=null;this.transportError=err;});
   }
   get isReady() { return !this.disposed && this.documentId !== null; }
   _invalidate(code = SessionErrorCode.REQUEST_CANCELLED) {
     this.generation++;
+    this._editTail=Promise.resolve();
     for (const pending of this.pendingRequests.values()) pending.reject(error(code, 'Session lifecycle superseded'));
     this.pendingRequests.clear();
     this._latestViews.clear();
@@ -50,6 +53,40 @@ export class DocumentSessionClient {
         this._openingDocumentId = null;
       }
       throw e;
+    }
+  }
+  /** Queue UI submissions against the revision acknowledged by the preceding edit.
+   * Capture arguments immediately; opening another document invalidates queued work.
+   */
+  _enqueueEdit(run) {
+    this._ensureReady();
+    const generation=this.generation, documentId=this.documentId;
+    const operation=this._editTail.then(()=>{
+      if(this.generation!==generation||this.documentId!==documentId)throw error(SessionErrorCode.REQUEST_CANCELLED,'Queued edit superseded');
+      return run();
+    });
+    this._editTail=operation.catch(()=>{});
+    return operation;
+  }
+  submitCommand(command,options={}) {
+    const captured=snapshotSubmission(command), capturedOptions=snapshotSubmission(options);
+    return this._enqueueEdit(()=>this.executeCommand(captured,capturedOptions));
+  }
+  submitUndo(){return this._enqueueEdit(()=>this.undo());}
+  submitRedo(){return this._enqueueEdit(()=>this.redo());}
+  submitSave(options={}){const captured=snapshotSubmission(options);return this._enqueueEdit(()=>this.saveDocument(captured));}
+  /** Yield bounded render payloads of a single committed revision. */
+  async *renderPages(limit=2048){
+    this._ensureReady();
+    const documentId=this.documentId,revision=this.currentRevision;
+    let offset=0;
+    for(;;){
+      if(documentId!==this.documentId||revision!==this.currentRevision)throw error(SessionErrorCode.STALE_REVISION,'Render paging superseded');
+      const page=await this.query('RENDER_PAGE',{offset,limit,revision});
+      if(page.documentId!==documentId||page.sourceRevision!==revision)throw error(SessionErrorCode.STALE_REVISION,'Render paging superseded');
+      yield page;
+      if(page.nextOffset===null)return;
+      offset=page.nextOffset;
     }
   }
   async executeCommand(command, options = {}) {

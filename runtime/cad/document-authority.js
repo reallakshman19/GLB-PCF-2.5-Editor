@@ -269,6 +269,17 @@ export class DocumentAuthority {
         };
       }
 
+      case 'RENDER_PAGE': {
+        if(params.revision!==undefined&&params.revision!==this.sourceRevision){
+          const error=new Error('Render paging revision superseded');error.code=SessionErrorCode.STALE_REVISION;throw error;
+        }
+        const {renderModel}=this.query('RENDER');
+        const offset=Math.max(0,Math.trunc(Number(params.offset)||0));
+        const limit=Math.min(8192,Math.max(1,Math.trunc(Number(params.limit)||2048)));
+        const total=renderModel.primitives.length, end=Math.min(total,offset+limit);
+        return {documentId:this.documentId,sourceRevision:this.sourceRevision,total,offset,nextOffset:end<total?end:null,
+          primitives:renderModel.primitives.slice(offset,end),...(offset===0?{bounds:renderModel.bounds,stats:renderModel.stats,diagnostics:renderModel.diagnostics}:{})};
+      }
       case 'RENDER_DELTA':{
         const from=Number(params.fromRevision),change=this._lastChange;
         if(from===this.sourceRevision)return {documentId:this.documentId,sourceRevision:this.sourceRevision,full:false,removedIds:[],primitives:[]};
