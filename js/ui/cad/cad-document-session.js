@@ -195,7 +195,7 @@ export class CadDocumentSession {
         }
       }
     }
-    if(!options.format && this.document===sourceDocument && delivery!=='download-failed')this._savedContentStateId=checkpoint;
+    if(!options.format && !options.version && this.document===sourceDocument && delivery!=='download-failed')this._savedContentStateId=checkpoint;
     this._syncDirtyFlag();
     this._notify('save',{fileName:name,dirty:this.dirty,delivery,error});
     return {bytes,fileName:name,delivery,error,dirty:this.dirty,format:options.format||sourceDocument.source?.format||'ascii'};

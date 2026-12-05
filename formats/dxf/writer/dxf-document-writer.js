@@ -1,3 +1,4 @@
+import {upgradeDxfVersion} from './dxf-version-upgrade.js';
 import {convertDxfFormat} from './dxf-format-conversion.js';
 import { DxfTokenStream } from '../parser/dxf-token-stream.js';
 import { DxfDocumentParser } from '../parser/dxf-document-parser.js';
@@ -32,6 +33,7 @@ export class DxfDocumentWriter {
 
   }
   static writeBytes(doc,options={}) { return this.#prepare(doc,options).bytes; }
+  static writeAsVersion(doc,version,options={}){return upgradeDxfVersion(this.writeBytes(doc),version,options);}
   static writeAsFormat(doc,format){return convertDxfFormat(this.writeBytes(doc),format);}
 
   // String API is for decoded text consumers; file/download integrations must use writeBytes.
