@@ -33,3 +33,9 @@ test('spline conservative bounds use control points rather than fit points',()=>
  const b=computeItemBounds({type:'SPLINE',geometry:{controlPoints:[point(0,0),point(4,10),point(8,0)],fitPoints:[point(0,0),point(8,0)]}});
  near(b.max.y,10);
 });
+
+test('degenerate conics remain readable without breaking selection',()=>{
+ const e={type:'CIRCLE',geometry:{center:point(2,3,4),radius:0}};
+ const p=sourcePaths(e);assert.equal(p.length,1);near(p[0].a.x,2);
+ assert.equal(sourcePaths({type:'ELLIPSE',geometry:{center:point(0,0),majorAxis:point(1,0),ratio:0}}).length,0);
+});

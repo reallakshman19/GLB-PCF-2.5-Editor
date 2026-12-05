@@ -59,8 +59,15 @@ export function sourcePaths(e,doc,m=identityAffine(),ancestors=[],inheritedLayer
     case 'LINE':return [line(g.start,g.end)];
     case 'POINT':return [line(g.point,g.point)];
     case 'CIRCLE':case 'ARC':case 'ELLIPSE': {
-      const b=conicBasis(e);
-      return [conic(b.center,b.u,b.v,b.start,b.sweep,false)];
+      try {
+        const b=conicBasis(e);
+        return [conic(b.center,b.u,b.v,b.start,b.sweep,false)];
+      } catch {
+        // A zero-radius legacy circle/arc is a point, not a valid conic.
+        if(e.type!=='ELLIPSE' && g.radius===0 && g.center)return [line(g.center,g.center,true)];
+        // Keep malformed records in the document; omit unavailable selection geometry.
+        return [];
+      }
     }
     case 'LWPOLYLINE':case 'POLYLINE': {
       const is3D=g.is3D || Boolean(e.attributes?.flags&8),v=(g.vertices || []).map(q=>({...q,z:is3D?(q.z??0):(g.elevation??q.z??0)})),out=[];
