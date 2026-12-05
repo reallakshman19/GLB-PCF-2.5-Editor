@@ -45,7 +45,7 @@ export function measureHatch(g,attributes={},matrix=null){
  const cross=(a,b)=>a.x*b.y-a.y*b.x,vector=q=>matrix?affineVector(q,matrix):q,point=q=>matrix?affinePoint(q,matrix):q;
  try{for(const b of g.boundaries||[]){
   if(b.closed===false)return null;
-  const curves=hatchCurves(b),pts=sampleHatchBoundary(b),o=pts[0];if(!o||pts.length<3||dist(o,pts.at(-1))>1e-6*Math.max(1,...pts.map(q=>dist(o,q))))return null;
+  const curves=hatchCurves(b),pts=sampleHatchBoundary(b),o=pts[0];if(!o||pts.length<3||dist(o,pts.at(-1))>1e-6*pts.reduce((m,q)=>Math.max(m,dist(o,q)),1))return null;
   let signed=0,length=0,previous=null;
   const local=q=>p(q.x-o.x,q.y-o.y);
   const append=(a,b)=>{if(previous&&dist(previous,a)>1e-6*Math.max(1,dist(o,a)))throw Error('Open hatch edge gap');previous=b;};

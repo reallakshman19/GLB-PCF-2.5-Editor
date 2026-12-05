@@ -96,7 +96,7 @@ export function buildEntityPropertyRecord(entity, cadDoc = null, suppliedMetrics
     scale: scaleVal,
     faceCorners:g.points?JSON.stringify(g.points):'',invisibleEdges:type==='3DFACE'?(a.invisibleEdges??0):'',
     centerZ:roundNum(g.center?.z),unit:nativeMeasurementUnits(cadDoc).unit,
-    measurementMethod:type==='SPLINE'?(metrics?.method||'unavailable'):'',
+    measurementMethod:['SPLINE','HATCH','3DFACE','TRACE','SOLID'].includes(type)?(metrics?.method||'unavailable'):'',
   };
 }
 
@@ -107,7 +107,7 @@ export function buildPropertyInventory(entities=[],cadDoc=null){
   const {entity,root,style,matrix,context,role}=row;
   const native=computeEntityAreaAndPerimeter(entity),nativeValues={length:computeEntityLength(entity,native),area:computeEntityArea(entity,native)};
   const base=buildEntityPropertyRecord(entity,cadDoc,nativeValues);
-  if(entity.type==='SPLINE')base.measurementMethod=native?.method||'unavailable';
+  if(['SPLINE','HATCH','3DFACE','TRACE','SOLID'].includes(entity.type))base.measurementMethod=native?.method||'unavailable';
   let {length,area}=nativeValues,record=base;
   if(context){
    const m=occurrenceMetrics(entity,matrix,cadDoc),g=m.geometry;

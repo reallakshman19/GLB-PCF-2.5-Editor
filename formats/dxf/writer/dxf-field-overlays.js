@@ -20,7 +20,7 @@ const FIELDS = {
     ...point('geometry.defPoints.p13',13), ...point('geometry.defPoints.p14',14),
     ['attributes.blockName',2], ['attributes.dimType',70], ['attributes.text',1]],
   SPLINE: [['geometry.degree',71], ['attributes.flags',70]],
-  SOLID: [], TRACE: [], '3DFACE': [['attributes.invisibleEdges',70]], LEADER: [],
+  SOLID: [], TRACE: [], '3DFACE': [['attributes.invisibleEdges',70]], LEADER: [], HATCH: [],
   TEXT: [...point('geometry.insertionPoint', 10), ...point('geometry.alignmentPoint', 11),
     ['attributes.text', 1], ['attributes.height', 40], ['attributes.rotation', 50],
     ['attributes.widthFactor', 41], ['attributes.obliqueAngle', 51], ['attributes.styleName', 7],
