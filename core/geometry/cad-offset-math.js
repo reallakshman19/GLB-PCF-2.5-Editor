@@ -7,7 +7,9 @@
  * Invariant: Does NOT import Three.js, DOM APIs, or CEG.
  */
 
-import { intersectLineLine, pointDistance } from './cad-intersections.js';
+import { intersectLineLine, intersectLineCircle, intersectCircleCircle, pointDistance } from './cad-intersections.js';
+import {bulgeArc} from '../../geometry/cad/native-curves.js';
+import {contourSegments} from './cad-contours.js';
 
 const EPSILON = 1e-9;
 
@@ -115,85 +117,79 @@ export function offsetArcGeometry(center, radius, startAngle, endAngle, distance
  * @param {{x: number, y: number}} sidePoint
  * @returns {Array<{x: number, y: number, bulge?: number}>}
  */
-export function offsetPolylineVertices(vertices, closed, distance, sidePoint) {
-  if (!Array.isArray(vertices) || vertices.length < 2) return [];
-
-  // Determine the overall offset side (+1 or -1) from the first segment so all
-  // segments are consistently shifted in the same direction.
-  const v0 = vertices[0];
-  const v1ref = vertices[1];
-  const dx0 = v1ref.x - v0.x;
-  const dy0 = v1ref.y - v0.y;
-  const len0 = Math.sqrt(dx0 * dx0 + dy0 * dy0);
-  let side = 1;
-  if (len0 > EPSILON) {
-    // Left unit normal of first segment
-    const nx0 = -dy0 / len0;
-    const ny0 = dx0 / len0;
-    const mx0 = (v0.x + v1ref.x) / 2;
-    const my0 = (v0.y + v1ref.y) / 2;
-    const dot0 = (sidePoint.x - mx0) * nx0 + (sidePoint.y - my0) * ny0;
-    side = dot0 >= 0 ? 1 : -1;
+const TAU=2*Math.PI;
+const wrap=x=>((x%TAU)+TAU)%TAU;
+const dot=(a,b)=>a.x*b.x+a.y*b.y;
+const sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y});
+const clamp=x=>Math.max(0,Math.min(1,x));
+const point=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z??0});
+const arcPoint=(s,t)=>({x:s.center.x+s.radius*Math.cos(t),y:s.center.y+s.radius*Math.sin(t),z:s.center.z??0});
+function closest(s,q){
+ if(!s.arc){const v=sub(s.p2,s.p1),t=clamp(dot(sub(q,s.p1),v)/dot(v,v));return {point:point(s.p1,s.p2,t),tangent:v};}
+ const a=s.arc,sign=Math.sign(a.sweep),t=wrap((Math.atan2(q.y-a.center.y,q.x-a.center.x)-a.startAngle)*sign);
+ const angle=t<=Math.abs(a.sweep)?a.startAngle+sign*t:pointDistance(q,s.p1)<=pointDistance(q,s.p2)?a.startAngle:a.startAngle+a.sweep;
+ return {point:arcPoint(a,angle),tangent:{x:-sign*Math.sin(angle),y:sign*Math.cos(angle)}};
+}
+function supportHits(a,b){
+ if(a.kind==='line'&&b.kind==='line'){const h=intersectLineLine(a.start,a.end,b.start,b.end);return h?[h.point]:[];}
+ if(a.kind==='line')return intersectLineCircle(a.start,a.end,b.center,b.radius).map(h=>h.point);
+ if(b.kind==='line')return intersectLineCircle(b.start,b.end,a.center,a.radius).map(h=>h.point);
+ return intersectCircleCircle(a.center,a.radius,b.center,b.radius).map(h=>h.point);
+}
+function endpointParam(s,q,atEnd){
+ if(s.kind==='line')return dot(sub(q,s.origin),s.direction)/dot(s.direction,s.direction);
+ const anchor=atEnd?s.endAngle:s.startAngle;
+ const raw=Math.atan2(q.y-s.center.y,q.x-s.center.x);
+ return raw+TAU*Math.round((anchor-raw)/TAU);
+}
+function canSet(s,q,atEnd){
+ const t=endpointParam(s,q,atEnd),a=atEnd?s.t0:t,b=atEnd?t:s.t1;
+ return s.kind==='line'?b-a>1e-10:(b-a)*s.sign>1e-10&&Math.abs(b-a)<TAU-1e-9;
+}
+function setEnd(s,q,atEnd){
+ const t=endpointParam(s,q,atEnd),v={x:q.x,y:q.y,z:s.start.z??0};
+ if(atEnd){s.t1=t;s.end=v;}else{s.t0=t;s.start=v;}
+}
+/** Native circular offsets: exact parallel/concentric primitives, local miter joins,
+ * explicit bevel connectors when no acceptable nearby support intersection exists.
+ * Returns an offset path, not a Boolean-cleaned region.
+ */
+export function offsetPolylineVertices(vertices,closed,distance,sidePoint){
+ if(!Array.isArray(vertices)||vertices.length<2||!(distance>0)||!Number.isFinite(distance))return [];
+ const segments=contourSegments({type:'LWPOLYLINE',geometry:{vertices,closed}});
+ if(!segments.length)return [];
+ const native=segments.map(s=>({...s,arc:s.bulge?bulgeArc(s.p1,s.p2,s.bulge):null}));
+ let nearest=null,best=Infinity;
+ for(const s of native){const q=closest(s,sidePoint),d=pointDistance(q.point,sidePoint);if(d<best){best=d;nearest=q;}}
+ const delta=sub(sidePoint,nearest.point),v=nearest.tangent,side=v.x*delta.y-v.y*delta.x>=0?1:-1;
+ const shifted=[];
+ for(const s of native){
+  if(s.arc){
+   const a=s.arc,sign=Math.sign(a.sweep),radius=a.radius-side*sign*distance;
+   if(!(radius>EPSILON))return []; // true inward collapse, same semantics as circle offset
+   const startAngle=a.startAngle,endAngle=startAngle+a.sweep,b={kind:'arc',center:a.center,radius,sign,startAngle,endAngle,t0:startAngle,t1:endAngle};
+   b.start=arcPoint(b,startAngle);b.end=arcPoint(b,endAngle);shifted.push(b);
+  }else{
+   const d=sub(s.p2,s.p1),n=Math.hypot(d.x,d.y),dx=-d.y/n*side*distance,dy=d.x/n*side*distance;
+   const start={x:s.p1.x+dx,y:s.p1.y+dy,z:s.p1.z??0},end={x:s.p2.x+dx,y:s.p2.y+dy,z:s.p2.z??0};
+   shifted.push({kind:'line',start,end,origin:{...start},direction:sub(end,start),t0:0,t1:1});
   }
-
-  // Offset individual line segments using the consistent side sign
-  const offsetSegments = [];
-  const count = closed ? vertices.length : vertices.length - 1;
-
-  for (let i = 0; i < count; i++) {
-    const p1 = vertices[i];
-    const p2 = vertices[(i + 1) % vertices.length];
-    const dx = p2.x - p1.x;
-    const dy = p2.y - p1.y;
-    const len = Math.sqrt(dx * dx + dy * dy);
-    if (len < EPSILON) {
-      offsetSegments.push({ start: { ...p1 }, end: { ...p2 } });
-      continue;
-    }
-    const nx = (-dy / len) * side;
-    const ny = (dx / len) * side;
-    const ox = nx * distance;
-    const oy = ny * distance;
-    offsetSegments.push({
-      start: { x: p1.x + ox, y: p1.y + oy, z: p1.z ?? 0 },
-      end: { x: p2.x + ox, y: p2.y + oy, z: p2.z ?? 0 },
-    });
-  }
-
-  if (!closed) {
-    const result = [{ x: offsetSegments[0].start.x, y: offsetSegments[0].start.y, bulge: 0 }];
-
-    for (let i = 0; i < offsetSegments.length - 1; i++) {
-      const seg1 = offsetSegments[i];
-      const seg2 = offsetSegments[i + 1];
-
-      // Intersect adjacent offset lines to find miter vertex
-      const hit = intersectLineLine(seg1.start, seg1.end, seg2.start, seg2.end);
-      if (hit && pointDistance(hit.point, seg1.end) < distance * 4) {
-        result.push({ x: hit.point.x, y: hit.point.y, bulge: 0 });
-      } else {
-        result.push({ x: seg1.end.x, y: seg1.end.y, bulge: 0 });
-      }
-    }
-
-    const last = offsetSegments[offsetSegments.length - 1];
-    result.push({ x: last.end.x, y: last.end.y, bulge: 0 });
-    return result;
-  }
-
-  // Closed polyline
-  const result = [];
-  for (let i = 0; i < offsetSegments.length; i++) {
-    const prevSeg = offsetSegments[(i - 1 + offsetSegments.length) % offsetSegments.length];
-    const currSeg = offsetSegments[i];
-
-    const hit = intersectLineLine(prevSeg.start, prevSeg.end, currSeg.start, currSeg.end);
-    if (hit && pointDistance(hit.point, currSeg.start) < distance * 4) {
-      result.push({ x: hit.point.x, y: hit.point.y, bulge: 0 });
-    } else {
-      result.push({ x: currSeg.start.x, y: currSeg.start.y, bulge: 0 });
-    }
-  }
-
-  return result;
+ }
+ const joints=closed?shifted.length:shifted.length-1,bevels=new Set(),eps=Math.max(1e-10,distance*1e-9);
+ for(let i=0;i<joints;i++){
+  const a=shifted[i],b=shifted[(i+1)%shifted.length],vertex=native[i].p2;
+  if(pointDistance(a.end,b.start)<=eps)continue;
+  const hits=supportHits(a,b).filter(q=>pointDistance(q,vertex)<=distance*4+eps&&canSet(a,q,true)&&canSet(b,q,false));
+  hits.sort((q,w)=>pointDistance(q,a.end)+pointDistance(q,b.start)-pointDistance(w,a.end)-pointDistance(w,b.start));
+  if(hits.length){setEnd(a,hits[0],true);setEnd(b,hits[0],false);}
+  else bevels.add(i);
+ }
+ const result=[];
+ for(let i=0;i<shifted.length;i++){
+  const s=shifted[i],bulge=s.kind==='arc'?Math.tan((s.t1-s.t0)/4):0;
+  result.push({...s.start,bulge});
+  if(bevels.has(i))result.push({...s.end,bulge:0});
+ }
+ if(!closed)result.push({...shifted.at(-1).end,bulge:0});
+ return result;
 }

@@ -66,8 +66,8 @@ test('Native LW Copy preserves opaque tokens and independent geometry without ci
    assert.equal(next.entities[1].geometry.vertices[0].x,10);assert.equal(next.entities[1].geometry.vertices[0].bulge,1);assert.equal(d.entities[0].geometry.vertices[0].x,0);
  });
 });
-test('Unsupported curved Offset and disconnected/branched Join leave exact bytes/history untouched',()=>{
- const inputs=[wrap(['0','LWPOLYLINE','5','A1','90','2','10','0','20','0','42','1','10','2','20','0']),wrap([...line('A1',[0,0],[1,0]),...line('A2',[5,0],[6,0])]),wrap([...line('A1',[0,0],[1,0]),...line('A2',[1,0],[2,0]),...line('A3',[1,0],[1,1])])];
+test('Unsupported width Offset and disconnected/branched Join leave exact bytes/history untouched',()=>{
+ const inputs=[wrap(['0','LWPOLYLINE','5','A1','90','2','10','0','20','0','40','0.2','42','1','10','2','20','0']),wrap([...line('A1',[0,0],[1,0]),...line('A2',[5,0],[6,0])]),wrap([...line('A1',[0,0],[1,0]),...line('A2',[1,0],[2,0]),...line('A3',[1,0],[1,1])])];
  for(const input of inputs){const d=P.parse(input),h=new CommandHistory(),cmd=d.entities[0].type==='LWPOLYLINE'?new OffsetCommand({entityId:d.entities[0].id,distance:1,sidePoint:{x:0,y:4}}):new JoinCommand(d.entities.map(e=>e.id));assert.throws(()=>h.execute(cmd,d));assert.equal(W.write(d),input);assert.equal(h.undoCount,0);assert.equal(d.revision,0);}
 });
 test('Noncoplanar Fillet rejects before changing source or allocating handles',()=>{

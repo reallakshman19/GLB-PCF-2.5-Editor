@@ -1,3 +1,5 @@
+import {sectionPropertyReport} from '../core/geometry/cad-section-properties.js';
+import {contourMeasurement} from '../core/geometry/cad-contours.js';
 import { nativeMeasurementUnits } from '../formats/dxf/dxf-units.js';
 /**
  * macro/macro-cad-bridge.js
@@ -455,7 +457,14 @@ export function executeCadMacroCommand(name, args, ctx) {
     }
     return commitCommand(target, new ArrayEntitiesCommand(ids, params), ctx, `ARRAY (${mode}) created copies`);
   }
+  if(cmdName==='SECTIONPROPS'){
+    const ids=values.flatMap(x=>String(x).split(',')).filter(Boolean),selected=ids.map(id=>doc.getEntity(id));
+    const report=sectionPropertyReport(selected.filter(Boolean),doc,{densityKgM3:opts.DENSITY,mmPerUnit:opts.MM_PER_UNIT});
+    if(selected.some(e=>!e)){report.issues.push({code:'missing-source-entity'});report.properties=null;report.physical=null;}
+    return {message:report.properties?'Section area='+report.properties.area+' '+report.unit+'²':'Section: '+report.issues.map(x=>x.code).join(', '),report};
+  }
   if (cmdName === 'AREA') {
+    if(values.length>1){const selected=values.map(id=>doc.getEntity(id));if(selected.every(Boolean)){const m=documentMeasurement(contourMeasurement(selected),doc);return {message:m.summary,areaMm2:m.areaMm2,perimeterMm:m.perimeterMm,nativeArea:m.nativeArea,nativePerimeter:m.nativePerimeter,unit:m.unit,issues:m.issues};}}
     if (values.length === 1) {
       const ent = doc.getEntity(values[0]) || session.getEntity(values[0]);
       const m = documentMeasurement(computeEntityAreaAndPerimeter(ent),doc);
@@ -534,7 +543,7 @@ export const CAD_MACRO_COMMANDS = Object.freeze([
   'CAD_NEW', 'EXPORT_DXF', 'UNDO', 'REDO', 'FIT',
   'RECTANGLE', 'RECT', 'POLYGON', 'ELLIPSE', 'LEADER', 'HATCH',
   'BLOCK', 'INSERT', 'LAYISO', 'LAYOFF', 'LAYON', 'LAYCUR',
-  'COPY', 'COPY_ENT', 'SCALE', 'SCALE_ENT', 'ROTATE', 'ARRAY', 'AREA',
+  'COPY', 'COPY_ENT', 'SCALE', 'SCALE_ENT', 'ROTATE', 'ARRAY', 'AREA', 'SECTIONPROPS',
   'DIM_LINEAR', 'DIM_ALIGNED', 'DIM_RADIUS', 'MTEXT',
   'FILLET', 'CHAMFER', 'OFFSET', 'TRIM', 'EXTEND', 'BREAK', 'JOIN', 'EXPLODE', 'MATCHPROP', 'AUTO_BEND', 'AUTO_TEE',
   'LAYER_NEW', 'LAYER_USE', 'LAYER_SET',

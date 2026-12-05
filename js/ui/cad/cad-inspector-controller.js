@@ -20,6 +20,7 @@ import {
   exportToJson,
   copyTableToClipboard,
   buildScheduleSummary,
+  buildSectionPropertyReport,sectionReportRows,exportSectionProperties,
 } from './cad-property-exporter.js';
 import {
   ChangeLayerCommand,
@@ -133,7 +134,26 @@ export class CadInspectorController {
     bar.appendChild(btnCsv);
     bar.appendChild(btnJson);
     bar.appendChild(btnCopy);
+    if(entities.length){const b=document.createElement('button');b.className='cad-inspector-btn';b.textContent='Section Properties';this._styleButton(b);b.onclick=()=>this._showSectionProperties(entities);bar.appendChild(b);}
     return bar;
+  }
+
+  _showSectionProperties(entities,initial={}){
+    this.container.querySelector('[data-section-properties]')?.remove();
+    const panel=document.createElement('div');panel.setAttribute('data-section-properties','');
+    const density=document.createElement('input');density.type='number';density.min='0';density.placeholder='Density (kg/m³, optional)';density.value=initial.densityKgM3??'';
+    const scale=document.createElement('input');scale.type='number';scale.min='0';scale.placeholder='mm per drawing unit (optional override)';scale.value=initial.mmPerUnit??'';
+    const output=document.createElement('div');let report;
+    const button=(label,action)=>{const b=document.createElement('button');b.textContent=label;this._styleButton(b);b.onclick=action;return b;};
+    const compute=()=>{
+      const options={...(density.value!==''?{densityKgM3:Number(density.value)}:{}),...(scale.value!==''?{mmPerUnit:Number(scale.value)}:{})};
+      report=buildSectionPropertyReport(entities,this.cadSession?.document,options);output.replaceChildren();
+      const table=document.createElement('table');
+      for(const [name,value,unit] of sectionReportRows(report)){const tr=document.createElement('tr'),a=document.createElement('td'),b=document.createElement('td');a.textContent=name;b.textContent=(value==null?'—':typeof value==='number'?Number(value.toPrecision(8)).toString():String(value))+(unit?' '+unit:'');tr.append(a,b);table.appendChild(tr);}
+      output.appendChild(table);
+    };
+    panel.append(density,scale,button('Recalculate',compute),button('Section CSV',()=>{compute();exportSectionProperties(report,'csv');}),button('Section JSON',()=>{compute();exportSectionProperties(report,'json');}),output);
+    this.container.appendChild(panel);compute();
   }
 
   _styleButton(btn, isDanger = false) {

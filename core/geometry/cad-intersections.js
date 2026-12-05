@@ -368,3 +368,8 @@ export function findLineBoundaryIntersections(start,end,boundary){
  }
  return results;
 }
+
+/** Compatibility API for C04 contour consumers; use the shared native conic kernel. */
+export function intersectLineEllipse(a,b,e,options={}){
+ try{return intersectNativeLineConic(a,b,conicBasis({type:'ELLIPSE',geometry:e.geometry||e}),{asSegment:Boolean(options.asSegment)}).map(h=>({t:h.t,point:{x:h.point.x,y:h.point.y}}));}catch{return [];}
+}
