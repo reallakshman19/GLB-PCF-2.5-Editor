@@ -55,7 +55,7 @@ function formatPoint(pt) {
   return `${x}, ${y}, ${z}`;
 }
 
-export function computeEntityLength(entity) {
+export function computeEntityLength(entity, metrics = undefined) {
   if (!entity || !entity.geometry) return 0;
   const g = entity.geometry;
   const type = String(entity.type || '').toUpperCase();
@@ -66,18 +66,18 @@ export function computeEntityLength(entity) {
     const dz = (g.end.z || 0) - (g.start.z || 0);
     return Math.sqrt(dx * dx + dy * dy + dz * dz);
   }
-  const metrics = computeEntityAreaAndPerimeter(entity);
+  metrics ??= computeEntityAreaAndPerimeter(entity);
   return metrics?.perimeterMm || 0;
 }
 
-export function computeEntityArea(entity) {
+export function computeEntityArea(entity, metrics = undefined) {
   if (!entity || !entity.geometry) return 0;
   const type = String(entity.type || '').toUpperCase();
   if (type === 'LWPOLYLINE' || type === 'POLYLINE') {
     if (!(entity.geometry.closed ?? entity.geometry.isClosed)) return 0;
   }
   if (type === 'ARC') return 0;
-  const metrics = computeEntityAreaAndPerimeter(entity);
+  metrics ??= computeEntityAreaAndPerimeter(entity);
   return metrics?.areaMm2 || 0;
 }
 

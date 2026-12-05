@@ -172,26 +172,33 @@ export class CadDocumentSession {
   saveDxf(fileName = null) {
     if (!this.document) throw new Error('No active CAD document to save');
     const name = fileName || this.sourceName || 'document.dxf';
-    const bytes = DxfDocumentWriter.writeBytes(this.document);
-    this._savedContentStateId = this.document.contentStateId;
-    this.dirty = false;
-
-    if (typeof window !== 'undefined' && typeof document !== 'undefined' && typeof document.createElement === 'function') {
+    const sourceDocument=this.document, checkpoint=sourceDocument.contentStateId;
+    const bytes=DxfDocumentWriter.writeBytes(sourceDocument);
+    let delivery='bytes-returned', error=null;
+    if(typeof window!=='undefined' && typeof document!=='undefined' && typeof document.createElement==='function'){
+      let url=null;
       try {
-        const blob = new Blob([bytes], { type: 'application/dxf' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = name.endsWith('.dxf') ? name : `${name}.dxf`;
+        url=URL.createObjectURL(new Blob([bytes],{type:'application/dxf'}));
+        const a=document.createElement('a');
+        a.href=url;
+        a.download=name.endsWith('.dxf')?name:`${name}.dxf`;
         a.click();
-        URL.revokeObjectURL(url);
-      } catch (err) {
-        appLogger.error('CAD_SESSION_DOWNLOAD_FAIL', { message: err?.message || String(err) });
+        delivery='download-initiated';
+      }catch(err){
+        delivery='download-failed';
+        error=err?.message||String(err);
+        appLogger.error('CAD_SESSION_DOWNLOAD_FAIL',{message:error});
+      }finally{
+        if(url!==null){
+          // Leave URL alive until the browser has queued the download.
+          try{setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(_){}
+        }
       }
     }
-
-    this._notify('save', { fileName: name, dirty: false });
-    return { bytes, fileName: name };
+    if(this.document===sourceDocument && delivery!=='download-failed')this._savedContentStateId=checkpoint;
+    this._syncDirtyFlag();
+    this._notify('save',{fileName:name,dirty:this.dirty,delivery,error});
+    return {bytes,fileName:name,delivery,error,dirty:this.dirty};
   }
 
   executeCommand(command) {

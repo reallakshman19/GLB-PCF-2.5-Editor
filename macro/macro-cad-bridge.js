@@ -159,7 +159,7 @@ export function executeCadMacroCommand(name, args, ctx) {
 
   if (cmdName === 'EXPORT_DXF') {
     const out = coordinator ? coordinator.saveDxf(values[0] || null) : session.saveDxf(values[0] || null);
-    return { message: `EXPORT_DXF: Saved ${out.fileName || 'drawing-2d.dxf'}` };
+    return { message: out.delivery==='download-failed' ? `EXPORT_DXF: Download failed (${out.error}); bytes prepared` : `EXPORT_DXF: ${out.delivery==='download-initiated'?'Download requested':'Bytes prepared'} ${out.fileName || 'drawing-2d.dxf'}`,delivery:out.delivery };
   }
   if (cmdName === 'UNDO') {
     const res = coordinator ? coordinator.undo() : session.undo();

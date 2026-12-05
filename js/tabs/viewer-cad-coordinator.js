@@ -411,7 +411,7 @@ export class ViewerCadCoordinator {
   saveDxf(fileName = null) {
     if (!this.hasDocument()) return false;
     const out = this.session.saveDxf(fileName);
-    this._ctx?.setViewerStatus(`Exported DXF (${out.fileName})`, 'ok');
+    this._ctx?.setViewerStatus(out.delivery==='download-failed' ? `DXF bytes prepared; download failed: ${out.error}` : `DXF ${out.delivery==='download-initiated'?'download requested':'bytes prepared'} (${out.fileName})`,out.delivery==='download-failed'?'error':'ok');
     return out;
   }
 

@@ -510,18 +510,19 @@ export class CadCommandBar {
       }
       if (cmd === 'EXPORTCSV' || cmd === 'CSV' || cmd === 'EXPORTJSON' || cmd === 'SCHEDULE' || cmd === 'BOM') {
         const selected = coord.inspectorController?.selectedEntities;
-        const targetList = selected?.length ? selected : (coord.cadSession?.document?.entities || []);
+        const cadDoc = (coord.session || coord.cadSession)?.document;
+        const targetList = selected?.length ? selected : (cadDoc?.entities || []);
         if (cmd === 'EXPORTCSV' || cmd === 'CSV') {
-          const csv = exportToCsv(targetList,undefined,coord.cadSession?.document);
+          const csv = exportToCsv(targetList,undefined,cadDoc);
           this.setViewerStatus(`Exported ${targetList.length} entities to CSV`, 'ok');
           return { ok: true, mode: 'schedule-export-csv', count: targetList.length, csv };
         }
         if (cmd === 'EXPORTJSON') {
-          const json = exportToJson(targetList,undefined,coord.cadSession?.document);
+          const json = exportToJson(targetList,undefined,cadDoc);
           this.setViewerStatus(`Exported ${targetList.length} entities to JSON`, 'ok');
           return { ok: true, mode: 'schedule-export-json', count: targetList.length, json };
         }
-        const summary = buildScheduleSummary(targetList,coord.cadSession?.document);
+        const summary = buildScheduleSummary(targetList,cadDoc);
         this.setViewerStatus(
           `Schedule: ${summary.totalEntities} entities | Length=${summary.totalLength.toFixed(1)} ${summary.unit} | Area=${summary.totalArea.toFixed(1)} ${summary.unit}²`,
           'ok'

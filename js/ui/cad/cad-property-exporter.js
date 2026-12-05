@@ -34,8 +34,9 @@ export function buildEntityPropertyRecord(entity, cadDoc = null) {
   const layer = entity.layerId || entity.layer || '0';
   const color = s.colorIndex != null ? String(s.colorIndex) : (s.colorMode || 'BYLAYER');
 
-  const length = computeEntityLength(entity);
-  const area = computeEntityArea(entity);
+  const metrics = computeEntityAreaAndPerimeter(entity);
+  const length = computeEntityLength(entity,metrics);
+  const area = computeEntityArea(entity,metrics);
 
   const verts = Array.isArray(g.vertices) ? g.vertices : [];
   const startPt = g.start || ((type === 'LEADER' || type === 'LWPOLYLINE' || type === 'POLYLINE') && verts.length ? verts[0] : null) || g.insertionPoint || g.point || null;
@@ -91,7 +92,7 @@ export function buildEntityPropertyRecord(entity, cadDoc = null) {
     angle: roundNum(angleVal, 2),
     scale: scaleVal,
     centerZ:roundNum(g.center?.z),unit:nativeMeasurementUnits(cadDoc).unit,
-    measurementMethod:type==='SPLINE'?(computeEntityAreaAndPerimeter(entity)?.method||'unavailable'):'',
+    measurementMethod:type==='SPLINE'?(metrics?.method||'unavailable'):'',
   };
 }
 
@@ -107,8 +108,9 @@ export function buildScheduleSummary(entities = [], cadDoc = null) {
     const layer = ent.layerId || ent.layer || '0';
     byType[type] = (byType[type] || 0) + 1;
     byLayer[layer] = (byLayer[layer] || 0) + 1;
-    totalLength += computeEntityLength(ent);
-    totalArea += computeEntityArea(ent);
+    const metrics=computeEntityAreaAndPerimeter(ent);
+    totalLength += computeEntityLength(ent,metrics);
+    totalArea += computeEntityArea(ent,metrics);
   }
 
   return {
