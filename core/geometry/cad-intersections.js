@@ -232,6 +232,7 @@ export function getEntitySegments(entity) {
         entity,
       }];
     }
+    case 'ELLIPSE': return [{type:'ELLIPSE',center:g.center,majorAxis:g.majorAxis,ratio:g.ratio,startParam:g.startParam??0,endParam:g.endParam??2*Math.PI,entity}];
     case 'LWPOLYLINE':
     case 'POLYLINE': {
       const vertices = (g.vertices || []).map(v=>({...v,z:(g.is3D || (entity.attributes?.flags&8)) ? v.z ?? 0 : g.elevation ?? v.z ?? 0}));
@@ -289,7 +290,9 @@ export function findEntityIntersections(entA, entB, options = { asSegments: true
 
   for (const sA of segsA) {
     for (const sB of segsB) {
-      if (sA.type === 'LINE' && sB.type === 'LINE') {
+      if(sA.type==='LINE'&&sB.type==='ELLIPSE'){for(const h of intersectLineEllipse(sA.start,sA.end,sB,{asSegment:options.asSegments}))results.push({...h.point,tA:h.t});}
+      else if(sA.type==='ELLIPSE'&&sB.type==='LINE'){for(const h of intersectLineEllipse(sB.start,sB.end,sA,{asSegment:options.asSegments}))results.push({...h.point,tB:h.t});}
+      else if (sA.type === 'LINE' && sB.type === 'LINE') {
         const hit = intersectLineLine(sA.start, sA.end, sB.start, sB.end, options);
         if (hit) results.push({ x: hit.point.x, y: hit.point.y, tA: hit.t, tB: hit.u });
       } else if (sA.type === 'LINE' && (sB.type === 'CIRCLE' || sB.type === 'ARC')) {
@@ -332,4 +335,15 @@ export function findEntityIntersections(entA, entB, options = { asSegments: true
   }
 
   return unique;
+}
+
+/** Coplanar line/ellipse intersection through normalized native axis coordinates. */
+export function intersectLineEllipse(a,b,e,options={}){
+ const u=e.majorAxis,c=e.center,r=e.ratio;
+ if(!u||!c||!(r>0&&r<=1))return [];
+ const len=Math.hypot(u.x,u.y),minor=len*r;if(!(len>0&&minor>0))return [];
+ const map=q=>({x:((q.x-c.x)*u.x+(q.y-c.y)*u.y)/(len*len),y:((q.y-c.y)*u.x-(q.x-c.x)*u.y)/(len*minor)});
+ const s=e.startParam??0,t=e.endParam??2*Math.PI,wrap=x=>((x%(2*Math.PI))+2*Math.PI)%(2*Math.PI),sweep=wrap(t-s)||2*Math.PI;
+ return intersectLineCircle(map(a),map(b),{x:0,y:0},1,options).filter(h=>wrap(Math.atan2(h.point.y,h.point.x)-s)<=sweep+1e-10)
+  .map(h=>({t:h.t,point:{x:a.x+(b.x-a.x)*h.t,y:a.y+(b.y-a.y)*h.t}}));
 }

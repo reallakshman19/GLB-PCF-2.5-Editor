@@ -1,3 +1,4 @@
+import {contourMeasurement} from '../core/geometry/cad-contours.js';
 import { nativeMeasurementUnits } from '../formats/dxf/dxf-units.js';
 /**
  * macro/macro-cad-bridge.js
@@ -456,6 +457,7 @@ export function executeCadMacroCommand(name, args, ctx) {
     return commitCommand(target, new ArrayEntitiesCommand(ids, params), ctx, `ARRAY (${mode}) created copies`);
   }
   if (cmdName === 'AREA') {
+    if(values.length>1){const selected=values.map(id=>doc.getEntity(id));if(selected.every(Boolean)){const m=documentMeasurement(contourMeasurement(selected),doc);return {message:m.summary,areaMm2:m.areaMm2,perimeterMm:m.perimeterMm,nativeArea:m.nativeArea,nativePerimeter:m.nativePerimeter,unit:m.unit,issues:m.issues};}}
     if (values.length === 1) {
       const ent = doc.getEntity(values[0]) || session.getEntity(values[0]);
       const m = documentMeasurement(computeEntityAreaAndPerimeter(ent),doc);

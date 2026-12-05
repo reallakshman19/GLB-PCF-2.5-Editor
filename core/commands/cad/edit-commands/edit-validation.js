@@ -19,8 +19,8 @@ export function validateEditing(command,entities,document) {
   const z=planeZ(entities[0]);
   for(const e of [...entities,...reads])if(Math.abs(planeZ(e)-z)>1e-8)throw new Error('Source operands are not coplanar');
  }
- if(command.name==='TRIM' && !['LINE','CIRCLE'].includes(entities[0].type))throw new Error('Unsupported Trim type');
- if(command.name==='EXTEND' && (entities[0].type!=='LINE' || reads.some(e=>e.type!=='LINE')))throw new Error('Unsupported Extend boundary');
+ if(command.name==='TRIM' && !['LINE','CIRCLE','ARC'].includes(entities[0].type))throw new Error('Unsupported Trim type');
+ if(command.name==='EXTEND' && (entities[0].type!=='LINE' || reads.some(e=>!['LINE','CIRCLE','ARC','ELLIPSE','LWPOLYLINE','POLYLINE'].includes(e.type))))throw new Error('Unsupported Extend boundary');
  if(command.name==='OFFSET') {
    const e=entities[0],g=e.geometry;
    if(!(command.distance>0))throw new Error('Positive offset required');

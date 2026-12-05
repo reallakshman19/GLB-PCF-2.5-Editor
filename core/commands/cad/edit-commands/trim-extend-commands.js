@@ -19,6 +19,7 @@ import {
   normalizeAngle,
   isAngleBetween,
   intersectLineLine,
+  intersectLineCircle,intersectLineArc,getEntitySegments,intersectLineEllipse,
 } from '../../../geometry/cad-intersections.js';
 
 const EPSILON = 1e-4;
@@ -160,48 +161,37 @@ export class TrimEntitiesCommand extends CadCommand {
         this.createdEntities.push(splitLine);
         changeSet.addAdded(splitLine);
       }
-    } else if (type === 'CIRCLE' && allHits.length >= 2) {
-      // Circle trimmed by 2+ hits becomes an ARC.
-      // Build all arc spans between consecutive cut points and discard the one containing clickAngle.
-      const c = target.geometry.center;
-
-      const angles = allHits.map((h) => normalizeAngle((Math.atan2(h.y - c.y, h.x - c.x) * 180) / Math.PI));
-      angles.sort((a, b) => a - b);
-      for(let i=angles.length-1;i>0;i--)if(Math.abs(angles[i]-angles[i-1])<1e-8)angles.splice(i,1);
-      if(angles.length<2)return changeSet;
-
-      const clickAngle = normalizeAngle((Math.atan2(this.clickPoint.y - c.y, this.clickPoint.x - c.x) * 180) / Math.PI);
-
-      // Build spans: [angles[0]->angles[1]], [angles[1]->angles[2]], ..., [angles[n-1]->angles[0] (wrapping)]
-      const n = angles.length;
-      let arcStart = null;
-      let arcEnd = null;
-
-      for (let i = 0; i < n; i++) {
-        const spanStart = angles[i];
-        const spanEnd = angles[(i + 1) % n];
-        if (isAngleBetween(clickAngle, spanStart, spanEnd)) {
-          // This span is clicked — discard it. The kept arc goes the other way.
-          // arcStart = spanEnd, arcEnd = spanStart (the complementary arc)
-          arcStart = spanEnd;
-          arcEnd = spanStart;
-          break;
-        }
+    } else if(type==='ARC'||type==='CIRCLE'){
+      const g=target.geometry,c=g.center,start=type==='CIRCLE'?0:normalizeAngle(g.startAngle??0);
+      const sweep=type==='CIRCLE'?360:normalizeAngle((g.endAngle??360)-start)||360;
+      const param=q=>normalizeAngle(Math.atan2(q.y-c.y,q.x-c.x)*180/Math.PI-start);
+      const cuts=[...new Set(allHits.map(param).sort((a,b)=>a-b).filter((t,i,a)=>i===0||t-a[i-1]>1e-8))];
+      const pick=param(this.clickPoint);let kept=[];
+      if(type==='CIRCLE'){
+        if(cuts.length<2)return changeSet;
+        const i=cuts.findIndex((t,j)=>{const e=cuts[(j+1)%cuts.length];return j===cuts.length-1?pick>=t||pick<e:pick>=t&&pick<e;});
+        if(i<0)return changeSet;
+        kept=[[cuts[(i+1)%cuts.length],cuts[i]+(i===cuts.length-1?0:360)]];
+      }else{
+        const inner=cuts.filter(t=>t>1e-8&&t<sweep-1e-8);
+        if(!inner.length)return changeSet;
+        const ends=[0,...inner,sweep];
+        const selected=pick<=sweep?pick:(360-pick<pick-sweep?0:sweep);
+        const i=ends.findIndex((t,j)=>j<ends.length-1&&selected>=t&&(selected<ends[j+1]||j===ends.length-2));
+        if(i<0)return changeSet;
+        if(ends[i]>0)kept.push([0,ends[i]]);
+        if(ends[i+1]<sweep)kept.push([ends[i+1],sweep]);
       }
-
-      // Fallback: if no span matched (shouldn't happen), keep first->second
-      if (arcStart === null) {
-        arcStart = angles[1];
-        arcEnd = angles[0];
+      if(!kept.length)return changeSet;
+      const geometry=([a,b])=>({...cloneNativeValue(g),startAngle:normalizeAngle(start+a),endAngle:normalizeAngle(start+b)});
+      const first=geometry(kept[0]),extra=kept.slice(1).map(geometry);
+      target.type='ARC';target.geometry=first;target.markModified();
+      changeSet.addModified(target.id,target,this.beforeSnapshot,snapshotEntityState(target));
+      for(const g of extra){
+        const piece=new DxfEntity({type:'ARC',layerId:target.layerId,space:target.space,style:cloneNativeValue(target.style),geometry:g,attributes:cloneNativeValue(target.attributes),state:{modified:true,generated:true}});
+        piece.ownerHandle=target.ownerHandle;piece.layoutId=target.layoutId;piece.source.copiedRawTags=target.source.rawTags.slice();
+        addGenerated(document,piece);this.createdEntities.push(piece);changeSet.addAdded(piece);
       }
-
-      // Convert circle entity into ARC
-      target.type = 'ARC';
-      target.geometry.startAngle = arcStart;
-      target.geometry.endAngle = arcEnd;
-      target.markModified();
-
-      changeSet.addModified(target.id, target, this.beforeSnapshot, snapshotEntityState(target));
     }
 
     this.executed = true;
@@ -287,20 +277,14 @@ export class ExtendEntitiesCommand extends CadCommand {
     let bestT = Infinity;
     let bestPoint = null;
 
-    for (const b of boundaries) {
-      if (b.type === 'LINE') {
-        const bs = b.geometry.start;
-        const be = b.geometry.end;
-        const rayPoint = { x: origin.x + dirX, y: origin.y + dirY };
-        const hit = intersectLineLine(origin, rayPoint, bs, be, { asSegments: false });
-
-        if (hit && hit.t > EPSILON && hit.u >= -EPSILON && hit.u <= 1 + EPSILON) {
-          if (hit.t < bestT) {
-            bestT = hit.t;
-            bestPoint = hit.point;
-          }
-        }
-      }
+    const rayPoint={x:origin.x+dirX,y:origin.y+dirY};
+    for(const b of boundaries)for(const seg of getEntitySegments(b)){
+      let hits=[];
+      if(seg.type==='LINE'){const hit=intersectLineLine(origin,rayPoint,seg.start,seg.end);if(hit&&hit.u>=-1e-9&&hit.u<=1+1e-9)hits=[hit];}
+      else if(seg.type==='CIRCLE')hits=intersectLineCircle(origin,rayPoint,seg.center,seg.radius);
+      else if(seg.type==='ARC')hits=intersectLineArc(origin,rayPoint,seg.center,seg.radius,seg.startAngle,seg.endAngle);
+      if(seg.type==='ELLIPSE')hits=intersectLineEllipse(origin,rayPoint,seg);
+      for(const hit of hits)if(hit.t>EPSILON&&hit.t<bestT){bestT=hit.t;bestPoint=hit.point;}
     }
 
     if (!bestPoint) return changeSet;

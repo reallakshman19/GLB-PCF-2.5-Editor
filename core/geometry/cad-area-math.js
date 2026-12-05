@@ -252,8 +252,8 @@ export function documentMeasurement(metrics,document) {
   if(!metrics)return metrics;
   const {unit,mmPerUnit}=nativeMeasurementUnits(document);
   const area=metrics.areaMm2,length=metrics.perimeterMm;
-  const areaMm2=mmPerUnit==null?null:area*mmPerUnit**2,perimeterMm=mmPerUnit==null?null:length*mmPerUnit;
+  const areaMm2=mmPerUnit==null||area==null?null:area*mmPerUnit**2,perimeterMm=mmPerUnit==null?null:length*mmPerUnit;
   const label=(metrics.entityType||'AREA')+(metrics.method==='fallback-polygon'?' (polygon estimate)':metrics.approximate?' (numerical)':'');
   return {...metrics,unit,nativeArea:area,nativePerimeter:length,areaMm2,perimeterMm,areaM2:areaMm2==null?null:areaMm2/1e6,
-    summary:unit==='mm'?formatAreaSummary(area,length,label):label+': Area='+area.toFixed(2)+' '+unit+'² | Perimeter='+length.toFixed(2)+' '+unit};
+    summary:area==null?label+': Area unavailable ('+(metrics.issues?.map(x=>x.code).join(', ')||'unresolved')+') | Closed boundary length='+length.toFixed(2)+' '+unit:unit==='mm'?formatAreaSummary(area,length,label):label+': Area='+area.toFixed(2)+' '+unit+'² | Perimeter='+length.toFixed(2)+' '+unit};
 }
