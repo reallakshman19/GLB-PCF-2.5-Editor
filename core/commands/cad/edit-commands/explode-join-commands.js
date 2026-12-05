@@ -15,8 +15,7 @@ import { CadCommand } from '../cad-command.js';
 import { ChangeSet, snapshotEntityState, restoreEntityState, cloneNativeValue } from '../change-set.js';
 import { DxfEntity } from '../../../../formats/dxf/model/dxf-entity.js';
 import { pointDistance, normalizeAngle, bulgeToArc } from '../../../geometry/cad-intersections.js';
-import {resolveEntityStyle} from '../../../../formats/dxf/render/dxf-style-resolver.js';
-import { createInsertTransform, transformPoint } from '../../../../formats/dxf/render/dxf-block-renderer.js';
+import {planInsertExplosion} from './explode-occurrence.js';
 
 const EPSILON = 1e-3;
 
@@ -49,87 +48,15 @@ export class ExplodeCommand extends CadCommand {
       const type = String(entity.type).toUpperCase();
 
       if (type === 'INSERT') {
-        const blockName = entity.attributes?.blockName;
-        const block = document.getBlock(blockName);
-        if (!block) continue;
-
-        const snap = snapshotEntityState(entity);
-        const res = document.removeEntity(entity);
-        if (res) {
-          this.removedEntities.push({ entity: res.entity, index: originalPositions.get(res.entity.id), snapshot: snap });
-          changeSet.addDeleted(res.entity, res.index);
-        }
-
-        const transform = createInsertTransform(
-          entity.geometry?.insertionPoint,
-          entity.geometry?.scale,
-          entity.geometry?.rotation
-        );
-        const basePoint = block.basePoint || { x: 0, y: 0, z: 0 };
-
-        for (const child of block.entities) {
-          if (child.state?.deleted) continue;
-
-          // Determine exploded layer & color inheritance
-          const isLayer0 = String(child.layerId || '0').trim() === '0';
-          const layerId = isLayer0 ? entity.layerId : child.layerId;
-
-          const childStyle = cloneNativeValue(child.style || {});
-          const inherited=resolveEntityStyle(entity,document);
-          if (childStyle.colorMode === 'BYBLOCK' || childStyle.colorIndex===0) {
-            childStyle.colorMode = 'INDEXED';
-            childStyle.colorIndex = inherited.colorIndex || 7;
-            childStyle.trueColor = inherited.colorSource==='TRUECOLOR' ? inherited.color : null;
-          }
-
-          if(childStyle.lineType==='BYBLOCK'){childStyle.lineType=inherited.lineType;childStyle.lineTypeMode='EXPLICIT';}
-          if(childStyle.lineWeight===-2){childStyle.lineWeight=Math.round(inherited.lineWeight*100);childStyle.lineWeightMode='EXPLICIT';}
-          // Transform child geometry
-          const childGeom = cloneNativeValue(child.geometry || {});
-          if (childGeom.start) childGeom.start = transformPoint(childGeom.start, transform, basePoint);
-          if (childGeom.end) childGeom.end = transformPoint(childGeom.end, transform, basePoint);
-          if (childGeom.center) childGeom.center = transformPoint(childGeom.center, transform, basePoint);
-          if (childGeom.point) childGeom.point = transformPoint(childGeom.point, transform, basePoint);
-          if (childGeom.insertionPoint) childGeom.insertionPoint = transformPoint(childGeom.insertionPoint, transform, basePoint);
-
-          if (childGeom.radius != null) {
-            const avgScale = (Math.abs(transform.scale.x) + Math.abs(transform.scale.y)) / 2;
-            childGeom.radius *= avgScale;
-          }
-
-          if (child.type === 'ARC') {
-            childGeom.startAngle = normalizeAngle((childGeom.startAngle || 0) + transform.rotationDeg);
-            childGeom.endAngle = normalizeAngle((childGeom.endAngle || 0) + transform.rotationDeg);
-          }
-
-          if (Array.isArray(childGeom.vertices)) {
-            childGeom.vertices = childGeom.vertices.map((v) => {
-              const tp = transformPoint(v, transform, basePoint);
-              if (v.bulge != null) tp.bulge = v.bulge;
-              if(v.startWidth!=null)tp.startWidth=v.startWidth*transform.scale.x;
-              if(v.endWidth!=null)tp.endWidth=v.endWidth*transform.scale.x;
-              return tp;
-            });
-          }
-
-          if(childGeom.constantWidth!=null)childGeom.constantWidth*=transform.scale.x;
-          if(childGeom.elevation!=null)childGeom.elevation=(entity.geometry.insertionPoint.z ?? 0)+(childGeom.elevation-(basePoint.z ?? 0))*transform.scale.z;
-          const explodedChild = new DxfEntity({
-            type: child.type,
-            layerId,
-            space: entity.space,
-            style: childStyle,
-            geometry: childGeom,
-            attributes: cloneNativeValue(child.attributes || {}),
-            state: { modified: true, generated: true },
-          });
-
-          
-
-          explodedChild.ownerHandle=entity.ownerHandle;explodedChild.layoutId=entity.layoutId;explodedChild.source.copiedRawTags=child.source.rawTags.slice();
-          addGenerated(document,explodedChild);
-          this.createdEntities.push(explodedChild);
-          changeSet.addAdded(explodedChild);
+        const plan=planInsertExplosion(entity,document);
+        const snap=snapshotEntityState(entity),res=document.removeEntity(entity);
+        if(res){this.removedEntities.push({entity:res.entity,index:originalPositions.get(res.entity.id),snapshot:snap});changeSet.addDeleted(res.entity,res.index);}
+        for(const row of plan){
+          const child=row.child;
+          const out=new DxfEntity({type:row.type,layerId:row.layerId,space:entity.space,style:row.style,geometry:row.geometry,
+            attributes:cloneNativeValue(child.attributes||{}),state:{modified:true,generated:true}});
+          out.ownerHandle=entity.ownerHandle;out.layoutId=entity.layoutId;out.source.copiedRawTags=child.source.rawTags.slice();
+          addGenerated(document,out);this.createdEntities.push(out);changeSet.addAdded(out);
         }
       } else if (type === 'LWPOLYLINE' || type === 'POLYLINE') {
         const vertices = entity.geometry?.vertices || [];

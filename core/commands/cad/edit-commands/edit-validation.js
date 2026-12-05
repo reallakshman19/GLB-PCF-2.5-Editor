@@ -1,4 +1,5 @@
-/** This milestone supports horizontal source planes. Other native bases reject explicitly. */
+import {planInsertExplosion} from './explode-occurrence.js';
+/** Horizontal edit tools retain their existing working-plane semantics. */
 export function planeZ(entity) {
  const g=entity.geometry,n=g.extrusion;
  if(n && (n.x || n.y || n.z!==1))throw new Error('Tilted OCS edit is unsupported');
@@ -14,8 +15,10 @@ export function validateEditing(command,entities,document) {
  const reads=(command.cuttingEdgeIds || command.boundaryEdgeIds || []).map(id=>{
    const e=document.getEntity(id);if(!e || e.state.deleted)throw new Error('Missing cutting/boundary source');return e;
  });
- const z=planeZ(entities[0]);
- for(const e of [...entities,...reads])if(Math.abs(planeZ(e)-z)>1e-8)throw new Error('Source operands are not coplanar');
+ if(command.name!=='EXPLODE'){
+  const z=planeZ(entities[0]);
+  for(const e of [...entities,...reads])if(Math.abs(planeZ(e)-z)>1e-8)throw new Error('Source operands are not coplanar');
+ }
  if(command.name==='TRIM' && !['LINE','CIRCLE'].includes(entities[0].type))throw new Error('Unsupported Trim type');
  if(command.name==='EXTEND' && (entities[0].type!=='LINE' || reads.some(e=>e.type!=='LINE')))throw new Error('Unsupported Extend boundary');
  if(command.name==='OFFSET') {
@@ -46,9 +49,7 @@ export function validateEditing(command,entities,document) {
  if(command.name==='EXPLODE')for(const e of entities) {
    cleanClosure(e);
    if(e.type==='INSERT') {
-     const g=e.geometry,s=g.scale || {x:1,y:1,z:1},block=document.getBlock(e.attributes.blockName);
-     if(!block || (s.x ?? 1)!==(s.y ?? 1) || (s.x ?? 1)<=0 || (s.z ?? 1)<=0 || (e.attributes.columns || 1)>1 || (e.attributes.rows || 1)>1)throw new Error('Unsupported nonuniform/mirrored/array INSERT Explode');
-     for(const child of block.entities) {planeZ(child);if(child.source.rawTags.some(t=>[102,1005,340,350,360].includes(t.code)))throw new Error('Unsupported block child reference closure');if(!['LINE','POINT','CIRCLE','ARC','LWPOLYLINE'].includes(child.type))throw new Error('Unsupported block child Explode');}
-   }else if(!['LWPOLYLINE','POLYLINE'].includes(e.type) || e.geometry.vertices.some(v=>v.startWidth || v.endWidth) || e.geometry.constantWidth || (e.attributes.flags & (8|16|64)))throw new Error('Unsupported polyline width/3D Explode');
+     planInsertExplosion(e,document);
+   }else if((planeZ(e),false)||!['LWPOLYLINE','POLYLINE'].includes(e.type) || e.geometry.vertices.some(v=>v.startWidth || v.endWidth) || e.geometry.constantWidth || (e.attributes.flags & (8|16|64)))throw new Error('Unsupported polyline width/3D Explode');
  }
 }

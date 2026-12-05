@@ -47,10 +47,19 @@ test('Native INSERT Explode retains child bulge and scaled widths in Save/replay
    const e=next.entities[0];assert.equal(e.type,'LWPOLYLINE');assert.equal(e.geometry.vertices[0].x,100);assert.equal(e.geometry.vertices[1].x,104);assert.equal(e.geometry.vertices[0].bulge,1);assert.equal(e.geometry.vertices[0].startWidth,0.2);assert.equal(e.geometry.vertices[0].endWidth,0.4);assert.equal(e.geometry.elevation,5);
  });
 });
-test('Native nonuniform, mirrored and MINSERT Explode reject atomically',()=>{
- for(const fields of [['41','2','42','1'],['41','-1','42','-1'],['70','2','44','10']]) {
-   const input=blockInsert(fields),d=P.parse(input),h=new CommandHistory();assert.throws(()=>h.execute(new ExplodeCommand([d.entities[0].id]),d));assert.equal(W.write(d),input);assert.equal(h.undoCount,0);
- }
+test('Nonuniform width polyline Explode remains unchanged when not representable',()=>{
+ const input=blockInsert(['41','2','42','1']),d=P.parse(input),h=new CommandHistory();
+ assert.throws(()=>h.execute(new ExplodeCommand([d.entities[0].id]),d));assert.equal(W.write(d),input);assert.equal(h.undoCount,0);
+});
+test('Native MINSERT Explode retains placed geometry and undo/replay',()=>{
+ reversible(blockInsert(['70','2','44','10']),d=>new ExplodeCommand([d.entities[0].id]),next=>{
+  assert.equal(next.entities.length,2);assert.equal(next.entities[0].geometry.vertices[0].x,100);assert.equal(next.entities[1].geometry.vertices[0].x,110);
+ });
+});
+test('Native mirrored similarity Explode retains width and bulge',()=>{
+ reversible(blockInsert(['41','-1','42','-1']),d=>new ExplodeCommand([d.entities[0].id]),next=>{
+  const e=next.entities[0];assert.equal(e.geometry.vertices[0].x,100);assert.equal(e.geometry.vertices[1].x,98);assert.equal(e.geometry.vertices[0].bulge,1);
+ });
 });
 test('Native LW Copy preserves opaque tokens and independent geometry without circular JSON cloning',()=>{
  reversible(wrap(['0','LWPOLYLINE','5','A1','8','0','90','2','38','5','10','0','20','0','42','1','10','2','20','0','1001','APP','1000','opaque']),d=>new CopyEntitiesCommand([d.entities[0].id],10,0),(next,d)=>{

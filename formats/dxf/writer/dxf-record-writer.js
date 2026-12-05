@@ -108,7 +108,8 @@ export function encodeRecord(entity, doc, newline, preserveFrom = null) {
     }
   }
   const raw=preserveFrom?.source?.rawTags || entity.source?.copiedRawTags || [];
-  const native=new Set(nativeTags(raw)), codes=new Set(GEOMETRY_CODES[preserveFrom?.type || entity.type] || []);
+  const originalType=preserveFrom?.type || raw.find(t=>t.code===0)?.value?.trim()?.toUpperCase() || entity.type;
+  const native=new Set(nativeTags(raw)), codes=new Set(GEOMETRY_CODES[originalType] || []);
   // Opaque application groups/XDATA are copied verbatim, including original spacing/newlines.
   const opaque=[];
   for(const t of raw)if(!native.has(t) || (!COMMON.has(t.code) && t.code!==100 && !codes.has(t.code) && ![210,220,230].includes(t.code)))opaque.push(doc.tokenStream.byteSlice(t.start,t.end));
