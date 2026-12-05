@@ -2,7 +2,7 @@ import {isMeshEntity,meshTopology,meshMetrics} from '../../../geometry/cad/nativ
 import {sectionPropertyReport} from '../../../core/geometry/cad-section-properties.js';
 import {collectOccurrences,occurrenceIdentity} from '../../../formats/dxf/render/dxf-occurrence.js';
 import {occurrenceMetrics} from '../../../core/geometry/cad-occurrence-metrics.js';
-import { nativeMeasurementUnits } from '../../../formats/dxf/dxf-units.js';
+import { nativeMeasurementUnits } from '../../../formats/dxf/native-units.js';
 import { computeEntityAreaAndPerimeter } from '../../../core/geometry/cad-area-math.js';
 /**
  * js/ui/cad/cad-property-exporter.js

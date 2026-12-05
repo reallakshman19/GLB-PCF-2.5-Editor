@@ -1,4 +1,4 @@
-import {affinePoint,affineVector,ocsAffine,multiplyAffine,cross3,inverseOcsPoint,transformConic,affineMetrics} from './affine3d.js';
+import {affinePoint,affineVector,ocsAffine,multiplyAffine,cross3,dot3,inverseOcsPoint,transformConic,affineMetrics} from './affine3d.js';
 import {bulgeArc} from './native-curves.js';
 const unit=p=>{const n=Math.hypot(p.x,p.y,p.z??0);if(!(n>0))throw Error('Degenerate polyline plane');return {x:p.x/n,y:p.y/n,z:p.z/n};};
 export function polylineHasWidth(g){return Boolean(g.constantWidth||g.startWidth||g.endWidth||(g.vertices||[]).some(v=>v.startWidth||v.endWidth));}
@@ -9,9 +9,12 @@ export function transformPolylineCenterline(entity,m,{segmentsOnly=false}={}){
  const plane=multiplyAffine(m,ocsAffine(g.extrusion)),s=affineMetrics(plane),curved=vertices.some(v=>v.bulge),width=polylineHasWidth(g);
  const toWorld=v=>affinePoint({x:v.x,y:v.y,z:g.elevation??v.z??0},plane);
  if(!segmentsOnly&&(!curved||s.similarity)&&(!width||s.similarity)){
-  const x=affineVector({x:1,y:0,z:0},plane),y=affineVector({x:0,y:1,z:0},plane),n=unit(cross3(x,y)),target=ocsAffine(n);
+  const x=affineVector({x:1,y:0,z:0},plane),y=affineVector({x:0,y:1,z:0},plane);
+  let n=unit(cross3(x,y)),reflected=false;
+  if(dot3(n,affineVector({x:0,y:0,z:1},plane))<0){n={x:-n.x,y:-n.y,z:-n.z};reflected=true;}
+  const target=ocsAffine(n);
   const convert=v=>inverseOcsPoint(toWorld(v),target);
-  const v=vertices.map(a=>{const q=convert(a);return {...a,x:q.x,y:q.y,...(a.z!=null?{z:q.z}:{}),...(a.startWidth!=null?{startWidth:a.startWidth*s.x}:{}),...(a.endWidth!=null?{endWidth:a.endWidth*s.x}:{})};});
+  const v=vertices.map(a=>{const q=convert(a);return {...a,x:q.x,y:q.y,...(a.z!=null?{z:q.z}:{}),...(reflected&&a.bulge!=null?{bulge:-a.bulge}:{}),...(a.startWidth!=null?{startWidth:a.startWidth*s.x}:{}),...(a.endWidth!=null?{endWidth:a.endWidth*s.x}:{})};});
   return [{type:entity.type,geometry:{...g,vertices:v,elevation:convert({x:0,y:0}).z,extrusion:n,...(g.constantWidth!=null?{constantWidth:g.constantWidth*s.x}:{}),...(g.startWidth!=null?{startWidth:g.startWidth*s.x}:{}),...(g.endWidth!=null?{endWidth:g.endWidth*s.x}:{})}}];
  }
  if(width&&!segmentsOnly)throw Error('Nonuniform stroke width requires explicit filled-region conversion');

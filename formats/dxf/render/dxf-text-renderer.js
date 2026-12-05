@@ -1,4 +1,4 @@
-import { affinePoint, ocsAffine, boundsOfPoints } from '../../../geometry/cad/affine3d.js';
+import { affinePoint, affineVector, ocsAffine, boundsOfPoints } from '../../../geometry/cad/affine3d.js';
 import { occurrenceIdentity } from './dxf-occurrence.js';
 /**
  * formats/dxf/render/dxf-text-renderer.js
@@ -241,8 +241,15 @@ export function projectTextPrimitive(entity, resolvedStyle, transform, blockCont
 
   // Bounds are estimated font metrics, but every corner uses the full affine transform.
   const plane = ocsAffine(entity.geometry?.extrusion);
+  const anchor = geomInfo.position;
   const toWorld = p => {
-    const local = entity.type === 'MTEXT' ? { ...p } : affinePoint(p, plane);
+    const local = entity.type === 'MTEXT'
+      ? {
+          x: anchor.x + affineVector({ x: p.x - anchor.x, y: p.y - anchor.y, z: (p.z ?? anchor.z) - anchor.z }, plane).x,
+          y: anchor.y + affineVector({ x: p.x - anchor.x, y: p.y - anchor.y, z: (p.z ?? anchor.z) - anchor.z }, plane).y,
+          z: anchor.z + affineVector({ x: p.x - anchor.x, y: p.y - anchor.y, z: (p.z ?? anchor.z) - anchor.z }, plane).z,
+        }
+      : affinePoint(p, plane);
     return transform ? affinePoint(local, transform.matrix, blockContext?.basePoint) : local;
   };
   const localBounds = estimateTextBounds(lines, geomInfo);

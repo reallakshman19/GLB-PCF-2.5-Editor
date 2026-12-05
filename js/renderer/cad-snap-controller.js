@@ -165,7 +165,55 @@ export class CadSnapController {
               },
             });
           }
+        } else if (type === 'ELLIPSE' && prim.center) {
+          const major = prim.majorAxis || prim.axisX;
+          if (!major) continue;
+          const axisLen = Math.hypot(major.x, major.y, major.z || 0);
+          let ratio = Number(prim.sourceRatio ?? prim.ratio);
+          if (!Number.isFinite(ratio) && prim.axisY && axisLen > 0) {
+            ratio = Math.hypot(prim.axisY.x, prim.axisY.y, prim.axisY.z || 0) / axisLen;
+          }
+          if (!axisLen || !Number.isFinite(ratio) || ratio <= 0) continue;
+          const extX = Math.max(axisLen, 1) + pad;
+          if (checkBounds && (px < prim.center.x - extX || px > prim.center.x + extX || py < prim.center.y - extX || py > prim.center.y + extX)) continue;
+          entities.push({
+            id: prim.primitiveId || prim.sourceEntityId || `prim-${i}`,
+            type: 'ELLIPSE',
+            handle: prim.handle || `H${i}`,
+            geometry: {
+              center: { x: prim.center.x, y: prim.center.y, z: prim.center.z || 0 },
+              majorAxis: { x: major.x, y: major.y, z: major.z || 0 },
+              ratio: Math.min(1, ratio),
+              startParam: prim.startParam ?? ((prim.startAngle ?? 0) * Math.PI) / 180,
+              endParam: prim.endParam ?? ((prim.endAngle ?? 360) * Math.PI) / 180,
+            },
+          });
+        } else if (type === 'SPLINE' && Array.isArray(prim.controlPoints) && prim.controlPoints.length >= 2) {
+          entities.push({
+            id: prim.primitiveId || prim.sourceEntityId || `prim-${i}`,
+            type: 'SPLINE',
+            handle: prim.handle || `H${i}`,
+            geometry: {
+              degree: prim.degree || 3,
+              knots: prim.knots || [],
+              controlPoints: prim.controlPoints,
+              weights: prim.weights || [],
+              fitPoints: prim.fitPoints || [],
+            },
+          });
         } else if (type === 'LWPOLYLINE' || type === 'POLYLINE') {
+          if (Array.isArray(prim.vertices) && prim.vertices.some((v) => Number(v?.bulge))) {
+            entities.push({
+              id: prim.primitiveId || prim.sourceEntityId || `prim-${i}`,
+              type: 'LWPOLYLINE',
+              handle: prim.handle || `H${i}`,
+              geometry: {
+                vertices: prim.vertices,
+                closed: Boolean(prim.closed),
+              },
+            });
+            continue;
+          }
           const pts = prim.points || [];
           if (pts.length >= 2) {
             for (let j = 0; j < pts.length - 1; j++) {

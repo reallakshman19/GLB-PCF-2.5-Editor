@@ -229,8 +229,27 @@ export class CadMarqueeController {
 
     const distPx = Math.hypot(currX - this.startScreen.x, currY - this.startScreen.y);
     if (distPx < 4) {
+      const pickPt = this._pickWorldPoint(ev, 0) || this.startWorld;
+      const selManager = this.cadSession?.selectionManager;
+      const spatialIndex = this.cadSession?.spatialIndex;
       this.startScreen = null;
       this.startWorld = null;
+      if (pickPt && selManager && spatialIndex) {
+        const cam = this.renderer?._camera;
+        const tol = cam?.isOrthographicCamera
+          ? Math.max((8 * ((cam.top - cam.bottom) / (cam.zoom || 1))) / Math.max(rect.height, 1), 1)
+          : 10;
+        const hits = spatialIndex.searchPoint(pickPt.x, pickPt.y, tol);
+        if (hits.length > 0) {
+          this._suppressClickUntil = Date.now() + 250;
+          selManager.select([hits[0]], { mode: ev.shiftKey ? SELECTION_MODES.TOGGLE : SELECTION_MODES.SET });
+          const selectedIds = selManager.getIds();
+          const selectedEntities = selectedIds.map((id) => this.cadSession.getEntity(id)).filter(Boolean);
+          this.gripController?.setSelectedEntities(selectedEntities, this.cadSession.document);
+          this.onSelectionChange(selectedIds, selectedEntities);
+          return;
+        }
+      }
       // Point click on empty canvas: deselect unless Shift is held
       if (!ev.shiftKey) {
         this.cadSession?.selectionManager?.clear();
