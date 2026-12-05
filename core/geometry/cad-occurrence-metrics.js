@@ -1,3 +1,4 @@
+import {isMeshEntity,meshTopology,meshMetrics} from '../../geometry/cad/native-mesh.js';
 import {measureHatch} from '../../geometry/cad/native-hatch.js';
 import {faceMetrics} from '../../geometry/cad/native-face.js';
 import {affinePoint,affineVector,ocsAffine,multiplyAffine,cross3,dot3,transformConic,conicBasis,conicPoint} from '../../geometry/cad/affine3d.js';
@@ -25,6 +26,7 @@ const supported=new Set(['LINE','CIRCLE','ARC','ELLIPSE','LWPOLYLINE','POLYLINE'
 export function occurrenceMetrics(entity,m,document){
  const g=entity.geometry||{},type=entity.type,world=q=>affinePoint(q,m),plane=multiplyAffine(m,ocsAffine(g.extrusion));
  const result={length:null,area:null,method:'not-applicable',geometry:{},worldType:type};
+ if(isMeshEntity(entity)){const t=meshTopology(entity),m=meshMetrics(t,world);result.geometry={vertices:t.vertices.map(world),faces:t.faces};result.mesh=m;result.method=m.issues.length?'mesh-incomplete':m.method;if(m.faceCount&&!m.issues.length){result.length=m.boundaryLength;result.area=m.area;}return result;}
  if(['SOLID','TRACE','3DFACE'].includes(type)){
   const points=(g.points||[]).map(q=>affinePoint(q,type==='3DFACE'?m:plane));result.geometry.points=points;
   if(points.length>=3){const f=faceMetrics(type,points);result.length=f.perimeter;result.area=f.area;result.method='native-triangulated-face';}return result;

@@ -1,3 +1,4 @@
+import {isMeshEntity,meshTopology,meshMetrics} from '../../../geometry/cad/native-mesh.js';
 import { nativeMeasurementUnits } from '../../../formats/dxf/dxf-units.js';
 /**
  * js/ui/cad/cad-inspector-adapter.js
@@ -74,7 +75,7 @@ export function computeEntityArea(entity, metrics = undefined) {
   if (!entity || !entity.geometry) return 0;
   const type = String(entity.type || '').toUpperCase();
   if (type === 'LWPOLYLINE' || type === 'POLYLINE') {
-    if (!(entity.geometry.closed ?? entity.geometry.isClosed)) return 0;
+    if (!isMeshEntity(entity)&&!(entity.geometry.closed ?? entity.geometry.isClosed)) return 0;
   }
   if (type === 'ARC') return 0;
   metrics ??= computeEntityAreaAndPerimeter(entity);

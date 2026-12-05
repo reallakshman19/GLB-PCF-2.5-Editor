@@ -1,3 +1,4 @@
+import {isMeshEntity,meshTopology,meshMetrics} from '../../geometry/cad/native-mesh.js';
 import {measureHatch} from '../../geometry/cad/native-hatch.js';
 import {faceMetrics} from '../../geometry/cad/native-face.js';
 import { adaptiveNativeSpline, bulgeArc } from '../../geometry/cad/native-curves.js';
@@ -76,6 +77,7 @@ export function computeEntityAreaAndPerimeter(entity) {
   const type = String(entity.type || '').toUpperCase();
   const g = entity.geometry || {};
 
+  if(isMeshEntity(entity)){const m=meshMetrics(meshTopology(entity));if(!m.faceCount||m.issues.length)return null;return {areaMm2:m.area,areaM2:m.area/1e6,perimeterMm:m.boundaryLength,entityType:type,method:m.method,mesh:m,summary:formatAreaSummary(m.area,m.boundaryLength,type)};}
   if(['SOLID','TRACE','3DFACE'].includes(type)){
     if((g.points||[]).length<3)return null;
     const m=faceMetrics(type,g.points);return {areaMm2:m.area,areaM2:m.area/1e6,perimeterMm:m.perimeter,entityType:type,method:'native-triangulated-face',summary:formatAreaSummary(m.area,m.perimeter,type)};

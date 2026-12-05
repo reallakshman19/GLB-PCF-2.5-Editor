@@ -3,12 +3,12 @@ import {encodeNativeTagBlock} from './dxf-native-encoding.js';
 import { nativeTags } from '../parser/dxf-source-index.js';
 import { normalizeHandle } from '../model/dxf-handle-registry.js';
 
-const SUBCLASS = {LINE:'AcDbLine',CIRCLE:'AcDbCircle',ARC:'AcDbCircle',POINT:'AcDbPoint',
+const SUBCLASS = {MESH:'AcDbSubDMesh',LINE:'AcDbLine',CIRCLE:'AcDbCircle',ARC:'AcDbCircle',POINT:'AcDbPoint',
   TEXT:'AcDbText',MTEXT:'AcDbMText',INSERT:'AcDbBlockReference',LWPOLYLINE:'AcDbPolyline',
   POLYLINE:'AcDb2dPolyline',VERTEX:'AcDb2dVertex',ATTRIB:'AcDbText',
   ELLIPSE:'AcDbEllipse',SPLINE:'AcDbSpline',SOLID:'AcDbTrace',TRACE:'AcDbTrace','3DFACE':'AcDbFace',LEADER:'AcDbLeader',DIMENSION:'AcDbDimension',HATCH:'AcDbHatch'};
 const COMMON = new Set([0,5,105,330,8,67,410,62,420,6,370,440]);
-const GEOMETRY_CODES={LINE:[10,20,30,11,21,31],CIRCLE:[10,20,30,40],ARC:[10,20,30,40,50,51],POINT:[10,20,30],
+const GEOMETRY_CODES={MESH:[71,72,91,92,93,94,95,10,20,30,90,140],LINE:[10,20,30,11,21,31],CIRCLE:[10,20,30,40],ARC:[10,20,30,40,50,51],POINT:[10,20,30],
   TEXT:[10,20,30,11,21,31,1,7,40,41,50,51,71,72,73],MTEXT:[10,20,30,1,3,7,40,41,50,71,72],
   LWPOLYLINE:[10,20,38,40,41,42,43,70,90],POLYLINE:[10,20,30,40,41,66,70],VERTEX:[10,20,30,40,41,42,70],
   INSERT:[2,10,20,30,41,42,43,50,66,70,71,44,45],SPLINE:[10,20,30,11,21,31,40,41,70,71,72,73,74],
@@ -88,7 +88,7 @@ export function encodeRecord(entity, doc, newline, preserveFrom = null) {
     writeEntity(synthetic,lines);
     const pairs=[];for(let i=0;i<lines.length;i+=2)pairs.push({code:Number(lines[i]),value:lines[i+1]});
     let hatchPayload=false;
-    for(const t of pairs){if(entity.type==='HATCH'&&t.code===10)hatchPayload=true;if(!COMMON.has(t.code)||hatchPayload)add(t.code,t.value);}
+    for(const t of pairs){if((entity.type==='HATCH'&&t.code===10)||(entity.type==='MESH'&&t.code===71))hatchPayload=true;if(!COMMON.has(t.code)||hatchPayload)add(t.code,t.value);}
     if(entity.type==='SPLINE')for(const w of entity.geometry.weights || [])add(41,w);
     if(entity.geometry.extrusion && !pairs.some(t=>t.code===210)) {
       const ex=entity.geometry.extrusion;
@@ -113,7 +113,7 @@ export function encodeRecord(entity, doc, newline, preserveFrom = null) {
   const native=new Set(nativeTags(raw)), codes=new Set(GEOMETRY_CODES[originalType] || []);
   // Opaque application groups/XDATA are copied verbatim, including original spacing/newlines.
   const opaque=[];
-  for(const t of raw)if(!native.has(t) || (originalType!=='HATCH' && !COMMON.has(t.code) && t.code!==100 && !codes.has(t.code) && ![210,220,230].includes(t.code)))opaque.push(doc.tokenStream.byteSlice(t.start,t.end));
+  for(const t of raw)if(!native.has(t) || (!['HATCH','MESH'].includes(originalType) && !COMMON.has(t.code) && t.code!==100 && !codes.has(t.code) && ![210,220,230].includes(t.code)))opaque.push(doc.tokenStream.byteSlice(t.start,t.end));
   let at=rows.findIndex((r,i)=>i>0 && ((typeof r==='string' && /^0(?:\r\n|\n|\r)/.test(r)) || (entity.type==='INSERT' && r instanceof Uint8Array)));if(at<0)at=rows.length;
   rows.splice(at,0,...opaque);
   const chunks=rows.map(r=>typeof r==='string'?encodeNativeTagBlock(r,doc.tokenStream):r);

@@ -89,6 +89,7 @@ export const EllipseCodec = {
 export const SolidCodec = {
   type: 'SOLID',
   decode(tags, order, type='SOLID') {
+    if(typeof type!=='string')type='SOLID';
     const common = parseCommonFields(tags);
     const points = [
       { x: 0, y: 0, z: 0 },

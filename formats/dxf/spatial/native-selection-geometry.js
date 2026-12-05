@@ -1,3 +1,4 @@
+import {isMeshEntity,meshTopology} from '../../../geometry/cad/native-mesh.js';
 import {sampleHatchBoundary} from '../../../geometry/cad/native-hatch.js';
 import {faceTopology} from '../../../geometry/cad/native-face.js';
 import {identityAffine, multiplyAffine, affinePoint, affineVector, ocsAffine} from '../../../geometry/cad/affine3d.js';
@@ -27,6 +28,7 @@ export function sourcePaths(e,doc,m=identityAffine(),ancestors=[],inheritedLayer
   const meta={entity:e,ancestors,layer,occurrence},toWorld=q=>affinePoint(q,m),plane=multiplyAffine(m,ocsAffine(g.extrusion));
   const conic=(center,u,v,start=0,sweep=tau,ocs=true)=>({kind:'conic',center:affinePoint(center,ocs?plane:m),u:affineVector(u,ocs?plane:m),v:affineVector(v,ocs?plane:m),start,sweep,meta});
   const line=(a,b,ocs=false)=>({kind:'line',a:affinePoint(a,ocs?plane:m),b:affinePoint(b,ocs?plane:m),meta});
+  if(isMeshEntity(e)){const t=meshTopology(e);return t.faces.map((f,i)=>({kind:'polygon',points:f.map(j=>toWorld(t.vertices[j])),meta:{...meta,faceIndex:i}}));}
   switch(e.type) {
     case 'INSERT': {
       const out=[];

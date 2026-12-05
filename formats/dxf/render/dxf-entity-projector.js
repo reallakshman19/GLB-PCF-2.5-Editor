@@ -1,3 +1,4 @@
+import {isMeshEntity,meshTopology,triangulateMeshFace} from '../../../geometry/cad/native-mesh.js';
 import {sampleHatchBoundary} from '../../../geometry/cad/native-hatch.js';
 import {faceTopology} from '../../../geometry/cad/native-face.js';
 import { affinePoint, affineVector, ocsAffine } from '../../../geometry/cad/affine3d.js';
@@ -15,6 +16,13 @@ export function projectEntity(entity, style, transform, blockContext, ctx) {
   const ocsWorld = p => world(affinePoint(p, plane));
   const worldVector = p => transform ? affineVector(p, transform.matrix) : { ...p };
 
+      if(isMeshEntity(entity)){
+        const topology=meshTopology(entity),pts=topology.vertices.map(world);
+        if(topology.issues.length)ctx.diagnostics?.push({entityId:entity.id,code:'MESH_TOPOLOGY',issues:topology.issues});
+        topology.faces.forEach((f,i)=>{const boundary=f.map(j=>pts[j]),triangles=triangulateMeshFace(boundary);if(!triangles.length)return;stats.solids++;addPrimitive({type:'solid',...identity,id:identity.id+':face:'+i,layer:style.layerName,style,vertices:boundary,triangles,points:[...boundary,boundary[0]],faceIndex:i,meshSourceType:entity.type,blockContext:blockContext||null});});
+        if(topology.subdivisionLevel)ctx.diagnostics?.push({entityId:entity.id,code:'MESH_CONTROL_CAGE_DISPLAY',level:topology.subdivisionLevel});
+        return;
+      }
       switch (entity.type) {
         case 'LINE': {
           const rawStart = entity.geometry?.start || { x: 0, y: 0, z: 0 };
