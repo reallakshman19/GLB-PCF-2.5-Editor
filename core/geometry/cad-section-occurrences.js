@@ -1,3 +1,4 @@
+import {transformPolylineCenterline} from '../../geometry/cad/polyline-affine.js';
 import {collectOccurrences,occurrenceIdentity} from '../../formats/dxf/render/dxf-occurrence.js';
 import {affinePoint,multiplyAffine,ocsAffine,conicBasis,conicPoint,transformConic} from '../../geometry/cad/affine3d.js';
 import {bulgeArc} from '../../geometry/cad/native-curves.js';
@@ -23,14 +24,7 @@ export function sectionOccurrenceGeometry(e,m){
  if(e.type==='SPLINE')return [{type:'SPLINE',geometry:{...g,controlPoints:(g.controlPoints||[]).map(world),fitPoints:(g.fitPoints||[]).map(world)},attributes:e.attributes}];
  if(['LWPOLYLINE','POLYLINE'].includes(e.type)){
   if(g.is3D||(e.attributes?.flags&(8|16|64)))throw Error('unsupported-section-polyline');
-  const plane=multiplyAffine(m,ocsAffine(g.extrusion)),local={...e,geometry:{...g,extrusion:undefined}};
-  const segments=contourSegments(local);
-  if(!segments.length)throw Error('empty-section-polyline');
-  return segments.map(s=>{
-   if(!s.bulge)return {type:'LINE',geometry:{start:affinePoint(s.p1,plane),end:affinePoint(s.p2,plane)}};
-   const a=bulgeArc(s.p1,s.p2,s.bulge),start=a.startAngle,end=start+a.sweep;
-   return horizontalConic({type:'ARC',geometry:{center:a.center,radius:a.radius,startAngle:(a.sweep>0?start:end)*180/Math.PI,endAngle:(a.sweep>0?end:start)*180/Math.PI}},plane);
-  });
+  return transformPolylineCenterline(e,m,{segmentsOnly:true}).map(piece=>['ARC','ELLIPSE','CIRCLE'].includes(piece.type)?horizontalConic(piece,[1,0,0,0,0,1,0,0,0,0,1,0]):piece);
  }
  throw Error('unsupported-section-boundary');
 }

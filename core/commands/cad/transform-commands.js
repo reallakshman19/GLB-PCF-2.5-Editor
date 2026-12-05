@@ -1,3 +1,5 @@
+import {transformPolylineCenterline} from '../../../geometry/cad/polyline-affine.js';
+import {addGenerated} from './edit-commands/generated-entity.js';
 import {isMeshEntity,transformMeshVertices} from '../../../geometry/cad/native-mesh.js';
 import {affinePoint} from '../../../geometry/cad/affine3d.js';
 import {transformHatch} from '../../../geometry/cad/native-hatch.js';
@@ -62,6 +64,7 @@ function transformDefPoints(entity, seen, fn) {
 
 export function applyTranslation(entity, dx, dy, dz, seen=new Set()) {
   if(['CIRCLE','ARC','ELLIPSE'].includes(entity.type)){Object.assign(entity,transformConic(entity,translationAffine(dx,dy,dz)));return;}
+  if(entity.type==='LWPOLYLINE'){Object.assign(entity,transformPolylineCenterline(entity,translationAffine(dx,dy,dz))[0]);return;}
   if(entity.type==='HATCH'){transformHatch(entity,translationAffine(dx,dy,dz));return;}
   if(isMeshEntity(entity)){const m=translationAffine(dx,dy,dz);transformMeshVertices(entity,p=>affinePoint(p,m));return;}
   const is2D=['LWPOLYLINE','POLYLINE'].includes(entity.type) && !(entity.attributes.flags&8);
@@ -124,6 +127,7 @@ export function applyTranslation(entity, dx, dy, dz, seen=new Set()) {
 
 export function applyRotation(entity, center, angleDeg, seen=new Set()) {
   if(['CIRCLE','ARC','ELLIPSE'].includes(entity.type)){Object.assign(entity,transformConic(entity,rotationAffine(center,angleDeg)));return;}
+  if(entity.type==='LWPOLYLINE'){Object.assign(entity,transformPolylineCenterline(entity,rotationAffine(center,angleDeg))[0]);return;}
   if(entity.type==='HATCH'){transformHatch(entity,rotationAffine(center,angleDeg));return;}
   if(isMeshEntity(entity)){const m=rotationAffine(center,angleDeg);transformMeshVertices(entity,p=>affinePoint(p,m));return;}
   const g = entity.geometry;
@@ -415,12 +419,14 @@ export class ScaleEntitiesCommand extends CadCommand {
       this.sz = scaleFactor?.z ?? 1;
     }
     this.snapshots = new Map();
+    this.createdEntities=[];
   }
 
   execute(document) {
     this.validate(document);
     const changeSet = new ChangeSet(this.name);
     this.snapshots.clear();
+    this.createdEntities=[];
 
     for (const id of this.entityIds) {
       const entity = document.getEntity(id);
@@ -429,7 +435,17 @@ export class ScaleEntitiesCommand extends CadCommand {
       const before = snapshotEntityState(entity);
       this.snapshots.set(entity.id, before);
 
-      applyScaling(entity, this.basePoint, this.sx, this.sy, this.sz);
+      if(entity.type==='LWPOLYLINE'){
+        const pieces=transformPolylineCenterline(entity,scaleAffine(this.basePoint,this.sx,this.sy,this.sz));
+        if(!pieces.length)throw Error('Empty transformed polyline');
+        const style=cloneNativeValue(entity.style||{}),layerId=entity.layerId,space=entity.space,layoutId=entity.layoutId,ownerHandle=entity.ownerHandle;
+        Object.assign(entity,pieces[0]);
+        // Preserve the original handle and opaque source data on the first segment only.
+        for(const piece of pieces.slice(1)){
+          const child=new DxfEntity({...piece,style:cloneNativeValue(style),layerId,space,layoutId,ownerHandle,state:{modified:true,generated:true}});
+          addGenerated(document,child);this.createdEntities.push(child);changeSet.addAdded(child);
+        }
+      }else applyScaling(entity, this.basePoint, this.sx, this.sy, this.sz);
       entity.markModified();
 
       const after = snapshotEntityState(entity);
@@ -442,6 +458,7 @@ export class ScaleEntitiesCommand extends CadCommand {
 
   undo(document) {
     const changeSet = new ChangeSet(`UNDO_${this.name}`);
+    for(const child of this.createdEntities){const r=document.removeEntity(child.id);if(r?.entity)changeSet.addDeleted(r.entity,r.index);}
 
     for (const id of this.entityIds) {
       const entity = document.getEntity(id);

@@ -1,3 +1,4 @@
+import {transformPolylineCenterline} from '../../../../geometry/cad/polyline-affine.js';
 import {projectBlockInstance,occurrenceWorldMatrix} from '../../../../formats/dxf/render/dxf-block-renderer.js';
 import {DXF_ACI_RGB} from '../../../../formats/dxf/render/dxf-style-resolver.js';
 import {affinePoint,affineVector,ocsAffine,multiplyAffine,cross3,inverseOcsPoint,transformConic,affineMetrics} from '../../../../geometry/cad/affine3d.js';
@@ -12,17 +13,15 @@ export function materializeOccurrence(entity,m){
  if(['CIRCLE','ARC','ELLIPSE'].includes(type))return transformConic(entity,m);
  if(type==='LINE')return {type,geometry:{...g,start:world(g.start),end:world(g.end)}};
  if(type==='POINT')return {type,geometry:{...g,point:world(g.point)}};
+ if(type==='SPLINE')return {type,geometry:{...g,controlPoints:g.controlPoints.map(world),fitPoints:(g.fitPoints||[]).map(world)},attributes:cloneNativeValue(entity.attributes||{})};
  if(type==='LWPOLYLINE'){
-  const plane=multiplyAffine(m,ocsAffine(g.extrusion)),x=affineVector({x:1,y:0,z:0},plane),y=affineVector({x:0,y:1,z:0},plane);
-  const n=unit(cross3(x,y)),target=ocsAffine(n),s=affineMetrics(plane);
-  const curved=(g.vertices||[]).some(v=>v.bulge||v.startWidth||v.endWidth)||g.constantWidth;
-  if(curved&&!s.similarity)throw Error('Nonuniform curved/width polyline requires native segment conversion');
-  const convert=v=>inverseOcsPoint(affinePoint({x:v.x,y:v.y,z:g.elevation??v.z??0},plane),target);
-  const vertices=(g.vertices||[]).map(v=>{const q=convert(v);return {...v,x:q.x,y:q.y,...(v.z!=null?{z:q.z}:{}),...(v.startWidth!=null?{startWidth:v.startWidth*s.x}:{}),...(v.endWidth!=null?{endWidth:v.endWidth*s.x}:{})};});
-  return {type,geometry:{...g,vertices,elevation:convert({x:0,y:0}).z,extrusion:n,...(g.constantWidth!=null?{constantWidth:g.constantWidth*s.x}:{})}};
+  const pieces=transformPolylineCenterline(entity,m);
+  if(pieces.length!==1||pieces[0].type!==type)throw Error('Use materializeOccurrencePieces for multi-piece affine image');
+  return pieces[0];
  }
  throw Error('Unsupported block child Explode: '+type);
 }
+export function materializeOccurrencePieces(entity,m){return entity.type==='LWPOLYLINE'?transformPolylineCenterline(entity,m):[materializeOccurrence(entity,m)];}
 function nearestAci(color){
  let best=7,d=Infinity;
  for(let i=1;i<256;i++){const c=DXF_ACI_RGB[i],v=[16,8,0].reduce((s,k)=>s+(((c>>k)&255)-((color>>k)&255))**2,0);if(v<d){d=v;best=i;}}
@@ -33,9 +32,9 @@ export function planInsertExplosion(root,document){
  projectBlockInstance(root,document,{onUnresolved:(_e,reason)=>issues.push(reason)},(child,style,t,ctx,ancestors)=>{
   for(const {entity} of ancestors)sourceClosure(entity);
   sourceClosure(child);
-  const native=materializeOccurrence(child,occurrenceWorldMatrix(t,ctx.basePoint));
+  const pieces=materializeOccurrencePieces(child,occurrenceWorldMatrix(t,ctx.basePoint));
   const version=Number(String(document.source?.acadVersion||'').replace('AC',''));
-  if(native.type==='ELLIPSE'&&version>0&&version<1012)throw Error('Legacy DXF requires version conversion for elliptical geometry');
+  if(pieces.some(native=>native.type==='ELLIPSE'||native.type==='SPLINE')&&version>0&&version<1012)throw Error('Legacy DXF requires version conversion for elliptical geometry');
   const childStyle=cloneNativeValue(child.style||{});
   if(childStyle.colorMode==='BYBLOCK'||childStyle.colorIndex===0){
    childStyle.colorIndex=nearestAci(style.color);childStyle.trueColor=version>=1018?style.color:null;
@@ -43,7 +42,7 @@ export function planInsertExplosion(root,document){
   }
   if(childStyle.lineType==='BYBLOCK'){childStyle.lineType=style.lineType;childStyle.lineTypeMode='EXPLICIT';}
   if(childStyle.lineWeight===-2){childStyle.lineWeight=Math.round(style.lineWeight*100);childStyle.lineWeightMode='EXPLICIT';}
-  rows.push({child,layerId:style.layerName,style:childStyle,...native});
+  for(const native of pieces)rows.push({child,layerId:style.layerName,style:childStyle,...native});
  });
  if(issues.length||!rows.length)throw Error('Unresolved or empty INSERT: '+(issues.join(', ')||root.attributes?.blockName));
  return rows;
