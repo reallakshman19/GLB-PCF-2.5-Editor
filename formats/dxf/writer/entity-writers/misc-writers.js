@@ -44,14 +44,14 @@ export const EllipseWriter = {
     writeCommonEntityTags(entity, lines);
 
     const c = entity.geometry?.center || { x: 0, y: 0, z: 0 };
-    pushTag(lines, 10, String(c.x));
-    pushTag(lines, 20, String(c.y));
-    pushTag(lines, 30, String(c.z));
+    pushTag(lines, 10, String(c.x ?? 0));
+    pushTag(lines, 20, String(c.y ?? 0));
+    pushTag(lines, 30, String(c.z ?? 0));
 
     const m = entity.geometry?.majorAxis || { x: 1, y: 0, z: 0 };
-    pushTag(lines, 11, String(m.x));
-    pushTag(lines, 21, String(m.y));
-    pushTag(lines, 31, String(m.z));
+    pushTag(lines, 11, String(m.x ?? 0));
+    pushTag(lines, 21, String(m.y ?? 0));
+    pushTag(lines, 31, String(m.z ?? 0));
 
     pushTag(lines, 40, String(entity.geometry?.ratio ?? 1.0));
     pushTag(lines, 41, String(entity.geometry?.startParam ?? 0));
