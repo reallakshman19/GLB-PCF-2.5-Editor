@@ -23,7 +23,9 @@ export function attachBlockDefinition(document, block) {
   if (!block.endBlkHandle) block.endBlkHandle = document.handles.allocate();
 
   // Allocate the BLOCK_RECORD before its owned entities; generated handles are committed once.
-  const brTable=document.tables?.blockRecords;
+  const version=Number(String(document.source?.acadVersion||'').replace('AC',''));
+  const brTable=version>=1012?document.tables?.blockRecords:null;
+  if(brTable&&!brTable.handle){brTable.handle=block._generatedTableHandle||document.handles.allocate();block._generatedTableHandle=brTable.handle;}
   if(brTable&&!brTable.hasRecord(block.name)){
     const rec=new DxfTableRecord(block.name,{handle:block._blockRecordHandle||document.handles.allocate(),ownerHandle:brTable.handle||null});
     brTable.addRecord(block.name,rec);block._blockRecordHandle=rec.handle;block._addedBlockRecord=rec;
@@ -61,6 +63,7 @@ export function detachBlockDefinition(document, block) {
     const rIdx = brTable.orderedRecords?.indexOf?.(block._addedBlockRecord) ?? -1;
     if (rIdx >= 0) brTable.orderedRecords.splice(rIdx, 1);
     block._addedBlockRecord = null;
+    if(!brTable.orderedRecords.length&&!brTable.source?.headerRawTags?.length)brTable.handle=null;
   }
 }
 

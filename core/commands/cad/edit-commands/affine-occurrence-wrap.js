@@ -28,7 +28,10 @@ export function wrapScaledOccurrence(entity,document,base,sx,sy,sz,changeSet){
  const child=new DxfEntity({type:entity.type,layerId:'0',geometry:cloneNativeValue(entity.geometry),attributes:cloneNativeValue(entity.attributes),style:{colorIndex:0,colorMode:'BYBLOCK',lineType:'BYBLOCK',lineTypeMode:'BYBLOCK',lineWeight:-2,lineWeightMode:'BYBLOCK'},state:{generated:true,modified:true}});
  // The original source payload belongs to the child, not the replacement root.
  // Untouched native group values (including unknown geometry fields) are preserved.
- if(entity.source?.rawTags?.length)child.source.affineNativePayload=entity.source.rawTags.slice();
+ if(entity.source?.rawTags?.length&&!entity.source.affinePayloadRelocated){
+  if(!entity.state.modified)child.source.affineNativePayload=entity.source.rawTags.slice();
+  else child.source.copiedRawTags=entity.source.rawTags.slice();
+ }
  const block=new DxfBlock({name,basePoint:zero,entities:[child]});
  attachBlockDefinition(document,block);
  entity.type='INSERT';entity.geometry={insertionPoint:affinePoint(zero,scaleAffine(base,sx,sy,sz)),scale:{x:sx,y:sy,z:sz},rotation:0,extrusion:{x:0,y:0,z:1}};

@@ -1,3 +1,6 @@
+import {normalizeOffsetRegion} from './cad-region-boolean.js';
+import {reconstructContours} from './cad-contours.js';
+import {conicBasis,conicPoint} from '../../geometry/cad/affine3d.js';
 /**
  * core/geometry/cad-offset-math.js
  *
@@ -192,4 +195,17 @@ export function offsetPolylineVertices(vertices,closed,distance,sidePoint){
  }
  if(!closed)result.push({...shifted.at(-1).end,bulge:0});
  return result;
+}
+
+/** Preserve circular bulges in normalized closed offset loops. */
+export function cleanupClosedOffset(vertices,tolerance=1e-7){
+ if(!vertices?.length)return [];
+ const region=reconstructContours([{type:'LWPOLYLINE',geometry:{vertices,closed:true}}],tolerance);
+ if(region.complete)return [vertices];
+ return normalizeOffsetRegion(vertices,{tolerance}).loops.map(loop=>loop.edges.map(edge=>{
+  const e=edge.entity;let bulge=0;
+  if(e.type==='ARC'){const b=conicBasis(e),s=conicPoint(b,b.start);bulge=Math.tan((pointDistance(s,edge.p1)<=pointDistance(s,edge.p2)?1:-1)*b.sweep/4);}
+  else if(e.type!=='LINE')throw Error('Unexpected noncircular offset segment');
+  return {x:edge.p1.x,y:edge.p1.y,z:edge.p1.z??0,bulge};
+ }));
 }

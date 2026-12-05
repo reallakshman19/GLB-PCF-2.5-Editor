@@ -46,13 +46,16 @@ export function encodeRecord(entity, doc, newline, preserveFrom = null) {
     // Keep all native/opaque fields except the record's local identity and inherited style.
     // This path is for an unchanged payload relocated under a new affine block.
     const skip=new Set([5,105,330,67,410,8,62,420,6,370,440]);
+    const modern=Number(String(doc.source.acadVersion).replace('AC',''))>=1012;
+    const entitySubclass=raw.find(t=>native.has(t)&&t.code===100&&String(t.value).trim()==='AcDbEntity');
     for(const t of raw){
       if(native.has(t)&&skip.has(t.code))continue;
       chunks.push(stream.byteSlice(t.start,t.end));
       if(native.has(t)&&t.code===0){
-        const rows=[[5,entity.handle],...(entity.ownerHandle?[[330,entity.ownerHandle]]:[]),[8,'0'],[62,0],[6,'BYBLOCK'],[370,-2]];
+        const rows=[[5,entity.handle],...(modern&&entity.ownerHandle?[[330,entity.ownerHandle]]:[]),...(!entitySubclass?[[8,'0'],[62,0],[6,'BYBLOCK'],...(modern?[[370,-2]]:[])]:[])];
         chunks.push(encodeNativeTagBlock(rows.flat().join(newline)+newline,stream));
       }
+      if(t===entitySubclass)chunks.push(encodeNativeTagBlock([8,'0',62,0,6,'BYBLOCK',370,-2].join(newline)+newline,stream));
     }
     const out=new Uint8Array(chunks.reduce((n,b)=>n+b.length,0));let off=0;for(const b of chunks){out.set(b,off);off+=b.length;}return out;
   }

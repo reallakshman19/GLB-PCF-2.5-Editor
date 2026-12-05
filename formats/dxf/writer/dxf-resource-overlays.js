@@ -150,6 +150,15 @@ function validateBlockResourceExtension(before, doc, createdBlocks, newline, pat
   }
   if (Number.isInteger(endTabAt)) {
     patches.push({ start: endTabAt, end: endTabAt, bytes: encodeNativeTagBlock(rows.join(''), stream) });
+    const count=nativeTags(before.tables.blockRecords.source.headerRawTags||[]).find(t=>t.code===70);
+    if(count)patches.push({start:count.valueStart,end:count.valueEnd,bytes:encodeNativeValue(70,nextBr.length,stream)});
+  }else if(modern){
+    const table=doc.tables.blockRecords;if(!table.handle||!doc.handles.has(table.handle))throw Error('Missing committed BLOCK_RECORD table handle');
+    const tableText=[0,'TABLE',2,'BLOCK_RECORD',5,table.handle,100,'AcDbSymbolTable',70,nextBr.length].join(newline)+newline+rows.join('')+[0,'ENDTAB'].join(newline)+newline;
+    const section=before.raw.sectionRecords.find(s=>s.name==='TABLES');
+    if(section){const at=section.rawTags.findLast(t=>t.code===0).start;patches.push({start:at,end:at,bytes:encodeNativeTagBlock(tableText,stream)});}
+    else{const next=before.raw.sectionRecords.find(s=>s.name==='BLOCKS'||s.name==='ENTITIES'),at=next?.rawTags?.[0]?.start??before.raw.tokens.findLast(t=>t.code===0&&t.value==='EOF')?.start;if(!Number.isInteger(at))throw Error('Missing TABLES insertion boundary');
+      patches.push({start:at,end:at,bytes:encodeNativeTagBlock([0,'SECTION',2,'TABLES'].join(newline)+newline+tableText+[0,'ENDSEC'].join(newline)+newline,stream)});}
   }
 }
 
