@@ -393,3 +393,38 @@ export function intersectNativeSplineConic(g,b){
   return conicContainsParameter(b,otherParameter)?{otherParameter}:null;
  });
 }
+
+/** Native extrema of a rational spline along a projected direction; no display tessellation. */
+export function splineDirectionalExtrema(g,n){
+ const spans=nativeSplineBezierSpans(g),out=[];
+ for(const s of spans){
+  const w=s.h.map(q=>q[3]),v=s.h.map(q=>q[0]*n.x+q[1]*n.y+q[2]*(n.z??0)),p=w.length-1;
+  const derivative=a=>a.slice(1).map((x,i)=>p*(x-a[i]));
+  const a=bernsteinProduct(derivative(v),w),b=bernsteinProduct(v,derivative(w));
+  const c=a.map((x,i)=>x-b[i]),scale=Math.max(...a.map(Math.abs),...b.map(Math.abs));
+  if(Math.max(...c.map(Math.abs))>scale*64*Number.EPSILON)
+   for(const t of bernsteinRoots(c))if(t>1e-10&&t<1-1e-10)out.push(s.lo+(s.hi-s.lo)*t);
+  out.push(s.lo,s.hi);
+ }
+ return [...new Set(out)].sort((a,b)=>a-b);
+}
+/** Conservative hull-pair test for topology, not a general spline/spline intersection solver.
+ * Returns true for unresolved close/contacting intervals except at explicitly shared endpoints.
+ */
+export function splinePairMayIntersect(a,b,tolerance,shared=[]){
+ const box=h=>{const p=h.map(euclideanH);return {minX:Math.min(...p.map(q=>q.x)),maxX:Math.max(...p.map(q=>q.x)),minY:Math.min(...p.map(q=>q.y)),maxY:Math.max(...p.map(q=>q.y))};};
+ const size=b=>Math.max(b.maxX-b.minX,b.maxY-b.minY);
+ const near=(b,p)=>Math.max(Math.abs(b.minX-p.x),Math.abs(b.maxX-p.x),Math.abs(b.minY-p.y),Math.abs(b.maxY-p.y))<=tolerance;
+ const stack=nativeSplineBezierSpans(a).flatMap(x=>nativeSplineBezierSpans(b).map(y=>[x.h,y.h,0]));
+ let budget=40000;
+ while(stack.length){
+  if(--budget<0)return true;
+  const [h,k,depth]=stack.pop(),A=box(h),B=box(k);
+  if(A.maxX<B.minX||B.maxX<A.minX||A.maxY<B.minY||B.maxY<A.minY)continue;
+  if(shared.some(p=>near(A,p)&&near(B,p)))continue;
+  if(depth>=64||Math.max(size(A),size(B))<=tolerance*.25)return true;
+  if(size(A)>=size(B)){const [l,r]=bisectBezier(h);stack.push([l,k,depth+1],[r,k,depth+1]);}
+  else{const [l,r]=bisectBezier(k);stack.push([h,l,depth+1],[h,r,depth+1]);}
+ }
+ return false;
+}
