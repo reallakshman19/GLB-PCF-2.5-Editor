@@ -24,7 +24,7 @@ export function validateEditing(command,entities,document) {
  if(command.name==='OFFSET') {
    const e=entities[0],g=e.geometry;
    if(!(command.distance>0))throw new Error('Positive offset required');
-   if(!['LINE','CIRCLE','ARC','LWPOLYLINE'].includes(e.type) || g.vertices?.some(v=>v.bulge || v.startWidth || v.endWidth) || g.constantWidth)throw new Error('Curved/width polyline Offset requires explicit conversion');
+   if(!['LINE','CIRCLE','ARC','LWPOLYLINE'].includes(e.type) || g.vertices?.some(v=>v.startWidth || v.endWidth) || g.constantWidth)throw new Error('Variable-width polyline Offset requires explicit conversion');
    if(e.attributes.attribs?.length || e.source.rawTags.some(t=>[102,1005].includes(t.code)))throw new Error('Unsupported offset reference closure');
  }
  if(command.name==='FILLET' && (command.radius<0 || entities.length!==2 || entities.some(e=>e.type!=='LINE')))throw new Error('Fillet requires two coplanar lines and nonnegative radius');
