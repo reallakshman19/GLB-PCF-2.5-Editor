@@ -5,10 +5,11 @@ import { normalizeHandle } from '../model/dxf-handle-registry.js';
 
 const SUBCLASS = {RAY:'AcDbRay',XLINE:'AcDbXline',MESH:'AcDbSubDMesh',LINE:'AcDbLine',CIRCLE:'AcDbCircle',ARC:'AcDbCircle',POINT:'AcDbPoint',
   TEXT:'AcDbText',MTEXT:'AcDbMText',INSERT:'AcDbBlockReference',LWPOLYLINE:'AcDbPolyline',
-  POLYLINE:'AcDb2dPolyline',VERTEX:'AcDb2dVertex',ATTRIB:'AcDbText',
+  POLYLINE:'AcDb2dPolyline',VERTEX:'AcDb2dVertex',ATTRIB:'AcDbText',ATTDEF:'AcDbText',
   ELLIPSE:'AcDbEllipse',SPLINE:'AcDbSpline',SOLID:'AcDbTrace',TRACE:'AcDbTrace','3DFACE':'AcDbFace',LEADER:'AcDbLeader',DIMENSION:'AcDbDimension',HATCH:'AcDbHatch'};
 const COMMON = new Set([0,5,105,330,8,67,410,62,420,6,370,440]);
 const GEOMETRY_CODES={RAY:[10,20,30,11,21,31],XLINE:[10,20,30,11,21,31],MESH:[71,72,91,92,93,94,95,10,20,30,90,140],LINE:[10,20,30,11,21,31],CIRCLE:[10,20,30,40],ARC:[10,20,30,40,50,51],POINT:[10,20,30],
+  ATTRIB:[10,20,30,11,21,31,1,2,7,40,41,50,51,70,71,72,73,74],ATTDEF:[10,20,30,11,21,31,1,2,3,7,40,41,50,51,70,71,72,73,74],
   TEXT:[10,20,30,11,21,31,1,7,40,41,50,51,71,72,73],MTEXT:[10,20,30,1,3,7,40,41,50,71,72],
   LWPOLYLINE:[10,20,38,40,41,42,43,70,90],POLYLINE:[10,20,30,40,41,66,70],VERTEX:[10,20,30,40,41,42,70],
   INSERT:[2,10,20,30,41,42,43,50,66,70,71,44,45],SPLINE:[10,20,30,11,21,31,40,41,70,71,72,73,74],
@@ -23,7 +24,7 @@ export function validateNativeEntity(entity, doc) {
   if (entity.layerId !== '0' && !doc.getLayer(entity.layerId)) throw new Error('Dangling generated layer reference');
   if (['INSERT','DIMENSION'].includes(entity.type) && entity.attributes.blockName && !doc.getBlock(entity.attributes.blockName)) throw new Error('Dangling generated block reference');
   checkFinite(entity.geometry); checkFinite(entity.style); checkFinite(entity.attributes);
-  if (['TEXT','MTEXT','ATTRIB'].includes(entity.type) && !(entity.attributes.height > 0)) throw new Error('Required native text height missing or invalid');
+  if (['TEXT','MTEXT','ATTRIB','ATTDEF'].includes(entity.type) && !(entity.attributes.height > 0)) throw new Error('Required native text height missing or invalid');
   if (['CIRCLE','ARC'].includes(entity.type) && !(entity.geometry.radius > 0)) throw new Error('Invalid native radius');
   if(['RAY','XLINE'].includes(entity.type)&&!(Math.hypot(entity.geometry.direction?.x??0,entity.geometry.direction?.y??0,entity.geometry.direction?.z??0)>0))throw Error('Invalid native construction direction');
   if(entity.type==='SPLINE') {
@@ -91,12 +92,16 @@ export function encodeRecord(entity, doc, newline, preserveFrom = null) {
       appendOpaque(child?.source.rawTags || v.rawTags || [],'VERTEX');
     }
     seqend();
-  } else if(entity.type==='ATTRIB') {
-    point(entity.geometry.insertionPoint,10);add(40,entity.attributes.height);add(1,entity.attributes.text??'');
-    if(modern)add(100,'AcDbAttribute');add(2,entity.attributes.tag??'');add(70,entity.attributes.flags??0);
-    if(entity.attributes.rotation)add(50,entity.attributes.rotation);
-    if(entity.attributes.styleName)add(7,entity.attributes.styleName);
+  } else if(['ATTRIB','ATTDEF'].includes(entity.type)) {
+    const a=entity.attributes;
+    point(entity.geometry.insertionPoint,10);add(40,a.height);add(1,a.text??'');
+    for(const [key,code] of [['rotation',50],['widthFactor',41],['obliqueAngle',51],['styleName',7],['textGenFlags',71],['horizJust',72]])if(a[key]!=null)add(code,a[key]);
     if(entity.geometry.alignmentPoint)point(entity.geometry.alignmentPoint,11);
+    if(entity.geometry.extrusion)point(entity.geometry.extrusion,210);
+    if(modern)add(100,entity.type==='ATTDEF'?'AcDbAttributeDefinition':'AcDbAttribute');
+    if(entity.type==='ATTDEF')add(3,a.prompt??'');
+    add(2,a.tag??'');add(70,a.flags??0);
+    if(a.fieldLength!=null)add(73,a.fieldLength);if(a.vertJust!=null)add(74,a.vertJust);
   } else {
     const lines=[], synthetic={...entity,source:{rawTags:[],seqendRawTags:[]},state:{modified:true},
       attributes:{...entity.attributes,attribs:[]},geometry:{...entity.geometry}};

@@ -44,11 +44,20 @@ export function projectBlockInstance(insert,document,options={},callback) {
   const context={parentLayer:layer,parentColor:parentStyle.color,parentLineType:parentStyle.lineType,parentLineWeight:parentStyle.lineWeight,visible:parentStyle.visible,inBlock:true};
   for(const child of block.entities) {
    if(child.state?.deleted)continue;
+   if(child.type==='ATTDEF'&&(!(child.attributes?.flags&2)||(child.attributes?.flags&1)))continue;
    const bctx={rootInsertId:rootId,rootInsertHandle:rootHandle,insertHandle:rootHandle,immediateInsertId:insert.id,immediateInsertHandle:insert.handle,
     blockName:block.name,childHandle:child.handle,leafEntityId:child.id,childType:child.type,depth:depth+1,basePoint:{...block.basePoint},instancePath:path};
    if(child.type==='INSERT')total+=projectBlockInstance(child,document,{...options,depth:depth+1,activeStack:stack,parentTransform:transform,parentBasePoint:block.basePoint,
     rootInsertId:rootId,rootInsertHandle:rootHandle,instancePath:path,context,ancestors},callback);
    else {callback(child,resolveEntityStyle(child,document,context),transform,bctx,ancestors);total++;}
+  }
+  // ATTRIB coordinates are in the INSERT owner's space, not the block definition.
+  const offset=affineVector({x:dx*Math.cos(rad)-dy*Math.sin(rad),y:dx*Math.sin(rad)+dy*Math.cos(rad),z:0},ocsAffine(insert.geometry.extrusion));
+  const attrLocal=createInsertTransform(offset),attrTransform=options.parentTransform?composeTransforms(options.parentTransform,attrLocal,options.parentBasePoint):attrLocal;
+  for(const child of insert.attributes?.attribs||[]){
+   if(child.state?.deleted||(child.attributes?.flags&1))continue;
+   const bctx={rootInsertId:rootId,rootInsertHandle:rootHandle,insertHandle:rootHandle,immediateInsertId:insert.id,immediateInsertHandle:insert.handle,blockName:block.name,childHandle:child.handle,leafEntityId:child.id,childType:'ATTRIB',depth:depth+1,basePoint:{x:0,y:0,z:0},instancePath:path,ownedAttribute:true};
+   callback(child,resolveEntityStyle(child,document,context),attrTransform,bctx,ancestors);total++;
   }
  }
  return total;

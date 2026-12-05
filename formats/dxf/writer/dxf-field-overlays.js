@@ -35,8 +35,9 @@ const FIELDS = {
   VERTEX: [...point('geometry.point', 10), ['geometry.bulge', 42],
     ['geometry.startWidth', 40], ['geometry.endWidth', 41], ['attributes.flags', 70]],
 };
-FIELDS.ATTRIB = FIELDS.TEXT.filter(([p]) => !['attributes.obliqueAngle', 'attributes.vertJust'].includes(p))
+FIELDS.ATTRIB = FIELDS.TEXT.filter(([p]) => p!=='attributes.vertJust')
   .concat([['attributes.vertJust', 74], ['attributes.tag', 2], ['attributes.flags', 70], ['attributes.fieldLength', 73]]);
+FIELDS.ATTDEF=[...FIELDS.ATTRIB,['attributes.prompt',3]];
 const get = (v, path) => path.split('.').reduce((o, key) => o?.[key], v);
 const set = (v, path, value) => {
   const parts = path.split('.'); const key = parts.pop();

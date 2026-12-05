@@ -45,7 +45,7 @@ export function occurrenceMetrics(entity,m,document){
   }catch{result.method='unavailable';return result;}
  }else{
   put('start',g.start);put('end',g.end);put('point',g.point);
-  put('insertionPoint',g.insertionPoint,['INSERT','TEXT','ATTRIB'].includes(type)?q=>affinePoint(q,plane):world);
+  put('insertionPoint',g.insertionPoint,['INSERT','TEXT','ATTRIB','ATTDEF'].includes(type)?q=>affinePoint(q,plane):world);
   if(g.vertices?.length){
    const is3D=type==='LEADER'||g.is3D||Boolean(entity.attributes?.flags&8);
    const convert=q=>is3D?world(q):affinePoint({...q,z:g.elevation??q.z??0},plane);

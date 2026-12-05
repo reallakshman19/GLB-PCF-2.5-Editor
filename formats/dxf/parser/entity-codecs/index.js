@@ -12,7 +12,7 @@ import { LineCodec } from './line-codec.js';
 import { CircleCodec, ArcCodec } from './circle-arc-codec.js';
 import { LwpolylineCodec, PolylineCodec } from './polyline-codec.js';
 import { VertexCodec } from './vertex-codec.js';
-import { AttribCodec } from './attrib-codec.js';
+import { AttribCodec,AttdefCodec } from './attrib-codec.js';
 import { TextCodec, MtextCodec } from './text-codec.js';
 import { InsertCodec } from './insert-codec.js';
 import {
@@ -33,7 +33,7 @@ const CODEC_MAP = new Map([
   ['LWPOLYLINE', LwpolylineCodec],
   ['POLYLINE', PolylineCodec],
   ['VERTEX', VertexCodec],
-  ['ATTRIB', AttribCodec],
+  ['ATTRIB', AttribCodec],['ATTDEF',AttdefCodec],
   ['TEXT', TextCodec],
   ['MTEXT', MtextCodec],
   ['INSERT', InsertCodec],

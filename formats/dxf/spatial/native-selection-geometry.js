@@ -83,7 +83,7 @@ export function sourcePaths(e,doc,m=identityAffine(),ancestors=[],inheritedLayer
       }
       return out;
     }
-    case 'TEXT':case 'MTEXT':return [{kind:'polygon',points:nativeTextCorners(e).map(toWorld),approximate:true,meta}];
+    case 'ATTRIB':case 'ATTDEF':case 'TEXT':case 'MTEXT':return [{kind:'polygon',points:nativeTextCorners(e).map(toWorld),approximate:true,meta}];
     case 'SPLINE': {
       try {const spline={...g,controlPoints:g.controlPoints.map(toWorld)};return [{kind:'polyline',points:adaptiveNativeSpline(spline),spline,approximate:true,meta}];}catch{return [];}
     }

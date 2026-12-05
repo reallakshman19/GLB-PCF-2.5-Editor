@@ -109,6 +109,8 @@ export function projectEntity(entity, style, transform, blockContext, ctx) {
           break;
         }
 
+        case 'ATTRIB':
+        case 'ATTDEF':
         case 'TEXT':
         case 'MTEXT': {
           stats.texts++;
