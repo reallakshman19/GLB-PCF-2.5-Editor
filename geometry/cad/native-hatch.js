@@ -107,3 +107,25 @@ export function transformHatch(entity,m){
  const v=vector(p(Math.cos((a.angle??0)*rad),Math.sin((a.angle??0)*rad)));a.angle=angle(v.x,v.y);a.scale=(a.scale??1)*Math.hypot(v.x,v.y);
  return true;
 }
+
+/** Native boundary entities for shared horizontal contour analysis. */
+export function hatchBoundaryEntities(entity){
+ const g=entity.geometry||{},a=entity.attributes||{},n=g.extrusion||a.extrusion;
+ if(a.hatchPayloadError||n&&(Math.abs(n.x??0)>1e-10||Math.abs(n.y??0)>1e-10||Math.abs((n.z??1)-1)>1e-10))return [];
+ const loops=g.boundaries||[],style=a.hatchStyle??0;
+ const active=style===2?loops.filter(l=>l.flags&1):style===1?loops.filter(l=>l.flags&17):loops;
+ const z=g.elevation??0,at=q=>({...q,z:typeof z==='number'?z:(z.z??0)}),out=[];
+ for(const loop of active.length?active:loops){
+  if(loop.closed===false)return [];
+  for(const e of edges(loop)){
+   if(e.type===1)out.push({type:'LINE',geometry:{start:at(e.start),end:at(e.end)}});
+   else if(e.type===2||e.type===3){
+    const b=nativeConic(e),start=b.sweep>0?b.start:b.start+b.sweep,span=Math.abs(b.sweep),end=start+span;
+    if(e.type===2)out.push({type:span>=TAU-1e-10?'CIRCLE':'ARC',geometry:{center:at(e.center),radius:e.radius,startAngle:start/rad,endAngle:end/rad}});
+    else out.push({type:'ELLIPSE',geometry:{center:at(e.center),majorAxis:{...e.majorAxis,z:0},ratio:e.ratio,startParam:wrap(start),endParam:span>=TAU-1e-10?wrap(start)+TAU:wrap(end)}});
+   }else if(e.type===4)out.push({type:'SPLINE',geometry:{...e,controlPoints:(e.controlPoints||[]).map(at)}});
+   else return [];
+  }
+ }
+ return out.map((p,i)=>({...p,id:(entity.id||'hatch')+':boundary:'+i}));
+}

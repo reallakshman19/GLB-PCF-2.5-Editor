@@ -1,5 +1,5 @@
 import {reconstructContours,assembleContours,pointInContour,nativeContourCurve,contourSegmentEntity} from './cad-contours.js';
-import {bulgeArc,conicPickOffset,projectNativeConic,projectNativeSpline,nativeSplineSubcurve,splinePairMayIntersect,intersectNativeLineConic,intersectNativeConics,intersectNativeSplineLine,intersectNativeSplineConic} from '../../geometry/cad/native-curves.js';
+import {bulgeArc,conicPickOffset,projectNativeConic,projectNativeSpline,nativeSplineSubcurve,intersectNativeSplines,intersectNativeLineConic,intersectNativeConics,intersectNativeSplineLine,intersectNativeSplineConic} from '../../geometry/cad/native-curves.js';
 import {conicBasis,conicPoint,nativeConicInterval} from '../../geometry/cad/affine3d.js';
 import {intersectLineLine} from './cad-intersections.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clamp=t=>Math.max(0,Math.min(1,t));
@@ -26,8 +26,9 @@ function evaluator(s){
 function discreteHits(a,b,tol){
  const A=a.e,B=b.e,as=A.type==='SPLINE',bs=B.type==='SPLINE',al=A.type==='LINE',bl=B.type==='LINE';
  if(as&&bs){
-  if(splinePairMayIntersect(A.geometry,B.geometry,tol))throw Error('Unresolved spline/spline contact in Boolean region');
-  return [];
+  const r=intersectNativeSplines(A.geometry,B.geometry,{tolerance:tol*.1});
+  if(!r.complete)throw Error('Spline intersection numerical resolution incomplete');
+  return r.hits.map(h=>h.point);
  }
  if(al&&bl){const h=intersectLineLine(A.geometry.start,A.geometry.end,B.geometry.start,B.geometry.end,{asSegments:true});return h?[h.point]:[];}
  if(as||bs){const s=as?A:B,o=as?b:a;return (o.e.type==='LINE'?intersectNativeSplineLine(s.geometry,o.e.geometry.start,o.e.geometry.end):intersectNativeSplineConic(s.geometry,o.basis)).map(h=>h.point);}

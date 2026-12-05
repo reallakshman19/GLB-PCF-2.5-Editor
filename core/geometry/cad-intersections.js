@@ -1,5 +1,5 @@
 import { conicBasis } from '../../geometry/cad/affine3d.js';
-import { intersectNativeLineConic, intersectNativeConics, intersectNativeSplineLine, intersectNativeSplineConic } from '../../geometry/cad/native-curves.js';
+import { intersectNativeLineConic, intersectNativeConics, intersectNativeSplineLine, intersectNativeSplineConic, intersectNativeSplines } from '../../geometry/cad/native-curves.js';
 import { sourcePlaneZ } from './cad-source-plane.js';
 import {bulgeArc} from '../../geometry/cad/native-curves.js';
 /**
@@ -302,7 +302,12 @@ export function findEntityIntersections(entA, entB, options = { asSegments: true
     for (const sB of segsB) {
       if(sA.type==='SPLINE'||sB.type==='SPLINE'){
         const forward=sA.type==='SPLINE',spline=forward?sA:sB,other=forward?sB:sA;
-        if(other.type==='SPLINE')continue; // general spline/spline remains separate
+        if(other.type==='SPLINE'){
+          try{const r=intersectNativeSplines(sA.geometry,sB.geometry,{tolerance:options.tolerance??1e-8});
+            for(const h of r.hits)results.push({x:h.point.x,y:h.point.y,parameterA:h.parameterA,parameterB:h.parameterB});
+            if(!r.complete||r.overlaps.length)options.onDiagnostic?.({code:'SPLINE_INTERSECTION_PARTIAL',...r});
+          }catch(err){options.onDiagnostic?.({code:'SPLINE_INTERSECTION_UNSUPPORTED',message:err.message});}continue;
+        }
         try{
           const hits=other.type==='LINE'
             ?intersectNativeSplineLine(spline.geometry,other.start,other.end,{asSegment:options.asSegments!==false})

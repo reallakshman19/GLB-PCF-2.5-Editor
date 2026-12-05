@@ -1,3 +1,4 @@
+import {hatchBoundaryEntities} from '../../geometry/cad/native-hatch.js';
 import {bulgeArc,evaluateSpline,evaluateSplineDerivative,nativeSplineSubcurve,splineDirectionalExtrema,splinePairMayIntersect,projectNativeSpline,projectNativeConic,conicTrigRoots,conicContainsParameter} from '../../geometry/cad/native-curves.js';
 import {conicBasis,conicPoint,nativeConicInterval} from '../../geometry/cad/affine3d.js';
 import {pointDistance,findEntityIntersections,normalizeAngle} from './cad-intersections.js';
@@ -11,6 +12,7 @@ function arcPoint(c,r,t){return p(c.x+r*Math.cos(t),c.y+r*Math.sin(t),c.z??0);}
 export function contourSegments(entity){
  const g=entity.geometry||{},out=[];
  if(entity.state?.deleted)return out;
+ if(entity.type==='HATCH')return hatchBoundaryEntities(entity).flatMap(e=>contourSegments(e).map(s=>({...s,entity})));
  const n=g.extrusion;
  if(n&&(Math.abs(n.x??0)>1e-10||Math.abs(n.y??0)>1e-10||Math.abs((n.z??1)-1)>1e-10))return out;
  const add=(a,b,bulge=0)=>{if(valid(a)&&valid(b)&&Number.isFinite(bulge)&&dist(a,b)>1e-12)out.push({entity,p1:{...a},p2:{...b},bulge});};

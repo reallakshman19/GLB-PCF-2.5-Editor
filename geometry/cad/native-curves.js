@@ -428,3 +428,69 @@ export function splinePairMayIntersect(a,b,tolerance,shared=[]){
  }
  return false;
 }
+
+/** Native XY intersections of positive-weight clamped splines. Degree-one spans use
+ * the analytic line kernel; higher degrees use rational hull subdivision and native Newton refinement.
+ * Coincident equal/reversed spans and unresolved numerical contacts are returned separately. */
+export function intersectNativeSplines(a,b,{tolerance=1e-8,maxNodes=100000,maxDepth=80}={}){
+ if(!(tolerance>0&&Number.isFinite(tolerance)))throw Error('Positive intersection tolerance required');
+ const A=nativeSplineBezierSpans(a),B=nativeSplineBezierSpans(b),hits=[],overlaps=[],unresolved=[];
+ const box=s=>{const q=s.h.map(euclideanH);return {x0:Math.min(...q.map(p=>p.x)),x1:Math.max(...q.map(p=>p.x)),y0:Math.min(...q.map(p=>p.y)),y1:Math.max(...q.map(p=>p.y))};};
+ const size=b=>Math.max(b.x1-b.x0,b.y1-b.y0),distance=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
+ const split=s=>{const [l,r]=bisectBezier(s.h),m=(s.lo+s.hi)/2;return [{lo:s.lo,hi:m,h:l},{lo:m,hi:s.hi,h:r}];};
+ const same=(s,t,reverse=false)=>{
+  if(s.h.length!==t.h.length)return false;
+  const h=reverse?[...t.h].reverse():t.h,k=s.h[0][3]/h[0][3];
+  return s.h.every((q,i)=>distance(euclideanH(q),euclideanH(h[i]))<=tolerance*.01&&Math.abs(q[3]-h[i][3]*k)<=1e-12*Math.max(q[3],h[i][3]*k));
+ };
+ const stack=[],da=A.at(-1).hi-A[0].lo,db=B.at(-1).hi-B[0].lo;
+ function add(u,v){
+  const p=evaluateSpline(a,u),q=evaluateSpline(b,v),residual=distance(p,q);
+  if(residual>tolerance)return false;
+  const item={point:{x:(p.x+q.x)/2,y:(p.y+q.y)/2,z:(p.z+q.z)/2},parameterA:u,parameterB:v,residual};
+  const prev=hits.findIndex(h=>distance(h.point,item.point)<=tolerance*4&&Math.abs(h.parameterA-u)<=da*1e-7&&Math.abs(h.parameterB-v)<=db*1e-7);
+  if(prev<0)hits.push(item);else if(residual<hits[prev].residual)hits[prev]=item;
+  return true;
+ }
+ for(const s of A)for(const t of B){
+  if(same(s,t)||same(s,t,true)){overlaps.push({a:[s.lo,s.hi],b:[t.lo,t.hi]});continue;}
+  if(s.h.length===2||t.h.length===2){
+   const forward=t.h.length===2,L=forward?t:s,C=forward?s:t,G=forward?a:b;
+   const p=euclideanH(L.h[0]),q=euclideanH(L.h[1]);
+   if(distance(p,q)<=tolerance){unresolved.push({a:[s.lo,s.hi],b:[t.lo,t.hi],reason:'collapsed-span'});continue;}
+   const sub=nativeSplineSubcurve(G,C.lo,C.hi),cross=r=>(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);
+   if(C.h.every(h=>Math.abs(cross(euclideanH(h)))<=tolerance*.01*distance(p,q))){
+    const d={x:q.x-p.x,y:q.y-p.y},dd=d.x*d.x+d.y*d.y,ts=C.h.map(h=>{const r=euclideanH(h);return ((r.x-p.x)*d.x+(r.y-p.y)*d.y)/dd;});
+    if(Math.max(...ts)>=0&&Math.min(...ts)<=1)unresolved.push({a:[s.lo,s.hi],b:[t.lo,t.hi],reason:'collinear-overlap'});
+    continue;
+   }
+   for(const h of intersectNativeSplineLine(sub,p,q)){
+    const f=Math.max(0,Math.min(1,h.t)),w0=L.h[0][3],w1=L.h[1][3],u=f*w0/((1-f)*w1+f*w0),v=L.lo+(L.hi-L.lo)*u;
+    if(forward)add(h.parameter,v);else add(v,h.parameter);
+   }
+   continue;
+  }
+  stack.push([s,t,0]);
+ }
+ let visited=0;
+ while(stack.length){
+  const [s,t,depth]=stack.pop(),S=box(s),T=box(t),eps=4*Number.EPSILON*Math.max(1,...Object.values(S).map(Math.abs),...Object.values(T).map(Math.abs));
+  if(S.x1+eps<T.x0||T.x1+eps<S.x0||S.y1+eps<T.y0||T.y1+eps<S.y0)continue;
+  if(++visited>maxNodes){unresolved.push({a:[s.lo,s.hi],b:[t.lo,t.hi],reason:'budget'});break;}
+  if(Math.max(size(S),size(T))<=tolerance*.25||depth>=maxDepth){
+   let u=(s.lo+s.hi)/2,v=(t.lo+t.hi)/2;
+   for(let i=0;i<24;i++){
+    const P=evaluateSplineDerivative(a,u),Q=evaluateSplineDerivative(b,v),x=P.point.x-Q.point.x,y=P.point.y-Q.point.y,U=P.derivative,V=Q.derivative,det=U.y*V.x-U.x*V.y;
+    if(Math.abs(det)<=1e-15*Math.hypot(U.x,U.y)*Math.hypot(V.x,V.y))break;
+    const nu=Math.max(A[0].lo,Math.min(A.at(-1).hi,u+(x*V.y-y*V.x)/det)),nv=Math.max(B[0].lo,Math.min(B.at(-1).hi,v+(U.y*x-U.x*y)/det));
+    if(nu===u&&nv===v)break;u=nu;v=nv;
+   }
+   if(!add(u,v))unresolved.push({a:[s.lo,s.hi],b:[t.lo,t.hi],reason:'residual'});
+   continue;
+  }
+  if(size(S)>=size(T))for(const q of split(s))stack.push([q,t,depth+1]);
+  else for(const q of split(t))stack.push([s,q,depth+1]);
+ }
+ hits.sort((a,b)=>a.parameterA-b.parameterA||a.parameterB-b.parameterB);
+ return {hits,overlaps,unresolved,complete:unresolved.length===0};
+}
