@@ -245,6 +245,13 @@ export class DocumentAuthority {
     };
   }
 
+  /** The direct UI borrows the authority's derived caches, never rebuilds a parallel copy. */
+  getLocalView(){
+    this._ensureReady();
+    const {renderModel}=this.query('RENDER');
+    if(!this._spatialCache||this._spatialCache.revision!==this.sourceRevision){const index=new DxfSpatialIndex();index.loadFromDocument(this.document);this._spatialCache={revision:this.sourceRevision,index};}
+    return {renderModel,spatialIndex:this._spatialCache.index,sourceRevision:this.sourceRevision};
+  }
   /**
    * Execute read-only projection/query.
    *

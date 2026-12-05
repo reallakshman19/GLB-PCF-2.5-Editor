@@ -224,16 +224,18 @@ export class CadInspectorController {
     btnDelete.style.width = '100%';
     btnDelete.style.padding = '6px 12px';
 
-    btnDelete.onclick = () => {
+    btnDelete.onclick = async () => {
       const ids = entities.map((e) => e.id).filter(Boolean);
       if (!ids.length || !this.cadSession?.hasDocument?.()) return;
 
       const cmd = new DeleteEntitiesCommand(ids);
-      const res = this.cadSession.executeCommand(cmd);
-      this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
-      this.cadSession.selectionManager?.clear();
-      this.gripController?.clearSelection();
-      this.renderSelection([]);
+      try{
+        const doc=this.cadSession.document;
+        const res=await this.cadSession.submitCommand(cmd);
+        if(doc!==this.cadSession.document)return;
+        this.renderer?.renderCadModel?.(res.renderModel,{autoFit:false});
+        this.cadSession.selectionManager?.clear();this.gripController?.clearSelection();this.renderSelection([]);
+      }catch(err){this._showCommandError(err);}
     };
 
     actionsDiv.appendChild(btnDelete);
@@ -245,9 +247,15 @@ export class CadInspectorController {
     return {title:'Placed geometry (including selected source entities)',rows:[{label:'Placed leaf occurrences',value:String(s.occurrenceCount)},{label:'Total length',value:`${s.totalLength.toFixed(3)} ${s.unit}`},{label:'Total area',value:`${s.totalArea.toFixed(3)} ${s.unit}²`},...(s.issues.length?[{label:'Unresolved blocks',value:String(s.issues.length)}]:[])]};
   }
 
-  _commitInspectorCommand(cmd, targetIds = []) {
+  _showCommandError(err){
+    this.emit('debug:trace',{scope:'cad-inspector',event:'COMMAND_ERROR',ok:false,message:err.message});
+    if(this.container&&typeof document!=='undefined'){this.container.querySelector('[data-cad-command-error]')?.remove();const msg=document.createElement('div');msg.setAttribute('data-cad-command-error','');msg.textContent=err.message;this.container.prepend(msg);}
+  }
+  async _commitInspectorCommand(cmd, targetIds = []) {
     if (!cmd || !targetIds.length || !this.cadSession?.hasDocument?.()) return false;
-    const res = this.cadSession.executeCommand(cmd);
+    const doc=this.cadSession.document;
+    let res;try{res=await this.cadSession.submitCommand(cmd);}catch(err){this._showCommandError(err);return false;}
+    if(doc!==this.cadSession.document)return false;
     this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
     const fresh = targetIds
       .map((id) => this.cadSession.getEntity(id))
