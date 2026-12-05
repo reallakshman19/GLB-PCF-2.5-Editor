@@ -432,17 +432,75 @@ export function splinePairMayIntersect(a,b,tolerance,shared=[]){
 /** Native XY intersections of positive-weight clamped splines. Degree-one spans use
  * the analytic line kernel; higher degrees use rational hull subdivision and native Newton refinement.
  * Coincident equal/reversed spans and unresolved numerical contacts are returned separately. */
+
+/** Compare rational Bezier curves under an endpoint-preserving fractional-linear
+ * parameter map. Bernstein cross products prove equality in XY without depending
+ * on equal degree, identical weights or matching control polygons.
+ */
+function equivalentBezierXY(a,b,tolerance){
+ const p=euclideanH(a[0]),q=euclideanH(a.at(-1)),dist=(u,v)=>Math.hypot(u.x-v.x,u.y-v.y);
+ if(dist(p,euclideanH(b[0]))>tolerance||dist(q,euclideanH(b.at(-1)))>tolerance)return false;
+ const norm=h=>h.map(v=>[v[0]/h[0][3],v[1]/h[0][3],v[2]/h[0][3],v[3]/h[0][3]]);
+ const A=norm(a),B=norm(b),ratioA=A.at(-1)[3],ratioB=B.at(-1)[3];
+ // Endpoint tangents determine the projective parameter factor even after degree elevation.
+ const derivative=(h)=>{const n=h.length-1,w=h[1][3]/h[0][3],a=euclideanH(h[0]),b=euclideanH(h[1]);return {x:n*w*(b.x-a.x),y:n*w*(b.y-a.y)};};
+ const U=derivative(A),V=derivative(B),uu=U.x*U.x+U.y*U.y,vv=V.x*V.x+V.y*V.y;
+ const candidates=[1];
+ if(uu>0&&vv>0){const k=(U.x*V.x+U.y*V.y)/vv;if(k>0&&Number.isFinite(k))candidates.push(k);}
+ if(a.length===b.length)candidates.push((ratioA/ratioB)**(1/(b.length-1)));
+ for(const k of candidates){
+  if(!(k>0&&Number.isFinite(k)))continue;
+  // Divide out a common positive weight factor to avoid overflow.
+  const logs=B.map((h,i)=>Math.log(h[3])+i*Math.log(k)),max=Math.max(...logs);
+  const C=B.map((h,i)=>{const w=Math.exp(logs[i]-max),v=euclideanH(h);return [(v.x-p.x)*w,(v.y-p.y)*w,0,w];});
+  const maxA=Math.max(...A.map(h=>h[3])),D=A.map(h=>{const w=h[3]/maxA,v=euclideanH(h);return [(v.x-p.x)*w,(v.y-p.y)*w,0,w];});
+  if(C.some(h=>!h[3])||D.some(h=>!h[3]))continue;
+  const aw=D.map(h=>h[3]),bw=C.map(h=>h[3]),den=bernsteinProduct(aw,bw);
+  if([0,1].every(axis=>{
+   const x=bernsteinProduct(D.map(h=>h[axis]),bw),y=bernsteinProduct(C.map(h=>h[axis]),aw);
+   return x.every((v,i)=>Math.abs(v-y[i])<=tolerance*den[i]+32*Number.EPSILON*(Math.abs(v)+Math.abs(y[i])));
+  }))return true;
+ }
+ return false;
+}
+function bezierInterval(h,lo,hi){
+ const cut=(h,t)=>{let row=h,left=[h[0]],right=[h.at(-1)];while(row.length>1){row=row.slice(1).map((q,i)=>hblend(row[i],q,t));left.push(row[0]);right.push(row.at(-1));}return [left,right.reverse()];};
+ if(hi<1)h=cut(h,hi)[0];
+ if(lo>0)h=cut(h,lo/hi)[1];
+ return h;
+}
+function bezierPointParams(h,p,tolerance){
+ const x=h.map(v=>v[0]-p.x*v[3]),y=h.map(v=>v[1]-p.y*v[3]),abs=a=>Math.max(...a.map(Math.abs));
+ const roots=[0,1,...bernsteinRoots(abs(x)>=abs(y)?x:y)],result=[];
+ for(const t of roots){
+  const w=h[0].map((_,i)=>bernsteinValue(h.map(v=>v[i]),t)),q=euclideanH(w);
+  if(Math.hypot(q.x-p.x,q.y-p.y)<=tolerance&&!result.some(s=>Math.abs(s-t)<1e-10))result.push(t);
+ }
+ return result;
+}
+/** Recover shared span intervals, including partial overlap after knot refinement. */
+function coincidentBezierIntervals(s,t,tolerance){
+ const pairs=[];
+ const push=(a,b)=>{if(!pairs.some(p=>Math.abs(p[0]-a)<1e-10&&Math.abs(p[1]-b)<1e-10))pairs.push([a,b]);};
+ for(const a of [0,1])for(const b of bezierPointParams(t.h,euclideanH(s.h[a?s.h.length-1:0]),tolerance))push(a,b);
+ for(const b of [0,1])for(const a of bezierPointParams(s.h,euclideanH(t.h[b?t.h.length-1:0]),tolerance))push(a,b);
+ let best=null;
+ for(const x of pairs)for(const y of pairs){
+  if(y[0]-x[0]<=1e-10||Math.abs(y[1]-x[1])<=1e-10)continue;
+  const a=bezierInterval(s.h,x[0],y[0]),rev=y[1]<x[1],b=bezierInterval(t.h,Math.min(x[1],y[1]),Math.max(x[1],y[1]));
+  if(equivalentBezierXY(a,rev?[...b].reverse():b,tolerance)){
+   const score=(y[0]-x[0])+Math.abs(y[1]-x[1]);if(!best||score>best.score)best={a:[x[0],y[0]],b:[Math.min(x[1],y[1]),Math.max(x[1],y[1])],reversed:rev,score};
+  }
+ }
+ return best;
+}
+
 export function intersectNativeSplines(a,b,{tolerance=1e-8,maxNodes=100000,maxDepth=80}={}){
  if(!(tolerance>0&&Number.isFinite(tolerance)))throw Error('Positive intersection tolerance required');
  const A=nativeSplineBezierSpans(a),B=nativeSplineBezierSpans(b),hits=[],overlaps=[],unresolved=[];
  const box=s=>{const q=s.h.map(euclideanH);return {x0:Math.min(...q.map(p=>p.x)),x1:Math.max(...q.map(p=>p.x)),y0:Math.min(...q.map(p=>p.y)),y1:Math.max(...q.map(p=>p.y))};};
  const size=b=>Math.max(b.x1-b.x0,b.y1-b.y0),distance=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
  const split=s=>{const [l,r]=bisectBezier(s.h),m=(s.lo+s.hi)/2;return [{lo:s.lo,hi:m,h:l},{lo:m,hi:s.hi,h:r}];};
- const same=(s,t,reverse=false)=>{
-  if(s.h.length!==t.h.length)return false;
-  const h=reverse?[...t.h].reverse():t.h,k=s.h[0][3]/h[0][3];
-  return s.h.every((q,i)=>distance(euclideanH(q),euclideanH(h[i]))<=tolerance*.01&&Math.abs(q[3]-h[i][3]*k)<=1e-12*Math.max(q[3],h[i][3]*k));
- };
  const stack=[],da=A.at(-1).hi-A[0].lo,db=B.at(-1).hi-B[0].lo;
  function add(u,v){
   const p=evaluateSpline(a,u),q=evaluateSpline(b,v),residual=distance(p,q);
@@ -453,7 +511,18 @@ export function intersectNativeSplines(a,b,{tolerance=1e-8,maxNodes=100000,maxDe
   return true;
  }
  for(const s of A)for(const t of B){
-  if(same(s,t)||same(s,t,true)){overlaps.push({a:[s.lo,s.hi],b:[t.lo,t.hi]});continue;}
+  const overlap=coincidentBezierIntervals(s,t,tolerance*.05);
+  if(overlap){
+   const abs=(span,x)=>span.lo+(span.hi-span.lo)*x;
+   overlaps.push({a:overlap.a.map(x=>abs(s,x)),b:overlap.b.map(x=>abs(t,x)),reversed:overlap.reversed});
+   const pieces=(span,interval)=>{
+    const cuts=[0,...interval.filter(x=>x>1e-10&&x<1-1e-10),1];
+    return cuts.slice(1).map((hi,i)=>({lo:abs(span,cuts[i]),hi:abs(span,hi),h:bezierInterval(span.h,cuts[i],hi),shared:Math.abs(cuts[i]-interval[0])<1e-10&&Math.abs(hi-interval[1])<1e-10}));
+   };
+   // Compare residual pieces as well: a common interval need not consume either whole span.
+   for(const x of pieces(s,overlap.a))for(const y of pieces(t,overlap.b))if(!(x.shared&&y.shared))stack.push([x,y,0]);
+   continue;
+  }
   if(s.h.length===2||t.h.length===2){
    const forward=t.h.length===2,L=forward?t:s,C=forward?s:t,G=forward?a:b;
    const p=euclideanH(L.h[0]),q=euclideanH(L.h[1]);
@@ -491,6 +560,7 @@ export function intersectNativeSplines(a,b,{tolerance=1e-8,maxNodes=100000,maxDe
   if(size(S)>=size(T))for(const q of split(s))stack.push([q,t,depth+1]);
   else for(const q of split(t))stack.push([s,q,depth+1]);
  }
- hits.sort((a,b)=>a.parameterA-b.parameterA||a.parameterB-b.parameterB);
- return {hits,overlaps,unresolved,complete:unresolved.length===0};
+ const isolated=hits.filter(h=>!overlaps.some(o=>h.parameterA>=o.a[0]-da*1e-7&&h.parameterA<=o.a[1]+da*1e-7&&h.parameterB>=o.b[0]-db*1e-7&&h.parameterB<=o.b[1]+db*1e-7));
+ isolated.sort((a,b)=>a.parameterA-b.parameterA||a.parameterB-b.parameterB);
+ return {hits:isolated,overlaps,unresolved,complete:unresolved.length===0};
 }

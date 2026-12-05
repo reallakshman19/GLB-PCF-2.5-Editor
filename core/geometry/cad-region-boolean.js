@@ -1,6 +1,6 @@
 import {integrate} from './cad-area-math.js';
 import {reconstructContours,assembleContours,contourSegments,pointInContour,nativeContourCurve,contourSegmentEntity} from './cad-contours.js';
-import {bulgeArc,conicPickOffset,projectNativeConic,projectNativeSpline,nativeSplineSubcurve,intersectNativeSplines,intersectNativeLineConic,intersectNativeConics,intersectNativeSplineLine,intersectNativeSplineConic} from '../../geometry/cad/native-curves.js';
+import {bulgeArc,conicPickOffset,projectNativeConic,projectNativeSpline,nativeSplineSubcurve,intersectNativeSplines,evaluateSpline,intersectNativeLineConic,intersectNativeConics,intersectNativeSplineLine,intersectNativeSplineConic} from '../../geometry/cad/native-curves.js';
 import {conicBasis,conicPoint,nativeConicInterval} from '../../geometry/cad/affine3d.js';
 import {intersectLineLine} from './cad-intersections.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clamp=t=>Math.max(0,Math.min(1,t));
@@ -29,7 +29,7 @@ function discreteHits(a,b,tol){
  if(as&&bs){
   const r=intersectNativeSplines(A.geometry,B.geometry,{tolerance:tol*.1});
   if(!r.complete)throw Error('Spline intersection numerical resolution incomplete');
-  return r.hits.map(h=>h.point);
+  return [...r.hits.map(h=>h.point),...r.overlaps.flatMap(o=>o.a.map(u=>evaluateSpline(A.geometry,u)))];
  }
  if(al&&bl){const h=intersectLineLine(A.geometry.start,A.geometry.end,B.geometry.start,B.geometry.end,{asSegments:true});return h?[h.point]:[];}
  if(as||bs){const s=as?A:B,o=as?b:a;return (o.e.type==='LINE'?intersectNativeSplineLine(s.geometry,o.e.geometry.start,o.e.geometry.end):intersectNativeSplineConic(s.geometry,o.basis)).map(h=>h.point);}
@@ -63,7 +63,17 @@ function arrange(regions,operation,tolerance,{selfIntersections=false}={}){
    const inside=(q)=>combine(operation,contains(q,regions[0]),regions[1]?contains(q,regions[1]):false);
    const inL=inside(l),inR=inside(r);
    if(inL===inR)continue;
-   if(edges.some(x=>distance(x.mid,m)<=tolerance&&((distance(x.p1,p)<=tolerance&&distance(x.p2,q)<=tolerance)||(distance(x.p1,q)<=tolerance&&distance(x.p2,p)<=tolerance))))continue;
+   if(edges.some(x=>{
+    const endpoints=(distance(x.p1,p)<=tolerance&&distance(x.p2,q)<=tolerance)||(distance(x.p1,q)<=tolerance&&distance(x.p2,p)<=tolerance);
+    if(!endpoints)return false;
+    if(distance(x.mid,m)<=tolerance)return true;
+    if(e.e.type!=='SPLINE'||x.entity.type!=='SPLINE')return false;
+    // Different parameterizations need not have the same midpoint. Prove an
+    // actual common native subcurve interval instead of comparing samples.
+    const overlap=intersectNativeSplines(e.piece(a,b).geometry,x.entity.geometry,{tolerance:tolerance*.1});
+    const g=e.piece(a,b).geometry,domain=g.knots.at(-1)-g.knots[0];
+    return overlap.complete&&overlap.overlaps.reduce((n,o)=>n+o.a[1]-o.a[0],0)>=domain*(1-1e-8);
+   }))continue;
    const sign=inL?1:-1,scale=Math.max(1,distance(p,origin),distance(q,origin));
    const area=integrate(t=>{const v=e.at(t);return .5*((v.x-origin.x)*v.dy-(v.y-origin.y)*v.dx);},a,b,scale*scale*1e-11)*sign;
    const length=integrate(t=>{const v=e.at(t);return Math.hypot(v.dx,v.dy);},a,b,scale*1e-11);
