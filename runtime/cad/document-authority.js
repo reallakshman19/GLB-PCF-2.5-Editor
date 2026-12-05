@@ -231,7 +231,8 @@ export class DocumentAuthority {
   save(options = {}) {
     this._ensureReady();
 
-    const output = options.version?DxfDocumentWriter.writeAsVersion(this.document,options.version,{format:options.format}):options.format?DxfDocumentWriter.writeAsFormat(this.document,options.format):DxfDocumentWriter.writeBytes(this.document, options);
+    const legacy=options.version==='AC1009'?DxfDocumentWriter.writeAsR12(this.document,options):null;
+    const output = legacy?legacy.bytes:options.version?DxfDocumentWriter.writeAsVersion(this.document,options.version,{format:options.format}):options.format?DxfDocumentWriter.writeAsFormat(this.document,options.format):DxfDocumentWriter.writeBytes(this.document, options);
 
     // Return a defensive copy to guarantee transfer doesn't detach worker state
     const safeOutput = new Uint8Array(output.length);
@@ -242,6 +243,7 @@ export class DocumentAuthority {
       revision: this.sourceRevision,
       contentStateId: this.document.contentStateId,
       bytes: safeOutput,
+      ...(legacy?{versionReport:legacy.report}:{}),
     };
   }
 

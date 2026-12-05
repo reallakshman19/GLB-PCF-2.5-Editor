@@ -172,7 +172,7 @@ export class CadDocumentSession {
     if (!this.document) throw new Error('No active CAD document to save');
     const name = fileName || this.sourceName || 'document.dxf';
     const sourceDocument=this.document, checkpoint=sourceDocument.contentStateId;
-    const bytes=this.authority.save(options).bytes;
+    const save=this.authority.save(options),bytes=save.bytes;
     let delivery='bytes-returned', error=null;
     if(typeof window!=='undefined' && typeof document!=='undefined' && typeof document.createElement==='function'){
       let url=null;
@@ -197,7 +197,7 @@ export class CadDocumentSession {
     if(!options.format && !options.version && this.document===sourceDocument && delivery!=='download-failed')this._savedContentStateId=checkpoint;
     this._syncDirtyFlag();
     this._notify('save',{fileName:name,dirty:this.dirty,delivery,error});
-    return {bytes,fileName:name,delivery,error,dirty:this.dirty,format:options.format||sourceDocument.source?.format||'ascii'};
+    return {bytes,fileName:name,delivery,error,dirty:this.dirty,format:options.format||sourceDocument.source?.format||'ascii',...(save.versionReport?{versionReport:save.versionReport}:{})};
   }
 
   executeCommand(command) {

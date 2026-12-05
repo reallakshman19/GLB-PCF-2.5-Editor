@@ -11,7 +11,7 @@ import {BooleanRegionCommand,EditInsertAttributesCommand} from '../../../core/co
  */
 
 import { parseDraftCommandOrThrow } from '../../../editor/draft-command-parser.js';
-import { buildScheduleSummary, exportToCsv, exportToJson, buildSectionPropertyReport,exportSectionProperties } from './cad-property-exporter.js';
+import { buildScheduleSummary, exportToCsv, exportToJson, buildSectionPropertyReport,exportSectionProperties,downloadBlob } from './cad-property-exporter.js';
 
 const IDLE_TOOL_ALIASES = Object.freeze({
   L: ['draft', 'line'],
@@ -514,13 +514,14 @@ export class CadCommandBar {
         return {ok:true,mode:'cad-boolean',result:command.result,entityIds:out.map(e=>e.id)};
       }catch(err){this.setViewerStatus(err.message,'info');return {ok:false,error:err.message};}
     }
-    if(cmd==='SAVEASVERSION'){
+    if(cmd==='SAVEASR12'||cmd==='SAVEASVERSION'){
       const session=coord.session||coord.cadSession;
       try{
-        const version=String(tokens[1]||'').toUpperCase(),format=String(tokens[2]||'ascii').toLowerCase();
+        const version=cmd==='SAVEASR12'?'AC1009':String(tokens[1]||'').toUpperCase(),format=String(tokens[cmd==='SAVEASR12'?1:2]||'ascii').toLowerCase();
         const name=String(session.sourceName||'drawing.dxf').replace(/\.dxf$/i,'')+'-'+version+'.dxf';
         const result=session.saveDxf(name,{version,format});
-        this.setViewerStatus(result.error||('Compatible version upgrade '+version+' — '+result.delivery),result.error?'error':'ok');
+        if(result.versionReport){const report=result.versionReport;downloadBlob(JSON.stringify(report,null,2),name.replace(/\.dxf$/i,'')+'-conversion-report.json','application/json');this.setViewerStatus('R12 compatibility export: '+report.converted+' converted, '+report.omitted+' omitted, '+report.issues.length+' notices; see conversion report',result.error?'error':'info');}
+        else this.setViewerStatus(result.error||('Compatible version upgrade '+version+' — '+result.delivery),result.error?'error':'ok');
         return {ok:!result.error,mode:'cad-save-version',result};
       }catch(err){this.setViewerStatus(err.message,'error');return {ok:false,error:err.message};}
     }
