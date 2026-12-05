@@ -38,6 +38,10 @@ jobs:
             test -d "$dir"
             cp -R "$dir" "_site/$dir"
           done
+          # The production BM1 dashboard imports browser modules and sample data
+          # from benchmarks/. Publish its JavaScript, not CAD or report artifacts.
+          mkdir -p _site/benchmarks
+          cp benchmarks/*.js _site/benchmarks/
           touch _site/.nojekyll
 
       - name: Validate deployable site and excluded fixtures
