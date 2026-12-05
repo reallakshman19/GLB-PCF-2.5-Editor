@@ -75,6 +75,7 @@ function applyMirror(entity, p1, ux, uy, seen = new Set()) {
   }
   if (entity.type === 'INSERT') {
     g.rotation = normDeg(2 * axisDeg - (g.rotation || 0));
+    g.scale = { ...(g.scale || { x: 1, y: 1, z: 1 }), y: -(g.scale?.y ?? 1) };
   }
   if (g.defPoints && typeof g.defPoints === 'object') {
     for (const key of ['p10', 'p11', 'p13', 'p14']) {
@@ -95,9 +96,11 @@ function applyMirror(entity, p1, ux, uy, seen = new Set()) {
       }
     }
   }
-  if (Array.isArray(entity.attributes?.subEntities)) {
-    for (const sub of entity.attributes.subEntities) {
-      applyMirror(sub, p1, ux, uy, seen);
+  for (const key of ['subEntities', 'attribs']) {
+    if (Array.isArray(entity.attributes?.[key])) {
+      for (const sub of entity.attributes[key]) {
+        applyMirror(sub, p1, ux, uy, seen);
+      }
     }
   }
 }

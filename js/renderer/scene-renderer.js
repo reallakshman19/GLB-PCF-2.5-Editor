@@ -71,12 +71,22 @@ export class SceneRenderer {
     this._animate();
   }
 
+  _disposeMaterial(mat) {
+    if (!mat) return;
+    if (Array.isArray(mat)) {
+      mat.forEach((m) => this._disposeMaterial(m));
+      return;
+    }
+    mat.map?.dispose?.();
+    mat.alphaMap?.dispose?.();
+    mat.dispose?.();
+  }
+
   _disposeObjectTree(root) {
     root?.traverse?.((node) => {
       node.element?.remove?.();
       node.geometry?.dispose?.();
-      if (Array.isArray(node.material)) node.material.forEach((material) => material?.dispose?.());
-      else node.material?.dispose?.();
+      this._disposeMaterial(node.material);
     });
   }
 
@@ -224,6 +234,7 @@ export class SceneRenderer {
     return new Promise((resolve, reject) => {
       new GLTFLoader().load(url, (gltf) => {
         this.clear();
+        this._lastCadModel = null;
         this._lastComponents = null;
         this._lastDomain = null;
         gltf.scene.traverse((node) => {
@@ -551,8 +562,7 @@ export class SceneRenderer {
       const child = this._previewGroup.children[0];
       this._previewGroup.remove(child);
       child.geometry?.dispose?.();
-      if (Array.isArray(child.material)) child.material.forEach((m) => m.dispose?.());
-      else child.material?.dispose?.();
+      this._disposeMaterial(child.material);
     }
     const preview = buildHudPreviewObject(hudState, THREE, this._isCadMode);
     if (preview) this._previewGroup.add(preview);

@@ -19,8 +19,11 @@ export function nativeTextCorners(e) {
   const angle=(a.rotation??0)*(e.type==='MTEXT'?1:Math.PI/180),c=Math.cos(angle),s=Math.sin(angle);
   const plane=ocsAffine(g.extrusion);
   return [[dx,dy],[dx+width,dy],[dx+width,dy+totalHeight],[dx,dy+totalHeight]].map(([x,y])=>{
-    const pt=p(anchor.x+x*c-y*s,anchor.y+x*s+y*c,anchor.z??0);
-    return e.type==='MTEXT'?pt:affinePoint(pt,plane);
+    if (e.type !== 'MTEXT') {
+      return affinePoint(p(anchor.x+x*c-y*s,anchor.y+x*s+y*c,anchor.z??0),plane);
+    }
+    const offset = affineVector(p(x*c-y*s, x*s+y*c, 0), plane);
+    return p(anchor.x+offset.x, anchor.y+offset.y, (anchor.z??0)+offset.z);
   });
 }
 /** Source-only occurrence geometry; renderer tessellation and caches are never consulted. */

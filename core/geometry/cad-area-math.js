@@ -2,7 +2,7 @@ import {isMeshEntity,meshTopology,meshMetrics} from '../../geometry/cad/native-m
 import {measureHatch} from '../../geometry/cad/native-hatch.js';
 import {faceMetrics} from '../../geometry/cad/native-face.js';
 import { adaptiveNativeSpline, bulgeArc } from '../../geometry/cad/native-curves.js';
-import { nativeMeasurementUnits } from '../../formats/dxf/dxf-units.js';
+import { nativeMeasurementUnits } from '../../formats/dxf/native-units.js';
 /**
  * core/geometry/cad-area-math.js
  *

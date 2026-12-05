@@ -109,6 +109,7 @@ export class CadDocumentSession {
   submitUndo(){return this._enqueueLocal(()=>this.undo());}
   submitRedo(){return this._enqueueLocal(()=>this.redo());}
   submitSave(fileName,options={}){const captured=snapshotSubmission(options);return this._enqueueLocal(()=>this.saveDxf(fileName,captured));}
+  whenIdle(){return this._editTail;}
 
   setActiveLayer(layerName) {
     const clean = String(layerName || '0').trim() || '0';

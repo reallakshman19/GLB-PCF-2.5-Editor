@@ -1,5 +1,5 @@
 import {contourMeasurement} from '../../core/geometry/cad-contours.js';
-import { nativeMeasurementUnits } from '../../formats/dxf/dxf-units.js';
+import { nativeMeasurementUnits } from '../../formats/dxf/native-units.js';
 /**
  * js/renderer/cad-utility-tools-controller.js
  *
@@ -88,8 +88,11 @@ export class CadUtilityToolsController {
     }
 
     if(upper===CadUtilityTool.AREA&&preIds.length>1){
-      const m=documentMeasurement(contourMeasurement(preIds.map(id=>this.cadSession?.getEntity?.(id)).filter(Boolean)),this.cadSession?.document);
-      this.lastMeasurement=m;this.onPromptChange(m.summary);this.emit('debug:trace',{scope:'cad-modify',event:'AREA_MEASURE',ok:true,details:m});return {ok:true,stage:'complete',measurement:m};
+      const cm=contourMeasurement(preIds.map(id=>this.cadSession?.getEntity?.(id)).filter(Boolean));
+      if(cm?.complete&&cm.areaMm2!=null){
+        const m=documentMeasurement(cm,this.cadSession?.document);
+        this.lastMeasurement=m;this.onPromptChange(m.summary);this.emit('debug:trace',{scope:'cad-modify',event:'AREA_MEASURE',ok:true,details:m});return {ok:true,stage:'complete',measurement:m};
+      }
     }
     if (upper === CadUtilityTool.AREA && preIds.length === 1) {
       const pre = this.cadSession?.getEntity?.(preIds[0]);

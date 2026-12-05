@@ -1,7 +1,7 @@
 import { SceneRenderer } from '../renderer/scene-renderer.js';
 import { renderPanel, clearPanel } from '../ui/component-panel.js';
 import { exportToDXF, exportCegToDXF } from '../glb/exportToDXF.js';
-import { uxmlToCeg, looksLikeUxml, exportCegToUXML } from '../../formats/uxml/ceg-uxml-bridge.js';
+import { uxmlToCeg, looksLikeUxml, exportModelToUXML, pcfToUxmlCeg } from '../../formats/uxml/ceg-uxml-bridge.js';
 import { getActiveDomain } from '../../core/domain-registry.js';
 import { emit } from '../../core/event-bus.js';
 import { appLogger } from '../debug/logger.js';
@@ -141,8 +141,8 @@ async function openTextModel(textOrBytes, sourceName = 'text-model') {
       appLogger.info('VIEWER_TAB_UXML_IMPORT', { sourceName, ...result.enrichment });
     } else {
       components = domain.parse(text, sourceName, appLogger);
-      _cegGraph  = null;
-      if (typeof window !== 'undefined') window.__cegGraph = null;
+      _cegGraph = pcfToUxmlCeg(components, sourceName);
+      if (typeof window !== 'undefined') window.__cegGraph = _cegGraph;
     }
     setComponents(components);
     setViewerMode(VIEWER_UI_MODES.draft2d);
@@ -165,6 +165,9 @@ async function openGLBFile(file) {
   appLogger.info('VIEWER_TAB_OPEN_GLB_START', { sourceName: file.name });
   try {
     await _sceneRenderer.loadGLB(url);
+    _cad.session?.clear?.();
+    _cegGraph = null;
+    if (typeof window !== 'undefined') window.__cegGraph = null;
     setViewerMode(VIEWER_UI_MODES.mode3d);
     setComponents([]);
     selectComponent(null, null, 'glb-import');
@@ -223,7 +226,15 @@ function buildViewerUiBindingsConfig() {
         exportToDXF(getSceneComponents(), 'scene.dxf');
       }
     },
-    onExportUxml: () => { if (_cegGraph) exportCegToUXML(_cegGraph, 'scene.uxml'); else setViewerStatus('Export UXML needs a CEG model (open a DXF or UXML first)', 'error'); },
+    onExportUxml: () => {
+      const res = exportModelToUXML({
+        cegGraph: _cegGraph,
+        cadDoc: _cad.hasDocument() ? _cad.getDocument() : null,
+        sourceName: _cad.session?.sourceName || 'DXF Export',
+        sceneComponents: getSceneComponents(),
+      });
+      if (!res.ok) setViewerStatus(res.message, 'error');
+    },
     onOpenMasterDb: () => _masterDbPopup?.open?.(),
     onShowHudLineMode: () => (ensureCadWorkspace() ? _cad.activateDraftTool('line') : _hudApi?.showLineMode?.()),
     onShowHudPolylineMode: () => (ensureCadWorkspace() ? _cad.activateDraftTool('polyline') : _hudApi?.showPolylineMode?.()),

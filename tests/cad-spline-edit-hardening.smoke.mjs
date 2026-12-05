@@ -140,12 +140,12 @@ test('Mini-Phase 8: Graceful try/catch error guards & T/E/O/F/C shortcuts + +/- 
   assert.equal(parRes.ok, true);
   assert.equal(modify.step, 1);
 
-  // OFFSET on curved bulge LWPOLYLINE rejects in validateEditing; controller catches gracefully
+  // OFFSET on width-bearing curved bulge LWPOLYLINE rejects in validateEditing; controller catches gracefully
   modify.activateTool(CadModifyTool.OFFSET, { distance: 50 });
   const curvedPoly = new DxfEntity({
     type: 'LWPOLYLINE',
     layerId: '0',
-    geometry: { vertices: [{ x: 0, y: 0, bulge: 1 }, { x: 100, y: 0, bulge: 0 }], closed: false, elevation: 0 },
+    geometry: { vertices: [{ x: 0, y: 0, bulge: 1, startWidth: 2, endWidth: 2 }, { x: 100, y: 0, bulge: 0 }], closed: false, elevation: 0 },
   });
   session.executeCommand(new AddEntityCommand(curvedPoly));
   modify.processAction(curvedPoly, { x: 50, y: 0 });

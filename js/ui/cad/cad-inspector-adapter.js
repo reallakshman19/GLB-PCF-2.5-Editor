@@ -1,5 +1,5 @@
 import {isMeshEntity,meshTopology,meshMetrics} from '../../../geometry/cad/native-mesh.js';
-import { nativeMeasurementUnits } from '../../../formats/dxf/dxf-units.js';
+import { nativeMeasurementUnits } from '../../../formats/dxf/native-units.js';
 /**
  * js/ui/cad/cad-inspector-adapter.js
  *

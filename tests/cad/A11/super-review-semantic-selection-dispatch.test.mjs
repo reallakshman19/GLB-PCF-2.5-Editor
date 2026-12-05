@@ -195,18 +195,23 @@ test('SR112-09 nonuniform SCALE preserves exact native A09 scale factors', () =>
   assert.deepEqual(line.geometry.end, { x: 4, y: 9, z: 16 });
 });
 
-test('SR112-10 unsupported nonuniform CIRCLE scale rejects atomically through A09 validation', () => {
+test('SR112-10 degenerate CIRCLE scale rejects atomically and nonuniform CIRCLE scale converts to ELLIPSE cleanly', () => {
   const doc = makeDoc();
   const circle = addCircle(doc);
   const { resolver, componentId } = link(doc, circle);
   const { dispatcher, history } = dispatcherWithHistory(resolver);
   const before = snapshot(doc);
   assert.throws(
-    () => dispatcher.dispatch({ type: 'SCALE', target: componentId, center: { x: 0, y: 0, z: 0 }, sx: 2, sy: 3, sz: 1 }, doc),
-    /nonuniform/i,
+    () => dispatcher.dispatch({ type: 'SCALE', target: componentId, center: { x: 0, y: 0, z: 0 }, sx: 0, sy: 3, sz: 1 }, doc),
+    /positive/i,
   );
   assert.equal(snapshot(doc), before);
   assert.equal(history.undoCount, 0);
+
+  dispatcher.dispatch({ type: 'SCALE', target: componentId, center: { x: 0, y: 0, z: 0 }, sx: 2, sy: 3, sz: 1 }, doc);
+  assert.equal(circle.type, 'ELLIPSE');
+  history.undo(doc);
+  assert.equal(circle.type, 'CIRCLE');
 });
 
 test('SR112-11 unavailable target layer and invalid properties reject atomically', () => {
