@@ -40,6 +40,21 @@ function checkFinite(v) {
 /** Typed new records are emitted with already committed identity/sequence resources. */
 export function encodeRecord(entity, doc, newline, preserveFrom = null) {
   validateNativeEntity(entity,doc);
+  if(entity.source?.affineNativePayload?.length){
+    const raw=entity.source.affineNativePayload, native=new Set(nativeTags(raw)),stream=doc.tokenStream,chunks=[];
+    // Keep all native/opaque fields except the record's local identity and inherited style.
+    // This path is for an unchanged payload relocated under a new affine block.
+    const skip=new Set([5,105,330,67,410,8,62,420,6,370,440]);
+    for(const t of raw){
+      if(native.has(t)&&skip.has(t.code))continue;
+      chunks.push(stream.byteSlice(t.start,t.end));
+      if(native.has(t)&&t.code===0){
+        const rows=[[5,entity.handle],...(entity.ownerHandle?[[330,entity.ownerHandle]]:[]),[8,'0'],[62,0],[6,'BYBLOCK'],[370,-2]];
+        chunks.push(encodeNativeTagBlock(rows.flat().join(newline)+newline,stream));
+      }
+    }
+    const out=new Uint8Array(chunks.reduce((n,b)=>n+b.length,0));let off=0;for(const b of chunks){out.set(b,off);off+=b.length;}return out;
+  }
   const version=Number(String(doc.source.acadVersion).replace('AC',''));
   const modern=Number.isFinite(version) && version >= 1012;
   const rows=[];
@@ -108,7 +123,7 @@ export function encodeRecord(entity, doc, newline, preserveFrom = null) {
       if(marker>=0)rows.splice(marker,0,'100'+newline+'AcDbAlignedDimension'+newline);
     }
   }
-  const raw=preserveFrom?.source?.rawTags || entity.source?.copiedRawTags || [];
+  const raw=entity.source?.affinePayloadRelocated?[]:(preserveFrom?.source?.rawTags || entity.source?.copiedRawTags || []);
   const originalType=preserveFrom?.type || raw.find(t=>t.code===0)?.value?.trim()?.toUpperCase() || entity.type;
   const native=new Set(nativeTags(raw)), codes=new Set(GEOMETRY_CODES[originalType] || []);
   // Opaque application groups/XDATA are copied verbatim, including original spacing/newlines.

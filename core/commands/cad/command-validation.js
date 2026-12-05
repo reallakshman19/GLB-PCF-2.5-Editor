@@ -1,3 +1,4 @@
+import {requiresAffineOccurrence,validateAffineOccurrence} from './edit-commands/affine-occurrence-wrap.js';
 import {transformPolylineCenterline,polylineHasWidth} from '../../../geometry/cad/polyline-affine.js';
 import { transformConic, scaleAffine } from '../../../geometry/cad/affine3d.js';
 import {validateRemoval} from './native-reference-validation.js';
@@ -34,7 +35,8 @@ export function validateCommand(command,document) {
       if(command.sx<=0 || command.sy<=0 || command.sz<=0) throw new Error('Scale must be positive');
       const version=Number(String(document.source?.acadVersion||'').replace('AC',''));
       if(conic && version>0 && version<1012 && e.type!=='ELLIPSE' && transformConic(e,scaleAffine(command.basePoint,command.sx,command.sy,command.sz)).type==='ELLIPSE')throw new Error('Legacy DXF requires explicit version conversion for elliptical geometry');
-      if(e.type==='LWPOLYLINE'){
+      if(requiresAffineOccurrence(e,scaleAffine(command.basePoint,command.sx,command.sy,command.sz))){validateAffineOccurrence(e,document);}
+      else if(e.type==='LWPOLYLINE'){
         const pieces=transformPolylineCenterline(e,scaleAffine(command.basePoint,command.sx,command.sy,command.sz));
         if(pieces.some(p=>p.type==='ELLIPSE')&&version>0&&version<1012)throw Error('Legacy DXF requires explicit version conversion for elliptical geometry');
       }else if(command.sx!==command.sy && (['TEXT','MTEXT','ATTRIB','INSERT','DIMENSION'].includes(e.type) || e.geometry.vertices?.some(v=>v.bulge))) throw new Error('Unsupported nonuniform native curve or annotation scale');

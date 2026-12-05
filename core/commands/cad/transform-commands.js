@@ -1,3 +1,5 @@
+import {requiresAffineOccurrence,wrapScaledOccurrence} from './edit-commands/affine-occurrence-wrap.js';
+import {detachBlockDefinition} from './edit-commands/generated-entity.js';
 import {transformConstructionLine} from '../../../geometry/cad/native-construction-line.js';
 import {transformPolylineCenterline} from '../../../geometry/cad/polyline-affine.js';
 import {addGenerated} from './edit-commands/generated-entity.js';
@@ -423,14 +425,14 @@ export class ScaleEntitiesCommand extends CadCommand {
       this.sz = scaleFactor?.z ?? 1;
     }
     this.snapshots = new Map();
-    this.createdEntities=[];
+    this.createdEntities=[];this.createdBlocks=[];
   }
 
   execute(document) {
     this.validate(document);
     const changeSet = new ChangeSet(this.name);
     this.snapshots.clear();
-    this.createdEntities=[];
+    this.createdEntities=[];this.createdBlocks=[];
 
     for (const id of this.entityIds) {
       const entity = document.getEntity(id);
@@ -439,7 +441,9 @@ export class ScaleEntitiesCommand extends CadCommand {
       const before = snapshotEntityState(entity);
       this.snapshots.set(entity.id, before);
 
-      if(entity.type==='LWPOLYLINE'){
+      if(requiresAffineOccurrence(entity,scaleAffine(this.basePoint,this.sx,this.sy,this.sz))){
+        this.createdBlocks.push(wrapScaledOccurrence(entity,document,this.basePoint,this.sx,this.sy,this.sz,changeSet));
+      }else if(entity.type==='LWPOLYLINE'){
         const pieces=transformPolylineCenterline(entity,scaleAffine(this.basePoint,this.sx,this.sy,this.sz));
         if(!pieces.length)throw Error('Empty transformed polyline');
         const style=cloneNativeValue(entity.style||{}),layerId=entity.layerId,space=entity.space,layoutId=entity.layoutId,ownerHandle=entity.ownerHandle;
@@ -475,6 +479,7 @@ export class ScaleEntitiesCommand extends CadCommand {
       changeSet.addModified(entity.id, entity, current, before);
     }
 
+    for(const block of [...this.createdBlocks].reverse()){detachBlockDefinition(document,block);changeSet.addResource('block',block.name);}
     this.executed = false;
     return changeSet;
   }

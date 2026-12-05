@@ -14,19 +14,20 @@ export const InsertWriter = {
       pushTag(lines, 2, entity.attributes?.blockName || '');
 
       const ip = entity.geometry?.insertionPoint || { x: 0, y: 0, z: 0 };
-      pushTag(lines, 10, fmtNum(ip.x));
-      pushTag(lines, 20, fmtNum(ip.y));
-      pushTag(lines, 30, fmtNum(ip.z));
+      pushTag(lines, 10, String(ip.x??0));
+      pushTag(lines, 20, String(ip.y??0));
+      pushTag(lines, 30, String(ip.z??0));
 
       const s = entity.geometry?.scale;
       if (s) {
-        if (s.x !== 1.0) pushTag(lines, 41, fmtNum(s.x));
-        if (s.y !== 1.0) pushTag(lines, 42, fmtNum(s.y));
-        if (s.z !== 1.0) pushTag(lines, 43, fmtNum(s.z));
+        if (s.x !== 1.0) pushTag(lines, 41, String(s.x));
+        if (s.y !== 1.0) pushTag(lines, 42, String(s.y));
+        if (s.z !== 1.0) pushTag(lines, 43, String(s.z));
       }
 
+      for(const [key,code,defaultValue] of [['columns',70,1],['rows',71,1],['columnSpacing',44,0],['rowSpacing',45,0]]){const v=entity.attributes?.[key]??defaultValue;if(v!==defaultValue)pushTag(lines,code,String(v));}
       if (entity.geometry?.rotation) {
-        pushTag(lines, 50, fmtNum(entity.geometry.rotation));
+        pushTag(lines, 50, String(entity.geometry.rotation));
       }
 
       const ex = entity.geometry?.extrusion;

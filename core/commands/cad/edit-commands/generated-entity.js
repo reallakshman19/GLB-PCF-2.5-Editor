@@ -22,30 +22,21 @@ export function attachBlockDefinition(document, block) {
   if (!block.handle) block.handle = document.handles.allocate();
   if (!block.endBlkHandle) block.endBlkHandle = document.handles.allocate();
 
-  for (const ent of block.entities || []) {
-    if (!ent || ent.state?.deleted) continue;
-    if (!ent.handle) {
-      ent.id = document.id + ':committed:' + document.handles.handseed;
-      ent.handle = document.handles.allocate();
-    }
-    ent.documentId = document.id;
-    ent.state = ent.state || {};
-    ent.state.generated = true;
-    validateNativeEntity(ent, document);
+  // Allocate the BLOCK_RECORD before its owned entities; generated handles are committed once.
+  const brTable=document.tables?.blockRecords;
+  if(brTable&&!brTable.hasRecord(block.name)){
+    const rec=new DxfTableRecord(block.name,{handle:block._blockRecordHandle||document.handles.allocate(),ownerHandle:brTable.handle||null});
+    brTable.addRecord(block.name,rec);block._blockRecordHandle=rec.handle;block._addedBlockRecord=rec;
   }
-
+  const owner=block._blockRecordHandle;
+  if(owner)block.ownerHandle=owner;
+  for(const ent of block.entities||[]){
+    if(!ent||ent.state?.deleted)continue;
+    if(!ent.handle){ent.id=document.id+':committed:'+document.handles.handseed;ent.handle=document.handles.allocate();}
+    ent.documentId=document.id;if(owner)ent.ownerHandle=owner;
+    ent.state=ent.state||{};ent.state.generated=true;validateNativeEntity(ent,document);
+  }
   document.addBlock(block);
-
-  const brTable = document.tables?.blockRecords;
-  if (brTable && !brTable.hasRecord(block.name)) {
-    const rec = new DxfTableRecord(block.name, {
-      handle: block._blockRecordHandle || document.handles.allocate(),
-      ownerHandle: brTable.handle || null,
-    });
-    brTable.addRecord(block.name, rec);
-    block._blockRecordHandle = rec.handle;
-    block._addedBlockRecord = rec;
-  }
   return block;
 }
 
