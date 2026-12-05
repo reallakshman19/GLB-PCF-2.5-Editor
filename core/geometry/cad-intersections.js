@@ -1,3 +1,6 @@
+import { conicBasis } from '../../geometry/cad/affine3d.js';
+import { intersectNativeLineConic, intersectNativeConics, intersectNativeSplineLine, intersectNativeSplineConic, intersectNativeSplines } from '../../geometry/cad/native-curves.js';
+import { sourcePlaneZ } from './cad-source-plane.js';
 import {bulgeArc} from '../../geometry/cad/native-curves.js';
 /**
  * core/geometry/cad-intersections.js
@@ -232,6 +235,10 @@ export function getEntitySegments(entity) {
         entity,
       }];
     }
+    case 'SPLINE': return [{type:'SPLINE',geometry:g,entity}];
+    case 'ELLIPSE': {
+      try{return [{type:'ELLIPSE',basis:conicBasis(entity),entity}];}catch{return [];}
+    }
     case 'LWPOLYLINE':
     case 'POLYLINE': {
       const vertices = (g.vertices || []).map(v=>({...v,z:(g.is3D || (entity.attributes?.flags&8)) ? v.z ?? 0 : g.elevation ?? v.z ?? 0}));
@@ -283,13 +290,44 @@ export function getEntitySegments(entity) {
 export function findEntityIntersections(entA, entB, options = { asSegments: true }) {
   if (!entA || !entB || entA === entB) return [];
 
+  // Ellipse operations use the same horizontal native plane as existing edit/snap callers.
+  const ellipsePair=entA.type==='ELLIPSE'||entB.type==='ELLIPSE';
+  const splinePair=entA.type==='SPLINE'||entB.type==='SPLINE';
+  if(ellipsePair||splinePair){const z=sourcePlaneZ(entA),other=sourcePlaneZ(entB);if(z==null||other==null||Math.abs(z-other)>1e-8)return [];}
   const segsA = getEntitySegments(entA);
   const segsB = getEntitySegments(entB);
   const results = [];
 
   for (const sA of segsA) {
     for (const sB of segsB) {
-      if (sA.type === 'LINE' && sB.type === 'LINE') {
+      if(sA.type==='SPLINE'||sB.type==='SPLINE'){
+        const forward=sA.type==='SPLINE',spline=forward?sA:sB,other=forward?sB:sA;
+        if(other.type==='SPLINE'){
+          try{const r=intersectNativeSplines(sA.geometry,sB.geometry,{tolerance:options.tolerance??1e-8});
+            for(const h of r.hits)results.push({x:h.point.x,y:h.point.y,parameterA:h.parameterA,parameterB:h.parameterB});
+            if(!r.complete||r.overlaps.length)options.onDiagnostic?.({code:'SPLINE_INTERSECTION_PARTIAL',...r});
+          }catch(err){options.onDiagnostic?.({code:'SPLINE_INTERSECTION_UNSUPPORTED',message:err.message});}continue;
+        }
+        try{
+          const hits=other.type==='LINE'
+            ?intersectNativeSplineLine(spline.geometry,other.start,other.end,{asSegment:options.asSegments!==false})
+            :intersectNativeSplineConic(spline.geometry,other.basis||conicBasis({type:other.type,geometry:other}));
+          for(const h of hits)results.push({x:h.point.x,y:h.point.y,...(forward
+            ?{parameterA:h.parameter,...(other.type==='LINE'?{tB:h.t}:{parameterB:h.otherParameter})}
+            :{parameterB:h.parameter,...(other.type==='LINE'?{tA:h.t}:{parameterA:h.otherParameter})})});
+        }catch{/* unsupported/malformed spline retains source */}
+      } else if (sA.type==='ELLIPSE'||sB.type==='ELLIPSE'){
+        const basis=s=>s.basis||conicBasis({type:s.type,geometry:s});
+        if(sA.type==='LINE'){
+          for(const h of intersectNativeLineConic(sA.start,sA.end,basis(sB),{asSegment:options.asSegments!==false}))
+            results.push({x:h.point.x,y:h.point.y,tA:h.t,parameterB:h.parameter});
+        }else if(sB.type==='LINE'){
+          for(const h of intersectNativeLineConic(sB.start,sB.end,basis(sA),{asSegment:options.asSegments!==false}))
+            results.push({x:h.point.x,y:h.point.y,tB:h.t,parameterA:h.parameter});
+        }else{
+          try{for(const h of intersectNativeConics(basis(sA),basis(sB)))results.push({x:h.point.x,y:h.point.y,parameterA:h.parameter,parameterB:h.otherParameter});}catch{/* malformed source conic */}
+        }
+      } else if (sA.type === 'LINE' && sB.type === 'LINE') {
         const hit = intersectLineLine(sA.start, sA.end, sB.start, sB.end, options);
         if (hit) results.push({ x: hit.point.x, y: hit.point.y, tA: hit.t, tB: hit.u });
       } else if (sA.type === 'LINE' && (sB.type === 'CIRCLE' || sB.type === 'ARC')) {
@@ -326,10 +364,32 @@ export function findEntityIntersections(entA, entB, options = { asSegments: true
   // De-duplicate points within tolerance
   const unique = [];
   for (const pt of results) {
-    if (!unique.some((u) => pointDistance(u, pt) < 1e-4)) {
+    if (!unique.some(u=>splinePair ? pointDistance(u,pt)<1e-9 && (entA.type!=='SPLINE'||u.parameterA===pt.parameterA) && (entB.type!=='SPLINE'||u.parameterB===pt.parameterB) : pointDistance(u,pt)<(ellipsePair?1e-9:1e-4))) {
       unique.push(pt);
     }
   }
 
   return unique;
+}
+
+/** Infinite XY line against finite native boundary segments. */
+export function findLineBoundaryIntersections(start,end,boundary){
+ const results=[];
+ for(const s of getEntitySegments(boundary)){
+  if(s.type==='LINE'){
+   const hit=intersectLineLine(start,end,s.start,s.end,{asSegments:false});
+   if(hit&&hit.u>=-1e-9&&hit.u<=1+1e-9)results.push(hit);
+  }else if(s.type==='SPLINE'){
+   try{results.push(...intersectNativeSplineLine(s.geometry,start,end,{asSegment:false}));}catch{/* unsupported spline */}
+  }else if(['ARC','CIRCLE','ELLIPSE'].includes(s.type)){
+   try{const b=s.basis||conicBasis({type:s.type,geometry:s});
+    results.push(...intersectNativeLineConic(start,end,b,{asSegment:false}));}catch{/* malformed native record */}
+  }
+ }
+ return results;
+}
+
+/** Compatibility API for C04 contour consumers; use the shared native conic kernel. */
+export function intersectLineEllipse(a,b,e,options={}){
+ try{return intersectNativeLineConic(a,b,conicBasis({type:'ELLIPSE',geometry:e.geometry||e}),{asSegment:Boolean(options.asSegment)}).map(h=>({t:h.t,point:{x:h.point.x,y:h.point.y}}));}catch{return [];}
 }

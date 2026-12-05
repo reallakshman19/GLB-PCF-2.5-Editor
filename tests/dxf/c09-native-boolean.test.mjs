@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {booleanRegions} from '../../core/geometry/cad-region-boolean.js';
+import {BooleanRegionCommand,CommandHistory} from '../../core/commands/cad/index.js';
+import {DxfDocumentParser as P} from '../../formats/dxf/parser/dxf-document-parser.js';
+import {DxfDocumentWriter as W} from '../../formats/dxf/writer/dxf-document-writer.js';
+const p=(x,y,z=0)=>({x,y,z}),rect=(id,x,y,w,h)=>({id,type:'LWPOLYLINE',geometry:{closed:true,vertices:[p(x,y),p(x+w,y),p(x+w,y+h),p(x,y+h)]}}),circle=(id,x,y,r)=>({id,type:'CIRCLE',geometry:{center:p(x,y),radius:r}}),ellipse=(id,x,y,a,b)=>({id,type:'ELLIPSE',geometry:{center:p(x,y),majorAxis:p(a,0),ratio:b/a,startParam:0,endParam:2*Math.PI}});
+const near=(a,b)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<=1e-5*Math.max(1,Math.abs(b)),a+' != '+b);
+test('overlapping rectangles',()=>{const a=[rect('a',0,0,4,3)],b=[rect('b',2,1,4,3)];near(booleanRegions(a,b,'union').area,20);near(booleanRegions(a,b,'intersection').area,4);near(booleanRegions(a,b,'difference').area,8);});
+test('shared/coincident edges',()=>{const a=[rect('a',0,0,2,2)],b=[rect('b',2,0,2,2)];near(booleanRegions(a,b,'union').area,8);near(booleanRegions(a,b,'intersection').area,0);near(booleanRegions(a,a,'difference').area,0);});
+test('nested circular hole',()=>near(booleanRegions([circle('a',0,0,5)],[circle('b',0,0,3)],'difference').area,16*Math.PI));
+test('crossing circles',()=>near(booleanRegions([circle('a',0,0,2)],[circle('b',2,0,2)],'intersection').area,8*Math.PI/3-2*Math.sqrt(3)));
+test('half ellipse clipped by rectangle',()=>near(booleanRegions([ellipse('a',0,0,4,2)],[rect('b',0,-3,5,6)],'intersection').area,4*Math.PI));
+test('Boolean command native DXF Save/reopen, undo, redo and source preservation',()=>{
+ const circleTags=(h,x,r)=>[0,'CIRCLE',5,h,8,'0',10,x,20,0,30,0,40,r];
+ const input=[0,'SECTION',2,'HEADER',9,'$ACADVER',1,'AC1015',9,'$HANDSEED',5,'FF',0,'ENDSEC',0,'SECTION',2,'ENTITIES',...circleTags('A1',0,2),...circleTags('A2',2,2),0,'ENDSEC',0,'EOF',''].join('\n');
+ const doc=P.parse(input),h=new CommandHistory(),cmd=new BooleanRegionCommand([doc.entities[0].id],[doc.entities[1].id],'intersection');
+ h.execute(cmd,doc);near(cmd.result.area,8*Math.PI/3-2*Math.sqrt(3));const bytes=W.writeBytes(doc),q=P.parse(bytes);assert.equal(q.entities.filter(e=>e.type==='CIRCLE').length,2);assert.ok(q.entities.some(e=>e.type==='ARC'));
+ h.undo(doc);assert.equal(W.write(doc),input);h.redo(doc);assert.deepEqual(W.writeBytes(doc),bytes);
+});

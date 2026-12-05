@@ -1,3 +1,5 @@
+import {contourMeasurement} from '../../core/geometry/cad-contours.js';
+import { nativeMeasurementUnits } from '../../formats/dxf/dxf-units.js';
 /**
  * js/renderer/cad-utility-tools-controller.js
  *
@@ -8,7 +10,7 @@
  */
 
 import { ArrayEntitiesCommand, ExplodeCommand, MatchPropertiesCommand } from '../../core/commands/cad/index.js';
-import { computeEntityAreaAndPerimeter, computePolygonAreaAndPerimeter } from '../../core/geometry/cad-area-math.js';
+import { computeEntityAreaAndPerimeter, computePolygonAreaAndPerimeter, documentMeasurement } from '../../core/geometry/cad-area-math.js';
 
 export const CadUtilityTool = Object.freeze({
   EXPLODE: 'EXPLODE',
@@ -21,11 +23,12 @@ export const CadUtilityTool = Object.freeze({
 
 const EXPLODABLE_TYPES = new Set(['LWPOLYLINE', 'POLYLINE', 'INSERT']);
 
-export function formatDistanceMeasurement(p1, p2) {
+export function formatDistanceMeasurement(p1, p2, cadDoc = null) {
   const dx = (Number(p2?.x) || 0) - (Number(p1?.x) || 0);
   const dy = (Number(p2?.y) || 0) - (Number(p1?.y) || 0);
   const dz = (Number(p2?.z) || 0) - (Number(p1?.z) || 0);
   const distance = Math.hypot(dx, dy, dz);
+  const {unit,mmPerUnit}=nativeMeasurementUnits(cadDoc);
   const angleDeg = distance > 1e-9 ? (((Math.atan2(dy, dx) * 180) / Math.PI) + 360) % 360 : 0;
   return {
     p1: { x: Number(p1?.x) || 0, y: Number(p1?.y) || 0, z: Number(p1?.z) || 0 },
@@ -33,9 +36,9 @@ export function formatDistanceMeasurement(p1, p2) {
     dx,
     dy,
     dz,
-    distance,
+    distance,unit,distanceMm:mmPerUnit==null?null:distance*mmPerUnit,
     angleDeg,
-    summary: `DIST: L=${distance.toFixed(2)} mm | ΔX=${dx.toFixed(2)} ΔY=${dy.toFixed(2)} ΔZ=${dz.toFixed(2)} | ∠=${angleDeg.toFixed(2)}°`,
+    summary: `DIST: L=${distance.toFixed(2)} ${unit} | ΔX=${dx.toFixed(2)} ΔY=${dy.toFixed(2)} ΔZ=${dz.toFixed(2)} | ∠=${angleDeg.toFixed(2)}°`,
   };
 }
 
@@ -84,9 +87,13 @@ export class CadUtilityToolsController {
       if (explodable.length > 0) return this._executeExplode(explodable);
     }
 
+    if(upper===CadUtilityTool.AREA&&preIds.length>1){
+      const m=documentMeasurement(contourMeasurement(preIds.map(id=>this.cadSession?.getEntity?.(id)).filter(Boolean)),this.cadSession?.document);
+      this.lastMeasurement=m;this.onPromptChange(m.summary);this.emit('debug:trace',{scope:'cad-modify',event:'AREA_MEASURE',ok:true,details:m});return {ok:true,stage:'complete',measurement:m};
+    }
     if (upper === CadUtilityTool.AREA && preIds.length === 1) {
       const pre = this.cadSession?.getEntity?.(preIds[0]);
-      const preArea = computeEntityAreaAndPerimeter(pre);
+      const preArea = documentMeasurement(computeEntityAreaAndPerimeter(pre),this.cadSession?.document);
       if (preArea) {
         this.lastMeasurement = preArea;
         this.emit('debug:trace', { scope: 'cad-modify', event: 'AREA_MEASURE', ok: true, timestamp: Date.now(), details: preArea });
@@ -302,7 +309,7 @@ export class CadUtilityToolsController {
         this.onPromptChange(this.getStatusPrompt());
         return { ok: true, stage: 'first-point', point: this.firstPoint };
       }
-      const m = formatDistanceMeasurement(this.firstPoint, clickPoint);
+      const m = formatDistanceMeasurement(this.firstPoint, clickPoint,this.cadSession?.document);
       this.lastMeasurement = m;
       this.activeTool = null;
       this.step = 0;
@@ -323,7 +330,7 @@ export class CadUtilityToolsController {
 
     if (this.activeTool === CadUtilityTool.AREA) {
       if (this.areaPoints.length === 0 && hitEntity) {
-        const entityArea = computeEntityAreaAndPerimeter(hitEntity);
+        const entityArea = documentMeasurement(computeEntityAreaAndPerimeter(hitEntity),this.cadSession?.document);
         if (entityArea) {
           this.lastMeasurement = entityArea;
           this.activeTool = null;
@@ -375,7 +382,7 @@ export class CadUtilityToolsController {
 
   finishAreaContour() {
     if (this.activeTool !== CadUtilityTool.AREA || this.areaPoints.length < 3) return null;
-    const m = computePolygonAreaAndPerimeter(this.areaPoints, true);
+    const m = documentMeasurement(computePolygonAreaAndPerimeter(this.areaPoints, true),this.cadSession?.document);
     this.lastMeasurement = m;
     this.activeTool = null;
     this.step = 0;
@@ -432,13 +439,13 @@ export class CadUtilityToolsController {
 
     if (this.activeTool === CadUtilityTool.DIST && this.step === 2 && this.firstPoint) {
       this.overlay?.setPreviewStretch?.(this.firstPoint, pt);
-      const m = formatDistanceMeasurement(this.firstPoint, pt);
-      this.onPromptChange(`DIST: L=${m.distance.toFixed(1)} mm (ΔX=${m.dx.toFixed(1)}, ΔY=${m.dy.toFixed(1)}, ∠=${m.angleDeg.toFixed(1)}°)`);
+      const m = formatDistanceMeasurement(this.firstPoint, pt,this.cadSession?.document);
+      this.onPromptChange(`DIST: L=${m.distance.toFixed(1)} ${m.unit} (ΔX=${m.dx.toFixed(1)}, ΔY=${m.dy.toFixed(1)}, ∠=${m.angleDeg.toFixed(1)}°)`);
     } else if (this.activeTool === CadUtilityTool.AREA && this.areaPoints.length >= 1) {
       this.overlay?.setPreviewStretch?.(this.areaPoints.at(-1), pt);
       if (this.areaPoints.length >= 2) {
-        const live = computePolygonAreaAndPerimeter([...this.areaPoints, pt], true);
-        this.onPromptChange(`AREA: ${live.areaMm2.toFixed(1)} mm² (${this.areaPoints.length} pts) [Enter=Compute]`);
+        const live = documentMeasurement(computePolygonAreaAndPerimeter([...this.areaPoints, pt], true),this.cadSession?.document);
+        this.onPromptChange(`AREA: ${live.nativeArea.toFixed(1)} ${live.unit}² (${this.areaPoints.length} pts) [Enter=Compute]`);
       }
     }
   }

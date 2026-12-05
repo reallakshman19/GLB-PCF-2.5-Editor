@@ -1,3 +1,5 @@
+import {planSplineTrim} from './spline-edit-intervals.js';
+import {planConicTrim,applyConicPieces} from './conic-edit-intervals.js';
 import {addGenerated} from './generated-entity.js';
 /**
  * core/commands/cad/edit-commands/trim-extend-commands.js
@@ -16,9 +18,7 @@ import { DxfEntity } from '../../../../formats/dxf/model/dxf-entity.js';
 import {
   findEntityIntersections,
   pointDistance,
-  normalizeAngle,
-  isAngleBetween,
-  intersectLineLine,
+  findLineBoundaryIntersections,
 } from '../../../geometry/cad-intersections.js';
 
 const EPSILON = 1e-4;
@@ -160,48 +160,14 @@ export class TrimEntitiesCommand extends CadCommand {
         this.createdEntities.push(splitLine);
         changeSet.addAdded(splitLine);
       }
-    } else if (type === 'CIRCLE' && allHits.length >= 2) {
-      // Circle trimmed by 2+ hits becomes an ARC.
-      // Build all arc spans between consecutive cut points and discard the one containing clickAngle.
-      const c = target.geometry.center;
-
-      const angles = allHits.map((h) => normalizeAngle((Math.atan2(h.y - c.y, h.x - c.x) * 180) / Math.PI));
-      angles.sort((a, b) => a - b);
-      for(let i=angles.length-1;i>0;i--)if(Math.abs(angles[i]-angles[i-1])<1e-8)angles.splice(i,1);
-      if(angles.length<2)return changeSet;
-
-      const clickAngle = normalizeAngle((Math.atan2(this.clickPoint.y - c.y, this.clickPoint.x - c.x) * 180) / Math.PI);
-
-      // Build spans: [angles[0]->angles[1]], [angles[1]->angles[2]], ..., [angles[n-1]->angles[0] (wrapping)]
-      const n = angles.length;
-      let arcStart = null;
-      let arcEnd = null;
-
-      for (let i = 0; i < n; i++) {
-        const spanStart = angles[i];
-        const spanEnd = angles[(i + 1) % n];
-        if (isAngleBetween(clickAngle, spanStart, spanEnd)) {
-          // This span is clicked — discard it. The kept arc goes the other way.
-          // arcStart = spanEnd, arcEnd = spanStart (the complementary arc)
-          arcStart = spanEnd;
-          arcEnd = spanStart;
-          break;
-        }
-      }
-
-      // Fallback: if no span matched (shouldn't happen), keep first->second
-      if (arcStart === null) {
-        arcStart = angles[1];
-        arcEnd = angles[0];
-      }
-
-      // Convert circle entity into ARC
-      target.type = 'ARC';
-      target.geometry.startAngle = arcStart;
-      target.geometry.endAngle = arcEnd;
-      target.markModified();
-
-      changeSet.addModified(target.id, target, this.beforeSnapshot, snapshotEntityState(target));
+    } else if(type==='SPLINE'){
+      const pieces=planSplineTrim(target,allHits,this.clickPoint);
+      if(!pieces.length)return changeSet;
+      applyConicPieces(document,target,pieces,changeSet,this.beforeSnapshot,this.createdEntities);
+    } else if (['CIRCLE','ARC','ELLIPSE'].includes(type)) {
+      const pieces=planConicTrim(target,allHits,this.clickPoint);
+      if(!pieces.length)return changeSet;
+      applyConicPieces(document,target,pieces,changeSet,this.beforeSnapshot,this.createdEntities);
     }
 
     this.executed = true;
@@ -287,19 +253,10 @@ export class ExtendEntitiesCommand extends CadCommand {
     let bestT = Infinity;
     let bestPoint = null;
 
-    for (const b of boundaries) {
-      if (b.type === 'LINE') {
-        const bs = b.geometry.start;
-        const be = b.geometry.end;
-        const rayPoint = { x: origin.x + dirX, y: origin.y + dirY };
-        const hit = intersectLineLine(origin, rayPoint, bs, be, { asSegments: false });
-
-        if (hit && hit.t > EPSILON && hit.u >= -EPSILON && hit.u <= 1 + EPSILON) {
-          if (hit.t < bestT) {
-            bestT = hit.t;
-            bestPoint = hit.point;
-          }
-        }
+    const rayPoint={x:origin.x+dirX,y:origin.y+dirY,z:origin.z??0};
+    for (const boundary of boundaries) {
+      for(const hit of findLineBoundaryIntersections(origin,rayPoint,boundary)){
+        if(hit.t>EPSILON&&hit.t<bestT){bestT=hit.t;bestPoint=hit.point;}
       }
     }
 

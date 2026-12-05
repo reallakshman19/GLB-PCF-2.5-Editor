@@ -1,11 +1,11 @@
 import { nativeTags } from '../parser/dxf-source-index.js';
-import { encodeDxfText } from './dxf-encoding.js';
+import {encodeNativeValue,encodeNativeTagBlock} from './dxf-native-encoding.js';
 import { semantic, same, encodeValue } from './dxf-field-overlays.js';
 
 export function resourceOverlays(before, doc, stream, newline, patches, created, createdBlocks = []) {
   if (doc.source.acadVersion!==before.source.acadVersion || doc.source.encoding!==before.source.encoding || doc.source.newline!==before.source.newline) throw new Error('Unsupported implicit source conversion');
   const old=resourceView(before), next=resourceView(doc);
-  validateBlockResourceExtension(before,doc,createdBlocks,newline,patches,stream.encoding);
+  validateBlockResourceExtension(before,doc,createdBlocks,newline,patches,stream);
   old.header=next.header;old.units=next.units;old.layers=next.layers;
   delete old.blocks;delete next.blocks;
   if(old.tables)delete old.tables.blockRecords;
@@ -27,7 +27,7 @@ export function resourceOverlays(before, doc, stream, newline, patches, created,
     if(!same(expected,b))throw new Error('Unsupported layer resource mutation');
   }
   const createdLayers=doc.layerRecords.slice(before.layerRecords.length);
-  if(createdLayers.length)emitNewLayers(before,doc,createdLayers,newline,patches,stream.encoding);
+  if(createdLayers.length)emitNewLayers(before,doc,createdLayers,newline,patches,stream);
   const header=before.raw.sectionRecords.find(s=>s.name==='HEADER');
   const vars=new Map();let name;
   for(const t of header?.rawTags || []) {
@@ -47,15 +47,15 @@ export function resourceOverlays(before, doc, stream, newline, patches, created,
       if(tags.length!==values.length)throw new Error('Ambiguous header field structure');
       for(let i=0;i<tags.length;i++) {
         if(values[i].code!==tags[i].code)throw new Error('Header group-code conversion is unsupported');
-        patches.push({start:tags[i].valueStart,end:tags[i].valueEnd,bytes:encodeValue(values[i].value,stream.encoding)});
+        patches.push({start:tags[i].valueStart,end:tags[i].valueEnd,bytes:encodeNativeValue(tags[i].code,values[i].value,stream)});
       }
     } else {
       if(values.some(t=>!Number.isInteger(t.code)))throw new Error('New HEADER fields require explicit group codes');
       const text=9+newline+key+newline+values.map(t=>t.code+newline+String(t.value)+newline).join('');
       if(header) {
-        const at=header.rawTags.findLast(t=>t.code===0).start;patches.push({start:at,end:at,bytes:encodeDxfText(text,stream.encoding)});
+        const at=header.rawTags.findLast(t=>t.code===0).start;patches.push({start:at,end:at,bytes:encodeNativeTagBlock(text,stream)});
       } else {
-        const at=before.raw.tokens[0]?.start || 0;patches.push({start:at,end:at,bytes:encodeDxfText('0'+newline+'SECTION'+newline+'2'+newline+'HEADER'+newline+text+'0'+newline+'ENDSEC'+newline,stream.encoding)});
+        const at=before.raw.tokens[0]?.start || 0;patches.push({start:at,end:at,bytes:encodeNativeTagBlock('0'+newline+'SECTION'+newline+'2'+newline+'HEADER'+newline+text+'0'+newline+'ENDSEC'+newline,stream)});
       }
     }
   }
@@ -63,14 +63,14 @@ export function resourceOverlays(before, doc, stream, newline, patches, created,
     if(value===null || value===undefined)throw new Error('Unsupported nullable resource removal');
     const found=nativeTags(tags).filter(t=>t.code===code);
     if(found.length>1)throw new Error('Ambiguous resource field');
-    if(found.length)patches.push({start:found[0].valueStart,end:found[0].valueEnd,bytes:encodeValue(value,stream.encoding)});
+    if(found.length)patches.push({start:found[0].valueStart,end:found[0].valueEnd,bytes:encodeNativeValue(code,value,stream)});
     else {
       const at=tags.find(t=>t.code>=1000)?.start ?? tags.at(-1).end;
-      patches.push({start:at,end:at,bytes:encodeDxfText(code+newline+String(value)+newline,stream.encoding)});
+      patches.push({start:at,end:at,bytes:encodeNativeTagBlock(code+newline+String(value)+newline,stream)});
     }
   }
 }
-function emitNewLayers(before, doc, newLayers, newline, patches, encoding) {
+function emitNewLayers(before, doc, newLayers, newline, patches, stream) {
   const endTabAt = before.tables?.layerTable?.source?.endTabRawTags?.[0]?.start;
   if (!Number.isInteger(endTabAt)) {
     throw new Error('Absent native LAYER table insertion boundary');
@@ -101,10 +101,10 @@ function emitNewLayers(before, doc, newLayers, newline, patches, encoding) {
     if (layer.lineWeight != null && layer.lineWeight !== -3) rows.push(370 + newline + String(layer.lineWeight) + newline);
     if (layer.trueColor != null && version >= 1018) rows.push(420 + newline + String(layer.trueColor) + newline);
   }
-  patches.push({ start: endTabAt, end: endTabAt, bytes: encodeDxfText(rows.join(''), encoding) });
+  patches.push({ start: endTabAt, end: endTabAt, bytes: encodeNativeTagBlock(rows.join(''), stream) });
 }
 
-function validateBlockResourceExtension(before, doc, createdBlocks, newline, patches, encoding) {
+function validateBlockResourceExtension(before, doc, createdBlocks, newline, patches, stream) {
   if (doc.blockRecords.length < before.blockRecords.length) {
     throw new Error('Unsupported resource topology/reference edit needs an explicit resource plan');
   }
@@ -149,7 +149,16 @@ function validateBlockResourceExtension(before, doc, createdBlocks, newline, pat
     rows.push(70 + newline + '0' + newline);
   }
   if (Number.isInteger(endTabAt)) {
-    patches.push({ start: endTabAt, end: endTabAt, bytes: encodeDxfText(rows.join(''), encoding) });
+    patches.push({ start: endTabAt, end: endTabAt, bytes: encodeNativeTagBlock(rows.join(''), stream) });
+    const count=nativeTags(before.tables.blockRecords.source.headerRawTags||[]).find(t=>t.code===70);
+    if(count)patches.push({start:count.valueStart,end:count.valueEnd,bytes:encodeNativeValue(70,nextBr.length,stream)});
+  }else if(modern){
+    const table=doc.tables.blockRecords;if(!table.handle||!doc.handles.has(table.handle))throw Error('Missing committed BLOCK_RECORD table handle');
+    const tableText=[0,'TABLE',2,'BLOCK_RECORD',5,table.handle,100,'AcDbSymbolTable',70,nextBr.length].join(newline)+newline+rows.join('')+[0,'ENDTAB'].join(newline)+newline;
+    const section=before.raw.sectionRecords.find(s=>s.name==='TABLES');
+    if(section){const at=section.rawTags.findLast(t=>t.code===0).start;patches.push({start:at,end:at,bytes:encodeNativeTagBlock(tableText,stream)});}
+    else{const next=before.raw.sectionRecords.find(s=>s.name==='BLOCKS'||s.name==='ENTITIES'),at=next?.rawTags?.[0]?.start??before.raw.tokens.findLast(t=>t.code===0&&t.value==='EOF')?.start;if(!Number.isInteger(at))throw Error('Missing TABLES insertion boundary');
+      patches.push({start:at,end:at,bytes:encodeNativeTagBlock([0,'SECTION',2,'TABLES'].join(newline)+newline+tableText+[0,'ENDSEC'].join(newline)+newline,stream)});}
   }
 }
 

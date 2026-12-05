@@ -1,6 +1,6 @@
 import {snapshotEntityState,restoreEntityState} from './change-set.js';
 import {attachBlockDefinition,attachLayerDefinition} from './edit-commands/generated-entity.js';
-const runtimeKeys=['createdEntity','createdArc','createdPolyline','createdEntities','removedEntities','createdBlock','createdLayer','snapshots','deletedRecords','beforeSnapshot','beforeSnapshots','preSnapshot'];
+const runtimeKeys=['createdEntity','createdArc','createdPolyline','createdEntities','removedEntities','createdBlock','createdBlocks','createdLayer','snapshots','deletedRecords','beforeSnapshot','beforeSnapshots','preSnapshot'];
 function caches(command,out=[]) {
   out.push([command,Object.fromEntries(runtimeKeys.filter(k=>k in command).map(k=>[k,command[k]]))]);
   command.commands?.forEach(child=>caches(child,out));return out;

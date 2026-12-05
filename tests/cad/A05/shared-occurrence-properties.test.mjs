@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DxfDocument} from '../../../formats/dxf/model/dxf-document.js';
+import {DxfEntity} from '../../../formats/dxf/model/dxf-entity.js';
+import {DxfBlock} from '../../../formats/dxf/model/dxf-block.js';
+import {DxfRenderAdapter} from '../../../formats/dxf/render/dxf-render-adapter.js';
+import {sourcePaths} from '../../../formats/dxf/spatial/native-selection-geometry.js';
+import {buildPropertyInventory,buildScheduleSummary,entitiesToJsonString} from '../../../js/ui/cad/cad-property-exporter.js';
+const p=(x,y,z=0)=>({x,y,z}),near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} != ${b}`);
+test('nested block bases and MINSERT quantities agree with render and selection',()=>{
+ const d=new DxfDocument();
+ const line=new DxfEntity({type:'LINE',geometry:{start:p(6,7),end:p(7,7)}});
+ const circle=new DxfEntity({type:'CIRCLE',geometry:{center:p(5,7),radius:1}});
+ d.addBlock(new DxfBlock({name:'INNER',basePoint:p(5,7),entities:[line,circle]}));
+ d.addBlock(new DxfBlock({name:'OUTER',basePoint:p(10,20),entities:[new DxfEntity({type:'INSERT',geometry:{insertionPoint:p(11,20),rotation:90},attributes:{blockName:'INNER'}})]}));
+ const root=new DxfEntity({type:'INSERT',geometry:{insertionPoint:p(100,200),scale:p(2,1,1)},attributes:{blockName:'OUTER',rows:2,columns:2,rowSpacing:20,columnSpacing:10}});d.addEntity(root);
+ const render=DxfRenderAdapter.buildRenderModel(d),paths=sourcePaths(root,d),inventory=buildPropertyInventory([root],d),s=buildScheduleSummary([root],d,inventory);
+ assert.equal(s.sourceEntityCount,1);assert.equal(s.occurrenceCount,8);assert.equal(s.blockReferences.OUTER,4);
+ assert.equal(render.primitives.length,8);assert.equal(new Set(inventory.entries.map(e=>e.record.occurrenceId)).size,8);
+ assert.deepEqual(inventory.entries.map(e=>e.record.occurrenceId),render.primitives.map(e=>e.id));
+ near(paths[0].a.x,102);near(paths[0].b.y,202);near(inventory.entries[0].length,1);near(inventory.entries[1].area,2*Math.PI);
+ assert.equal(inventory.entries[1].record.worldType,'ELLIPSE');assert.equal(JSON.parse(entitiesToJsonString([root],d)).count,8);
+ assert.equal(line.geometry.start.x,6);
+});
+test('missing block retains root row and diagnostic',()=>{const d=new DxfDocument();const e=new DxfEntity({type:'INSERT',geometry:{insertionPoint:p(0,0)},attributes:{blockName:'MISSING'}});d.addEntity(e);const s=buildScheduleSummary([e],d);assert.equal(s.issues[0].reason,'missing-block');assert.equal(s.sourceEntityCount,1);});

@@ -9,12 +9,8 @@
  * - Lossless byte-backed DXF export via DxfDocumentWriter
  */
 
-import { DxfDocumentParser } from '../../../formats/dxf/parser/dxf-document-parser.js';
-import { DxfDocumentWriter } from '../../../formats/dxf/writer/dxf-document-writer.js';
-import { DxfRenderAdapter } from '../../../formats/dxf/render/dxf-render-adapter.js';
-import { DxfSpatialIndex } from '../../../formats/dxf/spatial/dxf-spatial-index.js';
-import { CommandHistory } from '../../../core/commands/cad/command-history.js';
-import { IncrementalUpdater } from '../../../core/commands/cad/incremental-updater.js';
+import {DocumentAuthority} from '../../../runtime/cad/document-authority.js';
+import {snapshotSubmission} from '../../../runtime/cad/session-command-identity.js';
 import { SelectionManager } from '../../../core/selection/selection-manager.js';
 import { appLogger } from '../../debug/logger.js';
 
@@ -61,6 +57,7 @@ const MINIMAL_BLANK_DXF = [
 
 export class CadDocumentSession {
   constructor() {
+    this.authority=new DocumentAuthority();
     this.document = null;
     this.renderModel = null;
     this.spatialIndex = null;
@@ -73,6 +70,7 @@ export class CadDocumentSession {
     this._lastBlockCount = 0;
     this._lastLayerCount = 0;
     this._listeners = new Set();
+    this._generation=0;this._editTail=Promise.resolve();
   }
 
   isDirty() {
@@ -85,31 +83,32 @@ export class CadDocumentSession {
   }
 
   _reconcileAfterMutation(changeSet) {
-    const blockCount = this.document?.blockRecords?.length || 0;
-    const layerCount = this.document?.layerRecords?.length || 0;
-    const canIncremental = Boolean(
-      changeSet?.affectedIds?.length &&
-      this.renderModel &&
-      this.spatialIndex &&
-      blockCount === this._lastBlockCount &&
-      layerCount === this._lastLayerCount
-    );
-    if (canIncremental) {
-      IncrementalUpdater.reconcile(
-        changeSet,
-        this.renderModel,
-        this.spatialIndex,
-        this.document,
-        this.selectionManager
-      );
-    } else {
-      this.renderModel = DxfRenderAdapter.buildRenderModel(this.document);
-      this.spatialIndex.loadFromDocument(this.document);
+    const {renderModel,spatialIndex}=this.authority.getLocalView();
+    this.renderModel=renderModel;this.spatialIndex=spatialIndex;
+    for(const id of this.selectionManager?.getIds?.()||[]){
+      if(!this.document.entityIndex.get(id)||this.document.entityIndex.get(id).state?.deleted)this.selectionManager.remove(id);
     }
-    this._lastBlockCount = blockCount;
-    this._lastLayerCount = layerCount;
+    this._lastBlockCount=this.document?.blockRecords?.length||0;
+    this._lastLayerCount=this.document?.layerRecords?.length||0;
     this._syncDirtyFlag();
   }
+  /** Cooperative migration for UI actions. One authority and one history.
+   * Existing synchronous tool controllers remain compatible until migrated.
+   */
+  _enqueueLocal(run){
+    const generation=this._generation,doc=this.document;
+    if(!doc)return Promise.reject(Error('No active CAD document'));
+    const pending=this._editTail.then(()=>{
+      if(generation!==this._generation||doc!==this.document)throw Error('CAD submission superseded by document change');
+      return run();
+    });
+    this._editTail=pending.catch(()=>{});
+    return pending;
+  }
+  submitCommand(command){const captured=snapshotSubmission(command);return this._enqueueLocal(()=>this.executeCommand(captured));}
+  submitUndo(){return this._enqueueLocal(()=>this.undo());}
+  submitRedo(){return this._enqueueLocal(()=>this.redo());}
+  submitSave(fileName,options={}){const captured=snapshotSubmission(options);return this._enqueueLocal(()=>this.saveDxf(fileName,captured));}
 
   setActiveLayer(layerName) {
     const clean = String(layerName || '0').trim() || '0';
@@ -142,11 +141,11 @@ export class CadDocumentSession {
   loadDxf(input, fileName = 'untitled.dxf') {
     appLogger.info('CAD_SESSION_LOAD_START', { fileName });
     this.sourceName = fileName;
-    this.document = DxfDocumentParser.parse(input, { fileName });
-    this.renderModel = DxfRenderAdapter.buildRenderModel(this.document);
-    this.spatialIndex = new DxfSpatialIndex();
-    this.spatialIndex.loadFromDocument(this.document);
-    this.commandHistory = new CommandHistory();
+    this.authority.open({source:input,options:{fileName}});
+    this._generation++;this._editTail=Promise.resolve();
+    this.document=this.authority.document;
+    const view=this.authority.getLocalView();this.renderModel=view.renderModel;this.spatialIndex=view.spatialIndex;
+    this.commandHistory=this.authority.commandHistory;
     this.selectionManager = new SelectionManager();
     this.activeLayer = '0';
     this._savedContentStateId = this.document.contentStateId;
@@ -169,34 +168,41 @@ export class CadDocumentSession {
     };
   }
 
-  saveDxf(fileName = null) {
+  saveDxf(fileName = null, options = {}) {
     if (!this.document) throw new Error('No active CAD document to save');
     const name = fileName || this.sourceName || 'document.dxf';
-    const bytes = DxfDocumentWriter.writeBytes(this.document);
-    this._savedContentStateId = this.document.contentStateId;
-    this.dirty = false;
-
-    if (typeof window !== 'undefined' && typeof document !== 'undefined' && typeof document.createElement === 'function') {
+    const sourceDocument=this.document, checkpoint=sourceDocument.contentStateId;
+    const save=this.authority.save(options),bytes=save.bytes;
+    let delivery='bytes-returned', error=null;
+    if(typeof window!=='undefined' && typeof document!=='undefined' && typeof document.createElement==='function'){
+      let url=null;
       try {
-        const blob = new Blob([bytes], { type: 'application/dxf' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = name.endsWith('.dxf') ? name : `${name}.dxf`;
+        url=URL.createObjectURL(new Blob([bytes],{type:'application/dxf'}));
+        const a=document.createElement('a');
+        a.href=url;
+        a.download=name.endsWith('.dxf')?name:`${name}.dxf`;
         a.click();
-        URL.revokeObjectURL(url);
-      } catch (err) {
-        appLogger.error('CAD_SESSION_DOWNLOAD_FAIL', { message: err?.message || String(err) });
+        delivery='download-initiated';
+      }catch(err){
+        delivery='download-failed';
+        error=err?.message||String(err);
+        appLogger.error('CAD_SESSION_DOWNLOAD_FAIL',{message:error});
+      }finally{
+        if(url!==null){
+          // Leave URL alive until the browser has queued the download.
+          try{setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(_){}
+        }
       }
     }
-
-    this._notify('save', { fileName: name, dirty: false });
-    return { bytes, fileName: name };
+    if(!options.format && !options.version && this.document===sourceDocument && delivery!=='download-failed')this._savedContentStateId=checkpoint;
+    this._syncDirtyFlag();
+    this._notify('save',{fileName:name,dirty:this.dirty,delivery,error});
+    return {bytes,fileName:name,delivery,error,dirty:this.dirty,format:options.format||sourceDocument.source?.format||'ascii',...(save.versionReport?{versionReport:save.versionReport}:{})};
   }
 
   executeCommand(command) {
     if (!this.document) throw new Error('No active CAD document');
-    const changeSet = this.commandHistory.execute(command, this.document);
+    const changeSet = this.authority.executeLocalCommand(command);
     this._reconcileAfterMutation(changeSet);
     this._notify('execute', { changeSet, dirty: this.dirty });
     return { changeSet, renderModel: this.renderModel, document: this.document };
@@ -204,7 +210,7 @@ export class CadDocumentSession {
 
   undo() {
     if (!this.document || !this.commandHistory?.canUndo) return null;
-    const changeSet = this.commandHistory.undo(this.document);
+    const changeSet = this.authority.undo(this.document.revision).changeSet;
     if (changeSet) {
       this._reconcileAfterMutation(changeSet);
       this._notify('undo', { changeSet, dirty: this.dirty });
@@ -214,7 +220,7 @@ export class CadDocumentSession {
 
   redo() {
     if (!this.document || !this.commandHistory?.canRedo) return null;
-    const changeSet = this.commandHistory.redo(this.document);
+    const changeSet = this.authority.redo(this.document.revision).changeSet;
     if (changeSet) {
       this._reconcileAfterMutation(changeSet);
       this._notify('redo', { changeSet, dirty: this.dirty });
@@ -247,6 +253,8 @@ export class CadDocumentSession {
   }
 
   clear() {
+    this._generation++;this._editTail=Promise.resolve();
+    this.authority.close();
     this.document = null;
     this.renderModel = null;
     this.spatialIndex = null;

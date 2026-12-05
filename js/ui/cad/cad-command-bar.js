@@ -1,3 +1,4 @@
+import {BooleanRegionCommand,EditInsertAttributesCommand} from '../../../core/commands/cad/index.js';
 /**
  * js/ui/cad/cad-command-bar.js
  *
@@ -10,7 +11,7 @@
  */
 
 import { parseDraftCommandOrThrow } from '../../../editor/draft-command-parser.js';
-import { buildScheduleSummary, exportToCsv, exportToJson } from './cad-property-exporter.js';
+import { buildScheduleSummary, exportToCsv, exportToJson, buildSectionPropertyReport,exportSectionProperties,downloadBlob } from './cad-property-exporter.js';
 
 const IDLE_TOOL_ALIASES = Object.freeze({
   L: ['draft', 'line'],
@@ -303,6 +304,8 @@ export class CadCommandBar {
     const tc = modify?.transformController;
     if (tc?.activeTool) {
       if (!raw) return null;
+      const axes=tc.step===2&&tc.activeTool==='SCALE'?raw.match(/^XYZ\s*=\s*([^,]+),([^,]+)(?:,([^,]+))?$/i):null;
+      if(axes){try{const res=tc.executeScalarParam({x:Number(axes[1]),y:Number(axes[2]),z:Number(axes[3]??1)});return {ok:Boolean(res),mode:'transform-scale',res};}catch(err){this.setViewerStatus(err.message,'error');return {ok:false,error:err.message};}}
       const scalarMatch = raw.match(/^([+-]?\d+(?:\.\d+)?)$/);
       if (tc.step === 2 && scalarMatch && ['ROTATE', 'SCALE'].includes(tc.activeTool)) {
         const toolLabel = String(tc.activeTool).toLowerCase();
@@ -489,6 +492,53 @@ export class CadCommandBar {
       }
     }
 
+    if(cmd==='ATTEDIT'){
+      const session=coord.session||coord.cadSession,selected=coord.inspectorController?.selectedEntities||[];
+      try{if(selected.length!==1||selected[0].type!=='INSERT')throw Error('Select one INSERT');
+        const value=tokens.slice(1).join(' '),at=value.indexOf('=');if(at<1)throw Error('ATTEDIT TAG=value');
+        const res=session.executeCommand(new EditInsertAttributesCommand(selected[0].id,{[value.slice(0,at)]:value.slice(at+1)}));
+        coord._ctx?.renderer?.renderCadModel?.(res.renderModel,{autoFit:false});this.setViewerStatus('Attribute updated','ok');return {ok:true,mode:'cad-attribute-edit'};
+      }catch(err){this.setViewerStatus(err.message,'info');return {ok:false,error:err.message};}
+    }
+    if(cmd==='BOOLEAN'||['UNION','INTERSECT','SUBTRACT','XOR'].includes(cmd)){
+      const session=coord.session||coord.cadSession;
+      const op=cmd==='BOOLEAN'?String(tokens[1]||'union').toLowerCase():({UNION:'union',INTERSECT:'intersection',SUBTRACT:'difference',XOR:'xor'})[cmd];
+      const selected=coord.inspectorController?.selectedEntities||[];
+      try{
+        if(selected.length!==2)throw Error('Select two closed source entities; for subtraction select the retained region first');
+        const command=new BooleanRegionCommand([selected[0].id],[selected[1].id],op);
+        const res=session.executeCommand(command),out=command.createdEntities;
+        coord._ctx?.renderer?.renderCadModel?.(res.renderModel,{autoFit:false});
+        if(out.length)coord._applySelection?.(out,'Boolean '+op+': '+out.length+' native boundary entities');
+        this.setViewerStatus('Boolean '+op+': area '+command.result.area.toPrecision(8)+' (drawing units²); original operands retained','ok');
+        return {ok:true,mode:'cad-boolean',result:command.result,entityIds:out.map(e=>e.id)};
+      }catch(err){this.setViewerStatus(err.message,'info');return {ok:false,error:err.message};}
+    }
+    if(cmd==='SAVEASR12'||cmd==='SAVEASVERSION'){
+      const session=coord.session||coord.cadSession;
+      try{
+        const version=cmd==='SAVEASR12'?'AC1009':String(tokens[1]||'').toUpperCase(),format=String(tokens[cmd==='SAVEASR12'?1:2]||'ascii').toLowerCase();
+        const name=String(session.sourceName||'drawing.dxf').replace(/\.dxf$/i,'')+'-'+version+'.dxf';
+        const result=session.saveDxf(name,{version,format});
+        if(result.versionReport){const report=result.versionReport;downloadBlob(JSON.stringify(report,null,2),name.replace(/\.dxf$/i,'')+'-conversion-report.json','application/json');this.setViewerStatus('R12 compatibility export: '+report.converted+' converted, '+report.omitted+' omitted, '+report.issues.length+' notices; see conversion report',result.error?'error':'info');}
+        else this.setViewerStatus(result.error||('Compatible version upgrade '+version+' — '+result.delivery),result.error?'error':'ok');
+        return {ok:!result.error,mode:'cad-save-version',result};
+      }catch(err){this.setViewerStatus(err.message,'error');return {ok:false,error:err.message};}
+    }
+    if(cmd==='SAVEASASCII'||cmd==='SAVEASBINARY'){
+      const session=coord.session||coord.cadSession,format=cmd==='SAVEASBINARY'?'binary':'ascii';
+      try{const name=tokens.slice(1).join(' ')||String(session.sourceName||'drawing.dxf').replace(/\.dxf$/i,'')+'-'+format+'.dxf';
+        const result=session.saveDxf(name,{format});this.setViewerStatus(result.error||('Save As '+format+' — '+result.delivery),result.error?'error':'ok');return {ok:!result.error,mode:'cad-save-as',result};
+      }catch(err){this.setViewerStatus(err.message,'error');return {ok:false,error:err.message};}
+    }
+    if(['SECTIONPROPS','SECTIONCSV','SECTIONJSON'].includes(cmd)){
+      const cadDoc=(coord.session||coord.cadSession)?.document,selected=coord.inspectorController?.selectedEntities||[];
+      const options={};for(const token of tokens.slice(1)){const [key,value]=token.split('=');if(key.toUpperCase()==='DENSITY')options.densityKgM3=Number(value);if(key.toUpperCase()==='MM_PER_UNIT')options.mmPerUnit=Number(value);}
+      const report=buildSectionPropertyReport(selected,cadDoc,options),delivery=cmd==='SECTIONPROPS'?null:exportSectionProperties(report,cmd==='SECTIONJSON'?'json':'csv');
+      if(cmd==='SECTIONPROPS'&&selected.length)coord.inspectorController?._showSectionProperties?.(selected,options);
+      this.setViewerStatus(report.properties?`Section: A=${report.properties.area.toPrecision(8)} ${report.unit}² | Ixx=${report.properties.Ixx.toPrecision(8)} | Iyy=${report.properties.Iyy.toPrecision(8)}`:'Section: '+report.issues.map(x=>x.code).join(', '),report.properties?'ok':'info');
+      return {ok:true,mode:'section-properties',report,delivery};
+    }
     if (tokens.length === 1) {
       if (cmd === 'LAYISO') return { ok: true, mode: 'layer-quick-iso', result: coord.isolateSelectedLayers?.() };
       if (cmd === 'LAYOFF') return { ok: true, mode: 'layer-quick-off', result: coord.turnOffSelectedLayers?.() };
@@ -510,20 +560,21 @@ export class CadCommandBar {
       }
       if (cmd === 'EXPORTCSV' || cmd === 'CSV' || cmd === 'EXPORTJSON' || cmd === 'SCHEDULE' || cmd === 'BOM') {
         const selected = coord.inspectorController?.selectedEntities;
-        const targetList = selected?.length ? selected : (coord.cadSession?.document?.entities || []);
+        const cadDoc = (coord.session || coord.cadSession)?.document;
+        const targetList = selected?.length ? selected : (cadDoc?.entities || []);
         if (cmd === 'EXPORTCSV' || cmd === 'CSV') {
-          const csv = exportToCsv(targetList);
-          this.setViewerStatus(`Exported ${targetList.length} entities to CSV`, 'ok');
+          const csv = exportToCsv(targetList,undefined,cadDoc);
+          this.setViewerStatus(`Exported properties for ${targetList.length} source entities to CSV`, 'ok');
           return { ok: true, mode: 'schedule-export-csv', count: targetList.length, csv };
         }
         if (cmd === 'EXPORTJSON') {
-          const json = exportToJson(targetList);
-          this.setViewerStatus(`Exported ${targetList.length} entities to JSON`, 'ok');
+          const json = exportToJson(targetList,undefined,cadDoc);
+          this.setViewerStatus(`Exported properties for ${targetList.length} source entities to JSON`, 'ok');
           return { ok: true, mode: 'schedule-export-json', count: targetList.length, json };
         }
-        const summary = buildScheduleSummary(targetList);
+        const summary = buildScheduleSummary(targetList,cadDoc);
         this.setViewerStatus(
-          `Schedule: ${summary.totalEntities} entities | Length=${summary.totalLengthMm.toFixed(1)} mm | Area=${summary.totalAreaMm2.toFixed(1)} mm²`,
+          `Schedule: ${summary.sourceEntityCount} source entities / ${summary.totalEntities} property rows | Length=${summary.totalLength.toFixed(1)} ${summary.unit} | Area=${summary.totalArea.toFixed(1)} ${summary.unit}²`,
           'ok'
         );
         return { ok: true, mode: 'schedule-summary', summary };

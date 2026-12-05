@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {resolveOwnedAttributeInsert,EditInsertAttributesCommand} from '../../core/commands/cad/edit-commands/edit-insert-attributes-command.js';
+import {polylineStroke} from '../../geometry/cad/native-polyline-stroke.js';
+test('private affine wrapper resolves owned attributes but shared definitions are not edited',()=>{const root={id:'R',type:'INSERT',attributes:{blockName:'CAD_AFFINE_A1'}},inner={id:'I',type:'INSERT',attributes:{attribs:[{attributes:{tag:'T'}}]}},b={entities:[inner]},d={entities:[root],blockRecords:[b],getBlock:()=>b};assert.equal(resolveOwnedAttributeInsert(root,d),inner);d.entities.push({...root,id:'OTHER'});assert.equal(resolveOwnedAttributeInsert(root,d),root);});
+test('mixed stroke identifies unfilled centerline segments',()=>{const e={type:'LWPOLYLINE',geometry:{vertices:[{x:0,y:0,startWidth:2,endWidth:2},{x:5,y:0,startWidth:0,endWidth:0},{x:10,y:0}]}};assert.deepEqual(polylineStroke(e).wideSegments,[0]);});

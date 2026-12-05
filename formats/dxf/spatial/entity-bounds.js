@@ -6,8 +6,9 @@
  * render primitives without coordinate scaling or Three.js dependencies.
  */
 
-import { sampleBulge as sampleBulgeArc } from '../../../geometry/cad/native-curves.js';
-import { nativeTextCorners } from './native-selection-geometry.js';
+import { bulgeArc } from '../../../geometry/cad/native-curves.js';
+import { conicExtremaPoints } from '../../../geometry/cad/affine3d.js';
+import { nativeTextCorners, sourcePaths, pathBoundsPoints } from './native-selection-geometry.js';
 
 export function createEmptyBounds() {
   return {
@@ -133,7 +134,7 @@ export function computePolylineBounds(vertices = [], closed = false) {
     return createEmptyBounds();
   }
 
-  const allPoints = [];
+  const allPoints = [...vertices];
   const count = closed ? vertices.length : vertices.length - 1;
 
   for (let i = 0; i < count; i++) {
@@ -141,8 +142,9 @@ export function computePolylineBounds(vertices = [], closed = false) {
     const v2 = vertices[(i + 1) % vertices.length];
     const bulge = Number(v1.bulge) || 0;
 
-    if (Math.abs(bulge) > 1e-9) {
-      allPoints.push(...sampleBulgeArc(v1, v2, bulge, 16));
+    if (bulge !== 0) {
+      const arc=bulgeArc(v1,v2,bulge);
+      if(arc)allPoints.push(...conicExtremaPoints({center:arc.center,u:{x:arc.radius,y:0,z:0},v:{x:0,y:arc.radius,z:0},start:arc.startAngle,sweep:arc.sweep}));
     } else {
       allPoints.push(v1, v2);
     }
@@ -165,12 +167,24 @@ export function computeItemBounds(item, options = {}) {
 
   // If item already has points computed (e.g. from RenderModel)
   if (Array.isArray(item.points) && item.points.length > 0) {
-    return computePointsBounds(item.points);
+    return computePointsBounds(item.strokeTriangles?.length?[...item.points,...item.strokeTriangles.flat()]:item.points);
   }
 
   // RenderPrimitive / DxfEntity checks
   const type = String(item.type || '').toUpperCase();
   const geom = item.geometry || item;
+
+  // Native centerline geometry takes the same WCS path as selection. Meshes retain their vertex bounds.
+  if (item.geometry && ['CIRCLE','ARC','ELLIPSE','LWPOLYLINE','POLYLINE'].includes(type) &&
+      !(type==='POLYLINE' && (item.attributes?.flags & (16|64)))) {
+    try {
+      const paths=sourcePaths({...item,type},options.document,options.matrix);
+      const exact=computePointsBounds(paths.flatMap(pathBoundsPoints));
+      if(exact.valid)return exact;
+      if((type==='POLYLINE'||type==='LWPOLYLINE')&&geom.vertices?.length===1)
+        return computePointsBounds(sourcePaths({...item,type:'LWPOLYLINE',geometry:{...geom,vertices:[geom.vertices[0],geom.vertices[0]]}},options.document,options.matrix).flatMap(pathBoundsPoints));
+    }catch { /* Preserve existing best-effort bounds for malformed source records. */ }
+  }
 
   switch (type) {
     case 'LINE': {
@@ -231,7 +245,8 @@ export function computeItemBounds(item, options = {}) {
     }
 
     case 'SPLINE': {
-      const pts = geom.fitPoints?.length ? geom.fitPoints : (geom.controlPoints || geom.points || []);
+      // Positive rational weights keep the curve within its control hull; fit points alone do not.
+      const pts = geom.controlPoints?.length ? geom.controlPoints : (geom.fitPoints || geom.points || []);
       return computePointsBounds(pts);
     }
 

@@ -1,3 +1,4 @@
+import {sourcePlaneZ} from '../../core/geometry/cad-source-plane.js';
 /**
  * js/renderer/cad-modify-controller.js
  *
@@ -425,15 +426,12 @@ export class CadModifyController {
   _coplanarEdgeIds(target, types = ['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE']) {
     const doc = this.cadSession.document;
     if (!doc || !Array.isArray(doc.entities)) return [];
-    const targetZ = target.geometry?.start?.z ?? target.geometry?.center?.z ?? target.geometry?.elevation ?? 0;
-    return doc.entities.filter((e) => {
-      if (!e || e.id === target.id || e.state?.deleted || !types.includes(e.type)) return false;
-      const g = e.geometry || {};
-      const n = g.extrusion;
-      if (n && (n.x || n.y || n.z !== 1)) return false;
-      const pts = g.start ? [g.start, g.end] : g.center ? [g.center] : (g.vertices || []).map((v) => ({ z: g.elevation ?? v.z ?? 0 }));
-      return pts.length > 0 && pts.every((p) => Math.abs((p?.z ?? 0) - targetZ) <= 1e-6);
-    }).map((e) => e.id);
+    const targetZ=sourcePlaneZ(target);
+    if(targetZ==null)return [];
+    return doc.entities.filter(e=>{
+      if(!e||e.id===target.id||e.state?.deleted||!types.includes(e.type))return false;
+      const z=sourcePlaneZ(e);return z!=null&&Math.abs(z-targetZ)<=1e-8;
+    }).map(e=>e.id);
   }
 
   _processFillet(entity) {
@@ -498,13 +496,13 @@ export class CadModifyController {
 
   _processTrim(entity, clickPoint) {
     if (!entity) return null;
-    const cuttingEdgeIds = this._coplanarEdgeIds(entity, ['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE']);
+    const cuttingEdgeIds = this._coplanarEdgeIds(entity, ['LINE', 'CIRCLE', 'ARC', 'ELLIPSE', 'SPLINE', 'LWPOLYLINE', 'POLYLINE']);
     return this._execModify(new TrimEntitiesCommand({ entityId: entity.id, cuttingEdgeIds, clickPoint }), 'TRIM_COMMIT', { entityId: entity.id, clickPoint });
   }
 
   _processExtend(entity, clickPoint) {
     if (!entity || entity.type !== 'LINE') return null;
-    const boundaryEdgeIds = this._coplanarEdgeIds(entity, ['LINE']);
+    const boundaryEdgeIds = this._coplanarEdgeIds(entity, ['LINE','CIRCLE','ARC','ELLIPSE','SPLINE','LWPOLYLINE','POLYLINE']);
     return this._execModify(new ExtendEntitiesCommand({ entityId: entity.id, boundaryEdgeIds, pickPoint: clickPoint }), 'EXTEND_COMMIT', { entityId: entity.id, pickPoint: clickPoint });
   }
 

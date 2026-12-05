@@ -1,3 +1,12 @@
+import {requiresAffineOccurrence,wrapScaledOccurrence} from './edit-commands/affine-occurrence-wrap.js';
+import {detachBlockDefinition} from './edit-commands/generated-entity.js';
+import {transformConstructionLine} from '../../../geometry/cad/native-construction-line.js';
+import {transformPolylineCenterline} from '../../../geometry/cad/polyline-affine.js';
+import {addGenerated} from './edit-commands/generated-entity.js';
+import {isMeshEntity,transformMeshVertices} from '../../../geometry/cad/native-mesh.js';
+import {affinePoint} from '../../../geometry/cad/affine3d.js';
+import {transformHatch} from '../../../geometry/cad/native-hatch.js';
+import { translationAffine, rotationAffine, scaleAffine, transformConic } from '../../../geometry/cad/affine3d.js';
 /**
  * core/commands/cad/transform-commands.js
  *
@@ -57,6 +66,11 @@ function transformDefPoints(entity, seen, fn) {
 }
 
 export function applyTranslation(entity, dx, dy, dz, seen=new Set()) {
+  if(['RAY','XLINE'].includes(entity.type)){entity.geometry=transformConstructionLine(entity,translationAffine(dx,dy,dz));return;}
+  if(['CIRCLE','ARC','ELLIPSE'].includes(entity.type)){Object.assign(entity,transformConic(entity,translationAffine(dx,dy,dz)));return;}
+  if(entity.type==='LWPOLYLINE'){Object.assign(entity,transformPolylineCenterline(entity,translationAffine(dx,dy,dz))[0]);return;}
+  if(entity.type==='HATCH'){transformHatch(entity,translationAffine(dx,dy,dz));return;}
+  if(isMeshEntity(entity)){const m=translationAffine(dx,dy,dz);transformMeshVertices(entity,p=>affinePoint(p,m));return;}
   const is2D=['LWPOLYLINE','POLYLINE'].includes(entity.type) && !(entity.attributes.flags&8);
   const vertexDz=is2D?0:dz;
   const g = entity.geometry;
@@ -95,6 +109,7 @@ export function applyTranslation(entity, dx, dy, dz, seen=new Set()) {
     }
   }
 
+  for(const pt of g.points||[])if(pt&&!seen.has(pt)){seen.add(pt);translatePoint(pt, dx, dy, dz);}
   transformDefPoints(entity, seen, (pt) => translatePoint(pt, dx, dy, dz));
 
   if (Array.isArray(g.boundaries)) {
@@ -112,9 +127,15 @@ export function applyTranslation(entity, dx, dy, dz, seen=new Set()) {
       applyTranslation(sub, dx, dy, is2D?0:dz,seen);
     }
   }
+  for(const a of entity.attributes?.attribs||[]){applyTranslation(a,dx,dy,dz,seen);a.markModified();}
 }
 
 export function applyRotation(entity, center, angleDeg, seen=new Set()) {
+  if(['RAY','XLINE'].includes(entity.type)){entity.geometry=transformConstructionLine(entity,rotationAffine(center,angleDeg));return;}
+  if(['CIRCLE','ARC','ELLIPSE'].includes(entity.type)){Object.assign(entity,transformConic(entity,rotationAffine(center,angleDeg)));return;}
+  if(entity.type==='LWPOLYLINE'){Object.assign(entity,transformPolylineCenterline(entity,rotationAffine(center,angleDeg))[0]);return;}
+  if(entity.type==='HATCH'){transformHatch(entity,rotationAffine(center,angleDeg));return;}
+  if(isMeshEntity(entity)){const m=rotationAffine(center,angleDeg);transformMeshVertices(entity,p=>affinePoint(p,m));return;}
   const g = entity.geometry;
   if (!g) return;
 
@@ -155,6 +176,7 @@ export function applyRotation(entity, center, angleDeg, seen=new Set()) {
     }
   }
 
+  for(const pt of g.points||[])if(pt&&!seen.has(pt)){seen.add(pt);rotatePoint(pt, center, cos, sin);}
   transformDefPoints(entity, seen, (pt) => rotatePoint(pt, center, cos, sin));
 
   if (Array.isArray(g.boundaries)) {
@@ -166,12 +188,6 @@ export function applyRotation(entity, center, angleDeg, seen=new Set()) {
   }
   if (entity.type === 'HATCH' && entity.attributes && Number.isFinite(entity.attributes.angle)) {
     entity.attributes.angle = (entity.attributes.angle + angleDeg) % 360;
-  }
-
-  // Update angles on angle-aware entities
-  if (entity.type === 'ARC') {
-    if (g.startAngle != null) g.startAngle = (g.startAngle + angleDeg) % 360;
-    if (g.endAngle != null) g.endAngle = (g.endAngle + angleDeg) % 360;
   }
 
   if (entity.type === 'TEXT' || entity.type === 'MTEXT' || entity.type === 'ATTRIB') {
@@ -186,18 +202,19 @@ export function applyRotation(entity, center, angleDeg, seen=new Set()) {
     }
   }
 
-  if (entity.type === 'ELLIPSE' && g.majorAxis) {
-    rotatePoint(g.majorAxis, { x: 0, y: 0 }, cos, sin);
-  }
-
   if (Array.isArray(entity.attributes?.subEntities)) {
     for (const sub of entity.attributes.subEntities) {
       applyRotation(sub, center, angleDeg,seen);
     }
   }
+  for(const a of entity.attributes?.attribs||[]){applyRotation(a,center,angleDeg,seen);a.markModified();}
 }
 
 function applyScaling(entity, center, sx, sy, sz, seen=new Set()) {
+  if(['RAY','XLINE'].includes(entity.type)){entity.geometry=transformConstructionLine(entity,scaleAffine(center,sx,sy,sz));return;}
+  if(['CIRCLE','ARC','ELLIPSE'].includes(entity.type)){Object.assign(entity,transformConic(entity,scaleAffine(center,sx,sy,sz)));return;}
+  if(entity.type==='HATCH'){transformHatch(entity,scaleAffine(center,sx,sy,sz));return;}
+  if(isMeshEntity(entity)){const m=scaleAffine(center,sx,sy,sz);transformMeshVertices(entity,p=>affinePoint(p,m));return;}
   const is2D=['LWPOLYLINE','POLYLINE'].includes(entity.type) && !(entity.attributes.flags&8);
   const vertexCenter=is2D?{...center,z:0}:center,vertexSz=is2D?1:sz;
   const g = entity.geometry;
@@ -236,6 +253,7 @@ function applyScaling(entity, center, sx, sy, sz, seen=new Set()) {
     }
   }
 
+  for(const pt of g.points||[])if(pt&&!seen.has(pt)){seen.add(pt);scalePoint(pt, center, sx, sy, sz);}
   transformDefPoints(entity, seen, (pt) => scalePoint(pt, center, sx, sy, sz));
 
   if (Array.isArray(g.boundaries)) {
@@ -247,12 +265,6 @@ function applyScaling(entity, center, sx, sy, sz, seen=new Set()) {
   }
 
   if(g.elevation!=null)g.elevation=(center.z ?? 0)+(g.elevation-(center.z ?? 0))*sz;
-  // Dimension scaling
-  if (entity.type === 'CIRCLE' || entity.type === 'ARC') {
-    const avgScale = (Math.abs(sx) + Math.abs(sy)) / 2;
-    if (g.radius != null) g.radius *= avgScale;
-  }
-
   if (entity.type === 'TEXT' || entity.type === 'MTEXT' || entity.type === 'ATTRIB') {
     if (entity.attributes && entity.attributes.height != null) {
       entity.attributes.height *= Math.abs(sy);
@@ -265,17 +277,12 @@ function applyScaling(entity, center, sx, sy, sz, seen=new Set()) {
     g.scale.z = (g.scale.z ?? 1) * sz;
   }
 
-  if (entity.type === 'ELLIPSE' && g.majorAxis) {
-    g.majorAxis.x *= sx;
-    g.majorAxis.y *= sy;
-    g.majorAxis.z=(g.majorAxis.z ?? 0)*sz;
-  }
-
   if (Array.isArray(entity.attributes?.subEntities)) {
     for (const sub of entity.attributes.subEntities) {
       applyScaling(sub, vertexCenter, sx, sy, vertexSz,seen);
     }
   }
+  for(const a of entity.attributes?.attribs||[]){applyScaling(a,center,sx,sy,sz,seen);a.markModified();}
 }
 
 /**
@@ -421,12 +428,14 @@ export class ScaleEntitiesCommand extends CadCommand {
       this.sz = scaleFactor?.z ?? 1;
     }
     this.snapshots = new Map();
+    this.createdEntities=[];this.createdBlocks=[];
   }
 
   execute(document) {
     this.validate(document);
     const changeSet = new ChangeSet(this.name);
     this.snapshots.clear();
+    this.createdEntities=[];this.createdBlocks=[];
 
     for (const id of this.entityIds) {
       const entity = document.getEntity(id);
@@ -435,7 +444,19 @@ export class ScaleEntitiesCommand extends CadCommand {
       const before = snapshotEntityState(entity);
       this.snapshots.set(entity.id, before);
 
-      applyScaling(entity, this.basePoint, this.sx, this.sy, this.sz);
+      if(requiresAffineOccurrence(entity,scaleAffine(this.basePoint,this.sx,this.sy,this.sz))){
+        this.createdBlocks.push(wrapScaledOccurrence(entity,document,this.basePoint,this.sx,this.sy,this.sz,changeSet));
+      }else if(entity.type==='LWPOLYLINE'){
+        const pieces=transformPolylineCenterline(entity,scaleAffine(this.basePoint,this.sx,this.sy,this.sz));
+        if(!pieces.length)throw Error('Empty transformed polyline');
+        const style=cloneNativeValue(entity.style||{}),layerId=entity.layerId,space=entity.space,layoutId=entity.layoutId,ownerHandle=entity.ownerHandle;
+        Object.assign(entity,pieces[0]);
+        // Preserve the original handle and opaque source data on the first segment only.
+        for(const piece of pieces.slice(1)){
+          const child=new DxfEntity({...piece,style:cloneNativeValue(style),layerId,space,layoutId,ownerHandle,state:{modified:true,generated:true}});
+          addGenerated(document,child);this.createdEntities.push(child);changeSet.addAdded(child);
+        }
+      }else applyScaling(entity, this.basePoint, this.sx, this.sy, this.sz);
       entity.markModified();
 
       const after = snapshotEntityState(entity);
@@ -448,6 +469,7 @@ export class ScaleEntitiesCommand extends CadCommand {
 
   undo(document) {
     const changeSet = new ChangeSet(`UNDO_${this.name}`);
+    for(const child of this.createdEntities){const r=document.removeEntity(child.id);if(r?.entity)changeSet.addDeleted(r.entity,r.index);}
 
     for (const id of this.entityIds) {
       const entity = document.getEntity(id);
@@ -460,6 +482,7 @@ export class ScaleEntitiesCommand extends CadCommand {
       changeSet.addModified(entity.id, entity, current, before);
     }
 
+    for(const block of [...this.createdBlocks].reverse()){detachBlockDefinition(document,block);changeSet.addResource('block',block.name);}
     this.executed = false;
     return changeSet;
   }

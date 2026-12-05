@@ -19,6 +19,8 @@ import {
   exportToCsv,
   exportToJson,
   copyTableToClipboard,
+  buildScheduleSummary,
+  buildSectionPropertyReport,sectionReportRows,exportSectionProperties,
 } from './cad-property-exporter.js';
 import {
   ChangeLayerCommand,
@@ -103,7 +105,7 @@ export class CadInspectorController {
     btnCsv.title = 'Download property table as CSV';
     this._styleButton(btnCsv);
     btnCsv.onclick = () => {
-      exportToCsv(targetList);
+      exportToCsv(targetList,undefined,this.cadSession?.document);
       this.emit('debug:trace', { scope: 'cad-inspector', event: 'EXPORT_CSV', ok: true, count: targetList.length });
     };
 
@@ -113,7 +115,7 @@ export class CadInspectorController {
     btnJson.title = 'Download properties as JSON';
     this._styleButton(btnJson);
     btnJson.onclick = () => {
-      exportToJson(targetList);
+      exportToJson(targetList,undefined,this.cadSession?.document);
       this.emit('debug:trace', { scope: 'cad-inspector', event: 'EXPORT_JSON', ok: true, count: targetList.length });
     };
 
@@ -123,7 +125,7 @@ export class CadInspectorController {
     btnCopy.title = 'Copy TSV table to clipboard';
     this._styleButton(btnCopy);
     btnCopy.onclick = async () => {
-      await copyTableToClipboard(targetList);
+      await copyTableToClipboard(targetList,this.cadSession?.document);
       btnCopy.textContent = 'Copied!';
       setTimeout(() => { btnCopy.textContent = 'Copy Table'; }, 1500);
       this.emit('debug:trace', { scope: 'cad-inspector', event: 'COPY_TABLE', ok: true, count: targetList.length });
@@ -132,7 +134,26 @@ export class CadInspectorController {
     bar.appendChild(btnCsv);
     bar.appendChild(btnJson);
     bar.appendChild(btnCopy);
+    if(entities.length){const b=document.createElement('button');b.className='cad-inspector-btn';b.textContent='Section Properties';this._styleButton(b);b.onclick=()=>this._showSectionProperties(entities);bar.appendChild(b);}
     return bar;
+  }
+
+  _showSectionProperties(entities,initial={}){
+    this.container.querySelector('[data-section-properties]')?.remove();
+    const panel=document.createElement('div');panel.setAttribute('data-section-properties','');
+    const density=document.createElement('input');density.type='number';density.min='0';density.placeholder='Density (kg/m³, optional)';density.value=initial.densityKgM3??'';
+    const scale=document.createElement('input');scale.type='number';scale.min='0';scale.placeholder='mm per drawing unit (optional override)';scale.value=initial.mmPerUnit??'';
+    const output=document.createElement('div');let report;
+    const button=(label,action)=>{const b=document.createElement('button');b.textContent=label;this._styleButton(b);b.onclick=action;return b;};
+    const compute=()=>{
+      const options={...(density.value!==''?{densityKgM3:Number(density.value)}:{}),...(scale.value!==''?{mmPerUnit:Number(scale.value)}:{})};
+      report=buildSectionPropertyReport(entities,this.cadSession?.document,options);output.replaceChildren();
+      const table=document.createElement('table');
+      for(const [name,value,unit] of sectionReportRows(report)){const tr=document.createElement('tr'),a=document.createElement('td'),b=document.createElement('td');a.textContent=name;b.textContent=(value==null?'—':typeof value==='number'?Number(value.toPrecision(8)).toString():String(value))+(unit?' '+unit:'');tr.append(a,b);table.appendChild(tr);}
+      output.appendChild(table);
+    };
+    panel.append(density,scale,button('Recalculate',compute),button('Section CSV',()=>{compute();exportSectionProperties(report,'csv');}),button('Section JSON',()=>{compute();exportSectionProperties(report,'json');}),output);
+    this.container.appendChild(panel);compute();
   }
 
   _styleButton(btn, isDanger = false) {
@@ -162,10 +183,7 @@ export class CadInspectorController {
     const totalEntities = doc.entities?.length || 0;
     const layers = doc?.getAllLayers ? doc.getAllLayers().map(l => l.name) : Array.from(doc?.tables?.layers?.keys?.() || ['0']);
 
-    let totalLen = 0;
-    for (const ent of doc.entities) {
-      totalLen += computeEntityLength(ent);
-    }
+    const schedule=buildScheduleSummary(doc.entities,doc);
 
     const sections = [
       {
@@ -173,7 +191,9 @@ export class CadInspectorController {
         rows: [
           { label: 'Total Entities', value: String(totalEntities), highlight: true },
           { label: 'Total Layers', value: String(layers.length) },
-          { label: 'Cumulative Length', value: `${Number(totalLen).toFixed(2)} mm` },
+          {label:'Placed leaf occurrences',value:String(schedule.occurrenceCount)},
+          { label: 'Cumulative Length', value: `${schedule.totalLength.toFixed(2)} ${schedule.unit}` },
+          {label:'Cumulative Area',value:`${schedule.totalArea.toFixed(2)} ${schedule.unit}²`},
           { label: 'Selection', value: 'None (select entities or drag marquee)' },
         ],
       },
@@ -183,12 +203,14 @@ export class CadInspectorController {
   }
 
   _renderSingleEntitySheet(entity) {
-    const sections = formatCadInspectorSections(entity);
+    const sections = formatCadInspectorSections(entity,null,this.cadSession?.document);
+    if(entity.type==='INSERT')sections.push(this._occurrenceSection([entity]));
     this._renderSectionsTable(sections, entity);
   }
 
   _renderMultiEntitySheet(entities) {
     const sections = formatCadMultiEntitySections(entities, this.cadSession?.document);
+    if(entities.some(e=>e.type==='INSERT'))sections.push(this._occurrenceSection(entities));
     this._renderSectionsTable(sections, null, entities);
 
     // Add Batch Delete Button
@@ -202,25 +224,38 @@ export class CadInspectorController {
     btnDelete.style.width = '100%';
     btnDelete.style.padding = '6px 12px';
 
-    btnDelete.onclick = () => {
+    btnDelete.onclick = async () => {
       const ids = entities.map((e) => e.id).filter(Boolean);
       if (!ids.length || !this.cadSession?.hasDocument?.()) return;
 
       const cmd = new DeleteEntitiesCommand(ids);
-      const res = this.cadSession.executeCommand(cmd);
-      this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
-      this.cadSession.selectionManager?.clear();
-      this.gripController?.clearSelection();
-      this.renderSelection([]);
+      try{
+        const doc=this.cadSession.document;
+        const res=await this.cadSession.submitCommand(cmd);
+        if(doc!==this.cadSession.document)return;
+        this.renderer?.renderCadModel?.(res.renderModel,{autoFit:false});
+        this.cadSession.selectionManager?.clear();this.gripController?.clearSelection();this.renderSelection([]);
+      }catch(err){this._showCommandError(err);}
     };
 
     actionsDiv.appendChild(btnDelete);
     this.container.appendChild(actionsDiv);
   }
 
-  _commitInspectorCommand(cmd, targetIds = []) {
+  _occurrenceSection(entities){
+    const s=buildScheduleSummary(entities,this.cadSession?.document);
+    return {title:'Placed geometry (including selected source entities)',rows:[{label:'Placed leaf occurrences',value:String(s.occurrenceCount)},{label:'Total length',value:`${s.totalLength.toFixed(3)} ${s.unit}`},{label:'Total area',value:`${s.totalArea.toFixed(3)} ${s.unit}²`},...(s.issues.length?[{label:'Unresolved blocks',value:String(s.issues.length)}]:[])]};
+  }
+
+  _showCommandError(err){
+    this.emit('debug:trace',{scope:'cad-inspector',event:'COMMAND_ERROR',ok:false,message:err.message});
+    if(this.container&&typeof document!=='undefined'){this.container.querySelector('[data-cad-command-error]')?.remove();const msg=document.createElement('div');msg.setAttribute('data-cad-command-error','');msg.textContent=err.message;this.container.prepend(msg);}
+  }
+  async _commitInspectorCommand(cmd, targetIds = []) {
     if (!cmd || !targetIds.length || !this.cadSession?.hasDocument?.()) return false;
-    const res = this.cadSession.executeCommand(cmd);
+    const doc=this.cadSession.document;
+    let res;try{res=await this.cadSession.submitCommand(cmd);}catch(err){this._showCommandError(err);return false;}
+    if(doc!==this.cadSession.document)return false;
     this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
     const fresh = targetIds
       .map((id) => this.cadSession.getEntity(id))

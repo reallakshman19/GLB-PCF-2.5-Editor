@@ -15,7 +15,7 @@ export const AttribCodec = {
     let ax = 0, ay = 0, az = 0;
     let height = null;
     let text = '';
-    let tag = '';
+    let tag = '', obliqueAngle=0;
     let flags = 0;
     let rotation = 0;
     let widthFactor = 1.0;
@@ -37,6 +37,7 @@ export const AttribCodec = {
         case 40: height = parseNumber(t.value); break;
         case 1: text = t.value; break;
         case 2: tag = t.value.trim(); break;
+        case 51: obliqueAngle=parseNumber(t.value);break;
         case 70: flags = parseInt(t.value, 10); break;
         case 50: rotation = parseNumber(t.value); break;
         case 41: widthFactor = parseNumber(t.value, 1.0); break;
@@ -58,6 +59,7 @@ export const AttribCodec = {
       attributes: {
         tag,
         text,
+        obliqueAngle,
         height,
         flags,
         rotation,
@@ -72,3 +74,5 @@ export const AttribCodec = {
     });
   },
 };
+
+export const AttdefCodec={type:'ATTDEF',decode(tags,order){const e=AttribCodec.decode(tags,order);e.type='ATTDEF';e.attributes.prompt=tags.find(t=>t.code===3)?.value??'';return e;}};

@@ -1,3 +1,4 @@
+import {RayWriter,XlineWriter} from './construction-line-writer.js';
 /**
  * formats/dxf/writer/entity-writers/index.js
  *
@@ -8,6 +9,7 @@
  * - Compound entities (POLYLINE, INSERT) -> include sub-entities and SEQEND.
  */
 
+import {MeshWriter} from './mesh-writer.js';
 import { LineWriter } from './line-writer.js';
 import { CircleWriter, ArcWriter } from './circle-arc-writer.js';
 import { LwpolylineWriter, PolylineWriter } from './polyline-writer.js';
@@ -25,7 +27,7 @@ import {
 import { pushTag } from './writer-utils.js';
 
 const WRITER_MAP = new Map([
-  ['LINE', LineWriter],
+  ['MESH',MeshWriter],['LINE', LineWriter],['RAY',RayWriter],['XLINE',XlineWriter],
   ['CIRCLE', CircleWriter],
   ['ARC', ArcWriter],
   ['LWPOLYLINE', LwpolylineWriter],
@@ -35,7 +37,7 @@ const WRITER_MAP = new Map([
   ['INSERT', InsertWriter],
   ['SPLINE', SplineWriter],
   ['ELLIPSE', EllipseWriter],
-  ['SOLID', SolidWriter],
+  ['SOLID', SolidWriter],['TRACE',SolidWriter],['3DFACE',SolidWriter],
   ['POINT', PointWriter],
   ['LEADER', LeaderWriter],
   ['DIMENSION', DimensionWriter],
