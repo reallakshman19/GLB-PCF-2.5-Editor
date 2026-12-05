@@ -19,6 +19,7 @@ import {
   exportToCsv,
   exportToJson,
   copyTableToClipboard,
+  buildScheduleSummary,
 } from './cad-property-exporter.js';
 import {
   ChangeLayerCommand,
@@ -162,10 +163,7 @@ export class CadInspectorController {
     const totalEntities = doc.entities?.length || 0;
     const layers = doc?.getAllLayers ? doc.getAllLayers().map(l => l.name) : Array.from(doc?.tables?.layers?.keys?.() || ['0']);
 
-    let totalLen = 0;
-    for (const ent of doc.entities) {
-      totalLen += computeEntityLength(ent);
-    }
+    const schedule=buildScheduleSummary(doc.entities,doc);
 
     const sections = [
       {
@@ -173,7 +171,9 @@ export class CadInspectorController {
         rows: [
           { label: 'Total Entities', value: String(totalEntities), highlight: true },
           { label: 'Total Layers', value: String(layers.length) },
-          { label: 'Cumulative Length', value: `${Number(totalLen).toFixed(2)} mm` },
+          {label:'Placed leaf occurrences',value:String(schedule.occurrenceCount)},
+          { label: 'Cumulative Length', value: `${schedule.totalLength.toFixed(2)} ${schedule.unit}` },
+          {label:'Cumulative Area',value:`${schedule.totalArea.toFixed(2)} ${schedule.unit}²`},
           { label: 'Selection', value: 'None (select entities or drag marquee)' },
         ],
       },
@@ -184,11 +184,13 @@ export class CadInspectorController {
 
   _renderSingleEntitySheet(entity) {
     const sections = formatCadInspectorSections(entity,null,this.cadSession?.document);
+    if(entity.type==='INSERT')sections.push(this._occurrenceSection([entity]));
     this._renderSectionsTable(sections, entity);
   }
 
   _renderMultiEntitySheet(entities) {
     const sections = formatCadMultiEntitySections(entities, this.cadSession?.document);
+    if(entities.some(e=>e.type==='INSERT'))sections.push(this._occurrenceSection(entities));
     this._renderSectionsTable(sections, null, entities);
 
     // Add Batch Delete Button
@@ -216,6 +218,11 @@ export class CadInspectorController {
 
     actionsDiv.appendChild(btnDelete);
     this.container.appendChild(actionsDiv);
+  }
+
+  _occurrenceSection(entities){
+    const s=buildScheduleSummary(entities,this.cadSession?.document);
+    return {title:'Placed geometry (including selected source entities)',rows:[{label:'Placed leaf occurrences',value:String(s.occurrenceCount)},{label:'Total length',value:`${s.totalLength.toFixed(3)} ${s.unit}`},{label:'Total area',value:`${s.totalArea.toFixed(3)} ${s.unit}²`},...(s.issues.length?[{label:'Unresolved blocks',value:String(s.issues.length)}]:[])]};
   }
 
   _commitInspectorCommand(cmd, targetIds = []) {

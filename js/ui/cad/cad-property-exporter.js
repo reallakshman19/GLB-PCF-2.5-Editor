@@ -1,3 +1,5 @@
+import {collectOccurrences,occurrenceIdentity} from '../../../formats/dxf/render/dxf-occurrence.js';
+import {occurrenceMetrics} from '../../../core/geometry/cad-occurrence-metrics.js';
 import { nativeMeasurementUnits } from '../../../formats/dxf/dxf-units.js';
 import { computeEntityAreaAndPerimeter } from '../../../core/geometry/cad-area-math.js';
 /**
@@ -23,7 +25,7 @@ function roundNum(n, decimals = 3) {
   return Number(n).toFixed(decimals);
 }
 
-export function buildEntityPropertyRecord(entity, cadDoc = null) {
+export function buildEntityPropertyRecord(entity, cadDoc = null, suppliedMetrics=null) {
   if (!entity || entity.state?.deleted) return null;
   const g = entity.geometry || {};
   const a = entity.attributes || {};
@@ -34,9 +36,9 @@ export function buildEntityPropertyRecord(entity, cadDoc = null) {
   const layer = entity.layerId || entity.layer || '0';
   const color = s.colorIndex != null ? String(s.colorIndex) : (s.colorMode || 'BYLAYER');
 
-  const metrics = computeEntityAreaAndPerimeter(entity);
-  const length = computeEntityLength(entity,metrics);
-  const area = computeEntityArea(entity,metrics);
+  const metrics = suppliedMetrics?null:computeEntityAreaAndPerimeter(entity);
+  const length = suppliedMetrics?suppliedMetrics.length:computeEntityLength(entity,metrics);
+  const area = suppliedMetrics?suppliedMetrics.area:computeEntityArea(entity,metrics);
 
   const verts = Array.isArray(g.vertices) ? g.vertices : [];
   const startPt = g.start || ((type === 'LEADER' || type === 'LWPOLYLINE' || type === 'POLYLINE') && verts.length ? verts[0] : null) || g.insertionPoint || g.point || null;
@@ -96,25 +98,54 @@ export function buildEntityPropertyRecord(entity, cadDoc = null) {
   };
 }
 
-export function buildScheduleSummary(entities = [], cadDoc = null) {
-  const list = Array.isArray(entities) ? entities.filter((e) => e && !e.state?.deleted) : [];
+/** One inventory for CSV, JSON, clipboard and Inspector; root and leaf counts stay separate. */
+export function buildPropertyInventory(entities=[],cadDoc=null){
+ const {rows,roots,issues}=collectOccurrences(entities,cadDoc);
+ const entries=rows.map(row=>{
+  const {entity,root,style,matrix,context,role}=row;
+  const native=computeEntityAreaAndPerimeter(entity),nativeValues={length:computeEntityLength(entity,native),area:computeEntityArea(entity,native)};
+  const base=buildEntityPropertyRecord(entity,cadDoc,nativeValues);
+  if(entity.type==='SPLINE')base.measurementMethod=native?.method||'unavailable';
+  let {length,area}=nativeValues,record=base;
+  if(context){
+   const m=occurrenceMetrics(entity,matrix,cadDoc),g=m.geometry;
+   // Preserve source type/handle and report actual world geometry and effective layer.
+   const projected=buildEntityPropertyRecord({...entity,type:m.worldType,layerId:style.layerName,geometry:g},cadDoc,m);
+   length=m.length;area=m.area;
+   record={...base,...projected,type:entity.type,worldType:m.worldType,layer:style.layerName,color:base.color,
+    length:length==null?'':roundNum(length),area:area==null?'':roundNum(area),
+    angle:['LINE','ELLIPSE'].includes(m.worldType)?projected.angle:'',scale:m.worldType==='ELLIPSE'?projected.scale:'',
+    measurementMethod:m.method};
+  }
+  const identity=entity.id?occurrenceIdentity(entity,context):null;
+  record={...record,rootHandle:root.handle||'',rootEntityId:root.id||'',leafEntityId:entity.id||'',
+   occurrenceId:identity?.id||'',instancePath:JSON.stringify(context?.instancePath||[]),rowRole:role,worldType:record.worldType||entity.type,
+   sourceLayer:entity.layerId||'0',effectiveColor:style?.colorHex||'',effectiveLineType:style?.lineType||'',visible:style?.visible??true};
+  return {record,length,area};
+ });
+ return {entries,roots,issues};
+}
+export function buildScheduleSummary(entities = [], cadDoc = null, inventory=null) {
+  const {entries,roots,issues}=inventory||buildPropertyInventory(entities,cadDoc);
   const byType = {};
   const byLayer = {};
   let totalLength=0,totalArea=0;
   const {unit,mmPerUnit}=nativeMeasurementUnits(cadDoc);
 
-  for (const ent of list) {
-    const type = String(ent.type || 'UNKNOWN').toUpperCase();
-    const layer = ent.layerId || ent.layer || '0';
+  const rootByType={},blockReferences={};
+  for(const root of roots){rootByType[root.type]=(rootByType[root.type]||0)+1;if(root.type==='INSERT'){const name=root.attributes?.blockName||'';blockReferences[name]=(blockReferences[name]||0)+Math.max(1,root.attributes?.rows??root.attributes?.rowCount??1)*Math.max(1,root.attributes?.columns??root.attributes?.columnCount??1);}}
+  for (const {record,length,area} of entries) {
+    const type = record.type;
+    const layer = record.layer;
     byType[type] = (byType[type] || 0) + 1;
     byLayer[layer] = (byLayer[layer] || 0) + 1;
-    const metrics=computeEntityAreaAndPerimeter(ent);
-    totalLength += computeEntityLength(ent,metrics);
-    totalArea += computeEntityArea(ent,metrics);
+    totalLength += length??0;
+    totalArea += area??0;
   }
 
   return {
-    totalEntities: list.length,
+    totalEntities: entries.length,sourceEntityCount:roots.length,rootByType,blockReferences,
+    occurrenceCount:entries.filter(x=>x.record.rowRole==='occurrence').length,issues,
     unit,totalLength,totalArea,
     totalLengthMm:mmPerUnit==null?null:totalLength*mmPerUnit,
     totalAreaMm2:mmPerUnit==null?null:totalArea*mmPerUnit**2,
@@ -124,7 +155,7 @@ export function buildScheduleSummary(entities = [], cadDoc = null) {
 }
 
 export function entitiesToCsvString(entities = [], cadDoc = null) {
-  const list = Array.isArray(entities) ? entities.filter((e) => e && !e.state?.deleted) : [];
+  const {entries}=buildPropertyInventory(entities,cadDoc);
   const headers = [
     'Handle', 'Type', 'Layer', 'Color',
     'Start_X', 'Start_Y', 'Start_Z',
@@ -132,12 +163,11 @@ export function entitiesToCsvString(entities = [], cadDoc = null) {
     'Center_X', 'Center_Y', 'Radius',
     'Length', 'Area', 'Text',
     'Pattern_Or_Block', 'Angle', 'Scale', 'Center_Z', 'Drawing_Unit', 'Measurement_Method',
+    'Root_Handle','Root_Entity_ID','Leaf_Entity_ID','Occurrence_ID','Instance_Path','Row_Role','World_Type','Source_Layer','Effective_Color','Effective_Linetype','Visible',
   ];
 
   const rows = [headers.join(',')];
-  for (const ent of list) {
-    const rec = buildEntityPropertyRecord(ent,cadDoc);
-    if (!rec) continue;
+  for (const {record:rec} of entries) {
     const values = [
       escCsv(rec.handle),
       escCsv(rec.type),
@@ -158,6 +188,7 @@ export function entitiesToCsvString(entities = [], cadDoc = null) {
       escCsv(rec.patternOrBlock),
       escCsv(rec.angle),
       escCsv(rec.scale),escCsv(rec.centerZ),escCsv(rec.unit),escCsv(rec.measurementMethod),
+      ...['rootHandle','rootEntityId','leafEntityId','occurrenceId','instancePath','rowRole','worldType','sourceLayer','effectiveColor','effectiveLineType','visible'].map(k=>escCsv(rec[k])),
     ];
     rows.push(values.join(','));
   }
@@ -166,9 +197,9 @@ export function entitiesToCsvString(entities = [], cadDoc = null) {
 }
 
 export function entitiesToJsonString(entities = [], cadDoc = null) {
-  const list = Array.isArray(entities) ? entities.filter((e) => e && !e.state?.deleted) : [];
-  const records = list.map(ent=>buildEntityPropertyRecord(ent,cadDoc)).filter(Boolean);
-  const summary = buildScheduleSummary(list,cadDoc);
+  const inventory=buildPropertyInventory(entities,cadDoc);
+  const records=inventory.entries.map(x=>x.record);
+  const summary=buildScheduleSummary(entities,cadDoc,inventory);
   return JSON.stringify({ count: records.length, exportedAt: new Date().toISOString(), summary, entities: records }, null, 2);
 }
 
@@ -208,14 +239,12 @@ export function exportToJson(entities, filename = 'cad-properties.json', cadDoc 
 }
 
 export async function copyTableToClipboard(entities, cadDoc = null) {
-  const list = Array.isArray(entities) ? entities.filter(Boolean) : [];
-  const headers = ['Handle', 'Type', 'Layer', 'Length', 'Radius', 'Area', 'Text', 'Drawing_Unit'];
+  const {entries}=buildPropertyInventory(entities,cadDoc);
+  const headers = ['Handle', 'Type', 'Layer', 'Length', 'Radius', 'Area', 'Text', 'Drawing_Unit','Root_Handle','Occurrence_ID','Row_Role','World_Type'];
   const rows = [headers.join('\t')];
 
-  for (const ent of list) {
-    const rec = buildEntityPropertyRecord(ent,cadDoc);
-    if (!rec) continue;
-    rows.push([rec.handle, rec.type, rec.layer, rec.length, rec.radius, rec.area, rec.text, rec.unit].join('\t'));
+  for (const {record:rec} of entries) {
+    rows.push([rec.handle,rec.type,rec.layer,rec.length,rec.radius,rec.area,rec.text,rec.unit,rec.rootHandle,rec.occurrenceId,rec.rowRole,rec.worldType].join('\t'));
   }
 
   const tsv = rows.join('\n');

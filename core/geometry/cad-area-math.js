@@ -236,7 +236,7 @@ export function spatialPolylineMetrics(points,closed=false) {
   const area=planar?norm/2:0;
   return {areaMm2:area,areaM2:area/1e6,perimeterMm:length,pointCount:points.length};
 }
-function integrate(f,a,b,tol,depth=16) {
+export function integrate(f,a,b,tol,depth=16) {
   const mid=(a+b)/2,fa=f(a),fm=f(mid),fb=f(b);
   const sim=(x,y,u,v,w)=>(y-x)*(u+4*v+w)/6;
   function rec(x,y,u,v,w,whole,eps,d) {

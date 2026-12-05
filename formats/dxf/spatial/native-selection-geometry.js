@@ -1,4 +1,5 @@
 import {identityAffine, multiplyAffine, affinePoint, affineVector, ocsAffine} from '../../../geometry/cad/affine3d.js';
+import {projectBlockInstance,occurrenceWorldMatrix} from '../render/dxf-block-renderer.js';
 import {bulgeArc, sampleNativeSpline} from '../../../geometry/cad/native-curves.js';
 const tau=2*Math.PI, p=(x=0,y=0,z=0)=>({x,y,z}), mod=a=>(a%tau+tau)%tau;
 const inside=(a,start,sweep)=>Math.abs(sweep)>=tau-1e-12 || mod((a-start)*Math.sign(sweep))<=Math.abs(sweep)+1e-12;
@@ -17,32 +18,31 @@ export function nativeTextCorners(e) {
     return e.type==='MTEXT'?pt:affinePoint(pt,plane);
   });
 }
-function insertMatrix(e,base,grid=p()) {
-  const g=e.geometry || {},anchor=g.insertionPoint || g.point || p(),scale=g.scale || p(1,1,1),a=(g.rotation??0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
-  const m=multiplyAffine(ocsAffine(g.extrusion),[c*scale.x,-s*scale.y,0,anchor.x+grid.x*c-grid.y*s,s*scale.x,c*scale.y,0,anchor.y+grid.x*s+grid.y*c,0,0,scale.z,anchor.z??0]);
-  const shift=affineVector(base,m);m[3]-=shift.x;m[7]-=shift.y;m[11]-=shift.z;return m;
-}
 /** Source-only occurrence geometry; renderer tessellation and caches are never consulted. */
-export function sourcePaths(e,doc,m=identityAffine(),ancestors=[],inheritedLayer='0',stack=new Set()) {
+export function sourcePaths(e,doc,m=identityAffine(),ancestors=[],inheritedLayer='0',stack=new Set(),occurrence=null) {
+  if(e.state?.deleted)return [];
   const g=e.geometry || {},layer=e.layerId==='0'&&ancestors.length?inheritedLayer:e.layerId || '0';
-  const meta={entity:e,ancestors,layer},toWorld=q=>affinePoint(q,m),plane=multiplyAffine(m,ocsAffine(g.extrusion));
+  const meta={entity:e,ancestors,layer,occurrence},toWorld=q=>affinePoint(q,m),plane=multiplyAffine(m,ocsAffine(g.extrusion));
   const conic=(center,u,v,start=0,sweep=tau,ocs=true)=>({kind:'conic',center:affinePoint(center,ocs?plane:m),u:affineVector(u,ocs?plane:m),v:affineVector(v,ocs?plane:m),start,sweep,meta});
   const line=(a,b,ocs=false)=>({kind:'line',a:affinePoint(a,ocs?plane:m),b:affinePoint(b,ocs?plane:m),meta});
   switch(e.type) {
     case 'INSERT': {
-      const block=doc.getBlock(e.attributes?.blockName);if(!block || stack.has(block.name) || stack.size>=16)return [];
-      const next=new Set(stack);next.add(block.name);const out=[];
-      for(let row=0;row<(e.attributes.rows??e.attributes.rowCount??1);row++)for(let col=0;col<(e.attributes.columns??e.attributes.columnCount??1);col++) {
-        const matrix=multiplyAffine(m,insertMatrix(e,block.basePoint,p(col*(e.attributes.columnSpacing??0),row*(e.attributes.rowSpacing??0))));
-        for(const child of block.entities)out.push(...sourcePaths(child,doc,matrix,[...ancestors,{entity:e,layer}],layer,next));
-      }
+      const out=[];
+      projectBlockInstance(e,doc,{parentTransform:{matrix:m},parentBasePoint:p(),activeStack:[...stack].map(k=>String(k).toUpperCase()),
+        depth:stack.size,ancestors,context:{parentLayer:inheritedLayer},instancePath:occurrence?.instancePath||[],
+        rootInsertId:occurrence?.rootEntityId},(child,style,transform,ctx,chain)=>{
+        const matrix=occurrenceWorldMatrix(transform,ctx.basePoint);
+        const path={rootEntityId:ctx.rootInsertId,leafEntityId:child.id,instancePath:ctx.instancePath};
+        const active=new Set([...stack,...chain.map(a=>String(a.entity.attributes?.blockName||'').toUpperCase()).filter(Boolean)]);
+        out.push(...sourcePaths(child,doc,matrix,chain,style.layerName,active,path));
+      });
       return out;
     }
     case 'DIMENSION': {
       const block=doc?.getBlock?.(e.attributes?.blockName);
-      if(block && !stack.has(block.name) && stack.size<16) {
-        const next=new Set(stack);next.add(block.name);
-        return block.entities.flatMap(child=>sourcePaths(child,doc,m,[...ancestors,{entity:e,layer}],layer,next));
+      if(block && !stack.has(block.name.toUpperCase()) && stack.size<16) {
+        const next=new Set(stack);next.add(block.name.toUpperCase());
+        return block.entities.flatMap(child=>sourcePaths(child,doc,m,[...ancestors,{entity:e,layer}],layer,next,occurrence));
       }
       const dp=g.defPoints || {},dt=(e.attributes?.dimType??0)&7;
       if(dt===4 && dp.p10 && (dp.p14 || dp.p11))return [line(dp.p10,dp.p14 || dp.p11)];

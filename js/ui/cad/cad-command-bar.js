@@ -516,17 +516,17 @@ export class CadCommandBar {
         const targetList = selected?.length ? selected : (cadDoc?.entities || []);
         if (cmd === 'EXPORTCSV' || cmd === 'CSV') {
           const csv = exportToCsv(targetList,undefined,cadDoc);
-          this.setViewerStatus(`Exported ${targetList.length} entities to CSV`, 'ok');
+          this.setViewerStatus(`Exported properties for ${targetList.length} source entities to CSV`, 'ok');
           return { ok: true, mode: 'schedule-export-csv', count: targetList.length, csv };
         }
         if (cmd === 'EXPORTJSON') {
           const json = exportToJson(targetList,undefined,cadDoc);
-          this.setViewerStatus(`Exported ${targetList.length} entities to JSON`, 'ok');
+          this.setViewerStatus(`Exported properties for ${targetList.length} source entities to JSON`, 'ok');
           return { ok: true, mode: 'schedule-export-json', count: targetList.length, json };
         }
         const summary = buildScheduleSummary(targetList,cadDoc);
         this.setViewerStatus(
-          `Schedule: ${summary.totalEntities} entities | Length=${summary.totalLength.toFixed(1)} ${summary.unit} | Area=${summary.totalArea.toFixed(1)} ${summary.unit}²`,
+          `Schedule: ${summary.sourceEntityCount} source entities / ${summary.totalEntities} property rows | Length=${summary.totalLength.toFixed(1)} ${summary.unit} | Area=${summary.totalArea.toFixed(1)} ${summary.unit}²`,
           'ok'
         );
         return { ok: true, mode: 'schedule-summary', summary };
