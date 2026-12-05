@@ -60,3 +60,5 @@ export {
 
 
 export {BooleanRegionCommand} from './edit-commands/boolean-region-command.js';
+
+export {EditInsertAttributesCommand} from './edit-commands/edit-insert-attributes-command.js';

@@ -1,4 +1,4 @@
-import {BooleanRegionCommand} from '../../../core/commands/cad/index.js';
+import {BooleanRegionCommand,EditInsertAttributesCommand} from '../../../core/commands/cad/index.js';
 /**
  * js/ui/cad/cad-command-bar.js
  *
@@ -492,6 +492,14 @@ export class CadCommandBar {
       }
     }
 
+    if(cmd==='ATTEDIT'){
+      const session=coord.session||coord.cadSession,selected=coord.inspectorController?.selectedEntities||[];
+      try{if(selected.length!==1||selected[0].type!=='INSERT')throw Error('Select one INSERT');
+        const value=tokens.slice(1).join(' '),at=value.indexOf('=');if(at<1)throw Error('ATTEDIT TAG=value');
+        const res=session.executeCommand(new EditInsertAttributesCommand(selected[0].id,{[value.slice(0,at)]:value.slice(at+1)}));
+        coord._ctx?.renderer?.renderCadModel?.(res.renderModel,{autoFit:false});this.setViewerStatus('Attribute updated','ok');return {ok:true,mode:'cad-attribute-edit'};
+      }catch(err){this.setViewerStatus(err.message,'info');return {ok:false,error:err.message};}
+    }
     if(cmd==='BOOLEAN'||['UNION','INTERSECT','SUBTRACT','XOR'].includes(cmd)){
       const session=coord.session||coord.cadSession;
       const op=cmd==='BOOLEAN'?String(tokens[1]||'union').toLowerCase():({UNION:'union',INTERSECT:'intersection',SUBTRACT:'difference',XOR:'xor'})[cmd];

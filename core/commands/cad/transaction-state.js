@@ -7,13 +7,17 @@ export function checkpoint(document,command) {
   return {entities:[...document.entities],modelSpace:[...document.modelSpace],paperSpaces:new Map([...document.paperSpaces].map(([k,v])=>[k,[...v]])),
     index:new Map(document.entityIndex),layers:new Map([...document.layerEntityIndex].map(([k,v])=>[k,new Set(v)])),
     images:new Map([...new Set(commandIds(command))].map(id=>document.getEntity(id)).filter(Boolean).map(e=>[e,snapshotEntityState(e)])),
-    handles:new Set(document.handles.knownHandles),next:document.handles.nextNumericHandle};
+    handles:new Set(document.handles.knownHandles),next:document.handles.nextNumericHandle,
+    blocks:new Map(document.blocks),blockRecords:[...document.blockRecords],layerRecords:[...document.layerRecords],layerMap:new Map(document.tables.layers),
+    resourceTables:[document.tables.blockRecords,document.tables.layerTable].map(t=>({table:t,records:new Map(t.records),orderedRecords:[...t.orderedRecords],handle:t.handle})),diagnostics:[...document.diagnostics]};
 }
 export function rollback(document,state) {
   for(const [entity,image] of state.images) restoreEntityState(entity,image);
   document.entities=state.entities;document.modelSpace=state.modelSpace;document.paperSpaces=state.paperSpaces;
   document.entityIndex=state.index;document.entitiesById=state.index;document.layerEntityIndex=state.layers;
   for(const entity of state.images.keys()) document.adoptEntity(entity,entity.definitionId);
+  document.blocks=state.blocks;document.blockRecords=state.blockRecords;document.layerRecords=state.layerRecords;document.tables.layers=state.layerMap;document.diagnostics=state.diagnostics;
+  for(const r of state.resourceTables){r.table.records=r.records;r.table.orderedRecords=r.orderedRecords;r.table.handle=r.handle;}
   document.handles.knownHandles=state.handles;document.handles.nextNumericHandle=state.next;
 }
 export function atomically(document,command,operation) {
