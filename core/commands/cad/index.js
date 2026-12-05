@@ -58,3 +58,5 @@ export {
   CreateBlockCommand,
 } from './edit-commands/index.js';
 
+
+export {BooleanRegionCommand} from './edit-commands/boolean-region-command.js';

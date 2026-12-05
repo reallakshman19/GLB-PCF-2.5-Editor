@@ -17,6 +17,7 @@ const registry={
  AutoTeeCommand:params('headerId branchId splitHeader insertSymbol blockName'),AutoBendPolylineCommand:params('entityId vertexIndex radius'),
  MatchPropertiesCommand:args('sourceEntityId targetEntityIds options'),ArrayEntitiesCommand:args('sourceEntityIds params'),
  CreateBlockCommand:args('blockName entityIds basePoint options'),
+ BooleanRegionCommand:args('leftIds rightIds operation options'),
  CompositeCadCommand:c=>[c.commands.map(encodeCommand),c.name,c.description]
 };
 /** Transfer only constructor operands, not mutable history or source token streams. */

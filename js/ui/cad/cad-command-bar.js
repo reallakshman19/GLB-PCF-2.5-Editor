@@ -1,3 +1,4 @@
+import {BooleanRegionCommand} from '../../../core/commands/cad/index.js';
 /**
  * js/ui/cad/cad-command-bar.js
  *
@@ -491,6 +492,20 @@ export class CadCommandBar {
       }
     }
 
+    if(cmd==='BOOLEAN'||['UNION','INTERSECT','SUBTRACT','XOR'].includes(cmd)){
+      const session=coord.session||coord.cadSession;
+      const op=cmd==='BOOLEAN'?String(tokens[1]||'union').toLowerCase():({UNION:'union',INTERSECT:'intersection',SUBTRACT:'difference',XOR:'xor'})[cmd];
+      const selected=coord.inspectorController?.selectedEntities||[];
+      try{
+        if(selected.length!==2)throw Error('Select two closed source entities; for subtraction select the retained region first');
+        const command=new BooleanRegionCommand([selected[0].id],[selected[1].id],op);
+        const res=session.executeCommand(command),out=command.createdEntities;
+        coord._ctx?.renderer?.renderCadModel?.(res.renderModel,{autoFit:false});
+        if(out.length)coord._applySelection?.(out,'Boolean '+op+': '+out.length+' native boundary entities');
+        this.setViewerStatus('Boolean '+op+': area '+command.result.area.toPrecision(8)+' (drawing units²); original operands retained','ok');
+        return {ok:true,mode:'cad-boolean',result:command.result,entityIds:out.map(e=>e.id)};
+      }catch(err){this.setViewerStatus(err.message,'info');return {ok:false,error:err.message};}
+    }
     if(cmd==='SAVEASASCII'||cmd==='SAVEASBINARY'){
       const session=coord.session||coord.cadSession,format=cmd==='SAVEASBINARY'?'binary':'ascii';
       try{const name=tokens.slice(1).join(' ')||String(session.sourceName||'drawing.dxf').replace(/\.dxf$/i,'')+'-'+format+'.dxf';
