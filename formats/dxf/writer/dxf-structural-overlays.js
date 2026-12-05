@@ -69,7 +69,7 @@ export function entityOverlays(before, doc, newline, patches, validateReferences
       if(start<last || retained.has(start))throw new Error('Unsupported native record reorder/duplicate');
       last=start;retained.add(start);
       const topology=['LWPOLYLINE','POLYLINE'].includes(after.type) && old.geometry.vertices?.length!==after.geometry.vertices?.length;
-      const splineTopology=after.type==='SPLINE' && ['controlPoints','fitPoints','knots','weights'].some(k=>old.geometry[k]?.length!==after.geometry[k]?.length);
+      const splineTopology=after.type==='SPLINE' && (['controlPoints','fitPoints','knots','weights'].some(k=>old.geometry[k]?.length!==after.geometry[k]?.length)||old.geometry.knots?.[0]!==after.geometry.knots?.[0]||old.geometry.knots?.at(-1)!==after.geometry.knots?.at(-1));
       const leaderTopology=after.type==='LEADER' && old.geometry.vertices?.length!==after.geometry.vertices?.length;
       const hatchRewrite=after.type==='HATCH' && (after.state.modified || !same(old,after));
       if(old.type!==after.type || topology || splineTopology || leaderTopology || hatchRewrite) {

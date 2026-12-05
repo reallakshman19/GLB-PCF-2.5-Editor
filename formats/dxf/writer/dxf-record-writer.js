@@ -88,7 +88,6 @@ export function encodeRecord(entity, doc, newline, preserveFrom = null) {
     writeEntity(synthetic,lines);
     const pairs=[];for(let i=0;i<lines.length;i+=2)pairs.push({code:Number(lines[i]),value:lines[i+1]});
     for(const t of pairs)if(!COMMON.has(t.code))add(t.code,t.value);
-    if(entity.type==='SPLINE')for(const w of entity.geometry.weights || [])add(41,w);
     if(entity.geometry.extrusion && !pairs.some(t=>t.code===210)) {
       const ex=entity.geometry.extrusion;
       if(ex.x!==0 || ex.y!==0 || ex.z!==1)point(ex,210);
@@ -112,7 +111,14 @@ export function encodeRecord(entity, doc, newline, preserveFrom = null) {
   const native=new Set(nativeTags(raw)), codes=new Set(GEOMETRY_CODES[originalType] || []);
   // Opaque application groups/XDATA are copied verbatim, including original spacing/newlines.
   const opaque=[];
-  for(const t of raw)if(!native.has(t) || (!COMMON.has(t.code) && t.code!==100 && !codes.has(t.code) && ![210,220,230].includes(t.code)))opaque.push(doc.tokenStream.byteSlice(t.start,t.end));
+  // Source endpoint fit tangents belong to the original interval, not a cut fragment.
+  const splineIntervalChanged=entity.type==='SPLINE'&&(entity.source?.splineSubcurve||
+    (preserveFrom?.type==='SPLINE'&&(preserveFrom.geometry.knots?.[0]!==entity.geometry.knots?.[0]||
+      preserveFrom.geometry.knots?.at(-1)!==entity.geometry.knots?.at(-1))));
+  for(const t of raw){
+    if(splineIntervalChanged&&native.has(t)&&[12,22,32,13,23,33].includes(t.code))continue;
+    if(!native.has(t) || (!COMMON.has(t.code) && t.code!==100 && !codes.has(t.code) && ![210,220,230].includes(t.code)))opaque.push(doc.tokenStream.byteSlice(t.start,t.end));
+  }
   let at=rows.findIndex((r,i)=>i>0 && ((typeof r==='string' && /^0(?:\r\n|\n|\r)/.test(r)) || (entity.type==='INSERT' && r instanceof Uint8Array)));if(at<0)at=rows.length;
   rows.splice(at,0,...opaque);
   const chunks=rows.map(r=>typeof r==='string'?encodeDxfText(r,doc.source.encoding):r);

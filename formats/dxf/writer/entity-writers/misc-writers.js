@@ -22,17 +22,18 @@ export const SplineWriter = {
     pushTag(lines, 74, fp.length);
 
     for (const k of knots) {
-      pushTag(lines, 40, fmtNum(k));
+      pushTag(lines, 40, String(k));
     }
+    for(const w of entity.geometry?.weights || [])pushTag(lines,41,String(w));
     for (const p of cp) {
-      pushTag(lines, 10, fmtNum(p.x));
-      pushTag(lines, 20, fmtNum(p.y));
-      pushTag(lines, 30, fmtNum(p.z));
+      pushTag(lines, 10, String(p.x ?? 0));
+      pushTag(lines, 20, String(p.y ?? 0));
+      pushTag(lines, 30, String(p.z ?? 0));
     }
     for (const p of fp) {
-      pushTag(lines, 11, fmtNum(p.x));
-      pushTag(lines, 21, fmtNum(p.y));
-      pushTag(lines, 31, fmtNum(p.z));
+      pushTag(lines, 11, String(p.x ?? 0));
+      pushTag(lines, 21, String(p.y ?? 0));
+      pushTag(lines, 31, String(p.z ?? 0));
     }
   },
 };
