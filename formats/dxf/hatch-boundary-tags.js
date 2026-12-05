@@ -64,3 +64,12 @@ export function writeHatchPaths(boundaries,add){
   const refs=b.sourceHandles||[];add(97,refs.length);refs.forEach(h=>add(330,h));
  }
 }
+
+/** Identify only native loop-source pointers, not the HATCH owner or opaque application data. */
+export function hatchAssociationReferenceTags(tags){
+ const native=[];let depth=0;for(const t of tags){if(t.code===102){if(String(t.value).trim().startsWith('{'))depth++;else if(String(t.value).trim()==='}')depth=Math.max(0,depth-1);continue;}if(!depth&&t.code<1000)native.push(t);}
+ const decoded=decodeHatchPayload(native);if(decoded.attributes.hatchPayloadError)return new Set();
+ const out=new Set(),start=native.findIndex(t=>t.code===91);if(start<0)return out;
+ for(let i=start+1;i<native.length;i++){const t=native[i];if(t.code===75)break;if(t.code!==97)continue;const n=Number(t.value);if(!Number.isInteger(n)||n<=0||i+n>=native.length)continue;const next=native.slice(i+1,i+1+n);if(next.every(x=>x.code===330)){for(const x of next)out.add(x);i+=n;}}
+ return out;
+}

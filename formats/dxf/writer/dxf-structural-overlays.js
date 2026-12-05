@@ -1,3 +1,4 @@
+import {hatchAssociationReferenceTags} from '../hatch-boundary-tags.js';
 import { fieldOverlays, same } from './dxf-field-overlays.js';
 import { encodeRecord } from './dxf-record-writer.js';
 import {encodeNativeTagBlock} from './dxf-native-encoding.js';
@@ -107,7 +108,9 @@ export function entityOverlays(before, doc, newline, patches, validateReferences
     const spans=deleted.map(e=>e.source.sequenceSpan || e.source.span);
     for(const record of before.raw.records) {
       if(spans.some(s=>record.span.start>=s.start && record.span.end<=s.end))continue;
-      for(const t of record.rawTags)if(((t.code>=330 && t.code<=369)||(t.code>=390 && t.code<=399)||t.code===1005) && removed.has(t.value.trim().toUpperCase())) {
+      const live=doc.getEntity(record.id),rewritten=live?.type==='HATCH'&&patches.some(p=>p.start===record.span.start&&p.end===record.span.end);
+      const associationTags=rewritten?hatchAssociationReferenceTags(record.rawTags):new Set(),liveRefs=new Set((live?.geometry?.boundaries||[]).flatMap(b=>b.sourceHandles||[]).map(h=>String(h).trim().toUpperCase()));
+      for(const t of record.rawTags)if(!(associationTags.has(t)&&!liveRefs.has(t.value.trim().toUpperCase()))&&((t.code>=330 && t.code<=369)||(t.code>=390 && t.code<=399)||t.code===1005) && removed.has(t.value.trim().toUpperCase())) {
         throw new Error('Dangling source reference prevents deletion: '+t.value);
       }
     }

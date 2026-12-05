@@ -3,10 +3,10 @@ export function commandIds(command,document) {
   return command.commands ? command.commands.flatMap(c=>commandIds(c,document)) : [...(command.entityIds || command.sourceEntityIds || [command.entityId,command.entity1Id,command.entity2Id,command.headerId,command.branchId].filter(Boolean)),...(document?command.transactionEntityIds?.(document)||[]:[])];
 }
 /** Private touched-source images; index membership is restored if commit fails. */
-export function checkpoint(document,command) {
+export function checkpoint(document,command,extraIds=[]) {
   return {entities:[...document.entities],modelSpace:[...document.modelSpace],paperSpaces:new Map([...document.paperSpaces].map(([k,v])=>[k,[...v]])),
     index:new Map(document.entityIndex),layers:new Map([...document.layerEntityIndex].map(([k,v])=>[k,new Set(v)])),
-    images:new Map([...new Set(commandIds(command,document))].map(id=>document.getEntity(id)).filter(Boolean).map(e=>[e,snapshotEntityState(e)])),
+    images:new Map([...new Set([...commandIds(command,document),...extraIds])].map(id=>document.getEntity(id)).filter(Boolean).map(e=>[e,snapshotEntityState(e)])),
     handles:new Set(document.handles.knownHandles),next:document.handles.nextNumericHandle,
     blocks:new Map(document.blocks),blockRecords:[...document.blockRecords],layerRecords:[...document.layerRecords],layerMap:new Map(document.tables.layers),
     resourceTables:[document.tables.blockRecords,document.tables.layerTable].map(t=>({table:t,records:new Map(t.records),orderedRecords:[...t.orderedRecords],handle:t.handle})),diagnostics:[...document.diagnostics]};
@@ -20,7 +20,7 @@ export function rollback(document,state) {
   for(const r of state.resourceTables){r.table.records=r.records;r.table.orderedRecords=r.orderedRecords;r.table.handle=r.handle;}
   document.handles.knownHandles=state.handles;document.handles.nextNumericHandle=state.next;
 }
-export function atomically(document,command,operation) {
-  const state=checkpoint(document,command);
+export function atomically(document,command,operation,extraIds=[]) {
+  const state=checkpoint(document,command,extraIds);
   try {return operation();} catch(error) {rollback(document,state);throw error;}
 }
