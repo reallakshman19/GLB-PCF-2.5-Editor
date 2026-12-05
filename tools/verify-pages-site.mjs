@@ -26,6 +26,8 @@ for (const file of [
   'css/app.css',
   'vendor/pipe-component-data/src/index.js',
   'capabilities-status.json',
+  'benchmarks/bm1-ui-hud-command-contract.js',
+  'benchmarks/bm1-ui-hud-surface.js',
 ]) assertFile(file);
 
 const html = readFileSync(path.join(site, 'index.html'), 'utf8');
@@ -49,10 +51,26 @@ for (const match of html.matchAll(/\b(?:src|href)=["']([^"']+)["']/g)) {
   assertFile(ref.split(/[?#]/)[0].replace(/^\.\//, ''));
 }
 
-const excluded = ['test', 'tests', 'Comments', 'benchmarks', '.github', 'node_modules',
+const excluded = ['test', 'tests', 'Comments', '.github', 'node_modules',
   'package.json', 'package-lock.json', 'tools', 'reports', 'docs', 'qa-report-2026-05-01.md'];
 for (const name of excluded) {
   assert.ok(!existsSync(path.join(site, name)), `Non-runtime content published: ${name}`);
+}
+
+// BM1 is a production browser feature. Its JavaScript modules (including the
+// small sample data modules) must be published, but no other benchmark assets.
+const benchmarkDir = path.join(site, 'benchmarks');
+for (const entry of readdirSync(benchmarkDir, { withFileTypes: true })) {
+  assert.ok(entry.isFile() && entry.name.endsWith('.js'),
+    `Non-JavaScript benchmark asset published: ${entry.name}`);
+  const relativePath = path.join('benchmarks', entry.name);
+  const source = readFileSync(path.join(site, relativePath), 'utf8');
+  // Resolve static imports and re-exports, including multiline named imports.
+  const imports = /^\s*(?:import\s+(?:[^;'"]*?\bfrom\s*)?|export\s+(?:\*[^;'"]*?|\{[^}]*\})\s*from\s*)['"]([^'"]+)['"]/gm;
+  for (const [, specifier] of source.matchAll(imports)) {
+    if (!specifier.startsWith('.')) continue;
+    assertFile(path.normalize(path.join(path.dirname(relativePath), specifier)));
+  }
 }
 
 function treeBytes(dir) {
@@ -64,4 +82,4 @@ function treeBytes(dir) {
 }
 const bytes = treeBytes(site);
 assert.ok(bytes < 25 * 1024 * 1024, `Unexpectedly large Pages payload: ${bytes} bytes`);
-console.log(`GitHub Pages site OK: ${bytes} bytes, correct assets, fixtures excluded.`);
+console.log(`GitHub Pages site OK: ${bytes} bytes, correct assets, non-runtime fixtures excluded.`);
