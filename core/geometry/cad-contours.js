@@ -102,10 +102,17 @@ export function pointInContour(q,chain){
   for(let k=Math.floor((Math.min(lo,hi)-Math.PI/2)/Math.PI);k<=Math.ceil((Math.max(lo,hi)-Math.PI/2)/Math.PI);k++){const t=(Math.PI/2+k*Math.PI-lo)/a.sweep;if(t>1e-12&&t<1-1e-12)ts.push(t);}
   ts.sort((a,b)=>a-b);
   for(let i=1;i<ts.length;i++){
-   let l=ts[i-1],h=ts[i],yl=a.center.y+a.radius*Math.sin(lo+a.sweep*l),yh=a.center.y+a.radius*Math.sin(lo+a.sweep*h);
-   if((yl>q.y)===(yh>q.y))continue;
-   const sign=yl>q.y;for(let j=0;j<52;j++){const m=(l+h)/2,y=a.center.y+a.radius*Math.sin(lo+a.sweep*m);if((y>q.y)===sign)l=m;else h=m;}
-   if(a.center.x+a.radius*Math.cos(lo+a.sweep*(l+h)/2)>q.x)crossings++;
+   let l=ts[i-1],h=ts[i];
+   const pos=t=>t===0?s.p1:t===1?s.p2:arcPoint(a.center,a.radius,lo+a.sweep*t);
+   const eps=Number.EPSILON*32*Math.max(1,Math.abs(q.y),Math.abs(a.center.y),a.radius);
+   const ordinate=t=>{const y=pos(t).y-q.y;return Math.abs(y)<=eps?0:y;};
+   const yl=ordinate(l),yh=ordinate(h);
+   if((yl>0)===(yh>0))continue;
+   let x;
+   if(yl===0)x=pos(l).x;
+   else if(yh===0)x=pos(h).x;
+   else{const sign=yl>0;for(let j=0;j<52;j++){const m=(l+h)/2;if((ordinate(m)>0)===sign)l=m;else h=m;}x=pos((l+h)/2).x;}
+   if(x>q.x)crossings++;
   }
  }
  return Boolean(crossings%2);

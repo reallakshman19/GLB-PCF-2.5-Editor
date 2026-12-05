@@ -1,3 +1,4 @@
+import {sectionPropertyReport} from '../core/geometry/cad-section-properties.js';
 import {contourMeasurement} from '../core/geometry/cad-contours.js';
 import { nativeMeasurementUnits } from '../formats/dxf/dxf-units.js';
 /**
@@ -455,6 +456,12 @@ export function executeCadMacroCommand(name, args, ctx) {
       };
     }
     return commitCommand(target, new ArrayEntitiesCommand(ids, params), ctx, `ARRAY (${mode}) created copies`);
+  }
+  if(cmdName==='SECTIONPROPS'){
+    const ids=values.flatMap(x=>String(x).split(',')).filter(Boolean),selected=ids.map(id=>doc.getEntity(id));
+    const report=sectionPropertyReport(selected.filter(Boolean),doc,{densityKgM3:opts.DENSITY,mmPerUnit:opts.MM_PER_UNIT});
+    if(selected.some(e=>!e)){report.issues.push({code:'missing-source-entity'});report.properties=null;report.physical=null;}
+    return {message:report.properties?'Section area='+report.properties.area+' '+report.unit+'²':'Section: '+report.issues.map(x=>x.code).join(', '),report};
   }
   if (cmdName === 'AREA') {
     if(values.length>1){const selected=values.map(id=>doc.getEntity(id));if(selected.every(Boolean)){const m=documentMeasurement(contourMeasurement(selected),doc);return {message:m.summary,areaMm2:m.areaMm2,perimeterMm:m.perimeterMm,nativeArea:m.nativeArea,nativePerimeter:m.nativePerimeter,unit:m.unit,issues:m.issues};}}

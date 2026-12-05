@@ -10,7 +10,7 @@
  */
 
 import { parseDraftCommandOrThrow } from '../../../editor/draft-command-parser.js';
-import { buildScheduleSummary, exportToCsv, exportToJson } from './cad-property-exporter.js';
+import { buildScheduleSummary, exportToCsv, exportToJson, buildSectionPropertyReport,exportSectionProperties } from './cad-property-exporter.js';
 
 const IDLE_TOOL_ALIASES = Object.freeze({
   L: ['draft', 'line'],
@@ -509,6 +509,14 @@ export class CadCommandBar {
         coord._ctx?.renderer?.fitAll?.();
         this.setViewerStatus('View fitted to drawing extents', 'ok');
         return { ok: true, mode: 'aid-fit' };
+      }
+      if(['SECTIONPROPS','SECTIONCSV','SECTIONJSON'].includes(cmd)){
+        const cadDoc=(coord.session||coord.cadSession)?.document,selected=coord.inspectorController?.selectedEntities||[];
+        const options={};for(const token of tokens.slice(1)){const [key,value]=token.split('=');if(key.toUpperCase()==='DENSITY')options.densityKgM3=Number(value);if(key.toUpperCase()==='MM_PER_UNIT')options.mmPerUnit=Number(value);}
+        const report=buildSectionPropertyReport(selected,cadDoc,options),delivery=cmd==='SECTIONPROPS'?null:exportSectionProperties(report,cmd==='SECTIONJSON'?'json':'csv');
+        if(cmd==='SECTIONPROPS'&&selected.length)coord.inspectorController?._showSectionProperties?.(selected,options);
+        this.setViewerStatus(report.properties?`Section: A=${report.properties.area.toPrecision(8)} ${report.unit}² | Ixx=${report.properties.Ixx.toPrecision(8)} | Iyy=${report.properties.Iyy.toPrecision(8)}`:'Section: '+report.issues.map(x=>x.code).join(', '),report.properties?'ok':'info');
+        return {ok:true,mode:'section-properties',report,delivery};
       }
       if (cmd === 'EXPORTCSV' || cmd === 'CSV' || cmd === 'EXPORTJSON' || cmd === 'SCHEDULE' || cmd === 'BOM') {
         const selected = coord.inspectorController?.selectedEntities;

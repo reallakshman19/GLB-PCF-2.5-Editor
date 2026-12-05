@@ -1,3 +1,4 @@
+import {sectionPropertyReport} from '../../../core/geometry/cad-section-properties.js';
 import {collectOccurrences,occurrenceIdentity} from '../../../formats/dxf/render/dxf-occurrence.js';
 import {occurrenceMetrics} from '../../../core/geometry/cad-occurrence-metrics.js';
 import { nativeMeasurementUnits } from '../../../formats/dxf/dxf-units.js';
@@ -253,3 +254,14 @@ export async function copyTableToClipboard(entities, cadDoc = null) {
   }
   return tsv;
 }
+
+export function buildSectionPropertyReport(entities,doc,options={}){return sectionPropertyReport(entities,doc,options);}
+export function sectionReportRows(report){
+ const p=report.properties,u=report.unit,rows=[['Method',report.method,''],['Drawing unit',u,''],['Physical scale',report.mmPerUnit,'mm/drawing unit'],['Unit basis',report.unitBasis,''],['Density',report.densityKgM3,'kg/m³'],['Contour count',report.contourCount,''],['Hole count',report.holeCount,'']];
+ if(!p)return [...rows,['Section area',null,u+'²'],['Diagnostics',report.issues.map(x=>x.code).join('; '),'']];
+ rows.push(['Area',p.area,u+'²'],['Perimeter',p.perimeter,u],['Centroid X',p.centroid.x,u],['Centroid Y',p.centroid.y,u],['Width',p.width,u],['Height',p.height,u],['Ixx',p.Ixx,u+'⁴'],['Iyy',p.Iyy,u+'⁴'],['Ixy',p.Ixy,u+'⁴'],['Polar area moment',p.polarMoment,u+'⁴'],['Principal angle (major inertia axis)',p.principalAngleDeg,'deg'],['Principal Imax',p.principalImax,u+'⁴'],['Principal Imin',p.principalImin,u+'⁴']);
+ for(const [name,a] of Object.entries(p.axes))rows.push([name+' elastic modulus -',a.elasticNegative,u+'³'],[name+' elastic modulus +',a.elasticPositive,u+'³'],[name+' plastic modulus',a.plasticModulus,u+'³'],[name+' plastic neutral axis offset',a.plasticNeutralAxisOffset,u],[name+' radius of gyration',a.radiusOfGyration,u]);
+ if(report.physical){const m=report.physical;rows.push(['Physical area',m.areaMm2,'mm²'],['Physical Ixx',m.IxxMm4,'mm⁴'],['Physical Iyy',m.IyyMm4,'mm⁴'],['Mass per metre',m.massKgPerM,'kg/m']);}return rows;
+}
+export function sectionPropertiesToCsv(report){return [['Property','Value','Unit'],...sectionReportRows(report)].map(r=>r.map(escCsv).join(',')).join('\r\n');}
+export function exportSectionProperties(report,format='csv'){const json=format==='json',content=json?JSON.stringify(report,null,2):sectionPropertiesToCsv(report);return {content,downloadInitiated:downloadBlob(content,'cad-section-properties.'+(json?'json':'csv'),json?'application/json':'text/csv;charset=utf-8;')};}
