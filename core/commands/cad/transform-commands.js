@@ -127,6 +127,7 @@ export function applyTranslation(entity, dx, dy, dz, seen=new Set()) {
       applyTranslation(sub, dx, dy, is2D?0:dz,seen);
     }
   }
+  for(const a of entity.attributes?.attribs||[]){applyTranslation(a,dx,dy,dz,seen);a.markModified();}
 }
 
 export function applyRotation(entity, center, angleDeg, seen=new Set()) {
@@ -206,6 +207,7 @@ export function applyRotation(entity, center, angleDeg, seen=new Set()) {
       applyRotation(sub, center, angleDeg,seen);
     }
   }
+  for(const a of entity.attributes?.attribs||[]){applyRotation(a,center,angleDeg,seen);a.markModified();}
 }
 
 function applyScaling(entity, center, sx, sy, sz, seen=new Set()) {
@@ -280,6 +282,7 @@ function applyScaling(entity, center, sx, sy, sz, seen=new Set()) {
       applyScaling(sub, vertexCenter, sx, sy, vertexSz,seen);
     }
   }
+  for(const a of entity.attributes?.attribs||[]){applyScaling(a,center,sx,sy,sz,seen);a.markModified();}
 }
 
 /**

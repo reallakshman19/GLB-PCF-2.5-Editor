@@ -31,7 +31,12 @@ export function restoreEntityState(entity,snapshot,document=null) {
     const key=String(state.layerId).toUpperCase();if(!document.layerEntityIndex.has(key))document.layerEntityIndex.set(key,new Set());
     document.layerEntityIndex.get(key).add(entity.id);
   }
+  if(document){
+    const clear=e=>{for(const c of [...(e.attributes?.attribs||[]),...(e.attributes?.subEntities||[])]){clear(c);document.entityIndex.delete(c.id);}};
+    clear(entity);
+  }
   Object.assign(entity,state);
+  if(document)for(const child of [...(entity.attributes?.attribs||[]),...(entity.attributes?.subEntities||[])])document.adoptEntity(child,entity.definitionId);
 }
 
 export class ChangeSet {

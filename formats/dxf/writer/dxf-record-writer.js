@@ -42,20 +42,29 @@ function checkFinite(v) {
 export function encodeRecord(entity, doc, newline, preserveFrom = null) {
   validateNativeEntity(entity,doc);
   if(entity.source?.affineNativePayload?.length){
-    const raw=entity.source.affineNativePayload, native=new Set(nativeTags(raw)),stream=doc.tokenStream,chunks=[];
-    // Keep all native/opaque fields except the record's local identity and inherited style.
-    // This path is for an unchanged payload relocated under a new affine block.
-    const skip=new Set([5,105,330,67,410,8,62,420,6,370,440]);
+    const raw=entity.source.affineNativePayload,stream=doc.tokenStream,chunks=[];
     const modern=Number(String(doc.source.acadVersion).replace('AC',''))>=1012;
-    const entitySubclass=raw.find(t=>native.has(t)&&t.code===100&&String(t.value).trim()==='AcDbEntity');
-    for(const t of raw){
-      if(native.has(t)&&skip.has(t.code))continue;
-      chunks.push(stream.byteSlice(t.start,t.end));
-      if(native.has(t)&&t.code===0){
-        const rows=[[5,entity.handle],...(modern&&entity.ownerHandle?[[330,entity.ownerHandle]]:[]),...(!entitySubclass?[[8,'0'],[62,0],[6,'BYBLOCK'],...(modern?[[370,-2]]:[])]:[])];
-        chunks.push(encodeNativeTagBlock(rows.flat().join(newline)+newline,stream));
+    const inherited=Boolean(entity.source.affineInheritStyle);
+    const relocate=(raw,e,inherit)=>{
+      const native=new Set(nativeTags(raw)),skip=new Set([5,105,330,67,410]);
+      if(inherit)for(const code of [8,62,420,6,370,440])skip.add(code);
+      const subclass=raw.find(t=>native.has(t)&&t.code===100&&String(t.value).trim()==='AcDbEntity');
+      const style=[8,'0',62,0,6,'BYBLOCK',...(modern?[370,-2]:[])];
+      for(const t of raw){
+        if(native.has(t)&&skip.has(t.code))continue;
+        chunks.push(stream.byteSlice(t.start,t.end));
+        if(native.has(t)&&t.code===0){
+          const rows=[5,e.handle,...(modern&&e.ownerHandle?[330,e.ownerHandle]:[]),...(inherit&&!subclass?style:[])];
+          chunks.push(encodeNativeTagBlock(rows.join(newline)+newline,stream));
+        }
+        if(t===subclass&&inherit)chunks.push(encodeNativeTagBlock(style.join(newline)+newline,stream));
       }
-      if(t===entitySubclass)chunks.push(encodeNativeTagBlock([8,'0',62,0,6,'BYBLOCK',370,-2].join(newline)+newline,stream));
+    };
+    relocate(raw,entity,inherited);
+    for(const child of entity.attributes.attribs||entity.attributes.subEntities||[])chunks.push(encodeRecord(child,doc,newline));
+    if(entity.source.seqendHandle){
+      if(entity.source.affineSequencePayload?.length)relocate(entity.source.affineSequencePayload,{handle:entity.source.seqendHandle,ownerHandle:entity.handle},false);
+      else chunks.push(encodeNativeTagBlock([0,'SEQEND',5,entity.source.seqendHandle,...(modern?[330,entity.handle,100,'AcDbEntity']:[]),8,entity.layerId||'0'].join(newline)+newline,stream));
     }
     const out=new Uint8Array(chunks.reduce((n,b)=>n+b.length,0));let off=0;for(const b of chunks){out.set(b,off);off+=b.length;}return out;
   }
@@ -85,6 +94,7 @@ export function encodeRecord(entity, doc, newline, preserveFrom = null) {
     add(70,(entity.attributes.flags & ~1)|(entity.geometry.closed?1:0));
     if(entity.geometry.startWidth)add(40,entity.geometry.startWidth);
     if(entity.geometry.endWidth)add(41,entity.geometry.endWidth);
+    if(entity.geometry.extrusion)point(entity.geometry.extrusion,210);
     const children=entity.attributes.subEntities || [];
     for(let i=0;i<entity.geometry.vertices.length;i++) {
       const v=entity.geometry.vertices[i], child=children[i];
@@ -92,7 +102,7 @@ export function encodeRecord(entity, doc, newline, preserveFrom = null) {
       if(!handle || !doc.handles.has(handle))throw new Error('Missing committed VERTEX handle');
       const e={...(child || entity),type:'VERTEX',handle,ownerHandle:entity.handle};common(e);
       point(v,10);for(const [key,code] of [['startWidth',40],['endWidth',41],['bulge',42],['flags',70]])if(v[key])add(code,v[key]);
-      appendOpaque(child?.source.rawTags || v.rawTags || [],'VERTEX');
+      appendOpaque(child?.source.copiedRawTags || child?.source.affineNativePayload || child?.source.rawTags || v.rawTags || [],'VERTEX');
     }
     seqend();
   } else if(['ATTRIB','ATTDEF'].includes(entity.type)) {

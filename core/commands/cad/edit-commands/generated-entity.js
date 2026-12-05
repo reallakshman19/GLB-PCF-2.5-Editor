@@ -36,7 +36,18 @@ export function attachBlockDefinition(document, block) {
     if(!ent||ent.state?.deleted)continue;
     if(!ent.handle){ent.id=document.id+':committed:'+document.handles.handseed;ent.handle=document.handles.allocate();}
     ent.documentId=document.id;if(owner)ent.ownerHandle=owner;
-    ent.state=ent.state||{};ent.state.generated=true;validateNativeEntity(ent,document);
+    ent.state=ent.state||{};ent.state.generated=true;
+    const children=ent.attributes?.attribs||ent.attributes?.subEntities||[];
+    for(const [i,child] of children.entries()){
+      if(!child.handle){child.id=document.id+':committed:'+document.handles.handseed;child.handle=document.handles.allocate();}
+      child.documentId=document.id;child.ownerHandle=ent.handle;
+      if(ent.type==='POLYLINE'&&ent.geometry.vertices[i]){
+        ent.geometry.vertices[i].handle=child.handle;ent.geometry.vertices[i].rawTags=[];
+      }
+      validateNativeEntity(child,document);
+    }
+    if(children.length&&!ent.source.seqendHandle&&!ent.source.seqendRawTags?.length)ent.source.seqendHandle=document.handles.allocate();
+    validateNativeEntity(ent,document);
   }
   document.addBlock(block);
   return block;
@@ -53,9 +64,8 @@ export function detachBlockDefinition(document, block) {
   const bIdx = document.blockRecords?.indexOf?.(block) ?? -1;
   if (bIdx >= 0) document.blockRecords.splice(bIdx, 1);
 
-  for (const ent of block.entities || []) {
-    if (ent?.id) document.entityIndex?.delete?.(ent.id);
-  }
+  const remove=e=>{if(e?.id)document.entityIndex?.delete?.(e.id);for(const child of [...(e?.attributes?.attribs||[]),...(e?.attributes?.subEntities||[])])remove(child);};
+  for (const ent of block.entities || []) remove(ent);
 
   const brTable = document.tables?.blockRecords;
   if (block._addedBlockRecord && brTable) {
