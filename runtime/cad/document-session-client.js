@@ -60,6 +60,12 @@ export class DocumentSessionClient {
     this.currentRevision = Math.max(this.currentRevision, result.sourceRevision);
     return result;
   }
+  async undo(){return this._history(EnvelopeType.UNDO_REQUEST);}
+  async redo(){return this._history(EnvelopeType.REDO_REQUEST);}
+  async _history(type){
+    this._ensureReady();
+    return this._sendRequest(createRequestEnvelope({type,documentId:this.documentId,baseRevision:this.currentRevision}));
+  }
   async saveDocument(options = {}) {
     this._ensureReady();
     return this._sendRequest(createRequestEnvelope({type:EnvelopeType.SAVE_REQUEST,

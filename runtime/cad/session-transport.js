@@ -1,3 +1,4 @@
+import {encodeCommand} from './session-command-codec.js';
 /**
  * runtime/cad/session-transport.js
  *
@@ -124,6 +125,12 @@ export class DirectSessionTransport {
             break;
           }
 
+          case EnvelopeType.UNDO_REQUEST:
+          case EnvelopeType.REDO_REQUEST:{
+            const undo=envelope.type===EnvelopeType.UNDO_REQUEST;
+            const data=undo?this.authority.undo(envelope.baseRevision):this.authority.redo(envelope.baseRevision);
+            this._emit(createResponseEnvelope({type:undo?EnvelopeType.UNDO_RESPONSE:EnvelopeType.REDO_RESPONSE,documentId:this.authority.documentId,sourceRevision:data.sourceRevision,requestId:envelope.requestId,data}));break;
+          }
           case EnvelopeType.SAVE_REQUEST: {
             const saveResult = this.authority.save(envelope.payload || {});
             this._emit(
@@ -252,7 +259,12 @@ export class WorkerSessionTransport {
 
   send(envelope) {
     if (this.terminated) return;
-    this.worker.postMessage(envelope);
+    if(envelope.type===EnvelopeType.COMMAND_REQUEST)envelope={...envelope,payload:{...envelope.payload,command:encodeCommand(envelope.payload.command)}};
+    const source=envelope.type===EnvelopeType.OPEN_REQUEST?envelope.payload?.source:null;
+    if(source instanceof Uint8Array||source instanceof ArrayBuffer){
+      const copy=source.slice(0),buffer=copy instanceof Uint8Array?copy.buffer:copy;
+      this.worker.postMessage({...envelope,payload:{...envelope.payload,source:copy}},[buffer]);
+    }else this.worker.postMessage(envelope);
   }
 
   terminate() {

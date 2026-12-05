@@ -206,7 +206,7 @@ export class DocumentAuthority {
   save(options = {}) {
     this._ensureReady();
 
-    const output = DxfDocumentWriter.writeBytes(this.document, options);
+    const output = options.format?DxfDocumentWriter.writeAsFormat(this.document,options.format):DxfDocumentWriter.writeBytes(this.document, options);
 
     // Return a defensive copy to guarantee transfer doesn't detach worker state
     const safeOutput = new Uint8Array(output.length);
