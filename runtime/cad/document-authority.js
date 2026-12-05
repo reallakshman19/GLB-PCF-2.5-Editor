@@ -273,6 +273,10 @@ export class DocumentAuthority {
         const from=Number(params.fromRevision),change=this._lastChange;
         if(from===this.sourceRevision)return {documentId:this.documentId,sourceRevision:this.sourceRevision,full:false,removedIds:[],primitives:[]};
         if(!change||change.fromRevision!==from||change.full)return {...this.query('RENDER'),full:true};
+        // Construction lines are clipped to drawing extents. A changed finite entity can
+        // alter every displayed construction line, so a local-only delta is insufficient.
+        const fullRender=this.query('RENDER');
+        if(fullRender.renderModel.primitives.some(p=>p.unbounded))return {...fullRender,full:true};
         const view=Object.create(this.document);view.entities=change.affectedIds.map(id=>this.document.getEntity(id)).filter(e=>e&&!e.state?.deleted);
         const partial=DxfRenderAdapter.buildRenderModel(view);
         return {documentId:this.documentId,sourceRevision:this.sourceRevision,full:false,removedIds:change.affectedIds,primitives:partial.primitives,diagnostics:partial.diagnostics};
