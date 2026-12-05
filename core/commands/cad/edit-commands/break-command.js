@@ -1,3 +1,4 @@
+import {planConicBreak,applyConicPieces} from './conic-edit-intervals.js';
 import { addGenerated } from './generated-entity.js';
 /**
  * core/commands/cad/edit-commands/break-command.js
@@ -104,7 +105,7 @@ export class BreakEntityCommand extends CadCommand {
     const layer = document.getLayer?.(target.layerId || '0');
     if (layer && (layer.locked || layer.frozen)) throw new Error(`Target layer '${target.layerId}' is locked or frozen`);
     const type = String(target.type).toUpperCase();
-    if (!['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE'].includes(type)) {
+    if (!['LINE', 'ARC', 'CIRCLE', 'ELLIPSE', 'LWPOLYLINE', 'POLYLINE'].includes(type)) {
       throw new Error(`Break is unsupported for entity type '${type}'`);
     }
     this._planBreak(target);
@@ -132,6 +133,9 @@ export class BreakEntityCommand extends CadCommand {
       return { kind: 'LINE', isGap, tLow, tHigh, ptLow, ptHigh };
     }
 
+    if (type === 'ELLIPSE') {
+      return {kind:'ELLIPSE',pieces:planConicBreak(target,this.point1,isGap?this.point2:null)};
+    }
     if (type === 'ARC') {
       const c = target.geometry.center;
       const r = target.geometry.radius;
@@ -237,6 +241,8 @@ export class BreakEntityCommand extends CadCommand {
       target.geometry.endAngle = plan.a1;
       target.markModified();
       changeSet.addModified(target.id, target, this.beforeSnapshot, snapshotEntityState(target));
+    } else if (plan.kind === 'ELLIPSE') {
+      applyConicPieces(document,target,plan.pieces,changeSet,this.beforeSnapshot,this.createdEntities);
     } else if (plan.kind === 'POLYLINE') {
       this._executePolylineBreak(document, target, plan, changeSet);
     }

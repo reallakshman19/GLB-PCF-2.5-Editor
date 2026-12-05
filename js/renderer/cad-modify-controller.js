@@ -498,13 +498,13 @@ export class CadModifyController {
 
   _processTrim(entity, clickPoint) {
     if (!entity) return null;
-    const cuttingEdgeIds = this._coplanarEdgeIds(entity, ['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE']);
+    const cuttingEdgeIds = this._coplanarEdgeIds(entity, ['LINE', 'CIRCLE', 'ARC', 'ELLIPSE', 'LWPOLYLINE', 'POLYLINE']);
     return this._execModify(new TrimEntitiesCommand({ entityId: entity.id, cuttingEdgeIds, clickPoint }), 'TRIM_COMMIT', { entityId: entity.id, clickPoint });
   }
 
   _processExtend(entity, clickPoint) {
     if (!entity || entity.type !== 'LINE') return null;
-    const boundaryEdgeIds = this._coplanarEdgeIds(entity, ['LINE']);
+    const boundaryEdgeIds = this._coplanarEdgeIds(entity, ['LINE','CIRCLE','ARC','ELLIPSE','LWPOLYLINE','POLYLINE']);
     return this._execModify(new ExtendEntitiesCommand({ entityId: entity.id, boundaryEdgeIds, pickPoint: clickPoint }), 'EXTEND_COMMIT', { entityId: entity.id, pickPoint: clickPoint });
   }
 
