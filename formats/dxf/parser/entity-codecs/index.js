@@ -6,6 +6,7 @@ import { nativeTags } from '../dxf-source-index.js';
  * Decodes any entity tag block into an authoritative DxfEntity record.
  */
 
+import {MeshCodec} from './mesh-codec.js';
 import { LineCodec } from './line-codec.js';
 import { CircleCodec, ArcCodec } from './circle-arc-codec.js';
 import { LwpolylineCodec, PolylineCodec } from './polyline-codec.js';
@@ -16,7 +17,7 @@ import { InsertCodec } from './insert-codec.js';
 import {
   SplineCodec,
   EllipseCodec,
-  SolidCodec,
+  SolidCodec,TraceCodec,Face3DCodec,
   PointCodec,
   LeaderCodec,
   DimensionCodec,
@@ -25,7 +26,7 @@ import {
 } from './misc-codecs.js';
 
 const CODEC_MAP = new Map([
-  ['LINE', LineCodec],
+  ['MESH',MeshCodec],['LINE', LineCodec],
   ['CIRCLE', CircleCodec],
   ['ARC', ArcCodec],
   ['LWPOLYLINE', LwpolylineCodec],
@@ -37,7 +38,7 @@ const CODEC_MAP = new Map([
   ['INSERT', InsertCodec],
   ['SPLINE', SplineCodec],
   ['ELLIPSE', EllipseCodec],
-  ['SOLID', SolidCodec],
+  ['SOLID', SolidCodec],['TRACE',TraceCodec],['3DFACE',Face3DCodec],
   ['POINT', PointCodec],
   ['LEADER', LeaderCodec],
   ['DIMENSION', DimensionCodec],

@@ -1,18 +1,18 @@
 import { writeEntity } from './entity-writers/index.js';
-import { encodeDxfText } from './dxf-encoding.js';
+import {encodeNativeTagBlock} from './dxf-native-encoding.js';
 import { nativeTags } from '../parser/dxf-source-index.js';
 import { normalizeHandle } from '../model/dxf-handle-registry.js';
 
-const SUBCLASS = {LINE:'AcDbLine',CIRCLE:'AcDbCircle',ARC:'AcDbCircle',POINT:'AcDbPoint',
+const SUBCLASS = {MESH:'AcDbSubDMesh',LINE:'AcDbLine',CIRCLE:'AcDbCircle',ARC:'AcDbCircle',POINT:'AcDbPoint',
   TEXT:'AcDbText',MTEXT:'AcDbMText',INSERT:'AcDbBlockReference',LWPOLYLINE:'AcDbPolyline',
   POLYLINE:'AcDb2dPolyline',VERTEX:'AcDb2dVertex',ATTRIB:'AcDbText',
-  ELLIPSE:'AcDbEllipse',SPLINE:'AcDbSpline',SOLID:'AcDbTrace',LEADER:'AcDbLeader',DIMENSION:'AcDbDimension',HATCH:'AcDbHatch'};
+  ELLIPSE:'AcDbEllipse',SPLINE:'AcDbSpline',SOLID:'AcDbTrace',TRACE:'AcDbTrace','3DFACE':'AcDbFace',LEADER:'AcDbLeader',DIMENSION:'AcDbDimension',HATCH:'AcDbHatch'};
 const COMMON = new Set([0,5,105,330,8,67,410,62,420,6,370,440]);
-const GEOMETRY_CODES={LINE:[10,20,30,11,21,31],CIRCLE:[10,20,30,40],ARC:[10,20,30,40,50,51],POINT:[10,20,30],
+const GEOMETRY_CODES={MESH:[71,72,91,92,93,94,95,10,20,30,90,140],LINE:[10,20,30,11,21,31],CIRCLE:[10,20,30,40],ARC:[10,20,30,40,50,51],POINT:[10,20,30],
   TEXT:[10,20,30,11,21,31,1,7,40,41,50,51,71,72,73],MTEXT:[10,20,30,1,3,7,40,41,50,71,72],
   LWPOLYLINE:[10,20,38,40,41,42,43,70,90],POLYLINE:[10,20,30,40,41,66,70],VERTEX:[10,20,30,40,41,42,70],
   INSERT:[2,10,20,30,41,42,43,50,66,70,71,44,45],SPLINE:[10,20,30,11,21,31,40,41,70,71,72,73,74],
-  ELLIPSE:[10,20,30,11,21,31,40,41,42],SOLID:[10,20,30,11,21,31,12,22,32,13,23,33],LEADER:[10,20,30,76],
+  ELLIPSE:[10,20,30,11,21,31,40,41,42],SOLID:[10,20,30,11,21,31,12,22,32,13,23,33],TRACE:[10,20,30,11,21,31,12,22,32,13,23,33],'3DFACE':[10,20,30,11,21,31,12,22,32,13,23,33,70],LEADER:[10,20,30,76],
   DIMENSION:[1,2,10,20,30,11,21,31,13,23,33,14,24,34,70],HATCH:[2,10,20,30,41,52,70,71,72,73,75,76,77,78,91,92,93,97,98]};
 
 export function validateNativeEntity(entity, doc) {
@@ -87,7 +87,8 @@ export function encodeRecord(entity, doc, newline, preserveFrom = null) {
     if(entity.type==='LWPOLYLINE')synthetic.geometry.vertices=entity.geometry.vertices.map(v=>({...v,rawTags:[]}));
     writeEntity(synthetic,lines);
     const pairs=[];for(let i=0;i<lines.length;i+=2)pairs.push({code:Number(lines[i]),value:lines[i+1]});
-    for(const t of pairs)if(!COMMON.has(t.code))add(t.code,t.value);
+    let hatchPayload=false;
+    for(const t of pairs){if((entity.type==='HATCH'&&t.code===10)||(entity.type==='MESH'&&t.code===71))hatchPayload=true;if(!COMMON.has(t.code)||hatchPayload)add(t.code,t.value);}
     if(entity.geometry.extrusion && !pairs.some(t=>t.code===210)) {
       const ex=entity.geometry.extrusion;
       if(ex.x!==0 || ex.y!==0 || ex.z!==1)point(ex,210);
@@ -117,11 +118,11 @@ export function encodeRecord(entity, doc, newline, preserveFrom = null) {
       preserveFrom.geometry.knots?.at(-1)!==entity.geometry.knots?.at(-1))));
   for(const t of raw){
     if(splineIntervalChanged&&native.has(t)&&[12,22,32,13,23,33].includes(t.code))continue;
-    if(!native.has(t) || (!COMMON.has(t.code) && t.code!==100 && !codes.has(t.code) && ![210,220,230].includes(t.code)))opaque.push(doc.tokenStream.byteSlice(t.start,t.end));
+    if(!native.has(t) || (!['HATCH','MESH'].includes(originalType) && !COMMON.has(t.code) && t.code!==100 && !codes.has(t.code) && ![210,220,230].includes(t.code)))opaque.push(doc.tokenStream.byteSlice(t.start,t.end));
   }
   let at=rows.findIndex((r,i)=>i>0 && ((typeof r==='string' && /^0(?:\r\n|\n|\r)/.test(r)) || (entity.type==='INSERT' && r instanceof Uint8Array)));if(at<0)at=rows.length;
   rows.splice(at,0,...opaque);
-  const chunks=rows.map(r=>typeof r==='string'?encodeDxfText(r,doc.source.encoding):r);
+  const chunks=rows.map(r=>typeof r==='string'?encodeNativeTagBlock(r,doc.tokenStream):r);
   const output=new Uint8Array(chunks.reduce((n,b)=>n+b.length,0));let offset=0;
   for(const b of chunks){output.set(b,offset);offset+=b.length;}return output;
   function seqend() {

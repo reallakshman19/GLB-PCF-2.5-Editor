@@ -1,3 +1,6 @@
+import {isMeshEntity,meshTopology,triangulateMeshFace} from '../../../geometry/cad/native-mesh.js';
+import {sampleHatchBoundary} from '../../../geometry/cad/native-hatch.js';
+import {faceTopology} from '../../../geometry/cad/native-face.js';
 import { affinePoint, affineVector, ocsAffine } from '../../../geometry/cad/affine3d.js';
 import { occurrenceIdentity } from './dxf-occurrence.js';
 import { projectBlockInstance, transformPoint } from './dxf-block-renderer.js';
@@ -13,6 +16,13 @@ export function projectEntity(entity, style, transform, blockContext, ctx) {
   const ocsWorld = p => world(affinePoint(p, plane));
   const worldVector = p => transform ? affineVector(p, transform.matrix) : { ...p };
 
+      if(isMeshEntity(entity)){
+        const topology=meshTopology(entity),pts=topology.vertices.map(world);
+        if(topology.issues.length)ctx.diagnostics?.push({entityId:entity.id,code:'MESH_TOPOLOGY',issues:topology.issues});
+        topology.faces.forEach((f,i)=>{const boundary=f.map(j=>pts[j]),triangles=triangulateMeshFace(boundary);if(!triangles.length)return;stats.solids++;addPrimitive({type:'solid',...identity,id:identity.id+':face:'+i,layer:style.layerName,style,vertices:boundary,triangles,points:[...boundary,boundary[0]],faceIndex:i,meshSourceType:entity.type,hiddenEdges:topology.hidden[i],blockContext:blockContext||null});});
+        if(topology.subdivisionLevel)ctx.diagnostics?.push({entityId:entity.id,code:'MESH_CONTROL_CAGE_DISPLAY',level:topology.subdivisionLevel});
+        return;
+      }
       switch (entity.type) {
         case 'LINE': {
           const rawStart = entity.geometry?.start || { x: 0, y: 0, z: 0 };
@@ -122,38 +132,14 @@ export function projectEntity(entity, style, transform, blockContext, ctx) {
         }
 
         case 'SOLID':
+        case 'TRACE':
         case '3DFACE': {
-          const rawPoints = Array.isArray(entity.geometry?.points) ? entity.geometry.points : [];
-          if (rawPoints.length < 3) break;
-
-          const points = rawPoints.map((p) =>
-            transform ? transformPoint(p, transform, basePoint) : { ...p }
-          );
-
-          // AutoCAD SOLID quads have crossed points: p1, p2, p4, p3
-          const p1 = points[0] || { x: 0, y: 0, z: 0 };
-          const p2 = points[1] || { x: 0, y: 0, z: 0 };
-          const p3 = points[2] || { x: 0, y: 0, z: 0 };
-          const p4 = points[3] || p3;
-
-          const isQuad = points.length >= 4 && (p4.x !== p3.x || p4.y !== p3.y || p4.z !== p3.z);
-          const triangles = isQuad
-            ? [[p1, p2, p4], [p1, p4, p3]]
-            : [[p1, p2, p3]];
-
-          const outlinePoints = isQuad ? [p1, p2, p4, p3, p1] : [p1, p2, p3, p1];
-
+          const points=(entity.geometry?.points||[]).map(entity.type==='3DFACE'?world:ocsWorld);
+          const {boundary,triangles}=faceTopology(entity.type,points);
+          if(!boundary.length)break;
           stats.solids++;
-          addPrimitive({
-            type: 'solid',
-            ...identity,
-            layer: style.layerName,
-            style,
-            vertices: points,
-            triangles,
-            points: outlinePoints,
-            blockContext: blockContext || null,
-          });
+          addPrimitive({type:'solid',...identity,layer:style.layerName,style,vertices:points,triangles,
+            points:[...boundary,boundary[0]],invisibleEdges:entity.attributes?.invisibleEdges??0,blockContext:blockContext||null});
           break;
         }
 
@@ -267,17 +253,9 @@ export function projectEntity(entity, style, transform, blockContext, ctx) {
 
         case 'HATCH': {
           stats.hatches++;
-          const boundaryPoints = [];
-          if (Array.isArray(entity.geometry?.boundaries)) {
-            for (const b of entity.geometry.boundaries) {
-              if (Array.isArray(b.points)) {
-                boundaryPoints.push(
-                  ...b.points.map((p) => (transform ? transformPoint(p, transform, basePoint) : { ...p }))
-                );
-              }
-            }
-          }
-
+          const boundaries=[];
+          for(const b of entity.geometry?.boundaries||[]){try{const points=sampleHatchBoundary(b).map(q=>ocsWorld({...q,z:entity.geometry.elevation??q.z??0}));if(points.length>=2)boundaries.push({...b,points});}catch{ctx.diagnostics?.push({entityId:entity.id,code:'HATCH_BOUNDARY_UNSUPPORTED'});}}
+          const boundaryPoints=boundaries.flatMap(b=>b.points);
           if (!boundaryPoints.length) { ctx.diagnostics?.push({entityId:entity.id,code:'HATCH_BOUNDARY_UNSUPPORTED'}); break; }
           addPrimitive({
             type: 'hatch',
@@ -288,7 +266,7 @@ export function projectEntity(entity, style, transform, blockContext, ctx) {
             isSolid: Boolean(entity.attributes?.isSolid),
             angle: entity.attributes?.angle ?? 45,
             scale: entity.attributes?.scale ?? 1,
-            boundaries: entity.geometry?.boundaries || [],
+            boundaries,
             points: boundaryPoints,
             blockContext: blockContext || null,
           });

@@ -1,3 +1,6 @@
+import {isMeshEntity,meshTopology,meshMetrics} from '../../geometry/cad/native-mesh.js';
+import {measureHatch} from '../../geometry/cad/native-hatch.js';
+import {faceMetrics} from '../../geometry/cad/native-face.js';
 import {affinePoint,affineVector,ocsAffine,multiplyAffine,cross3,dot3,transformConic,conicBasis,conicPoint} from '../../geometry/cad/affine3d.js';
 import {adaptiveNativeSpline} from '../../geometry/cad/native-curves.js';
 import {sourcePaths} from '../../formats/dxf/spatial/native-selection-geometry.js';
@@ -23,6 +26,11 @@ const supported=new Set(['LINE','CIRCLE','ARC','ELLIPSE','LWPOLYLINE','POLYLINE'
 export function occurrenceMetrics(entity,m,document){
  const g=entity.geometry||{},type=entity.type,world=q=>affinePoint(q,m),plane=multiplyAffine(m,ocsAffine(g.extrusion));
  const result={length:null,area:null,method:'not-applicable',geometry:{},worldType:type};
+ if(isMeshEntity(entity)){const t=meshTopology(entity),m=meshMetrics(t,world);result.geometry={vertices:t.vertices.map(world),faces:t.faces};result.mesh=m;result.method=m.issues.length?'mesh-incomplete':m.method;if(m.faceCount&&!m.issues.length){result.length=m.boundaryLength;result.area=m.area;}return result;}
+ if(['SOLID','TRACE','3DFACE'].includes(type)){
+  const points=(g.points||[]).map(q=>affinePoint(q,type==='3DFACE'?m:plane));result.geometry.points=points;
+  if(points.length>=3){const f=faceMetrics(type,points);result.length=f.perimeter;result.area=f.area;result.method='native-triangulated-face';}return result;
+ }
  const put=(key,q,transform=world)=>{if(q)result.geometry[key]=transform(xyz(q));};
  if(['CIRCLE','ARC','ELLIPSE'].includes(type)){
   try{
@@ -54,12 +62,7 @@ export function occurrenceMetrics(entity,m,document){
   }
   const paths=sourcePaths(entity,document,m);
   if(!paths.length){result.method='unavailable';return result;}
-  // HATCH paths currently contain linear boundary points only; use native OCS for length.
-  if(type==='HATCH'){
-   const local=computeEntityAreaAndPerimeter(entity);
-   result.length=(g.boundaries||[]).reduce((n,b)=>n+polyLength((b.points||[]).map(q=>affinePoint({...q,z:g.elevation??q.z??0},plane)),true),0);
-   result.area=local?local.areaMm2*planeFactor(plane):null;result.method='decoded-linear-hatch';return result;
-  }
+  if(type==='HATCH'){const h=measureHatch(g,entity.attributes,plane);if(h){result.length=h.perimeter;result.area=h.area;result.method=h.method;}else result.method='unavailable';return result;}
   result.length=paths.reduce((n,p)=>n+pathLength(p),0);
   if(type==='CIRCLE'||type==='ELLIPSE'){
    const q=paths[0];result.area=Math.abs(q.sweep)>=2*Math.PI-1e-9?Math.PI*norm(cross3(q.u,q.v)):0;

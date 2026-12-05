@@ -1,3 +1,6 @@
+import {isMeshEntity,meshTopology} from '../../../geometry/cad/native-mesh.js';
+import {sampleHatchBoundary} from '../../../geometry/cad/native-hatch.js';
+import {faceTopology} from '../../../geometry/cad/native-face.js';
 import {identityAffine, multiplyAffine, affinePoint, affineVector, ocsAffine, conicBasis, conicExtremaPoints} from '../../../geometry/cad/affine3d.js';
 import {projectBlockInstance,occurrenceWorldMatrix} from '../render/dxf-block-renderer.js';
 import {bulgeArc, adaptiveNativeSpline, projectNativeConic, projectNativeSpline} from '../../../geometry/cad/native-curves.js';
@@ -25,6 +28,7 @@ export function sourcePaths(e,doc,m=identityAffine(),ancestors=[],inheritedLayer
   const meta={entity:e,ancestors,layer,occurrence},toWorld=q=>affinePoint(q,m),plane=multiplyAffine(m,ocsAffine(g.extrusion));
   const conic=(center,u,v,start=0,sweep=tau,ocs=true)=>({kind:'conic',center:affinePoint(center,ocs?plane:m),u:affineVector(u,ocs?plane:m),v:affineVector(v,ocs?plane:m),start,sweep,meta});
   const line=(a,b,ocs=false)=>({kind:'line',a:affinePoint(a,ocs?plane:m),b:affinePoint(b,ocs?plane:m),meta});
+  if(isMeshEntity(e)){const t=meshTopology(e);return t.faces.map((f,i)=>({kind:'polygon',points:f.map(j=>toWorld(t.vertices[j])),meta:{...meta,faceIndex:i}}));}
   switch(e.type) {
     case 'INSERT': {
       const out=[];
@@ -81,9 +85,9 @@ export function sourcePaths(e,doc,m=identityAffine(),ancestors=[],inheritedLayer
     case 'SPLINE': {
       try {const spline={...g,controlPoints:g.controlPoints.map(toWorld)};return [{kind:'polyline',points:adaptiveNativeSpline(spline),spline,approximate:true,meta}];}catch{return [];}
     }
-    case 'SOLID':case '3DFACE':return [{kind:'polygon',points:(g.points || []).map(toWorld),meta}];
+    case 'SOLID':case 'TRACE':case '3DFACE':return [{kind:'polygon',points:faceTopology(e.type,g.points).boundary.map(q=>affinePoint(q,e.type==='3DFACE'?m:plane)),meta}];
     case 'LEADER':return [{kind:'polyline',points:(g.vertices || []).map(toWorld),meta}];
-    case 'HATCH':return (g.boundaries || []).filter(b=>Array.isArray(b?.points)&&b.points.length>=2).map(b=>({kind:'polygon',points:b.points.map(toWorld),meta}));
+    case 'HATCH':return (g.boundaries||[]).flatMap(b=>{try{const points=sampleHatchBoundary(b).map(q=>affinePoint({...q,z:g.elevation??q.z??0},plane));return points.length>=2?[{kind:b.closed===false?'polyline':'polygon',points,approximate:true,meta}]:[];}catch{return [];}});
     default:return [];
   }
 }

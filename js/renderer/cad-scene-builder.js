@@ -174,6 +174,24 @@ function createPrimitiveObject(prim, THREE, options = {}) {
       return grp.children.length ? grp : null;
     }
 
+    case 'solid': {
+      const triangles=prim.triangles||[],outline=prim.points||[];
+      const group=new THREE.Group();
+      if(triangles.length){
+        const pts=triangles.flat().map(p=>new THREE.Vector3(p.x,p.y,p.z??0));
+        const geometry=new THREE.BufferGeometry().setFromPoints(pts);
+        const material=new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide??2});
+        group.add(new THREE.Mesh(geometry,material));
+      }
+      for(let i=0;i+1<outline.length;i++){
+        const bit=outline.length===4&&i===2?3:i;
+        if(prim.hiddenEdges?.[i]||((prim.invisibleEdges??0)&(1<<bit)))continue;
+        const pts=[outline[i],outline[i+1]].map(p=>new THREE.Vector3(p.x,p.y,p.z??0));
+        group.add(createLineMesh(pts,color,prim,THREE));
+      }
+      return group.children.length?group:null;
+    }
+
     case 'polyline':
     case 'lwpolyline':
     case 'arc':

@@ -1,3 +1,4 @@
+import {isMeshEntity,meshTopology,meshMetrics} from '../../../geometry/cad/native-mesh.js';
 import {sectionPropertyReport} from '../../../core/geometry/cad-section-properties.js';
 import {collectOccurrences,occurrenceIdentity} from '../../../formats/dxf/render/dxf-occurrence.js';
 import {occurrenceMetrics} from '../../../core/geometry/cad-occurrence-metrics.js';
@@ -74,7 +75,9 @@ export function buildEntityPropertyRecord(entity, cadDoc = null, suppliedMetrics
         ? `DIM_${(a.dimType ?? 0) & 7}`
         : '';
 
+  const mesh=isMeshEntity(entity)?(suppliedMetrics?.mesh||meshMetrics(meshTopology(entity))):null;
   return {
+    meshVertexCount:mesh?.vertexCount??'',meshFaceCount:mesh?.faceCount??'',meshEdgeCount:mesh?.edgeCount??'',meshBoundaryLength:mesh?.boundaryLength??'',meshEdgeLength:mesh?.edgeLength??'',meshClosed:mesh?.closed??'',meshIssues:mesh?mesh.issues.join('; '):'',
     handle,
     type,
     layer,
@@ -94,8 +97,9 @@ export function buildEntityPropertyRecord(entity, cadDoc = null, suppliedMetrics
     patternOrBlock,
     angle: roundNum(angleVal, 2),
     scale: scaleVal,
+    faceCorners:g.points?JSON.stringify(g.points):'',invisibleEdges:type==='3DFACE'?(a.invisibleEdges??0):'',
     centerZ:roundNum(g.center?.z),unit:nativeMeasurementUnits(cadDoc).unit,
-    measurementMethod:type==='SPLINE'?(metrics?.method||'unavailable'):'',
+    measurementMethod:mesh?(mesh.issues.length?'mesh-incomplete':mesh.method):['SPLINE','HATCH','3DFACE','TRACE','SOLID'].includes(type)?(metrics?.method||'unavailable'):'',
   };
 }
 
@@ -104,9 +108,9 @@ export function buildPropertyInventory(entities=[],cadDoc=null){
  const {rows,roots,issues}=collectOccurrences(entities,cadDoc);
  const entries=rows.map(row=>{
   const {entity,root,style,matrix,context,role}=row;
-  const native=computeEntityAreaAndPerimeter(entity),nativeValues={length:computeEntityLength(entity,native),area:computeEntityArea(entity,native)};
+  const native=computeEntityAreaAndPerimeter(entity),nativeValues={length:computeEntityLength(entity,native),area:computeEntityArea(entity,native),mesh:native?.mesh};
   const base=buildEntityPropertyRecord(entity,cadDoc,nativeValues);
-  if(entity.type==='SPLINE')base.measurementMethod=native?.method||'unavailable';
+  if(isMeshEntity(entity)||['SPLINE','HATCH','3DFACE','TRACE','SOLID'].includes(entity.type))base.measurementMethod=native?.method||'unavailable';
   let {length,area}=nativeValues,record=base;
   if(context){
    const m=occurrenceMetrics(entity,matrix,cadDoc),g=m.geometry;
@@ -164,7 +168,7 @@ export function entitiesToCsvString(entities = [], cadDoc = null) {
     'Center_X', 'Center_Y', 'Radius',
     'Length', 'Area', 'Text',
     'Pattern_Or_Block', 'Angle', 'Scale', 'Center_Z', 'Drawing_Unit', 'Measurement_Method',
-    'Root_Handle','Root_Entity_ID','Leaf_Entity_ID','Occurrence_ID','Instance_Path','Row_Role','World_Type','Source_Layer','Effective_Color','Effective_Linetype','Visible',
+    'Root_Handle','Root_Entity_ID','Leaf_Entity_ID','Occurrence_ID','Instance_Path','Row_Role','World_Type','Source_Layer','Effective_Color','Effective_Linetype','Visible','Face_Corners','Invisible_Edges','Mesh_Vertex_Count','Mesh_Face_Count','Mesh_Edge_Count','Mesh_Boundary_Length','Mesh_Edge_Length','Mesh_Closed','Mesh_Issues',
   ];
 
   const rows = [headers.join(',')];
@@ -189,7 +193,7 @@ export function entitiesToCsvString(entities = [], cadDoc = null) {
       escCsv(rec.patternOrBlock),
       escCsv(rec.angle),
       escCsv(rec.scale),escCsv(rec.centerZ),escCsv(rec.unit),escCsv(rec.measurementMethod),
-      ...['rootHandle','rootEntityId','leafEntityId','occurrenceId','instancePath','rowRole','worldType','sourceLayer','effectiveColor','effectiveLineType','visible'].map(k=>escCsv(rec[k])),
+      ...['rootHandle','rootEntityId','leafEntityId','occurrenceId','instancePath','rowRole','worldType','sourceLayer','effectiveColor','effectiveLineType','visible','faceCorners','invisibleEdges','meshVertexCount','meshFaceCount','meshEdgeCount','meshBoundaryLength','meshEdgeLength','meshClosed','meshIssues'].map(k=>escCsv(rec[k])),
     ];
     rows.push(values.join(','));
   }
