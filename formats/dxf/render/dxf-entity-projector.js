@@ -19,7 +19,7 @@ export function projectEntity(entity, style, transform, blockContext, ctx) {
       if(isMeshEntity(entity)){
         const topology=meshTopology(entity),pts=topology.vertices.map(world);
         if(topology.issues.length)ctx.diagnostics?.push({entityId:entity.id,code:'MESH_TOPOLOGY',issues:topology.issues});
-        topology.faces.forEach((f,i)=>{const boundary=f.map(j=>pts[j]),triangles=triangulateMeshFace(boundary);if(!triangles.length)return;stats.solids++;addPrimitive({type:'solid',...identity,id:identity.id+':face:'+i,layer:style.layerName,style,vertices:boundary,triangles,points:[...boundary,boundary[0]],faceIndex:i,meshSourceType:entity.type,blockContext:blockContext||null});});
+        topology.faces.forEach((f,i)=>{const boundary=f.map(j=>pts[j]),triangles=triangulateMeshFace(boundary);if(!triangles.length)return;stats.solids++;addPrimitive({type:'solid',...identity,id:identity.id+':face:'+i,layer:style.layerName,style,vertices:boundary,triangles,points:[...boundary,boundary[0]],faceIndex:i,meshSourceType:entity.type,hiddenEdges:topology.hidden[i],blockContext:blockContext||null});});
         if(topology.subdivisionLevel)ctx.diagnostics?.push({entityId:entity.id,code:'MESH_CONTROL_CAGE_DISPLAY',level:topology.subdivisionLevel});
         return;
       }

@@ -110,7 +110,11 @@ export function formatCadInspectorSections(entity, renderPrim = null, cadDoc = n
   const geom = entity?.geometry || {};
   const geomRows = [];
 
-  switch (type) {
+  if(entity&&isMeshEntity(entity)){
+    const t=meshTopology(entity),m=meshMetrics(t);
+    geomRows.push({label:'Spatial vertices',value:String(m.vertexCount)},{label:'Faces',value:String(m.faceCount)},{label:'Unique edges',value:String(m.edgeCount)},{label:'Surface area',value:m.issues.length?'—':formatNum(m.area)},{label:'Free boundary length',value:formatNum(m.boundaryLength)},{label:'Unique edge length',value:formatNum(m.edgeLength)},{label:'Closed oriented shell',value:m.closed?'Yes':'No'},{label:'Non-manifold edges',value:String(m.nonManifold)},{label:'Orientation conflicts',value:String(m.orientationConflicts)},{label:'Geometry basis',value:m.method});
+    if(m.issues.length)geomRows.push({label:'Topology notes',value:m.issues.join('; ')});
+  }else switch (type) {
     case 'SOLID':case 'TRACE':case '3DFACE': {
       (geom.points||[]).forEach((p,i)=>geomRows.push({label:'Corner '+(i+1),value:formatPoint(p)}));
       geomRows.push({label:'Surface area',value:formatNum(computeEntityArea(entity))},{label:'Boundary length',value:formatNum(computeEntityLength(entity))});

@@ -99,7 +99,7 @@ export function buildEntityPropertyRecord(entity, cadDoc = null, suppliedMetrics
     scale: scaleVal,
     faceCorners:g.points?JSON.stringify(g.points):'',invisibleEdges:type==='3DFACE'?(a.invisibleEdges??0):'',
     centerZ:roundNum(g.center?.z),unit:nativeMeasurementUnits(cadDoc).unit,
-    measurementMethod:['SPLINE','HATCH','3DFACE','TRACE','SOLID'].includes(type)?(metrics?.method||'unavailable'):'',
+    measurementMethod:mesh?(mesh.issues.length?'mesh-incomplete':mesh.method):['SPLINE','HATCH','3DFACE','TRACE','SOLID'].includes(type)?(metrics?.method||'unavailable'):'',
   };
 }
 
