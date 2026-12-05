@@ -491,6 +491,12 @@ export class CadCommandBar {
       }
     }
 
+    if(cmd==='SAVEASASCII'||cmd==='SAVEASBINARY'){
+      const session=coord.session||coord.cadSession,format=cmd==='SAVEASBINARY'?'binary':'ascii';
+      try{const name=tokens.slice(1).join(' ')||String(session.sourceName||'drawing.dxf').replace(/\.dxf$/i,'')+'-'+format+'.dxf';
+        const result=session.saveDxf(name,{format});this.setViewerStatus(result.error||('Save As '+format+' — '+result.delivery),result.error?'error':'ok');return {ok:!result.error,mode:'cad-save-as',result};
+      }catch(err){this.setViewerStatus(err.message,'error');return {ok:false,error:err.message};}
+    }
     if(['SECTIONPROPS','SECTIONCSV','SECTIONJSON'].includes(cmd)){
       const cadDoc=(coord.session||coord.cadSession)?.document,selected=coord.inspectorController?.selectedEntities||[];
       const options={};for(const token of tokens.slice(1)){const [key,value]=token.split('=');if(key.toUpperCase()==='DENSITY')options.densityKgM3=Number(value);if(key.toUpperCase()==='MM_PER_UNIT')options.mmPerUnit=Number(value);}

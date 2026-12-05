@@ -1,3 +1,4 @@
+import {convertDxfFormat} from './dxf-format-conversion.js';
 import { DxfTokenStream } from '../parser/dxf-token-stream.js';
 import { DxfDocumentParser } from '../parser/dxf-document-parser.js';
 import { composeBytes } from './dxf-field-overlays.js';
@@ -31,6 +32,7 @@ export class DxfDocumentWriter {
 
   }
   static writeBytes(doc,options={}) { return this.#prepare(doc,options).bytes; }
+  static writeAsFormat(doc,format){return convertDxfFormat(this.writeBytes(doc),format);}
 
   // String API is for decoded text consumers; file/download integrations must use writeBytes.
   static write(doc, options = {}) {

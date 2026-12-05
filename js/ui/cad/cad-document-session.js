@@ -169,11 +169,11 @@ export class CadDocumentSession {
     };
   }
 
-  saveDxf(fileName = null) {
+  saveDxf(fileName = null, options = {}) {
     if (!this.document) throw new Error('No active CAD document to save');
     const name = fileName || this.sourceName || 'document.dxf';
     const sourceDocument=this.document, checkpoint=sourceDocument.contentStateId;
-    const bytes=DxfDocumentWriter.writeBytes(sourceDocument);
+    const bytes=options.format?DxfDocumentWriter.writeAsFormat(sourceDocument,options.format):DxfDocumentWriter.writeBytes(sourceDocument);
     let delivery='bytes-returned', error=null;
     if(typeof window!=='undefined' && typeof document!=='undefined' && typeof document.createElement==='function'){
       let url=null;
@@ -195,10 +195,10 @@ export class CadDocumentSession {
         }
       }
     }
-    if(this.document===sourceDocument && delivery!=='download-failed')this._savedContentStateId=checkpoint;
+    if(!options.format && this.document===sourceDocument && delivery!=='download-failed')this._savedContentStateId=checkpoint;
     this._syncDirtyFlag();
     this._notify('save',{fileName:name,dirty:this.dirty,delivery,error});
-    return {bytes,fileName:name,delivery,error,dirty:this.dirty};
+    return {bytes,fileName:name,delivery,error,dirty:this.dirty,format:options.format||sourceDocument.source?.format||'ascii'};
   }
 
   executeCommand(command) {
