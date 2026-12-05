@@ -105,6 +105,7 @@ export function projectEntity(entity, style, transform, blockContext, ctx) {
             vertices: transformedVertices,
             segments,
             strokeTriangles,strokeApproximate:stroke.approximate,
+            strokeCenterlineSegments:strokeTriangles.length?segments.filter((_,i)=>!stroke.wideSegments.includes(i)):[],
             points: allPoints,
             closed,
             is3D: Boolean(entity.geometry?.is3D),

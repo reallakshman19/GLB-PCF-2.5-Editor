@@ -197,7 +197,11 @@ function createPrimitiveObject(prim, THREE, options = {}) {
       if(prim.strokeTriangles?.length){
         const pts=prim.strokeTriangles.flat().map(p=>new THREE.Vector3(p.x,p.y,p.z??0));
         const geometry=new THREE.BufferGeometry().setFromPoints(pts);
-        return new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide??2}));
+        const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide??2}));
+        if(!prim.strokeCenterlineSegments?.length)return mesh;
+        const group=new THREE.Group();group.add(mesh);
+        for(const s of prim.strokeCenterlineSegments){const pts=s.points.map(p=>new THREE.Vector3(p.x,p.y,p.z??0));if(pts.length>=2)group.add(createLineMesh(pts,color,prim,THREE));}
+        return group;
       }
       const raw=prim.points||[];return raw.length>=2?createLineMesh(raw.map(p=>new THREE.Vector3(p.x,p.y,p.z??0)),color,prim,THREE):null;
     }

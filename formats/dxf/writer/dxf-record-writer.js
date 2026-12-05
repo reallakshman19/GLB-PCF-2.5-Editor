@@ -1,5 +1,5 @@
 import { writeEntity } from './entity-writers/index.js';
-import {encodeNativeTagBlock} from './dxf-native-encoding.js';
+import {encodeNativeTagBlock,encodeNativeValue} from './dxf-native-encoding.js';
 import { nativeTags } from '../parser/dxf-source-index.js';
 import { normalizeHandle } from '../model/dxf-handle-registry.js';
 
@@ -52,13 +52,16 @@ export function encodeRecord(entity, doc, newline, preserveFrom = null) {
       const style=[8,'0',62,0,6,'BYBLOCK',...(modern?[370,-2]:[])];
       for(const t of raw){
         if(native.has(t)&&skip.has(t.code))continue;
-        chunks.push(stream.byteSlice(t.start,t.end));
+        if(native.has(t)&&t.code===1&&e.source?.affineTextOverride!==undefined){
+          chunks.push(stream.byteSlice(t.start,t.valueStart),encodeNativeValue(1,e.source.affineTextOverride,stream),stream.byteSlice(t.valueEnd,t.end));
+        }else chunks.push(stream.byteSlice(t.start,t.end));
         if(native.has(t)&&t.code===0){
           const rows=[5,e.handle,...(modern&&e.ownerHandle?[330,e.ownerHandle]:[]),...(inherit&&!subclass?style:[])];
           chunks.push(encodeNativeTagBlock(rows.join(newline)+newline,stream));
         }
         if(t===subclass&&inherit)chunks.push(encodeNativeTagBlock(style.join(newline)+newline,stream));
       }
+      if(e.source?.affineTextOverride!==undefined&&!raw.some(t=>native.has(t)&&t.code===1))chunks.push(encodeNativeTagBlock([1,e.source.affineTextOverride].join(newline)+newline,stream));
     };
     relocate(raw,entity,inherited);
     for(const child of entity.attributes.attribs||entity.attributes.subEntities||[])chunks.push(encodeRecord(child,doc,newline));

@@ -167,7 +167,7 @@ export function computeItemBounds(item, options = {}) {
 
   // If item already has points computed (e.g. from RenderModel)
   if (Array.isArray(item.points) && item.points.length > 0) {
-    return computePointsBounds(item.points);
+    return computePointsBounds(item.strokeTriangles?.length?[...item.points,...item.strokeTriangles.flat()]:item.points);
   }
 
   // RenderPrimitive / DxfEntity checks

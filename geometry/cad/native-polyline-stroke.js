@@ -13,12 +13,13 @@ export function polylineStroke(entity,{arcSegments=72,miterLimit=4}={}){
    (p.rawTags?.some(t=>t.code===(k==='startWidth'?40:41))||p[k]>0?p[k]??0:g[k]??0);
   return Math.max(0,Number(value)||0);
  };
- const polys=[],ends=[],count=g.closed?v.length:v.length-1,subdiv=Math.max(12,Math.min(1024,Math.trunc(arcSegments)||72));
+ const polys=[],ends=[],wideSegments=[],count=g.closed?v.length:v.length-1,subdiv=Math.max(12,Math.min(1024,Math.trunc(arcSegments)||72));
  const point=(x,y,z)=>({x,y,z}),cross=(a,b)=>a.x*b.y-a.y*b.x,sub=(a,b)=>point(a.x-b.x,a.y-b.y,0);
  const push=poly=>{if(poly.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)||!Number.isFinite(p.z)))return;polys.push(poly);};
  for(let i=0;i<count;i++){
   const a=v[i],b=v[(i+1)%v.length],z=g.elevation??a.z??0,dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),w0=width(a,'startWidth'),w1=width(a,'endWidth');
   if(!len||!(w0||w1)){ends.push(null);continue;}
+  wideSegments.push(i);
   const arc=bulgeArc({...a,z},{...b,z},Number(a.bulge)||0);
   const samples=arc?Math.max(2,Math.ceil(Math.abs(arc.sweep)/(2*Math.PI)*subdiv)):1;
   const pair=t=>{
@@ -43,5 +44,5 @@ export function polylineStroke(entity,{arcSegments=72,miterLimit=4}={}){
   else push([center,q,r]);
  }
  const triangles=polys.flatMap(p=>p.slice(1,-1).map((_,i)=>[p[0],p[i+1],p[i+2]]));
- return {polygons:polys,triangles,approximate:polys.length>0,method:'native-width-tessellation'};
+ return {polygons:polys,triangles,wideSegments,approximate:polys.length>0,method:'native-width-tessellation'};
 }
