@@ -1,3 +1,4 @@
+import {sectionOccurrenceBoundaries} from './cad-section-occurrences.js';
 import {reconstructContours,nativeContourCurve} from './cad-contours.js';
 import {bulgeArc} from '../../geometry/cad/native-curves.js';
 import {nativeMeasurementUnits} from '../../formats/dxf/dxf-units.js';
@@ -64,8 +65,12 @@ export function calculateSectionProperties(entities,{tolerance=1e-3}={}){
  const bx=range(all,x),by=range(all,y);
  return {...base,properties:{area:A*k*k,perimeter:c.perimeterMm,centroid:{x:o.x+cx*k,y:o.y+cy*k,z},width:(bx.max-bx.min)*k,height:(by.max-by.min)*k,Ixx:Ixx*k**4,Iyy:Iyy*k**4,Ixy:Ixy*k**4,polarMoment:(Ixx+Iyy)*k**4,principalAngleDeg:theta*180/Math.PI,principalImax:max*k**4,principalImin:min*k**4,axes:{x:axis(y,Ixx),y:axis(x,Iyy),major:axis(v,max),minor:axis(u,min)}}};
 }
+const docHasInserts=(entities,doc)=>Boolean(doc&&(entities||[]).some(e=>e?.type==='INSERT'&&!e.state?.deleted));
 export function sectionPropertyReport(entities,document,options={}){
- const raw=calculateSectionProperties(entities,options),basis=document?nativeMeasurementUnits(document):{unit:'drawing units',mmPerUnit:null},factor=options.mmPerUnit==null?basis.mmPerUnit:Number(options.mmPerUnit),mmPerUnit=Number.isFinite(factor)&&factor>0?factor:null,d=options.densityKgM3==null?null:Number(options.densityKgM3),densityKgM3=Number.isFinite(d)&&d>0?d:null,p=raw.properties;
+ const placed=docHasInserts(entities,document)?sectionOccurrenceBoundaries(entities,document):null;
+ const raw=calculateSectionProperties(placed?.boundaries??entities,options);
+ if(placed){raw.sourceEntityIds=(entities||[]).filter(e=>e&&!e.state?.deleted).map(e=>e.id||e.handle||null);raw.occurrenceLineage=placed.lineage;raw.excludedAnnotationOccurrences=placed.excluded;if(placed.issues.length){raw.issues.push(...placed.issues);raw.properties=null;}}
+ const basis=document?nativeMeasurementUnits(document):{unit:'drawing units',mmPerUnit:null},factor=options.mmPerUnit==null?basis.mmPerUnit:Number(options.mmPerUnit),mmPerUnit=Number.isFinite(factor)&&factor>0?factor:null,d=options.densityKgM3==null?null:Number(options.densityKgM3),densityKgM3=Number.isFinite(d)&&d>0?d:null,p=raw.properties;
  let physical=null;if(p&&mmPerUnit!=null){
  const m=mmPerUnit,axis=a=>({inertia:a.inertia*m**4,negativeExtreme:a.negativeExtreme*m,positiveExtreme:a.positiveExtreme*m,elasticNegative:a.elasticNegative*m**3,elasticPositive:a.elasticPositive*m**3,elasticMin:a.elasticMin*m**3,plasticModulus:a.plasticModulus*m**3,plasticNeutralAxisOffset:a.plasticNeutralAxisOffset*m,radiusOfGyration:a.radiusOfGyration*m});
  physical={areaMm2:p.area*m*m,perimeterMm:p.perimeter*m,centroidMm:{x:p.centroid.x*m,y:p.centroid.y*m,z:p.centroid.z*m},widthMm:p.width*m,heightMm:p.height*m,IxxMm4:p.Ixx*m**4,IyyMm4:p.Iyy*m**4,IxyMm4:p.Ixy*m**4,polarMomentMm4:p.polarMoment*m**4,principalImaxMm4:p.principalImax*m**4,principalIminMm4:p.principalImin*m**4,principalAngleDeg:p.principalAngleDeg,axes:Object.fromEntries(Object.entries(p.axes).map(([k,a])=>[k,axis(a)])),massKgPerM:densityKgM3==null?null:p.area*m*m*1e-6*densityKgM3};}
