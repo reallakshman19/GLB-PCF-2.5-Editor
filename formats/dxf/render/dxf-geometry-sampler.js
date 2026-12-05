@@ -1,3 +1,4 @@
+import {clipConstructionLine} from '../../../geometry/cad/native-construction-line.js';
 import {sampleBulge,sampleNativeSpline} from '../../../geometry/cad/native-curves.js';
 /**
  * formats/dxf/render/dxf-geometry-sampler.js
@@ -62,6 +63,7 @@ export class RenderModel {
     }
 
     for (const prim of this.primitives) {
+      if(prim.unbounded){updateBounds(prim.unbounded.origin);continue;}
       if (Array.isArray(prim.points)) {
         for (const p of prim.points) updateBounds(p);
       }
@@ -80,7 +82,12 @@ export class RenderModel {
       size: hasBounds ? { x: maxX - minX, y: maxY - minY, z: maxZ - minZ } : { x: 0, y: 0, z: 0 },
       center: hasBounds ? { x: (minX + maxX) / 2, y: (minY + maxY) / 2, z: (minZ + maxZ) / 2 } : { x: 0, y: 0, z: 0 },
     };
-    return this.bounds;
+    this.reclipUnbounded();return this.bounds;
+  }
+  reclipUnbounded(){
+    const b=this.bounds,span=Math.max(b.size.x,b.size.y,b.size.z)||1000,pad=Math.max(span*.1,1e-6);
+    const box={min:{},max:{}};for(const k of ['x','y','z']){box.min[k]=b.min[k]-pad;box.max[k]=b.max[k]+pad;}
+    for(const prim of this.primitives){if(!prim.unbounded)continue;const {origin,direction,ray}=prim.unbounded,hit=clipConstructionLine(origin,direction,box,ray),pts=hit?.points||[];prim.points=pts;prim.start=pts[0];prim.end=pts[1];}
   }
 }
 

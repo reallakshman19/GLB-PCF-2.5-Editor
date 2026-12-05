@@ -1,3 +1,4 @@
+import {constructionDistance,clipConstructionLine} from '../../../geometry/cad/native-construction-line.js';
 import {isMeshEntity,meshTopology} from '../../../geometry/cad/native-mesh.js';
 import {sampleHatchBoundary} from '../../../geometry/cad/native-hatch.js';
 import {faceTopology} from '../../../geometry/cad/native-face.js';
@@ -60,6 +61,7 @@ export function sourcePaths(e,doc,m=identityAffine(),ancestors=[],inheritedLayer
       for(let i=0;i<pts.length-1;i++)out.push(line(pts[i],pts[i+1]));
       return out;
     }
+    case 'RAY':case 'XLINE':return [{kind:'unbounded',origin:toWorld(g.point),direction:affineVector(g.direction,m),ray:e.type==='RAY',meta}];
     case 'LINE':return [line(g.start,g.end)];
     case 'POINT':return [line(g.point,g.point)];
     case 'CIRCLE':case 'ARC':case 'ELLIPSE': {
@@ -101,6 +103,7 @@ export function pathVisible(path,doc,options={}) {
   });
 }
 export function pathBoundsPoints(path) {
+  if(path.kind==='unbounded')return [path.origin]; // finite anchor, not a geometric extent
   if(path.kind==='line')return [path.a,path.b];
   if(path.kind!=='conic')return path.points || [];
   return conicExtremaPoints(path);
@@ -117,6 +120,7 @@ function inPolygon(q,points) {
   return result;
 }
 export function pathDistance(q,path) {
+  if(path.kind==='unbounded')return constructionDistance(q,path.origin,path.direction,path.ray);
   if(path.spline){try{return projectNativeSpline(path.spline,q,{projectXY:true,tolerance:1e-6,maxNodes:4096}).distance;}catch{/* preserve sampled fallback for nonclamped bases */}}
   if(path.kind==='line')return segmentDistance(q,path.a,path.b);
   if(path.kind==='conic') {
@@ -135,6 +139,7 @@ function segmentCrosses(a,b,box) {
   }return true;
 }
 export function pathCrosses(path,box) {
+  if(path.kind==='unbounded')return Boolean(clipConstructionLine(path.origin,path.direction,box,path.ray));
   if(path.kind==='line')return segmentCrosses(path.a,path.b,box);
   if(path.kind==='conic') {
     if(inBox(curvePoint(path,path.start),box)||inBox(curvePoint(path,path.start+path.sweep),box))return true;

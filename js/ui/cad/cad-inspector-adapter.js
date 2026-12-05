@@ -121,6 +121,9 @@ export function formatCadInspectorSections(entity, renderPrim = null, cadDoc = n
       if(type==='3DFACE')geomRows.push({label:'Invisible edge mask',value:String(entity?.attributes?.invisibleEdges??0)});
       break;
     }
+    case 'RAY':case 'XLINE':{
+      geomRows.push({label:'Origin',value:formatPoint(g.point)},{label:'Direction',value:formatPoint(g.direction)},{label:'Length',value:'Unbounded (not included in schedule length)'});break;
+    }
     case 'LINE': {
       const start = geom.start || renderPrim?.start;
       const end = geom.end || renderPrim?.end;

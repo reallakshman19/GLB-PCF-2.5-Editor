@@ -3,6 +3,7 @@ import {computePointsBounds,boundsContains} from './entity-bounds.js';
 import {sourcePaths,pathBoundsPoints,pathVisible,pathDistance,pathCrosses} from './native-selection-geometry.js';
 const box=b=>({minX:b.minX??b.min.x,minY:b.minY??b.min.y,maxX:b.maxX??b.max.x,maxY:b.maxY??b.max.y});
 function primitivePaths(p) {
+  if(p.unbounded)return [{kind:'unbounded',...p.unbounded,visible:p.style?.visible!==false}];
   const type=p.type?.toUpperCase();
   if(type==='CIRCLE' || type==='ARC' || (type==='ELLIPSE' && p.axisX))return [{kind:'conic',center:p.center,u:p.axisX || {x:p.radius,y:0,z:0},v:p.axisY || {x:0,y:p.radius,z:0},
     start:type==='CIRCLE'?0:(p.startAngle??0)*Math.PI/180,sweep:type==='CIRCLE'?2*Math.PI:(((p.endAngle-p.startAngle)*Math.PI/180)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)||2*Math.PI,visible:p.style?.visible!==false}];
@@ -14,9 +15,9 @@ function primitivePaths(p) {
 /** Native source broad phase plus source-geometry refinement. Render input is a compatibility path. */
 export class DxfSpatialIndex {
   constructor(spatialIndex) {
-    this.tree=spatialIndex || new SpatialIndex2D();this.entityBoundsMap=new Map();this.entityMetaMap=new Map();this.itemMap=new Map();this.diagnostics=[];
+    this.tree=spatialIndex || new SpatialIndex2D();this.entityBoundsMap=new Map();this.entityMetaMap=new Map();this.itemMap=new Map();this.unboundedItems=new Map();this.diagnostics=[];
   }
-  clear() {this.tree.clear();this.entityBoundsMap.clear();this.entityMetaMap.clear();this.itemMap.clear();this.diagnostics=[];this.document=null;}
+  clear() {this.tree.clear();this.entityBoundsMap.clear();this.entityMetaMap.clear();this.itemMap.clear();this.unboundedItems.clear();this.diagnostics=[];this.document=null;}
   get size() {return this.entityBoundsMap.size;}
   loadFromDocument(doc,options={}) {
     this.clear();this.document=doc;this.options={...options};if(!doc)return;
@@ -27,7 +28,7 @@ export class DxfSpatialIndex {
         const paths=sourcePaths(entity,doc),bounds=computePointsBounds(paths.flatMap(pathBoundsPoints));
         if(!bounds.valid){this.diagnostics.push({entityId:entity.id,code:'UNSUPPORTED_SELECTION_GEOMETRY'});continue;}
         const item={id:entity.id,...box(bounds),bounds,paths,entity,layer:entity.layerId,type:entity.type};
-        this.itemMap.set(item.id,item);this.entityBoundsMap.set(item.id,bounds);items.push(item);
+        this.itemMap.set(item.id,item);this.entityBoundsMap.set(item.id,bounds);if(paths.some(p=>p.kind==='unbounded'))this.unboundedItems.set(item.id,item);else items.push(item);
         if(paths.some(p=>p.approximate))this.diagnostics.push({entityId:entity.id,code:'APPROXIMATE_SELECTION_GEOMETRY'});
       }catch(error){this.diagnostics.push({entityId:entity.id,code:'INVALID_SELECTION_GEOMETRY',message:error.message});}
     }
@@ -42,12 +43,12 @@ export class DxfSpatialIndex {
     for(const [id,primitives] of groups) {
       const paths=primitives.flatMap(primitivePaths),bounds=computePointsBounds(paths.flatMap(pathBoundsPoints));if(!bounds.valid)continue;
       const item={id,...box(bounds),bounds,paths,primitives,layer:primitives[0].layer,type:primitives[0].type};
-      this.itemMap.set(id,item);this.entityBoundsMap.set(id,bounds);this.entityMetaMap.set(id,{layer:item.layer,type:item.type,handle:null});items.push(item);
+      this.itemMap.set(id,item);this.entityBoundsMap.set(id,bounds);this.entityMetaMap.set(id,{layer:item.layer,type:item.type,handle:null});if(paths.some(p=>p.kind==='unbounded'))this.unboundedItems.set(id,item);else items.push(item);
     }
     this.tree.load(items);
   }
   remove(id) {
-    this.tree.remove(item=>item.id===id);this.itemMap.delete(id);this.entityBoundsMap.delete(id);this.entityMetaMap.delete(id);
+    this.tree.remove(item=>item.id===id);this.itemMap.delete(id);this.unboundedItems.delete(id);this.entityBoundsMap.delete(id);this.entityMetaMap.delete(id);
     this.diagnostics=this.diagnostics.filter(d=>d.entityId!==id);
   }
   insertFromEntity(entity,document=this.document) {
@@ -56,7 +57,7 @@ export class DxfSpatialIndex {
     const paths=sourcePaths(entity,document),bounds=computePointsBounds(paths.flatMap(pathBoundsPoints));
     if(!bounds.valid){this.diagnostics.push({entityId:entity.id,code:'UNSUPPORTED_SELECTION_GEOMETRY'});return;}
     const item={id:entity.id,...box(bounds),bounds,paths,entity,layer:entity.layerId,type:entity.type};
-    this.itemMap.set(item.id,item);this.entityBoundsMap.set(item.id,bounds);this.tree.insert(item);
+    this.itemMap.set(item.id,item);this.entityBoundsMap.set(item.id,bounds);if(paths.some(p=>p.kind==='unbounded'))this.unboundedItems.set(item.id,item);else this.tree.insert(item);
     if(paths.some(p=>p.approximate))this.diagnostics.push({entityId:entity.id,code:'APPROXIMATE_SELECTION_GEOMETRY'});
   }
   eligiblePaths(item,options={}) {
@@ -64,18 +65,18 @@ export class DxfSpatialIndex {
   }
   searchPoint(x,y,tolerance=5,options={}) {
     if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(tolerance)||tolerance<0)throw new Error('Invalid point query');
-    return this.tree.searchPoint(x,y,tolerance).map(item=>({item,distance:Math.min(...this.eligiblePaths(item,options).map(p=>pathDistance({x,y},p)))}))
+    return [...this.tree.searchPoint(x,y,tolerance),...this.unboundedItems.values()].map(item=>({item,distance:Math.min(...this.eligiblePaths(item,options).map(p=>pathDistance({x,y},p)))}))
       .filter(row=>row.distance<=tolerance+1e-10).sort((a,b)=>a.distance-b.distance || a.item.id.localeCompare(b.item.id)).map(row=>row.item.id);
   }
   searchWindow(window,options={}) {
     const q=box(window);return this.tree.search(q).filter(item=>{
-      const paths=this.eligiblePaths(item,options);return paths.length && boundsContains(q,computePointsBounds(paths.flatMap(pathBoundsPoints)));
+      const paths=this.eligiblePaths(item,options);return paths.length && !paths.some(p=>p.kind==='unbounded') && boundsContains(q,computePointsBounds(paths.flatMap(pathBoundsPoints)));
     }).map(item=>item.id);
   }
   searchCrossing(crossing,options={}) {
-    const q=box(crossing);return this.tree.search(q).filter(item=>this.eligiblePaths(item,options).some(p=>pathCrosses(p,q))).map(item=>item.id);
+    const q=box(crossing);return [...this.tree.search(q),...this.unboundedItems.values()].filter(item=>this.eligiblePaths(item,options).some(p=>pathCrosses(p,q))).map(item=>item.id);
   }
-  search(query) {return this.tree.search(box(query));} // Broad-phase candidate port; callers must refine.
+  search(query) {return [...this.tree.search(box(query)),...this.unboundedItems.values()];} // Broad-phase candidate port; callers must refine.
   getEntityBounds(id) {return this.entityBoundsMap.get(String(id)) || null;}
   getEntityMeta(id) {return this.entityMetaMap.get(String(id)) || null;}
 }

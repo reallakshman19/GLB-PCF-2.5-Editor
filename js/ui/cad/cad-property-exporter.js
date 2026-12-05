@@ -97,9 +97,10 @@ export function buildEntityPropertyRecord(entity, cadDoc = null, suppliedMetrics
     patternOrBlock,
     angle: roundNum(angleVal, 2),
     scale: scaleVal,
+    direction:g.direction?JSON.stringify(g.direction):'',
     faceCorners:g.points?JSON.stringify(g.points):'',invisibleEdges:type==='3DFACE'?(a.invisibleEdges??0):'',
     centerZ:roundNum(g.center?.z),unit:nativeMeasurementUnits(cadDoc).unit,
-    measurementMethod:mesh?(mesh.issues.length?'mesh-incomplete':mesh.method):['SPLINE','HATCH','3DFACE','TRACE','SOLID'].includes(type)?(metrics?.method||'unavailable'):'',
+    measurementMethod:['RAY','XLINE'].includes(type)?'unbounded-construction-line':mesh?(mesh.issues.length?'mesh-incomplete':mesh.method):['SPLINE','HATCH','3DFACE','TRACE','SOLID'].includes(type)?(metrics?.method||'unavailable'):'',
   };
 }
 
@@ -168,7 +169,7 @@ export function entitiesToCsvString(entities = [], cadDoc = null) {
     'Center_X', 'Center_Y', 'Radius',
     'Length', 'Area', 'Text',
     'Pattern_Or_Block', 'Angle', 'Scale', 'Center_Z', 'Drawing_Unit', 'Measurement_Method',
-    'Root_Handle','Root_Entity_ID','Leaf_Entity_ID','Occurrence_ID','Instance_Path','Row_Role','World_Type','Source_Layer','Effective_Color','Effective_Linetype','Visible','Face_Corners','Invisible_Edges','Mesh_Vertex_Count','Mesh_Face_Count','Mesh_Edge_Count','Mesh_Boundary_Length','Mesh_Edge_Length','Mesh_Closed','Mesh_Issues',
+    'Root_Handle','Root_Entity_ID','Leaf_Entity_ID','Occurrence_ID','Instance_Path','Row_Role','World_Type','Source_Layer','Effective_Color','Effective_Linetype','Visible','Direction','Face_Corners','Invisible_Edges','Mesh_Vertex_Count','Mesh_Face_Count','Mesh_Edge_Count','Mesh_Boundary_Length','Mesh_Edge_Length','Mesh_Closed','Mesh_Issues',
   ];
 
   const rows = [headers.join(',')];
@@ -193,7 +194,7 @@ export function entitiesToCsvString(entities = [], cadDoc = null) {
       escCsv(rec.patternOrBlock),
       escCsv(rec.angle),
       escCsv(rec.scale),escCsv(rec.centerZ),escCsv(rec.unit),escCsv(rec.measurementMethod),
-      ...['rootHandle','rootEntityId','leafEntityId','occurrenceId','instancePath','rowRole','worldType','sourceLayer','effectiveColor','effectiveLineType','visible','faceCorners','invisibleEdges','meshVertexCount','meshFaceCount','meshEdgeCount','meshBoundaryLength','meshEdgeLength','meshClosed','meshIssues'].map(k=>escCsv(rec[k])),
+      ...['rootHandle','rootEntityId','leafEntityId','occurrenceId','instancePath','rowRole','worldType','sourceLayer','effectiveColor','effectiveLineType','visible','direction','faceCorners','invisibleEdges','meshVertexCount','meshFaceCount','meshEdgeCount','meshBoundaryLength','meshEdgeLength','meshClosed','meshIssues'].map(k=>escCsv(rec[k])),
     ];
     rows.push(values.join(','));
   }

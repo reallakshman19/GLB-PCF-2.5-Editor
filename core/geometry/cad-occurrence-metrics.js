@@ -32,6 +32,9 @@ export function occurrenceMetrics(entity,m,document){
   if(points.length>=3){const f=faceMetrics(type,points);result.length=f.perimeter;result.area=f.area;result.method='native-triangulated-face';}return result;
  }
  const put=(key,q,transform=world)=>{if(q)result.geometry[key]=transform(xyz(q));};
+ if(['RAY','XLINE'].includes(type)){
+  result.geometry={point:world(g.point),direction:affineVector(g.direction,m)};result.method='unbounded-construction-line';return result;
+ }
  if(['CIRCLE','ARC','ELLIPSE'].includes(type)){
   try{
    const transformed=transformConic(entity,m),b=conicBasis(transformed);

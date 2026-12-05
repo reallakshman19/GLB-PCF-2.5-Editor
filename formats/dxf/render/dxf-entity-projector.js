@@ -1,3 +1,4 @@
+import {constructionDirection} from '../../../geometry/cad/native-construction-line.js';
 import {isMeshEntity,meshTopology,triangulateMeshFace} from '../../../geometry/cad/native-mesh.js';
 import {sampleHatchBoundary} from '../../../geometry/cad/native-hatch.js';
 import {faceTopology} from '../../../geometry/cad/native-face.js';
@@ -24,6 +25,14 @@ export function projectEntity(entity, style, transform, blockContext, ctx) {
         return;
       }
       switch (entity.type) {
+        case 'RAY':case 'XLINE':{
+          try{
+            const origin=world(entity.geometry.point),direction=constructionDirection(worldVector(entity.geometry.direction));
+            stats.lines++;
+            addPrimitive({type:'line',...identity,layer:style.layerName,style,points:[],unbounded:{origin,direction,ray:entity.type==='RAY'},sourceType:entity.type,blockContext:blockContext||null});
+          }catch(err){ctx.diagnostics?.push({entityId:entity.id,code:'INVALID_CONSTRUCTION_DIRECTION',message:err.message});}
+          break;
+        }
         case 'LINE': {
           const rawStart = entity.geometry?.start || { x: 0, y: 0, z: 0 };
           const rawEnd = entity.geometry?.end || { x: 0, y: 0, z: 0 };

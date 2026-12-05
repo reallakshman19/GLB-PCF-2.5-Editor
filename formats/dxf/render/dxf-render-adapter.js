@@ -117,6 +117,8 @@ export class DxfRenderAdapter {
       }
       layerList.push(prim);
 
+      // Unbounded entities contribute their finite anchor only.
+      if(prim.unbounded){updateBounds(prim.unbounded.origin);return;}
       // Accumulate bounds from primitive points or coordinates
       if (Array.isArray(prim.points)) {
         for (const p of prim.points) updateBounds(p);
@@ -173,7 +175,7 @@ export class DxfRenderAdapter {
         : { x: 0, y: 0, z: 0 },
     };
 
-    return new RenderModel({
+    const model=new RenderModel({
       sourceDocument: {
         documentId: document.id,
         revision: document.revision,
@@ -191,5 +193,6 @@ export class DxfRenderAdapter {
       stats,
       diagnostics,
     });
+    model.reclipUnbounded();return model;
   }
 }
