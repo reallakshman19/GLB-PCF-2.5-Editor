@@ -512,18 +512,18 @@ export class CadCommandBar {
         const selected = coord.inspectorController?.selectedEntities;
         const targetList = selected?.length ? selected : (coord.cadSession?.document?.entities || []);
         if (cmd === 'EXPORTCSV' || cmd === 'CSV') {
-          const csv = exportToCsv(targetList);
+          const csv = exportToCsv(targetList,undefined,coord.cadSession?.document);
           this.setViewerStatus(`Exported ${targetList.length} entities to CSV`, 'ok');
           return { ok: true, mode: 'schedule-export-csv', count: targetList.length, csv };
         }
         if (cmd === 'EXPORTJSON') {
-          const json = exportToJson(targetList);
+          const json = exportToJson(targetList,undefined,coord.cadSession?.document);
           this.setViewerStatus(`Exported ${targetList.length} entities to JSON`, 'ok');
           return { ok: true, mode: 'schedule-export-json', count: targetList.length, json };
         }
-        const summary = buildScheduleSummary(targetList);
+        const summary = buildScheduleSummary(targetList,coord.cadSession?.document);
         this.setViewerStatus(
-          `Schedule: ${summary.totalEntities} entities | Length=${summary.totalLengthMm.toFixed(1)} mm | Area=${summary.totalAreaMm2.toFixed(1)} mm²`,
+          `Schedule: ${summary.totalEntities} entities | Length=${summary.totalLength.toFixed(1)} ${summary.unit} | Area=${summary.totalArea.toFixed(1)} ${summary.unit}²`,
           'ok'
         );
         return { ok: true, mode: 'schedule-summary', summary };

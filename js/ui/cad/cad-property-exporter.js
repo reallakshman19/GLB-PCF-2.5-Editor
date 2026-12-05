@@ -1,3 +1,5 @@
+import { nativeMeasurementUnits } from '../../../formats/dxf/dxf-units.js';
+import { computeEntityAreaAndPerimeter } from '../../../core/geometry/cad-area-math.js';
 /**
  * js/ui/cad/cad-property-exporter.js
  *
@@ -21,7 +23,7 @@ function roundNum(n, decimals = 3) {
   return Number(n).toFixed(decimals);
 }
 
-export function buildEntityPropertyRecord(entity) {
+export function buildEntityPropertyRecord(entity, cadDoc = null) {
   if (!entity || entity.state?.deleted) return null;
   const g = entity.geometry || {};
   const a = entity.attributes || {};
@@ -39,13 +41,13 @@ export function buildEntityPropertyRecord(entity) {
   const startPt = g.start || ((type === 'LEADER' || type === 'LWPOLYLINE' || type === 'POLYLINE') && verts.length ? verts[0] : null) || g.insertionPoint || g.point || null;
   const endPt = g.end || ((type === 'LEADER' || type === 'LWPOLYLINE' || type === 'POLYLINE') && verts.length >= 2 ? verts[verts.length - 1] : null);
   const majorRadius = type === 'ELLIPSE' && g.majorAxis
-    ? Math.hypot(g.majorAxis.x ?? 0, g.majorAxis.y ?? 0)
+    ? Math.hypot(g.majorAxis.x??0,g.majorAxis.y??0,g.majorAxis.z??0)
     : null;
   const radiusVal = g.radius ?? majorRadius;
   const angleVal = type === 'LINE' && g.start && g.end
     ? (Math.atan2((g.end.y || 0) - (g.start.y || 0), (g.end.x || 0) - (g.start.x || 0)) * 180) / Math.PI
     : type === 'ELLIPSE' && g.majorAxis
-      ? (Math.atan2(g.majorAxis.y || 0, g.majorAxis.x || 1) * 180) / Math.PI
+      ? (Math.atan2(g.majorAxis.y || 0, g.majorAxis.x ?? 1) * 180) / Math.PI
       : type === 'HATCH'
         ? (a.angle ?? null)
         : type === 'INSERT'
@@ -88,35 +90,38 @@ export function buildEntityPropertyRecord(entity) {
     patternOrBlock,
     angle: roundNum(angleVal, 2),
     scale: scaleVal,
+    centerZ:roundNum(g.center?.z),unit:nativeMeasurementUnits(cadDoc).unit,
+    measurementMethod:type==='SPLINE'?(computeEntityAreaAndPerimeter(entity)?.method||'unavailable'):'',
   };
 }
 
-export function buildScheduleSummary(entities = []) {
+export function buildScheduleSummary(entities = [], cadDoc = null) {
   const list = Array.isArray(entities) ? entities.filter((e) => e && !e.state?.deleted) : [];
   const byType = {};
   const byLayer = {};
-  let totalLengthMm = 0;
-  let totalAreaMm2 = 0;
+  let totalLength=0,totalArea=0;
+  const {unit,mmPerUnit}=nativeMeasurementUnits(cadDoc);
 
   for (const ent of list) {
     const type = String(ent.type || 'UNKNOWN').toUpperCase();
     const layer = ent.layerId || ent.layer || '0';
     byType[type] = (byType[type] || 0) + 1;
     byLayer[layer] = (byLayer[layer] || 0) + 1;
-    totalLengthMm += computeEntityLength(ent);
-    totalAreaMm2 += computeEntityArea(ent);
+    totalLength += computeEntityLength(ent);
+    totalArea += computeEntityArea(ent);
   }
 
   return {
     totalEntities: list.length,
-    totalLengthMm,
-    totalAreaMm2,
+    unit,totalLength,totalArea,
+    totalLengthMm:mmPerUnit==null?null:totalLength*mmPerUnit,
+    totalAreaMm2:mmPerUnit==null?null:totalArea*mmPerUnit**2,
     byType,
     byLayer,
   };
 }
 
-export function entitiesToCsvString(entities = []) {
+export function entitiesToCsvString(entities = [], cadDoc = null) {
   const list = Array.isArray(entities) ? entities.filter((e) => e && !e.state?.deleted) : [];
   const headers = [
     'Handle', 'Type', 'Layer', 'Color',
@@ -124,12 +129,12 @@ export function entitiesToCsvString(entities = []) {
     'End_X', 'End_Y', 'End_Z',
     'Center_X', 'Center_Y', 'Radius',
     'Length', 'Area', 'Text',
-    'Pattern_Or_Block', 'Angle', 'Scale',
+    'Pattern_Or_Block', 'Angle', 'Scale', 'Center_Z', 'Drawing_Unit', 'Measurement_Method',
   ];
 
   const rows = [headers.join(',')];
   for (const ent of list) {
-    const rec = buildEntityPropertyRecord(ent);
+    const rec = buildEntityPropertyRecord(ent,cadDoc);
     if (!rec) continue;
     const values = [
       escCsv(rec.handle),
@@ -150,7 +155,7 @@ export function entitiesToCsvString(entities = []) {
       escCsv(rec.text),
       escCsv(rec.patternOrBlock),
       escCsv(rec.angle),
-      escCsv(rec.scale),
+      escCsv(rec.scale),escCsv(rec.centerZ),escCsv(rec.unit),escCsv(rec.measurementMethod),
     ];
     rows.push(values.join(','));
   }
@@ -158,10 +163,10 @@ export function entitiesToCsvString(entities = []) {
   return rows.join('\r\n');
 }
 
-export function entitiesToJsonString(entities = []) {
+export function entitiesToJsonString(entities = [], cadDoc = null) {
   const list = Array.isArray(entities) ? entities.filter((e) => e && !e.state?.deleted) : [];
-  const records = list.map(buildEntityPropertyRecord).filter(Boolean);
-  const summary = buildScheduleSummary(list);
+  const records = list.map(ent=>buildEntityPropertyRecord(ent,cadDoc)).filter(Boolean);
+  const summary = buildScheduleSummary(list,cadDoc);
   return JSON.stringify({ count: records.length, exportedAt: new Date().toISOString(), summary, entities: records }, null, 2);
 }
 
@@ -188,27 +193,27 @@ export function downloadBlob(content, filename, mimeType = 'text/plain') {
   }
 }
 
-export function exportToCsv(entities, filename = 'cad-properties.csv') {
-  const csv = entitiesToCsvString(entities);
+export function exportToCsv(entities, filename = 'cad-properties.csv', cadDoc = null) {
+  const csv = entitiesToCsvString(entities,cadDoc);
   downloadBlob(csv, filename, 'text/csv;charset=utf-8;');
   return csv;
 }
 
-export function exportToJson(entities, filename = 'cad-properties.json') {
-  const json = entitiesToJsonString(entities);
+export function exportToJson(entities, filename = 'cad-properties.json', cadDoc = null) {
+  const json = entitiesToJsonString(entities,cadDoc);
   downloadBlob(json, filename, 'application/json');
   return json;
 }
 
-export async function copyTableToClipboard(entities) {
+export async function copyTableToClipboard(entities, cadDoc = null) {
   const list = Array.isArray(entities) ? entities.filter(Boolean) : [];
-  const headers = ['Handle', 'Type', 'Layer', 'Length', 'Radius', 'Area', 'Text'];
+  const headers = ['Handle', 'Type', 'Layer', 'Length', 'Radius', 'Area', 'Text', 'Drawing_Unit'];
   const rows = [headers.join('\t')];
 
   for (const ent of list) {
-    const rec = buildEntityPropertyRecord(ent);
+    const rec = buildEntityPropertyRecord(ent,cadDoc);
     if (!rec) continue;
-    rows.push([rec.handle, rec.type, rec.layer, rec.length, rec.radius, rec.area, rec.text].join('\t'));
+    rows.push([rec.handle, rec.type, rec.layer, rec.length, rec.radius, rec.area, rec.text, rec.unit].join('\t'));
   }
 
   const tsv = rows.join('\n');

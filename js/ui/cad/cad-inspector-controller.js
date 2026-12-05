@@ -103,7 +103,7 @@ export class CadInspectorController {
     btnCsv.title = 'Download property table as CSV';
     this._styleButton(btnCsv);
     btnCsv.onclick = () => {
-      exportToCsv(targetList);
+      exportToCsv(targetList,undefined,this.cadSession?.document);
       this.emit('debug:trace', { scope: 'cad-inspector', event: 'EXPORT_CSV', ok: true, count: targetList.length });
     };
 
@@ -113,7 +113,7 @@ export class CadInspectorController {
     btnJson.title = 'Download properties as JSON';
     this._styleButton(btnJson);
     btnJson.onclick = () => {
-      exportToJson(targetList);
+      exportToJson(targetList,undefined,this.cadSession?.document);
       this.emit('debug:trace', { scope: 'cad-inspector', event: 'EXPORT_JSON', ok: true, count: targetList.length });
     };
 
@@ -123,7 +123,7 @@ export class CadInspectorController {
     btnCopy.title = 'Copy TSV table to clipboard';
     this._styleButton(btnCopy);
     btnCopy.onclick = async () => {
-      await copyTableToClipboard(targetList);
+      await copyTableToClipboard(targetList,this.cadSession?.document);
       btnCopy.textContent = 'Copied!';
       setTimeout(() => { btnCopy.textContent = 'Copy Table'; }, 1500);
       this.emit('debug:trace', { scope: 'cad-inspector', event: 'COPY_TABLE', ok: true, count: targetList.length });
@@ -183,7 +183,7 @@ export class CadInspectorController {
   }
 
   _renderSingleEntitySheet(entity) {
-    const sections = formatCadInspectorSections(entity);
+    const sections = formatCadInspectorSections(entity,null,this.cadSession?.document);
     this._renderSectionsTable(sections, entity);
   }
 

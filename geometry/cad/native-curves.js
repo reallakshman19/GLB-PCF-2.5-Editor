@@ -36,3 +36,26 @@ export function sampleNativeSpline(g,segments=64) {
   const count=Math.max(4,segments);
   for(let i=0;i<=count;i++)out.push(evaluateSpline(g,lo+(hi-lo)*i/count));return out;
 }
+
+/** Refine native rational spline samples against chord-length error, per knot span. */
+export function adaptiveNativeSpline(g, relativeTolerance=1e-7, maxDepth=14) {
+  const lo=g.knots[g.degree], hi=g.knots[g.controlPoints.length];
+  const first=evaluateSpline(g,lo), last=evaluateSpline(g,hi);
+  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,(a.z??0)-(b.z??0));
+  const hull=g.controlPoints.reduce((s,q,j)=>j?s+dist(q,g.controlPoints[j-1]):s,0);
+  const eps=Math.max(1e-12,hull*relativeTolerance),out=[first];
+  function subdiv(a,pa,b,pb,depth) {
+    const mid=(a+b)/2;
+    const p1=evaluateSpline(g,a+(b-a)*0.25),pm=evaluateSpline(g,mid),p3=evaluateSpline(g,a+(b-a)*0.75);
+    const fine=dist(pa,p1)+dist(p1,pm)+dist(pm,p3)+dist(p3,pb);
+    const coarse=dist(pa,pm)+dist(pm,pb);
+    const budget=eps*(b-a)/(hi-lo);
+    if(depth>=maxDepth || (fine-coarse<=budget && fine-dist(pa,pb)<=budget*8)) {
+      out.push(p1,pm,p3,pb);return;
+    }
+    subdiv(a,pa,mid,pm,depth+1);subdiv(mid,pm,b,pb,depth+1);
+  }
+  const breaks=[lo,...new Set(g.knots.filter(t=>t>lo&&t<hi)),hi];
+  for(let j=1;j<breaks.length;j++)subdiv(breaks[j-1],j===1?first:evaluateSpline(g,breaks[j-1]),breaks[j],j===breaks.length-1?last:evaluateSpline(g,breaks[j]),0);
+  return out;
+}

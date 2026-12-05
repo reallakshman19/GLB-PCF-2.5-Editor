@@ -1,3 +1,4 @@
+import { nativeMeasurementUnits } from '../../../formats/dxf/dxf-units.js';
 /**
  * js/ui/cad/cad-inspector-adapter.js
  *
@@ -80,7 +81,7 @@ export function computeEntityArea(entity) {
   return metrics?.areaMm2 || 0;
 }
 
-export function formatCadInspectorSections(entity, renderPrim = null) {
+export function formatCadInspectorSections(entity, renderPrim = null, cadDoc = null) {
   if (!entity && !renderPrim) return [];
 
   const handle = entity?.handle || renderPrim?.sourceEntityId?.replace(/^dxf:entity:/, '') || '—';
@@ -94,6 +95,7 @@ export function formatCadInspectorSections(entity, renderPrim = null) {
 
   const idRows = [
     { label: 'Handle', value: handle },
+    ...(cadDoc ? [{label:'Drawing units',value:nativeMeasurementUnits(cadDoc).unit}] : []),
     { label: 'Entity Type', value: type, highlight: true },
     { label: 'Layer', value: layer, editable: true, field: 'layer', type: 'select' },
     { label: 'Color', value: colorLabel, editable: Boolean(entity), field: 'color', type: 'color-select', rawValue: rawColorIndex },
@@ -197,8 +199,8 @@ export function formatCadInspectorSections(entity, renderPrim = null) {
     case 'ELLIPSE': {
       const center = geom.center || renderPrim?.center;
       const majorAxis = geom.majorAxis || renderPrim?.majorAxis || { x: 1, y: 0, z: 0 };
-      const majorRadius = Math.hypot(majorAxis.x || 0, majorAxis.y || 0);
-      const majorAngleDeg = (Math.atan2(majorAxis.y || 0, majorAxis.x || 1) * 180) / Math.PI;
+      const majorRadius = Math.hypot(majorAxis.x||0,majorAxis.y||0,majorAxis.z||0);
+      const majorAngleDeg = (Math.atan2(majorAxis.y || 0, majorAxis.x ?? 1) * 180) / Math.PI;
       const ratio = geom.ratio ?? renderPrim?.sourceRatio ?? 1;
       const startParam = geom.startParam ?? renderPrim?.startParam ?? 0;
       const endParam = geom.endParam ?? renderPrim?.endParam ?? (Math.PI * 2);
@@ -340,10 +342,10 @@ export function formatCadMultiEntitySections(entities = [], cadDoc = null) {
 
   const measureRows = [];
   if (totalLength > 0) {
-    measureRows.push({ label: 'Total Length', value: `${formatNum(totalLength)} mm` });
+    measureRows.push({ label: 'Total Length', value: `${formatNum(totalLength)} ${nativeMeasurementUnits(cadDoc).unit}` });
   }
   if (totalArea > 0) {
-    measureRows.push({ label: 'Total Area', value: `${formatNum(totalArea)} mm²` });
+    measureRows.push({ label: 'Total Area', value: `${formatNum(totalArea)} ${nativeMeasurementUnits(cadDoc).unit}²` });
   }
 
   if (measureRows.length > 0) {
