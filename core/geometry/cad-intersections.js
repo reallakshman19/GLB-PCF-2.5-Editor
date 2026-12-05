@@ -353,3 +353,18 @@ export function findEntityIntersections(entA, entB, options = { asSegments: true
 
   return unique;
 }
+
+/** Infinite XY line against finite native boundary segments. */
+export function findLineBoundaryIntersections(start,end,boundary){
+ const results=[];
+ for(const s of getEntitySegments(boundary)){
+  if(s.type==='LINE'){
+   const hit=intersectLineLine(start,end,s.start,s.end,{asSegments:false});
+   if(hit&&hit.u>=-1e-9&&hit.u<=1+1e-9)results.push(hit);
+  }else if(['ARC','CIRCLE','ELLIPSE'].includes(s.type)){
+   try{const b=s.basis||conicBasis({type:s.type,geometry:s});
+    results.push(...intersectNativeLineConic(start,end,b,{asSegment:false}));}catch{/* malformed native record */}
+  }
+ }
+ return results;
+}

@@ -147,3 +147,51 @@ export function intersectNativeConics(a,b){
   return {point,parameter,otherParameter,residual:Math.abs(Math.hypot(z.x,z.y)-1)};
  }).filter(h=>h.residual<=1e-8&&conicContainsParameter(b,h.otherParameter));
 }
+
+/** Offset along the finite native sweep, recovered by closest-point projection. */
+export function conicPickOffset(b,q){
+ const h=projectNativeConic(b,q,{projectXY:true});
+ const raw=(h.parameter-b.start)*Math.sign(b.sweep||1);
+ const span=Math.abs(b.sweep),offset=curveWrap(raw);
+ if(Math.abs(raw-span)<=1e-10)return span;
+ if(Math.abs(raw)<=1e-10||offset>=curveTau-1e-10)return 0;
+ return Math.max(0,Math.min(span,offset));
+}
+/** Remove the picked interval; preserve the remaining native parameter intervals. */
+export function conicTrimIntervals(b,cutOffsets,pick){
+ const span=Math.abs(b.sweep),closed=span>=curveTau-1e-10,eps=1e-9;
+ const cuts=[];
+ for(const raw of cutOffsets){
+  let t=closed?curveWrap(raw):raw;
+  if(closed&&t>curveTau-eps)t=0;
+  if(!Number.isFinite(t)||(!closed&&(t<=eps||t>=span-eps)))continue;
+  if(!cuts.some(c=>Math.abs(c-t)<eps))cuts.push(t);
+ }
+ cuts.sort((a,b)=>a-b);
+ if(closed){
+  if(cuts.length<2)return [];
+  const x=curveWrap(pick);
+  let i=cuts.findIndex((c,j)=>j<cuts.length-1&&x>=c&&x<cuts[j+1]);
+  if(i<0)i=cuts.length-1;
+  const left=cuts[i],right=i===cuts.length-1?cuts[0]+curveTau:cuts[i+1];
+  return [[right,left+curveTau]];
+ }
+ if(!cuts.length)return [];
+ const bounds=[0,...cuts,span],x=Math.max(0,Math.min(span,pick));
+ let i=bounds.findIndex((c,j)=>j<bounds.length-1&&x>=c&&(x<bounds[j+1]||j===bounds.length-2));
+ if(i<0)return [];
+ return [[0,bounds[i]],[bounds[i+1],span]].filter(([a,z])=>z-a>eps);
+}
+export function conicBreakIntervals(b,first,second=null){
+ const span=Math.abs(b.sweep),eps=1e-9,closed=span>=curveTau-eps;
+ if(closed){
+  if(second==null)throw Error('Closed conic break requires two distinct points');
+  const a=curveWrap(first),z=curveWrap(second),gap=curveWrap(z-a);
+  if(gap<=eps||gap>=curveTau-eps)throw Error('Closed conic break points coincide');
+  return [[z,z+curveTau-gap]];
+ }
+ const a=Math.min(first,second??first),z=Math.max(first,second??first);
+ if(a<=eps&&z>=span-eps)throw Error('Break gap would erase entire conic');
+ if(second==null&&(a<=eps||a>=span-eps))throw Error('Split point must lie inside conic');
+ return [[0,a],[z,span]].filter(([l,r])=>r-l>eps);
+}

@@ -125,3 +125,11 @@ export function conicExtremaPoints(b){
   }
   return angles.map(t=>conicPoint(b,t));
 }
+
+/** Encode a positive native CCW subinterval without changing the conic basis. */
+export function nativeConicInterval(entity,b,from,to){
+ if(!(to>from)||to-from>TAU+1e-9||b.sweep<0)throw Error('Invalid native conic interval');
+ const start=wrap(b.start+from),end=wrap(b.start+to);
+ if(entity.type==='ELLIPSE')return {type:'ELLIPSE',geometry:{...entity.geometry,startParam:start,endParam:to-from>=TAU-1e-10?start+TAU:end}};
+ return {type:'ARC',geometry:{...entity.geometry,startAngle:start*180/Math.PI,endAngle:end*180/Math.PI}};
+}
