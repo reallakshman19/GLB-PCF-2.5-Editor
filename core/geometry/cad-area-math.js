@@ -1,3 +1,4 @@
+import {faceMetrics} from '../../geometry/cad/native-face.js';
 import { adaptiveNativeSpline, bulgeArc } from '../../geometry/cad/native-curves.js';
 import { nativeMeasurementUnits } from '../../formats/dxf/dxf-units.js';
 /**
@@ -73,6 +74,11 @@ export function computeEntityAreaAndPerimeter(entity) {
   if (!entity || entity.state?.deleted) return null;
   const type = String(entity.type || '').toUpperCase();
   const g = entity.geometry || {};
+
+  if(['SOLID','TRACE','3DFACE'].includes(type)){
+    if((g.points||[]).length<3)return null;
+    const m=faceMetrics(type,g.points);return {areaMm2:m.area,areaM2:m.area/1e6,perimeterMm:m.perimeter,entityType:type,method:'native-triangulated-face',summary:formatAreaSummary(m.area,m.perimeter,type)};
+  }
 
   if (type === 'CIRCLE') {
     const r = Number(g.radius) || 0;

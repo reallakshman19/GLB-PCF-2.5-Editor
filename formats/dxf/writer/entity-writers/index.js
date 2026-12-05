@@ -35,7 +35,7 @@ const WRITER_MAP = new Map([
   ['INSERT', InsertWriter],
   ['SPLINE', SplineWriter],
   ['ELLIPSE', EllipseWriter],
-  ['SOLID', SolidWriter],
+  ['SOLID', SolidWriter],['TRACE',SolidWriter],['3DFACE',SolidWriter],
   ['POINT', PointWriter],
   ['LEADER', LeaderWriter],
   ['DIMENSION', DimensionWriter],

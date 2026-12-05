@@ -87,7 +87,7 @@ export const EllipseCodec = {
 
 export const SolidCodec = {
   type: 'SOLID',
-  decode(tags, order) {
+  decode(tags, order, type='SOLID') {
     const common = parseCommonFields(tags);
     const points = [
       { x: 0, y: 0, z: 0 },
@@ -115,12 +115,16 @@ export const SolidCodec = {
 
     return new DxfEntity({
       ...common,
-      type: 'SOLID',
-      geometry: { points },
+      type,
+      geometry: { points: tags.some(t=>t.code===13)?points:[...points.slice(0,3),{...points[2]}] },
+      ...(type==='3DFACE'?{attributes:{invisibleEdges:Number(tags.find(t=>t.code===70)?.value??0)}}:{}),
       source: { order, rawTags: tags },
     });
   },
 };
+
+export const TraceCodec={type:'TRACE',decode:(tags,order)=>SolidCodec.decode(tags,order,'TRACE')};
+export const Face3DCodec={type:'3DFACE',decode:(tags,order)=>SolidCodec.decode(tags,order,'3DFACE')};
 
 export const PointCodec = {
   type: 'POINT',

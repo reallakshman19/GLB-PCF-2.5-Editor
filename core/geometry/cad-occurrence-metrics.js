@@ -1,3 +1,4 @@
+import {faceMetrics} from '../../geometry/cad/native-face.js';
 import {affinePoint,affineVector,ocsAffine,multiplyAffine,cross3,dot3,transformConic,conicBasis,conicPoint} from '../../geometry/cad/affine3d.js';
 import {adaptiveNativeSpline} from '../../geometry/cad/native-curves.js';
 import {sourcePaths} from '../../formats/dxf/spatial/native-selection-geometry.js';
@@ -23,6 +24,10 @@ const supported=new Set(['LINE','CIRCLE','ARC','ELLIPSE','LWPOLYLINE','POLYLINE'
 export function occurrenceMetrics(entity,m,document){
  const g=entity.geometry||{},type=entity.type,world=q=>affinePoint(q,m),plane=multiplyAffine(m,ocsAffine(g.extrusion));
  const result={length:null,area:null,method:'not-applicable',geometry:{},worldType:type};
+ if(['SOLID','TRACE','3DFACE'].includes(type)){
+  const points=(g.points||[]).map(q=>affinePoint(q,type==='3DFACE'?m:plane));result.geometry.points=points;
+  if(points.length>=3){const f=faceMetrics(type,points);result.length=f.perimeter;result.area=f.area;result.method='native-triangulated-face';}return result;
+ }
  const put=(key,q,transform=world)=>{if(q)result.geometry[key]=transform(xyz(q));};
  if(['CIRCLE','ARC','ELLIPSE'].includes(type)){
   try{

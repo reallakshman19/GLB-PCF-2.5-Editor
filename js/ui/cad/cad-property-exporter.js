@@ -94,6 +94,7 @@ export function buildEntityPropertyRecord(entity, cadDoc = null, suppliedMetrics
     patternOrBlock,
     angle: roundNum(angleVal, 2),
     scale: scaleVal,
+    faceCorners:g.points?JSON.stringify(g.points):'',invisibleEdges:type==='3DFACE'?(a.invisibleEdges??0):'',
     centerZ:roundNum(g.center?.z),unit:nativeMeasurementUnits(cadDoc).unit,
     measurementMethod:type==='SPLINE'?(metrics?.method||'unavailable'):'',
   };
@@ -164,7 +165,7 @@ export function entitiesToCsvString(entities = [], cadDoc = null) {
     'Center_X', 'Center_Y', 'Radius',
     'Length', 'Area', 'Text',
     'Pattern_Or_Block', 'Angle', 'Scale', 'Center_Z', 'Drawing_Unit', 'Measurement_Method',
-    'Root_Handle','Root_Entity_ID','Leaf_Entity_ID','Occurrence_ID','Instance_Path','Row_Role','World_Type','Source_Layer','Effective_Color','Effective_Linetype','Visible',
+    'Root_Handle','Root_Entity_ID','Leaf_Entity_ID','Occurrence_ID','Instance_Path','Row_Role','World_Type','Source_Layer','Effective_Color','Effective_Linetype','Visible','Face_Corners','Invisible_Edges',
   ];
 
   const rows = [headers.join(',')];
@@ -189,7 +190,7 @@ export function entitiesToCsvString(entities = [], cadDoc = null) {
       escCsv(rec.patternOrBlock),
       escCsv(rec.angle),
       escCsv(rec.scale),escCsv(rec.centerZ),escCsv(rec.unit),escCsv(rec.measurementMethod),
-      ...['rootHandle','rootEntityId','leafEntityId','occurrenceId','instancePath','rowRole','worldType','sourceLayer','effectiveColor','effectiveLineType','visible'].map(k=>escCsv(rec[k])),
+      ...['rootHandle','rootEntityId','leafEntityId','occurrenceId','instancePath','rowRole','worldType','sourceLayer','effectiveColor','effectiveLineType','visible','faceCorners','invisibleEdges'].map(k=>escCsv(rec[k])),
     ];
     rows.push(values.join(','));
   }

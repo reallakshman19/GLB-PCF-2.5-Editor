@@ -1,3 +1,4 @@
+import {faceTopology} from '../../../geometry/cad/native-face.js';
 import {identityAffine, multiplyAffine, affinePoint, affineVector, ocsAffine} from '../../../geometry/cad/affine3d.js';
 import {projectBlockInstance,occurrenceWorldMatrix} from '../render/dxf-block-renderer.js';
 import {bulgeArc, sampleNativeSpline} from '../../../geometry/cad/native-curves.js';
@@ -78,7 +79,7 @@ export function sourcePaths(e,doc,m=identityAffine(),ancestors=[],inheritedLayer
     case 'SPLINE': {
       try {return [{kind:'polyline',points:sampleNativeSpline(g,128).map(toWorld),approximate:true,meta}];}catch{return [];}
     }
-    case 'SOLID':case '3DFACE':return [{kind:'polygon',points:(g.points || []).map(toWorld),meta}];
+    case 'SOLID':case 'TRACE':case '3DFACE':return [{kind:'polygon',points:faceTopology(e.type,g.points).boundary.map(q=>affinePoint(q,e.type==='3DFACE'?m:plane)),meta}];
     case 'LEADER':return [{kind:'polyline',points:(g.vertices || []).map(toWorld),meta}];
     case 'HATCH':return (g.boundaries || []).filter(b=>Array.isArray(b?.points)&&b.points.length>=2).map(b=>({kind:'polygon',points:b.points.map(toWorld),meta}));
     default:return [];

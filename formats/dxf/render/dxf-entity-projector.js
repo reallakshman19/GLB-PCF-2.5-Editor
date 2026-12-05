@@ -1,3 +1,4 @@
+import {faceTopology} from '../../../geometry/cad/native-face.js';
 import { affinePoint, affineVector, ocsAffine } from '../../../geometry/cad/affine3d.js';
 import { occurrenceIdentity } from './dxf-occurrence.js';
 import { projectBlockInstance, transformPoint } from './dxf-block-renderer.js';
@@ -122,38 +123,14 @@ export function projectEntity(entity, style, transform, blockContext, ctx) {
         }
 
         case 'SOLID':
+        case 'TRACE':
         case '3DFACE': {
-          const rawPoints = Array.isArray(entity.geometry?.points) ? entity.geometry.points : [];
-          if (rawPoints.length < 3) break;
-
-          const points = rawPoints.map((p) =>
-            transform ? transformPoint(p, transform, basePoint) : { ...p }
-          );
-
-          // AutoCAD SOLID quads have crossed points: p1, p2, p4, p3
-          const p1 = points[0] || { x: 0, y: 0, z: 0 };
-          const p2 = points[1] || { x: 0, y: 0, z: 0 };
-          const p3 = points[2] || { x: 0, y: 0, z: 0 };
-          const p4 = points[3] || p3;
-
-          const isQuad = points.length >= 4 && (p4.x !== p3.x || p4.y !== p3.y || p4.z !== p3.z);
-          const triangles = isQuad
-            ? [[p1, p2, p4], [p1, p4, p3]]
-            : [[p1, p2, p3]];
-
-          const outlinePoints = isQuad ? [p1, p2, p4, p3, p1] : [p1, p2, p3, p1];
-
+          const points=(entity.geometry?.points||[]).map(entity.type==='3DFACE'?world:ocsWorld);
+          const {boundary,triangles}=faceTopology(entity.type,points);
+          if(!boundary.length)break;
           stats.solids++;
-          addPrimitive({
-            type: 'solid',
-            ...identity,
-            layer: style.layerName,
-            style,
-            vertices: points,
-            triangles,
-            points: outlinePoints,
-            blockContext: blockContext || null,
-          });
+          addPrimitive({type:'solid',...identity,layer:style.layerName,style,vertices:points,triangles,
+            points:[...boundary,boundary[0]],invisibleEdges:entity.attributes?.invisibleEdges??0,blockContext:blockContext||null});
           break;
         }
 

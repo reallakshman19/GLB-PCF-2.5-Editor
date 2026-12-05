@@ -110,6 +110,12 @@ export function formatCadInspectorSections(entity, renderPrim = null, cadDoc = n
   const geomRows = [];
 
   switch (type) {
+    case 'SOLID':case 'TRACE':case '3DFACE': {
+      (geom.points||[]).forEach((p,i)=>geomRows.push({label:'Corner '+(i+1),value:formatPoint(p)}));
+      geomRows.push({label:'Surface area',value:formatNum(computeEntityArea(entity))},{label:'Boundary length',value:formatNum(computeEntityLength(entity))});
+      if(type==='3DFACE')geomRows.push({label:'Invisible edge mask',value:String(entity?.attributes?.invisibleEdges??0)});
+      break;
+    }
     case 'LINE': {
       const start = geom.start || renderPrim?.start;
       const end = geom.end || renderPrim?.end;

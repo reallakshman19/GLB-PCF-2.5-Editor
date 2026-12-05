@@ -44,7 +44,7 @@ function applyMirror(entity, p1, ux, uy, seen = new Set()) {
       mirrorPoint(g[key], p1, ux, uy);
     }
   }
-  for (const arrKey of ['vertices', 'controlPoints', 'fitPoints', 'corners']) {
+  for (const arrKey of ['vertices', 'controlPoints', 'fitPoints', 'corners','points']) {
     if (Array.isArray(g[arrKey])) {
       for (const pt of g[arrKey]) {
         if (pt && !seen.has(pt)) {

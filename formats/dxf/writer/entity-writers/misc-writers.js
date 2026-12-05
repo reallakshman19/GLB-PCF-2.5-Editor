@@ -62,7 +62,7 @@ export const EllipseWriter = {
 export const SolidWriter = {
   type: 'SOLID',
   write(entity, lines) {
-    pushTag(lines, 0, 'SOLID');
+    pushTag(lines, 0, entity.type);
     writeCommonEntityTags(entity, lines);
 
     const pts = entity.geometry?.points || [];
@@ -72,6 +72,7 @@ export const SolidWriter = {
       pushTag(lines, 20 + i, fmtNum(p.y));
       pushTag(lines, 30 + i, fmtNum(p.z));
     }
+    if(entity.type==='3DFACE')pushTag(lines,70,entity.attributes?.invisibleEdges??0);
   },
 };
 

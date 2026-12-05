@@ -16,7 +16,7 @@ import { InsertCodec } from './insert-codec.js';
 import {
   SplineCodec,
   EllipseCodec,
-  SolidCodec,
+  SolidCodec,TraceCodec,Face3DCodec,
   PointCodec,
   LeaderCodec,
   DimensionCodec,
@@ -37,7 +37,7 @@ const CODEC_MAP = new Map([
   ['INSERT', InsertCodec],
   ['SPLINE', SplineCodec],
   ['ELLIPSE', EllipseCodec],
-  ['SOLID', SolidCodec],
+  ['SOLID', SolidCodec],['TRACE',TraceCodec],['3DFACE',Face3DCodec],
   ['POINT', PointCodec],
   ['LEADER', LeaderCodec],
   ['DIMENSION', DimensionCodec],

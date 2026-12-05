@@ -97,6 +97,7 @@ export function applyTranslation(entity, dx, dy, dz, seen=new Set()) {
     }
   }
 
+  for(const pt of g.points||[])if(pt&&!seen.has(pt)){seen.add(pt);translatePoint(pt, dx, dy, dz);}
   transformDefPoints(entity, seen, (pt) => translatePoint(pt, dx, dy, dz));
 
   if (Array.isArray(g.boundaries)) {
@@ -158,6 +159,7 @@ export function applyRotation(entity, center, angleDeg, seen=new Set()) {
     }
   }
 
+  for(const pt of g.points||[])if(pt&&!seen.has(pt)){seen.add(pt);rotatePoint(pt, center, cos, sin);}
   transformDefPoints(entity, seen, (pt) => rotatePoint(pt, center, cos, sin));
 
   if (Array.isArray(g.boundaries)) {
@@ -230,6 +232,7 @@ function applyScaling(entity, center, sx, sy, sz, seen=new Set()) {
     }
   }
 
+  for(const pt of g.points||[])if(pt&&!seen.has(pt)){seen.add(pt);scalePoint(pt, center, sx, sy, sz);}
   transformDefPoints(entity, seen, (pt) => scalePoint(pt, center, sx, sy, sz));
 
   if (Array.isArray(g.boundaries)) {
