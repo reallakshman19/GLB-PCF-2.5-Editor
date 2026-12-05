@@ -1,6 +1,6 @@
 import { fieldOverlays, same } from './dxf-field-overlays.js';
 import { encodeRecord } from './dxf-record-writer.js';
-import { encodeDxfText } from './dxf-encoding.js';
+import {encodeNativeTagBlock} from './dxf-native-encoding.js';
 
 /** Record edits use preserved source identity, not moving array indexes. */
 export function entityOverlays(before, doc, newline, patches, validateReferences) {
@@ -34,8 +34,8 @@ export function entityOverlays(before, doc, newline, patches, validateReferences
       const eofToken=before.raw.tokens.findLast(t=>t.code===0 && String(t.value).trim().toUpperCase()==='EOF');
       const at=entSec?.rawTags?.[0]?.start ?? eofToken?.start;
       if(!Number.isInteger(at))throw new Error('Absent native BLOCKS insertion boundary');
-      const prefix=encodeDxfText('0'+newline+'SECTION'+newline+'2'+newline+'BLOCKS'+newline,doc.source.encoding);
-      const suffix=encodeDxfText('0'+newline+'ENDSEC'+newline,doc.source.encoding);
+      const prefix=encodeNativeTagBlock('0'+newline+'SECTION'+newline+'2'+newline+'BLOCKS'+newline,doc.tokenStream);
+      const suffix=encodeNativeTagBlock('0'+newline+'ENDSEC'+newline,doc.tokenStream);
       patches.push({start:at,end:at,bytes:concatBytes([prefix,combined,suffix])});
     } else {
       throw new Error('Ambiguous native BLOCKS section');
@@ -147,7 +147,7 @@ function encodeNewBlock(block,doc,newline,used) {
   add(30,block.basePoint?.z ?? 0);
   add(3,block.name);
   add(1,'');
-  const chunks=[encodeDxfText(rows.join(''),doc.source.encoding)];
+  const chunks=[encodeNativeTagBlock(rows.join(''),doc.tokenStream)];
   const addedEntities=[];
   for(const ent of block.entities || []) {
     if(ent.state?.deleted)continue;
@@ -162,7 +162,7 @@ function encodeNewBlock(block,doc,newline,used) {
   if(modern)endRows.push(100+newline+'AcDbEntity'+newline);
   endRows.push(8+newline+(block.layerId || '0')+newline);
   if(modern)endRows.push(100+newline+'AcDbBlockEnd'+newline);
-  chunks.push(encodeDxfText(endRows.join(''),doc.source.encoding));
+  chunks.push(encodeNativeTagBlock(endRows.join(''),doc.tokenStream));
   return {chunk:concatBytes(chunks),entities:addedEntities};
 }
 function concatBytes(parts) {

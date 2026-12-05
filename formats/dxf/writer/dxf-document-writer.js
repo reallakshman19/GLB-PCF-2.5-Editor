@@ -1,3 +1,4 @@
+import { DxfTokenStream } from '../parser/dxf-token-stream.js';
 import { DxfDocumentParser } from '../parser/dxf-document-parser.js';
 import { composeBytes } from './dxf-field-overlays.js';
 import { resourceOverlays } from './dxf-resource-overlays.js';
@@ -33,7 +34,8 @@ export class DxfDocumentWriter {
 
   // String API is for decoded text consumers; file/download integrations must use writeBytes.
   static write(doc, options = {}) {
-    return new TextDecoder(doc?.source?.encoding || 'utf-8').decode(this.writeBytes(doc, options));
+    const bytes=this.writeBytes(doc,options);
+    return doc.tokenStream.binary?new DxfTokenStream(bytes).text:new TextDecoder(doc?.source?.encoding || 'utf-8').decode(bytes);
   }
 
   static recoverOriginalBytes(doc) {

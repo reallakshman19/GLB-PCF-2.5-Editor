@@ -1,5 +1,6 @@
 import { nativeTags } from '../parser/dxf-source-index.js';
 import { encodeDxfText } from './dxf-encoding.js';
+import {encodeNativeValue,encodeNativeTagBlock} from './dxf-native-encoding.js';
 
 const point = (name, x) => ['x', 'y', 'z'].map((axis, i) => [name + '.' + axis, x + i * 10]);
 const COMMON = [['layerId', 8], ['style.colorIndex', 62], ['style.trueColor', 420],
@@ -100,7 +101,7 @@ export function fieldOverlays(before, after, tags, stream, newline, patches) {
       const at = textTags[0]?.start ?? tags.at(-1).end;
       const chars=Array.from(normalized), chunks = []; for (let i=0;i<chars.length;i+=250) chunks.push(chars.slice(i,i+250).join(''));
       if (!chunks.length) chunks.push('');
-      patches.push({start:at,end:at,bytes:encodeDxfText(chunks.map((s,i)=>(i===chunks.length-1?1:3)+newline+s+newline).join(''),stream.encoding)});
+      patches.push({start:at,end:at,bytes:encodeNativeTagBlock(chunks.map((s,i)=>(i===chunks.length-1?1:3)+newline+s+newline).join(''),stream)});
     } else change(code, value);
     set(expected, path, value);
   }
@@ -129,7 +130,7 @@ export function fieldOverlays(before, after, tags, stream, newline, patches) {
       const hits=native.filter(t=>t.code===code), token=hits[before.type==='SOLID'?0:i];
       if(!token) throw new Error('Unsupported missing repeated native field');
       validateField(code,value,stream.acadVersion);
-      patches.push({start:token.valueStart,end:token.valueEnd,bytes:encodeValue(value,stream.encoding)});
+      patches.push({start:token.valueStart,end:token.valueEnd,bytes:encodeNativeValue(code,value,stream)});
     }
     set(expected,path,values);
   }
@@ -138,21 +139,22 @@ export function fieldOverlays(before, after, tags, stream, newline, patches) {
   }
   if (!same(expected, actual)) throw new Error('Unsupported mutation outside field overlay contract: ' + before.type);
   if (commonExtra.length) {
-    patches.push({ start: nextSubclass.start, end: nextSubclass.start, bytes: encodeValueBlock(commonExtra.join(''), stream.encoding) });
+    patches.push({ start: nextSubclass.start, end: nextSubclass.start, bytes: encodeNativeTagBlock(commonExtra.join(''), stream) });
   }
   if (extra.length) {
     const last = tags.at(-1);
-    const suffix = stream.decodeSpan(last.valueEnd, last.end) ? '' : newline;
+    const suffix = stream.binary || stream.decodeSpan(last.valueEnd, last.end) ? '' : newline;
     // Insert before XDATA; never append a native field into an opaque application payload.
     const xdata = tags.find(t => t.code >= 1000);
     const at = xdata?.start ?? last.end;
-    patches.push({ start: at, end: at, bytes: encodeValueBlock((xdata ? '' : suffix) + extra.join(''), stream.encoding) });
+    patches.push({ start: at, end: at, bytes: encodeNativeTagBlock((xdata ? '' : suffix) + extra.join(''), stream) });
   }
   function change(code, value, scoped = native) {
     validateField(code, value, stream.acadVersion);
     const hits = scoped.filter(t => t.code === code);
     if (hits.length > 1) throw new Error('Unsupported ambiguous native field selector: ' + code);
-    const bytes = encodeValue(value, stream.encoding);
+    encodeValue(value,stream.encoding);
+    const bytes = encodeNativeValue(code,value,stream);
     if (hits.length) patches.push({ start: hits[0].valueStart, end: hits[0].valueEnd, bytes });
     else if (nextSubclass && COMMON_CODES.has(code)) commonExtra.push(code + newline + String(value) + newline);
     else extra.push(code + newline + String(value) + newline);
@@ -176,7 +178,7 @@ export function fieldOverlays(before, after, tags, stream, newline, patches) {
           const at = groups[i].at(-1).end;
           validateField(code, vertices[i][key], stream.acadVersion);
           encodeValue(vertices[i][key], stream.encoding);
-          patches.push({ start: at, end: at, bytes: encodeValueBlock(code + newline + String(vertices[i][key]) + newline, stream.encoding) });
+          patches.push({ start: at, end: at, bytes: encodeNativeTagBlock(code + newline + String(vertices[i][key]) + newline, stream) });
         }
         want[key] = vertices[i][key];
       }
@@ -200,9 +202,7 @@ function validateField(code, value, version) {
   }
 }
 
-function encodeValueBlock(text, encoding) {
-  return encodeDxfText(text,encoding);
-}
+
 
 export function composeBytes(original, patches) {
   patches.sort((a, b) => a.start - b.start || a.end - b.end);

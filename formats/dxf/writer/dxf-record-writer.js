@@ -1,5 +1,5 @@
 import { writeEntity } from './entity-writers/index.js';
-import { encodeDxfText } from './dxf-encoding.js';
+import {encodeNativeTagBlock} from './dxf-native-encoding.js';
 import { nativeTags } from '../parser/dxf-source-index.js';
 import { normalizeHandle } from '../model/dxf-handle-registry.js';
 
@@ -115,7 +115,7 @@ export function encodeRecord(entity, doc, newline, preserveFrom = null) {
   for(const t of raw)if(!native.has(t) || (!COMMON.has(t.code) && t.code!==100 && !codes.has(t.code) && ![210,220,230].includes(t.code)))opaque.push(doc.tokenStream.byteSlice(t.start,t.end));
   let at=rows.findIndex((r,i)=>i>0 && ((typeof r==='string' && /^0(?:\r\n|\n|\r)/.test(r)) || (entity.type==='INSERT' && r instanceof Uint8Array)));if(at<0)at=rows.length;
   rows.splice(at,0,...opaque);
-  const chunks=rows.map(r=>typeof r==='string'?encodeDxfText(r,doc.source.encoding):r);
+  const chunks=rows.map(r=>typeof r==='string'?encodeNativeTagBlock(r,doc.tokenStream):r);
   const output=new Uint8Array(chunks.reduce((n,b)=>n+b.length,0));let offset=0;
   for(const b of chunks){output.set(b,offset);offset+=b.length;}return output;
   function seqend() {
