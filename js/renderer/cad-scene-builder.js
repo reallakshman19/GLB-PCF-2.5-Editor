@@ -169,7 +169,10 @@ function createPrimitiveObject(prim, THREE, options = {}) {
       if (prim.text && labelPos) {
         const h = Math.max(120, Math.min(span * 0.075, 220));
         const txt = createTextObject({ text: prim.text, position: labelPos, height: h, rotation: rotDeg, style: prim.style }, THREE, options);
-        if (txt) grp.add(txt);
+        if (txt) {
+          txt.userData = { ...(txt.userData || {}), isCadLabel: true };
+          grp.add(txt);
+        }
       }
       return grp.children.length ? grp : null;
     }
@@ -244,6 +247,7 @@ export function buildCadScene(renderModel, THREE, options = {}) {
     }
 
     const sourceEntityId = prim.sourceEntityId || `dxf:entity:unknown`;
+    const isLabelType = prim.type === 'text' || prim.type === 'mtext' || prim.type === 'attrib' || prim.type === 'attdef';
     obj.userData = {
       compId: sourceEntityId,
       sourceEntityId,
@@ -254,10 +258,15 @@ export function buildCadScene(renderModel, THREE, options = {}) {
       length: prim.length,
       radius: prim.radius,
       text: prim.text,
+      isCadLabel: isLabelType,
       position: prim.position,
       start: prim.start,
       end: prim.end,
     };
+    if (options.labelsVisible === false) {
+      if (isLabelType) obj.visible = false;
+      else obj.traverse?.((c) => { if (c.userData?.isCadLabel) c.visible = false; });
+    }
 
     root.add(obj);
   }

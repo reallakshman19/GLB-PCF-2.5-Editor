@@ -6,7 +6,9 @@
  */
 
 export class SceneSelectionHighlighter {
-  constructor() {
+  constructor(highlightHex = 0xf59e0b, emissiveHex = 0x223344) {
+    this._highlightHex = highlightHex;
+    this._emissiveHex = emissiveHex;
     this._entries = [];
     this._highlightedIds = new Set();
     this._singleMesh = null;
@@ -47,14 +49,14 @@ export class SceneSelectionHighlighter {
         material: emissive,
         originalColor: emissive.emissive.clone(),
       });
-      emissive.emissive.setHex(0x223344);
+      emissive.emissive.setHex(this._emissiveHex);
       return;
     }
     const colorMat = materials.find((m) => m?.color && typeof m.color.clone === 'function');
     if (colorMat) {
       const originalMaterial = node.material;
       const cloned = colorMat.clone();
-      cloned.color.setHex(0xf59e0b);
+      cloned.color.setHex(this._highlightHex);
       node.material = cloned;
       this._entries.push({
         node,

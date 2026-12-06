@@ -98,7 +98,7 @@ function selectComponent(component, mesh = null, reason = 'select-component') {
   emit('component-selected', { id: _selectedComponentId, comp: _selectedComponent, component: _selectedComponent, mesh: mesh || null, reason, at: Date.now() });
 }
 function handleScenePick(ev) {
-  if (!_sceneRenderer) return;
+  if (!_sceneRenderer || _cad.hasDocument?.()) return;
   if (ev.target?.closest?.('.hud-overlay')) return;
   const hudMode = _hudApi?.getState?.()?.mode;
   if (hudMode && hudMode !== 'idle') return;
@@ -211,12 +211,21 @@ function buildViewerUiBindingsConfig() {
     onToggleLineDiagram: (enabled) => setViewerMode(enabled ? VIEWER_UI_MODES.stick : VIEWER_UI_MODES.draft2d),
     onCameraAction: (action, payload) => {
       if (action === 'fit-all') _sceneRenderer?.fitAll?.();
-      if (action === 'set-view') _sceneRenderer?.setView?.(payload);
+      if (action === 'set-view') { _sceneRenderer?.setView?.(payload); _cad.viewCube?.setActivePreset?.(payload); }
+      if (action === 'toggle-view-cube') _cad.viewCube?.toggle?.();
     },
-    onHeatmapChange: (field) => _sceneRenderer?.setHeatmap?.(field || 'none', getSceneComponents()),
+    onHeatmapChange: (field) => {
+      const f = field || 'none';
+      const res = _sceneRenderer?.setHeatmap?.(f, getSceneComponents());
+      setViewerStatus(f === 'none' ? 'Heatmap cleared' : `Heatmap: ${f}${res?.mode === 'cad' ? ' (CAD)' : ''}`, f === 'none' ? 'idle' : 'ok');
+    },
     onLabelsVisibleChange: (visible) => _sceneRenderer?.setLabelsVisible?.(Boolean(visible)),
     onThemeChange: (theme) => _sceneRenderer?.setTheme?.(theme || 'NavisDark'),
-    onExportGlb: async () => _sceneRenderer?.exportGLB?.(),
+    onExportGlb: async () => {
+      const res = await _sceneRenderer?.exportGLB?.();
+      if (res?.ok) setViewerStatus('GLB download requested (scene.glb)', 'ok');
+      else if (res?.error) setViewerStatus(`GLB export failed: ${res.error}`, 'error');
+    },
     onExportDxf: () => {
       if (_cad.hasDocument()) {
         _cad.saveDxf();
@@ -233,7 +242,7 @@ function buildViewerUiBindingsConfig() {
         sourceName: _cad.session?.sourceName || 'DXF Export',
         sceneComponents: getSceneComponents(),
       });
-      if (!res.ok) setViewerStatus(res.message, 'error');
+      setViewerStatus(res.ok ? 'UXML download requested (scene.uxml)' : res.message, res.ok ? 'ok' : 'error');
     },
     onOpenMasterDb: () => _masterDbPopup?.open?.(),
     onShowHudLineMode: () => (ensureCadWorkspace() ? _cad.activateDraftTool('line') : _hudApi?.showLineMode?.()),
@@ -261,10 +270,11 @@ function buildViewerUiBindingsConfig() {
     onPanelChange: (panelKey, open) => {
       const tone = open ? 'active' : 'idle';
       if (panelKey === 'layers') { _cad.layerManager?.toggle(open); setViewerStatus(open ? 'Layer manager open' : 'Layer manager closed', tone); return; }
-      if (panelKey === 'macro') { setViewerStatus(open ? 'Macro tray open' : 'Macro tray closed', tone); return; }
+      if (panelKey === 'macro') { if (open) _macroTerminalApi?.updateBadges?.(); setViewerStatus(open ? 'Macro tray open' : 'Macro tray closed', tone); return; }
       if (panelKey === 'inspector') { setViewerStatus(open ? 'Inspector open' : 'Inspector collapsed', tone); return; }
       if (panelKey === 'leftPalette') { setViewerStatus(open ? 'Left tools expanded' : 'Left tools collapsed', tone); return; }
-      if (panelKey === 'rightViewbar') setViewerStatus(open ? 'View bar expanded' : 'View bar collapsed', tone);
+      if (panelKey === 'rightViewbar') { setViewerStatus(open ? 'View bar expanded' : 'View bar collapsed', tone); return; }
+      if (panelKey === 'viewLock') _sceneRenderer?.setLocked?.(open, setViewerStatus);
     },
     onSelect: (componentId) => {
       if (_selectedComponentId === componentId) return;
@@ -477,6 +487,7 @@ export function initViewerTab() {
     },
     setActiveToolUi: (tool) => _viewerUiStore?.dispatch({ type: VIEWER_UI_ACTIONS.setActiveTool, tool: tool || null }),
     clearActiveToolUi: () => _viewerUiStore?.dispatch({ type: VIEWER_UI_ACTIONS.setActiveTool, tool: null }),
+    syncCadHud: (prompt, tool = null) => _hudApi?.setCadStatus?.(prompt, tool),
     syncDraftAidUi: (kind, enabled, extra = {}) => {
       if (!_viewerUiStore) return;
       if (kind === 'snap') {

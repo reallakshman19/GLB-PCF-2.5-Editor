@@ -60,11 +60,12 @@
       height: 38px;
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 6px;
       padding: 0 10px;
       border-bottom: 1px solid var(--steel, #3a4255);
       background: var(--bg-1, #141720);
       flex-shrink: 0;
+      min-width: 0;
     }
 
     .hifi-brand {
@@ -132,14 +133,18 @@
     }
 
     .hifi-icon-btn {
-      width: 26px;
+      min-width: 26px;
       height: 26px;
+      padding: 0 8px;
+      flex-shrink: 0;
       border-radius: 4px;
       border: 1px solid var(--steel, #3a4255);
       background: var(--bg-3, #252a3a);
       color: var(--text-secondary, #94a3b8);
       cursor: pointer;
-      font-size: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
     }
 
     #hifi-main {
@@ -239,6 +244,10 @@
       font-size: 11px;
       color: var(--text-muted, #64748b);
       min-width: 110px;
+      max-width: 260px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       text-align: right;
     }
 
@@ -251,16 +260,36 @@
 
     #hifi-left-palette {
       width: 56px;
+      position: relative;
       border-right: 1px solid var(--steel, #3a4255);
       background: var(--bg-1, #141720);
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 4px;
-      padding: 6px 4px 8px;
+      padding: 6px 4px 4px;
       overflow: hidden;
       flex-shrink: 0;
       transition: width 0.16s ease, padding 0.16s ease;
+    }
+
+    #hifi-left-palette-more {
+      width: 100%;
+      height: 16px;
+      border: 1px solid var(--steel, #3a4255);
+      border-radius: 4px;
+      background: var(--bg-2, #1c2030);
+      color: var(--amber, #f59e0b);
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      flex-shrink: 0;
+      padding: 0;
+    }
+
+    #hifi-left-palette.collapsed #hifi-left-palette-more {
+      display: none;
     }
 
     .hifi-rail-toggle {
@@ -336,7 +365,7 @@
     }
 
     #hifi-viewer-canvas canvas,
-    #hifi-viewer-canvas > div {
+    #hifi-viewer-canvas > div:not(.cad-hover-badge):not(.cad-context-menu):not(.cad-inline-text-prompt) {
       position: absolute;
       inset: 0;
     }
@@ -458,8 +487,10 @@
     }
 
     #hifi-macro-tray.open {
-      max-height: 300px;
-      overflow-y: auto;
+      max-height: min(46vh, 380px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
     }
 
     #hifi-panel-debug {
@@ -632,23 +663,23 @@
 #hifi-canvas-snapbar {
   left: 12px;
   right: 12px;
-  bottom: 10px;
+  bottom: 8px;
   min-height: 24px;
   border-radius: 6px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 0 10px;
+  gap: 3px 6px;
+  padding: 3px 10px;
   font-size: 10px;
   white-space: nowrap;
-  overflow: hidden;
 }
 
 #hifi-cad-cmdbar {
   position: absolute;
   left: 12px;
   right: 12px;
-  bottom: 40px;
+  bottom: 50px;
   min-height: 28px;
   z-index: 19;
   border-radius: 6px;
@@ -746,6 +777,7 @@
       <button class="hifi-nav-tab" id="hifi-tab-debug" role="tab">Debug</button>
       <button class="hifi-nav-tab" id="hifi-tab-design" role="tab">Design</button>
       <div class="hifi-topbar-spacer"></div>
+      <span id="hifi-active-file-pill" title="No DXF loaded" style="max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-family:var(--font-code,monospace);color:var(--text-secondary,#94a3b8);padding:2px 8px;border:1px solid var(--steel,#3a4255);border-radius:4px;background:var(--bg-2,#1c2030);">No DXF</span>
       <button class="hifi-icon-btn" id="hifi-theme-toggle" title="Toggle light/dark">THEME</button>
     </header>
 
@@ -853,6 +885,7 @@
               <button class="hifi-palette-btn" id="hifi-btn-convert-bend" title="Auto bend">AB</button>
               <button class="hifi-palette-btn" id="hifi-btn-convert-tee" title="Auto tee">AT</button>
             </div>
+            <button type="button" id="hifi-left-palette-more" title="Scroll more tools">&#9662; More</button>
           </aside>
 
           <div id="hifi-viewer-stage">
@@ -892,8 +925,8 @@
               <button class="hifi-view-btn" id="hifi-btn-fit-viewbar">Fit</button>
               <button class="hifi-view-btn" id="hifi-btn-snap-toggle">Snap</button>
               <button class="hifi-view-btn" id="hifi-btn-layer-toggle">Layers</button>
-              <button class="hifi-view-btn" id="hifi-btn-lock-view">Lock</button>
-              <button class="hifi-view-btn hifi-viewcube-btn" id="hifi-btn-view-cube">Cube</button>
+              <button class="hifi-view-btn" id="hifi-btn-lock-view" title="Lock or unlock viewport camera (pan & zoom)">Lock</button>
+              <button class="hifi-view-btn hifi-viewcube-btn" id="hifi-btn-view-cube" title="Toggle interactive 3D ViewCube">Cube</button>
             </div>
           </aside>
 

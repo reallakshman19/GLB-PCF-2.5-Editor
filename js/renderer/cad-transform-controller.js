@@ -536,6 +536,21 @@ export class CadTransformController {
         ev.preventDefault();
         ev.stopPropagation();
       }
+      return;
+    }
+    if (ev.key === 'Enter' && this.activeTool && this.step === 0) {
+      const isTyping = /input|textarea|select/i.test(ev.target?.tagName || '');
+      if (isTyping) return;
+      const selIds = this.targetEntityIds.length
+        ? this.targetEntityIds
+        : (this.cadSession?.selectionManager?.getIds() || []);
+      if (selIds.length > 0) {
+        this.targetEntityIds = [...selIds];
+        this.step = 1;
+        this._updatePrompt();
+        ev.preventDefault();
+        ev.stopPropagation();
+      }
     }
   }
 

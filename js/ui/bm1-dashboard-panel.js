@@ -114,11 +114,12 @@ function ensureBm1DashboardStyles() {
   style.textContent = `
     .${BM1_DASHBOARD_PANEL_CLASS} {
       position: absolute;
+      box-sizing: border-box;
       left: 12px;
-      top: 48px;
+      top: 76px;
       z-index: 22;
       width: min(360px, calc(100% - 24px));
-      max-height: calc(100% - 92px);
+      max-height: calc(100% - 178px);
       overflow: auto;
       padding: 10px;
       border: 1px solid rgba(15, 23, 42, 0.18);

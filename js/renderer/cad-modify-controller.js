@@ -54,6 +54,7 @@ export const CadModifyTool = Object.freeze({
   AUTO_TEE: 'AUTO_TEE',
   EXPLODE: 'EXPLODE',
   MATCHPROP: 'MATCHPROP',
+  DELETE: 'DELETE',
   DIST: 'DIST',
   AREA: 'AREA',
   ARRAY: 'ARRAY',
@@ -180,6 +181,9 @@ export class CadModifyController {
     if ([CadUtilityTool.EXPLODE, CadUtilityTool.MATCHPROP, CadUtilityTool.DIST, CadUtilityTool.AREA, CadUtilityTool.ARRAY, CadUtilityTool.SELECTSIMILAR].includes(upper)) {
       return this.utilityController.activateTool(upper, options);
     }
+    if (upper === CadModifyTool.DELETE && (this.cadSession?.selectionManager?.count || 0) > 0) {
+      return this.deleteSelection();
+    }
 
     this.activeTool = upper;
     this.pickedEntity1 = null;
@@ -276,6 +280,8 @@ export class CadModifyController {
         return `TRIM: Click section of entity to cut`;
       case CadModifyTool.EXTEND:
         return `EXTEND: Click end of line to extend`;
+      case CadModifyTool.DELETE:
+        return `DELETE: Click entity to erase [Esc: Cancel]`;
       default:
         return '';
     }
@@ -291,7 +297,7 @@ export class CadModifyController {
 
   _resolveNearbyEntity(pt) {
     if (!pt || !this.cadSession?.hasDocument?.()) return null;
-    const ids = this.cadSession.spatialIndex?.searchPoint?.(pt.x, pt.y, this._getTolerance()) || [];
+    const ids = this.cadSession.spatialIndex?.searchPoint?.(pt.x, pt.y, this._getTolerance(), { preferSmallest: true }) || [];
     for (const id of ids) {
       const ent = this.cadSession.getEntity(id);
       if (ent && !ent.state?.deleted) return ent;
@@ -366,9 +372,22 @@ export class CadModifyController {
         return this._processTrim(target, clickPoint);
       case CadModifyTool.EXTEND:
         return this._processExtend(target, clickPoint);
+      case CadModifyTool.DELETE:
+        return this._processDelete(target);
       default:
         return null;
     }
+  }
+
+  _processDelete(entity) {
+    if (!entity) return null;
+    const res = this._execModify(new DeleteEntitiesCommand([entity.id]), 'DELETE_SELECTION_COMMIT', { count: 1, ids: [entity.id] });
+    if (res.ok) {
+      this.cadSession.selectionManager?.remove?.([entity.id]);
+      this.gripController?.clearSelection?.();
+      this.onPromptChange(`Deleted ${entity.type}. Click next entity to delete [Esc: Cancel]`);
+    }
+    return res;
   }
 
   handlePointerMove(ev) {
@@ -388,19 +407,27 @@ export class CadModifyController {
     const ids = this.cadSession.selectionManager?.getIds() || [];
     if (!ids.length) return null;
 
-    const cmd = new DeleteEntitiesCommand(ids);
-    const res = this.cadSession.executeCommand(cmd);
-    this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
-    this.cadSession.selectionManager?.clear();
-    this.gripController?.clearSelection();
-    this.emit('debug:trace', {
-      scope: 'cad-modify',
-      event: 'DELETE_SELECTION_COMMIT',
-      ok: true,
-      timestamp: Date.now(),
-      details: { count: ids.length, ids },
-    });
-    return res;
+    try {
+      const cmd = new DeleteEntitiesCommand(ids);
+      const res = this.cadSession.executeCommand(cmd);
+      this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
+      this.cadSession.selectionManager?.clear();
+      this.gripController?.clearSelection();
+      this.emit('debug:trace', {
+        scope: 'cad-modify',
+        event: 'DELETE_SELECTION_COMMIT',
+        ok: true,
+        timestamp: Date.now(),
+        details: { count: ids.length, ids },
+      });
+      this.onPromptChange(`Deleted ${ids.length} entity(s)`);
+      return { ok: true, ...res };
+    } catch (err) {
+      const msg = err?.message || String(err);
+      this.emit('debug:trace', { scope: 'cad-modify', event: 'DELETE_SELECTION_FAIL', ok: false, timestamp: Date.now(), details: { message: msg, ids } });
+      this.onPromptChange(`DELETE error: ${msg}`);
+      return { ok: false, error: msg };
+    }
   }
 
   handleEntityClick(entity, pickPoint = null) {

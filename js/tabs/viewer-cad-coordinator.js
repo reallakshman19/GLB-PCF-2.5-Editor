@@ -14,14 +14,19 @@ import { CadModifyController } from '../renderer/cad-modify-controller.js';
 import { CadLayerManager } from '../ui/cad/cad-layer-manager.js';
 import { CadDraftController } from '../renderer/cad-draft-controller.js';
 import { CadMarqueeController } from '../renderer/cad-marquee-controller.js';
+import { CadHoverController } from '../renderer/cad-hover-controller.js';
+import { installSpacePanArbitrator } from '../renderer/cad-viewport-controls.js';
 import { CadInsertController } from '../renderer/cad-insert-controller.js';
 import { CadAnnotateController } from '../renderer/cad-annotate-controller.js';
+import { CadContextMenu } from '../ui/cad/cad-context-menu.js';
+import { CadViewCube } from '../ui/cad/cad-view-cube.js';
 import { renderPanel } from '../ui/component-panel.js';
 import { VIEWER_UI_MODES } from '../ui/viewer-ui-state.js';
 import { VIEWER_UI_IDS, byId } from '../ui/viewer-ui-contract.js';
 import { CadCommandBar } from '../ui/cad/cad-command-bar.js';
-import { CopyEntitiesCommand } from '../../core/commands/cad/index.js';
-import { collectVisibleEntities, collectSimilarEntities } from '../ui/cad/cad-selection-helpers.js';
+import {
+  applySelectionOp, collectSimilarEntities, copySelectionOp, pasteClipboardOp, selectAllVisibleOp, selectSimilarOp, zoomToSelectionOp,
+} from '../ui/cad/cad-selection-helpers.js';
 import {
   createBlockFromSelectionOp,
   cutSelectionOp,
@@ -33,7 +38,7 @@ const MODIFY_TOOLS = new Set([
   'MOVE', 'STRETCH', 'ROTATE', 'SCALE', 'COPY', 'MIRROR',
   'BREAK', 'JOIN', 'AUTO_BEND', 'AUTO_TEE',
   'FILLET', 'CHAMFER', 'OFFSET', 'TRIM', 'EXTEND',
-  'EXPLODE', 'MATCHPROP', 'DIST',
+  'EXPLODE', 'MATCHPROP', 'DIST', 'DELETE',
   'ARRAY', 'AREA', 'SELECTSIMILAR',
 ]);
 
@@ -46,6 +51,10 @@ export class ViewerCadCoordinator {
     this.layerManager = null;
     this.draftController = null;
     this.marqueeController = null;
+    this.hoverController = null;
+    this.contextMenu = null;
+    this.viewCube = null;
+    this._panArbitrator = null;
     this.inspectorController = null;
     this.insertController = null;
     this.annotateController = null;
@@ -61,13 +70,16 @@ export class ViewerCadCoordinator {
 
   _handlePromptChange(prompt) {
     if (!this._ctx) return;
-    this.commandBar?.setPrompt(this.isAnyToolActive() ? prompt : '');
+    const active = this.isAnyToolActive();
+    this.commandBar?.setPrompt(active ? prompt : '');
+    if (!active) this._ctx.clearActiveToolUi?.();
     if (prompt) {
-      this._ctx.setViewerStatus(prompt, 'active');
+      const tone = /error|failed|cannot/i.test(prompt) ? 'error' : (active ? 'active' : 'ok');
+      this._ctx.setViewerStatus(prompt, tone);
     } else {
       this._ctx.setViewerStatus('Ready', 'idle');
-      if (!this.isAnyToolActive()) this._ctx.clearActiveToolUi?.();
     }
+    this._ctx.syncCadHud?.(active ? prompt : '');
   }
 
   init(ctx) {
@@ -81,7 +93,11 @@ export class ViewerCadCoordinator {
 
     this.gripController = new CadGripController({
       container, renderer, overlay: this.gripOverlay, cadSession: this.session,
-      onDeselect: () => selectComponent(null, null, 'grip-escape'), emit,
+      onDeselect: () => {
+        this.session.selectionManager?.clear?.();
+        selectComponent(null, null, 'grip-escape');
+        setViewerStatus('Selection cleared', 'idle');
+      }, emit,
     });
     this.modifyController = new CadModifyController({
       container, renderer, cadSession: this.session,
@@ -107,9 +123,27 @@ export class ViewerCadCoordinator {
       container: sidePanel, renderer, cadSession: this.session,
       gripController: this.gripController, emit,
     });
+    this.hoverController = new CadHoverController({
+      container, renderer, cadSession: this.session,
+      gripController: this.gripController,
+      isSelectIdle: () => !this.isAnyToolActive() && !this._panArbitrator?.isSpacePanning?.(),
+    });
+    this.contextMenu = new CadContextMenu({ container, coordinator: this, renderer });
+    this._panArbitrator = installSpacePanArbitrator({
+      container, renderer, cadSession: this.session,
+      onRightClick: (ev) => this.contextMenu?.openAt?.(ev),
+    });
+    this.viewCube = new CadViewCube({
+      container,
+      onSelectView: (preset) => renderer?.setView?.(preset),
+      onFitAll: () => renderer?.fitAll?.(),
+      isLocked: () => Boolean(renderer?._viewLocked),
+      onToggleState: (open) => byId(VIEWER_UI_IDS.viewCube)?.classList?.toggle?.('active', Boolean(open)),
+    });
     this.marqueeController = new CadMarqueeController({
       container, renderer, cadSession: this.session,
       gripController: this.gripController, draftController: this.draftController, modifyController: this.modifyController,
+      hoverController: this.hoverController, isSpacePanning: () => this._panArbitrator?.isSpacePanning?.() || false,
       onSelectionChange: (ids, entities) => {
         renderer?.highlightEntityIds?.(ids);
         this.inspectorController?.renderSelection(entities);
@@ -137,8 +171,10 @@ export class ViewerCadCoordinator {
 
     this._unsubSession = this.session.subscribe(({ reason }) => {
       this._syncDirtyIndicator();
+      this.hoverController?.clear?.();
       if (reason === 'active-layer' || reason === 'clear' || reason === 'load' || reason === 'save') {
         this._syncLayerPill();
+        this._syncActiveFileUi();
         return;
       }
       if (reason === 'execute' || reason === 'undo' || reason === 'redo') {
@@ -231,6 +267,7 @@ export class ViewerCadCoordinator {
   }
 
   hasDocument() { return Boolean(this.session?.hasDocument?.()); }
+  getDocument() { return this.session?.document || null; }
   getEntity(entityId) { return this.session?.getEntity?.(entityId) || null; }
   getRenderPrimitive(id) { return this.session?.getRenderPrimitive?.(id) || null; }
   isAnyToolActive() {
@@ -331,6 +368,18 @@ export class ViewerCadCoordinator {
       this.session.selectionManager?.clear?.();
       this.gripController?.clearSelection();
       this._ctx?.renderer?.highlightEntityIds?.([]);
+    }
+  }
+
+  _syncActiveFileUi() {
+    const name = this.hasDocument() ? (this.session?.sourceName || '') : '';
+    const pill = byId('hifi-active-file-pill');
+    if (pill) {
+      pill.textContent = name || 'No DXF';
+      pill.title = name || 'No DXF loaded';
+    }
+    if (typeof document !== 'undefined') {
+      document.title = name ? `GLB-PCF-Editor — ${name}` : 'GLB-PCF-Editor';
     }
   }
 
@@ -467,7 +516,7 @@ export class ViewerCadCoordinator {
   }
   activateModifyTool(tool, meta) {
     this._deactivateAllTools('modify');
-    if (tool === 'DELETE') {
+    if (tool === 'DELETE' && (this.session.selectionManager?.count || 0) > 0) {
       const delRes = this.modifyController?.deleteSelection?.();
       this._ctx?.clearActiveToolUi?.();
       return delRes;
@@ -484,16 +533,7 @@ export class ViewerCadCoordinator {
     return false;
   }
 
-  copySelection() {
-    if (!this.hasDocument()) return false;
-    const ids = (this.session.selectionManager?.getIds() || []).filter((id) => this.session.getEntity(id));
-    if (!ids.length) { this._ctx?.setViewerStatus('Select entities before copying (Ctrl+C)', 'idle'); return false; }
-    this._clipboardCutSnapshots = [];
-    this._clipboardIds = [...ids];
-    this._pasteCount = 0;
-    this._ctx?.setViewerStatus(`Copied ${ids.length} entity(s) to clipboard`, 'ok');
-    return true;
-  }
+  copySelection() { return copySelectionOp(this); }
   cutSelection() { return cutSelectionOp(this); }
   createBlockFromSelection(name, basePoint = null, opts = {}) { return createBlockFromSelectionOp(this, name, basePoint, opts); }
   activateBlockInsertTool(name, opts = {}) { this._deactivateAllTools('insert'); return this.insertController?.activateBlockTool?.(name, opts); }
@@ -501,63 +541,12 @@ export class ViewerCadCoordinator {
   turnOffSelectedLayers() { return runQuickLayerActionOp(this, 'LAYOFF'); }
   turnAllLayersOn() { return runQuickLayerActionOp(this, 'LAYON'); }
   makeEntityLayerCurrent() { return runQuickLayerActionOp(this, 'LAYCUR'); }
-  pasteClipboard() {
-    if (this._clipboardCutSnapshots?.length) return pasteCutSnapshotsOp(this);
-    if (!this.hasDocument() || !this._clipboardIds.length) return false;
-    const validIds = this._clipboardIds.filter((id) => {
-      const e = this.session.getEntity(id);
-      return e && !e.state?.deleted;
-    });
-    if (!validIds.length) return false;
-    const offset = (++this._pasteCount) * 250;
-    const cmd = new CopyEntitiesCommand(validIds, offset, offset);
-    const res = this.session.executeCommand(cmd);
-    this._ctx?.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
-    const clones = cmd.createdEntities || [];
-    if (clones.length) {
-      const cloneIds = clones.map((c) => c.id);
-      this.session.selectionManager?.select(cloneIds);
-      this.gripController?.setSelectedEntities(clones, this.session.document);
-      this._ctx?.renderer?.highlightEntityIds?.(cloneIds);
-      this.inspectorController?.renderSelection(clones);
-    }
-    this._ctx?.setViewerStatus(`Pasted ${clones.length} entity(s)`, 'ok');
-    return clones;
-  }
-
-  _applySelection(entities, label) {
-    const ids = entities.map((e) => e.id);
-    this.session.selectionManager?.select?.(ids);
-    this.gripController?.setSelectedEntities?.(entities, this.session.document);
-    this._ctx?.renderer?.highlightEntityIds?.(ids);
-    this.inspectorController?.renderSelection?.(entities);
-    this._ctx?.setViewerStatus(label, ids.length ? 'ok' : 'idle');
-    return entities;
-  }
-
-  selectAllVisible() {
-    if (!this.hasDocument()) return [];
-    const visible = collectVisibleEntities(this.session.document);
-    return this._applySelection(visible, `Selected ${visible.length} visible entity(s)`);
-  }
-
-  selectSimilar(seedEntity = null) {
-    if (!this.hasDocument()) return [];
-    const doc = this.session.document;
-    let seed = seedEntity;
-    if (!seed) {
-      const firstId = this.session.selectionManager?.getIds?.()?.[0];
-      seed = firstId ? this.session.getEntity(firstId) : null;
-    }
-    if (!seed || seed.state?.deleted) {
-      this._ctx?.setViewerStatus('SELECTSIMILAR: Select or click a source entity first', 'idle');
-      return [];
-    }
-    const seedType = String(seed.type || '').toUpperCase();
-    const seedLayer = String(seed.layerId || '0');
-    const matched = collectSimilarEntities(doc, seed);
-    return this._applySelection(matched, `SELECTSIMILAR: ${matched.length} ${seedType} on layer '${seedLayer}'`);
-  }
+  pasteClipboard() { return pasteClipboardOp(this, pasteCutSnapshotsOp); }
+  _applySelection(entities, label) { return applySelectionOp(this, entities, label); }
+  clearSelection() { return applySelectionOp(this, [], 'Selection cleared'); }
+  zoomToSelection() { return zoomToSelectionOp(this); }
+  selectAllVisible() { return selectAllVisibleOp(this); }
+  selectSimilar(seedEntity = null) { return selectSimilarOp(this, seedEntity, collectSimilarEntities); }
 
   destroy() {
     if (typeof window !== 'undefined' && this._keyHandler) {
@@ -571,6 +560,10 @@ export class ViewerCadCoordinator {
     this._keyHandler = null;
     this._unsubSession?.();
     this._unsubSession = null;
+    this._panArbitrator?.destroy?.(); this._panArbitrator = null;
+    this.contextMenu?.destroy?.(); this.contextMenu = null;
+    this.viewCube?.destroy?.(); this.viewCube = null;
+    this.hoverController?.destroy?.(); this.hoverController?.detach?.(); this.hoverController = null;
     this.gripController?.destroy?.(); this.gripController = null;
     this.gripOverlay?.destroy?.(); this.gripOverlay = null;
     this.modifyController?.destroy?.(); this.modifyController = null;

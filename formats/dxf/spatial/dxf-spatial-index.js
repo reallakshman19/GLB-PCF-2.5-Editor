@@ -2,6 +2,8 @@ import {SpatialIndex2D} from '../../../core/spatial/spatial-index-2d.js';
 import {computePointsBounds,boundsContains} from './entity-bounds.js';
 import {sourcePaths,pathBoundsPoints,pathVisible,pathDistance,pathCrosses} from './native-selection-geometry.js';
 const box=b=>({minX:b.minX??b.min.x,minY:b.minY??b.min.y,maxX:b.maxX??b.max.x,maxY:b.maxY??b.max.y});
+const boxArea=item=>Math.max(0,(item.maxX-item.minX)*(item.maxY-item.minY));
+const boxSpan=item=>Math.max(0,(item.maxX-item.minX)+(item.maxY-item.minY));
 function primitivePaths(p) {
   if(p.unbounded)return [{kind:'unbounded',...p.unbounded,visible:p.style?.visible!==false}];
   const type=p.type?.toUpperCase();
@@ -65,8 +67,28 @@ export class DxfSpatialIndex {
   }
   searchPoint(x,y,tolerance=5,options={}) {
     if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(tolerance)||tolerance<0)throw new Error('Invalid point query');
-    return [...this.tree.searchPoint(x,y,tolerance),...this.unboundedItems.values()].map(item=>({item,distance:this.eligiblePaths(item,options).reduce((min,p)=>Math.min(min,pathDistance({x,y},p)),Infinity)}))
-      .filter(row=>row.distance<=tolerance+1e-10).sort((a,b)=>a.distance-b.distance || a.item.id.localeCompare(b.item.id)).map(row=>row.item.id);
+    const tieTol=Math.max(tolerance*0.02,1e-6);
+    return [...this.tree.searchPoint(x,y,tolerance),...this.unboundedItems.values()].map(item=>({item,area:boxArea(item),span:boxSpan(item),distance:this.eligiblePaths(item,options).reduce((min,p)=>Math.min(min,pathDistance({x,y},p)),Infinity)}))
+      .filter(row=>row.distance<=tolerance+1e-10).sort((a,b)=>((options.preferSmallest&&Math.abs(a.distance-b.distance)<=tieTol)?((Math.abs(a.area-b.area)>1e-6?(a.area-b.area):(Math.abs(a.span-b.span)>1e-6?(a.span-b.span):0))):(a.distance-b.distance))||a.item.id.localeCompare(b.item.id)).map(row=>row.item.id);
+  }
+  searchProjectedBox(ndcRect,projectPoint,windowMode=true,options={}) {
+    const q=box(ndcRect);
+    const out=[];
+    for(const item of [...this.itemMap.values()]) {
+      const paths=this.eligiblePaths(item,options);
+      if(!paths.length||(windowMode&&paths.some(p=>p.kind==='unbounded')))continue;
+      const b=item.bounds;if(!b?.valid)continue;
+      const zs=[b.min.z??0,b.max.z??0],xs=[b.min.x,b.max.x],ys=[b.min.y,b.max.y];
+      let pMinX=Infinity,pMinY=Infinity,pMaxX=-Infinity,pMaxY=-Infinity,allIn=true;
+      for(const x of xs)for(const y of ys)for(const z of zs){
+        const pt=projectPoint(x,y,z);
+        if(!pt||!Number.isFinite(pt.x)||!Number.isFinite(pt.y)){allIn=false;continue;}
+        pMinX=Math.min(pMinX,pt.x);pMaxX=Math.max(pMaxX,pt.x);pMinY=Math.min(pMinY,pt.y);pMaxY=Math.max(pMaxY,pt.y);
+        if(pt.x<q.minX||pt.x>q.maxX||pt.y<q.minY||pt.y>q.maxY)allIn=false;
+      }
+      if(windowMode?allIn:(pMaxX>=q.minX&&pMinX<=q.maxX&&pMaxY>=q.minY&&pMinY<=q.maxY))out.push(item.id);
+    }
+    return out;
   }
   searchWindow(window,options={}) {
     const q=box(window);return [...this.tree.search(q),...this.unboundedItems.values()].filter(item=>{

@@ -32,6 +32,8 @@ export class CadMarqueeController {
     modifyController = null,
     insertController = null,
     annotateController = null,
+    hoverController = null,
+    isSpacePanning = null,
     onSelectionChange = null,
     emit = null,
   } = {}) {
@@ -43,11 +45,14 @@ export class CadMarqueeController {
     this.modifyController = modifyController;
     this.insertController = insertController;
     this.annotateController = annotateController;
+    this.hoverController = hoverController;
+    this.isSpacePanning = isSpacePanning || (() => false);
     this.onSelectionChange = onSelectionChange || (() => {});
     this.emit = emit || (() => {});
 
     this.isDragging = false;
     this.startScreen = null;
+    this.startNdc = null;
     this.startWorld = null;
     this.isWindowMode = true; // true = Left-to-Right (Window), false = Right-to-Left (Crossing)
     this.marqueeEl = null;
@@ -84,28 +89,78 @@ export class CadMarqueeController {
     const onPointerDown = (ev) => this.handlePointerDown(ev);
     const onPointerMove = (ev) => this.handlePointerMove(ev);
     const onPointerUp = (ev) => this.handlePointerUp(ev);
+    const onCancel = () => this._cancelDrag();
+    const onKeyDown = (ev) => this.handleKeyDown(ev);
 
-    container.addEventListener('pointerdown', onPointerDown);
+    container.addEventListener('pointerdown', onPointerDown, true);
     container.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('blur', onCancel);
+    window.addEventListener('keydown', onKeyDown);
 
-    this._boundHandlers = { onPointerDown, onPointerMove, onPointerUp };
+    this._boundHandlers = { onPointerDown, onPointerMove, onPointerUp, onCancel, onKeyDown };
   }
 
   detachEvents() {
     if (!this._boundHandlers) return;
-    const { onPointerDown, onPointerMove, onPointerUp } = this._boundHandlers;
+    const { onPointerDown, onPointerMove, onPointerUp, onCancel, onKeyDown } = this._boundHandlers;
     if (this.container) {
-      this.container.removeEventListener('pointerdown', onPointerDown);
+      this.container.removeEventListener('pointerdown', onPointerDown, true);
       this.container.removeEventListener('pointermove', onPointerMove);
     }
     if (typeof window !== 'undefined') {
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('blur', onCancel);
+      window.removeEventListener('keydown', onKeyDown);
     }
     this._boundHandlers = null;
     if (this.marqueeEl && this.marqueeEl.parentNode) {
       this.marqueeEl.parentNode.removeChild(this.marqueeEl);
       this.marqueeEl = null;
+    }
+  }
+
+  _cancelDrag() {
+    if (!this.isDragging) return;
+    this.isDragging = false;
+    this.startScreen = null;
+    this.startNdc = null;
+    this.startWorld = null;
+    if (this.marqueeEl) this.marqueeEl.style.display = 'none';
+    if (this.container) this.container.style.cursor = '';
+    if (this.renderer?._controls && !this.renderer?._viewLocked) {
+      this.renderer._controls.enabled = true;
+    }
+  }
+
+  _isSelectToolIdle() {
+    return !(
+      this.draftController?.isToolActive?.() ||
+      this.insertController?.isToolActive?.() ||
+      this.annotateController?.isToolActive?.() ||
+      this.modifyController?.isToolActive?.() ||
+      this.gripController?.isInteractionActive?.()
+    );
+  }
+
+  handleKeyDown(ev) {
+    if (ev.key !== 'Escape' || !this.cadSession?.hasDocument?.()) return;
+    const tag = document?.activeElement?.tagName?.toUpperCase?.() || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (this.isDragging) {
+      this._cancelDrag();
+      ev.preventDefault?.();
+      return;
+    }
+    if (!this._isSelectToolIdle()) return;
+    const selManager = this.cadSession.selectionManager;
+    if (selManager && selManager.count > 0) {
+      selManager.clear();
+      this.gripController?.clearSelection?.();
+      this.onSelectionChange([], []);
+      ev.preventDefault?.();
     }
   }
 
@@ -127,8 +182,8 @@ export class CadMarqueeController {
   }
 
   handlePointerDown(ev) {
-    if (ev.button !== 0 || !this.cadSession?.hasDocument?.()) return;
-    if (ev.target?.closest?.('.hud-overlay, .masterdb-popup-portal, .hifi-layer-panel, #hifi-cad-cmdbar')) return;
+    if (ev.button !== 0 || !this.cadSession?.hasDocument?.() || this.isSpacePanning?.()) return;
+    if (ev.target?.closest?.('.hud-overlay, .masterdb-popup-portal, .hifi-layer-panel, #hifi-cad-cmdbar, .cad-context-menu')) return;
 
     // Yield precedence to active drafting, insert, annotate, or pick-first modify tools
     if (this.draftController?.isToolActive?.()) return;
@@ -139,20 +194,23 @@ export class CadMarqueeController {
     // Yield precedence to grip interactions (hovering over grip or hot grip drag)
     if (this.gripController?.isInteractionActive?.() || this.gripController?.hoveredGrip) return;
 
-    const rect = this.container.getBoundingClientRect();
-    const screenX = ev.clientX - rect.left;
-    const screenY = ev.clientY - rect.top;
-
+    const ndc = this._getNdc(ev);
+    if (!ndc) return;
+    const screenX = ev.clientX - ndc.rect.left;
+    const screenY = ev.clientY - ndc.rect.top;
     const worldPt = this._pickWorldPoint(ev, 0);
-    if (!worldPt) return;
 
     this.isDragging = true;
     this.startScreen = { x: screenX, y: screenY };
-    this.startWorld = { ...worldPt };
+    this.startNdc = { x: ndc.x, y: ndc.y };
+    this.startWorld = worldPt ? { ...worldPt } : null;
+    this.hoverController?.clear?.();
+    if (this.container) this.container.style.cursor = 'crosshair';
 
     if (this.renderer?._controls) {
       this.renderer._controls.enabled = false;
     }
+    ev.stopPropagation?.();
 
     try {
       this.container.setPointerCapture?.(ev.pointerId);
@@ -179,11 +237,10 @@ export class CadMarqueeController {
       return;
     }
 
-    // Direction detection:
-    // Left-to-Right (currX >= startScreen.x): Blue Window selection (enclosed)
-    // Right-to-Left (currX < startScreen.x): Green Crossing selection (intersecting/enclosed)
+    // Direction detection: Left-to-Right = Window (blue), Right-to-Left = Crossing (green)
     const isWindow = currX >= this.startScreen.x;
     this.isWindowMode = isWindow;
+    const isRemove = Boolean(ev.altKey);
 
     Object.assign(this.marqueeEl.style, {
       display: 'block',
@@ -191,8 +248,12 @@ export class CadMarqueeController {
       top: `${minY}px`,
       width: `${width}px`,
       height: `${height}px`,
-      border: isWindow ? '1.5px solid #2563eb' : '1.5px dashed #16a34a',
-      backgroundColor: isWindow ? 'rgba(37, 99, 235, 0.16)' : 'rgba(22, 163, 74, 0.16)',
+      border: isRemove
+        ? '1.5px dashed #ef4444'
+        : (isWindow ? '1.5px solid #2563eb' : '1.5px dashed #16a34a'),
+      backgroundColor: isRemove
+        ? 'rgba(239, 68, 68, 0.14)'
+        : (isWindow ? 'rgba(37, 99, 235, 0.16)' : 'rgba(22, 163, 74, 0.16)'),
     });
   }
 
@@ -205,91 +266,114 @@ export class CadMarqueeController {
     return false;
   }
 
+  _isPlanView() {
+    const cam = this.renderer?._camera;
+    const THREE = this.renderer?.getThree?.();
+    if (!cam?.getWorldDirection || !THREE?.Vector3) return true;
+    const dir = new THREE.Vector3();
+    cam.getWorldDirection(dir);
+    return Math.abs(dir.z) >= 0.7;
+  }
+
   handlePointerUp(ev) {
     if (!this.isDragging) return;
     this.isDragging = false;
-
-    if (this.marqueeEl) {
-      this.marqueeEl.style.display = 'none';
-    }
-
-    if (this.renderer?._controls) {
+    if (this.marqueeEl) this.marqueeEl.style.display = 'none';
+    if (this.container) this.container.style.cursor = '';
+    if (this.renderer?._controls && !this.renderer?._viewLocked) {
       this.renderer._controls.enabled = true;
     }
+    try { this.container.releasePointerCapture?.(ev.pointerId); } catch (_) {}
 
-    try {
-      this.container.releasePointerCapture?.(ev.pointerId);
-    } catch (_) {}
+    const startScreen = this.startScreen;
+    const startNdc = this.startNdc;
+    const startWorld = this.startWorld;
+    this.startScreen = null;
+    this.startNdc = null;
+    this.startWorld = null;
+    if (!startScreen) return;
 
-    if (!this.startScreen || !this.startWorld) return;
-
-    const rect = this.container.getBoundingClientRect();
+    const ndc = this._getNdc(ev);
+    const rect = ndc?.rect || this.container.getBoundingClientRect();
     const currX = ev.clientX - rect.left;
     const currY = ev.clientY - rect.top;
+    const selManager = this.cadSession?.selectionManager;
+    const spatialIndex = this.cadSession?.spatialIndex;
+    const distPx = Math.hypot(currX - startScreen.x, currY - startScreen.y);
 
-    const distPx = Math.hypot(currX - this.startScreen.x, currY - this.startScreen.y);
     if (distPx < 4) {
-      const pickPt = this._pickWorldPoint(ev, 0) || this.startWorld;
-      const selManager = this.cadSession?.selectionManager;
-      const spatialIndex = this.cadSession?.spatialIndex;
-      this.startScreen = null;
-      this.startWorld = null;
-      if (pickPt && selManager && spatialIndex) {
+      const pickPt = this._pickWorldPoint(ev, 0) || startWorld;
+      const hoverId = this.hoverController?.getActiveHoverId?.() || null;
+      let hitId = hoverId;
+      if (!hitId && pickPt && spatialIndex) {
         const cam = this.renderer?._camera;
         const tol = cam?.isOrthographicCamera
-          ? Math.max((8 * ((cam.top - cam.bottom) / (cam.zoom || 1))) / Math.max(rect.height, 1), 1)
-          : 10;
-        const hits = spatialIndex.searchPoint(pickPt.x, pickPt.y, tol);
-        if (hits.length > 0) {
-          this._suppressClickUntil = Date.now() + 250;
-          selManager.select([hits[0]], { mode: ev.shiftKey ? SELECTION_MODES.TOGGLE : SELECTION_MODES.SET });
-          const selectedIds = selManager.getIds();
-          const selectedEntities = selectedIds.map((id) => this.cadSession.getEntity(id)).filter(Boolean);
-          this.gripController?.setSelectedEntities(selectedEntities, this.cadSession.document);
-          this.onSelectionChange(selectedIds, selectedEntities);
-          return;
-        }
+          ? Math.max((9 * ((cam.top - cam.bottom) / (cam.zoom || 1))) / Math.max(rect.height, 1), 1)
+          : Math.max((cam?.position?.distanceTo?.(this.renderer?._controls?.target) || 500) * 0.015, 2);
+        const hits = spatialIndex.searchPoint(pickPt.x, pickPt.y, tol, { preferSmallest: true });
+        if (hits.length > 0) hitId = hits[0];
       }
-      // Point click on empty canvas: deselect unless Shift is held
-      if (!ev.shiftKey) {
-        this.cadSession?.selectionManager?.clear();
-        this.gripController?.clearSelection();
+      if (!hitId && ndc && this.renderer?.pick) {
+        const meshHit = this.renderer.pick(ndc.x, ndc.y);
+        hitId = meshHit?.comp?.sourceEntityId || meshHit?.comp?.id || null;
+      }
+      this._suppressClickUntil = Date.now() + 250;
+      if (hitId && selManager) {
+        const clickMode = ev.altKey
+          ? SELECTION_MODES.REMOVE
+          : (ev.shiftKey ? SELECTION_MODES.TOGGLE : SELECTION_MODES.SET);
+        selManager.select([hitId], clickMode);
+        const selectedIds = selManager.getIds();
+        const selectedEntities = selectedIds.map((id) => this.cadSession.getEntity(id)).filter(Boolean);
+        this.gripController?.setSelectedEntities(selectedEntities, this.cadSession.document);
+        this.onSelectionChange(selectedIds, selectedEntities);
+        return;
+      }
+      if (!ev.shiftKey && !ev.altKey) {
+        selManager?.clear?.();
+        this.gripController?.clearSelection?.();
         this.onSelectionChange([], []);
       }
       return;
     }
 
-    // Prevent trailing browser 'click' from wiping out the marquee selection
     this._suppressClickUntil = Date.now() + 300;
-
     const endWorld = this._pickWorldPoint(ev, 0);
-    if (!endWorld) return;
-
-    const box = {
-      minX: Math.min(this.startWorld.x, endWorld.x),
-      maxX: Math.max(this.startWorld.x, endWorld.x),
-      minY: Math.min(this.startWorld.y, endWorld.y),
-      maxY: Math.max(this.startWorld.y, endWorld.y),
-    };
-
-    const selManager = this.cadSession.selectionManager;
-    const spatialIndex = this.cadSession.spatialIndex;
-    const mode = ev.shiftKey ? SELECTION_MODES.ADD : SELECTION_MODES.SET;
+    const mode = ev.altKey
+      ? SELECTION_MODES.REMOVE
+      : (ev.shiftKey ? SELECTION_MODES.ADD : SELECTION_MODES.SET);
+    let box = null;
 
     if (selManager && spatialIndex) {
-      if (this.isWindowMode) {
-        selManager.selectWindow(box, spatialIndex, { mode });
-      } else {
-        selManager.selectCrossing(box, spatialIndex, { mode });
+      if (startWorld && endWorld && this._isPlanView()) {
+        box = {
+          minX: Math.min(startWorld.x, endWorld.x),
+          maxX: Math.max(startWorld.x, endWorld.x),
+          minY: Math.min(startWorld.y, endWorld.y),
+          maxY: Math.max(startWorld.y, endWorld.y),
+        };
+        if (this.isWindowMode) selManager.selectWindow(box, spatialIndex, { mode });
+        else selManager.selectCrossing(box, spatialIndex, { mode });
+      } else if (startNdc && ndc && spatialIndex.searchProjectedBox && this.renderer?.projectWorldToNdc) {
+        const ndcRect = {
+          minX: Math.min(startNdc.x, ndc.x),
+          maxX: Math.max(startNdc.x, ndc.x),
+          minY: Math.min(startNdc.y, ndc.y),
+          maxY: Math.max(startNdc.y, ndc.y),
+        };
+        const ids = spatialIndex.searchProjectedBox(ndcRect, (x, y, z) => this.renderer.projectWorldToNdc(x, y, z), this.isWindowMode);
+        selManager.select(ids, mode);
       }
 
       const selectedIds = selManager.getIds();
-      const selectedEntities = selectedIds
-        .map((id) => this.cadSession.getEntity(id))
-        .filter(Boolean);
-
+      const selectedEntities = selectedIds.map((id) => this.cadSession.getEntity(id)).filter(Boolean);
       this.gripController?.setSelectedEntities(selectedEntities, this.cadSession.document);
       this.onSelectionChange(selectedIds, selectedEntities);
+      const tc = this.modifyController?.transformController;
+      if (tc?.activeTool === 'STRETCH' && tc.step === 0 && !this.isWindowMode && selectedIds.length > 0) {
+        tc.targetEntityIds = [...selectedIds];
+        tc.crossingBox = box;
+      }
 
       this.emit('debug:trace', {
         scope: 'cad-marquee',
@@ -298,15 +382,13 @@ export class CadMarqueeController {
         timestamp: Date.now(),
         details: {
           mode: this.isWindowMode ? 'WINDOW' : 'CROSSING',
+          selectionMode: mode,
           count: selectedIds.length,
           box,
           additive: Boolean(ev.shiftKey),
         },
       });
     }
-
-    this.startScreen = null;
-    this.startWorld = null;
   }
 
   destroy() {

@@ -9,8 +9,8 @@ const HTML = `
     <button id="macro-run-script" style="border:1px solid #3a4255;background:#1f3b2d;color:#bbf7d0;border-radius:4px;cursor:pointer;">Run</button>
     <button id="macro-toggle" style="${CONTROL_STYLE}">▼</button>
   </div>
-  <div id="macro-output" style="max-height:140px;overflow:auto;padding:8px 10px;"></div>
-  <div id="macro-script-panel" style="display:none;border-top:1px solid rgba(58,66,85,.5);padding:8px 10px;background:rgba(15,23,42,.75);">
+  <div id="macro-output" style="flex:1 1 auto;min-height:56px;max-height:140px;overflow:auto;padding:8px 10px;"></div>
+  <div id="macro-script-panel" style="display:none;flex:0 1 auto;max-height:175px;overflow:auto;border-top:1px solid rgba(58,66,85,.5);padding:8px 10px;background:rgba(15,23,42,.75);">
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:6px;">
       <span style="font-weight:600;color:#93c5fd;">SCRIPT</span>
       <label style="display:flex;align-items:center;gap:4px;color:#cbd5e1;font-size:11px;"><input id="macro-script-stop-on-error" type="checkbox" checked>Stop on error</label>
@@ -34,9 +34,9 @@ const HTML = `
       <button id="macro-script-library-import" style="border:1px solid #3a4255;background:#2e2a1f;color:#fde68a;border-radius:4px;cursor:pointer;">Import Library</button>
       <input id="macro-script-library-file" type="file" accept="application/json,.json" style="display:none;">
     </div>
-    <textarea id="macro-script-textarea" spellcheck="false" placeholder="LINE START=0,0,0 X1000&#10;ROUTES&#10;USE_ROUTE R-1" style="width:100%;min-height:120px;resize:vertical;background:#070b14;border:1px solid #3a4255;border-radius:6px;color:#e8eaf0;font-family:monospace;font-size:12px;padding:8px;box-sizing:border-box;"></textarea>
+    <textarea id="macro-script-textarea" spellcheck="false" placeholder="LINE START=0,0,0 X1000&#10;ROUTES&#10;USE_ROUTE R-1" style="width:100%;min-height:68px;max-height:110px;resize:vertical;background:#070b14;border:1px solid #3a4255;border-radius:6px;color:#e8eaf0;font-family:monospace;font-size:12px;padding:8px;box-sizing:border-box;"></textarea>
   </div>
-  <div id="macro-input-row" style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-top:1px solid rgba(58,66,85,.5);">
+  <div id="macro-input-row" style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-top:1px solid rgba(58,66,85,.5);flex-shrink:0;background:rgba(10,14,26,0.97);">
     <span style="color:#f59e0b">›</span>
     <input id="macro-input" autocomplete="off" spellcheck="false" placeholder="PIPE 0,0,0 3000,0,0 OD=168.3" style="flex:1;background:transparent;border:none;outline:none;color:#e8eaf0;font-family:monospace;font-size:12px;">
   </div>`;
@@ -57,7 +57,7 @@ export function createMacroTerminalHost(container) {
   host.innerHTML = HTML;
   Object.assign(host.style, {
     position: isHiFiTray ? 'relative' : 'absolute', left: isHiFiTray ? 'auto' : '0', right: isHiFiTray ? 'auto' : '0', bottom: isHiFiTray ? 'auto' : '0', top: 'auto', inset: isHiFiTray ? 'auto' : 'auto 0 0 0',
-    width: '100%', height: 'auto', background: 'rgba(10,14,26,0.97)', borderTop: isHiFiTray ? 'none' : '1px solid #3a4255', color: '#e8eaf0', fontFamily: 'monospace', fontSize: '12px', zIndex: '120', boxShadow: isHiFiTray ? 'none' : '0 -10px 24px rgba(0,0,0,.25)',
+    width: '100%', height: 'auto', maxHeight: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: 'rgba(10,14,26,0.97)', borderTop: isHiFiTray ? 'none' : '1px solid #3a4255', color: '#e8eaf0', fontFamily: 'monospace', fontSize: '12px', zIndex: '120', boxShadow: isHiFiTray ? 'none' : '0 -10px 24px rgba(0,0,0,.25)',
   });
   container.style.position ||= 'relative';
   container.appendChild(host);

@@ -284,8 +284,9 @@ export class CadCommandBar {
         }
       }
       if ((aTool === 'MTEXT' || aTool === 'LEADER') && !/^[+-]?@?[\d.]/.test(raw)) {
-        annotate.pendingText = raw.replace(/^["']|["']$/g, '');
-        this.setViewerStatus(`${aTool}: Text set to "${annotate.pendingText}" [Esc: Cancel]`, 'active');
+        const cleanText = raw.replace(/^(?:TEXT|T)\s*=\s*/i, '').replace(/^["']|["']$/g, '');
+        annotate.setPendingText?.(aTool, cleanText);
+        this.setViewerStatus(`${aTool}: Text set to "${cleanText}" [Esc: Cancel]`, 'active');
         return { ok: true, mode: `${aTool.toLowerCase()}-text` };
       }
       try {

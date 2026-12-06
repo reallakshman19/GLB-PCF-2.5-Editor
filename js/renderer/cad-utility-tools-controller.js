@@ -9,7 +9,7 @@ import { nativeMeasurementUnits } from '../../formats/dxf/native-units.js';
  * - DIST (DI): Non-destructive O-Snapped / Ortho / Polar two-point distance & angle inquiry.
  */
 
-import { ArrayEntitiesCommand, ExplodeCommand, MatchPropertiesCommand } from '../../core/commands/cad/index.js';
+import { ArrayEntitiesCommand, CompositeCadCommand, CreateLayerCommand, ExplodeCommand, MatchPropertiesCommand } from '../../core/commands/cad/index.js';
 import { computeEntityAreaAndPerimeter, computePolygonAreaAndPerimeter, documentMeasurement } from '../../core/geometry/cad-area-math.js';
 
 export const CadUtilityTool = Object.freeze({
@@ -190,7 +190,7 @@ export class CadUtilityToolsController {
       }
     }
     if (!fallbackPt || !this.cadSession?.hasDocument?.()) return null;
-    const ids = this.cadSession.spatialIndex?.searchPoint?.(fallbackPt.x, fallbackPt.y, this._getTolerance()) || [];
+    const ids = this.cadSession.spatialIndex?.searchPoint?.(fallbackPt.x, fallbackPt.y, this._getTolerance(), { preferSmallest: true }) || [];
     for (const id of ids) {
       const ent = this.cadSession.getEntity(id);
       if (ent && !ent.state?.deleted) return ent;
@@ -216,10 +216,32 @@ export class CadUtilityToolsController {
 
   _executeExplode(entityIds) {
     try {
-      const cmd = new ExplodeCommand(entityIds);
+      const doc = this.cadSession?.document;
+      const missingLayers = [];
+      const seenLayers = new Set();
+      const trackLayer = (layerId) => {
+        const name = String(layerId || '0');
+        if (name !== '0' && !seenLayers.has(name) && doc && !doc.getLayer?.(name)) {
+          seenLayers.add(name);
+          missingLayers.push(name);
+        }
+      };
+      for (const id of entityIds) {
+        const ent = doc?.getEntity?.(id);
+        if (!ent) continue;
+        trackLayer(ent.layerId);
+        if (String(ent.type).toUpperCase() === 'INSERT' && ent.attributes?.blockName) {
+          const blk = doc.getBlock?.(ent.attributes.blockName);
+          for (const child of blk?.entities || []) trackLayer(child?.layerId);
+        }
+      }
+      const explodeCmd = new ExplodeCommand(entityIds);
+      const cmd = missingLayers.length
+        ? new CompositeCadCommand([...missingLayers.map((name) => new CreateLayerCommand({ name })), explodeCmd], 'EXPLODE', `Explode ${entityIds.length} entities`)
+        : explodeCmd;
       const res = this.cadSession.executeCommand(cmd);
       this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
-      const created = cmd.createdEntities || [];
+      const created = explodeCmd.createdEntities || [];
       const createdIds = created.map((e) => e.id);
       this.cadSession.selectionManager?.select?.(createdIds);
       this.gripController?.setSelectedEntities?.(created, this.cadSession.document);
@@ -262,8 +284,12 @@ export class CadUtilityToolsController {
     if (this.activeTool === CadUtilityTool.EXPLODE) {
       const target = hitEntity || this._pickEntityAt(null, clickPoint);
       if (!target) {
-        this.onPromptChange('EXPLODE: Click a valid Polyline or Block Insert');
+        this.onPromptChange('EXPLODE: Click a valid Polyline or Block Insert [Esc: Cancel]');
         return null;
+      }
+      if (!EXPLODABLE_TYPES.has(String(target.type || '').toUpperCase())) {
+        this.onPromptChange(`EXPLODE: ${target.type} is already primitive — click a Polyline or Block Insert [Esc: Cancel]`);
+        return { ok: false, error: 'Not explodable' };
       }
       return this._executeExplode([target.id]);
     }

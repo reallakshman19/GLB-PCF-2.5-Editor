@@ -5,7 +5,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { exportSceneToGLB } from '../glb/exportSceneToGLB.js';
 import { buildCadScene } from './cad-scene-builder.js';
 import { SceneSelectionHighlighter } from './scene-selection-highlighter.js';
-import { applyHeatmap, clearHeatmap } from '../ui/heatmap.js';
+import { applyHeatmap, applyCadHeatmap, clearHeatmap } from '../ui/heatmap.js';
+import { applyCadMouseMapping, setViewportLocked, triggerSafeBlobDownload } from './cad-viewport-controls.js';
+import { computeSceneBoundsBox, computeSceneBoundsSphere, syncOrthoFrustum, perspectiveFitDistance, fitCameraToBox } from './cad-camera-fit.js';
 import { appLogger } from '../debug/logger.js';
 import { componentFromUserData } from '../../core/component-model.js';
 import { capabilities } from '../capabilities/capability-registry.js';
@@ -14,8 +16,6 @@ import { CadGridBuilder } from './cad-grid-builder.js';
 import { CadSnapOverlay } from './cad-snap-overlay.js';
 import { buildHudPreviewObject } from './hud-preview-builder.js';
 
-const PAN_MOUSE = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
-const ROTATE_MOUSE = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
 const PRESET_ALIASES = { ne: 'iso-ne', nw: 'iso-nw', se: 'iso-se', sw: 'iso-sw', t: 'plan', top: 'plan', f: 'front', r: 'right', l: 'left', b: 'back' };
 const resolvePreset = (p) => PRESET_ALIASES[String(p || '').trim().toLowerCase()] || String(p || '').trim().toLowerCase();
 
@@ -41,7 +41,7 @@ export class SceneRenderer {
     this._orthoRadius = frustumSize / 2;
 
     this._controls = new OrbitControls(this._camera, this._renderer.domElement);
-    Object.assign(this._controls, { enablePan: true, enableZoom: true, enableDamping: true, dampingFactor: 0.08, zoomToCursor: true, mouseButtons: PAN_MOUSE });
+    Object.assign(this._controls, { enablePan: true, enableZoom: true, enableDamping: true, dampingFactor: 0.08, zoomToCursor: true });
     this._scene = new THREE.Scene();
     this._scene.add(new THREE.AmbientLight(0xffffff, 0.8));
     const dirLight = new THREE.DirectionalLight(0xffffff, 0.5);
@@ -59,14 +59,19 @@ export class SceneRenderer {
     this._compIndex = new Map();
     this._meshIndex = new Map();
     this._highlighter = new SceneSelectionHighlighter();
+    this._hoverHighlighter = new SceneSelectionHighlighter(0x38bdf8, 0x164e63);
     this._theme = 'NavisDark';
     this._lineDiagram = false;
     this._visualProfile = 'draft2d';
+    this._labelsVisible = true;
+    this._spacePanning = false;
+    this._viewLocked = false;
     this._lastComponents = null;
     this._lastDomain = null;
     this._animId = null;
     this._isCadMode = false;
     this._lastCadModel = null;
+    this._applyControlsForProfile('draft2d');
     this.onResize();
     this._animate();
   }
@@ -182,6 +187,7 @@ export class SceneRenderer {
     this._lastComponents = components;
     this._lastDomain = domain;
     this.clear();
+    this._applyControlsForProfile(this._visualProfile);
     this.addComponents(components, domain, autoFit);
   }
 
@@ -200,9 +206,28 @@ export class SceneRenderer {
   }
 
   _applyControlsForProfile(profileName) {
-    this._controls.enableRotate = profileName === '3d';
-    this._controls.mouseButtons = profileName === '3d' ? ROTATE_MOUSE : PAN_MOUSE;
-    this._controls.screenSpacePanning = profileName !== '3d';
+    applyCadMouseMapping(this._controls, THREE, {
+      profileName,
+      isCadMode: this._isCadMode,
+      spacePanning: this._spacePanning,
+      viewLocked: this._viewLocked,
+    });
+  }
+
+  setSpacePanning(flag) {
+    this._spacePanning = Boolean(flag);
+    this._applyControlsForProfile(this._visualProfile);
+  }
+
+  setLocked(locked, setViewerStatus = null) {
+    this._viewLocked = setViewportLocked(this._controls, locked, setViewerStatus);
+    this._applyControlsForProfile(this._visualProfile);
+    return this._viewLocked;
+  }
+
+  renderNow() {
+    this._renderer?.render?.(this._scene, this._camera);
+    this._css2dRenderer?.render?.(this._scene, this._camera);
   }
 
   _applyCameraForProfile(profileName) {
@@ -231,6 +256,7 @@ export class SceneRenderer {
 
   async loadGLB(url) {
     this._isCadMode = false;
+    this._applyControlsForProfile(this._visualProfile);
     return new Promise((resolve, reject) => {
       new GLTFLoader().load(url, (gltf) => {
         this.clear();
@@ -260,7 +286,8 @@ export class SceneRenderer {
     this._lastCadModel = renderModel;
     this._lastComponents = null;
     this._lastDomain = null;
-    const cadGroup = buildCadScene(renderModel, THREE, { ...options, theme: this._theme });
+    this._applyControlsForProfile(this._visualProfile);
+    const cadGroup = buildCadScene(renderModel, THREE, { ...options, theme: this._theme, labelsVisible: this._labelsVisible });
     this._meshGroup.add(cadGroup);
     cadGroup.traverse((node) => {
       if (node.userData && (node.userData.compId || node.userData.sourceEntityId)) {
@@ -275,10 +302,13 @@ export class SceneRenderer {
       else this.fitAll();
     }
     this.updateGrid();
+    this.renderNow();
     return cadGroup;
   }
 
   clear() {
+    this._hoverHighlighter?.clear();
+    this._highlighter?.clear();
     [this._meshGroup, this._labelGroup, this._symbolGroup, this._previewGroup].forEach((group) => {
       while (group.children.length > 0) {
         const child = group.children[0];
@@ -288,12 +318,22 @@ export class SceneRenderer {
     });
     this._compIndex.clear();
     this._meshIndex.clear();
-    this._highlighter?.clear();
   }
 
   setHeatmap(field, components) {
-    if (field === 'none') clearHeatmap(this._scene);
-    else applyHeatmap(this._scene, field, components);
+    if (field === 'none') {
+      clearHeatmap(this._scene);
+      this.renderNow();
+      return { mode: 'none' };
+    }
+    if (this._isCadMode && (!components || !components.length)) {
+      clearHeatmap(this._meshGroup);
+      const count = applyCadHeatmap(this._meshGroup, field);
+      this.renderNow();
+      return { mode: 'cad', field, count };
+    }
+    applyHeatmap(this._scene, field, components);
+    return { mode: 'pcf', field };
   }
 
   setTheme(theme) {
@@ -308,40 +348,19 @@ export class SceneRenderer {
     }
   }
 
-  setLabelsVisible(visible) { this._labelGroup.visible = visible; }
-
-  _syncOrthoFrustum(radius) {
-    const width = Math.max(this._container.clientWidth, 1);
-    const height = Math.max(this._container.clientHeight, 1);
-    const aspect = width / height;
-    const r = Math.max(radius, 0.001);
-    this._orthoRadius = r;
-    this._orthoCamera.left = -r * aspect;
-    this._orthoCamera.right = r * aspect;
-    this._orthoCamera.top = r;
-    this._orthoCamera.bottom = -r;
-    this._orthoCamera.updateProjectionMatrix();
+  setLabelsVisible(visible) {
+    const v = Boolean(visible);
+    this._labelsVisible = v;
+    this._labelGroup.visible = v;
+    this._meshGroup.traverse((node) => {
+      if (node.userData?.isCadLabel) node.visible = v;
+    });
+    this.renderNow();
   }
 
-  _perspectiveFitDistance(radius) {
-    const r = Math.max(radius, 0.001);
-    const aspect = Math.max(this._container.clientWidth, 1) / Math.max(this._container.clientHeight, 1);
-    const vFov = THREE.MathUtils.degToRad(this._perspectiveCamera.fov);
-    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
-    return Math.max(r / Math.sin(vFov / 2), r / Math.sin(hFov / 2)) * 1.15;
-  }
-
-  _sceneBoundsSphere() {
-    if (this._meshGroup.children.length === 0 && this._symbolGroup.children.length === 0) return null;
-    const box = new THREE.Box3();
-    if (this._meshGroup.children.length > 0) box.expandByObject(this._meshGroup);
-    if (this._symbolGroup.children.length > 0) box.expandByObject(this._symbolGroup);
-    if (box.isEmpty()) return null;
-    const sphere = new THREE.Sphere();
-    box.getBoundingSphere(sphere);
-    return sphere;
-  }
-
+  _syncOrthoFrustum(radius) { syncOrthoFrustum(this, radius); }
+  _perspectiveFitDistance(radius) { return perspectiveFitDistance(THREE, this, radius); }
+  _sceneBoundsSphere() { return computeSceneBoundsSphere(THREE, this._meshGroup, this._symbolGroup); }
   _fitCameraToSphere(sphere, preset = null) {
     const r = Math.max(sphere.radius || 1, 0.001);
     if (this._camera === this._orthoCamera) this._syncOrthoFrustum(r * (preset ? 1.05 : 1.1));
@@ -367,70 +386,17 @@ export class SceneRenderer {
     this._controls.target.copy(sphere.center);
     this._controls.update();
     this.updateGrid();
+    this.renderNow();
   }
-
-  setView(preset) {
-    const sphere = this._sceneBoundsSphere() || new THREE.Sphere(new THREE.Vector3(0, 0, 0), 500);
-    this._fitCameraToSphere(sphere, preset);
-  }
-
-  _sceneBoundsBox() {
-    if (this._meshGroup.children.length === 0 && this._symbolGroup.children.length === 0) return null;
-    const box = new THREE.Box3();
-    if (this._meshGroup.children.length > 0) box.expandByObject(this._meshGroup);
-    if (this._symbolGroup.children.length > 0) box.expandByObject(this._symbolGroup);
-    if (box.isEmpty()) return null;
-    return box;
-  }
-
-  fitBox(box, marginRatio = 0.04) {
-    if (!box || box.isEmpty?.()) return;
-    const center = new THREE.Vector3();
-    box.getCenter(center);
-    const size = new THREE.Vector3();
-    box.getSize(size);
-
-    const width = Math.max(this._container.clientWidth, 1);
-    const height = Math.max(this._container.clientHeight, 1);
-    const aspect = width / height;
-
-    const boxW = Math.max(size.x, 0.001);
-    const boxH = Math.max(size.y, 0.001);
-    const boxAspect = boxW / boxH;
-
-    let orthoRadius;
-    if (aspect >= boxAspect) {
-      orthoRadius = (boxH / 2) * (1 + marginRatio);
-    } else {
-      orthoRadius = ((boxW / aspect) / 2) * (1 + marginRatio);
-    }
-
-    this._orthoRadius = orthoRadius;
-    this._orthoCamera.left = -orthoRadius * aspect;
-    this._orthoCamera.right = orthoRadius * aspect;
-    this._orthoCamera.top = orthoRadius;
-    this._orthoCamera.bottom = -orthoRadius;
-    this._orthoCamera.updateProjectionMatrix();
-
-    const dist = Math.max(orthoRadius * 2, 500);
-    if (this._isCadMode) this._camera.up.set(0, 1, 0);
-    this._camera.position.set(center.x, center.y, center.z + dist);
-    this._camera.lookAt(center);
-    this._controls.target.copy(center);
-    this._controls.update();
-    this.updateGrid();
-  }
-
+  setView(preset) { this._fitCameraToSphere(this._sceneBoundsSphere() || new THREE.Sphere(new THREE.Vector3(0, 0, 0), 500), preset); }
+  _sceneBoundsBox() { return computeSceneBoundsBox(THREE, this._meshGroup, this._symbolGroup); }
+  fitBox(box, marginRatio = 0.04) { fitCameraToBox(THREE, this, box, marginRatio); }
   fitAll() {
     if (this._camera === this._orthoCamera) {
       const box = this._sceneBoundsBox();
-      if (box) {
-        this.fitBox(box, 0.04);
-        return;
-      }
+      if (box) { this.fitBox(box, 0.04); return; }
     }
-    const sphere = this._sceneBoundsSphere() || new THREE.Sphere(new THREE.Vector3(0, 0, 0), 500);
-    this._fitCameraToSphere(sphere);
+    this._fitCameraToSphere(this._sceneBoundsSphere() || new THREE.Sphere(new THREE.Vector3(0, 0, 0), 500));
     this.updateGrid();
   }
 
@@ -503,22 +469,39 @@ export class SceneRenderer {
   }
 
   highlight(mesh) {
+    this._hoverHighlighter?.clear();
     this._highlighter?.highlight(mesh);
   }
 
   highlightEntityIds(entityIds = []) {
+    this._hoverHighlighter?.clear();
     return this._highlighter?.highlightEntityIds(this._meshGroup, entityIds) || 0;
+  }
+
+  highlightHoverEntityId(entityId = null) {
+    if (!entityId || this._highlighter?.hasEntityId?.(entityId)) {
+      this._hoverHighlighter?.clear();
+      return 0;
+    }
+    return this._hoverHighlighter?.highlightEntityIds(this._meshGroup, [entityId]) || 0;
+  }
+
+  projectWorldToNdc(x, y, z = 0) {
+    if (!this._camera) return null;
+    const v = new THREE.Vector3(x, y, z || 0).project(this._camera);
+    return Number.isFinite(v.x) && Number.isFinite(v.y) ? { x: v.x, y: v.y } : null;
   }
 
   async exportGLB() {
     try {
-      const blob = await exportSceneToGLB(this._scene);
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'scene.glb';
-      a.click();
-      URL.revokeObjectURL(a.href);
-    } catch (err) { appLogger.error('GLB_EXPORT_FAIL', { message: err.message }); }
+      const targets = [this._meshGroup, this._symbolGroup].filter((g) => g?.children?.length > 0);
+      const blob = await exportSceneToGLB(targets.length ? targets : this._scene);
+      triggerSafeBlobDownload(blob, 'scene.glb');
+      return { ok: true, size: blob?.size || 0 };
+    } catch (err) {
+      appLogger.error('GLB_EXPORT_FAIL', { message: err.message });
+      return { ok: false, error: err?.message || String(err) };
+    }
   }
 
   onResize() {

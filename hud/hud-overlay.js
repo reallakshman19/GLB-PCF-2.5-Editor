@@ -477,8 +477,8 @@ function modifyToolHtml(state) {
 export function createHudOverlay(container, handlers = {}) {
   const root = document.createElement('section');
   root.className = 'hud-overlay';
-  root.style.left = '72px';
-  root.style.top  = '70px';
+  root.style.left = '12px';
+  root.style.top  = '44px';
   root.style.right  = 'auto';
   root.style.bottom = 'auto';
   container.appendChild(root);
@@ -568,7 +568,7 @@ export function createHudOverlay(container, handlers = {}) {
     else if (mode === 'circle-draw')       body += circleDraftHtml(state);
     else if (mode === 'arc-draw')          body += arcDraftHtml(state);
     else if (mode === 'modify-tool')       body += modifyToolHtml(state);
-    else body += `<div class="hud-idle-msg">Select a tool to begin.</div>`;
+    else body += `<div class="hud-idle-msg">${esc(state.cadPrompt || 'Left-drag: Window/Crossing · Mid/Right/Space: Pan · Esc: Clear')}</div>`;
 
     body += errors;
     root.innerHTML = body;

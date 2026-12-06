@@ -97,7 +97,8 @@ export function initMacroTerminal(options) {
       el.badge.textContent = ctx.routeState?.active ? `route: ${ctx.pipeline || 'active'}` : 'idle';
       el.badge.style.color = ctx.routeState?.active ? '#4ade80' : '#94a3b8';
     }
-    el.countEl.textContent = String(historyCount());
+    const cadHistory = cad?.session?.history?.length ?? cad?.session?.undoStack?.length ?? 0;
+    el.countEl.textContent = String(Math.max(historyCount(), inputHistory.length, cadHistory));
   };
   const log = (msg, color = '#94a3b8') => {
     const div = document.createElement('div');
@@ -295,6 +296,7 @@ export function initMacroTerminal(options) {
       log(`✗ ${err.message}`, '#ef4444');
       setStatus('error', err.message);
       emit('debug:trace', { scope: 'macro-terminal', event: 'COMMAND_ERROR', ok: false, timestamp: Date.now(), details: { line, message: err.message } });
+      updateBadges();
     }
   }
   function runScript(script, options = {}) {

@@ -513,7 +513,7 @@ export class CadInsertController {
     lines.rotation.z = (rotationDeg * Math.PI) / 180;
     this._overlayGroup.add(lines);
     this._overlayGroup.visible = true;
-    this.renderer?._renderScene?.();
+    this.renderer?.renderNow?.();
   }
 
   _clearPreview() {
@@ -525,7 +525,7 @@ export class CadInsertController {
       c.material?.dispose?.();
     }
     this._overlayGroup.visible = false;
-    this.renderer?._renderScene?.();
+    this.renderer?.renderNow?.();
   }
 
   destroy() {

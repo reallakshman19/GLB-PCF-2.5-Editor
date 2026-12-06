@@ -356,7 +356,7 @@ export function initViewerUiBindings(config) {
   }, unsubs);
 
   bindClick(VIEWER_UI_IDS.viewCube, () => {
-    onCameraAction?.('set-view', 'iso-ne');
+    onCameraAction?.('toggle-view-cube');
   }, unsubs);
 
   queryAll('[data-view]').forEach((button) => {
@@ -432,6 +432,31 @@ export function initViewerUiBindings(config) {
     store.dispatch({ type: VIEWER_UI_ACTIONS.setPanelVisibility, panelKey: 'leftPalette', open: nextOpen });
     onPanelChange?.('leftPalette', nextOpen);
   }, unsubs);
+
+  const moreBtn = byId('hifi-left-palette-more');
+  const railContent = byId(VIEWER_UI_IDS.leftPalette)?.querySelector?.('.hifi-rail-content');
+  if (moreBtn && railContent) {
+    const syncMoreLabel = () => {
+      const atBottom = railContent.scrollTop + railContent.clientHeight >= railContent.scrollHeight - 6;
+      const fitsAll = railContent.scrollHeight <= railContent.clientHeight + 2;
+      moreBtn.style.display = fitsAll ? 'none' : 'block';
+      moreBtn.textContent = atBottom ? '▴ Top' : '▾ More';
+    };
+    const onMore = () => {
+      const atBottom = railContent.scrollTop + railContent.clientHeight >= railContent.scrollHeight - 6;
+      railContent.scrollTop = atBottom ? 0 : (railContent.scrollTop + 160);
+      syncMoreLabel();
+    };
+    moreBtn.addEventListener('click', onMore);
+    railContent.addEventListener('scroll', syncMoreLabel);
+    if (typeof window !== 'undefined') window.addEventListener('resize', syncMoreLabel);
+    syncMoreLabel();
+    unsubs.push(() => {
+      moreBtn.removeEventListener('click', onMore);
+      railContent.removeEventListener('scroll', syncMoreLabel);
+      if (typeof window !== 'undefined') window.removeEventListener('resize', syncMoreLabel);
+    });
+  }
 
   bindClick(VIEWER_UI_IDS.rightViewbarToggle, () => {
     const current = store.getState();
