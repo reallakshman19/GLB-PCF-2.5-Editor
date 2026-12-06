@@ -13,7 +13,8 @@ const BM1_ACTION_HELP = Object.freeze({
   route: 'Calls the existing route-engine service path for the selected BM1 route step.',
 });
 
-export function initBm1DashboardPanel({ host, shellApi, setStatus, onVisibilityChange } = {}) {
+export function initBm1DashboardPanel({ host: stageHost, shellApi, setStatus, onVisibilityChange } = {}) {
+  const host = stageHost?.querySelector?.('#hifi-stage-top-left') || stageHost;
   if (!host || typeof host.appendChild !== 'function') return null;
   ensureBm1DashboardStyles();
   const surface = createBm1UiHudSurface();
@@ -35,15 +36,30 @@ export function initBm1DashboardPanel({ host, shellApi, setStatus, onVisibilityC
     },
   };
 
+  let autoCollapsed = false;
+  let updatingAuto = false;
   const notifyVisibility = () => onVisibilityChange?.(!isHidden(), { collapsed: panel.classList.contains('collapsed') });
   const setCollapsed = (collapsed) => {
+    if (!updatingAuto) autoCollapsed = false;
     panel.classList.toggle('collapsed', Boolean(collapsed));
     panel.querySelector('[data-bm1-panel-toggle]')?.setAttribute('aria-expanded', String(!collapsed));
     setStatus?.(collapsed ? 'idle' : 'active', collapsed ? 'BM1 dashboard collapsed' : 'BM1 dashboard expanded');
     notifyVisibility();
   };
+  const syncCompactWidth = () => {
+    const avail = panel.parentElement?.clientWidth || 0;
+    if (avail > 0 && avail < 220 && !panel.classList.contains('collapsed')) {
+      autoCollapsed = true;
+      updatingAuto = true;
+      try { setCollapsed(true); } finally { updatingAuto = false; }
+    } else if (avail >= 230 && autoCollapsed && panel.classList.contains('collapsed')) {
+      autoCollapsed = false;
+      updatingAuto = true;
+      try { setCollapsed(false); } finally { updatingAuto = false; }
+    }
+  };
   const isHidden = () => panel.classList.contains('hidden');
-  const show = () => { panel.classList.remove('hidden'); setStatus?.('active', 'BM1 dashboard shown'); notifyVisibility(); };
+  const show = () => { panel.classList.remove('hidden'); syncCompactWidth(); setStatus?.('active', 'BM1 dashboard shown'); notifyVisibility(); };
   const hide = () => { panel.classList.add('hidden'); setStatus?.('idle', 'BM1 dashboard hidden'); notifyVisibility(); };
   const toggleVisible = () => { if (isHidden()) show(); else hide(); return !isHidden(); };
 
@@ -53,6 +69,7 @@ export function initBm1DashboardPanel({ host, shellApi, setStatus, onVisibilityC
 
     const toggleButton = event.target?.closest?.('[data-bm1-panel-toggle]');
     if (toggleButton) {
+      autoCollapsed = false;
       setCollapsed(!panel.classList.contains('collapsed'));
       return;
     }
@@ -86,6 +103,11 @@ export function initBm1DashboardPanel({ host, shellApi, setStatus, onVisibilityC
   panel.addEventListener('focusin', onPreview);
   panel.addEventListener('pointerover', onPreview);
   panel.addEventListener('keydown', onKeyDown);
+  let ro = null;
+  if (typeof ResizeObserver === 'function' && panel.parentElement) {
+    ro = new ResizeObserver(() => { if (!isHidden()) syncCompactWidth(); });
+    ro.observe(panel.parentElement);
+  }
   notifyVisibility();
 
   return {
@@ -98,6 +120,7 @@ export function initBm1DashboardPanel({ host, shellApi, setStatus, onVisibilityC
     toggle: toggleVisible,
     isHidden,
     destroy() {
+      ro?.disconnect?.();
       panel.removeEventListener('click', onClick);
       panel.removeEventListener('focusin', onPreview);
       panel.removeEventListener('pointerover', onPreview);
@@ -112,6 +135,24 @@ function ensureBm1DashboardStyles() {
   const style = document.createElement('style');
   style.id = 'hifi-bm1-dashboard-style';
   style.textContent = `
+    #hifi-stage-top-left > .${BM1_DASHBOARD_PANEL_CLASS} {
+      position: relative;
+      left: auto;
+      top: auto;
+      right: auto;
+      bottom: auto;
+      flex: 0 1 auto;
+      min-height: 0;
+      width: min(340px, 100%);
+      max-width: 100%;
+      max-height: 100%;
+      pointer-events: auto;
+    }
+    #hifi-stage-top-left > .${BM1_DASHBOARD_PANEL_CLASS}.collapsed {
+      width: min(260px, 100%);
+      max-height: 46px;
+      overflow: hidden;
+    }
     .${BM1_DASHBOARD_PANEL_CLASS} {
       position: absolute;
       box-sizing: border-box;
@@ -135,13 +176,14 @@ function ensureBm1DashboardStyles() {
     .${BM1_DASHBOARD_PANEL_CLASS}.collapsed { width: 260px; max-height: 46px; overflow: hidden; }
     .${BM1_DASHBOARD_PANEL_CLASS}.collapsed .hifi-bm1-body { display: none; }
     .${BM1_DASHBOARD_PANEL_CLASS} .hifi-bm1-header { display: flex; align-items: start; gap: 8px; margin-bottom: 8px; }
-    .${BM1_DASHBOARD_PANEL_CLASS} .hifi-bm1-title { flex: 1; min-width: 0; }
-    .${BM1_DASHBOARD_PANEL_CLASS} .hifi-bm1-panel-controls { display: inline-flex; gap: 4px; }
+    .${BM1_DASHBOARD_PANEL_CLASS} .hifi-bm1-title { flex: 1; min-width: 0; overflow: hidden; }
+    .${BM1_DASHBOARD_PANEL_CLASS} .hifi-bm1-title > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .${BM1_DASHBOARD_PANEL_CLASS} .hifi-bm1-panel-controls { display: inline-flex; gap: 4px; flex-shrink: 0; }
     .${BM1_DASHBOARD_PANEL_CLASS} .hifi-bm1-panel-control { width: 22px; height: 20px; border: 1px solid #cbd5e1; border-radius: 4px; background: #f8fafc; color: #1f2937; cursor: pointer; font-size: 11px; }
     .${BM1_DASHBOARD_PANEL_CLASS} .hifi-bm1-help { border: 1px dashed #cbd5e1; border-radius: 6px; padding: 6px; background: #f8fafc; }
     .${BM1_DASHBOARD_PANEL_CLASS} .panel-section { margin-bottom: 10px; }
     .${BM1_DASHBOARD_PANEL_CLASS} .panel-section-title { color: #92400e; font-weight: 800; }
-    .${BM1_DASHBOARD_PANEL_CLASS} .panel-value { color: #111827; white-space: pre-wrap; }
+    .${BM1_DASHBOARD_PANEL_CLASS} .panel-value { color: #111827; white-space: pre-wrap; word-break: normal; overflow-wrap: anywhere; }
     .${BM1_DASHBOARD_PANEL_CLASS} .panel-label { color: #64748b; }
     .${BM1_DASHBOARD_PANEL_CLASS} .hifi-bm1-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
     .${BM1_DASHBOARD_PANEL_CLASS} .hifi-btn { height: 22px; font-size: 10px; color: #1f2937; background: #f8fafc; }

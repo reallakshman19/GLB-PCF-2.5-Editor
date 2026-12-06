@@ -34,6 +34,7 @@ export class CadMarqueeController {
     annotateController = null,
     hoverController = null,
     isSpacePanning = null,
+    standaloneKeyEvents = true,
     onSelectionChange = null,
     emit = null,
   } = {}) {
@@ -47,6 +48,7 @@ export class CadMarqueeController {
     this.annotateController = annotateController;
     this.hoverController = hoverController;
     this.isSpacePanning = isSpacePanning || (() => false);
+    this._standaloneKeyEvents = standaloneKeyEvents !== false;
     this.onSelectionChange = onSelectionChange || (() => {});
     this.emit = emit || (() => {});
 
@@ -97,7 +99,7 @@ export class CadMarqueeController {
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onCancel);
     window.addEventListener('blur', onCancel);
-    window.addEventListener('keydown', onKeyDown);
+    if (this._standaloneKeyEvents) window.addEventListener('keydown', onKeyDown);
 
     this._boundHandlers = { onPointerDown, onPointerMove, onPointerUp, onCancel, onKeyDown };
   }
@@ -191,8 +193,8 @@ export class CadMarqueeController {
     if (this.annotateController?.isToolActive?.()) return;
     if (this.modifyController?.isToolActive?.() && (!this.modifyController.transformController?.activeTool || this.modifyController.step > 0)) return;
 
-    // Yield precedence to grip interactions (hovering over grip or hot grip drag)
-    if (this.gripController?.isInteractionActive?.() || this.gripController?.hoveredGrip) return;
+    // Yield precedence to unmodified grip interactions (Shift/Alt always toggle/subtract selection)
+    if (this.gripController?.isInteractionActive?.() || (!(ev.shiftKey || ev.altKey) && this.gripController?.hoveredGrip)) return;
 
     const ndc = this._getNdc(ev);
     if (!ndc) return;
@@ -302,15 +304,26 @@ export class CadMarqueeController {
     const distPx = Math.hypot(currX - startScreen.x, currY - startScreen.y);
 
     if (distPx < 4) {
-      const pickPt = this._pickWorldPoint(ev, 0) || startWorld;
       const hoverId = this.hoverController?.getActiveHoverId?.() || null;
+      const isPlan = this._isPlanView();
+      const pickPt = isPlan ? (this._pickWorldPoint(ev, 0) || startWorld) : null;
       let hitId = hoverId;
-      if (!hitId && pickPt && spatialIndex) {
+      if (!hitId && isPlan && pickPt && spatialIndex) {
         const cam = this.renderer?._camera;
         const tol = cam?.isOrthographicCamera
           ? Math.max((9 * ((cam.top - cam.bottom) / (cam.zoom || 1))) / Math.max(rect.height, 1), 1)
           : Math.max((cam?.position?.distanceTo?.(this.renderer?._controls?.target) || 500) * 0.015, 2);
         const hits = spatialIndex.searchPoint(pickPt.x, pickPt.y, tol, { preferSmallest: true });
+        if (hits.length > 0) hitId = hits[0];
+      }
+      if (!hitId && !isPlan && ndc && spatialIndex?.searchProjectedPoint && this.renderer?.projectWorldToNdc) {
+        const ndcTol = Math.max(24 / Math.max(Math.min(rect.width, rect.height), 1), 0.025);
+        const hits = spatialIndex.searchProjectedPoint(
+          ndc,
+          (x, y, z) => this.renderer.projectWorldToNdc(x, y, z),
+          ndcTol,
+          { preferSmallest: true }
+        );
         if (hits.length > 0) hitId = hits[0];
       }
       if (!hitId && ndc && this.renderer?.pick) {
@@ -361,8 +374,17 @@ export class CadMarqueeController {
           minY: Math.min(startNdc.y, ndc.y),
           maxY: Math.max(startNdc.y, ndc.y),
         };
-        const ids = spatialIndex.searchProjectedBox(ndcRect, (x, y, z) => this.renderer.projectWorldToNdc(x, y, z), this.isWindowMode);
+        const projectFn = (x, y, z) => this.renderer.projectWorldToNdc(x, y, z);
+        const ids = spatialIndex.searchProjectedBox(ndcRect, projectFn, this.isWindowMode);
         selManager.select(ids, mode);
+        box = {
+          mode: 'projected-ndc',
+          ndcRect,
+          contains: (pt) => {
+            const q = projectFn(pt?.x ?? 0, pt?.y ?? 0, pt?.z ?? 0);
+            return Boolean(q && q.x >= ndcRect.minX - 1e-9 && q.x <= ndcRect.maxX + 1e-9 && q.y >= ndcRect.minY - 1e-9 && q.y <= ndcRect.maxY + 1e-9);
+          },
+        };
       }
 
       const selectedIds = selManager.getIds();
@@ -393,5 +415,7 @@ export class CadMarqueeController {
 
   destroy() {
     this.detachEvents();
+    this.marqueeEl?.remove?.();
+    this.marqueeEl = null;
   }
 }

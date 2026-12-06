@@ -12,12 +12,14 @@ export class CadHoverController {
     cadSession = null,
     gripController = null,
     isSelectIdle = null,
+    standaloneKeyEvents = true,
   } = {}) {
     this.container = container;
     this.renderer = renderer;
     this.cadSession = cadSession;
     this.gripController = gripController;
     this.isSelectIdle = isSelectIdle || (() => true);
+    this._standaloneKeyEvents = standaloneKeyEvents !== false;
 
     this.hits = [];
     this.cycleIndex = 0;
@@ -80,7 +82,7 @@ export class CadHoverController {
 
     container.addEventListener('pointermove', onMove);
     container.addEventListener('pointerleave', onLeave);
-    window.addEventListener('keydown', onKeyDown);
+    if (this._standaloneKeyEvents) window.addEventListener('keydown', onKeyDown);
     this._bound = { onMove, onLeave, onKeyDown };
   }
 
@@ -136,19 +138,37 @@ export class CadHoverController {
       return;
     }
     const rect = this.container?.getBoundingClientRect?.();
-    if (!rect?.width || !rect?.height || !this.renderer?.pickPlane) return;
+    if (!rect?.width || !rect?.height) return;
     const ndcX = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
     const ndcY = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
-    const pt = this.renderer.pickPlane(ndcX, ndcY, 0);
-    if (!pt) { this.clear(); return; }
-
-    const cam = this.renderer._camera;
-    const tol = cam?.isOrthographicCamera
-      ? Math.max((9 * ((cam.top - cam.bottom) / (cam.zoom || 1))) / Math.max(rect.height, 1), 1)
-      : Math.max((cam?.position?.distanceTo?.(this.renderer?._controls?.target) || 500) * 0.015, 2);
-
     const spatial = this.cadSession.spatialIndex;
-    const nextHits = spatial?.searchPoint ? spatial.searchPoint(pt.x, pt.y, tol, { preferSmallest: true }) : [];
+    const cam = this.renderer?._camera;
+    const THREE = this.renderer?.getThree?.();
+    let isPlan = true;
+    if (cam?.getWorldDirection && THREE?.Vector3) {
+      const dir = new THREE.Vector3();
+      cam.getWorldDirection(dir);
+      isPlan = Math.abs(dir.z) >= 0.7;
+    }
+
+    let nextHits = [];
+    if (isPlan && this.renderer?.pickPlane) {
+      const pt = this.renderer.pickPlane(ndcX, ndcY, 0);
+      if (pt && spatial?.searchPoint) {
+        const tol = cam?.isOrthographicCamera
+          ? Math.max((9 * ((cam.top - cam.bottom) / (cam.zoom || 1))) / Math.max(rect.height, 1), 1)
+          : Math.max((cam?.position?.distanceTo?.(this.renderer?._controls?.target) || 500) * 0.015, 2);
+        nextHits = spatial.searchPoint(pt.x, pt.y, tol, { preferSmallest: true });
+      }
+    } else if (spatial?.searchProjectedPoint && this.renderer?.projectWorldToNdc) {
+      const ndcTol = Math.max(24 / Math.max(Math.min(rect.width, rect.height), 1), 0.025);
+      nextHits = spatial.searchProjectedPoint(
+        { x: ndcX, y: ndcY },
+        (x, y, z) => this.renderer.projectWorldToNdc(x, y, z),
+        ndcTol,
+        { preferSmallest: true }
+      );
+    }
     if (!nextHits.length) {
       this.clear();
       return;

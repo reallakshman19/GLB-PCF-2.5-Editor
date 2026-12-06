@@ -79,6 +79,7 @@ export class CadModifyController {
     snapController = null,
     onPromptChange = null,
     onSelectSimilar = null,
+    standaloneKeyEvents = true,
     emit = null,
   } = {}) {
     this.container = container;
@@ -87,6 +88,7 @@ export class CadModifyController {
     this.overlay = overlay;
     this.gripController = gripController;
     this._snapController = snapController;
+    this._standaloneKeyEvents = standaloneKeyEvents !== false;
     this.onPromptChange = onPromptChange || (() => {});
     this.emit = emit || (() => {});
 
@@ -132,7 +134,7 @@ export class CadModifyController {
 
     container.addEventListener('click', onPointerClick);
     container.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('keydown', onKeyDown);
+    if (this._standaloneKeyEvents) window.addEventListener('keydown', onKeyDown);
 
     this._boundPointerHandler = { onPointerClick, onPointerMove, onKeyDown };
   }

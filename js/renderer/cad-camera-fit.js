@@ -41,7 +41,30 @@ export function perspectiveFitDistance(THREE, renderer, radius) {
   return Math.max(r / Math.sin(vFov / 2), r / Math.sin(hFov / 2)) * 1.15;
 }
 
-export function fitCameraToBox(THREE, renderer, box, marginRatio = 0.04) {
+export function pickViewPlanePoint(THREE, renderer, ndcX, ndcY, anchorPoint = null) {
+  const cam = renderer?._camera;
+  if (!cam || !THREE?.Raycaster || !THREE?.Plane || !THREE?.Vector3) return null;
+  const camDir = new THREE.Vector3();
+  cam.getWorldDirection?.(camDir);
+  if (Math.abs(camDir.z) >= 0.7 && typeof renderer.pickPlane === 'function') {
+    return renderer.pickPlane(ndcX, ndcY, anchorPoint?.z ?? 0);
+  }
+  const raycaster = new THREE.Raycaster();
+  raycaster.setFromCamera({ x: ndcX, y: ndcY }, cam);
+  const t = renderer._controls?.target;
+  const anchor = (anchorPoint && Number.isFinite(anchorPoint.x))
+    ? new THREE.Vector3(anchorPoint.x, anchorPoint.y || 0, anchorPoint.z || 0)
+    : new THREE.Vector3(t?.x || 0, t?.y || 0, t?.z || 0);
+  const normal = camDir.lengthSq() > 1e-8 ? camDir.clone().normalize() : new THREE.Vector3(0, 0, -1);
+  const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, anchor);
+  const hit = new THREE.Vector3();
+  if (!raycaster.ray.intersectPlane(plane, hit)) return null;
+  if (!Number.isFinite(hit.x) || !Number.isFinite(hit.y) || !Number.isFinite(hit.z)) return null;
+  if (Math.abs(hit.x) > 1e7 || Math.abs(hit.y) > 1e7 || Math.abs(hit.z) > 1e7) return null;
+  return { x: hit.x, y: hit.y, z: hit.z };
+}
+
+export function fitCameraToBox(THREE, renderer, box, marginRatio = 0.04, options = {}) {
   if (!box || box.isEmpty?.()) return;
   const center = new THREE.Vector3();
   box.getCenter(center);
@@ -51,6 +74,42 @@ export function fitCameraToBox(THREE, renderer, box, marginRatio = 0.04) {
   const width = Math.max(renderer._container.clientWidth, 1);
   const height = Math.max(renderer._container.clientHeight, 1);
   const aspect = width / height;
+
+  const preserve = Boolean(options?.preserveOrientation && renderer._camera && renderer._controls?.target);
+  const curDir = preserve ? renderer._camera.position.clone().sub(renderer._controls.target) : null;
+  if (preserve && curDir && curDir.lengthSq() > 1e-8) {
+    const viewDir = curDir.clone().normalize();
+    let up = (renderer._camera.up?.clone?.() || new THREE.Vector3(0, 1, 0)).normalize();
+    const right = new THREE.Vector3().crossVectors(up, viewDir);
+    if (right.lengthSq() < 1e-8) {
+      up = Math.abs(viewDir.z) < 0.9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
+      right.crossVectors(up, viewDir);
+    }
+    right.normalize();
+    const camUp = new THREE.Vector3().crossVectors(viewDir, right).normalize();
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+      const rel = new THREE.Vector3(x - center.x, y - center.y, z - center.z);
+      const px = rel.dot(right), py = rel.dot(camUp);
+      if (px < minX) minX = px; if (px > maxX) maxX = px;
+      if (py < minY) minY = py; if (py > maxY) maxY = py;
+    }
+    const boxW = Math.max(maxX - minX, 0.001);
+    const boxH = Math.max(maxY - minY, 0.001);
+    const orthoRadius = aspect >= (boxW / boxH) ? (boxH / 2) * (1 + marginRatio) : ((boxW / aspect) / 2) * (1 + marginRatio);
+    syncOrthoFrustum(renderer, orthoRadius);
+    const dist = renderer._camera === renderer._perspectiveCamera
+      ? perspectiveFitDistance(THREE, renderer, Math.max(boxW, boxH) / 2)
+      : Math.max(orthoRadius * 2, curDir.length(), 500);
+    renderer._camera.position.copy(center).add(viewDir.multiplyScalar(dist));
+    renderer._camera.lookAt(center);
+    renderer._controls.target.copy(center);
+    renderer._controls.update();
+    renderer.updateGrid();
+    renderer.renderNow?.();
+    return;
+  }
+
   const boxW = Math.max(size.x, 0.001);
   const boxH = Math.max(size.y, 0.001);
   const orthoRadius = aspect >= (boxW / boxH) ? (boxH / 2) * (1 + marginRatio) : ((boxW / aspect) / 2) * (1 + marginRatio);

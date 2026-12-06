@@ -15,6 +15,47 @@ function primitivePaths(p) {
   return [];
 }
 /** Native source broad phase plus source-geometry refinement. Render input is a compatibility path. */
+function projectPt2D(pt, projectPoint) {
+  const res = projectPoint(pt?.x ?? 0, pt?.y ?? 0, pt?.z ?? 0);
+  if (!res || !Number.isFinite(res.x) || !Number.isFinite(res.y)) return null;
+  return { x: res.x, y: res.y };
+}
+function projectPath2D(p, projectPoint) {
+  if (p.kind === 'unbounded') {
+    const o = projectPt2D(p.origin, projectPoint);
+    const tip = projectPt2D({ x: p.origin.x + (p.direction?.x || 0), y: p.origin.y + (p.direction?.y || 0), z: (p.origin.z || 0) + (p.direction?.z || 0) }, projectPoint);
+    if (!o) return null;
+    if (!tip || Math.hypot(tip.x - o.x, tip.y - o.y) < 1e-9) return { kind: 'line', a: o, b: o, unbounded: true };
+    return { kind: 'unbounded', origin: o, direction: { x: tip.x - o.x, y: tip.y - o.y }, ray: p.ray };
+  }
+  if (p.kind === 'line') {
+    const a = projectPt2D(p.a, projectPoint), b = projectPt2D(p.b, projectPoint);
+    return a && b ? { kind: 'line', a, b } : null;
+  }
+  if (p.kind === 'conic') {
+    const segs = Math.max(12, Math.min(48, Math.ceil((Math.abs(p.sweep || 0) / (Math.PI * 2)) * 36)));
+    const pts = [];
+    for (let i = 0; i <= segs; i++) {
+      const ang = p.start + (p.sweep * i) / segs;
+      const c = Math.cos(ang), s = Math.sin(ang);
+      const q = projectPt2D({ x: p.center.x + p.u.x * c + p.v.x * s, y: p.center.y + p.u.y * c + p.v.y * s, z: (p.center.z || 0) + (p.u.z || 0) * c + (p.v.z || 0) * s }, projectPoint);
+      if (q) pts.push(q);
+    }
+    const closed = Math.abs(Math.abs(p.sweep || 0) - Math.PI * 2) < 1e-4;
+    return pts.length >= 2 ? { kind: closed ? 'polygon' : 'polyline', points: pts } : null;
+  }
+  const raw = p.points || [];
+  const pts = raw.map((q) => projectPt2D(q, projectPoint)).filter(Boolean);
+  if (!pts.length) return null;
+  return { kind: p.kind === 'polygon' && pts.length >= 3 ? 'polygon' : 'polyline', points: pts };
+}
+function sortProjectedRows(rows, preferSmallest, tieTol) {
+  return rows.sort((a, b) => (
+    (preferSmallest && Math.abs(a.distance - b.distance) <= tieTol)
+      ? (Math.abs(a.area - b.area) > 1e-7 ? a.area - b.area : (Math.abs(a.span - b.span) > 1e-7 ? a.span - b.span : 0))
+      : (a.distance - b.distance)
+  ) || a.item.id.localeCompare(b.item.id));
+}
 export class DxfSpatialIndex {
   constructor(spatialIndex) {
     this.tree=spatialIndex || new SpatialIndex2D();this.entityBoundsMap=new Map();this.entityMetaMap=new Map();this.itemMap=new Map();this.unboundedItems=new Map();this.diagnostics=[];
@@ -71,22 +112,58 @@ export class DxfSpatialIndex {
     return [...this.tree.searchPoint(x,y,tolerance),...this.unboundedItems.values()].map(item=>({item,area:boxArea(item),span:boxSpan(item),distance:this.eligiblePaths(item,options).reduce((min,p)=>Math.min(min,pathDistance({x,y},p)),Infinity)}))
       .filter(row=>row.distance<=tolerance+1e-10).sort((a,b)=>((options.preferSmallest&&Math.abs(a.distance-b.distance)<=tieTol)?((Math.abs(a.area-b.area)>1e-6?(a.area-b.area):(Math.abs(a.span-b.span)>1e-6?(a.span-b.span):0))):(a.distance-b.distance))||a.item.id.localeCompare(b.item.id)).map(row=>row.item.id);
   }
+  searchProjectedPoint(ndcPt, projectPoint, ndcTol = 0.04, options = {}) {
+    if (!ndcPt || !Number.isFinite(ndcPt.x) || !Number.isFinite(ndcPt.y) || !Number.isFinite(ndcTol) || ndcTol < 0) {
+      throw new Error('Invalid projected point query');
+    }
+    const tieTol = Math.max(ndcTol * 0.02, 1e-6);
+    const rows = [];
+    for (const item of this.itemMap.values()) {
+      const paths = this.eligiblePaths(item, options);
+      if (!paths.length) continue;
+      let minDist = Infinity, minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const path of paths) {
+        const p2d = projectPath2D(path, projectPoint);
+        if (!p2d) continue;
+        minDist = Math.min(minDist, pathDistance(ndcPt, p2d));
+        for (const pt of pathBoundsPoints(p2d)) {
+          minX = Math.min(minX, pt.x); minY = Math.min(minY, pt.y);
+          maxX = Math.max(maxX, pt.x); maxY = Math.max(maxY, pt.y);
+        }
+      }
+      if (minDist <= ndcTol + 1e-9 && Number.isFinite(minX)) {
+        const area = Math.max(0, (maxX - minX) * (maxY - minY));
+        const span = Math.max(0, (maxX - minX) + (maxY - minY));
+        rows.push({ item, distance: minDist, area, span });
+      }
+    }
+    return sortProjectedRows(rows, options.preferSmallest, tieTol).map((row) => row.item.id);
+  }
   searchProjectedBox(ndcRect,projectPoint,windowMode=true,options={}) {
     const q=box(ndcRect);
     const out=[];
     for(const item of [...this.itemMap.values()]) {
       const paths=this.eligiblePaths(item,options);
       if(!paths.length||(windowMode&&paths.some(p=>p.kind==='unbounded')))continue;
-      const b=item.bounds;if(!b?.valid)continue;
-      const zs=[b.min.z??0,b.max.z??0],xs=[b.min.x,b.max.x],ys=[b.min.y,b.max.y];
-      let pMinX=Infinity,pMinY=Infinity,pMaxX=-Infinity,pMaxY=-Infinity,allIn=true;
-      for(const x of xs)for(const y of ys)for(const z of zs){
-        const pt=projectPoint(x,y,z);
-        if(!pt||!Number.isFinite(pt.x)||!Number.isFinite(pt.y)){allIn=false;continue;}
-        pMinX=Math.min(pMinX,pt.x);pMaxX=Math.max(pMaxX,pt.x);pMinY=Math.min(pMinY,pt.y);pMaxY=Math.max(pMaxY,pt.y);
-        if(pt.x<q.minX||pt.x>q.maxX||pt.y<q.minY||pt.y>q.maxY)allIn=false;
+      const p2ds = paths.map((p) => projectPath2D(p, projectPoint)).filter(Boolean);
+      if (!p2ds.length) continue;
+      if (windowMode) {
+        let allIn = true, anyPt = false;
+        for (const p2d of p2ds) {
+          const pts = p2d.kind === 'line' ? [p2d.a, p2d.b] : (p2d.points || []);
+          for (const pt of pts) {
+            anyPt = true;
+            if (pt.x < q.minX - 1e-10 || pt.x > q.maxX + 1e-10 || pt.y < q.minY - 1e-10 || pt.y > q.maxY + 1e-10) {
+              allIn = false;
+              break;
+            }
+          }
+          if (!allIn) break;
+        }
+        if (anyPt && allIn) out.push(item.id);
+      } else if (p2ds.some((p2d) => pathCrosses(p2d, q))) {
+        out.push(item.id);
       }
-      if(windowMode?allIn:(pMaxX>=q.minX&&pMinX<=q.maxX&&pMaxY>=q.minY&&pMinY<=q.maxY))out.push(item.id);
     }
     return out;
   }

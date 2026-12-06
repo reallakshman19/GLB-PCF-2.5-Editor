@@ -15,6 +15,7 @@ import { CadLayerManager } from '../ui/cad/cad-layer-manager.js';
 import { CadDraftController } from '../renderer/cad-draft-controller.js';
 import { CadMarqueeController } from '../renderer/cad-marquee-controller.js';
 import { CadHoverController } from '../renderer/cad-hover-controller.js';
+import { CadInputRouter } from '../renderer/cad-input-router.js';
 import { installSpacePanArbitrator } from '../renderer/cad-viewport-controls.js';
 import { CadInsertController } from '../renderer/cad-insert-controller.js';
 import { CadAnnotateController } from '../renderer/cad-annotate-controller.js';
@@ -93,6 +94,8 @@ export class ViewerCadCoordinator {
 
     this.gripController = new CadGripController({
       container, renderer, overlay: this.gripOverlay, cadSession: this.session,
+      standaloneKeyEvents: false,
+      shouldAllowDeselect: () => !this.isAnyToolActive(),
       onDeselect: () => {
         this.session.selectionManager?.clear?.();
         selectComponent(null, null, 'grip-escape');
@@ -102,6 +105,7 @@ export class ViewerCadCoordinator {
     this.modifyController = new CadModifyController({
       container, renderer, cadSession: this.session,
       overlay: this.gripOverlay, gripController: this.gripController,
+      standaloneKeyEvents: false,
       onPromptChange, onSelectSimilar: (ent) => this.selectSimilar(ent), emit,
     });
     this.modifyController.shouldAllowShortcut = () => !this.isAnyToolActive();
@@ -117,6 +121,7 @@ export class ViewerCadCoordinator {
     });
     this.draftController = new CadDraftController({
       container, renderer, cadSession: this.session,
+      standaloneKeyEvents: false,
       onPromptChange, emit,
     });
     this.inspectorController = new CadInspectorController({
@@ -126,9 +131,10 @@ export class ViewerCadCoordinator {
     this.hoverController = new CadHoverController({
       container, renderer, cadSession: this.session,
       gripController: this.gripController,
+      standaloneKeyEvents: false,
       isSelectIdle: () => !this.isAnyToolActive() && !this._panArbitrator?.isSpacePanning?.(),
     });
-    this.contextMenu = new CadContextMenu({ container, coordinator: this, renderer });
+    this.contextMenu = new CadContextMenu({ container, coordinator: this, renderer, standaloneKeyEvents: false });
     this._panArbitrator = installSpacePanArbitrator({
       container, renderer, cadSession: this.session,
       onRightClick: (ev) => this.contextMenu?.openAt?.(ev),
@@ -144,6 +150,7 @@ export class ViewerCadCoordinator {
       container, renderer, cadSession: this.session,
       gripController: this.gripController, draftController: this.draftController, modifyController: this.modifyController,
       hoverController: this.hoverController, isSpacePanning: () => this._panArbitrator?.isSpacePanning?.() || false,
+      standaloneKeyEvents: false,
       onSelectionChange: (ids, entities) => {
         renderer?.highlightEntityIds?.(ids);
         this.inspectorController?.renderSelection(entities);
@@ -152,10 +159,12 @@ export class ViewerCadCoordinator {
     });
     this.insertController = new CadInsertController({
       container, renderer, cadSession: this.session,
+      standaloneKeyEvents: false,
       onPromptChange, emit,
     });
     this.annotateController = new CadAnnotateController({
       container, renderer, cadSession: this.session, gripController: this.gripController,
+      standaloneKeyEvents: false,
       onPromptChange, emit,
     });
     this.marqueeController.insertController = this.insertController;
@@ -178,7 +187,8 @@ export class ViewerCadCoordinator {
         return;
       }
       if (reason === 'execute' || reason === 'undo' || reason === 'redo') {
-        if (this.session.document && !this.session.document.getLayer?.(this.session.activeLayer)) {
+        const curDoc = this.session.document;
+        if (curDoc && !curDoc.getLayer?.(this.session.activeLayer) && !curDoc.layerEntityIndex?.get?.(this.session.activeLayer)?.size) {
           this.session.activeLayer = '0';
         }
         const current = (this.inspectorController?.selectedEntities || [])
@@ -200,61 +210,14 @@ export class ViewerCadCoordinator {
     if (layerPill) layerPill.addEventListener('click', this._onLayerPillClick);
     this._syncLayerPill();
 
-    this._bindGlobalShortcuts();
+    this._inputRouter = new CadInputRouter(this);
+    this._inputRouter.attach();
     this._exposeWindowRefs(true);
-  }
-
-  _bindGlobalShortcuts() {
-    if (typeof window === 'undefined') return;
-    this._keyHandler = (ev) => {
-      if (!this.hasDocument()) return;
-      const fnKey = String(ev.key || '').toUpperCase();
-      const tag = document.activeElement?.tagName?.toUpperCase();
-      const isInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
-      if (fnKey === 'F8') {
-        ev.preventDefault();
-        this.toggleOrtho();
-        return;
-      }
-      if (fnKey === 'F10') {
-        ev.preventDefault();
-        this.togglePolar();
-        return;
-      }
-      if (fnKey === 'F3' && !isInput) {
-        ev.preventDefault();
-        this.toggleSnap();
-        return;
-      }
-      if (isInput) return;
-      const mod = ev.ctrlKey || ev.metaKey;
-      if (!mod) return;
-      const key = String(ev.key || '').toLowerCase();
-      if (key === 'a' && !this.isAnyToolActive()) {
-        ev.preventDefault();
-        this.selectAllVisible();
-      } else if (key === 'z' && !ev.shiftKey) {
-        ev.preventDefault();
-        this.undo();
-      } else if (key === 'y' || (key === 'z' && ev.shiftKey)) {
-        ev.preventDefault();
-        this.redo();
-      } else if (key === 'c' && !this.isAnyToolActive()) {
-        if (this.copySelection()) ev.preventDefault();
-      } else if (key === 'x' && !this.isAnyToolActive()) {
-        if (this.cutSelection()) ev.preventDefault();
-      } else if (key === 'v' && !this.isAnyToolActive()) {
-        if (this.pasteClipboard()) ev.preventDefault();
-      } else if (key === 's') {
-        ev.preventDefault();
-        this.saveDxf();
-      }
-    };
-    window.addEventListener('keydown', this._keyHandler);
   }
 
   _exposeWindowRefs(active) {
     if (typeof window === 'undefined') return;
+    window.__cadCoordinator = active ? this : null;
     window.__cadSession = active ? this.session : null;
     window.__cadGripController = active ? this.gripController : null;
     window.__cadGripOverlay = active ? this.gripOverlay : null;
@@ -264,6 +227,15 @@ export class ViewerCadCoordinator {
     window.__cadInspectorController = active ? this.inspectorController : null;
     window.__cadInsertController = active ? this.insertController : null;
     window.__cadAnnotateController = active ? this.annotateController : null;
+    const selfCheckEnabled = Boolean(
+      window.__GLB_PCF_DEV__ || /\bcadSelfCheck=1\b/.test(window.location?.search || ''),
+    );
+    window.__cadSelfCheck = (active && selfCheckEnabled)
+      ? async () => {
+        const { runCadSelfCheck } = await import('../renderer/cad-self-check.js');
+        return runCadSelfCheck({ coordinator: this, renderer: this._ctx?.renderer });
+      }
+      : null;
   }
 
   hasDocument() { return Boolean(this.session?.hasDocument?.()); }
@@ -543,21 +515,29 @@ export class ViewerCadCoordinator {
   makeEntityLayerCurrent() { return runQuickLayerActionOp(this, 'LAYCUR'); }
   pasteClipboard() { return pasteClipboardOp(this, pasteCutSnapshotsOp); }
   _applySelection(entities, label) { return applySelectionOp(this, entities, label); }
+  handleShortcutKey(key, shiftKey = false) {
+    if (key === 'a' && !this.isAnyToolActive()) return (this.selectAllVisible(), true);
+    if (key === 'z' && !shiftKey) return (this.undo(), true);
+    if (key === 'y' || (key === 'z' && shiftKey)) return (this.redo(), true);
+    if (key === 'c' && !this.isAnyToolActive()) return Boolean(this.copySelection());
+    if (key === 'x' && !this.isAnyToolActive()) return Boolean(this.cutSelection());
+    if (key === 'v' && !this.isAnyToolActive()) return Boolean(this.pasteClipboard());
+    if (key === 's') return (this.saveDxf(), true);
+    return false;
+  }
   clearSelection() { return applySelectionOp(this, [], 'Selection cleared'); }
   zoomToSelection() { return zoomToSelectionOp(this); }
   selectAllVisible() { return selectAllVisibleOp(this); }
   selectSimilar(seedEntity = null) { return selectSimilarOp(this, seedEntity, collectSimilarEntities); }
 
   destroy() {
-    if (typeof window !== 'undefined' && this._keyHandler) {
-      window.removeEventListener('keydown', this._keyHandler);
-    }
+    this._inputRouter?.destroy?.();
+    this._inputRouter = null;
     const layerPill = byId(VIEWER_UI_IDS.activeLayerPill);
     if (layerPill && this._onLayerPillClick) {
       layerPill.removeEventListener('click', this._onLayerPillClick);
     }
     this._onLayerPillClick = null;
-    this._keyHandler = null;
     this._unsubSession?.();
     this._unsubSession = null;
     this._panArbitrator?.destroy?.(); this._panArbitrator = null;
@@ -567,7 +547,7 @@ export class ViewerCadCoordinator {
     this.gripController?.destroy?.(); this.gripController = null;
     this.gripOverlay?.destroy?.(); this.gripOverlay = null;
     this.modifyController?.destroy?.(); this.modifyController = null;
-    this.layerManager?.close?.(); this.layerManager = null;
+    this.layerManager?.destroy?.(); this.layerManager = null;
     this.draftController?.destroy?.(); this.draftController = null;
     this.marqueeController?.destroy?.(); this.marqueeController = null;
     this.inspectorController = null;

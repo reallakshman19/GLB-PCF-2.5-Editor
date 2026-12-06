@@ -88,9 +88,15 @@ export function attachLayerDefinition(document, layerOrParams) {
   if (!layer.name || /[\r\n\0]/.test(String(layer.name))) {
     throw new Error('Invalid DXF layer name');
   }
+  const version = Number(String(document.source?.acadVersion || '').replace('AC', ''));
+  const layerTable = document.tables?.layerTable;
+  if (version >= 1012 && layerTable && !layerTable.handle) {
+    layerTable.handle = layer._generatedTableHandle || document.handles.allocate();
+    layer._generatedTableHandle = layerTable.handle;
+  }
   if (!layer.handle) layer.handle = document.handles.allocate();
-  if (!layer.ownerHandle && document.tables?.layerTable?.handle) {
-    layer.ownerHandle = document.tables.layerTable.handle;
+  if (!layer.ownerHandle && layerTable?.handle) {
+    layer.ownerHandle = layerTable.handle;
   }
   document.addLayer(layer);
   return layer;
@@ -110,4 +116,8 @@ export function detachLayerDefinition(document, layer) {
   if (lrIdx >= 0) document.layerRecords.splice(lrIdx, 1);
   const trIdx = document.tables?.layerTable?.orderedRecords?.indexOf?.(layer) ?? -1;
   if (trIdx >= 0) document.tables.layerTable.orderedRecords.splice(trIdx, 1);
+  const layerTable = document.tables?.layerTable;
+  if (layerTable && !layerTable.orderedRecords?.length && !layerTable.source?.headerRawTags?.length) {
+    layerTable.handle = null;
+  }
 }

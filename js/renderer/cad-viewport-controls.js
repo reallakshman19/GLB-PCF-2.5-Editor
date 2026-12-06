@@ -52,14 +52,16 @@ export function installSpacePanArbitrator({
   let spaceHeld = false;
   let rightDownPos = null;
   let panningGrab = false;
+  let deferredRelease = false;
 
   const setSpaceState = (active) => {
     const next = Boolean(active);
+    if (next && renderer?._viewLocked) return;
     if (spaceHeld === next) return;
     spaceHeld = next;
     renderer?.setSpacePanning?.(next);
     if (!panningGrab) {
-      container.style.cursor = next ? 'grab' : '';
+      container.style.cursor = next && !renderer?._viewLocked ? 'grab' : '';
     }
   };
 
@@ -69,20 +71,27 @@ export function installSpacePanArbitrator({
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (!cadSession?.hasDocument?.()) return;
     ev.preventDefault();
+    deferredRelease = false;
     setSpaceState(true);
   };
 
   const onKeyUp = (ev) => {
-    if (ev.code === 'Space') setSpaceState(false);
+    if (ev.code !== 'Space') return;
+    if (panningGrab) {
+      deferredRelease = true;
+      return;
+    }
+    setSpaceState(false);
   };
 
   const onBlur = () => {
-    setSpaceState(false);
+    deferredRelease = false;
     panningGrab = false;
+    setSpaceState(false);
   };
 
   const onPointerDown = (ev) => {
-    if (spaceHeld && ev.button === 0) {
+    if (!renderer?._viewLocked && spaceHeld && ev.button === 0) {
       panningGrab = true;
       container.style.cursor = 'grabbing';
     }
@@ -94,6 +103,10 @@ export function installSpacePanArbitrator({
   const onPointerUp = (ev) => {
     if (panningGrab && ev.button === 0) {
       panningGrab = false;
+      if (deferredRelease) {
+        deferredRelease = false;
+        setSpaceState(false);
+      }
       container.style.cursor = spaceHeld ? 'grab' : '';
     }
     if (ev.button === 2 && rightDownPos) {

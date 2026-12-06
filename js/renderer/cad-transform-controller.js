@@ -32,12 +32,18 @@ export const CadTransformTool = Object.freeze({
 
 function isPointInBox(pt, box) {
   if (!pt || !box) return false;
+  if (typeof box.contains === 'function') return Boolean(box.contains(pt));
   return (
     pt.x >= box.minX &&
     pt.x <= box.maxX &&
     pt.y >= box.minY &&
     pt.y <= box.maxY
   );
+}
+
+function entityStretchAnchor(entity) {
+  const g = entity?.geometry || {};
+  return g.center || g.insertionPoint || g.point || g.anchor || g.controlPoints?.[0] || g.points?.[0] || g.corners?.[0] || g.defPoints?.p11 || null;
 }
 
 export class CadTransformController {
@@ -205,23 +211,33 @@ export class CadTransformController {
 
     const ndcX = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
     const ndcY = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
-    const hit = this.renderer.pick(ndcX, ndcY);
+    const hit = this.renderer.pick?.(ndcX, ndcY);
 
     if (hit?.comp && this.cadSession?.hasDocument?.()) {
       const entityId = hit.comp.sourceEntityId || hit.comp.id;
       return this.cadSession.getEntity(entityId) || hit.comp;
     }
+    const spatial = this.cadSession?.spatialIndex;
+    if (spatial?.searchProjectedPoint && this.renderer?.projectWorldToNdc) {
+      const tol = Math.max(24 / Math.max(Math.min(rect.width, rect.height), 1), 0.025);
+      const hits = spatial.searchProjectedPoint({ x: ndcX, y: ndcY }, (x, y, z) => this.renderer.projectWorldToNdc(x, y, z), tol, { preferSmallest: true });
+      if (hits.length > 0) return this.cadSession.getEntity(hits[0]);
+    }
     return null;
   }
 
-  _pickWorldPoint(ev, planeZ = 0) {
+  _pickWorldPoint(ev, anchorOrZ = 0) {
     if (!this.renderer || !this.container) return null;
     const rect = this.container.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
 
     const ndcX = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
     const ndcY = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
-    return this.renderer.pickPlane ? this.renderer.pickPlane(ndcX, ndcY, planeZ) : null;
+    const anchor = typeof anchorOrZ === 'object' && anchorOrZ ? anchorOrZ : { x: 0, y: 0, z: Number(anchorOrZ) || 0 };
+    if (typeof this.renderer.pickViewPlane === 'function') {
+      return this.renderer.pickViewPlane(ndcX, ndcY, anchor);
+    }
+    return this.renderer.pickPlane ? this.renderer.pickPlane(ndcX, ndcY, anchor.z || 0) : null;
   }
 
   handlePointerClick(ev) {
@@ -229,7 +245,8 @@ export class CadTransformController {
     if (ev.target?.closest?.('.hud-overlay, .masterdb-popup-portal, .hifi-layer-panel, #hifi-cad-cmdbar')) return;
 
     const hitEntity = this._pickEntityAt(ev);
-    const clickPoint = this._pickWorldPoint(ev, hitEntity?.geometry?.start?.z || 0) || { x: 0, y: 0, z: 0 };
+    const anchor = this.basePoint || hitEntity?.geometry?.start || entityStretchAnchor(hitEntity) || 0;
+    const clickPoint = this._pickWorldPoint(ev, anchor) || (this.basePoint ? { ...this.basePoint } : { x: 0, y: 0, z: 0 });
 
     this.processAction(hitEntity, clickPoint, { shiftKey: Boolean(ev?.shiftKey) });
   }
@@ -288,7 +305,7 @@ export class CadTransformController {
   handlePointerMove(ev) {
     if (!this.activeTool || this.step !== 2 || !this.basePoint) return;
 
-    let targetPt = this._pickWorldPoint(ev, this.basePoint.z || 0) || { x: 0, y: 0, z: 0 };
+    let targetPt = this._pickWorldPoint(ev, this.basePoint) || { ...this.basePoint };
     const shiftKey = Boolean(ev?.shiftKey);
     const shouldResolve = this.snapController?.shouldResolvePoint?.(shiftKey) ?? this.snapController?.isSnapEnabled?.();
     if (shouldResolve) {
@@ -298,6 +315,7 @@ export class CadTransformController {
 
     const dx = targetPt.x - this.basePoint.x;
     const dy = targetPt.y - this.basePoint.y;
+    const dz = (targetPt.z || 0) - (this.basePoint.z || 0);
 
     this.overlay?.setPreviewStretch?.(this.basePoint, targetPt);
 
@@ -311,8 +329,9 @@ export class CadTransformController {
       const factor = dist > 1 ? dist / 100 : 1;
       this._updatePrompt(`SCALE: Factor ~ ${factor.toFixed(2)}x (click to commit)`);
     } else {
-      const dist = Math.hypot(dx, dy);
-      this._updatePrompt(`${this.activeTool}: ΔX=${dx.toFixed(2)}, ΔY=${dy.toFixed(2)} [Len=${dist.toFixed(2)}]`);
+      const dist = Math.hypot(dx, dy, dz);
+      const zNote = Math.abs(dz) > 1e-4 ? `, ΔZ=${dz.toFixed(2)}` : '';
+      this._updatePrompt(`${this.activeTool}: ΔX=${dx.toFixed(2)}, ΔY=${dy.toFixed(2)}${zNote} [Len=${dist.toFixed(2)}]`);
     }
   }
 
@@ -447,7 +466,7 @@ export class CadTransformController {
   }
 
   _executeStretch(ids, dx, dy, dz = 0) {
-    if (Math.abs(dx) < 1e-4 && Math.abs(dy) < 1e-4) return null;
+    if (Math.abs(dx) < 1e-4 && Math.abs(dy) < 1e-4 && Math.abs(dz) < 1e-4) return null;
     const doc = this.cadSession.document;
     const box = this.crossingBox;
 
@@ -487,9 +506,11 @@ export class CadTransformController {
         }
       } else if (entity.type === 'LWPOLYLINE' || entity.type === 'POLYLINE') {
         const vList = g.vertices || [];
+        const is3dPoly = Boolean(entity.attributes?.flags & 8);
         const inIndices = [];
         vList.forEach((v, idx) => {
-          if (!box || isPointInBox(v, box)) inIndices.push(idx);
+          const vPt = { x: v.x, y: v.y, z: v.z ?? g.elevation ?? 0 };
+          if (!box || isPointInBox(vPt, box)) inIndices.push(idx);
         });
 
         if (inIndices.length === vList.length && vList.length > 0) {
@@ -497,19 +518,23 @@ export class CadTransformController {
         } else {
           for (const idx of inIndices) {
             const v = vList[idx];
+            const zBase = v.z ?? g.elevation ?? 0;
+            const vPt = { x: v.x, y: v.y, z: zBase };
             commands.push(
               new GripEditCommand({
                 entityId: entity.id,
-                grip: { id: `grip:${entity.id}:v:${idx}`, entityId: entity.id, role: GripRole.VERTEX, vertexIndex: idx, point: v },
-                newPosition: { x: v.x + dx, y: v.y + dy, z: (v.z || 0) + dz },
-                basePosition: v,
+                grip: { id: `grip:${entity.id}:v:${idx}`, entityId: entity.id, role: GripRole.VERTEX, vertexIndex: idx, point: vPt },
+                newPosition: { x: v.x + dx, y: v.y + dy, z: is3dPoly ? (zBase + dz) : zBase },
+                basePosition: vPt,
               })
             );
           }
         }
       } else {
-        // Points, circles, text: if inside box, move
-        fullyEnclosedIds.push(entity.id);
+        const anchorPt = entityStretchAnchor(entity);
+        if (!box || (anchorPt && isPointInBox(anchorPt, box))) {
+          fullyEnclosedIds.push(entity.id);
+        }
       }
     }
 

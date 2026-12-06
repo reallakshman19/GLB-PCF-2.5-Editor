@@ -40,6 +40,7 @@ export class CadAnnotateController {
     snapController = null,
     onPromptChange = null,
     emit = null,
+    standaloneKeyEvents = true,
   } = {}) {
     this.container = container;
     this.renderer = renderer;
@@ -48,6 +49,7 @@ export class CadAnnotateController {
     this.snapController = snapController;
     this.onPromptChange = onPromptChange || (() => {});
     this.emit = emit || (() => {});
+    this._standaloneKeyEvents = standaloneKeyEvents !== false;
 
     this.activeTool = null;
     this.points = [];
@@ -91,7 +93,7 @@ export class CadAnnotateController {
     };
     container.addEventListener('click', this._boundHandlers.click);
     container.addEventListener('pointermove', this._boundHandlers.move);
-    window.addEventListener('keydown', this._boundHandlers.keydown);
+    if (this._standaloneKeyEvents) window.addEventListener('keydown', this._boundHandlers.keydown);
   }
 
   detachEvents() {
@@ -231,6 +233,7 @@ export class CadAnnotateController {
       const rect = this.container.getBoundingClientRect();
       this._textPrompt.open({
         screenX: ev.clientX - rect.left + 8, screenY: ev.clientY - rect.top + 8,
+        worldPt: pt, renderer: this.renderer,
         initialText: this.mtextText, multiline: true, title: 'MTEXT Annotation',
         onCommit: (txt) => { this.mtextText = txt; this.processAction(pt, null, { text: txt }); },
       });
@@ -241,6 +244,7 @@ export class CadAnnotateController {
       const rect = this.container.getBoundingClientRect();
       this._textPrompt.open({
         screenX: ev.clientX - rect.left + 8, screenY: ev.clientY - rect.top + 8,
+        worldPt: pt, renderer: this.renderer,
         initialText: this.leaderText, multiline: false, title: 'LEADER Callout',
         onCommit: (txt) => { this.leaderText = txt; this.processAction(pt, null, { text: txt }); },
         onCancel: () => { this.points = []; this._clearPreview(); this._updatePrompt(); },

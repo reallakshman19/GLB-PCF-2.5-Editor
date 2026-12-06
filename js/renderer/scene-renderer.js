@@ -7,7 +7,7 @@ import { buildCadScene } from './cad-scene-builder.js';
 import { SceneSelectionHighlighter } from './scene-selection-highlighter.js';
 import { applyHeatmap, applyCadHeatmap, clearHeatmap } from '../ui/heatmap.js';
 import { applyCadMouseMapping, setViewportLocked, triggerSafeBlobDownload } from './cad-viewport-controls.js';
-import { computeSceneBoundsBox, computeSceneBoundsSphere, syncOrthoFrustum, perspectiveFitDistance, fitCameraToBox } from './cad-camera-fit.js';
+import { computeSceneBoundsBox, computeSceneBoundsSphere, syncOrthoFrustum, perspectiveFitDistance, fitCameraToBox, pickViewPlanePoint } from './cad-camera-fit.js';
 import { appLogger } from '../debug/logger.js';
 import { componentFromUserData } from '../../core/component-model.js';
 import { capabilities } from '../capabilities/capability-registry.js';
@@ -26,6 +26,7 @@ export class SceneRenderer {
     this._renderer.setClearColor(0x0f172a);
     this._container.appendChild(this._renderer.domElement);
     this._css2dRenderer = new CSS2DRenderer();
+    this._css2dRenderer.domElement.classList.add('hifi-css2d-layer');
     Object.assign(this._css2dRenderer.domElement.style, { position: 'absolute', top: '0px', pointerEvents: 'none' });
     this._container.appendChild(this._css2dRenderer.domElement);
 
@@ -71,6 +72,8 @@ export class SceneRenderer {
     this._animId = null;
     this._isCadMode = false;
     this._lastCadModel = null;
+    this._activeHeatmapField = 'none';
+    this._selectedEntityIds = [];
     this._applyControlsForProfile('draft2d');
     this.onResize();
     this._animate();
@@ -302,6 +305,13 @@ export class SceneRenderer {
       else this.fitAll();
     }
     this.updateGrid();
+    this._labelGroup.visible = this._labelsVisible;
+    if (this._activeHeatmapField && this._activeHeatmapField !== 'none') {
+      applyCadHeatmap(this._meshGroup, this._activeHeatmapField);
+    }
+    if (this._selectedEntityIds?.length) {
+      this._highlighter?.highlightEntityIds(this._meshGroup, this._selectedEntityIds);
+    }
     this.renderNow();
     return cadGroup;
   }
@@ -321,19 +331,20 @@ export class SceneRenderer {
   }
 
   setHeatmap(field, components) {
-    if (field === 'none') {
+    this._activeHeatmapField = field || 'none';
+    if (this._activeHeatmapField === 'none') {
       clearHeatmap(this._scene);
       this.renderNow();
       return { mode: 'none' };
     }
     if (this._isCadMode && (!components || !components.length)) {
       clearHeatmap(this._meshGroup);
-      const count = applyCadHeatmap(this._meshGroup, field);
+      const count = applyCadHeatmap(this._meshGroup, this._activeHeatmapField);
       this.renderNow();
-      return { mode: 'cad', field, count };
+      return { mode: 'cad', field: this._activeHeatmapField, count };
     }
-    applyHeatmap(this._scene, field, components);
-    return { mode: 'pcf', field };
+    applyHeatmap(this._scene, this._activeHeatmapField, components);
+    return { mode: 'pcf', field: this._activeHeatmapField };
   }
 
   setTheme(theme) {
@@ -390,7 +401,8 @@ export class SceneRenderer {
   }
   setView(preset) { this._fitCameraToSphere(this._sceneBoundsSphere() || new THREE.Sphere(new THREE.Vector3(0, 0, 0), 500), preset); }
   _sceneBoundsBox() { return computeSceneBoundsBox(THREE, this._meshGroup, this._symbolGroup); }
-  fitBox(box, marginRatio = 0.04) { fitCameraToBox(THREE, this, box, marginRatio); }
+  fitBox(box, marginRatio = 0.04, options = {}) { fitCameraToBox(THREE, this, box, marginRatio, options); }
+  pickViewPlane(ndcX, ndcY, anchor = null) { return pickViewPlanePoint(THREE, this, ndcX, ndcY, anchor); }
   fitAll() {
     if (this._camera === this._orthoCamera) {
       const box = this._sceneBoundsBox();
@@ -475,7 +487,8 @@ export class SceneRenderer {
 
   highlightEntityIds(entityIds = []) {
     this._hoverHighlighter?.clear();
-    return this._highlighter?.highlightEntityIds(this._meshGroup, entityIds) || 0;
+    this._selectedEntityIds = Array.isArray(entityIds) ? [...entityIds] : [];
+    return this._highlighter?.highlightEntityIds(this._meshGroup, this._selectedEntityIds) || 0;
   }
 
   highlightHoverEntityId(entityId = null) {

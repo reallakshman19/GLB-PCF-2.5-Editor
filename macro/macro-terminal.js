@@ -97,7 +97,7 @@ export function initMacroTerminal(options) {
       el.badge.textContent = ctx.routeState?.active ? `route: ${ctx.pipeline || 'active'}` : 'idle';
       el.badge.style.color = ctx.routeState?.active ? '#4ade80' : '#94a3b8';
     }
-    const cadHistory = cad?.session?.history?.length ?? cad?.session?.undoStack?.length ?? 0;
+    const cadHistory = cad?.session?.commandHistory?.undoCount ?? cad?.session?.commandHistory?.undoStack?.length ?? 0;
     el.countEl.textContent = String(Math.max(historyCount(), inputHistory.length, cadHistory));
   };
   const log = (msg, color = '#94a3b8') => {

@@ -10,6 +10,7 @@ export class CadInlineTextPrompt {
     this.container = container;
     this.el = null;
     this._onKeyDown = null;
+    this._cleanupAnchor = null;
   }
 
   isOpen() {
@@ -17,6 +18,8 @@ export class CadInlineTextPrompt {
   }
 
   close() {
+    this._cleanupAnchor?.();
+    this._cleanupAnchor = null;
     if (this._onKeyDown && typeof window !== 'undefined') {
       window.removeEventListener('keydown', this._onKeyDown, true);
       this._onKeyDown = null;
@@ -30,6 +33,8 @@ export class CadInlineTextPrompt {
   open({
     screenX = 80,
     screenY = 80,
+    worldPt = null,
+    renderer = null,
     initialText = '',
     multiline = false,
     title = 'Enter Annotation Text',
@@ -144,11 +149,38 @@ export class CadInlineTextPrompt {
     row.append(btnCancel, btnOk);
     box.append(header, input, row);
 
-    const rect = this.container.getBoundingClientRect();
-    box.style.left = `${Math.min(Math.max(8, screenX), Math.max(8, rect.width - 252))}px`;
-    box.style.top = `${Math.min(Math.max(8, screenY), Math.max(8, rect.height - 135))}px`;
+    const positionAt = (sx, sy) => {
+      if (!this.container || !box) return;
+      const rect = this.container.getBoundingClientRect();
+      box.style.left = `${Math.min(Math.max(8, sx), Math.max(8, rect.width - 252))}px`;
+      box.style.top = `${Math.min(Math.max(8, sy), Math.max(8, rect.height - 135))}px`;
+    };
     this.container.appendChild(box);
     this.el = box;
+    positionAt(screenX, screenY);
+
+    const reanchor = () => {
+      if (!this.el || !this.container) return;
+      if (worldPt && renderer?.projectWorldToNdc) {
+        const ndc = renderer.projectWorldToNdc(worldPt.x, worldPt.y, worldPt.z || 0);
+        if (!ndc || Math.abs(ndc.x) > 1.15 || Math.abs(ndc.y) > 1.15) {
+          cancel();
+          return;
+        }
+        const rect = this.container.getBoundingClientRect();
+        positionAt(((ndc.x + 1) * 0.5) * rect.width + 8, ((1 - ndc.y) * 0.5) * rect.height + 8);
+      } else {
+        positionAt(screenX, screenY);
+      }
+    };
+    const controls = renderer?._controls;
+    if (typeof window !== 'undefined') window.addEventListener('resize', reanchor);
+    controls?.addEventListener?.('change', reanchor);
+    this._cleanupAnchor = () => {
+      if (typeof window !== 'undefined') window.removeEventListener('resize', reanchor);
+      controls?.removeEventListener?.('change', reanchor);
+    };
+
     input.focus();
     input.select?.();
     return box;

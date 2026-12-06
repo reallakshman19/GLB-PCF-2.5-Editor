@@ -35,13 +35,15 @@ export class CadViewCube {
 
   _ensureEl() {
     if (this.el || !this.container || typeof document === 'undefined') return;
+    const dock = this.container.parentElement?.querySelector?.('#hifi-stage-top-right') || null;
     const root = document.createElement('section');
     root.id = 'hifi-view-cube-overlay';
     root.setAttribute('aria-label', 'ViewCube Navigation');
     Object.assign(root.style, {
-      position: 'absolute',
-      right: '12px',
-      top: '44px',
+      position: dock ? 'relative' : 'absolute',
+      right: dock ? 'auto' : '12px',
+      top: dock ? 'auto' : '44px',
+      pointerEvents: 'auto',
       zIndex: '25',
       display: 'none',
       width: '108px',
@@ -99,7 +101,7 @@ export class CadViewCube {
     }
 
     root.appendChild(grid);
-    this.container.appendChild(root);
+    (dock || this.container).appendChild(root);
     this.el = root;
   }
 

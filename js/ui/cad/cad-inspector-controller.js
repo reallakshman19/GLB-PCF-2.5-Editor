@@ -22,6 +22,7 @@ import {
   buildScheduleSummary,
   buildSectionPropertyReport,sectionReportRows,exportSectionProperties,
 } from './cad-property-exporter.js';
+import { collectDocumentLayerEntries } from './cad-layer-closure.js';
 import {
   ChangeLayerCommand,
   ChangePropertiesCommand,
@@ -181,7 +182,7 @@ export class CadInspectorController {
     }
 
     const totalEntities = doc.entities?.length || 0;
-    const layers = doc?.getAllLayers ? doc.getAllLayers().map(l => l.name) : Array.from(doc?.tables?.layers?.keys?.() || ['0']);
+    const layers = collectDocumentLayerEntries(doc).map((l) => l.name);
 
     const schedule=buildScheduleSummary(doc.entities,doc);
 
@@ -458,7 +459,7 @@ export class CadInspectorController {
 
   _renderSectionsTable(sections, singleEntity = null, multiEntities = null) {
     const doc = this.cadSession?.document;
-    const availableLayers = doc?.getAllLayers ? doc.getAllLayers().map(l => l.name) : Array.from(doc?.tables?.layers?.keys?.() || ['0']);
+    const availableLayers = [...new Set(['0', ...collectDocumentLayerEntries(doc).map((l) => l.name)])];
 
     for (const sec of sections) {
       if (!sec.rows || sec.rows.length === 0) continue;

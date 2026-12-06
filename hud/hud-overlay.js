@@ -475,19 +475,32 @@ function modifyToolHtml(state) {
 }
 
 export function createHudOverlay(container, handlers = {}) {
+  const dock = container?.querySelector?.('#hifi-stage-top-left') || container?.parentElement?.querySelector?.('#hifi-stage-top-left') || null;
+  const stage = container?.closest?.('#hifi-viewer-stage') || container?.parentElement?.closest?.('#hifi-viewer-stage') || container;
   const root = document.createElement('section');
   root.className = 'hud-overlay';
-  root.style.left = '12px';
-  root.style.top  = '44px';
-  root.style.right  = 'auto';
-  root.style.bottom = 'auto';
-  container.appendChild(root);
+  if (dock) {
+    root.style.position = 'relative';
+    root.style.left = 'auto';
+    root.style.top = 'auto';
+    root.style.right = 'auto';
+    root.style.bottom = 'auto';
+    dock.appendChild(root);
+  } else {
+    root.style.left = '12px';
+    root.style.top  = '44px';
+    root.style.right  = 'auto';
+    root.style.bottom = 'auto';
+    container.appendChild(root);
+  }
 
   let drag = null;
   const onPointerMove = ev => {
     if (!drag) return;
-    root.style.left   = `${Math.max(8, ev.clientX - drag.offsetX)}px`;
-    root.style.top    = `${Math.max(8, ev.clientY - drag.offsetY)}px`;
+    if (stage && root.parentElement !== stage) stage.appendChild(root);
+    root.style.position = 'absolute';
+    root.style.left   = `${Math.max(8, drag.baseLeft + (ev.clientX - drag.startX))}px`;
+    root.style.top    = `${Math.max(8, drag.baseTop + (ev.clientY - drag.startY))}px`;
     root.style.right  = 'auto';
     root.style.bottom = 'auto';
   };
@@ -498,7 +511,8 @@ export function createHudOverlay(container, handlers = {}) {
   root.addEventListener('pointerdown', ev => {
     if (!ev.target.closest('[data-drag]')) return;
     const r = root.getBoundingClientRect();
-    drag = { offsetX: ev.clientX - r.left, offsetY: ev.clientY - r.top };
+    const s = stage?.getBoundingClientRect?.() || { left: 0, top: 0 };
+    drag = { startX: ev.clientX, startY: ev.clientY, baseLeft: r.left - s.left, baseTop: r.top - s.top };
   });
 
   root.addEventListener('click', ev => {

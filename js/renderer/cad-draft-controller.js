@@ -55,12 +55,14 @@ export class CadDraftController {
     cadSession = null,
     snapController = null,
     onPromptChange = null,
+    standaloneKeyEvents = true,
     emit = null,
   } = {}) {
     this.container = container;
     this.renderer = renderer;
     this.cadSession = cadSession;
     this.snapController = snapController;
+    this._standaloneKeyEvents = standaloneKeyEvents !== false;
     this.onPromptChange = onPromptChange || (() => {});
     this.emit = emit || (() => {});
 
@@ -87,7 +89,7 @@ export class CadDraftController {
     this.container.addEventListener('pointermove', this._boundOnPointerMove);
     this.container.addEventListener('pointerdown', this._boundOnPointerDown);
     this.container.addEventListener('dblclick', this._boundOnDblClick);
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && this._standaloneKeyEvents) {
       window.addEventListener('keydown', this._boundOnKeyDown);
     }
   }

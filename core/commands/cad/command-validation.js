@@ -10,9 +10,19 @@ function finite(value,seen=new Set()) {
   if(typeof value === 'number' && !Number.isFinite(value)) throw new Error('Non-finite command operand');
   if(value && typeof value === 'object' && !seen.has(value)) {seen.add(value);for(const [key,v] of Object.entries(value))if(!['source','rawTags','stream'].includes(key))finite(v,seen);}
 }
-export function validateCommand(command,document) {
-  if(!document || document.readOnly) throw new Error('Editable source document required');
-  if(command.commands) { for(const child of command.commands) validateCommand(child,document); return; }
+export function validateCommand(command, document, context = null) {
+  if (!document || document.readOnly) throw new Error('Editable source document required');
+  const ctx = context || { plannedLayers: new Set(['0']) };
+  if (command.commands) {
+    for (const child of command.commands) {
+      validateCommand(child, document, ctx);
+      if (child?.name === 'CREATE_LAYER') {
+        const layerKey = String(child.layerName || child.layer?.name || child.layerParams?.name || '').trim().toUpperCase();
+        if (layerKey) ctx.plannedLayers.add(layerKey);
+      }
+    }
+    return;
+  }
   if(!supported.has(command.name) && typeof command.validateOperands !== 'function') throw new Error('Unsupported command plan');
   const ids = command.entityIds || command.sourceEntityIds || [command.entityId,command.entity1Id,command.entity2Id].filter(Boolean);
   if(new Set(ids).size !== ids.length) throw new Error('Duplicate command operands');
@@ -42,9 +52,14 @@ export function validateCommand(command,document) {
       }else if(command.sx!==command.sy && (['TEXT','MTEXT','ATTRIB','INSERT','DIMENSION'].includes(e.type) || e.geometry.vertices?.some(v=>v.bulge))) throw new Error('Unsupported nonuniform native curve or annotation scale');
     }
   }
-  if(command.name==='CHANGE_LAYER') {
-    const target=document.getLayer(command.targetLayer);
-    if(!target || target.locked || target.frozen) throw new Error('Unavailable target layer');
+  if (command.name === 'CHANGE_LAYER') {
+    const target = document.getLayer(command.targetLayer);
+    const key = String(command.targetLayer || '').trim().toUpperCase();
+    if (!target) {
+      if (!ctx.plannedLayers?.has(key)) throw new Error('Unavailable target layer');
+    } else if (target.locked || target.frozen) {
+      throw new Error('Unavailable target layer');
+    }
   }
   if(command.name==='EDIT_TEXT') {
     if(entities.some(e=>!['TEXT','MTEXT','ATTRIB','DIMENSION'].includes(e.type))) throw new Error('Text entity required');

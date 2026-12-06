@@ -54,6 +54,8 @@ function createPrimitiveObject(prim, THREE, options = {}) {
   switch (type) {
     case 'text':
     case 'mtext':
+    case 'attrib':
+    case 'attdef':
       return createTextObject(prim, THREE, options);
 
     case 'point': {
@@ -87,6 +89,11 @@ function createPrimitiveObject(prim, THREE, options = {}) {
           prim.arrow.tip,
         ].map((p) => new THREE.Vector3(p.x, p.y, p.z || 0));
         grp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(aPts), new THREE.LineBasicMaterial({ color })));
+      }
+      if (prim.text && rawPoints.length >= 2) {
+        const tip = rawPoints[rawPoints.length - 1];
+        const txt = createTextObject({ text: prim.text, position: { x: tip.x + 80, y: tip.y, z: tip.z || 0 }, height: prim.height || 180, style: prim.style }, THREE, options);
+        if (txt) { txt.userData = { ...(txt.userData || {}), isCadLabel: true }; grp.add(txt); }
       }
       return grp;
     }

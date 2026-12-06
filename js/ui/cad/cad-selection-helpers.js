@@ -42,7 +42,7 @@ export function zoomToSelectionOp(coord) {
     added++;
   }
   if (!added || box.isEmpty()) return false;
-  coord._ctx.renderer.fitBox(box, 0.12);
+  coord._ctx.renderer.fitBox(box, 0.12, { preserveOrientation: true });
   coord._ctx.setViewerStatus?.(`Zoomed to ${added} selected entity(s)`, 'ok');
   return true;
 }

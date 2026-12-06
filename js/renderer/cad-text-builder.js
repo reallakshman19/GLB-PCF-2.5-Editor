@@ -161,10 +161,12 @@ export function buildCadPlanarText(prim, THREE, options = {}) {
           const n = new THREE.Vector3().crossVectors(u, v).normalize();
           if (n.lengthSq() > 1e-8) {
             mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(u, v, n));
+            mesh.userData = { ...(mesh.userData || {}), isCadLabel: true };
             return mesh;
           }
         }
         mesh.rotation.z = rotZ;
+        mesh.userData = { ...(mesh.userData || {}), isCadLabel: true };
 
         return mesh;
       }
@@ -182,5 +184,7 @@ export function buildCadPlanarText(prim, THREE, options = {}) {
   const mat = new THREE.LineBasicMaterial({
     color: Number.isFinite(prim.style?.color) ? prim.style.color : 0xffffff,
   });
-  return new THREE.Line(geo, mat);
+  const line = new THREE.Line(geo, mat);
+  line.userData = { ...(line.userData || {}), isCadLabel: true };
+  return line;
 }

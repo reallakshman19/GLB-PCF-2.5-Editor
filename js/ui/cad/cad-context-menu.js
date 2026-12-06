@@ -6,12 +6,17 @@
  */
 
 export class CadContextMenu {
-  constructor({ container = null, coordinator = null, renderer = null } = {}) {
+  constructor({ container = null, coordinator = null, renderer = null, standaloneKeyEvents = true } = {}) {
     this.container = container;
     this.coordinator = coordinator;
     this.renderer = renderer;
+    this._standaloneKeyEvents = standaloneKeyEvents !== false;
     this.menuEl = null;
     this._boundClose = null;
+  }
+
+  isOpen() {
+    return Boolean(this.menuEl);
   }
 
   close() {
@@ -28,7 +33,7 @@ export class CadContextMenu {
 
   openAt(ev) {
     if (!this.container || !this.coordinator?.hasDocument?.() || typeof document === 'undefined') return;
-    if (ev.target?.closest?.('.hud-overlay, .masterdb-popup-portal, .hifi-layer-panel, #hifi-cad-cmdbar')) return;
+    if (ev.target?.closest?.('.hud-overlay, .masterdb-popup-portal, .hifi-layer-panel, #hifi-cad-cmdbar, .cad-inline-text-prompt, .cad-context-menu')) return;
     this.close();
 
     const coord = this.coordinator;
@@ -114,7 +119,7 @@ export class CadContextMenu {
       if (e.key === 'Escape') this.close();
     };
     window.addEventListener('pointerdown', onDown, true);
-    window.addEventListener('keydown', onKey);
+    if (this._standaloneKeyEvents) window.addEventListener('keydown', onKey);
     this._boundClose = { onDown, onKey };
   }
 

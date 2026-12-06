@@ -9,7 +9,7 @@ import { nativeMeasurementUnits } from '../../formats/dxf/native-units.js';
  * - DIST (DI): Non-destructive O-Snapped / Ortho / Polar two-point distance & angle inquiry.
  */
 
-import { ArrayEntitiesCommand, CompositeCadCommand, CreateLayerCommand, ExplodeCommand, MatchPropertiesCommand } from '../../core/commands/cad/index.js';
+import { ArrayEntitiesCommand, ExplodeCommand, MatchPropertiesCommand } from '../../core/commands/cad/index.js';
 import { computeEntityAreaAndPerimeter, computePolygonAreaAndPerimeter, documentMeasurement } from '../../core/geometry/cad-area-math.js';
 
 export const CadUtilityTool = Object.freeze({
@@ -216,30 +216,8 @@ export class CadUtilityToolsController {
 
   _executeExplode(entityIds) {
     try {
-      const doc = this.cadSession?.document;
-      const missingLayers = [];
-      const seenLayers = new Set();
-      const trackLayer = (layerId) => {
-        const name = String(layerId || '0');
-        if (name !== '0' && !seenLayers.has(name) && doc && !doc.getLayer?.(name)) {
-          seenLayers.add(name);
-          missingLayers.push(name);
-        }
-      };
-      for (const id of entityIds) {
-        const ent = doc?.getEntity?.(id);
-        if (!ent) continue;
-        trackLayer(ent.layerId);
-        if (String(ent.type).toUpperCase() === 'INSERT' && ent.attributes?.blockName) {
-          const blk = doc.getBlock?.(ent.attributes.blockName);
-          for (const child of blk?.entities || []) trackLayer(child?.layerId);
-        }
-      }
       const explodeCmd = new ExplodeCommand(entityIds);
-      const cmd = missingLayers.length
-        ? new CompositeCadCommand([...missingLayers.map((name) => new CreateLayerCommand({ name })), explodeCmd], 'EXPLODE', `Explode ${entityIds.length} entities`)
-        : explodeCmd;
-      const res = this.cadSession.executeCommand(cmd);
+      const res = this.cadSession.executeCommand(explodeCmd);
       this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
       const created = explodeCmd.createdEntities || [];
       const createdIds = created.map((e) => e.id);
