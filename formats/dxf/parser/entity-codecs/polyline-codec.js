@@ -84,6 +84,7 @@ export const PolylineCodec = {
       startWidth: v.geometry?.startWidth ?? 0,
       endWidth: v.geometry?.endWidth ?? 0,
       flags: v.attributes?.flags ?? 0,
+      ...(v.attributes?.faceIndices?{faceIndices:[...v.attributes.faceIndices]}:{}),
       handle: v.handle || null,
       rawTags: v.source?.rawTags || [],
     }));
@@ -101,7 +102,7 @@ export const PolylineCodec = {
         closed,
         extrusion: { x: ex, y: ey, z: ez },
       },
-      attributes: { flags, subEntities },
+      attributes: { flags, subEntities,...(flags&80?{meshM:Number(tags.find(t=>t.code===71)?.value??0),meshN:Number(tags.find(t=>t.code===72)?.value??0)}:{}) },
       source: { order, rawTags: tags },
     });
   },

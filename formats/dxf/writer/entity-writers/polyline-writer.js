@@ -55,6 +55,7 @@ export const PolylineWriter = {
         flags |= 1;
       }
       pushTag(lines, 70, flags);
+      if(flags&80){pushTag(lines,71,entity.attributes.meshM??0);pushTag(lines,72,entity.attributes.meshN??0);}
     }
 
     const vertices = entity.geometry?.vertices || [];
@@ -76,6 +77,7 @@ export const PolylineWriter = {
         if (v.endWidth) pushTag(lines, 41, fmtNum(v.endWidth));
         if (v.bulge) pushTag(lines, 42, fmtNum(v.bulge));
         if (v.flags) pushTag(lines, 70, v.flags);
+        if(v.faceIndices)v.faceIndices.forEach((n,i)=>{if(n)pushTag(lines,71+i,n);});
       }
     }
 

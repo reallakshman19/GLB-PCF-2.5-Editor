@@ -1,3 +1,4 @@
+import {writeHatchPaths} from '../../hatch-boundary-tags.js';
 import { pushTag, fmtNum, writeCommonEntityTags } from './writer-utils.js';
 
 export const SplineWriter = {
@@ -22,17 +23,18 @@ export const SplineWriter = {
     pushTag(lines, 74, fp.length);
 
     for (const k of knots) {
-      pushTag(lines, 40, fmtNum(k));
+      pushTag(lines, 40, String(k));
     }
+    for(const w of entity.geometry?.weights || [])pushTag(lines,41,String(w));
     for (const p of cp) {
-      pushTag(lines, 10, fmtNum(p.x));
-      pushTag(lines, 20, fmtNum(p.y));
-      pushTag(lines, 30, fmtNum(p.z));
+      pushTag(lines, 10, String(p.x ?? 0));
+      pushTag(lines, 20, String(p.y ?? 0));
+      pushTag(lines, 30, String(p.z ?? 0));
     }
     for (const p of fp) {
-      pushTag(lines, 11, fmtNum(p.x));
-      pushTag(lines, 21, fmtNum(p.y));
-      pushTag(lines, 31, fmtNum(p.z));
+      pushTag(lines, 11, String(p.x ?? 0));
+      pushTag(lines, 21, String(p.y ?? 0));
+      pushTag(lines, 31, String(p.z ?? 0));
     }
   },
 };
@@ -44,25 +46,25 @@ export const EllipseWriter = {
     writeCommonEntityTags(entity, lines);
 
     const c = entity.geometry?.center || { x: 0, y: 0, z: 0 };
-    pushTag(lines, 10, fmtNum(c.x));
-    pushTag(lines, 20, fmtNum(c.y));
-    pushTag(lines, 30, fmtNum(c.z));
+    pushTag(lines, 10, String(c.x ?? 0));
+    pushTag(lines, 20, String(c.y ?? 0));
+    pushTag(lines, 30, String(c.z ?? 0));
 
     const m = entity.geometry?.majorAxis || { x: 1, y: 0, z: 0 };
-    pushTag(lines, 11, fmtNum(m.x));
-    pushTag(lines, 21, fmtNum(m.y));
-    pushTag(lines, 31, fmtNum(m.z));
+    pushTag(lines, 11, String(m.x ?? 0));
+    pushTag(lines, 21, String(m.y ?? 0));
+    pushTag(lines, 31, String(m.z ?? 0));
 
-    pushTag(lines, 40, fmtNum(entity.geometry?.ratio ?? 1.0));
-    pushTag(lines, 41, fmtNum(entity.geometry?.startParam ?? 0));
-    pushTag(lines, 42, fmtNum(entity.geometry?.endParam ?? (Math.PI * 2)));
+    pushTag(lines, 40, String(entity.geometry?.ratio ?? 1.0));
+    pushTag(lines, 41, String(entity.geometry?.startParam ?? 0));
+    pushTag(lines, 42, String(entity.geometry?.endParam ?? (Math.PI * 2)));
   },
 };
 
 export const SolidWriter = {
   type: 'SOLID',
   write(entity, lines) {
-    pushTag(lines, 0, 'SOLID');
+    pushTag(lines, 0, entity.type);
     writeCommonEntityTags(entity, lines);
 
     const pts = entity.geometry?.points || [];
@@ -72,6 +74,7 @@ export const SolidWriter = {
       pushTag(lines, 20 + i, fmtNum(p.y));
       pushTag(lines, 30 + i, fmtNum(p.z));
     }
+    if(entity.type==='3DFACE')pushTag(lines,70,entity.attributes?.invisibleEdges??0);
   },
 };
 
@@ -142,29 +145,17 @@ export const HatchWriter = {
     pushTag(lines, 10, '0');
     pushTag(lines, 20, '0');
     pushTag(lines, 30, fmtNum(elev));
-    pushTag(lines, 210, '0');
-    pushTag(lines, 220, '0');
-    pushTag(lines, 230, '1');
+    pushTag(lines,210,entity.geometry?.extrusion?.x??0);pushTag(lines,220,entity.geometry?.extrusion?.y??0);pushTag(lines,230,entity.geometry?.extrusion?.z??1);
 
     const attrs = entity.attributes || {};
     const isSolid = Boolean(attrs.isSolid);
     pushTag(lines, 2, String(attrs.patternName || (isSolid ? 'SOLID' : 'ANSI31')));
     pushTag(lines, 70, isSolid ? 1 : 0);
-    pushTag(lines, 71, 0);
-
-    const boundaries = (entity.geometry?.boundaries || []).filter((b) => Array.isArray(b?.points) && b.points.length >= 2);
-    pushTag(lines, 91, boundaries.length);
-    for (const b of boundaries) {
-      pushTag(lines, 92, 2);
-      pushTag(lines, 72, 0);
-      pushTag(lines, 73, 1);
-      pushTag(lines, 93, b.points.length);
-      for (const p of b.points) {
-        pushTag(lines, 10, fmtNum(p.x));
-        pushTag(lines, 20, fmtNum(p.y));
-      }
-      pushTag(lines, 97, 0);
-    }
+    pushTag(lines,71,attrs.associative?1:0);
+    const add=(code,value)=>pushTag(lines,code,String(value));
+    if(attrs.hatchPayloadError){for(const t of attrs.hatchRawPayload||[])add(t.code,t.value);return;}
+    writeHatchPaths(entity.geometry?.boundaries||[],add);
+    if(attrs.hatchTail){for(const t of attrs.hatchTail)add(t.code,t.code===52?attrs.angle??t.value:t.code===41?attrs.scale??t.value:t.value);return;}
 
     pushTag(lines, 75, 0);
     pushTag(lines, 76, 1);

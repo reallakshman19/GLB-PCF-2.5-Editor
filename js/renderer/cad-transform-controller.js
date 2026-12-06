@@ -177,7 +177,7 @@ export class CadTransformController {
       case CadTransformTool.SCALE:
         if (this.step === 0) return 'SCALE: Select objects to scale, then click base point';
         if (this.step === 1) return 'SCALE: Specify base point';
-        return 'SCALE: Specify scale factor or target point';
+        return 'SCALE: Specify factor, XYZ=2,1,1, or target point';
 
       case CadTransformTool.STRETCH:
         if (this.step === 0) return 'STRETCH: Select objects by crossing window, then click base point';
@@ -374,7 +374,7 @@ export class CadTransformController {
     if (!ids.length) { this.cancelTool(); return null; }
     let res = null;
     if (this.activeTool === CadTransformTool.ROTATE) res = this._executeRotate(ids, this.basePoint, Number(val));
-    else if (this.activeTool === CadTransformTool.SCALE && Number(val) > 0) res = this._executeScale(ids, this.basePoint, Number(val));
+    else if (this.activeTool === CadTransformTool.SCALE) res = this._executeScale(ids,this.basePoint,typeof val==='object'?val:Number(val));
     if (res) this.cancelTool();
     return res;
   }
@@ -419,7 +419,8 @@ export class CadTransformController {
   }
 
   _executeScale(ids, basePoint, scaleFactor) {
-    if (Math.abs(scaleFactor - 1) < 1e-4 || scaleFactor <= 0) return null;
+    const factors=typeof scaleFactor==='number'?[scaleFactor,scaleFactor,scaleFactor]:[scaleFactor.x,scaleFactor.y,scaleFactor.z??1];
+    if(factors.some(x=>!Number.isFinite(x)||x<=0)||factors.every(x=>Math.abs(x-1)<1e-4))return null;
     const cmd = new ScaleEntitiesCommand(ids, basePoint, scaleFactor);
     const res = this.cadSession.executeCommand(cmd);
     this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });

@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {CadDocumentSession} from '../../js/ui/cad/cad-document-session.js';
+import {DocumentAuthority} from '../../runtime/cad/document-authority.js';
+test('live session uses authority-owned caches',()=>{const s=new CadDocumentSession();s.createBlankDocument();const a=s.authority.getLocalView();assert.equal(s.renderModel,a.renderModel);assert.equal(s.spatialIndex,a.spatialIndex);});
+test('cooperative queue snapshots requests and cancels old documents',async()=>{const s=new CadDocumentSession();s.createBlankDocument();const seen=[];s.executeCommand=c=>{seen.push(c.value);if(c.value===2)throw Error('failure');return c;};const c={value:1},a=s.submitCommand(c);c.value=99;const b=s.submitCommand({value:2}),d=s.submitCommand({value:3});await a;await assert.rejects(b);await d;assert.deepEqual(seen,[1,2,3]);const old=s.submitCommand({value:4});s.clear();await assert.rejects(old,/superseded/);assert.deepEqual(seen,[1,2,3]);});

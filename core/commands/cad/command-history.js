@@ -2,9 +2,10 @@ import {CadCommand,CompositeCadCommand} from './cad-command.js';
 import {recordTransition,replayTransition} from './history-transition.js';
 import {ChangeSet} from './change-set.js';
 import {validateResult} from './command-validation.js';
-import {atomically} from './transaction-state.js';
+import {atomically,commandIds} from './transaction-state.js';
+import {captureAssociatedHatches,reconcileAssociatedHatches,restoreAssociatedHatches} from './hatch-associations.js';
 function fingerprint(command) {
-  const keys=['name','entityIds','sourceEntityIds','entityId','dx','dy','dz','basePoint','angleDeg','sx','sy','sz','properties','updates','gripKey','newPoint','entity1Id','entity2Id','cuttingEdgeIds','boundaryEdgeIds','clickPoint','pickPoint','sidePoint','radius','distance','newPosition','basePosition','grip'];
+  const keys=['name','leftIds','rightIds','operation','options','entityIds','sourceEntityIds','entityId','dx','dy','dz','basePoint','angleDeg','sx','sy','sz','properties','updates','gripKey','newPoint','entity1Id','entity2Id','cuttingEdgeIds','boundaryEdgeIds','clickPoint','pickPoint','sidePoint','radius','distance','newPosition','basePosition','grip'];
   return JSON.stringify(command.commands ? command.commands.map(fingerprint) : Object.fromEntries(keys.filter(k=>command[k]!==undefined).map(k=>[k,command[k]])));
 }
 /** Source transactions commit once; Undo advances revision but restores prior content identity. */
@@ -50,12 +51,13 @@ export class CommandHistory {
     const blocksBefore=[...(document.blockRecords || [])];
     const layersBefore=[...(document.layerRecords || [])];
     const before=document.contentStateId,seedBefore=document.committedHandleSeed ?? document.handles.handseed;
-    const changeSet=atomically(document,command,()=>{const result=command.execute(document);validateResult(result,document);return result;});
+    const candidates=captureAssociatedHatches(document,commandIds(command,document));let hatchBefore=[];
+    const changeSet=atomically(document,command,()=>{const result=command.execute(document);hatchBefore=reconcileAssociatedHatches(document,candidates,result);validateResult(result,document);return result;},candidates.map(c=>c.entity.id));
     if(!changeSet.hasChanges())return changeSet;
     this._document=document;
     const after=document.id+':content:revision:'+ (document.revision+1);
     this._serial++;document.committedHandleSeed=document.handles.handseed;this._advance(document,after);
-    this._states.set(command,{before,after,seedBefore,seedAfter:document.committedHandleSeed,plan:recordTransition(document,sourceBefore,changeSet,command,blocksBefore,layersBefore),changeSet});
+    this._states.set(command,{before,after,hatchBefore,seedBefore,seedAfter:document.committedHandleSeed,plan:recordTransition(document,sourceBefore,changeSet,command,blocksBefore,layersBefore),changeSet});
     Object.assign(changeSet,{documentId:document.id,transactionId:transactionId || document.id+':local:'+this._serial,baseRevision:document.revision-1,resultRevision:document.revision,sourceContentStateId:after});
     if(transactionId)this._ledger.set(transactionId,{payload,document,changeSet});
     this.undoStack.push(command);if(this.undoStack.length>this.maxHistory)this.undoStack.shift();this.redoStack=[];
@@ -64,14 +66,14 @@ export class CommandHistory {
   undo(document){
     this._check(document);if(!this.canUndo)return null;
     const command=this.undoStack.at(-1),state=this._states.get(command);
-    const changeSet=atomically(document,command,()=>command.undo(document));
+    const changeSet=atomically(document,command,()=>{const result=command.undo(document);restoreAssociatedHatches(document,state.hatchBefore,result);return result;},(state.hatchBefore||[]).map(c=>c.entity.id));
     this.undoStack.pop();this.redoStack.push(command);document.committedHandleSeed=state.seedBefore;this._advance(document,state.before);
     this._notify('undo',command,changeSet);return changeSet;
   }
   redo(document){
     this._check(document);if(!this.canRedo)return null;
     const command=this.redoStack.at(-1),state=this._states.get(command);command.validate(document);
-    const changeSet=atomically(document,command,()=>{replayTransition(document,state.plan);const result=new ChangeSet(command.name);result.merge(state.changeSet);validateResult(result,document);return result;});
+    const changeSet=atomically(document,command,()=>{replayTransition(document,state.plan);const result=new ChangeSet(command.name);result.merge(state.changeSet);validateResult(result,document);return result;},(state.hatchBefore||[]).map(c=>c.entity.id));
     this.redoStack.pop();this.undoStack.push(command);document.committedHandleSeed=state.seedAfter;this._advance(document,state.after);
     this._notify('redo',command,changeSet);return changeSet;
   }

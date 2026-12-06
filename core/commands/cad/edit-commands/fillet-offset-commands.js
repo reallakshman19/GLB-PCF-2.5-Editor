@@ -22,7 +22,7 @@ import {
   offsetLineSegment,
   offsetCircleGeometry,
   offsetArcGeometry,
-  offsetPolylineVertices,
+  offsetPolylineVertices,cleanupClosedOffset,
 } from '../../../geometry/cad-offset-math.js';
 
 const EPSILON = 1e-6;
@@ -253,7 +253,7 @@ export class OffsetCommand extends CadCommand {
     this.entityId = params.entityId;
     this.distance = Number(params.distance);
     this.sidePoint = { x: params.sidePoint?.x ?? 0, y: params.sidePoint?.y ?? 0 };
-    this.createdEntity = null;
+    this.createdEntity = null;this.createdEntities=[];
   }
 
   execute(document) {
@@ -263,7 +263,7 @@ export class OffsetCommand extends CadCommand {
     if (!target) return changeSet;
 
     const type = String(target.type).toUpperCase();
-    let newGeometry = null;
+    let newGeometry = null;this.createdEntities=[];let geometries=null;
 
     if (type === 'LINE') {
       const s = target.geometry.start;
@@ -286,12 +286,15 @@ export class OffsetCommand extends CadCommand {
       const verts = target.geometry.vertices || [];
       const closed = Boolean(target.geometry.closed);
       const res = offsetPolylineVertices(verts, closed, this.distance, this.sidePoint);
-      if (res.length > 0) newGeometry = { vertices: res, closed,elevation:target.geometry.elevation ?? verts[0]?.z ?? 0 };
+      if (res.length > 0){
+        const loops=closed?cleanupClosedOffset(res,Math.max(1e-8,this.distance*1e-9)):[res];
+        geometries=loops.map(vertices=>({vertices,closed,elevation:target.geometry.elevation??verts[0]?.z??0}));
+      }
     }
 
-    if (!newGeometry) return changeSet;
-
-    this.createdEntity = new DxfEntity({
+    geometries??=newGeometry?[newGeometry]:[];
+    for(const newGeometry of geometries){
+    const created=new DxfEntity({
       type: target.type,
       layerId: target.layerId,
       space: target.space,
@@ -301,9 +304,10 @@ export class OffsetCommand extends CadCommand {
       state: { modified: true, generated: true },
     });
 
-    this.createdEntity.ownerHandle=target.ownerHandle;this.createdEntity.layoutId=target.layoutId;this.createdEntity.source.copiedRawTags=target.source.rawTags.slice();
-    addGenerated(document,this.createdEntity);
-    changeSet.addAdded(this.createdEntity);
+    created.ownerHandle=target.ownerHandle;created.layoutId=target.layoutId;created.source.copiedRawTags=target.source.rawTags.slice();
+    addGenerated(document,created);this.createdEntities.push(created);changeSet.addAdded(created);
+    }
+    this.createdEntity=this.createdEntities[0]||null;
 
     this.executed = true;
     return changeSet;
@@ -311,13 +315,8 @@ export class OffsetCommand extends CadCommand {
 
   undo(document) {
     const changeSet = new ChangeSet(`UNDO_${this.name}`);
-    if (this.createdEntity) {
-      const res = document.removeEntity(this.createdEntity.id);
-      if (res && res.entity) {
-        changeSet.addDeleted(res.entity, res.index);
-      }
-      this.createdEntity = null;
-    }
+    for(const e of this.createdEntities){const res=document.removeEntity(e.id);if(res?.entity)changeSet.addDeleted(res.entity,res.index);}
+    this.createdEntity=null;
     this.executed = false;
     return changeSet;
   }

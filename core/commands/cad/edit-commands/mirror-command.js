@@ -1,3 +1,9 @@
+import {transformConstructionLine} from '../../../../geometry/cad/native-construction-line.js';
+import {transformPolylineCenterline} from '../../../../geometry/cad/polyline-affine.js';
+import {isMeshEntity,transformMeshVertices} from '../../../../geometry/cad/native-mesh.js';
+import {affinePoint} from '../../../../geometry/cad/affine3d.js';
+import {transformHatch} from '../../../../geometry/cad/native-hatch.js';
+import { mirrorAffine, transformConic } from '../../../../geometry/cad/affine3d.js';
 /**
  * core/commands/cad/edit-commands/mirror-command.js
  *
@@ -14,7 +20,7 @@ import { DxfEntity } from '../../../../formats/dxf/model/dxf-entity.js';
 import { addGenerated } from './generated-entity.js';
 
 const MIRRORABLE_TYPES = new Set([
-  'LINE', 'POINT', 'CIRCLE', 'ARC', 'ELLIPSE', 'LWPOLYLINE', 'POLYLINE', 'SPLINE', 'TEXT', 'MTEXT', 'ATTRIB', 'INSERT', 'DIMENSION', 'LEADER', 'HATCH',
+  'LINE', 'RAY','XLINE','POINT', 'CIRCLE', 'ARC', 'ELLIPSE', 'LWPOLYLINE', 'POLYLINE', 'SPLINE', 'TEXT', 'MTEXT', 'ATTRIB', 'INSERT', 'DIMENSION', 'LEADER', 'HATCH', 'MESH','SOLID','TRACE','3DFACE',
 ]);
 
 const normDeg = (deg) => ((Number(deg) % 360) + 360) % 360;
@@ -31,6 +37,11 @@ function mirrorPoint(p, p1, ux, uy) {
 }
 
 function applyMirror(entity, p1, ux, uy, seen = new Set()) {
+  if(['RAY','XLINE'].includes(entity.type)){entity.geometry=transformConstructionLine(entity,mirrorAffine(p1,ux,uy));return;}
+  if(entity.type==='LWPOLYLINE'){Object.assign(entity,transformPolylineCenterline(entity,mirrorAffine(p1,ux,uy))[0]);return;}
+  if(['CIRCLE','ARC','ELLIPSE'].includes(entity.type)){Object.assign(entity,transformConic(entity,mirrorAffine(p1,ux,uy)));return;}
+  if(entity.type==='HATCH'){transformHatch(entity,mirrorAffine(p1,ux,uy));return;}
+  if(isMeshEntity(entity)){const m=mirrorAffine(p1,ux,uy);transformMeshVertices(entity,p=>affinePoint(p,m));return;}
   const g = entity.geometry;
   if (!g) return;
   const axisRad = Math.atan2(uy, ux);
@@ -42,7 +53,7 @@ function applyMirror(entity, p1, ux, uy, seen = new Set()) {
       mirrorPoint(g[key], p1, ux, uy);
     }
   }
-  for (const arrKey of ['vertices', 'controlPoints', 'fitPoints', 'corners']) {
+  for (const arrKey of ['vertices', 'controlPoints', 'fitPoints', 'corners','points']) {
     if (Array.isArray(g[arrKey])) {
       for (const pt of g[arrKey]) {
         if (pt && !seen.has(pt)) {
@@ -56,12 +67,6 @@ function applyMirror(entity, p1, ux, uy, seen = new Set()) {
     }
   }
 
-  if (entity.type === 'ARC' && g.startAngle != null && g.endAngle != null) {
-    const s = g.startAngle;
-    const e = g.endAngle;
-    g.startAngle = normDeg(2 * axisDeg - e);
-    g.endAngle = normDeg(2 * axisDeg - s);
-  }
   if ((entity.type === 'TEXT' || entity.type === 'ATTRIB') && entity.attributes) {
     entity.attributes.rotation = normDeg(2 * axisDeg - (entity.attributes.rotation || 0));
   }
@@ -70,9 +75,6 @@ function applyMirror(entity, p1, ux, uy, seen = new Set()) {
   }
   if (entity.type === 'INSERT') {
     g.rotation = normDeg(2 * axisDeg - (g.rotation || 0));
-  }
-  if (entity.type === 'ELLIPSE' && g.majorAxis) {
-    mirrorPoint(g.majorAxis, { x: 0, y: 0 }, ux, uy);
   }
   if (g.defPoints && typeof g.defPoints === 'object') {
     for (const key of ['p10', 'p11', 'p13', 'p14']) {

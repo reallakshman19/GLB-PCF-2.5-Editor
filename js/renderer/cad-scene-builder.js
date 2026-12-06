@@ -174,8 +174,37 @@ function createPrimitiveObject(prim, THREE, options = {}) {
       return grp.children.length ? grp : null;
     }
 
+    case 'solid': {
+      const triangles=prim.triangles||[],outline=prim.points||[];
+      const group=new THREE.Group();
+      if(triangles.length){
+        const pts=triangles.flat().map(p=>new THREE.Vector3(p.x,p.y,p.z??0));
+        const geometry=new THREE.BufferGeometry().setFromPoints(pts);
+        const material=new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide??2});
+        group.add(new THREE.Mesh(geometry,material));
+      }
+      for(let i=0;i+1<outline.length;i++){
+        const bit=outline.length===4&&i===2?3:i;
+        if(prim.hiddenEdges?.[i]||((prim.invisibleEdges??0)&(1<<bit)))continue;
+        const pts=[outline[i],outline[i+1]].map(p=>new THREE.Vector3(p.x,p.y,p.z??0));
+        group.add(createLineMesh(pts,color,prim,THREE));
+      }
+      return group.children.length?group:null;
+    }
+
     case 'polyline':
-    case 'lwpolyline':
+    case 'lwpolyline': {
+      if(prim.strokeTriangles?.length){
+        const pts=prim.strokeTriangles.flat().map(p=>new THREE.Vector3(p.x,p.y,p.z??0));
+        const geometry=new THREE.BufferGeometry().setFromPoints(pts);
+        const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide??2}));
+        if(!prim.strokeCenterlineSegments?.length)return mesh;
+        const group=new THREE.Group();group.add(mesh);
+        for(const s of prim.strokeCenterlineSegments){const pts=s.points.map(p=>new THREE.Vector3(p.x,p.y,p.z??0));if(pts.length>=2)group.add(createLineMesh(pts,color,prim,THREE));}
+        return group;
+      }
+      const raw=prim.points||[];return raw.length>=2?createLineMesh(raw.map(p=>new THREE.Vector3(p.x,p.y,p.z??0)),color,prim,THREE):null;
+    }
     case 'arc':
     case 'circle':
     case 'ellipse':

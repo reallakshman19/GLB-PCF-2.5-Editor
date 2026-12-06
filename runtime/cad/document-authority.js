@@ -1,3 +1,5 @@
+import {DxfSpatialIndex} from '../../formats/dxf/spatial/dxf-spatial-index.js';
+import {IncrementalUpdater} from '../../core/commands/cad/incremental-updater.js';
 /**
  * runtime/cad/document-authority.js
  *
@@ -28,6 +30,7 @@ export class DocumentAuthority {
     this.originalBytes = null;
     this.status = 'CLOSED';
     this.options = { ...options };
+    this._renderCache=null;this._spatialCache=null;this._lastChange=null;
   }
 
   get isReady() {
@@ -61,7 +64,7 @@ export class DocumentAuthority {
       safeCopy.set(bytes);
       nextBytes = safeCopy;
 
-      nextDocument = DxfDocumentParser.parse(safeCopy, { ...options, documentId: assignedId });
+      nextDocument = DxfDocumentParser.parse(typeof source==='string'?source:safeCopy, { ...options, documentId: assignedId });
     } else {
       nextDocument = new DxfDocument({ id: assignedId });
     }
@@ -73,6 +76,7 @@ export class DocumentAuthority {
     this.commandHistory = new CommandHistory();
     this.committedTransactions.clear();
     this.status = 'READY';
+    this._renderCache=null;this._spatialCache=null;this._lastChange=null;
 
     return this.getSummary();
   }
@@ -92,7 +96,7 @@ export class DocumentAuthority {
 
     if (transactionId && command?.transactionId && transactionId !== command.transactionId) { const e = new Error('Conflicting transaction identifiers'); e.code = SessionErrorCode.TRANSACTION_CONFLICT; throw e; }
     transactionId ||= command?.transactionId || null;
-    const actualPayload = commandIdentity(command);
+    const actualPayload = transactionId?commandIdentity(command):null;
     // 1. Idempotency Check: already committed?
     if (transactionId && this.committedTransactions.has(transactionId)) {
       const recorded = this.committedTransactions.get(transactionId);
@@ -116,10 +120,9 @@ export class DocumentAuthority {
     }
 
     // 3. Atomic Execution
-    const changeSet = this.commandHistory.execute(command, this.document);
+    const changeSet = this.executeLocalCommand(command);
 
-    // 4. Advance Monotonic Revision once
-    this.sourceRevision = this.document.revision;
+    // 4. Revision advanced by the shared local authority method
 
     const result = {
       documentId: this.documentId,
@@ -142,6 +145,28 @@ export class DocumentAuthority {
     return result;
   }
 
+  /** Synchronous compatibility path for current in-process editor controllers. */
+  executeLocalCommand(command){
+    this._ensureReady();
+    const changeSet=this.commandHistory.execute(command,this.document);
+    this._afterChange(changeSet);
+    return changeSet;
+  }
+  _afterChange(changeSet){
+    const from=this.sourceRevision;this.sourceRevision=this.document.revision;
+    if(from===this.sourceRevision)return;
+    const ids=changeSet?.affectedIds||[],resources=changeSet?.resources||[];
+    this._lastChange={fromRevision:from,toRevision:this.sourceRevision,affectedIds:[...ids],full:!ids.length||resources.length>0};
+    const render=this._renderCache,spatial=this._spatialCache;
+    try{
+      if(this._lastChange.full||render&&render.revision!==from||spatial&&spatial.revision!==from){this._renderCache=null;this._spatialCache=null;return;}
+      if(render||spatial){
+        IncrementalUpdater.reconcile(changeSet,render?.model||null,spatial?.index||null,this.document);
+        if(render){render.revision=this.sourceRevision;render.model.sourceDocument.revision=this.sourceRevision;render.model.sourceDocument.entityCount=this.document.entities.length;}
+        if(spatial)spatial.revision=this.sourceRevision;
+      }
+    }catch{this._renderCache=null;this._spatialCache=null;}
+  }
   /**
    * Undo last command.
    * @param {number} baseRevision
@@ -156,7 +181,7 @@ export class DocumentAuthority {
     }
 
     const changeSet = this.commandHistory.undo(this.document);
-    this.sourceRevision = this.document.revision;
+    this._afterChange(changeSet);
 
     return {
       documentId: this.documentId,
@@ -183,7 +208,7 @@ export class DocumentAuthority {
     }
 
     const changeSet = this.commandHistory.redo(this.document);
-    this.sourceRevision = this.document.revision;
+    this._afterChange(changeSet);
 
     return {
       documentId: this.documentId,
@@ -206,7 +231,8 @@ export class DocumentAuthority {
   save(options = {}) {
     this._ensureReady();
 
-    const output = DxfDocumentWriter.writeBytes(this.document, options);
+    const legacy=options.version==='AC1009'?DxfDocumentWriter.writeAsR12(this.document,options):null;
+    const output = legacy?legacy.bytes:options.version?DxfDocumentWriter.writeAsVersion(this.document,options.version,{format:options.format}):options.format?DxfDocumentWriter.writeAsFormat(this.document,options.format):DxfDocumentWriter.writeBytes(this.document, options);
 
     // Return a defensive copy to guarantee transfer doesn't detach worker state
     const safeOutput = new Uint8Array(output.length);
@@ -217,9 +243,17 @@ export class DocumentAuthority {
       revision: this.sourceRevision,
       contentStateId: this.document.contentStateId,
       bytes: safeOutput,
+      ...(legacy?{versionReport:legacy.report}:{}),
     };
   }
 
+  /** The direct UI borrows the authority's derived caches, never rebuilds a parallel copy. */
+  getLocalView(){
+    this._ensureReady();
+    const {renderModel}=this.query('RENDER');
+    if(!this._spatialCache||this._spatialCache.revision!==this.sourceRevision){const index=new DxfSpatialIndex();index.loadFromDocument(this.document);this._spatialCache={revision:this.sourceRevision,index};}
+    return {renderModel,spatialIndex:this._spatialCache.index,sourceRevision:this.sourceRevision};
+  }
   /**
    * Execute read-only projection/query.
    *
@@ -235,7 +269,8 @@ export class DocumentAuthority {
         return this.getSummary();
 
       case 'RENDER': {
-        const renderModel = DxfRenderAdapter.buildRenderModel(this.document);
+        if(!this._renderCache||this._renderCache.revision!==this.sourceRevision)this._renderCache={revision:this.sourceRevision,model:DxfRenderAdapter.buildRenderModel(this.document)};
+        const renderModel=this._renderCache.model;
         return {
           documentId: this.documentId,
           sourceRevision: this.sourceRevision,
@@ -243,6 +278,40 @@ export class DocumentAuthority {
         };
       }
 
+      case 'RENDER_PAGE': {
+        if(params.revision!==undefined&&params.revision!==this.sourceRevision){
+          const error=new Error('Render paging revision superseded');error.code=SessionErrorCode.STALE_REVISION;throw error;
+        }
+        const {renderModel}=this.query('RENDER');
+        const offset=Math.max(0,Math.trunc(Number(params.offset)||0));
+        const limit=Math.min(8192,Math.max(1,Math.trunc(Number(params.limit)||2048)));
+        const total=renderModel.primitives.length, end=Math.min(total,offset+limit);
+        return {documentId:this.documentId,sourceRevision:this.sourceRevision,total,offset,nextOffset:end<total?end:null,
+          primitives:renderModel.primitives.slice(offset,end),...(offset===0?{bounds:renderModel.bounds,stats:renderModel.stats,diagnostics:renderModel.diagnostics}:{})};
+      }
+      case 'RENDER_DELTA':{
+        const from=Number(params.fromRevision),change=this._lastChange;
+        if(from===this.sourceRevision)return {documentId:this.documentId,sourceRevision:this.sourceRevision,full:false,removedIds:[],primitives:[]};
+        if(!change||change.fromRevision!==from||change.full)return {...this.query('RENDER'),full:true};
+        // Construction lines are clipped to drawing extents. A changed finite entity can
+        // alter every displayed construction line, so a local-only delta is insufficient.
+        const fullRender=this.query('RENDER');
+        if(fullRender.renderModel.primitives.some(p=>p.unbounded))return {...fullRender,full:true};
+        const view=Object.create(this.document);view.entities=change.affectedIds.map(id=>this.document.getEntity(id)).filter(e=>e&&!e.state?.deleted);
+        const partial=DxfRenderAdapter.buildRenderModel(view);
+        return {documentId:this.documentId,sourceRevision:this.sourceRevision,full:false,removedIds:change.affectedIds,primitives:partial.primitives,diagnostics:partial.diagnostics};
+      }
+      case 'HIT_TEST':{
+        if(!this._spatialCache||this._spatialCache.revision!==this.sourceRevision){const index=new DxfSpatialIndex();index.loadFromDocument(this.document);this._spatialCache={revision:this.sourceRevision,index};}
+        const index=this._spatialCache.index,mode=params.mode||'point';
+        const ids=mode==='window'?index.searchWindow(params.bounds,params.options):mode==='crossing'?index.searchCrossing(params.bounds,params.options):index.searchPoint(params.x,params.y,params.tolerance??5,params.options);
+        return {documentId:this.documentId,sourceRevision:this.sourceRevision,ids};
+      }
+      case 'ENTITIES':{
+        const rows=Array.isArray(params.ids)?params.ids.map(id=>this.document.getEntity(id)).filter(Boolean):this.document.entities.slice(Math.max(0,params.offset||0),Math.max(0,params.offset||0)+Math.min(1000,Math.max(1,params.limit||100)));
+        const clean=(v)=>{if(Array.isArray(v))return v.map(clean);if(v&&typeof v==='object')return Object.fromEntries(Object.entries(v).filter(([k])=>!['source','rawTags','stream','subEntities','attribs'].includes(k)).map(([k,x])=>[k,clean(x)]));return v;};
+        return {documentId:this.documentId,sourceRevision:this.sourceRevision,total:this.document.entities.length,entities:rows.map(e=>clean({id:e.id,handle:e.handle,type:e.type,layerId:e.layerId,layoutId:e.layoutId,space:e.space,geometry:e.geometry,attributes:e.attributes,style:e.style,state:e.state}))};
+      }
       case 'LAYERS': {
         const layerMap = this.document.tables?.layers || new Map();
         const layers = Array.from(layerMap.values()).map((l) => ({
@@ -297,6 +366,7 @@ export class DocumentAuthority {
     this.committedTransactions.clear();
     this.originalBytes = null;
     this.status = 'CLOSED';
+    this._renderCache=null;this._spatialCache=null;this._lastChange=null;
   }
 
   dispose() {

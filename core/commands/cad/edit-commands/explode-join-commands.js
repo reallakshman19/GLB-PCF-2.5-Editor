@@ -1,3 +1,4 @@
+import {contourSegments,assembleContours} from '../../../geometry/cad-contours.js';
 import {addGenerated} from './generated-entity.js';
 /**
  * core/commands/cad/edit-commands/explode-join-commands.js
@@ -15,8 +16,7 @@ import { CadCommand } from '../cad-command.js';
 import { ChangeSet, snapshotEntityState, restoreEntityState, cloneNativeValue } from '../change-set.js';
 import { DxfEntity } from '../../../../formats/dxf/model/dxf-entity.js';
 import { pointDistance, normalizeAngle, bulgeToArc } from '../../../geometry/cad-intersections.js';
-import {resolveEntityStyle} from '../../../../formats/dxf/render/dxf-style-resolver.js';
-import { createInsertTransform, transformPoint } from '../../../../formats/dxf/render/dxf-block-renderer.js';
+import {planInsertExplosion} from './explode-occurrence.js';
 
 const EPSILON = 1e-3;
 
@@ -49,87 +49,15 @@ export class ExplodeCommand extends CadCommand {
       const type = String(entity.type).toUpperCase();
 
       if (type === 'INSERT') {
-        const blockName = entity.attributes?.blockName;
-        const block = document.getBlock(blockName);
-        if (!block) continue;
-
-        const snap = snapshotEntityState(entity);
-        const res = document.removeEntity(entity);
-        if (res) {
-          this.removedEntities.push({ entity: res.entity, index: originalPositions.get(res.entity.id), snapshot: snap });
-          changeSet.addDeleted(res.entity, res.index);
-        }
-
-        const transform = createInsertTransform(
-          entity.geometry?.insertionPoint,
-          entity.geometry?.scale,
-          entity.geometry?.rotation
-        );
-        const basePoint = block.basePoint || { x: 0, y: 0, z: 0 };
-
-        for (const child of block.entities) {
-          if (child.state?.deleted) continue;
-
-          // Determine exploded layer & color inheritance
-          const isLayer0 = String(child.layerId || '0').trim() === '0';
-          const layerId = isLayer0 ? entity.layerId : child.layerId;
-
-          const childStyle = cloneNativeValue(child.style || {});
-          const inherited=resolveEntityStyle(entity,document);
-          if (childStyle.colorMode === 'BYBLOCK' || childStyle.colorIndex===0) {
-            childStyle.colorMode = 'INDEXED';
-            childStyle.colorIndex = inherited.colorIndex || 7;
-            childStyle.trueColor = inherited.colorSource==='TRUECOLOR' ? inherited.color : null;
-          }
-
-          if(childStyle.lineType==='BYBLOCK'){childStyle.lineType=inherited.lineType;childStyle.lineTypeMode='EXPLICIT';}
-          if(childStyle.lineWeight===-2){childStyle.lineWeight=Math.round(inherited.lineWeight*100);childStyle.lineWeightMode='EXPLICIT';}
-          // Transform child geometry
-          const childGeom = cloneNativeValue(child.geometry || {});
-          if (childGeom.start) childGeom.start = transformPoint(childGeom.start, transform, basePoint);
-          if (childGeom.end) childGeom.end = transformPoint(childGeom.end, transform, basePoint);
-          if (childGeom.center) childGeom.center = transformPoint(childGeom.center, transform, basePoint);
-          if (childGeom.point) childGeom.point = transformPoint(childGeom.point, transform, basePoint);
-          if (childGeom.insertionPoint) childGeom.insertionPoint = transformPoint(childGeom.insertionPoint, transform, basePoint);
-
-          if (childGeom.radius != null) {
-            const avgScale = (Math.abs(transform.scale.x) + Math.abs(transform.scale.y)) / 2;
-            childGeom.radius *= avgScale;
-          }
-
-          if (child.type === 'ARC') {
-            childGeom.startAngle = normalizeAngle((childGeom.startAngle || 0) + transform.rotationDeg);
-            childGeom.endAngle = normalizeAngle((childGeom.endAngle || 0) + transform.rotationDeg);
-          }
-
-          if (Array.isArray(childGeom.vertices)) {
-            childGeom.vertices = childGeom.vertices.map((v) => {
-              const tp = transformPoint(v, transform, basePoint);
-              if (v.bulge != null) tp.bulge = v.bulge;
-              if(v.startWidth!=null)tp.startWidth=v.startWidth*transform.scale.x;
-              if(v.endWidth!=null)tp.endWidth=v.endWidth*transform.scale.x;
-              return tp;
-            });
-          }
-
-          if(childGeom.constantWidth!=null)childGeom.constantWidth*=transform.scale.x;
-          if(childGeom.elevation!=null)childGeom.elevation=(entity.geometry.insertionPoint.z ?? 0)+(childGeom.elevation-(basePoint.z ?? 0))*transform.scale.z;
-          const explodedChild = new DxfEntity({
-            type: child.type,
-            layerId,
-            space: entity.space,
-            style: childStyle,
-            geometry: childGeom,
-            attributes: cloneNativeValue(child.attributes || {}),
-            state: { modified: true, generated: true },
-          });
-
-          
-
-          explodedChild.ownerHandle=entity.ownerHandle;explodedChild.layoutId=entity.layoutId;explodedChild.source.copiedRawTags=child.source.rawTags.slice();
-          addGenerated(document,explodedChild);
-          this.createdEntities.push(explodedChild);
-          changeSet.addAdded(explodedChild);
+        const plan=planInsertExplosion(entity,document);
+        const snap=snapshotEntityState(entity),res=document.removeEntity(entity);
+        if(res){this.removedEntities.push({entity:res.entity,index:originalPositions.get(res.entity.id),snapshot:snap});changeSet.addDeleted(res.entity,res.index);}
+        for(const row of plan){
+          const child=row.child;
+          const out=new DxfEntity({type:row.type,layerId:row.layerId,space:entity.space,style:row.style,geometry:row.geometry,
+            attributes:cloneNativeValue(child.attributes||{}),state:{modified:true,generated:true}});
+          out.ownerHandle=entity.ownerHandle;out.layoutId=entity.layoutId;out.source.copiedRawTags=child.source.rawTags.slice();
+          addGenerated(document,out);this.createdEntities.push(out);changeSet.addAdded(out);
         }
       } else if (type === 'LWPOLYLINE' || type === 'POLYLINE') {
         const vertices = entity.geometry?.vertices || [];
@@ -245,96 +173,14 @@ export class JoinCommand extends CadCommand {
 
     if (entities.length < 2) return changeSet;
 
-    // Convert entities into orientable segments
-    const remaining = entities.map((ent) => {
-      if (ent.type === 'LINE') {
-        return {
-          entity: ent,
-          type: 'LINE',
-          p1: { x: ent.geometry.start.x, y: ent.geometry.start.y },
-          p2: { x: ent.geometry.end.x, y: ent.geometry.end.y },
-          bulge: 0,
-        };
-      }
-      if (ent.type === 'LWPOLYLINE') {
-        const verts = ent.geometry.vertices.map((v) => ({ x: v.x, y: v.y, bulge: v.bulge || 0 }));
-        return {
-          entity: ent,
-          type: 'LWPOLYLINE',
-          p1: { x: verts[0].x, y: verts[0].y },
-          p2: { x: verts[verts.length - 1].x, y: verts[verts.length - 1].y },
-          vertices: verts,
-          bulge: 0,
-        };
-      }
-      // ARC
-      const c = ent.geometry.center;
-      const r = ent.geometry.radius;
-      const sRad = (ent.geometry.startAngle * Math.PI) / 180;
-      const eRad = (ent.geometry.endAngle * Math.PI) / 180;
-      const p1 = { x: c.x + r * Math.cos(sRad), y: c.y + r * Math.sin(sRad) };
-      const p2 = { x: c.x + r * Math.cos(eRad), y: c.y + r * Math.sin(eRad) };
-      const sweep = normalizeAngle(ent.geometry.endAngle - ent.geometry.startAngle);
-      const bulge = Math.tan(((sweep * Math.PI) / 180) / 4);
-
-      return {
-        entity: ent,
-        type: 'ARC',
-        p1,
-        p2,
-        bulge,
-      };
-    });
-
-    // Every endpoint has degree at most two; a branch cannot become one native polyline.
-    for(const seg of remaining)for(const end of [seg.p1,seg.p2]) {
-      const degree=remaining.filter(s=>pointDistance(end,s.p1)<EPSILON || pointDistance(end,s.p2)<EPSILON).length;
-      if(degree>2)throw new Error('Branching Join is unsupported');
-    }
-    remaining.sort((a,b)=>a.entity.id.localeCompare(b.entity.id));
-    const chain=[remaining.shift()];
-    while(remaining.length) {
-      const head=chain[0].p1,tail=chain.at(-1).p2;
-      const i=remaining.findIndex(s=>[head,tail].some(p=>pointDistance(p,s.p1)<EPSILON || pointDistance(p,s.p2)<EPSILON));
-      if(i<0)throw new Error('Disconnected Join selection');
-      const [next]=remaining.splice(i,1);
-      const atTail=pointDistance(tail,next.p1)<EPSILON || pointDistance(tail,next.p2)<EPSILON;
-      const flip=atTail ? pointDistance(tail,next.p2)<EPSILON : pointDistance(head,next.p1)<EPSILON;
-      if(flip){
-        [next.p1,next.p2]=[next.p2,next.p1];next.bulge=-next.bulge;
-        if(next.vertices){const orig=next.vertices,k=orig.length-1;next.vertices=orig.map((_,j)=>({x:orig[k-j].x,y:orig[k-j].y,bulge:j<k?-(orig[k-j-1].bulge||0):0}));}
-      }
-      if(atTail)chain.push(next);else chain.unshift(next);
-    }
+    const segments=entities.flatMap(contourSegments);
+    const result=assembleContours(segments,EPSILON);
+    if(result.issues.length||result.chains.length!==1)throw Error('Disconnected or branching Join selection');
+    const contour=result.chains[0];
+    if(contour.entities.length!==entities.length)throw Error('Join contains unrepresented source geometry');
+    const {vertices,closed:isClosed}=contour;
+    const chain=contour.entities.map(entity=>({entity}));
     const originalPositions=new Map(document.entities.map((e,i)=>[e.id,i]));
-
-    // Check if closed
-    const isClosed = pointDistance(chain[0].p1, chain[chain.length - 1].p2) < EPSILON;
-
-    // Build vertices
-    const vertices = [];
-    for (let i = 0; i < chain.length; i++) {
-      const seg = chain[i];
-      if (seg.vertices) {
-        for (let j = 0; j < seg.vertices.length - 1; j++) vertices.push({ ...seg.vertices[j] });
-      } else {
-        vertices.push({
-          x: seg.p1.x,
-          y: seg.p1.y,
-          bulge: seg.bulge || 0,
-        });
-      }
-    }
-
-    if (!isClosed) {
-      const lastSeg = chain[chain.length - 1];
-      vertices.push({
-        x: lastSeg.p2.x,
-        y: lastSeg.p2.y,
-        bulge: 0,
-      });
-    }
-
     // Remove source entities
     this.removedEntities = [];
     for (const seg of chain) {

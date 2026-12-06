@@ -1,3 +1,4 @@
+import {decodeHatchPayload} from '../../hatch-boundary-tags.js';
 import { DxfEntity } from '../../model/dxf-entity.js';
 import { parseCommonFields, parseNumber } from './codec-utils.js';
 
@@ -87,7 +88,8 @@ export const EllipseCodec = {
 
 export const SolidCodec = {
   type: 'SOLID',
-  decode(tags, order) {
+  decode(tags, order, type='SOLID') {
+    if(typeof type!=='string')type='SOLID';
     const common = parseCommonFields(tags);
     const points = [
       { x: 0, y: 0, z: 0 },
@@ -115,12 +117,16 @@ export const SolidCodec = {
 
     return new DxfEntity({
       ...common,
-      type: 'SOLID',
-      geometry: { points },
+      type,
+      geometry: { points: tags.some(t=>t.code===13)?points:[...points.slice(0,3),{...points[2]}] },
+      ...(type==='3DFACE'?{attributes:{invisibleEdges:Number(tags.find(t=>t.code===70)?.value??0)}}:{}),
       source: { order, rawTags: tags },
     });
   },
 };
+
+export const TraceCodec={type:'TRACE',decode:(tags,order)=>SolidCodec.decode(tags,order,'TRACE')};
+export const Face3DCodec={type:'3DFACE',decode:(tags,order)=>SolidCodec.decode(tags,order,'3DFACE')};
 
 export const PointCodec = {
   type: 'POINT',
@@ -209,80 +215,7 @@ export const DimensionCodec = {
   },
 };
 
-export const HatchCodec = {
-  type: 'HATCH',
-  decode(tags, order) {
-    const common = parseCommonFields(tags);
-    let patternName = 'SOLID';
-    let isSolid = true;
-    let elevation = 0;
-    let scale = 1;
-    let angle = 0;
-    const boundaries = [];
-    let currentBoundary = null;
-    let currentPt = null;
-    let inBoundaries = false;
-    let remainingVerts = 0;
-
-    for (const tag of tags) {
-      if (tag.code === 91) {
-        inBoundaries = true;
-        continue;
-      }
-      if (tag.code === 75 || tag.code === 76 || tag.code === 98) {
-        inBoundaries = false;
-        currentPt = null;
-      }
-      if (!inBoundaries) {
-        switch (tag.code) {
-          case 2: patternName = String(tag.value || 'SOLID').trim() || 'SOLID'; break;
-          case 70: isSolid = parseInt(tag.value, 10) === 1; break;
-          case 30: elevation = parseNumber(tag.value, 0); break;
-          case 41: scale = parseNumber(tag.value, 1); break;
-          case 52: angle = parseNumber(tag.value, 0); break;
-        }
-        continue;
-      }
-      switch (tag.code) {
-        case 92:
-          currentBoundary = { points: [] };
-          boundaries.push(currentBoundary);
-          remainingVerts = 0;
-          currentPt = null;
-          break;
-        case 93:
-          if (!currentBoundary) {
-            currentBoundary = { points: [] };
-            boundaries.push(currentBoundary);
-          }
-          remainingVerts = Math.max(0, parseInt(tag.value, 10) || 0);
-          currentPt = null;
-          break;
-        case 10:
-          if (currentBoundary && remainingVerts > 0) {
-            currentPt = { x: parseNumber(tag.value), y: 0, z: elevation };
-            currentBoundary.points.push(currentPt);
-            remainingVerts--;
-          }
-          break;
-        case 20:
-          if (currentPt) currentPt.y = parseNumber(tag.value);
-          break;
-      }
-    }
-
-    return new DxfEntity({
-      ...common,
-      type: 'HATCH',
-      geometry: {
-        boundaries: boundaries.filter((b) => b.points.length >= 2),
-        elevation,
-      },
-      attributes: { patternName, isSolid, scale, angle },
-      source: { order, rawTags: tags },
-    });
-  },
-};
+export const HatchCodec={type:'HATCH',decode(tags,order){return new DxfEntity({...parseCommonFields(tags),type:'HATCH',...decodeHatchPayload(tags),source:{order,rawTags:tags}});}};
 
 export const UnknownCodec = {
   type: 'UNKNOWN',

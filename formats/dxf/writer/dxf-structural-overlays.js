@@ -1,6 +1,7 @@
+import {hatchAssociationReferenceTags} from '../hatch-boundary-tags.js';
 import { fieldOverlays, same } from './dxf-field-overlays.js';
 import { encodeRecord } from './dxf-record-writer.js';
-import { encodeDxfText } from './dxf-encoding.js';
+import {encodeNativeTagBlock} from './dxf-native-encoding.js';
 
 /** Record edits use preserved source identity, not moving array indexes. */
 export function entityOverlays(before, doc, newline, patches, validateReferences) {
@@ -34,8 +35,8 @@ export function entityOverlays(before, doc, newline, patches, validateReferences
       const eofToken=before.raw.tokens.findLast(t=>t.code===0 && String(t.value).trim().toUpperCase()==='EOF');
       const at=entSec?.rawTags?.[0]?.start ?? eofToken?.start;
       if(!Number.isInteger(at))throw new Error('Absent native BLOCKS insertion boundary');
-      const prefix=encodeDxfText('0'+newline+'SECTION'+newline+'2'+newline+'BLOCKS'+newline,doc.source.encoding);
-      const suffix=encodeDxfText('0'+newline+'ENDSEC'+newline,doc.source.encoding);
+      const prefix=encodeNativeTagBlock('0'+newline+'SECTION'+newline+'2'+newline+'BLOCKS'+newline,doc.tokenStream);
+      const suffix=encodeNativeTagBlock('0'+newline+'ENDSEC'+newline,doc.tokenStream);
       patches.push({start:at,end:at,bytes:concatBytes([prefix,combined,suffix])});
     } else {
       throw new Error('Ambiguous native BLOCKS section');
@@ -69,10 +70,10 @@ export function entityOverlays(before, doc, newline, patches, validateReferences
       if(start<last || retained.has(start))throw new Error('Unsupported native record reorder/duplicate');
       last=start;retained.add(start);
       const topology=['LWPOLYLINE','POLYLINE'].includes(after.type) && old.geometry.vertices?.length!==after.geometry.vertices?.length;
-      const splineTopology=after.type==='SPLINE' && ['controlPoints','fitPoints','knots','weights'].some(k=>old.geometry[k]?.length!==after.geometry[k]?.length);
+      const splineTopology=after.type==='SPLINE' && (['controlPoints','fitPoints','knots','weights'].some(k=>old.geometry[k]?.length!==after.geometry[k]?.length)||old.geometry.knots?.[0]!==after.geometry.knots?.[0]||old.geometry.knots?.at(-1)!==after.geometry.knots?.at(-1));
       const leaderTopology=after.type==='LEADER' && old.geometry.vertices?.length!==after.geometry.vertices?.length;
-      const hatchRewrite=after.type==='HATCH' && (after.state.modified || !same(old,after));
-      if(old.type!==after.type || topology || splineTopology || leaderTopology || hatchRewrite) {
+      const hatchRewrite=after.type==='HATCH' && (!same(old.geometry,after.geometry)||!same(old.attributes,after.attributes));
+      if(old.type!==after.type || after.source.affinePayloadRelocated || topology || splineTopology || leaderTopology || hatchRewrite) {
         const span=old.source.sequenceSpan || old.source.span;
         patches.push({start:span.start,end:span.end,bytes:encodeRecord(after,doc,newline,old)});
       } else {
@@ -107,7 +108,9 @@ export function entityOverlays(before, doc, newline, patches, validateReferences
     const spans=deleted.map(e=>e.source.sequenceSpan || e.source.span);
     for(const record of before.raw.records) {
       if(spans.some(s=>record.span.start>=s.start && record.span.end<=s.end))continue;
-      for(const t of record.rawTags)if(((t.code>=330 && t.code<=369)||(t.code>=390 && t.code<=399)||t.code===1005) && removed.has(t.value.trim().toUpperCase())) {
+      const live=doc.getEntity(record.id),rewritten=live?.type==='HATCH'&&patches.some(p=>p.start===record.span.start&&p.end===record.span.end);
+      const associationTags=rewritten?hatchAssociationReferenceTags(record.rawTags):new Set(),liveRefs=new Set((live?.geometry?.boundaries||[]).flatMap(b=>b.sourceHandles||[]).map(h=>String(h).trim().toUpperCase()));
+      for(const t of record.rawTags)if(!(associationTags.has(t)&&!liveRefs.has(t.value.trim().toUpperCase()))&&((t.code>=330 && t.code<=369)||(t.code>=390 && t.code<=399)||t.code===1005) && removed.has(t.value.trim().toUpperCase())) {
         throw new Error('Dangling source reference prevents deletion: '+t.value);
       }
     }
@@ -147,7 +150,7 @@ function encodeNewBlock(block,doc,newline,used) {
   add(30,block.basePoint?.z ?? 0);
   add(3,block.name);
   add(1,'');
-  const chunks=[encodeDxfText(rows.join(''),doc.source.encoding)];
+  const chunks=[encodeNativeTagBlock(rows.join(''),doc.tokenStream)];
   const addedEntities=[];
   for(const ent of block.entities || []) {
     if(ent.state?.deleted)continue;
@@ -162,7 +165,7 @@ function encodeNewBlock(block,doc,newline,used) {
   if(modern)endRows.push(100+newline+'AcDbEntity'+newline);
   endRows.push(8+newline+(block.layerId || '0')+newline);
   if(modern)endRows.push(100+newline+'AcDbBlockEnd'+newline);
-  chunks.push(encodeDxfText(endRows.join(''),doc.source.encoding));
+  chunks.push(encodeNativeTagBlock(endRows.join(''),doc.tokenStream));
   return {chunk:concatBytes(chunks),entities:addedEntities};
 }
 function concatBytes(parts) {

@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {polylineStroke} from '../../geometry/cad/native-polyline-stroke.js';
+import {affinePoint,scaleAffine} from '../../geometry/cad/affine3d.js';
+const p=(x,y,z=0)=>({x,y,z});
+test('tapered stroke transforms width in native plane',()=>{const e={type:'LWPOLYLINE',geometry:{vertices:[{...p(0,0),startWidth:2,endWidth:4},p(10,0)],elevation:7}},s=polylineStroke(e);assert.equal(s.triangles.length,2);const points=s.polygons.flat().map(q=>affinePoint(q,scaleAffine(p(0,0),2,3,1)));assert.equal(Math.max(...points.map(q=>q.x)),20);assert.equal(Math.max(...points.map(q=>q.y)),6);assert.equal(points[0].z,7);});
+test('arc width and miter corner',()=>{const s=polylineStroke({type:'LWPOLYLINE',geometry:{vertices:[{...p(-5,0),bulge:1},p(5,0)],constantWidth:2}});assert.ok(Math.abs(Math.min(...s.polygons.flat().map(q=>q.y))+6)<1e-8);const c=polylineStroke({type:'LWPOLYLINE',geometry:{vertices:[p(0,0),p(5,0),p(5,5)],constantWidth:2}});assert.ok(c.polygons.flat().some(q=>q.x===6&&q.y===-1));});

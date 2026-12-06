@@ -7,7 +7,7 @@ export class IncrementalUpdater {
     const started=performance.now(),ids=new Set(changeSet?.affectedIds || []);
     const report={durationMs:0,addedCount:changeSet?.added.length || 0,modifiedCount:changeSet?.modified.length || 0,deletedCount:changeSet?.deleted.length || 0,primitivesAdded:0,primitivesRemoved:0};
     if(!ids.size)return report;
-    const roots=[...ids].map(id=>document.entityIndex.get(id)).filter(e=>e && !e.state.deleted);
+    const roots=[...ids].map(id=>document.entityIndex.get(id)).filter(e=>e && !e.state.deleted && !e.definitionId);
     const view=Object.create(document);view.entities=roots;
     const partial=DxfRenderAdapter.buildRenderModel(view,options);
     if(renderModel) {
@@ -20,6 +20,7 @@ export class IncrementalUpdater {
         if(!renderModel.primitivesByLayer.has(key))renderModel.primitivesByLayer.set(key,[]);renderModel.primitivesByLayer.get(key).push(p);
       }
       renderModel.stats.totalPrimitives=renderModel.primitives.length;
+      for(const layer of renderModel.layers||[])layer.primitiveCount=renderModel.primitivesByLayer.get(String(layer.name).toUpperCase())?.length||0;
       renderModel.diagnostics=(renderModel.diagnostics || []).filter(d=>!ids.has(d.entityId)).concat(partial.diagnostics);
       renderModel.recomputeBounds();
     }

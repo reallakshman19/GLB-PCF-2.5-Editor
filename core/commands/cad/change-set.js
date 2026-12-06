@@ -31,7 +31,12 @@ export function restoreEntityState(entity,snapshot,document=null) {
     const key=String(state.layerId).toUpperCase();if(!document.layerEntityIndex.has(key))document.layerEntityIndex.set(key,new Set());
     document.layerEntityIndex.get(key).add(entity.id);
   }
+  if(document){
+    const clear=e=>{for(const c of [...(e.attributes?.attribs||[]),...(e.attributes?.subEntities||[])]){clear(c);document.entityIndex.delete(c.id);}};
+    clear(entity);
+  }
   Object.assign(entity,state);
+  if(document)for(const child of [...(entity.attributes?.attribs||[]),...(entity.attributes?.subEntities||[])])document.adoptEntity(child,entity.definitionId);
 }
 
 export class ChangeSet {
@@ -76,6 +81,8 @@ export class ChangeSet {
     this.resources.push({ kind: String(kind || 'resource'), name: String(name || '') });
   }
 
+  addDiagnostic(issue){(this.diagnostics??=[]).push({...issue});}
+
   hasChanges() {
     return this.added.length > 0 || this.modified.length > 0 || this.deleted.length > 0 || this.resources.length > 0;
   }
@@ -86,6 +93,7 @@ export class ChangeSet {
     for (const m of other.modified) this.addModified(m.entityId, m.entity, m.before, m.after);
     for (const d of other.deleted) this.addDeleted(d);
     for (const r of other.resources || []) this.addResource(r.kind, r.name);
+    for(const issue of other.diagnostics||[])this.addDiagnostic(issue);
     return this;
   }
 }
