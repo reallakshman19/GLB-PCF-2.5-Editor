@@ -91,9 +91,16 @@ export function buildCadPlanarText(prim, THREE, options = {}) {
         const drawX = hAlign === 'CENTER' || hAlign === 'MIDDLE'
           ? canvasW / 2
           : (hAlign === 'RIGHT' ? canvasW - PADDING_X : PADDING_X);
+        const canScale = widthFactor !== 1 && typeof ctx.save === 'function' && typeof ctx.scale === 'function' && typeof ctx.restore === 'function';
+        if (canScale) {
+          ctx.save();
+          ctx.scale(widthFactor, 1);
+        }
+        const scaledDrawX = canScale ? drawX / widthFactor : drawX;
         lines.forEach((line, idx) => {
-          ctx.fillText(line, drawX, baselineY + idx * LINE_HEIGHT_PX);
+          ctx.fillText(line, scaledDrawX, baselineY + idx * LINE_HEIGHT_PX);
         });
+        if (canScale) ctx.restore();
 
         const texture = new THREE.CanvasTexture(canvas);
         texture.generateMipmaps = true;
@@ -146,7 +153,20 @@ export function buildCadPlanarText(prim, THREE, options = {}) {
         mesh.position.set(pos.x, pos.y, pos.z || 0);
 
         const rotZ = Number(prim.rotationRad) || 0;
+        const ax = prim.xAxis, ay = prim.yAxis;
+        if (ax && ay && (Math.abs(ax.z || 0) > 1e-6 || Math.abs(ay.z || 0) > 1e-6) &&
+            typeof THREE.Vector3 === 'function' && typeof THREE.Matrix4 === 'function' && mesh.quaternion?.setFromRotationMatrix) {
+          const u = new THREE.Vector3(ax.x, ax.y, ax.z || 0).normalize();
+          const v = new THREE.Vector3(ay.x, ay.y, ay.z || 0).normalize();
+          const n = new THREE.Vector3().crossVectors(u, v).normalize();
+          if (n.lengthSq() > 1e-8) {
+            mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(u, v, n));
+            mesh.userData = { ...(mesh.userData || {}), isCadLabel: true };
+            return mesh;
+          }
+        }
         mesh.rotation.z = rotZ;
+        mesh.userData = { ...(mesh.userData || {}), isCadLabel: true };
 
         return mesh;
       }
@@ -164,5 +184,7 @@ export function buildCadPlanarText(prim, THREE, options = {}) {
   const mat = new THREE.LineBasicMaterial({
     color: Number.isFinite(prim.style?.color) ? prim.style.color : 0xffffff,
   });
-  return new THREE.Line(geo, mat);
+  const line = new THREE.Line(geo, mat);
+  line.userData = { ...(line.userData || {}), isCadLabel: true };
+  return line;
 }

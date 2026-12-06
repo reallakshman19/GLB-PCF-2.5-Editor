@@ -367,6 +367,7 @@ export function createHudOrchestrator({ container, shellApi }) {
     getState: () => store.getState(), showLineMode: activateLine, showPolylineMode: activatePolyline, showSplineMode: activateSpline,
     showCircleMode: activateCircle, showArcMode: activateArc, activateModifyTool, showInsertMode: (component = 'VALVE') => activateInsert(component),
     getSnapController: () => snapController,
+    setCadStatus: (cadPrompt = '', cadTool = null) => store.patch({ cadPrompt: String(cadPrompt || ''), cadTool: cadTool || null }),
     destroy() {
       shellApi.renderer?.clearSnapGlyph?.();
       for (const fn of [offKeyboard, offRoute, unsubscribeRender]) { try { fn?.(); } catch (_) {} }

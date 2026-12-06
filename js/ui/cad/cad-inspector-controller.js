@@ -22,6 +22,7 @@ import {
   buildScheduleSummary,
   buildSectionPropertyReport,sectionReportRows,exportSectionProperties,
 } from './cad-property-exporter.js';
+import { collectDocumentLayerEntries } from './cad-layer-closure.js';
 import {
   ChangeLayerCommand,
   ChangePropertiesCommand,
@@ -134,7 +135,7 @@ export class CadInspectorController {
     bar.appendChild(btnCsv);
     bar.appendChild(btnJson);
     bar.appendChild(btnCopy);
-    if(entities.length){const b=document.createElement('button');b.className='cad-inspector-btn';b.textContent='Section Properties';this._styleButton(b);b.onclick=()=>this._showSectionProperties(entities);bar.appendChild(b);}
+    if(targetList.length){const b=document.createElement('button');b.className='cad-inspector-btn';b.textContent='Section Properties';this._styleButton(b);b.onclick=()=>this._showSectionProperties(targetList);bar.appendChild(b);}
     return bar;
   }
 
@@ -181,7 +182,7 @@ export class CadInspectorController {
     }
 
     const totalEntities = doc.entities?.length || 0;
-    const layers = doc?.getAllLayers ? doc.getAllLayers().map(l => l.name) : Array.from(doc?.tables?.layers?.keys?.() || ['0']);
+    const layers = collectDocumentLayerEntries(doc).map((l) => l.name);
 
     const schedule=buildScheduleSummary(doc.entities,doc);
 
@@ -309,7 +310,8 @@ export class CadInspectorController {
         row.value === '*VARIES*'
       );
       select.onchange = () => {
-        if (select.value) this._commitInspectorCommand(new ChangeLayerCommand(targetIds, select.value), targetIds);
+        if (select.value) return this._commitInspectorCommand(new ChangeLayerCommand(targetIds, select.value), targetIds);
+        return false;
       };
       tdValue.appendChild(select);
       return;
@@ -324,7 +326,8 @@ export class CadInspectorController {
       const select = this._createStyledSelect(row.field, opts, row.rawValue, varies);
       select.onchange = () => {
         const patch = buildColorPropertyPatch(select.value);
-        if (patch) this._commitInspectorCommand(new ChangePropertiesCommand(targetIds, patch), targetIds);
+        if (patch) return this._commitInspectorCommand(new ChangePropertiesCommand(targetIds, patch), targetIds);
+        return false;
       };
       tdValue.appendChild(select);
       return;
@@ -344,9 +347,9 @@ export class CadInspectorController {
         varies
       );
       select.onchange = () => {
-        if (!select.value) return;
+        if (!select.value) return false;
         const patch = buildLineTypePropertyPatch(select.value);
-        this._commitInspectorCommand(new ChangePropertiesCommand(targetIds, patch), targetIds);
+        return this._commitInspectorCommand(new ChangePropertiesCommand(targetIds, patch), targetIds);
       };
       tdValue.appendChild(select);
       return;
@@ -362,8 +365,8 @@ export class CadInspectorController {
         raw
       );
       select.onchange = () => {
-        if (!select.value) return;
-        this._commitInspectorCommand(new EditGeometryCommand(singleEntity.id, { [row.field]: select.value }), [singleEntity.id]);
+        if (!select.value) return false;
+        return this._commitInspectorCommand(new EditGeometryCommand(singleEntity.id, { [row.field]: select.value }), [singleEntity.id]);
       };
       tdValue.appendChild(select);
       return;
@@ -375,9 +378,8 @@ export class CadInspectorController {
         [{ value: 'true', label: 'Yes' }, { value: 'false', label: 'No' }],
         String(Boolean(row.rawValue))
       );
-      select.onchange = () => {
+      select.onchange = () =>
         this._commitInspectorCommand(new EditGeometryCommand(singleEntity.id, { [row.field]: select.value === 'true' }), [singleEntity.id]);
-      };
       tdValue.appendChild(select);
       return;
     }
@@ -402,9 +404,9 @@ export class CadInspectorController {
         if (!Number.isFinite(nx) || !Number.isFinite(ny)) {
           inpX.value = Number(row.rawPoint.x ?? 0).toFixed(2);
           inpY.value = Number(row.rawPoint.y ?? 0).toFixed(2);
-          return;
+          return false;
         }
-        this._commitInspectorCommand(new EditGeometryCommand(singleEntity.id, { [row.field]: { x: nx, y: ny } }), [singleEntity.id]);
+        return this._commitInspectorCommand(new EditGeometryCommand(singleEntity.id, { [row.field]: { x: nx, y: ny } }), [singleEntity.id]);
       };
       inpX.onchange = commitPoint;
       inpY.onchange = commitPoint;
@@ -421,9 +423,8 @@ export class CadInspectorController {
       input.setAttribute('data-cad-field', row.field);
       input.value = row.rawValue ?? row.value ?? '';
       this._styleInput(input);
-      input.onchange = () => {
+      input.onchange = () =>
         this._commitInspectorCommand(new EditTextCommand(singleEntity.id, { text: input.value }), [singleEntity.id]);
-      };
       tdValue.appendChild(input);
       return;
     }
@@ -441,13 +442,13 @@ export class CadInspectorController {
         const num = Number(input.value);
         if (!Number.isFinite(num) || (row.min != null && num < row.min) || (row.max != null && num > row.max)) {
           input.value = String(Math.round(initialNum * 1000) / 1000);
-          return;
+          return false;
         }
         const isTextAttr = (singleEntity.type === 'TEXT' || singleEntity.type === 'MTEXT') && (row.field === 'height' || row.field === 'rotation');
         const cmd = isTextAttr
           ? new EditTextCommand(singleEntity.id, row.isMTextRad ? { rotation: (num * Math.PI) / 180 } : { [row.field]: num })
           : new EditGeometryCommand(singleEntity.id, { [row.field]: num });
-        this._commitInspectorCommand(cmd, [singleEntity.id]);
+        return this._commitInspectorCommand(cmd, [singleEntity.id]);
       };
       tdValue.appendChild(input);
       return;
@@ -458,7 +459,7 @@ export class CadInspectorController {
 
   _renderSectionsTable(sections, singleEntity = null, multiEntities = null) {
     const doc = this.cadSession?.document;
-    const availableLayers = doc?.getAllLayers ? doc.getAllLayers().map(l => l.name) : Array.from(doc?.tables?.layers?.keys?.() || ['0']);
+    const availableLayers = [...new Set(['0', ...collectDocumentLayerEntries(doc).map((l) => l.name)])];
 
     for (const sec of sections) {
       if (!sec.rows || sec.rows.length === 0) continue;

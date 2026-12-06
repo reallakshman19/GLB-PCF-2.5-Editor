@@ -2447,8 +2447,8 @@ body {
 /* ── HUD Overlay — HiFi-v2 card design ───────────────────────── */
 .hud-overlay {
   position: absolute;
-  top: 70px;
-  left: 72px;
+  top: 44px;
+  left: 12px;
   z-index: 25;
   width: 216px;
   max-width: calc(100% - 16px);
@@ -2460,6 +2460,22 @@ body {
   font-family: var(--font-ui);
   overflow: hidden;
   animation: hud-fadein 0.15s ease;
+}
+#hifi-stage-top-left > .hud-overlay {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  flex-shrink: 0;
+  pointer-events: auto;
+  max-width: 100%;
+  max-height: 46%;
+  overflow-y: auto;
+}
+#hifi-stage-top-left > .hud-overlay.is-hidden {
+  max-height: none;
+  overflow: visible;
 }
 @keyframes hud-fadein {
   from { opacity:0; transform:translateY(-4px); }

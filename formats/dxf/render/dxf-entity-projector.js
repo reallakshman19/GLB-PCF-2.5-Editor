@@ -135,7 +135,7 @@ export function projectEntity(entity, style, transform, blockContext, ctx) {
           }
           stats.splines++;
           addPrimitive({type:'spline',...identity,layer:style.layerName,style,controlPoints,fitPoints,
-            degree:g.degree,closed:Boolean(entity.attributes?.flags & 1),points,approximate,blockContext:blockContext || null});
+            degree:g.degree,knots:g.knots||[],weights:g.weights||[],closed:Boolean(entity.attributes?.flags & 1),points,approximate,blockContext:blockContext || null});
           break;
         }
         case 'ELLIPSE': {
@@ -216,7 +216,13 @@ export function projectEntity(entity, style, transform, blockContext, ctx) {
             projectBlockInstance(
               entity,
               document,
-              { depth: blockContext ? blockContext.depth : 0, maxBlockDepth, parentTransform: transform },
+              {
+                depth: blockContext ? blockContext.depth : 0,
+                maxBlockDepth,
+                parentTransform: transform,
+                parentBasePoint: blockContext?.basePoint,
+                activeStack: blockContext?.activeStack,
+              },
               (childEntity, childStyle, composedTransform, bCtx) => {
                 projectEntity(childEntity, childStyle, composedTransform, {
                   ...bCtx,
@@ -295,7 +301,13 @@ export function projectEntity(entity, style, transform, blockContext, ctx) {
           projectBlockInstance(
             entity,
             document,
-            { depth: 0, maxBlockDepth, parentTransform: transform },
+            {
+              depth: blockContext ? blockContext.depth : 0,
+              maxBlockDepth,
+              parentTransform: transform,
+              parentBasePoint: basePoint,
+              activeStack: blockContext?.activeStack,
+            },
             (childEntity, childStyle, composedTransform, bCtx) => {
               projectEntity(childEntity, childStyle, composedTransform, bCtx, ctx);
             }

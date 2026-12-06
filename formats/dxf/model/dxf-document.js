@@ -132,7 +132,7 @@ export class DxfDocument {
   setLayerColor(name,colorIndex,trueColor=null) { const l=this.getLayer(name);if(!l)return false;l.setColor(colorIndex,trueColor);return true; }
   moveEntityToLayer(entityOrId,targetLayer) {
     const e=typeof entityOrId==='string'?this.getEntity(entityOrId):entityOrId;
-    if(!e || !this.getLayer(targetLayer))return false;
+    if(!e || (targetLayer!=='0' && !this.getLayer(targetLayer)))return false;
     this.layerEntityIndex.get(String(e.layerId).toUpperCase())?.delete(e.id);
     e.layerId=targetLayer;e.markModified();
     const key=String(targetLayer).toUpperCase();if(!this.layerEntityIndex.has(key))this.layerEntityIndex.set(key,new Set());

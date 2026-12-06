@@ -66,6 +66,8 @@ export const MtextCodec = {
   decode(tags, order) {
     const common = parseCommonFields(tags);
     let x = 0, y = 0, z = 0;
+    let dx = 0, dy = 0, dz = 0, hasDir = false;
+    let ex = 0, ey = 0, ez = 1, hasExt = false;
     let height = null;
     let rectWidth = 0;
     let text = '';
@@ -81,6 +83,12 @@ export const MtextCodec = {
         case 10: x = parseNumber(tag.value); break;
         case 20: y = parseNumber(tag.value); break;
         case 30: z = parseNumber(tag.value); break;
+        case 11: dx = parseNumber(tag.value); hasDir = true; break;
+        case 21: dy = parseNumber(tag.value); hasDir = true; break;
+        case 31: dz = parseNumber(tag.value); hasDir = true; break;
+        case 210: ex = parseNumber(tag.value); hasExt = true; break;
+        case 220: ey = parseNumber(tag.value); hasExt = true; break;
+        case 230: ez = parseNumber(tag.value, 1); hasExt = true; break;
         case 40: height = parseNumber(tag.value); break;
         case 41: rectWidth = parseNumber(tag.value); break;
         case 3:
@@ -103,6 +111,8 @@ export const MtextCodec = {
       type: 'MTEXT',
       geometry: {
         insertionPoint: { x, y, z },
+        ...(hasDir ? { directionVector: { x: dx, y: dy, z: dz } } : {}),
+        ...(hasExt && (ex !== 0 || ey !== 0 || ez !== 1) ? { extrusion: { x: ex, y: ey, z: ez } } : {}),
       },
       attributes: {
         text,

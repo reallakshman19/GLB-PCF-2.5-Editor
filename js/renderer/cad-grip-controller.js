@@ -29,6 +29,8 @@ export class CadGripController {
     cadSession = null,
     snapController = null,
     onDeselect = null,
+    shouldAllowDeselect = null,
+    standaloneKeyEvents = true,
     emit = null,
     tolerancePx = 12,
   } = {}) {
@@ -38,6 +40,8 @@ export class CadGripController {
     this.cadSession = cadSession;
     this.snapController = snapController;
     this.onDeselect = onDeselect;
+    this.shouldAllowDeselect = shouldAllowDeselect || (() => true);
+    this._standaloneKeyEvents = standaloneKeyEvents !== false;
     this.emit = emit || ((() => {}));
     this.tolerancePx = tolerancePx;
 
@@ -72,7 +76,7 @@ export class CadGripController {
     container.addEventListener('pointerdown', onPointerDown);
     container.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
-    window.addEventListener('keydown', onKeyDown);
+    if (this._standaloneKeyEvents) window.addEventListener('keydown', onKeyDown);
 
     this._boundHandlers = { onPointerDown, onPointerMove, onPointerUp, onKeyDown };
   }
@@ -192,7 +196,7 @@ export class CadGripController {
   }
 
   handlePointerDown(ev) {
-    if (ev.button !== 0 || !this.selectedEntities.length || this.activeGrips.length === 0) return;
+    if (ev.button !== 0 || ev.shiftKey || ev.altKey || !this.selectedEntities.length || this.activeGrips.length === 0) return;
     if (ev.target?.closest?.('.hud-overlay') || ev.target?.closest?.('.masterdb-popup-portal')) return;
 
     const zPlane = this.activeGrips[0]?.point?.z || 0;
@@ -389,7 +393,7 @@ export class CadGripController {
     this.overlay?.clearPreviewStretch();
     this.renderer?.clearSnapGlyph?.();
 
-    if (this.renderer?._controls) {
+    if (this.renderer?._controls && !this.renderer?._viewLocked) {
       this.renderer._controls.enabled = true;
     }
     if (this.container) {
@@ -419,7 +423,7 @@ export class CadGripController {
         this.dragStartPoint = null;
         this.overlay?.clearPreviewStretch();
         this.renderer?.clearSnapGlyph?.();
-        if (this.renderer?._controls) {
+        if (this.renderer?._controls && !this.renderer?._viewLocked) {
           this.renderer._controls.enabled = true;
         }
         if (this.container) {
@@ -431,7 +435,7 @@ export class CadGripController {
         return;
       }
 
-      if (this.activeGrips.length > 0) {
+      if (this.activeGrips.length > 0 && this.shouldAllowDeselect()) {
         this.clearSelection();
         this.onDeselect?.();
         ev.preventDefault();

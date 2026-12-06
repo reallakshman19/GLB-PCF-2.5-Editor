@@ -72,11 +72,9 @@ export function resourceOverlays(before, doc, stream, newline, patches, created,
 }
 function emitNewLayers(before, doc, newLayers, newline, patches, stream) {
   const endTabAt = before.tables?.layerTable?.source?.endTabRawTags?.[0]?.start;
-  if (!Number.isInteger(endTabAt)) {
-    throw new Error('Absent native LAYER table insertion boundary');
-  }
   const version = Number(String(doc.source.acadVersion).replace('AC', ''));
   const modern = Number.isFinite(version) && version >= 1012;
+  const emitHandles = modern || before.header.has('$HANDSEED') || before.raw.tokens.some((t) => t.code === 5);
   const rows = [];
   for (const layer of newLayers) {
     if (!layer || layer.source?.rawTags?.length || !layer.name || /[\r\n\0]/.test(String(layer.name))) {
@@ -88,8 +86,8 @@ function emitNewLayers(before, doc, newLayers, newline, patches, stream) {
     const flags = (layer.flags & ~5) | (layer.frozen ? 1 : 0) | (layer.locked ? 4 : 0);
     const color = layer.off ? -Math.abs(layer.colorIndex ?? 7) : Math.abs(layer.colorIndex ?? 7);
     rows.push(0 + newline + 'LAYER' + newline);
-    if (layer.handle) rows.push(5 + newline + layer.handle + newline);
-    if (layer.ownerHandle) rows.push(330 + newline + layer.ownerHandle + newline);
+    if (emitHandles && layer.handle) rows.push(5 + newline + layer.handle + newline);
+    if (emitHandles && layer.ownerHandle) rows.push(330 + newline + layer.ownerHandle + newline);
     if (modern) {
       rows.push(100 + newline + 'AcDbSymbolTableRecord' + newline);
       rows.push(100 + newline + 'AcDbLayerTableRecord' + newline);
@@ -101,7 +99,34 @@ function emitNewLayers(before, doc, newLayers, newline, patches, stream) {
     if (layer.lineWeight != null && layer.lineWeight !== -3) rows.push(370 + newline + String(layer.lineWeight) + newline);
     if (layer.trueColor != null && version >= 1018) rows.push(420 + newline + String(layer.trueColor) + newline);
   }
-  patches.push({ start: endTabAt, end: endTabAt, bytes: encodeNativeTagBlock(rows.join(''), stream) });
+  if (Number.isInteger(endTabAt)) {
+    patches.push({ start: endTabAt, end: endTabAt, bytes: encodeNativeTagBlock(rows.join(''), stream) });
+    return;
+  }
+  const layerTable = doc.tables?.layerTable;
+  if (modern && (!layerTable?.handle || !doc.handles.has(layerTable.handle))) {
+    throw new Error('Missing committed LAYER table handle');
+  }
+  const header = modern
+    ? [0, 'TABLE', 2, 'LAYER', 5, layerTable.handle, 100, 'AcDbSymbolTable', 70, doc.layerRecords.length]
+    : [0, 'TABLE', 2, 'LAYER', 70, doc.layerRecords.length];
+  const tableText = header.join(newline) + newline + rows.join('') + [0, 'ENDTAB'].join(newline) + newline;
+  const section = before.raw.sectionRecords.find((s) => s.name === 'TABLES');
+  if (section) {
+    const at = section.rawTags.findLast((t) => t.code === 0).start;
+    patches.push({ start: at, end: at, bytes: encodeNativeTagBlock(tableText, stream) });
+    return;
+  }
+  const next = before.raw.sectionRecords.find((s) => s.name === 'BLOCKS' || s.name === 'ENTITIES');
+  const at = next?.rawTags?.[0]?.start ?? before.raw.tokens.findLast((t) => t.code === 0 && t.value === 'EOF')?.start;
+  if (!Number.isInteger(at)) {
+    throw new Error('Absent native LAYER table insertion boundary');
+  }
+  patches.push({
+    start: at,
+    end: at,
+    bytes: encodeNativeTagBlock([0, 'SECTION', 2, 'TABLES'].join(newline) + newline + tableText + [0, 'ENDSEC'].join(newline) + newline, stream),
+  });
 }
 
 function validateBlockResourceExtension(before, doc, createdBlocks, newline, patches, stream) {

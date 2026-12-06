@@ -15,6 +15,7 @@
 import { DxfEntity } from '../../formats/dxf/model/dxf-entity.js';
 import { AddEntityCommand } from '../../core/commands/cad/index.js';
 import { buildRegularPolygonVertices, buildEllipseGeometry } from '../../core/geometry/cad-primitive-generators.js';
+import { formatDocLength, getDocumentUnitLabel } from '../../core/geometry/cad-unit-format.js';
 
 export const CadDraftTool = Object.freeze({
   LINE: 'line',
@@ -54,12 +55,14 @@ export class CadDraftController {
     cadSession = null,
     snapController = null,
     onPromptChange = null,
+    standaloneKeyEvents = true,
     emit = null,
   } = {}) {
     this.container = container;
     this.renderer = renderer;
     this.cadSession = cadSession;
     this.snapController = snapController;
+    this._standaloneKeyEvents = standaloneKeyEvents !== false;
     this.onPromptChange = onPromptChange || (() => {});
     this.emit = emit || (() => {});
 
@@ -86,7 +89,7 @@ export class CadDraftController {
     this.container.addEventListener('pointermove', this._boundOnPointerMove);
     this.container.addEventListener('pointerdown', this._boundOnPointerDown);
     this.container.addEventListener('dblclick', this._boundOnDblClick);
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && this._standaloneKeyEvents) {
       window.addEventListener('keydown', this._boundOnKeyDown);
     }
   }
@@ -216,21 +219,24 @@ export class CadDraftController {
       const dist = Math.hypot(dx, dy);
       const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
       const toolName = this.activeTool.toUpperCase();
+      const doc = this.cadSession?.document;
+      const unit = getDocumentUnitLabel(doc);
+      const lenStr = formatDocLength(dist, doc, 1);
 
       if (this.activeTool === CadDraftTool.LINE) {
         const segCount = this.chainPoints.length;
-        this.onPromptChange(`${toolName}: Next point (L: ${dist.toFixed(1)} mm, ∠: ${angle.toFixed(1)}°) [Enter=Finish, C=Close, Segs: ${segCount}]`);
+        this.onPromptChange(`${toolName}: Next point (L: ${lenStr}, ∠: ${angle.toFixed(1)}°) [Enter=Finish, C=Close, Segs: ${segCount}]`);
       } else if (this.activeTool === CadDraftTool.POLYLINE) {
-        this.onPromptChange(`${toolName}: Next vertex (L: ${dist.toFixed(1)} mm, Vertices: ${this.chainPoints.length}) [Enter=Commit, C=Close]`);
+        this.onPromptChange(`${toolName}: Next vertex (L: ${lenStr}, Vertices: ${this.chainPoints.length}) [Enter=Commit, C=Close]`);
       } else if (this.activeTool === CadDraftTool.CIRCLE) {
-        this.onPromptChange(`CIRCLE: Radius: ${dist.toFixed(1)} mm [Click to create]`);
+        this.onPromptChange(`CIRCLE: Radius: ${lenStr} [Click to create]`);
       } else if (this.activeTool === CadDraftTool.RECTANGLE) {
-        this.onPromptChange(`RECTANGLE: W=${Math.abs(dx).toFixed(1)} × H=${Math.abs(dy).toFixed(1)} mm [Click opposite corner]`);
+        this.onPromptChange(`RECTANGLE: W=${Math.abs(dx).toFixed(1)} × H=${Math.abs(dy).toFixed(1)} ${unit} [Click opposite corner]`);
       } else if (this.activeTool === CadDraftTool.POLYGON) {
-        this.onPromptChange(`POLYGON (${this.polygonSides} sides): Radius=${dist.toFixed(1)} mm [Click vertex, S=<sides>]`);
+        this.onPromptChange(`POLYGON (${this.polygonSides} sides): Radius=${lenStr} [Click vertex, S=<sides>]`);
       } else if (this.activeTool === CadDraftTool.ELLIPSE) {
         this.onPromptChange(this.chainPoints.length === 1
-          ? `ELLIPSE: Major semi-axis=${dist.toFixed(1)} mm [Click major endpoint]`
+          ? `ELLIPSE: Major semi-axis=${lenStr} [Click major endpoint]`
           : `ELLIPSE: Specify minor axis point [Click to create]`);
       } else if (this.activeTool === CadDraftTool.ARC) {
         this.onPromptChange(`ARC: Specify angle endpoint [Click to create]`);
@@ -347,7 +353,7 @@ export class CadDraftController {
       this.anchorPoint = null;
       this.chainPoints = [];
       this._clearPreview();
-      this.onPromptChange(`POLYGON (sides=${this.polygonSides}): Specify center point [Esc to cancel]`);
+      this.onPromptChange(`POLYGON (sides=${this.polygonSides}): Specify center point [S=<sides>, Esc to cancel]`);
     } else if (this.activeTool === CadDraftTool.ELLIPSE) {
       if (this.chainPoints.length === 1) {
         this.chainPoints.push({ ...p });

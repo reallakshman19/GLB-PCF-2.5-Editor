@@ -12,6 +12,7 @@
 import {DocumentAuthority} from '../../../runtime/cad/document-authority.js';
 import {snapshotSubmission} from '../../../runtime/cad/session-command-identity.js';
 import { SelectionManager } from '../../../core/selection/selection-manager.js';
+import { hasDocumentLayerOrImplicit, wrapWithImplicitLayerClosure } from './cad-layer-closure.js';
 import { appLogger } from '../../debug/logger.js';
 
 const MINIMAL_BLANK_DXF = [
@@ -109,10 +110,11 @@ export class CadDocumentSession {
   submitUndo(){return this._enqueueLocal(()=>this.undo());}
   submitRedo(){return this._enqueueLocal(()=>this.redo());}
   submitSave(fileName,options={}){const captured=snapshotSubmission(options);return this._enqueueLocal(()=>this.saveDxf(fileName,captured));}
+  whenIdle(){return this._editTail;}
 
   setActiveLayer(layerName) {
     const clean = String(layerName || '0').trim() || '0';
-    if (this.document && !this.document.getLayer(clean)) return false;
+    if (this.document && !hasDocumentLayerOrImplicit(this.document, clean)) return false;
     this.activeLayer = clean;
     this._notify('active-layer', { activeLayer: clean });
     return true;
@@ -202,7 +204,8 @@ export class CadDocumentSession {
 
   executeCommand(command) {
     if (!this.document) throw new Error('No active CAD document');
-    const changeSet = this.authority.executeLocalCommand(command);
+    const wrapped = wrapWithImplicitLayerClosure(this.document, command, this.activeLayer);
+    const changeSet = this.authority.executeLocalCommand(wrapped);
     this._reconcileAfterMutation(changeSet);
     this._notify('execute', { changeSet, dirty: this.dirty });
     return { changeSet, renderModel: this.renderModel, document: this.document };

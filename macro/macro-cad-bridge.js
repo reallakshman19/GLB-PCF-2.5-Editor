@@ -1,6 +1,6 @@
 import {sectionPropertyReport} from '../core/geometry/cad-section-properties.js';
 import {contourMeasurement} from '../core/geometry/cad-contours.js';
-import { nativeMeasurementUnits } from '../formats/dxf/dxf-units.js';
+import { nativeMeasurementUnits } from '../formats/dxf/native-units.js';
 /**
  * macro/macro-cad-bridge.js
  *

@@ -97,6 +97,9 @@ export class SelectionManager {
    * @returns {boolean} Whether selection actually changed
    */
   select(inputIds, mode = SELECTION_MODES.SET) {
+    const resolvedMode = mode && typeof mode === 'object' && 'mode' in mode
+      ? (mode.mode || SELECTION_MODES.SET)
+      : mode;
     const rawList = Array.isArray(inputIds)
       ? inputIds
       : inputIds instanceof Set
@@ -109,7 +112,7 @@ export class SelectionManager {
     const added = [];
     const removed = [];
 
-    switch (mode) {
+    switch (resolvedMode) {
       case SELECTION_MODES.SET: {
         const nextSet = new Set(idsToApply);
 
@@ -173,7 +176,7 @@ export class SelectionManager {
       }
 
       default:
-        throw new Error(`Unsupported selection mode: ${mode}`);
+        throw new Error(`Unsupported selection mode: ${resolvedMode}`);
     }
 
     const changed = added.length > 0 || removed.length > 0;

@@ -17,6 +17,8 @@ import {
 } from '../../vendor/pipe-component-data/src/index.js';
 import { enrichCegWithPipeData } from '../../domains/piping/pipe-data-enrichment.js';
 import { graphToGenericComponents } from '../../core/geometry/geometry-view.js';
+import { derivePipingCegFromDxfDocument } from '../dxf/semantic/piping-semantic-projector.js';
+import { pcfComponentsToCeg } from '../pcf/pcf-to-ceg.js';
 
 /**
  * Serialize a CEG to UXML XML text.
@@ -73,4 +75,29 @@ export function exportCegToUXML(ceg, filename = 'scene.uxml') {
   document.body.appendChild(a);
   a.click();
   setTimeout(() => { if (a.parentNode) a.parentNode.removeChild(a); URL.revokeObjectURL(url); }, 100);
+}
+
+export function pcfToUxmlCeg(components, name = 'PCF Import') {
+  return components?.length ? pcfComponentsToCeg(components, { name }).graph : null;
+}
+
+export function exportModelToUXML({ cegGraph = null, cadDoc = null, sourceName = 'Export', sceneComponents = [] } = {}) {
+  if (cegGraph) { exportCegToUXML(cegGraph, 'scene.uxml'); return { ok: true }; }
+  if (cadDoc) {
+    const proj = derivePipingCegFromDxfDocument(cadDoc);
+    const generic = (proj.components || []).map((c) => ({
+      id: c.componentId,
+      type: c.componentType,
+      attributes: { ...(c.properties || {}) },
+      geometry: { ep1: c.properties?.start, ep2: c.properties?.end, origin: c.properties?.point || c.properties?.center },
+    }));
+    if (!generic.length) return { ok: false, message: 'Export UXML: no piping semantics recognized in DXF' };
+    exportCegToUXML(pcfComponentsToCeg(generic, { name: sourceName }).graph, 'scene.uxml');
+    return { ok: true };
+  }
+  if (sceneComponents?.length) {
+    exportCegToUXML(pcfComponentsToCeg(sceneComponents, { name: 'Scene Export' }).graph, 'scene.uxml');
+    return { ok: true };
+  }
+  return { ok: false, message: 'Export UXML needs a CEG, PCF, or piping DXF model first' };
 }
