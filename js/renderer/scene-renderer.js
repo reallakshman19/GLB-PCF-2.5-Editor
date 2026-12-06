@@ -6,7 +6,8 @@ import { exportSceneToGLB } from '../glb/exportSceneToGLB.js';
 import { buildCadScene } from './cad-scene-builder.js';
 import { SceneSelectionHighlighter } from './scene-selection-highlighter.js';
 import { applyHeatmap, applyCadHeatmap, clearHeatmap } from '../ui/heatmap.js';
-import { applyCadMouseMapping, setViewportLocked, triggerSafeBlobDownload } from './cad-viewport-controls.js';
+import { applyCadMouseMapping, setViewportLocked, triggerSafeBlobDownload, attachWebGLContextRecovery } from './cad-viewport-controls.js';
+import { CadTextAtlas } from './cad-text-atlas.js';
 import { computeSceneBoundsBox, computeSceneBoundsSphere, syncOrthoFrustum, perspectiveFitDistance, fitCameraToBox, pickViewPlanePoint } from './cad-camera-fit.js';
 import { appLogger } from '../debug/logger.js';
 import { componentFromUserData } from '../../core/component-model.js';
@@ -74,6 +75,12 @@ export class SceneRenderer {
     this._lastCadModel = null;
     this._activeHeatmapField = 'none';
     this._selectedEntityIds = [];
+    this._contextLost = false; this._lastViewportW = 0; this._lastViewportH = 0;
+    this._cadTextAtlas = new CadTextAtlas(THREE, { maxTextureSize: this._renderer?.capabilities?.maxTextureSize || 4096 });
+    this._detachContextRecovery = attachWebGLContextRecovery(this._renderer.domElement, {
+      onLost: () => { this._contextLost = true; if (this._animId) { cancelAnimationFrame(this._animId); this._animId = null; } },
+      onRestored: () => { this._contextLost = false; this._cadTextAtlas?.invalidateGpuTextures?.(); if (this._isCadMode && this._lastCadModel) this.renderCadModel(this._lastCadModel, { autoFit: false }); this._animate(); },
+    });
     this._applyControlsForProfile('draft2d');
     this.onResize();
     this._animate();
@@ -85,12 +92,13 @@ export class SceneRenderer {
       mat.forEach((m) => this._disposeMaterial(m));
       return;
     }
-    mat.map?.dispose?.();
+    if (mat.map && !mat.map.userData?.sharedAtlas) mat.map.dispose?.();
     mat.alphaMap?.dispose?.();
     mat.dispose?.();
   }
 
   _disposeObjectTree(root) {
+    root?.userData?._ownedTextAtlas?.dispose?.();
     root?.traverse?.((node) => {
       node.element?.remove?.();
       node.geometry?.dispose?.();
@@ -229,6 +237,7 @@ export class SceneRenderer {
   }
 
   renderNow() {
+    if (this._contextLost) return;
     this._renderer?.render?.(this._scene, this._camera);
     this._css2dRenderer?.render?.(this._scene, this._camera);
   }
@@ -290,7 +299,8 @@ export class SceneRenderer {
     this._lastComponents = null;
     this._lastDomain = null;
     this._applyControlsForProfile(this._visualProfile);
-    const cadGroup = buildCadScene(renderModel, THREE, { ...options, theme: this._theme, labelsVisible: this._labelsVisible });
+    this._cadTextAtlas?.beginPass({ theme: this._theme, reset: options.resetTextAtlas === true || (options.autoFit !== false && (this._cadTextAtlas?.pageCount || 0) >= 2) });
+    const cadGroup = buildCadScene(renderModel, THREE, { ...options, theme: this._theme, labelsVisible: this._labelsVisible, textAtlas: this._cadTextAtlas });
     this._meshGroup.add(cadGroup);
     cadGroup.traverse((node) => {
       if (node.userData && (node.userData.compId || node.userData.sourceEntityId)) {
@@ -518,30 +528,27 @@ export class SceneRenderer {
   }
 
   onResize() {
-    const w = this._container.clientWidth, h = this._container.clientHeight;
-    if (w === 0 || h === 0) return;
-    this._renderer.setSize(w, h);
-    this._css2dRenderer.setSize(w, h);
+    const cw = this._container.clientWidth, ch = this._container.clientHeight;
+    if (cw <= 0 || ch <= 0) return;
+    const w = Math.min(cw, 4096), h = Math.min(ch, 4096);
+    if (w === this._lastViewportW && h === this._lastViewportH) return;
+    this._lastViewportW = w; this._lastViewportH = h;
+    this._renderer.setSize(w, h); this._css2dRenderer.setSize(w, h);
     const aspect = w / h;
-    this._perspectiveCamera.aspect = aspect;
-    this._perspectiveCamera.updateProjectionMatrix();
+    this._perspectiveCamera.aspect = aspect; this._perspectiveCamera.updateProjectionMatrix();
     const radius = Math.max(this._orthoRadius || ((this._orthoCamera.top - this._orthoCamera.bottom) / 2 || 1), 0.001);
-    this._orthoCamera.left = -radius * aspect;
-    this._orthoCamera.right = radius * aspect;
-    this._orthoCamera.top = radius;
-    this._orthoCamera.bottom = -radius;
+    this._orthoCamera.left = -radius * aspect; this._orthoCamera.right = radius * aspect;
+    this._orthoCamera.top = radius; this._orthoCamera.bottom = -radius;
     this._orthoCamera.updateProjectionMatrix();
   }
 
   dispose() {
     if (this._animId) cancelAnimationFrame(this._animId);
-    this._controls.dispose();
-    this._renderer.dispose();
+    this._detachContextRecovery?.(); this._cadTextAtlas?.dispose?.();
+    this._controls.dispose(); this._renderer.dispose();
     this._renderer.domElement.parentNode?.removeChild(this._renderer.domElement);
     this._css2dRenderer.domElement.parentNode?.removeChild(this._css2dRenderer.domElement);
-    this._grid?.destroy?.();
-    this._snapOverlay?.destroy?.();
-    this.clear();
+    this._grid?.destroy?.(); this._snapOverlay?.destroy?.(); this.clear();
   }
 
   setSnapGlyph(candidate) { this._snapOverlay.setSnapGlyph(candidate, this._camera, this._container.clientHeight, this._isCadMode); }
@@ -565,9 +572,11 @@ export class SceneRenderer {
   }
 
   _animate() {
+    if (this._contextLost) return;
     this._animId = requestAnimationFrame(() => this._animate());
     this._controls.update();
-    if (typeof window !== 'undefined' && window.__hudApi) this.updateHudPreview(window.__hudApi.getState());
+    const hudState = typeof window !== 'undefined' ? window.__hudApi?.getState?.() : null;
+    if (hudState && ((hudState.visible && hudState.mode && hudState.mode !== 'idle') || this._previewGroup.children.length > 0)) this.updateHudPreview(hudState);
     this._renderer.render(this._scene, this._camera);
     this._css2dRenderer.render(this._scene, this._camera);
   }

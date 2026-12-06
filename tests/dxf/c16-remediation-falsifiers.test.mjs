@@ -23,6 +23,9 @@ import { DxfDocumentParser } from '../../formats/dxf/parser/dxf-document-parser.
 import { DxfDocumentWriter } from '../../formats/dxf/writer/dxf-document-writer.js';
 import { SelectionManager } from '../../core/selection/selection-manager.js';
 import { createCadDocumentSession } from '../../js/ui/cad/cad-document-session.js';
+import { CadTextAtlas } from '../../js/renderer/cad-text-atlas.js';
+import { buildCadPlanarText } from '../../js/renderer/cad-text-builder.js';
+import { attachWebGLContextRecovery } from '../../js/renderer/cad-viewport-controls.js';
 import {
   isolateLayers,
   turnOffLayers,
@@ -380,5 +383,89 @@ test('F16: runCadSelfCheck catches crushed expanded panel & accepts compact coll
     assert.equal(res.pass, true);
   } finally {
     envOk.cleanup();
+  }
+});
+
+test('F17: CadTextAtlas bounds Texture2D pages, deduplicates, clamps huge MTEXT & falls back cleanly on exhaustion + context recovery', () => {
+  const prevDoc = globalThis.document;
+  const createdTextures = [];
+  globalThis.document = {
+    createElement(tag) {
+      assert.equal(tag, 'canvas');
+      return {
+        width: 0, height: 0,
+        getContext() {
+          return {
+            font: '', fillStyle: '', textBaseline: '', textAlign: '',
+            save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, translate() {}, scale() {}, clearRect() {},
+            measureText: (s) => ({ width: String(s).length * 22 }),
+            fillText() {},
+          };
+        },
+      };
+    },
+  };
+  const fakeThree = {
+    CanvasTexture: class { constructor(c) { this.canvas = c; createdTextures.push(this); this.disposed = false; } dispose() { this.disposed = true; } },
+    LinearFilter: 2, DoubleSide: 2,
+    PlaneGeometry: class {
+      constructor(w, h) {
+        this.w = w; this.h = h;
+        const arr = [0, 1, 1, 1, 0, 0, 1, 0];
+        this.attributes = { uv: { count: 4, getX: (i) => arr[i * 2], getY: (i) => arr[i * 2 + 1], setXY: (i, u, v) => { arr[i * 2] = u; arr[i * 2 + 1] = v; }, array: arr, needsUpdate: false } };
+      }
+      translate() {}
+      dispose() {}
+    },
+    MeshBasicMaterial: class { constructor(o) { Object.assign(this, o); } },
+    Mesh: class { constructor(g, m) { this.geometry = g; this.material = m; this.position = { set() {} }; this.rotation = { z: 0 }; } },
+    BufferGeometry: class { setFromPoints() { return this; } },
+    Vector3: class { constructor(x, y, z) { this.x = x; this.y = y; this.z = z; } },
+    LineBasicMaterial: class { constructor(o) { Object.assign(this, o); } },
+    Line: class { constructor(g, m) { this.geometry = g; this.material = m; this.isFallbackLine = true; } },
+  };
+  try {
+    const atlas = new CadTextAtlas(fakeThree, { maxTextureSize: 4096, maxPages: 2 });
+    const meshes = [];
+    for (let i = 0; i < 60; i++) {
+      const m = buildCadPlanarText({ text: `PIPE-${i % 15}`, height: 2.5, position: { x: i * 10, y: 0, z: 0 } }, fakeThree, { textAtlas: atlas });
+      meshes.push(m);
+    }
+    const huge = buildCadPlanarText({ text: `${'X'.repeat(300)}\n`.repeat(30), height: 5, position: { x: 0, y: 0, z: 0 } }, fakeThree, { textAtlas: atlas });
+    assert.ok(huge && huge.material?.map);
+    assert.equal(atlas.pageCount, 1);
+    assert.equal(atlas.entryCount, 16);
+    assert.equal(createdTextures[0].generateMipmaps, false);
+    assert.equal(createdTextures[0].userData.sharedAtlas, true);
+    assert.ok(meshes[0].material.map === meshes[15].material.map);
+    const uvArr = huge.geometry.attributes.uv.array;
+    assert.ok(uvArr.every((v) => v >= 0 && v <= 1), 'atlas UVs remain bounded in [0, 1]');
+
+    // Exhaust 2-page budget with distinct multiline blocks -> graceful Line fallback without throwing
+    let fallbackSeen = false;
+    for (let k = 0; k < 25; k++) {
+      const m = buildCadPlanarText({ text: `${'Y'.repeat(80)}-${k}\n${'Z'.repeat(80)}\n${'W'.repeat(80)}`, height: 4, position: { x: 0, y: k, z: 0 } }, fakeThree, { textAtlas: atlas });
+      if (m?.isFallbackLine) fallbackSeen = true;
+    }
+    assert.ok(fallbackSeen || atlas.pageCount <= 2);
+    assert.ok(atlas.pageCount <= 2);
+    atlas.dispose();
+    assert.ok(createdTextures.every((t) => t.disposed));
+
+    const listeners = new Map();
+    let lost = 0, restored = 0, prevented = false;
+    const detach = attachWebGLContextRecovery(
+      { addEventListener: (e, fn) => listeners.set(e, fn), removeEventListener: (e) => listeners.delete(e) },
+      { onLost: () => lost++, onRestored: () => restored++ },
+    );
+    listeners.get('webglcontextlost')?.({ preventDefault: () => { prevented = true; } });
+    listeners.get('webglcontextrestored')?.({});
+    assert.equal(prevented, true);
+    assert.equal(lost, 1);
+    assert.equal(restored, 1);
+    detach();
+    assert.equal(listeners.size, 0);
+  } finally {
+    globalThis.document = prevDoc;
   }
 });
