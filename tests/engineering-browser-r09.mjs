@@ -198,6 +198,23 @@ try{
    await capacity.fill(original);await settingsDialog.getByRole('button',{name:'Apply',exact:true}).click();
    await settingsDialog.getByRole('button',{name:'Close',exact:true}).click();
    console.log('F02_RUNTIME_SETTINGS_UI '+JSON.stringify({stored: saved.maxWorkers,restored: Number(original)}));
+   await full.getByRole('button',{name:'Project defaults',exact:true}).click();
+   const defaultsDialog=full.getByRole('dialog').filter({hasText:'Project engineering defaults'});
+   await defaultsDialog.getByLabel('Nominal pipe size').fill('150');
+   await defaultsDialog.getByLabel('Outside diameter (mm)').fill('168.3');
+   await defaultsDialog.getByLabel('Wall thickness (mm)').fill('7.11');
+   await defaultsDialog.getByRole('button',{name:'Apply project defaults'}).click();
+   await full.waitForFunction(()=>window.__viewerShell.getRouteEngine().getProjectDefaults().odMm===168.3);
+   await defaultsDialog.getByRole('button',{name:'Close',exact:true}).click();
+   await full.getByRole('button',{name:'Project defaults',exact:true}).click();
+   if(await defaultsDialog.getByLabel('Outside diameter (mm)').inputValue()!=='168.3')throw Error('Project default not retained');
+   await defaultsDialog.getByLabel('Nominal pipe size').fill('');
+   await defaultsDialog.getByLabel('Outside diameter (mm)').fill('');
+   await defaultsDialog.getByLabel('Wall thickness (mm)').fill('');
+   await defaultsDialog.getByRole('button',{name:'Apply project defaults'}).click();
+   await full.waitForFunction(()=>Object.keys(window.__viewerShell.getRouteEngine().getProjectDefaults()).length===0);
+   await defaultsDialog.getByRole('button',{name:'Close',exact:true}).click();
+   console.log('F05_PROJECT_DEFAULTS_UI '+JSON.stringify({configuredOd:168.3,cleared:true}));
   const app=await full.evaluate(async()=>{
    const e=window.__viewerShell.getRouteEngine(),r=window.__viewerShell.renderer,debugStart=window.__debugRenderCount?.()||0;
    const points=Array.from({length:1001},(_,i)=>({x:i*100,y:0,z:0})),id='full-ui-route';

@@ -131,7 +131,8 @@ export function resolveInsertContext(insertContext = {}, shellApi, options = {})
     angle: insertContext.angle !== '' ? Number(insertContext.angle) : undefined,
     branchSize: insertContext.branchSize,
   };
-  const result = shellApi?.resolveComponent?.(query) || null;
+  const configured=shellApi?.getRouteEngine?.()?.getProjectDefaults;
+  const result = configured&&!query.size&&query.component!=='SUPPORT'?null:shellApi?.resolveComponent?.(query) || null;
   const next = applyResolverResult(insertContext, result);
 
   if (options.preserveManual) {

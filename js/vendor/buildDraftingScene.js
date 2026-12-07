@@ -155,12 +155,12 @@ export function buildTeeDraft(comp, theme) {
 }
 
 export function buildFlangeDraft(comp, theme) {
-  const g=comp.geometry,bore=g.bore,outer=Number(g.flangeOdMm),thickness=Number(g.flangeThicknessMm),hole=Number(g.flangeBoreMm);
+  const g=comp.geometry,bore=g.bore,outer=Number(g.flangeOdMm),plateThickness=Number(g.flangeThicknessMm),hole=Number(g.flangeBoreMm);
   // Explicit plate dimensions only: no assumption that nominal bore is ID.
   // A blind flange is not a through-bore flange.
-  if(comp.type!=='BLIND-FLANGE'&&!String(comp.attributes?.SUBTYPE||'').toUpperCase().includes('BLIND')&&outer>hole&&hole>0&&thickness>0&&g.ep1&&g.ep2){
+  if(comp.type!=='BLIND-FLANGE'&&!String(comp.attributes?.SUBTYPE||'').toUpperCase().includes('BLIND')&&outer>hole&&hole>0&&plateThickness>0&&g.ep1&&g.ep2){
    const a=toVec3(g.ep1),b=toVec3(g.ep2);
-   if(Math.abs(a.distanceTo(b)-mmToScene(thickness))<=1e-6*Math.max(1,mmToScene(thickness))){
+   if(Math.abs(a.distanceTo(b)-mmToScene(plateThickness))<=1e-6*Math.max(1,mmToScene(plateThickness))){
     const geo=taperedWall(a,b,mmToScene(outer/2),mmToScene(hole/2),mmToScene(outer/2),mmToScene(hole/2),fittingPolicy.flangeRadialSegments);
     if(geo){geo.userData.geometryBasis='dimensioned annular flange plate; hub and bolt holes not inferred';const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'flange')}));setUserData(mesh,comp);return mesh;}
    }
