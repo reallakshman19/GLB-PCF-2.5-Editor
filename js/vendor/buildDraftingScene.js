@@ -10,7 +10,7 @@ const COLORS = {
   HighContrastReview:  { pipe: 0x00ff00, flange: 0xffff00, valve: 0xff00ff, generic: 0xffffff }
 };
 
-function themeColor(theme, key) {
+export function themeColor(theme, key) {
   return (COLORS[theme] || COLORS.NavisDark)[key];
 }
 
@@ -19,7 +19,7 @@ function toVec3(pt) {
   return toThree(pt);
 }
 
-function minBore(bore) {
+export function minBore(bore) {
   return Math.max(bore || 25, 16); // radius = bore/2, so min radius 8 -> min bore 16
 }
 

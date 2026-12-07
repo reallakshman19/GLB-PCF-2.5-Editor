@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {EngineeringPipeBatches,pipeInstanceMatrix} from '../js/renderer/engineering-pipe-batches.js';
+const pipe=(id,x,z=0,bore=150)=>({id,type:'PIPE',attributes:{SOURCE:'route-engine'},geometry:{ep1:{x,y:0,z},ep2:{x:x+1000,y:0,z},bore}});
+test('chunked solid pipe batches preserve selection, partial matrix updates and export identities',()=>{
+ const group=new THREE.Group(),b=new EngineeringPipeBatches(group,{capacity:4});
+ try{
+ const pipes=Array.from({length:9},(_,i)=>pipe('p'+i,i*1000));
+ for(const c of pipes)assert.equal(b.add(c),true);
+ assert.equal(group.children.length,3);assert.equal(b.size,9);
+ const entry=b.entries.get('p1'),page=entry.page,slot=entry.slot;
+ b.update(pipe('p1',1000,500));assert.equal(b.entries.get('p1').page,page);assert.equal(b.entries.get('p1').slot,slot);
+ const matrix=new THREE.Matrix4();page.mesh.getMatrixAt(slot,matrix);
+ assert.ok(matrix.elements.every((v,i)=>Math.abs(v-pipeInstanceMatrix(pipe('p1',1000,500),page.mesh.position).elements[i])<1e-6));
+ assert.equal(b.hit({object:page.mesh,instanceId:slot}).comp.id,'p1');
+ b.select(['p1']);const color=new THREE.Color();page.mesh.getColorAt(slot,color);assert.equal(color.getHex(),0xf59e0b);
+ b.remove('p0');assert.equal(b.size,8);for(const [id,e] of b.entries)assert.equal(b.hit({object:e.page.mesh,instanceId:e.slot}).comp.id,id);
+ b.setHeatmap('OD',pipes);b.flushBounds();assert.ok(page.mesh.boundingBox);
+ const exp=b.exportGroup();assert.equal(exp.group.children.length,8);assert.ok(exp.group.children.some(c=>c.userData.compId==='p1'));assert.equal(group.children.length,3);exp.dispose();
+ }finally{b.clear();}assert.equal(group.children.length,0);
+});
+test('LOD lowers radial detail at distant orthographic view and restores near geometry',()=>{
+ const group=new THREE.Group(),b=new EngineeringPipeBatches(group);
+ try{b.add(pipe('p',0));const cam=new THREE.OrthographicCamera(-100,100,100,-100);b.updateLod(cam,600,200);assert.equal(group.children[0].geometry.parameters.radialSegments,8);cam.zoom=100;b.updateLod(cam,600,400);assert.equal(group.children[0].geometry.parameters.radialSegments,16);}finally{b.clear();}
+});

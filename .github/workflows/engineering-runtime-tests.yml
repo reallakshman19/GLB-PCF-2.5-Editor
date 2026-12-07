@@ -22,3 +22,8 @@ jobs:
       - name: Advisory engineering processing measurements
         continue-on-error: true
         run: node tests/engineering-r08-benchmark.mjs
+
+      - name: Install existing renderer dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Solid pipe instance regressions
+        run: node --test tests/engineering-pipe-batches.test.mjs

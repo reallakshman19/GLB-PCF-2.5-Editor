@@ -1,0 +1,110 @@
+import * as THREE from 'three';
+import {toThree,SCALE} from '../../geometry/pipe-geometry.js';
+import {setUserData,themeColor,minBore} from '../vendor/buildDraftingScene.js';
+import {buildHeatmapRange,componentHeatmapColor} from '../ui/heatmap.js';
+const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
+const radius=c=>minBore(c.geometry.bore)*SCALE/2;
+export function canBatchPipe(c){
+ return c?.type==='PIPE'&&c.attributes?.SOURCE==='route-engine'&&finite(c.geometry?.ep1)&&finite(c.geometry?.ep2)&&Math.hypot(c.geometry.ep2.x-c.geometry.ep1.x,c.geometry.ep2.y-c.geometry.ep1.y,c.geometry.ep2.z-c.geometry.ep1.z)>=1;
+}
+export function pipeInstanceMatrix(c,origin=new THREE.Vector3()){
+ const a=toThree(c.geometry.ep1),b=toThree(c.geometry.ep2),dir=b.clone().sub(a),length=dir.length(),r=radius(c);
+ return new THREE.Matrix4().compose(a.addScaledVector(dir,.5).sub(origin),new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize()),new THREE.Vector3(r,length,r));
+}
+function upload(attribute,start,count){
+ if(!attribute)return;
+ if(attribute.addUpdateRange)attribute.addUpdateRange(start,count);
+ else if(attribute.updateRange){const u=attribute.updateRange;if(u.count<0){u.offset=start;u.count=count;}else{const end=Math.max(u.offset+u.count,start+count);u.offset=Math.min(u.offset,start);u.count=end-u.offset;}}
+ attribute.needsUpdate=true;
+}
+export class EngineeringPipeBatches{
+ constructor(group,{capacity=512,theme='NavisDark'}={}){
+  this.group=group;this.capacity=capacity;this.theme=theme;this.pages=new Set();this.available=new Set();this.entries=new Map();this.byMesh=new WeakMap();this.selected=new Set();this.hover=null;this.field='none';this.range=null;this.lastLod=0;this.dirty=new Set();
+ }
+ get size(){return this.entries.size;}
+ resources(){
+  if(!this.near){this.near=new THREE.CylinderGeometry(1,1,1,16,1);this.far=new THREE.CylinderGeometry(1,1,1,8,1);this.material=new THREE.MeshStandardMaterial({color:0xffffff});}
+ }
+ page(c){
+  // Pages follow source order; local origins retain precision for plant-scale coordinates.
+  const p=toThree(c.geometry.ep1),grid=20,key=[p.x,p.y,p.z].map(v=>Math.floor(v/grid)).join(',');
+  let page=[...this.available].find(v=>v.key===key);
+  if(page)return page;
+  this.resources();
+  const mesh=new THREE.InstancedMesh(this.near,this.material,this.capacity);
+  mesh.count=0;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.position.set(...key.split(',').map(v=>Number(v)*grid));mesh.userData.engineeringPipeBatch=true;
+  page={key,mesh,items:[],maxRadius:0};this.group.add(mesh);this.pages.add(page);this.available.add(page);this.byMesh.set(mesh,page);
+  return page;
+ }
+ baseColor(c){return this.field==='none'?themeColor(this.theme,'pipe'):componentHeatmapColor(c,this.field,this.range);}
+ color(entry){
+  const {page,slot,comp}=entry,hex=this.selected.has(comp.id)?0xf59e0b:this.hover===comp.id?0x38bdf8:this.baseColor(comp);
+  page.mesh.setColorAt(slot,new THREE.Color(hex));page.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);upload(page.mesh.instanceColor,slot*3,3);
+ }
+ write(entry){
+  const {page,slot,comp}=entry;
+  page.mesh.setMatrixAt(slot,pipeInstanceMatrix(comp,page.mesh.position));upload(page.mesh.instanceMatrix,slot*16,16);
+  page.maxRadius=Math.max(page.maxRadius,radius(comp));page.mesh.boundingBox=null;page.mesh.boundingSphere=null;this.dirty.add(page);this.color(entry);
+ }
+ add(comp){
+  if(!canBatchPipe(comp))return false;
+  if(this.entries.has(comp.id))return this.update(comp);
+  const page=this.page(comp),slot=page.items.length,entry={comp,page,slot,handle:{engineeringInstanceId:comp.id,userData:{compId:comp.id}}};
+  page.items.push(entry);page.mesh.count=page.items.length;this.entries.set(comp.id,entry);
+  if(page.items.length===this.capacity)this.available.delete(page);
+  this.write(entry);return true;
+ }
+ update(comp){
+  const entry=this.entries.get(comp.id);if(!entry||!canBatchPipe(comp))return false;
+  entry.comp=comp;this.write(entry);return true;
+ }
+ remove(id){
+  const entry=this.entries.get(id);if(!entry)return false;
+  const {page,slot}=entry,last=page.items.pop();
+  this.entries.delete(id);this.selected.delete(id);if(this.hover===id)this.hover=null;
+  if(last!==entry){page.items[slot]=last;last.slot=slot;this.write(last);}
+  page.mesh.count=page.items.length;
+  if(!page.items.length){this.group.remove(page.mesh);page.mesh.dispose?.();this.pages.delete(page);this.available.delete(page);this.dirty.delete(page);this.byMesh.delete(page.mesh);}
+  else{this.available.add(page);page.mesh.boundingBox=null;page.mesh.boundingSphere=null;this.dirty.add(page);}
+  return true;
+ }
+ hit(intersection){
+  const page=this.byMesh.get(intersection.object),entry=page?.items[intersection.instanceId];
+  return entry?{comp:entry.comp,mesh:entry.handle}:null;
+ }
+ select(ids=[]){
+  const old=this.selected;this.selected=new Set(ids.filter(id=>this.entries.has(id)));
+  for(const id of new Set([...old,...this.selected])){const e=this.entries.get(id);if(e)this.color(e);}
+  return this.selected.size;
+ }
+ setHover(id){const old=this.hover;this.hover=this.entries.has(id)?id:null;for(const key of new Set([old,this.hover])){const e=this.entries.get(key);if(e)this.color(e);}return this.hover?1:0;}
+ setHeatmap(field,components){this.field=field||'none';this.range=this.field==='none'?null:buildHeatmapRange(components||[],this.field);for(const e of this.entries.values())this.color(e);}
+ flushBounds(){for(const page of this.dirty){page.mesh.computeBoundingSphere();page.mesh.computeBoundingBox();}this.dirty.clear();}
+ updateLod(camera,height,now=performance.now()){
+  this.flushBounds();if(!camera||now-this.lastLod<150)return;this.lastLod=now;
+  for(const page of this.pages){
+   const sphere=page.mesh.boundingSphere,center=sphere.center.clone().add(page.mesh.position);
+   const span=camera.isOrthographicCamera?(camera.top-camera.bottom)/Math.max(camera.zoom,1e-6):2*Math.max(0.001,camera.position.distanceTo(center)-sphere.radius)*Math.tan(camera.fov*Math.PI/360);
+   const pixels=2*page.maxRadius*height/Math.max(span,1e-6);
+   page.mesh.geometry=pixels<3?this.far:this.near;
+  }
+ }
+ // Export normal individual objects with IDs and full-detail geometry.
+ // Detached export objects never replace the live instance scene.
+ exportGroup(){
+  const group=new THREE.Group();
+  for(const child of this.group.children)if(!this.byMesh.has(child))group.add(child.clone(true));
+  const materials=new Map();
+  for(const {comp} of this.entries.values()){
+   const hex=this.baseColor(comp);let material=materials.get(hex);
+   if(!material){material=new THREE.MeshStandardMaterial({color:hex});materials.set(hex,material);}
+   const mesh=new THREE.Mesh(this.near,material);mesh.matrixAutoUpdate=false;mesh.matrix.copy(pipeInstanceMatrix(comp));setUserData(mesh,comp);group.add(mesh);
+  }
+  return {group,dispose:()=>{for(const m of materials.values())m.dispose();}};
+ }
+ clear(){
+  for(const p of this.pages){this.group.remove(p.mesh);p.mesh.dispose?.();}
+  this.pages.clear();this.available.clear();this.entries.clear();this.selected.clear();this.hover=null;this.byMesh=new WeakMap();this.dirty.clear();this.near?.dispose();this.far?.dispose();this.material?.dispose();this.near=this.far=this.material=null;
+ }
+}
