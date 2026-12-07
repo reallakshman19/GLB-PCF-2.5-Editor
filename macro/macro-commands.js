@@ -1,3 +1,5 @@
+import {createCommand,CommandTypes} from '../editor/command-types.js';
+import {ASYNC_ROUTE_CONTEXT} from './macro-prepared-route.js';
 import {afterRouteOperation,createMacroPolyline,dispatchMacroRouteEdit} from './macro-prepared-route.js';
 import { beginRoute, consumePendingElbow, requireActiveRoute, routeEnd, routeQueueElbow, routeRunDelta, routeStart } from './macro-route.js';
 import { parseDraftCommandOrThrow } from '../editor/draft-command-parser.js';
@@ -168,10 +170,14 @@ export function registerBuiltinCommands() {
     const points = routePoints(args, ctx, 'SPLINE_GUIDE', 'SPLINE_GUIDE requires point arguments or START= + draft-tokens');
     if (points.length < 2) throw new Error('SPLINE_GUIDE requires at least two valid points');
     const opts = parseKV(args), routeEngine = routeEngineOrThrow(ctx);
-    const guideId = routeEngine.createGuide(points, 'SPLINE', { source: 'macro-spline-guide', pipelineRef: opts.PIPELINE || ctx.pipeline || undefined });
+    const meta={source:'macro-spline-guide',pipelineRef:opts.PIPELINE||ctx.pipeline||undefined};
+    const guideId=globalThis.crypto?.randomUUID?.()||'guide-'+Date.now()+'-'+Math.random();
+    const result=ctx[ASYNC_ROUTE_CONTEXT]&&routeEngine.executeAsync?routeEngine.executeAsync(createCommand(CommandTypes.GUIDE_CREATE,{id:guideId,points,guideType:'SPLINE'},meta)).then(v=>{if(!v)throw Error('Guide creation cancelled');return guideId;}):routeEngine.createGuide(points,'SPLINE',meta);
     ctx.lastPoint = points[points.length - 1];
     ctx.lastEntities = [];
-    return { message: `SPLINE_GUIDE created: ${guideId} (${points.length} control points)`, guideId, points };
+    return afterRouteOperation(result,createdId=>{
+    return { message: `SPLINE_GUIDE created: ${createdId} (${points.length} control points)`, createdId, points };
+    });
   });
   register('SPLINE', (args, ctx) => getCommandHandler('SPLINE_GUIDE')(args, ctx));
   register('STRETCH', (args, ctx) => routeEdit('STRETCH', 'STRETCH nodeId dx,dy,dz [ROUTE=routeId]', args, ctx,
@@ -198,8 +204,9 @@ export function registerBuiltinCommands() {
     const route = routeById(routeEngine, routeId) || routeById(routeEngine, activeRouteId);
     const targetKind = findRouteTargetKind(route, targetId);
     const payload = targetKind === 'segment' ? { routeId: route.id, segmentId: targetId } : (targetKind === 'node' ? { routeId: route.id, nodeId: targetId } : { routeId: targetId });
-    routeEngine.execute({ type: 'ROUTE_DELETE', payload, meta: { source: 'macro-delete' } });
-    return routeEditResult('DELETE', { message: `DELETE applied to ${targetKind} ${targetId}`, routeId: route?.id || targetId, targetId, routeSnapshot: routeSnapshot(routeById(routeEngine, route?.id || targetId)) });
+    const command=createCommand(CommandTypes.ROUTE_DELETE,payload,{source:'macro-delete'});
+    const result=ctx[ASYNC_ROUTE_CONTEXT]&&routeEngine.executeAsync?routeEngine.executeAsync(command):routeEngine.execute(command);
+    return afterRouteOperation(result,()=>routeEditResult('DELETE', { message: `DELETE applied to ${targetKind} ${targetId}`, routeId: route?.id || targetId, targetId, routeSnapshot: routeSnapshot(routeById(routeEngine, route?.id || targetId)) }));
   });
   register('USE_ROUTE', (args, ctx) => useMacroRoute(args, ctx));
   register('CURRENT_ROUTE', (_args, ctx) => currentMacroRoute(ctx));

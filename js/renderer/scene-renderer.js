@@ -1,3 +1,4 @@
+import {EngineeringCameraRevision} from './engineering-camera-revision.js';
 import {rankEngineeringLineHit} from './engineering-line-pick.js';
 import {EngineeringLineBatches} from './engineering-line-batches.js';
 import {EngineeringPipeBatches} from './engineering-pipe-batches.js';
@@ -79,7 +80,7 @@ export class SceneRenderer {
     this._lastCadModel = null;
     this._activeHeatmapField = 'none';
     this._selectedEntityIds = [];
-    this._previewOwner = 'hud';this._renderDirty=true;this._lastHudPreviewState=null;this._externalOverlays=new Set();this._engineeringFrames=0;
+    this._previewOwner = 'hud';this._renderDirty=true;this._lastHudPreviewState=null;this._externalOverlays=new Set();this._engineeringFrames=0;this._cameraRevision=new EngineeringCameraRevision();
     this._contextLost = false; this._lastViewportW = 0; this._lastViewportH = 0;
     this._cadTextAtlas = new CadTextAtlas(THREE, { maxTextureSize: this._renderer?.capabilities?.maxTextureSize || 4096 });
     this._detachContextRecovery = attachWebGLContextRecovery(this._renderer.domElement, {
@@ -224,7 +225,7 @@ export class SceneRenderer {
 
   renderNow() {
     if (this._contextLost) return;
-    this._pipeBatches.updateLod(this._camera,this._container.clientHeight,performance.now(),true);this._renderer?.render?.(this._scene, this._camera);this._renderDirty=false;this._engineeringFrames++;
+    this._pipeBatches.updateLod(this._camera,this._container.clientHeight,performance.now(),true);this._renderer?.render?.(this._scene, this._camera);this._renderDirty=false;this._engineeringFrames++;this._cameraRevision.capture(this._camera);
     this._css2dRenderer?.render?.(this._scene, this._camera);
   }
 
@@ -572,7 +573,7 @@ export class SceneRenderer {
   _animate() {
     if (this._contextLost) return;
     this._animId = requestAnimationFrame(() => this._animate());
-    const cameraChanged=this._controls.update();
+    this._controls.update();const cameraChanged=this._cameraRevision.changed(this._camera);
     const hudState = typeof window !== 'undefined' ? window.__hudApi?.getState?.() : null;
     if (this._previewOwner !== 'cad-draft' && !(this._isCadMode && hudState?.mode === 'cad-tool') && hudState && ((hudState.visible && hudState.mode && hudState.mode !== 'idle') || this._previewGroup.children.length > 0)) {
       this.updateHudPreview(hudState);

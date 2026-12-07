@@ -35,3 +35,13 @@ test('plan picking prefers cursor proximity over depth for nearby pipe centerlin
  const solid={object:{isMesh:true},point:new THREE.Vector3(0,3,0),distance:7};
  assert.equal(rankEngineeringLineHit([solid,target],ray),solid);
 });
+
+import {EngineeringCameraRevision} from '../js/renderer/engineering-camera-revision.js';
+test('camera revision tracks actual camera and projection, not controls change flags',()=>{
+ const cam=new THREE.OrthographicCamera(-10,10,10,-10),r=new EngineeringCameraRevision();
+ cam.position.set(0,100,0);cam.up.set(0,0,-1);cam.lookAt(0,0,0);
+ assert.equal(r.changed(cam),true);r.capture(cam);assert.equal(r.changed(cam),false);
+ cam.position.x+=1e-11;assert.equal(r.changed(cam),false);
+ cam.position.x+=1;assert.equal(r.changed(cam),true);r.capture(cam);cam.zoom=2;cam.updateProjectionMatrix();assert.equal(r.changed(cam),true);
+ r.capture(cam);assert.equal(r.changed(cam),false);assert.equal(r.changed(cam.clone()),true);
+});

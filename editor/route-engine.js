@@ -1,3 +1,4 @@
+import {OrderedEngineeringMutations} from '../runtime/engineering/ordered-mutations.js';
 import {isAuxiliaryCommand,captureAuxiliaryCommand,mergeAuxiliaryCommand} from './auxiliary-engineering-command.js';
 import { createInitialEditorState } from '../core/state.js';
 import { emit } from '../core/event-bus.js';
@@ -57,7 +58,7 @@ export function createRouteEngine(options = {}) {
   const store = createEditorStore(options.initialState || createInitialEditorState(),options.maxHistory||200);
   const projection = createRouteProjectionCache(), metrics = createRouteMetricsCache();
   const preparation = new RoutePreparationClient(options.preparation || {});
-  let disposed=false,warmTimer=null;
+  let disposed=false,warmTimer=null;const mutations=new OrderedEngineeringMutations();
   const profile=(phase,details)=>{try{options.onProfile?.({phase,...details});}catch{}};
   const listeners = new Set();
   const getState = () => store.getState();
@@ -95,9 +96,9 @@ export function createRouteEngine(options = {}) {
     notifyTrace('COMMAND_EXECUTED', { commandType: command.type, routeId: command.payload?.routeId || getState().selection?.activeRouteId || null }, true);
     return applied;
   }
-  async function executePrepared(commands,{isCurrent=()=>true}={}){
+  async function prepareAndPublish(commands,{isCurrent=()=>true}={}){
     const started=performance.now();clearTimeout(warmTimer);warmTimer=null;
-    const network=networkEdit(commands);if(network){const result=await executeNetwork(network,{isCurrent});return result?getRoutes().find(r=>r.id===network.routeId):null;}
+    const network=networkEdit(commands);if(network){const result=await prepareAndPublishNetwork(network,{isCurrent});return result?getRoutes().find(r=>r.id===network.routeId):null;}
     const capture=captureRouteCommand(getState(),commands),captured=performance.now();
     const prepared=await preparation.prepare(capture),preparedAt=performance.now();
     if(disposed||!isCurrent())return null;
@@ -108,18 +109,21 @@ export function createRouteEngine(options = {}) {
     notifyTrace('ROUTE_PREPARED_COMMITTED',{routeId:capture.id,commandCount:commands.length},true);
     return prepared.route;
   }
-  async function executeAsync(command,{isCurrent=()=>true}={}){
-    if(!isAuxiliaryCommand(command.type))return executePrepared([command],{isCurrent});
+  async function prepareAndPublishAuxiliary(command,{isCurrent=()=>true}={}){
+    if(!isAuxiliaryCommand(command.type))return prepareAndPublish([command],{isCurrent});
     const capture=captureAuxiliaryCommand(getState(),command),result=await preparation.prepare(capture.request);
     if(disposed||!isCurrent())return null;
     return store.applyPatch(mergeAuxiliaryCommand(getState(),capture,result),command);
   }
-  async function executeNetwork(command,{isCurrent=()=>true}={}){
+  async function prepareAndPublishNetwork(command,{isCurrent=()=>true}={}){
     const capture=captureNetworkTransaction(getState(),command),prepared=await preparation.prepare(capture);
     if(disposed||!isCurrent())return null;
     const patch=mergeNetworkTransaction(getState(),capture,prepared);
     store.applyPatch(patch,createCommand('NETWORK_TRANSACTION',command,{source:'engineering-network'}));return prepared;
   }
+  const executePrepared=(commands,{isCurrent=()=>true}={})=>mutations.run(current=>prepareAndPublish(commands,{isCurrent:current}),isCurrent);
+  const executeAsync=(command,{isCurrent=()=>true}={})=>mutations.run(current=>prepareAndPublishAuxiliary(command,{isCurrent:current}),isCurrent);
+  const executeNetwork=(command,{isCurrent=()=>true}={})=>mutations.run(current=>prepareAndPublishNetwork(command,{isCurrent:current}),isCurrent);
   const run = (type, payload, meta = {}, ret = () => getActiveRoute()) => { execute(createCommand(type, payload, meta)); return ret(); };
   const startRoute = (point, spec = {}, meta = {}) => {
     const p = normalizePoint(point);
@@ -171,11 +175,11 @@ export function createRouteEngine(options = {}) {
     execute,
     executePrepared,executeNetwork,executeAsync,
     warmActiveRoute:()=>preparation.warm(getActiveRoute()),
-    scheduleWarmActiveRoute(){clearTimeout(warmTimer);const route=getActiveRoute();if(disposed||!route||route.nodes.length+route.segments.length+(route.engineering?.length||0)>10000)return;warmTimer=setTimeout(()=>{warmTimer=null;if(!disposed&&getActiveRoute()===route)preparation.warm(route).catch(()=>{});},300);},
+    scheduleWarmActiveRoute(){clearTimeout(warmTimer);const route=getActiveRoute();if(disposed||mutations.pending||!route||route.nodes.length+route.segments.length+(route.engineering?.length||0)>10000)return;warmTimer=setTimeout(()=>{warmTimer=null;if(!disposed&&getActiveRoute()===route)preparation.warm(route).catch(()=>{});},300);},
     setReference(reference){const state=getState();if(state.model.reference===reference)return;const model={...state.model};if(reference)model.reference=reference;else delete model.reference;store.setState({...state,model});},
-    replaceProject(project){store.setState({...createInitialEditorState(),model:clone(project.model),selection:clone(project.selection||{ids:[]}),history:project.history?clone(project.history):createInitialHistoryState()});},
+    replaceProject(project){mutations.invalidate();store.setState({...createInitialEditorState(),model:clone(project.model),selection:clone(project.selection||{ids:[]}),history:project.history?clone(project.history):createInitialHistoryState()});},
     undo:()=>store.undo(),redo:()=>store.redo(),
-    dispose(){disposed=true;clearTimeout(warmTimer);preparation.dispose();listeners.clear();},
+    dispose(){disposed=true;mutations.dispose();clearTimeout(warmTimer);preparation.dispose();listeners.clear();},
     createGuide,
     moveGuide,
     deleteGuide,

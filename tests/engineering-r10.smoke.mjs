@@ -59,3 +59,15 @@ test('PCF/UXML reference is stored once and restored independently of pipe edits
  const result=assembleProject({...initial,name:'Reference',selection:first.selection},initial.changes);assert.deepEqual(result.project.model.reference,ref);
  }finally{e.dispose();}
 });
+
+test('overlapping asynchronous edits capture in FIFO order and publish both deltas',async()=>{
+ const e=createRouteEngine({preparation:{workerFactory:realWorker}});
+ try{
+ const id=e.createPolyline([{x:0,y:0,z:0},{x:100,y:0,z:0},{x:200,y:0,z:0}]),node=e.getActiveRoute().nodes[1].id;
+ const cmd=dz=>({type:'ROUTE_NODE_MOVE',payload:{routeId:id,nodeId:node,dz}});
+ await Promise.all([e.executePrepared([cmd(50)]),e.executePrepared([cmd(75)]),e.executePrepared([cmd(-25)])]);
+ assert.equal(e.getActiveRoute().nodes[1].z,100);assert.equal(e.undo(),true);assert.equal(e.getActiveRoute().nodes[1].z,125);
+ const stale=e.executePrepared([cmd(500)]);e.replaceProject({model:{routes:[],components:[],guides:[]},selection:{ids:[]}});
+ assert.equal(await stale,null);assert.equal(e.getRoutes().length,0);
+ }finally{e.dispose();}
+});
