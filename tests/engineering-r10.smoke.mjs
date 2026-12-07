@@ -277,3 +277,14 @@ test('hydration groups short routes within bounded record payloads and preserves
   assert.deepEqual(restored.model,state.model);assert.deepEqual(restored.history,state.history);assert.ok(batches.length<[...authorityHydrationPackets(state,32)].length);
  }finally{e.dispose();}
 });
+
+import {convexIntersectionVolume} from '../core/engineering/convex-solid-intersection.js';
+test('convex tessellated intersection volume: overlap, containment, touching, disjoint and open shell',()=>{
+ const box=(lo,hi)=>{const [x,y,z]=lo,[X,Y,Z]=hi,p=[[x,y,z],[X,y,z],[X,Y,z],[x,Y,z],[x,y,Z],[X,y,Z],[X,Y,Z],[x,Y,Z]];
+ return [[0,2,1],[0,3,2],[4,5,6],[4,6,7],[0,1,5],[0,5,4],[1,2,6],[1,6,5],[2,3,7],[2,7,6],[3,0,4],[3,4,7]].map(f=>({points:f.map(i=>p[i])}));};
+ const a=box([0,0,0],[2,2,2]),b=box([1,1,1],[3,3,3]),near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8, a+' != '+b);
+ near(convexIntersectionVolume(a,b),1);near(convexIntersectionVolume(b,a),1);near(convexIntersectionVolume(a,box([.5,.5,.5],[1,1,1])),.125);
+ near(convexIntersectionVolume(a,box([2,0,0],[3,2,2])),0);near(convexIntersectionVolume(a,box([3,0,0],[4,2,2])),0);
+ assert.equal(convexIntersectionVolume(a.slice(1),b),null);assert.equal(convexIntersectionVolume(a,b,{budget:{remaining:1}}),null);
+ const shifted=t=>t.map(f=>({points:f.points.map(p=>p.map(v=>v+1e6))}));near(convexIntersectionVolume(shifted(a),shifted(b)),1);
+});
