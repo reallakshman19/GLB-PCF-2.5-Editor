@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import {pipeShapeKey,unitPipeGeometry} from '../../geometry/hollow-pipe-geometry.js';
 import {canBatchPipe,pipeInstanceMatrix} from './engineering-pipe-batches.js';
 // Collect detached, actual production solid geometry only when analysis is
 // explicitly requested. Copy live GLB attributes; never transfer live buffers.
@@ -25,12 +25,13 @@ export async function captureSolidContactSnapshot(components,domain,referenceRoo
   });
   if(parts.length)entities.push({id,type,routeId,ports,parts});else excluded.push({id,reason:'No static solid triangles'});
  }
- const pipeGeometry=new THREE.CylinderGeometry(1,1,1,16,1),pipeId=recordGeometry(pipeGeometry);
+ const pipeIds=new Map();
+ function pipeId(c){const key=pipeShapeKey(c);if(!pipeIds.has(key)){const g=unitPipeGeometry(c);try{pipeIds.set(key,recordGeometry(g));}finally{g.dispose();}}return pipeIds.get(key);}
  try{
   for(let i=0;i<components.length;i++){
    if(!isCurrent())throw Error('Solid contact analysis cancelled');
    const c=components[i],g=c.geometry||{},routeId=c.attributes?.ROUTE_ID||c.metadata?.routeId||null,ports=[g.ep1,g.ep2,g.bp].filter(p=>p&&[p.x,p.y,p.z].every(Number.isFinite));
-   if(canBatchPipe(c))entities.push({id:c.id,type:'PIPE',routeId,ports,parts:[{geometry:pipeId,matrix:pipeInstanceMatrix(c).elements.slice()}]});
+   if(canBatchPipe(c))entities.push({id:c.id,type:'PIPE',routeId,ports,parts:[{geometry:pipeId(c),matrix:pipeInstanceMatrix(c).elements.slice()}]});
    else if(['PIPE','VALVE','FLANGE','FLANGE_PAIR','TEE','REDUCER','ELBOW','BEND','OLET','CAP','EQUIPMENT','SUPPORT'].includes(c.type)){
     let root;
     try{root=domain.buildMesh(c,'NavisDark',{visualProfile:'3d'});if(root)collect(root,c.id,c.type,routeId,ports);else excluded.push({id:c.id,reason:'No solid builder'});}
@@ -47,7 +48,7 @@ export async function captureSolidContactSnapshot(components,domain,referenceRoo
     if(geometry!==null)entities.push({id:node.userData?.compId||node.uuid,type:'EQUIPMENT',parts:[{geometry,matrix}]});
    }
   }
- }finally{pipeGeometry.dispose();}
+ }finally{pipeIds.clear();}
  return {geometries,entities,excluded};
 }
 export function solidSnapshotTransfers(snapshot){return snapshot.geometries.flatMap(g=>[g.positions.buffer,...(g.indices?[g.indices.buffer]:[])]);}

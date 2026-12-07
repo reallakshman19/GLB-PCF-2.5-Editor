@@ -47,3 +47,22 @@ test('dense cell grows capacity and moved pipe migrates to a new cell without lo
  assert.equal(b.hit({object:b.entries.get('p0').page.mesh,instanceId:0}).comp.id,'p0');
  }finally{b.clear();}
 });
+
+import {unitPipeGeometry} from '../geometry/hollow-pipe-geometry.js';
+import {normalizeMasterRow,toVisibleRow} from '../data/masterdb-normalize.js';
+test('explicit pipe wall survives catalog roundtrip and shared physical geometry',()=>{
+ const row=normalizeMasterRow({id:'r',Component:'PIPE',Size:'150',OdMm:168.3,WallThicknessMm:7.11});
+ assert.equal(normalizeMasterRow(toVisibleRow(row)).wallThicknessMm,7.11);
+ const p=pipe('hollow',0);Object.assign(p.geometry,{odMm:168.3,wallThicknessMm:7.11});
+ const g=unitPipeGeometry(p),a=g.getAttribute('position'),inner=1-2*7.11/168.3;
+ try{
+  assert.equal(g.userData.physicalWall,true);
+  for(let i=0;i<a.count;i++)assert.ok(Math.abs(Math.hypot(a.getX(i),a.getZ(i))-1)<1e-6||Math.abs(Math.hypot(a.getX(i),a.getZ(i))-inner)<1e-6);
+  const mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));mesh.updateMatrixWorld(true);
+  const ray=new THREE.Raycaster(new THREE.Vector3(0,2,0),new THREE.Vector3(0,-1,0));assert.equal(ray.intersectObject(mesh).length,0);mesh.material.dispose();
+  const group=new THREE.Group(),b=new EngineeringPipeBatches(group);
+  try{b.add(p);b.add(pipe('unknown',0));assert.equal(b.pages.size,2);const exp=b.exportGroup();assert.ok(exp.group.children.find(x=>x.userData.compId==='hollow').geometry.userData.physicalWall);exp.dispose();
+   b.update({...p,geometry:{...p.geometry,wallThicknessMm:10}});assert.equal(b.size,2);assert.equal(b.pages.size,2);
+  }finally{b.clear();}
+ }finally{g.dispose();}
+});

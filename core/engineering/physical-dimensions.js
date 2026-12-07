@@ -9,8 +9,14 @@ export function componentOutsideDiameter(component){
 export function physicalGeometryFields(values={}){
  const odMm=explicitOutsideDiameter(values),out={};
  if(odMm!==null)out.odMm=odMm;
- for(const key of ['flangeOdMm','flangeThicknessMm','faceToFaceMm','branchOdMm','wallThicknessMm']){
+ for(const key of ['flangeOdMm','flangeThicknessMm','faceToFaceMm','branchOdMm','wallThicknessMm','branchWallThicknessMm','reducerSmallOdMm','reducerSmallWallThicknessMm']){
   const value=positive(values[key]??values.custom?.[key]);if(value!==null)out[key]=value;
  }
  return out;
+}
+
+// Missing or inconsistent dimensions never invent a physical wall.
+export function pipeInnerRatio(component){
+ const od=componentOutsideDiameter(component),g=component.geometry||{},a=component.attributes||{},wall=positive(g.wallThicknessMm??a.wallThicknessMm??a.custom?.wallThicknessMm);
+ return od!==null&&wall!==null&&wall<od/2?1-2*wall/od:null;
 }

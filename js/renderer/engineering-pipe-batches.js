@@ -1,3 +1,4 @@
+import {pipeShapeKey,unitPipeGeometry} from '../../geometry/hollow-pipe-geometry.js';
 import {componentOutsideDiameter} from '../../core/engineering/physical-dimensions.js';
 import * as THREE from 'three';
 import {toThree,SCALE} from '../../geometry/pipe-geometry.js';
@@ -20,23 +21,25 @@ function upload(attribute,start,count){
 }
 export class EngineeringPipeBatches{
  constructor(group,{capacity=512,theme='NavisDark'}={}){
-  this.group=group;this.capacity=capacity;this.theme=theme;this.pages=new Set();this.available=new Map();this.entries=new Map();this.byMesh=new WeakMap();this.selected=new Set();this.hover=null;this.field='none';this.range=null;this.lastLod=0;this.dirty=new Set();
+  this.group=group;this.capacity=capacity;this.theme=theme;this.pages=new Set();this.available=new Map();this.entries=new Map();this.byMesh=new WeakMap();this.selected=new Set();this.hover=null;this.field='none';this.range=null;this.lastLod=0;this.dirty=new Set();this.shapes=new Map();
  }
  get size(){return this.entries.size;}
- resources(){
-  if(!this.near){this.near=new THREE.CylinderGeometry(1,1,1,16,1);this.far=new THREE.CylinderGeometry(1,1,1,8,1);this.material=new THREE.MeshStandardMaterial({color:0xffffff});}
+ resources(c){
+  if(!this.material)this.material=new THREE.MeshStandardMaterial({color:0xffffff});
+  const key=pipeShapeKey(c);let shape=this.shapes.get(key);
+  if(!shape){shape={near:unitPipeGeometry(c,16),far:unitPipeGeometry(c,8)};this.shapes.set(key,shape);}return shape;
  }
- pageKey(c){const p=toThree(c.geometry.ep1);return [p.x,p.y,p.z].map(v=>Math.floor(v/20)).join(',');}
+ pageKey(c){const p=toThree(c.geometry.ep1);return [p.x,p.y,p.z].map(v=>Math.floor(v/20)).join(',')+'|'+pipeShapeKey(c);}
  page(c){
   // Spatially local origins retain precision for plant-scale coordinates.
   const key=this.pageKey(c),grid=20;
   let page=this.available.get(key)?.values().next().value;
   if(page)return page;
-  this.resources();
-  const allocated=Math.min(32,this.capacity),mesh=new THREE.InstancedMesh(this.near,this.material,allocated);
+  const shape=this.resources(c);
+  const allocated=Math.min(32,this.capacity),mesh=new THREE.InstancedMesh(shape.near,this.material,allocated);
   mesh.count=0;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  mesh.position.set(...key.split(',').map(v=>Number(v)*grid));mesh.userData.engineeringPipeBatch=true;
-  page={key,mesh,items:[],maxRadius:0,allocated};this.group.add(mesh);this.pages.add(page);this.markAvailable(page);this.byMesh.set(mesh,page);
+  mesh.position.set(...key.split('|')[0].split(',').map(v=>Number(v)*grid));mesh.userData.engineeringPipeBatch=true;
+  page={key,mesh,shape,items:[],maxRadius:0,allocated};this.group.add(mesh);this.pages.add(page);this.markAvailable(page);this.byMesh.set(mesh,page);
   return page;
  }
  grow(page){
@@ -103,7 +106,7 @@ export class EngineeringPipeBatches{
    const sphere=page.mesh.boundingSphere,center=sphere.center.clone().add(page.mesh.position);
    const span=camera.isOrthographicCamera?(camera.top-camera.bottom)/Math.max(camera.zoom,1e-6):2*Math.max(0.001,camera.position.distanceTo(center)-sphere.radius)*Math.tan(camera.fov*Math.PI/360);
    const pixels=2*page.maxRadius*height/Math.max(span,1e-6);
-   page.mesh.geometry=pixels<3?this.far:this.near;
+   page.mesh.geometry=pixels<3?page.shape.far:page.shape.near;
   }
  }
  // Export normal individual objects with IDs and full-detail geometry.
@@ -112,15 +115,15 @@ export class EngineeringPipeBatches{
   const group=new THREE.Group();
   for(const child of this.group.children)if(!this.byMesh.has(child))group.add(child.clone(true));
   const materials=new Map();
-  for(const {comp} of this.entries.values()){
+  for(const {comp,page} of this.entries.values()){
    const hex=this.baseColor(comp);let material=materials.get(hex);
    if(!material){material=new THREE.MeshStandardMaterial({color:hex});materials.set(hex,material);}
-   const mesh=new THREE.Mesh(this.near,material);mesh.matrixAutoUpdate=false;mesh.matrix.copy(pipeInstanceMatrix(comp));setUserData(mesh,comp);group.add(mesh);
+   const mesh=new THREE.Mesh(page.shape.near,material);mesh.matrixAutoUpdate=false;mesh.matrix.copy(pipeInstanceMatrix(comp));setUserData(mesh,comp);group.add(mesh);
   }
   return {group,dispose:()=>{for(const m of materials.values())m.dispose();}};
  }
  clear(){
   for(const p of this.pages){this.group.remove(p.mesh);p.mesh.dispose?.();}
-  this.pages.clear();this.available.clear();this.entries.clear();this.selected.clear();this.hover=null;this.byMesh=new WeakMap();this.dirty.clear();this.near?.dispose();this.far?.dispose();this.material?.dispose();this.near=this.far=this.material=null;
+  this.pages.clear();this.available.clear();this.entries.clear();this.selected.clear();this.hover=null;this.byMesh=new WeakMap();this.dirty.clear();for(const shape of this.shapes.values()){shape.near.dispose();shape.far.dispose();}this.shapes.clear();this.material?.dispose();this.material=null;
  }
 }

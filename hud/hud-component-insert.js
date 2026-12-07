@@ -1,3 +1,4 @@
+import {physicalGeometryFields} from '../core/engineering/physical-dimensions.js';
 const incompatibleDimension=result=>result?.warnings?.some(w=>['SIZE_FALLBACK','SUBTYPE_FALLBACK','RATING_FALLBACK','BRANCH_SIZE_FALLBACK','ANGLE_FALLBACK','SCHEDULE_FALLBACK','ENDTYPE_FALLBACK','FACING_FALLBACK'].includes(w));
 import {segmentFrame} from '../core/engineering/pipe-attachments.js';
 export function getInsertDefaults(component = 'VALVE', shellApi) {
@@ -106,6 +107,7 @@ export function applyResolverResult(insertContext = {}, result = null) {
     provenance: result.source || 'master-db',
     alternatives: result.alternatives || [],
     warnings: result.warnings || [],
+    ...physicalGeometryFields({...resolved,...physicalGeometryFields(insertContext)}),
     resolvedMatchKey: result.matchKey || null,
   };
 }

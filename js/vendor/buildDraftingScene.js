@@ -1,3 +1,4 @@
+import {unitPipeGeometry} from '../../geometry/hollow-pipe-geometry.js';
 import {componentOutsideDiameter} from '../../core/engineering/physical-dimensions.js';
 import {tangentBendCurve} from '../../geometry/tangent-bend-curve.js';
 import * as THREE from 'three';
@@ -73,7 +74,7 @@ export function buildPipeDraft(comp, theme) {
   if (len < 0.001) return null;
 
   const radius = mmToScene((componentOutsideDiameter(comp)??minBore(comp.geometry.bore)) / 2);
-  const geo = new THREE.CylinderGeometry(radius, radius, len, 16, 1);
+  const geo = unitPipeGeometry(comp,16).scale(radius,len,radius);
   const mat = new THREE.MeshStandardMaterial({ color: themeColor(theme, 'pipe') });
   const mesh = new THREE.Mesh(geo, mat);
 
