@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {toThree,SCALE} from '../../geometry/pipe-geometry.js';
 import {setUserData,themeColor,minBore} from '../vendor/buildDraftingScene.js';
-import {buildHeatmapRange,componentHeatmapColor} from '../ui/heatmap.js';
+import {buildHeatmapRange,componentHeatmapColor} from '../../geometry/component-heatmap.js';
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
 const radius=c=>minBore(c.geometry.bore)*SCALE/2;
 export function canBatchPipe(c){

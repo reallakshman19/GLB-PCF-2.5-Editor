@@ -154,3 +154,5 @@ R09 increment 2: incremental route length/orientation/extrema calculation shares
 R09 increment 3: authored straight pipes in solid 3D use spatially grouped bounded GPU instance pages, local origins, individual stable IDs, slot-local matrix/color updates, selection/heatmap colors, distance-dependent radial LOD and detached individual-ID GLB export. Legacy/fitting/native CAD/2D paths remain unchanged. Three.js CPU-side regression tests exercise batches; actual GPU browser profiling remains pending.
 
 R09 renderer verification reconciliation: repository root npm ci fails on existing widest-line@^4.1.0 resolution; the new CPU-side Three.js tests install only the exact browser importmap version in an isolated temporary prefix. No application dependency or existing check weakened. Available GPU page lookup now indexes spatial cells directly, avoiding a scan through all partially filled pages.
+
+R09 follow-up: pure heatmap calculation extracted from UI capability initialization (which requires document). Existing UI and instanced renderer share the same calculation. Real Three.js large-batch and raycast regression added.

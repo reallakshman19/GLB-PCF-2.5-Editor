@@ -24,3 +24,15 @@ test('LOD lowers radial detail at distant orthographic view and restores near ge
  const group=new THREE.Group(),b=new EngineeringPipeBatches(group);
  try{b.add(pipe('p',0));const cam=new THREE.OrthographicCamera(-100,100,100,-100);b.updateLod(cam,600,200);assert.equal(group.children[0].geometry.parameters.radialSegments,8);cam.zoom=100;b.updateLod(cam,600,400);assert.equal(group.children[0].geometry.parameters.radialSegments,16);}finally{b.clear();}
 });
+
+test('large batches use bounded scene objects and maintain raycast instance identity',()=>{
+ const root=new THREE.Group(),b=new EngineeringPipeBatches(root);
+ try{
+ for(let i=0;i<10000;i++)b.add(pipe('p'+i,i*1000));
+ b.flushBounds();root.updateMatrixWorld(true);
+ assert.equal(b.size,10000);assert.equal(root.children.length,500);
+ const ray=new THREE.Raycaster(new THREE.Vector3(0,1,0.5),new THREE.Vector3(0,-1,0));
+ const hit=ray.intersectObjects(root.children,false).find(h=>b.hit(h)?.comp.id==='p0');assert.ok(hit);
+ console.log('R09_INSTANCE '+JSON.stringify({pipes:b.size,pages:root.children.length,capacity:b.capacity}));
+ }finally{b.clear();}
+});
