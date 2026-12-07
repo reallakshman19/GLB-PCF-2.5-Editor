@@ -30,6 +30,7 @@ export class CadBreakJoinController {
     onPromptChange = null,
     emit = null,
     autoAttach = false,
+    standaloneKeyEvents = true,
   } = {}) {
     this.container = container;
     this.renderer = renderer;
@@ -39,6 +40,7 @@ export class CadBreakJoinController {
     this.snapController = snapController;
     this.onPromptChange = onPromptChange || (() => {});
     this.emit = emit || (() => {});
+    this._standaloneKeyEvents = standaloneKeyEvents !== false;
 
     this.activeTool = null;
     this.step = 0;
@@ -47,7 +49,7 @@ export class CadBreakJoinController {
     this.splitOnly = false;
     this.pickedIds = [];
 
-    this.THREE = renderer?._three || (typeof window !== 'undefined' && window.THREE) || null;
+    this.THREE = renderer?.getThree?.() || renderer?._three || (typeof window !== 'undefined' && window.THREE) || null;
     this._markerGroup = null;
     this._initMarkerGroup();
 
@@ -76,7 +78,7 @@ export class CadBreakJoinController {
     };
     container.addEventListener('click', this._boundPointerHandler.click);
     container.addEventListener('pointermove', this._boundPointerHandler.move);
-    window.addEventListener('keydown', this._boundPointerHandler.keydown);
+    if (this._standaloneKeyEvents) window.addEventListener('keydown', this._boundPointerHandler.keydown);
   }
 
   detachEvents() {
@@ -433,7 +435,7 @@ export class CadBreakJoinController {
     const mat = new this.THREE.LineBasicMaterial({ color: 0xf59e0b, depthTest: false });
     this._markerGroup.add(new this.THREE.LineSegments(geom, mat));
     this._markerGroup.visible = true;
-    this.renderer?._renderScene?.();
+    this.renderer?.renderNow?.();
   }
 
   _clearMarkers() {

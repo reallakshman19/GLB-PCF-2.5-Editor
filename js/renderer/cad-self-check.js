@@ -119,6 +119,84 @@ export function runCadSelfCheck({ coordinator = null, renderer = null } = {}) {
         failures.push(`${labelMismatch} isCadLabel objects disagree with _labelsVisible=${rend._labelsVisible}`);
       }
     }
+
+    // SC-5: Viewbar & ViewCube preset parity
+    if (rend?._isCadMode && rend?._activeViewPreset) {
+      const preset = String(rend._activeViewPreset).toLowerCase();
+      const activeViews = [...document.querySelectorAll('[data-view].active')].map((b) => b.getAttribute('data-view'));
+      if (activeViews.length > 1 || (activeViews.length === 1 && activeViews[0] !== preset)) {
+        failures.push(`SC-5 View preset mismatch: renderer=${preset} vs activeViewbar=${JSON.stringify(activeViews)}`);
+      }
+      if (coords?.viewCube?.activePreset && String(coords.viewCube.activePreset).toLowerCase() !== preset) {
+        failures.push(`SC-5 ViewCube mismatch: renderer=${preset} vs cube=${coords.viewCube.activePreset}`);
+      }
+    }
+
+    // SC-6: UI/HUD & button contract parity when CAD doc open
+    const hudSt = window.__hudApi?.getState?.();
+    if (hudSt && coords?.hasDocument?.() && !coords.isAnyToolActive?.() && ['modify-tool', 'line-draw', 'insert-component'].includes(hudSt.mode)) {
+      failures.push(`SC-6 Stale non-CAD HUD mode '${hudSt.mode}' active while CAD document is idle`);
+    }
+    if (document.getElementById('hifi-tool-extend') && !document.getElementById('hifi-tool-block')) {
+      failures.push('SC-6 Missing #hifi-tool-block button in Insert palette');
+    }
+  }
+
+  // SC-1: Controller THREE & overlay group integrity when renderer exposes getThree()
+  const hasThreeApi = typeof rend?.getThree === 'function';
+  if (coords?.hasDocument?.() && hasThreeApi && rend?.getThree?.()) {
+    const checks = [
+      ['draft', coords.draftController, null],
+      ['insert', coords.insertController, '_overlayGroup'],
+      ['annotate', coords.annotateController, '_previewGroup'],
+      ['breakJoin', coords.modifyController?.breakJoinController, '_markerGroup'],
+      ['routingModify', coords.modifyController?.routingModifyController, '_markerGroup'],
+    ];
+    for (const [name, ctrl, grpKey] of checks) {
+      if (!ctrl) continue;
+      if (grpKey && !ctrl.THREE) failures.push(`SC-1 ${name} controller missing THREE instance`);
+      if (grpKey && !ctrl[grpKey]) failures.push(`SC-1 ${name} controller missing overlay ${grpKey}`);
+    }
+    if (coords.gripOverlay && !coords.gripOverlay.group) {
+      failures.push('SC-1 gripOverlay missing Three.js group');
+    }
+  }
+
+  // SC-2: Preview ownership & active draft live preview parity
+  if (rend?._previewGroup) {
+    const owner = rend._previewOwner || 'hud';
+    if (!['hud', 'cad-draft'].includes(owner)) {
+      failures.push(`SC-2 Invalid _previewOwner=${owner}`);
+    }
+    if (rend._previewGroup.visible && owner === 'cad-draft' && coords?.draftController && !coords.draftController.isToolActive?.()) {
+      failures.push('SC-2 _previewGroup visible with owner=cad-draft while draftController is inactive');
+    }
+  }
+
+  // SC-3: Ortho camera zoom & controls target finiteness
+  if (rend?._orthoCamera) {
+    const z = rend._orthoCamera.zoom;
+    if (!Number.isFinite(z) || z <= 0) failures.push(`SC-3 Invalid ortho zoom=${z}`);
+  }
+  if (rend?._controls?.target) {
+    const t = rend._controls.target;
+    if (!Number.isFinite(t.x) || !Number.isFinite(t.y) || !Number.isFinite(t.z)) {
+      failures.push('SC-3 Non-finite OrbitControls target');
+    }
+  }
+
+  // SC-4: Selection / highlight / inspector consistency
+  if (coords?.hasDocument?.()) {
+    const selIds = coords.session?.selectionManager?.getIds?.() || [];
+    for (const id of selIds) {
+      const ent = coords.session?.getEntity?.(id);
+      if (!ent || ent.state?.deleted) failures.push(`SC-4 Deleted/missing entity in selectionManager: ${id}`);
+    }
+    const hlIds = rend?._selectedEntityIds || [];
+    for (const id of hlIds) {
+      const ent = coords.session?.getEntity?.(id);
+      if (!ent || ent.state?.deleted) failures.push(`SC-4 Stale/deleted entity in renderer highlight: ${id}`);
+    }
   }
 
   if (rend?._controls) {

@@ -24,11 +24,21 @@ export class IncrementalUpdater {
       renderModel.diagnostics=(renderModel.diagnostics || []).filter(d=>!ids.has(d.entityId)).concat(partial.diagnostics);
       renderModel.recomputeBounds();
     }
-    for(const id of ids) {
-      spatialIndex?.remove(id);
-      const entity=document.entityIndex.get(id);
-      if(entity && !entity.state.deleted)spatialIndex?.insertFromEntity(entity,document);
-      else if(selectionManager?.has(id))selectionManager.remove(id);
+    if (spatialIndex && typeof spatialIndex.loadFromDocument === 'function' && ids.size > 256) {
+      spatialIndex.loadFromDocument(document);
+      if (selectionManager) {
+        for (const id of ids) {
+          const entity = document.entityIndex.get(id);
+          if ((!entity || entity.state.deleted) && selectionManager.has(id)) selectionManager.remove(id);
+        }
+      }
+    } else {
+      for(const id of ids) {
+        spatialIndex?.remove(id);
+        const entity=document.entityIndex.get(id);
+        if(entity && !entity.state.deleted)spatialIndex?.insertFromEntity(entity,document);
+        else if(selectionManager?.has(id))selectionManager.remove(id);
+      }
     }
     report.durationMs=performance.now()-started;return report;
   }

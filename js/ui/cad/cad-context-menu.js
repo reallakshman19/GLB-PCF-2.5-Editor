@@ -5,6 +5,8 @@
  * right-clicks <4px, preserving right-drag pan cleanly).
  */
 
+import { pickCadEntityAtEvent } from '../../renderer/cad-entity-pick.js';
+
 export class CadContextMenu {
   constructor({ container = null, coordinator = null, renderer = null, standaloneKeyEvents = true } = {}) {
     this.container = container;
@@ -37,15 +39,33 @@ export class CadContextMenu {
     this.close();
 
     const coord = this.coordinator;
-    const selCount = coord.session?.selectionManager?.count || 0;
+    if ((coord.session?.selectionManager?.count || 0) === 0 && !coord.isAnyToolActive?.()) {
+      const picked = pickCadEntityAtEvent({
+        ev,
+        container: this.container,
+        renderer: this.renderer,
+        cadSession: coord.session,
+        hoverController: coord.hoverController,
+        useHover: false,
+      });
+      if (picked) coord._applySelection?.([picked], 'Selected 1 entity');
+    }
+    const selIds = coord.session?.selectionManager?.getIds?.() || [];
+    const selEntities = selIds.map((id) => coord.session?.getEntity?.(id)).filter((e) => e && !e.state?.deleted);
+    const selCount = selEntities.length;
+    const isSingleText = selCount === 1 && ['MTEXT', 'TEXT'].includes(String(selEntities[0].type || '').toUpperCase());
     const items = selCount > 0
       ? [
+        ...(isSingleText ? [{ label: 'Edit Text...', action: () => coord.editTextEntity?.(selEntities[0]) }] : []),
         { label: `Clear Selection (${selCount})`, action: () => coord.clearSelection?.() },
         { label: 'Zoom to Selection', action: () => coord.zoomToSelection?.() },
-        { label: 'Select Similar', action: () => coord.selectSimilar?.() },
+        { label: 'Select Similar', action: () => coord.selectSimilar?.(selEntities[0]) },
         { label: 'Isolate Selected Layer', action: () => coord.isolateSelectedLayers?.() },
         { label: 'Show All Layers', action: () => coord.turnAllLayersOn?.() },
-        { label: 'Section Properties', action: () => coord.inspectorController?._showSectionProperties?.(coord.inspectorController?.selectedEntities || []) },
+        { label: 'Section Properties', action: () => {
+          coord.inspectorController?._showSectionProperties?.(selEntities);
+          coord._ctx?.setViewerStatus?.(`Section Properties updated (${selEntities.length} entity)`, 'ok');
+        } },
         { label: 'Delete Selected', action: () => coord.activateModifyTool('DELETE') },
       ]
       : [
@@ -56,6 +76,7 @@ export class CadContextMenu {
         { label: 'Toggle ORTHO (F8)', action: () => coord.toggleOrtho?.() },
         { label: 'Toggle POLAR (F10)', action: () => coord.togglePolar?.() },
         { label: 'Undo (Ctrl+Z)', action: () => coord.undo?.() },
+        ...(coord.session?.commandHistory?.canRedo ? [{ label: 'Redo (Ctrl+Y)', action: () => coord.redo?.() }] : []),
       ];
 
     const menu = document.createElement('div');
@@ -99,7 +120,13 @@ export class CadContextMenu {
       btn.onmouseleave = () => { btn.style.background = 'transparent'; };
       btn.onclick = () => {
         this.close();
-        try { item.action?.(); } catch (_) {}
+        try {
+          item.action?.();
+        } catch (err) {
+          const msg = err?.message || String(err);
+          coord._ctx?.setViewerStatus?.(`Context action error: ${msg}`, 'error');
+          if (typeof console !== 'undefined') console.warn('[CadContextMenu]', item.label, err);
+        }
       };
       menu.appendChild(btn);
     }

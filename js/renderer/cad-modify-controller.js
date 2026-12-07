@@ -92,7 +92,7 @@ export class CadModifyController {
     this.onPromptChange = onPromptChange || (() => {});
     this.emit = emit || (() => {});
 
-    const subOpts = { container, renderer, cadSession, overlay, gripController, snapController, onPromptChange: (p) => this.onPromptChange(p), onSelectSimilar, emit: this.emit, autoAttach: false };
+    const subOpts = { container, renderer, cadSession, overlay, gripController, snapController, onPromptChange: (p) => this.onPromptChange(p), onSelectSimilar, emit: this.emit, autoAttach: false, standaloneKeyEvents: false };
     this.transformController = new CadTransformController(subOpts);
     this.breakJoinController = new CadBreakJoinController(subOpts);
     this.routingModifyController = new CadRoutingModifyController(subOpts);
@@ -414,6 +414,8 @@ export class CadModifyController {
       const res = this.cadSession.executeCommand(cmd);
       this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
       this.cadSession.selectionManager?.clear();
+      this.renderer?.highlightEntityIds?.([]);
+      this.renderer?.clearSnapGlyph?.();
       this.gripController?.clearSelection();
       this.emit('debug:trace', {
         scope: 'cad-modify',

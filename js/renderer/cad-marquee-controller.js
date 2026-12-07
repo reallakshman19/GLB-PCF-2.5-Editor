@@ -10,6 +10,7 @@
  */
 
 import { SELECTION_MODES } from '../../core/selection/selection-manager.js';
+import { pickCadEntityAtEvent } from './cad-entity-pick.js';
 
 export class CadMarqueeController {
   /**
@@ -185,7 +186,7 @@ export class CadMarqueeController {
 
   handlePointerDown(ev) {
     if (ev.button !== 0 || !this.cadSession?.hasDocument?.() || this.isSpacePanning?.()) return;
-    if (ev.target?.closest?.('.hud-overlay, .masterdb-popup-portal, .hifi-layer-panel, #hifi-cad-cmdbar, .cad-context-menu')) return;
+    if (ev.target?.closest?.('.hud-overlay, .masterdb-popup-portal, .hifi-layer-panel, .cad-layer-panel, #hifi-cad-cmdbar, .cad-context-menu, .cad-inline-text-prompt, .cad-view-cube')) return;
 
     // Yield precedence to active drafting, insert, annotate, or pick-first modify tools
     if (this.draftController?.isToolActive?.()) return;
@@ -304,32 +305,15 @@ export class CadMarqueeController {
     const distPx = Math.hypot(currX - startScreen.x, currY - startScreen.y);
 
     if (distPx < 4) {
-      const hoverId = this.hoverController?.getActiveHoverId?.() || null;
-      const isPlan = this._isPlanView();
-      const pickPt = isPlan ? (this._pickWorldPoint(ev, 0) || startWorld) : null;
-      let hitId = hoverId;
-      if (!hitId && isPlan && pickPt && spatialIndex) {
-        const cam = this.renderer?._camera;
-        const tol = cam?.isOrthographicCamera
-          ? Math.max((9 * ((cam.top - cam.bottom) / (cam.zoom || 1))) / Math.max(rect.height, 1), 1)
-          : Math.max((cam?.position?.distanceTo?.(this.renderer?._controls?.target) || 500) * 0.015, 2);
-        const hits = spatialIndex.searchPoint(pickPt.x, pickPt.y, tol, { preferSmallest: true });
-        if (hits.length > 0) hitId = hits[0];
-      }
-      if (!hitId && !isPlan && ndc && spatialIndex?.searchProjectedPoint && this.renderer?.projectWorldToNdc) {
-        const ndcTol = Math.max(24 / Math.max(Math.min(rect.width, rect.height), 1), 0.025);
-        const hits = spatialIndex.searchProjectedPoint(
-          ndc,
-          (x, y, z) => this.renderer.projectWorldToNdc(x, y, z),
-          ndcTol,
-          { preferSmallest: true }
-        );
-        if (hits.length > 0) hitId = hits[0];
-      }
-      if (!hitId && ndc && this.renderer?.pick) {
-        const meshHit = this.renderer.pick(ndc.x, ndc.y);
-        hitId = meshHit?.comp?.sourceEntityId || meshHit?.comp?.id || null;
-      }
+      const hitEntity = pickCadEntityAtEvent({
+        ev,
+        container: this.container,
+        renderer: this.renderer,
+        cadSession: this.cadSession,
+        hoverController: this.hoverController,
+        fallbackWorldPt: startWorld,
+      });
+      const hitId = hitEntity?.id || null;
       this._suppressClickUntil = Date.now() + 250;
       if (hitId && selManager) {
         const clickMode = ev.altKey

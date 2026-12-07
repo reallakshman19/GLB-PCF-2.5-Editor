@@ -43,7 +43,7 @@ export function buildHudPreviewObject(hudState, THREE, isCadMode) {
     const edge = hudState.currentPreviewPoint;
     if (!center || !edge) return null;
     const r = Math.hypot(edge.x - center.x, edge.y - center.y);
-    if (r < 1) return null;
+    if (!(r > 1e-4)) return null;
     const vecs = [];
     for (let i = 0; i <= 36; i++) {
       const th = (i / 36) * Math.PI * 2;
@@ -68,7 +68,7 @@ export function buildHudPreviewObject(hudState, THREE, isCadMode) {
     if (pts.length >= 2) {
       const [c, ep1] = pts;
       const r = Math.hypot(ep1.x - c.x, ep1.y - c.y);
-      if (r < 1) return null;
+      if (!(r > 1e-4)) return null;
       let a1 = Math.atan2(ep1.y - c.y, ep1.x - c.x);
       let a2 = Math.atan2(edge.y - c.y, edge.x - c.x);
       let diff = a2 - a1;
@@ -83,6 +83,15 @@ export function buildHudPreviewObject(hudState, THREE, isCadMode) {
       line.renderOrder = 999;
       return line;
     }
+  }
+
+  if (hudState.mode === 'ellipse-draw') {
+    const a = hudState.draftPoints?.[0] || hudState.draft?.anchorPoint;
+    const b = hudState.currentPreviewPoint || hudState.draft?.previewPoint;
+    if (!a || !b) return null;
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([toV(a), toV(b)]), mat);
+    line.renderOrder = 999;
+    return line;
   }
 
   if (hudState.mode === 'insert-component') {

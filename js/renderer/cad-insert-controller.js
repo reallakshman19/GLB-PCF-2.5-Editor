@@ -108,7 +108,7 @@ export class CadInsertController {
     this.currentRotation = 0; // in degrees
     this.manualAngleOffset = 0; // user-adjusted angle offset
 
-    this.THREE = options.renderer?._three || (typeof window !== 'undefined' && window.THREE) || null;
+    this.THREE = options.renderer?.getThree?.() || options.renderer?._three || (typeof window !== 'undefined' && window.THREE) || null;
     this._overlayGroup = null;
     this._initOverlayGroup();
 
@@ -449,6 +449,8 @@ export class CadInsertController {
 
     if (key === 'escape') {
       ev.preventDefault();
+      ev.stopPropagation?.();
+      ev.stopImmediatePropagation?.();
       this.deactivateTool();
       return;
     }

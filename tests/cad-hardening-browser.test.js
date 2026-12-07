@@ -164,6 +164,34 @@ test('Heatmap OD + Theme Switch + Undo Persistence, Front View 3D Pick/Marquee, 
   const hAfterUndo = await page.evaluate(() => window.__cadSelfCheck());
   expect(hAfterUndo.failures).toEqual([]);
 
+  // Verify shared CadTextAtlas bounds GPU Texture2Ds across 250 STD-98 labels + theme rebuild + Undo + context recovery
+  const texStats = await page.evaluate(() => {
+    const r = window._sceneRenderer;
+    return {
+      atlasPages: r?._cadTextAtlas?.pageCount || 0,
+      gpuTextures: r?._renderer?.info?.memory?.textures ?? -1,
+      entryCount: r?._cadTextAtlas?.entryCount || 0,
+    };
+  });
+  expect(texStats.atlasPages).toBeGreaterThan(0);
+  expect(texStats.atlasPages).toBeLessThanOrEqual(4);
+  expect(texStats.gpuTextures).toBeLessThanOrEqual(8);
+  expect(texStats.entryCount).toBeLessThan(200);
+
+  const ctxCheck = await page.evaluate(() => {
+    const r = window._sceneRenderer;
+    const canvas = r?._renderer?.domElement;
+    if (!r || !canvas) return null;
+    const lostEv = new Event('webglcontextlost', { cancelable: true });
+    canvas.dispatchEvent(lostEv);
+    const duringLoss = { prevented: lostEv.defaultPrevented, contextLost: r._contextLost, animId: r._animId };
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    const afterRestore = { contextLost: r._contextLost, animActive: r._animId !== null };
+    return { duringLoss, afterRestore };
+  });
+  expect(ctxCheck?.duringLoss).toEqual({ prevented: true, contextLost: true, animId: null });
+  expect(ctxCheck?.afterRestore).toEqual({ contextLost: false, animActive: true });
+
   // Verify implicit GT_1 layer DXF export succeeds directly on STD-98 after an edit + Macro history count updates!
   await page.fill('#hifi-cad-cmd-input', 'LINE 10,10 100,100');
   await page.press('#hifi-cad-cmd-input', 'Enter');

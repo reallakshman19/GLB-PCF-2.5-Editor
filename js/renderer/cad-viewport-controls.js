@@ -144,6 +144,23 @@ export function installSpacePanArbitrator({
   };
 }
 
+export function attachWebGLContextRecovery(domElement, { onLost, onRestored } = {}) {
+  if (!domElement || typeof domElement.addEventListener !== 'function') return () => {};
+  const handleLost = (ev) => {
+    ev?.preventDefault?.();
+    onLost?.(ev);
+  };
+  const handleRestored = (ev) => {
+    onRestored?.(ev);
+  };
+  domElement.addEventListener('webglcontextlost', handleLost, false);
+  domElement.addEventListener('webglcontextrestored', handleRestored, false);
+  return () => {
+    domElement.removeEventListener('webglcontextlost', handleLost, false);
+    domElement.removeEventListener('webglcontextrestored', handleRestored, false);
+  };
+}
+
 export function triggerSafeBlobDownload(blob, filename = 'scene.glb') {
   if (!blob || typeof document === 'undefined' || typeof URL === 'undefined') return false;
   const url = URL.createObjectURL(blob);

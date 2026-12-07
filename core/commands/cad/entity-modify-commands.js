@@ -227,6 +227,9 @@ export class EditTextCommand extends CadCommand {
     if (this.updates.text != null) {
       if (entity.attributes) {
         entity.attributes.text = String(this.updates.text);
+        if ('rawText' in entity.attributes && entity.attributes.rawText !== undefined) {
+          entity.attributes.rawText = String(this.updates.text);
+        }
         // Clear cached anonymous *D dimension block when overriding dimension text so 2D projection reflects the override.
         if (entity.type === 'DIMENSION' && entity.attributes.blockName) {
           entity.attributes.blockName = '';

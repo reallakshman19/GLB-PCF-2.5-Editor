@@ -22,15 +22,15 @@ export function cleanMTextFormatting(raw) {
   text = text.replace(/%%o/gi, '');
   text = text.replace(/%%%/g, '%');
 
-  // Paragraph breaks
+  // Paragraph breaks & non-breaking spaces
   text = text.replace(/\\P/g, '\n');
+  text = text.replace(/\\~/g, ' ');
 
   // Stacked fractions \S1/2; -> 1/2
   text = text.replace(/\\S([^;]+);/g, '$1');
 
-  // Strip formatting tags
-  text = text.replace(/\\[fF][^;]*;/g, '');
-  text = text.replace(/\\[cChHwWqQaAtT][^;]*;/g, '');
+  // Strip formatting tags (supporting omitted ';' when followed immediately by another '\\' tag or '}')
+  text = text.replace(/\\[fFcChHwWqQaAtT][^;\\}]*(?:;|(?=\\)|(?=\}))/g, '');
   text = text.replace(/\\[oOlLkK]/g, '');
 
   // Strip brace groups
@@ -152,10 +152,17 @@ export function parseMTextRuns(rawText, baseStyle = {}) {
       }
 
       // Formatting codes: \F, \f, \C, \c, \H, \h, \W, \w, \Q, \q, \S, \s, \A, \a, \T, \t
+      // Terminate at ';' OR before next '\' tag / '}' when ';' is omitted (e.g. \T1.00\Q 0.00;).
       if (/[fFcChHwWqQsSaAtT]/.test(next)) {
-        const semicolon = rawText.indexOf(';', i + 2);
-        if (semicolon !== -1) {
-          const tagContent = rawText.slice(i + 2, semicolon);
+        let stop = i + 2;
+        let hasSemi = false;
+        while (stop < len) {
+          if (rawText[stop] === ';') { hasSemi = true; break; }
+          if (rawText[stop] === '\\' || rawText[stop] === '}') break;
+          stop++;
+        }
+        if (hasSemi || stop > i + 2) {
+          const tagContent = rawText.slice(i + 2, stop);
           flushRun();
           const current = stack[stack.length - 1];
           const tagChar = next.toUpperCase();
@@ -188,7 +195,7 @@ export function parseMTextRuns(rawText, baseStyle = {}) {
               if (Number.isFinite(ob) && Math.abs(ob)<89) current.obliqueAngle = ob;
               else diagnostics.push({code:'MTEXT_INVALID_OBLIQUE',tag:tagContent});
               break;
-            case 'S':
+            case 'S': {
               // Stacked fraction: upper^lower or upper/lower or upper#lower
               let sep = '^';
               if (tagContent.includes('/')) sep = '/';
@@ -204,17 +211,27 @@ export function parseMTextRuns(rawText, baseStyle = {}) {
                 widthFactor: current.widthFactor, color: current.color,
               });
               break;
-            case 'A':
-            case 'T':
+            }
+            case 'T': {
+              const tr = parseFloat(tagContent);
+              if (Number.isFinite(tr) && tr > 0) current.tracking = tr;
               diagnostics.push({
                 code: 'MTEXT_UNSUPPORTED_FORMAT_CODE',
-                tag: `\\${next}${tagContent};`,
+                tag: `\\${next}${tagContent}${hasSemi ? ';' : ''}`,
+                message: `Tag \\${next} is noted but not rendered in 2D baseline layout`,
+              });
+              break;
+            }
+            case 'A':
+              diagnostics.push({
+                code: 'MTEXT_UNSUPPORTED_FORMAT_CODE',
+                tag: `\\${next}${tagContent}${hasSemi ? ';' : ''}`,
                 message: `Tag \\${next} is noted but not rendered in 2D baseline layout`,
               });
               break;
           }
 
-          i = semicolon + 1;
+          i = hasSemi ? stop + 1 : stop;
           continue;
         }
       }

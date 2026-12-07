@@ -7,6 +7,7 @@
  */
 
 import { buildCadPlanarText } from './cad-text-builder.js';
+import { CadTextAtlas } from './cad-text-atlas.js';
 import { computeHatchPatternLines } from '../../core/geometry/cad-primitive-generators.js';
 
 const DEFAULT_LINE_COLOR = 0xffffff;
@@ -244,9 +245,19 @@ export function buildCadScene(renderModel, THREE, options = {}) {
     return root;
   }
 
+  const ownedAtlas = !options.textAtlas && typeof THREE?.CanvasTexture === 'function'
+    ? new CadTextAtlas(THREE, { maxTextureSize: options.maxTextureSize })
+    : null;
+  if (ownedAtlas) {
+    root.userData = { ...(root.userData || {}), _ownedTextAtlas: ownedAtlas };
+  }
+  const sceneOptions = options.textAtlas
+    ? options
+    : { ...options, textAtlas: ownedAtlas };
+
   for (const prim of renderModel.primitives) {
     if (!prim) continue;
-    const obj = createPrimitiveObject(prim, THREE, options);
+    const obj = createPrimitiveObject(prim, THREE, sceneOptions);
     if (!obj) continue;
 
     if (prim.style && prim.style.visible === false) {

@@ -62,11 +62,10 @@ export class CadAnnotateController {
     this._explicitLeader = false;
     this.unitSuffix = 'mm';
     this.unitExplicit = false;
-    this.hatchPattern = 'ANSI31';
-    this.hatchSolid = false;
+    this.hatchPattern = 'ANSI31'; this.hatchSolid = false; this.hatchAngle = 45; this.hatchScale = 1;
     this._textPrompt = this.container ? new CadInlineTextPrompt({ container: this.container }) : null;
 
-    this.THREE = renderer?._three || (typeof window !== 'undefined' && window.THREE) || null;
+    this.THREE = renderer?.getThree?.() || renderer?._three || (typeof window !== 'undefined' && window.THREE) || null;
     this._previewGroup = null;
     this._initPreviewGroup();
 
@@ -525,7 +524,7 @@ export class CadAnnotateController {
       type: 'HATCH',
       layerId,
       geometry: { boundaries: [{ points: pts }], elevation: g.elevation ?? 0 },
-      attributes: { patternName, isSolid, scale: Number(options.scale ?? 1) || 1, angle: Number(options.angle ?? 45) },
+      attributes: { patternName, isSolid, scale: Number(options.scale ?? this.hatchScale ?? 1) || 1, angle: Number(options.angle ?? this.hatchAngle ?? 45) },
       state: { generated: true, modified: true },
     });
     return this._commitEntity(hatch, 'HATCH_COMMIT', { patternName, isSolid });
@@ -574,7 +573,7 @@ export class CadAnnotateController {
     const mat = new this.THREE.LineBasicMaterial({ color: 0x38bdf8, depthTest: false });
     this._previewGroup.add(new this.THREE.LineSegments(geom, mat));
     this._previewGroup.visible = true;
-    this.renderer?._renderScene?.();
+    this.renderer?.renderNow?.();
   }
 
   _clearPreview() {

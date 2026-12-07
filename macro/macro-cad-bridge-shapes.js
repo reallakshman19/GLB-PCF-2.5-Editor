@@ -12,22 +12,43 @@ import { isolateLayers, turnOffLayers, turnAllLayersOn } from '../js/ui/cad/cad-
 import { DxfRenderAdapter } from '../formats/dxf/render/dxf-render-adapter.js';
 
 export function executeShapeMacroCommand(cmdName, args, ctx, helpers) {
-  const { target, values, opts, layerId, parseCadPoint, resolvePointSequence, commitEntity } = helpers;
+  const { target, values, opts, layerId, parseCadPoint, resolvePointSequence, commitEntity, splitArgsAndOpts } = helpers;
   const { session, renderer } = target;
   const doc = session.document;
 
+  if (cmdName === 'RAY' || cmdName === 'XLINE') {
+    if (values.length < 2) throw new Error(`${cmdName} requires origin and direction point: ${cmdName} x1,y1 x2,y2`);
+    const p1 = parseCadPoint(values[0], ctx.lastPoint || { x: 0, y: 0, z: 0 });
+    const p2 = parseCadPoint(values[1], p1);
+    const dx = p2.x - p1.x, dy = p2.y - p1.y, dz = (p2.z || 0) - (p1.z || 0);
+    const len = Math.hypot(dx, dy, dz);
+    if (!(len > 1e-9)) throw new Error(`${cmdName} requires two distinct points`);
+    const ent = new DxfEntity({
+      type: cmdName, layerId,
+      geometry: { point: p1, direction: { x: dx / len, y: dy / len, z: dz / len } },
+      state: { generated: true, modified: true },
+    });
+    return commitEntity(target, ent, ctx, `CAD ${cmdName} created`, { lastPoint: p1 });
+  }
+
   if (cmdName === 'POLYGON') {
-    if (values.length < 2) throw new Error('POLYGON requires center and vertex/radius point: POLYGON cx,cy rx,ry [SIDES=6]');
-    const center = parseCadPoint(values[0], ctx.lastPoint || { x: 0, y: 0, z: 0 });
+    const polyVals = values.filter((v) => !/^(CIRCUMSCRIBED|INSCRIBED)$/i.test(v));
+    const inscribed = !values.some((v) => /^CIRCUMSCRIBED$/i.test(v)) && !/^CIRCUMSCRIBED$/i.test(String(opts.FIT || ''));
+    const rOpt = Number(opts.R ?? opts.RADIUS);
+    if (!polyVals.length || (polyVals.length < 2 && !(Number.isFinite(rOpt) && rOpt > 0))) {
+      throw new Error('POLYGON requires center and vertex/radius point: POLYGON cx,cy rx,ry [SIDES=6]');
+    }
+    const center = parseCadPoint(polyVals[0], ctx.lastPoint || { x: 0, y: 0, z: 0 });
     let ref;
-    const scalar = values[1].match(/^(?:R\s*=\s*)?([+-]?\d+(?:\.\d+)?)$/i);
-    if (scalar && Number(scalar[1]) > 0) {
+    const scalar = polyVals[1]?.match(/^(?:R\s*=\s*)?([+-]?\d+(?:\.\d+)?)$/i);
+    if (Number.isFinite(rOpt) && rOpt > 0 && !polyVals[1]) {
+      ref = { x: center.x + rOpt, y: center.y, z: center.z || 0 };
+    } else if (scalar && Number(scalar[1]) > 0) {
       ref = { x: center.x + Number(scalar[1]), y: center.y, z: center.z || 0 };
     } else {
-      ref = parseCadPoint(values[1], center);
+      ref = parseCadPoint(polyVals[1], center);
     }
-    const sides = Number(opts.SIDES ?? values[2] ?? 6);
-    const inscribed = !values.some((v) => /^CIRCUMSCRIBED$/i.test(v));
+    const sides = Number(opts.SIDES ?? polyVals[2] ?? 6);
     const vertices = buildRegularPolygonVertices(center, ref, sides, { inscribed });
     const poly = new DxfEntity({
       type: 'LWPOLYLINE',
@@ -61,11 +82,11 @@ export function executeShapeMacroCommand(cmdName, args, ctx, helpers) {
   }
 
   if (cmdName === 'LEADER') {
-    if (values.length < 2) throw new Error('LEADER requires tip and landing points: LEADER x1,y1 x2,y2 ["NOTE"]');
-    const tip = parseCadPoint(values[0], ctx.lastPoint || { x: 0, y: 0, z: 0 });
-    const landing = parseCadPoint(values[1], tip);
-    const rawRest = args.slice(2).filter((t) => !/^(?:H|HEIGHT|LAYER)=/i.test(String(t)));
-    const noteText = rawRest.join(' ').replace(/^["']|["']$/g, '').trim() || 'NOTE';
+    const lv = args.filter((t) => !/^(?:H|HEIGHT|LAYER)=\S+$/i.test(String(t)));
+    if (lv.length < 2) throw new Error('LEADER requires tip and landing points: LEADER x1,y1 x2,y2 ["NOTE"]');
+    const tip = parseCadPoint(lv[0], ctx.lastPoint || { x: 0, y: 0, z: 0 });
+    const landing = parseCadPoint(lv[1], tip);
+    const noteText = lv.slice(2).join(' ').replace(/^["']|["']$/g, '').trim() || 'NOTE';
     const height = Math.max(10, Number(opts.H ?? opts.HEIGHT ?? 220));
     const dx = landing.x - tip.x;
     const leader = new DxfEntity({
@@ -98,8 +119,10 @@ export function executeShapeMacroCommand(cmdName, args, ctx, helpers) {
     let boundaryPts = [];
     let elev = 0;
 
-    if (cleanVals.length === 1 && doc.getEntity(cleanVals[0])) {
-      const ent = doc.getEntity(cleanVals[0]);
+    const selId = !cleanVals.length ? (session.selectionManager?.getIds?.()?.[0] || '') : '';
+    const entityRef = cleanVals.length === 1 ? cleanVals[0] : selId;
+    if (entityRef && doc.getEntity(entityRef)) {
+      const ent = doc.getEntity(entityRef);
       if (ent.type === 'CIRCLE' && ent.geometry?.center && ent.geometry?.radius > 0) {
         boundaryPts = buildRegularPolygonVertices(ent.geometry.center, { x: ent.geometry.center.x + ent.geometry.radius, y: ent.geometry.center.y }, 48);
       } else if (Array.isArray(ent.geometry?.vertices) && ent.geometry.vertices.length >= 3) {

@@ -1,5 +1,7 @@
 import { affinePoint, affineVector, ocsAffine, boundsOfPoints } from '../../../geometry/cad/affine3d.js';
 import { occurrenceIdentity } from './dxf-occurrence.js';
+import { cleanMTextFormatting } from './annotations/mtext-format.js';
+import { splitMTextFontAndData } from './annotations/mtext-font-codec.js';
 /**
  * formats/dxf/render/dxf-text-renderer.js
  *
@@ -10,60 +12,13 @@ import { occurrenceIdentity } from './dxf-occurrence.js';
 
 /**
  * Clean AutoCAD MTEXT formatting codes and special character escapes.
- * Converts \P to newline, %%d to °, %%p to ±, %%c to Ø.
- * Strips font, color, height, and group wrappers.
+ * Delegates to cleanMTextFormatting for single-source consistency.
  *
  * @param {string} rawText
  * @returns {string} Clean plain text
  */
 export function cleanMText(rawText) {
-  if (!rawText || typeof rawText !== 'string') return '';
-
-  let text = rawText;
-
-  // 1. Convert AutoCAD special escape characters
-  text = text.replace(/%%d/gi, '°');
-  text = text.replace(/%%p/gi, '±');
-  text = text.replace(/%%c/gi, 'Ø');
-  text = text.replace(/%%u/gi, ''); // underline toggle
-  text = text.replace(/%%o/gi, ''); // overline toggle
-  text = text.replace(/%%%/g, '%');
-
-  // 2. Convert paragraph breaks \P to newlines
-  text = text.replace(/\\P/g, '\n');
-
-  // 3. Strip stacked fractions \S1/2; or \S1#2; -> 1/2 or 1#2
-  text = text.replace(/\\S([^;]+);/g, '$1');
-
-  // 4. Strip inline formatting tags:
-  //    \f...; (font)
-  //    \C...; (color)
-  //    \H...; or \H...x; (height)
-  //    \W...; (width)
-  //    \Q...; (oblique angle)
-  //    \A...; (alignment)
-  //    \T...; (tracking)
-  //    \O or \o (overline)
-  //    \L or \l (underline)
-  //    \K or \k (strike)
-  text = text.replace(/\\[fF][^;]*;/g, '');
-  text = text.replace(/\\[cChHwWqQaAtT][^;]*;/g, '');
-  text = text.replace(/\\[oOlLkK]/g, '');
-
-  // 5. Remove curly brace group blocks: { ... }
-  // Repeat to handle nested groups
-  let prev;
-  do {
-    prev = text;
-    text = text.replace(/\{([^{}]*)\}/g, '$1');
-  } while (text !== prev);
-
-  // 6. Unescape backslashes and braces: \\ -> \, \{ -> {, \} -> }
-  text = text.replace(/\\\\/g, '\\');
-  text = text.replace(/\\\{/g, '{');
-  text = text.replace(/\\\}/g, '}');
-
-  return text;
+  return cleanMTextFormatting(rawText);
 }
 
 /**
@@ -238,6 +193,20 @@ export function projectTextPrimitive(entity, resolvedStyle, transform, blockCont
   const rawString = entity.attributes?.rawText || entity.attributes?.text || '';
   const cleanString = cleanMText(rawString);
   const lines = cleanString.split('\n');
+  const isMText = String(entity?.type || '').toUpperCase() === 'MTEXT';
+  const split = isMText ? splitMTextFontAndData(rawString) : null;
+  const env = split?.envelope || {};
+  const styleFont = resolvedStyle?.textFont || resolvedStyle?.fontFile || null;
+  const fontMeta = {
+    font: env.font || styleFont || null,
+    bold: Boolean(env.bold),
+    italic: Boolean(env.italic),
+    underline: Boolean(env.underline),
+    oblique: env.oblique != null && Number.isFinite(Number(env.oblique))
+      ? Number(env.oblique)
+      : (geomInfo.obliqueAngle || resolvedStyle?.styleObliqueAngle || 0),
+    tracking: env.tracking ?? null,
+  };
 
   // Bounds are estimated font metrics, but every corner uses the full affine transform.
   const plane = ocsAffine(entity.geometry?.extrusion);
@@ -280,6 +249,7 @@ export function projectTextPrimitive(entity, resolvedStyle, transform, blockCont
     rotationRad: effectiveRotationRad,
     widthFactor: geomInfo.widthFactor,
     obliqueAngle: geomInfo.obliqueAngle,
+    fontMeta,
     hAlign: geomInfo.hAlign,
     vAlign: geomInfo.vAlign,
     attachmentPoint: geomInfo.attachmentPoint,

@@ -292,11 +292,13 @@ export function initMacroTerminal(options) {
       applyResult(result, line);
       setStatus('idle', result?.message || 'Macro command executed');
       if (!result?.comp && !result?.comps?.length) emit('debug:trace', { scope: 'macro-terminal', event: 'COMMAND_RESULT', ok: true, timestamp: Date.now(), details: { line, message: result?.message || '' } });
+      return { ok: true, result };
     } catch (err) {
       log(`✗ ${err.message}`, '#ef4444');
       setStatus('error', err.message);
       emit('debug:trace', { scope: 'macro-terminal', event: 'COMMAND_ERROR', ok: false, timestamp: Date.now(), details: { line, message: err.message } });
       updateBadges();
+      return { ok: false, error: err.message };
     }
   }
   function runScript(script, options = {}) {
@@ -398,8 +400,28 @@ export function initMacroTerminal(options) {
   refreshScriptLibrarySelect();
   printHelp();
   updateBadges();
+  const recordCadMacro = (line, meta = {}) => {
+    const clean = String(line || '').trim();
+    if (!clean) return false;
+    if (inputHistory[0] !== clean) inputHistory.unshift(clean);
+    hIdx = -1;
+    log(`> [HUD] ${clean}`, '#38bdf8');
+    if (meta.message) log(`✓ ${meta.message}`, '#4ade80');
+    emit('debug:trace', { scope: 'macro-terminal', event: 'HUD_MACRO_EMIT', ok: true, timestamp: Date.now(), details: { line: clean, ...meta } });
+    updateBadges();
+    return true;
+  };
+  const appendScriptLine = (line) => {
+    const clean = String(line || '').trim();
+    if (!clean) return getScript();
+    const cur = getScript();
+    setScript(cur ? `${cur}\n${clean}` : clean);
+    toggleScriptPanel(true);
+    return getScript();
+  };
+
   return {
-    host, ctx, executeInputLine, updateBadges, runScript, lintScript, setScript, getScript, toggleScriptPanel, exportLastReport, exportMacroReport,
+    host, ctx, executeInputLine, updateBadges, recordCadMacro, appendScriptLine, runScript, lintScript, setScript, getScript, toggleScriptPanel, exportLastReport, exportMacroReport,
     exportLastLintReport, exportLastRunBlockedReport, getLastScriptReport: () => lastScriptReport, getLastScriptLintReport: () => lastScriptLintReport,
     getLastScriptRunBlockedReport: () => lastScriptRunBlockedReport, getScriptLibrary, saveCurrentScriptToLibrary, loadScriptFromLibrary,
     deleteScriptFromLibrary, updateScriptLibraryEntryMetadata, exportScriptLibrary, importScriptLibraryFromJson, importScriptLibraryFromFile,
