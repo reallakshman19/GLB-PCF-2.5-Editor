@@ -39,12 +39,14 @@ export function appendEngineeringNetworkEditor(container,component,engine,{onCha
   catch(e){status.textContent=e.message;}
  }
  root.append(source,button('Find nearby pipe ends',find),target,button('Link selected ends',()=>{
-  const h=hits[Number(target.value)];if(!h){status.textContent='Choose a target first';return;}
+  const h=target.value===''?null:hits[Number(target.value)];if(!h){status.textContent='Choose a target first';return;}
   run({type:'link',a:{routeId,nodeId:sourceNode().id},b:{routeId:h.routeId,nodeId:h.nodeId},toleranceMm:25});
  }));
  for(const link of engine.getState().model.connections||[]){
   if(link.a.routeId!==routeId&&link.b.routeId!==routeId)continue;
-  root.append(el('div','Connection to '+(link.a.routeId===routeId?link.b.routeId:link.a.routeId)),button('Unlink',()=>run({type:'unlink',id:link.id})));
+  const a=engine.getRoutes().find(r=>r.id===link.a.routeId)?.nodes.find(n=>n.id===link.a.nodeId),b=engine.getRoutes().find(r=>r.id===link.b.routeId)?.nodes.find(n=>n.id===link.b.nodeId);
+  const gap=a&&b?Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z):null;
+  root.append(el('div','Connection to '+(link.a.routeId===routeId?link.b.routeId:link.a.routeId)+' · '+(gap===null?'unresolved':gap.toFixed(3)+' mm gap')),button('Unlink',()=>run({type:'unlink',id:link.id})));
  }
  const controls=['X','Y','Z'].map(k=>{const label=el('label',k+' mm '),input=el('input');input.type='number';input.value='0';input.style.width='100%';label.append(input);root.append(label);return input;});
  root.append(button('Move connected routes',()=>run({type:'translate',routeId,dx:controls[0].value,dy:controls[1].value,dz:controls[2].value})));

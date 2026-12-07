@@ -118,3 +118,5 @@ recalculates only changed route groups, includes support restraint presets,
 pipe centerline length and unresolved counts. UI shows snapshot and CSV,
 paginates rows. Quantities are authored geometry only; no catalog mass,
 procurement allowance, or complete imported reference MTO claimed.
+
+R05 reconciliation: inventory dialog is modeless; editing remains available during calculation. Recovery status distinguishes pending writes from acknowledged saves, and the connection inspector displays current endpoint gap or unresolved link.

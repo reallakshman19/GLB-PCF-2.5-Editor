@@ -32,7 +32,7 @@ export class EngineeringProjectClient{
   if(this.closed||!state?.model)return;
   if(this.latest?.model===state.model&&this.latest?.selection===state.selection)return;
   this.latest=createProject(state,this.name);
-  this.failed=false;this.pump();
+  this.status({state:'pending'});this.failed=false;this.pump();
  }
  async pump(){
   if(this.closed||this.flight||this.failed||!this.latest||this.saved===this.latest)return;
@@ -41,7 +41,7 @@ export class EngineeringProjectClient{
   try{
    const delta=projectChangeSet(this.saved?.model,target.model);
    const result=await this.request('persist',{projectId,baseRevision,revision:baseRevision+1,name:target.name,selection:target.selection,...delta});
-   if(this.projectId===projectId){this.ack=result.revision;this.saved=target;this.status({state:'saved',revision:this.ack,updatedAt:result.updatedAt});}
+   if(this.projectId===projectId){this.ack=result.revision;this.saved=target;this.status({state:this.latest===target?'saved':'pending',revision:this.ack,updatedAt:result.updatedAt});}
   }catch(e){
    if(this.projectId===projectId){
     // Unknown outcome: never replay to the same revision. New recovery copy

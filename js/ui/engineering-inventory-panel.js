@@ -11,7 +11,7 @@ export function attachInventoryPanel(button,engine,scheduler,status){
   dialog=el('dialog');dialog.style.maxWidth='90vw';dialog.style.maxHeight='85vh';
   const heading=el('h3','Authored piping material and support inventory'),message=el('p','Calculating snapshot in independent worker…'),body=el('div');body.style.overflow='auto';body.style.maxHeight='60vh';
   const close=el('button','Close');close.onclick=()=>dialog?.close();dialog.append(heading,message,body,close);document.body.append(dialog);
-  dialog.addEventListener('close',()=>{epoch++;dialog?.remove();dialog=null;},{once:true});dialog.showModal();
+  dialog.addEventListener('close',()=>{epoch++;dialog?.remove();dialog=null;},{once:true});dialog.show();
   try{
    const result=await client.report(snapshot);if(closed||id!==epoch)return;
    message.textContent=result.componentCount+' items · '+(result.pipeLengthMm/1000).toFixed(3)+' m pipe · '+result.unresolved+' warnings · '+result.source+(result.warning?' · '+result.warning:'')+(engine.getState().model!==snapshot?' · Snapshot: model has since changed':'');

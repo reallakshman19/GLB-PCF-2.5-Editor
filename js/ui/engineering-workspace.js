@@ -10,7 +10,7 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
  if(nodes.some(n=>!n))return {dispose(){},isPiping:()=>false};
  let active=false,closed=false,epoch=0;
  const client=new EngineeringProjectClient({onStatus:s=>{
-  label.textContent=s.state==='saved'?'Recovery saved r'+s.revision:'Recovery unavailable — use Save project';
+  label.textContent=s.state==='saved'?'Recovery saved r'+s.revision:s.state==='pending'?'Recovery saving…':'Recovery unavailable — use Save project';
   label.title=s.message||'Local recovery contains authored engineering routes, fittings and supports';
  }});
  const listeners=[];
