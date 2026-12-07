@@ -160,7 +160,7 @@ export function createRouteEngine(options = {}) {
     store,
     execute,
     executePrepared,executeNetwork,
-    replaceProject(project){store.setState({...createInitialEditorState(),model:clone(project.model),selection:clone(project.selection||{ids:[]}),history:createInitialHistoryState()});},
+    replaceProject(project){store.setState({...createInitialEditorState(),model:clone(project.model),selection:clone(project.selection||{ids:[]}),history:project.history?clone(project.history):createInitialHistoryState()});},
     undo:()=>store.undo(),redo:()=>store.redo(),
     dispose(){disposed=true;preparation.dispose();listeners.clear();},
     createGuide,

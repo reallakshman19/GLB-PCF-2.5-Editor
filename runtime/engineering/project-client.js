@@ -30,7 +30,7 @@ export class EngineeringProjectClient{
  }
  sync(state){
   if(this.closed||!state?.model)return;
-  if(this.latest?.model===state.model&&this.latest?.selection===state.selection)return;
+  if(this.latest?.model===state.model&&this.latest?.selection===state.selection&&this.latest?.history===state.history)return;
   this.latest=createProject(state,this.name);
   this.status({state:'pending'});this.failed=false;this.pump();
  }
@@ -40,7 +40,7 @@ export class EngineeringProjectClient{
   const target=this.latest,projectId=this.projectId,baseRevision=this.ack;
   try{
    const delta=projectChangeSet(this.saved?.model,target.model);
-   const result=await this.request('persist',{projectId,baseRevision,revision:baseRevision+1,name:target.name,selection:target.selection,...delta});
+   const result=await this.request('persist',{projectId,baseRevision,revision:baseRevision+1,name:target.name,selection:target.selection,history:target.history,...delta});
    if(this.projectId===projectId){this.ack=result.revision;this.saved=target;this.status({state:this.latest===target?'saved':'pending',revision:this.ack,updatedAt:result.updatedAt});}
   }catch(e){
    if(this.projectId===projectId){

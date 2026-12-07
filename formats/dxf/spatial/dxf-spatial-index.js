@@ -176,8 +176,9 @@ export class DxfSpatialIndex {
       if(paths.length===item.paths.length)return boundsContains(q,item.bounds);
       // A hidden occurrence outside the window must not disqualify a visible
       // occurrence. Reuse path extents, not cached visibility decisions.
-      let byPath=item.selectionPathBounds;
-      if(!byPath)item.selectionPathBounds=byPath=new WeakMap();
+      const canonical=this.itemMap.get(item.id)||item;
+      let byPath=canonical.selectionPathBounds;
+      if(!byPath)canonical.selectionPathBounds=byPath=new WeakMap();
       let any=false;
       for(const path of paths){
         let bounds=byPath.get(path);

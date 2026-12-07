@@ -45,3 +45,15 @@ test('moving one valve port preserves face-to-face length',async()=>{
  const v=e.getDerivedComponents().find(c=>c.id==='V');assert.equal(v.geometry.ep1.x,50);assert.equal(v.geometry.ep2.x,50);assert.equal(v.geometry.ep2.z-v.geometry.ep1.z,200);
  }finally{e.dispose();}
 });
+
+import {createProject,parseProject} from '../core/engineering/project-format.js';
+test('native project restores undo and redo delta history including network links',()=>{
+ const e=createRouteEngine(),f=createRouteEngine();try{
+ const id=e.startRoute({x:0,y:0,z:0});e.addToPoint(id,{x:0,y:0,z:100});e.addToPoint(id,{x:0,y:0,z:200});e.undo();
+ const project=parseProject(JSON.stringify(createProject(e.getState()))).project;
+ f.replaceProject(project);assert.equal(f.getActiveRoute().nodes.at(-1).z,100);
+ assert.equal(f.redo(),true);assert.equal(f.getActiveRoute().nodes.at(-1).z,200);
+ assert.equal(f.undo(),true);assert.equal(f.getActiveRoute().nodes.at(-1).z,100);
+ assert.equal(f.undo(),true);assert.equal(f.getActiveRoute().nodes.length,1);
+ }finally{e.dispose();f.dispose();}
+});

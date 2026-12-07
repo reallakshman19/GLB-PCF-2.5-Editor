@@ -32,10 +32,15 @@ export function validateProject(project){
    if(!nodeIndex.get(link.a.routeId)?.has(link.a.nodeId)||!nodeIndex.get(link.b.routeId)?.has(link.b.nodeId))warnings.push('Unresolved network connection: '+link.id);
   }
  }
+ if(project.history!==undefined){
+  const h=project.history;
+  const safeStack=stack=>Array.isArray(stack)&&stack.length<=200&&stack.every(r=>r?.meta?.deltaFormat===1&&r.patch?.model&&r.patch?.values&&r.patch?.selection&&Object.values(r.patch.model).every(a=>Array.isArray(a)&&a.every(c=>typeof c.id==='string'&&['before','after'].every(k=>c[k]===null||(Number.isSafeInteger(c[k]?.i)&&c[k].i>=0&&c[k].v?.id===c.id)))));
+  if(!h||!safeStack(h.undoStack)||!safeStack(h.redoStack)){warnings.push('Unrecognized history format; model retained, history reset');project={...project};delete project.history;}
+ }
  return {project,warnings};
 }
 export function createProject(state,name='Piping project'){
- return {format:PROJECT_FORMAT,version:PROJECT_VERSION,name,model:state.model,selection:state.selection||{ids:[]}};
+ return {format:PROJECT_FORMAT,version:PROJECT_VERSION,name,model:state.model,selection:state.selection||{ids:[]},...(state.history?{history:state.history}:{})};
 }
 export function parseProject(text){return validateProject(JSON.parse(text));}
 export function projectChangeSet(previous,next){
@@ -57,5 +62,5 @@ export function assembleProject(meta,records){
  for(const k of kinds)model[k]=(meta.order[k]||[]).map(id=>{
   const value=byKind.get(k).get(id);if(!value)throw Error('Missing stored '+k+' record: '+id);return value;
  });
- return validateProject({format:PROJECT_FORMAT,version:PROJECT_VERSION,name:meta.name,model,selection:meta.selection});
+ return validateProject({format:PROJECT_FORMAT,version:PROJECT_VERSION,name:meta.name,model,selection:meta.selection,...(meta.history?{history:meta.history}:{})});
 }
