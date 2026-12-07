@@ -18,7 +18,9 @@ import { initMacroTerminal } from '../../macro/macro-terminal.js';
 import { initViewerUiBindings } from '../ui/viewer-ui-bindings.js';
 import { createViewerUiStore, VIEWER_UI_ACTIONS, VIEWER_UI_MODES } from '../ui/viewer-ui-state.js';
 import { VIEWER_UI_IDS, byId } from '../ui/viewer-ui-contract.js';
-import { buildRouteRenderSnapshot, diffRouteRenderSnapshot, summarizeRouteRenderDiff } from '../renderer/route-render-reconciler.js';
+import { summarizeRouteRenderDiff } from '../renderer/route-render-reconciler.js';
+import { RouteGroupReconciler } from '../renderer/route-group-reconciler.js';
+import { EngineeringWorkScheduler } from '../../runtime/engineering/work-scheduler.js';
 import { createViewerCadCoordinator } from './viewer-cad-coordinator.js';
 import { autoBendRouteOp, autoTeeRouteOp, deleteSelectedRouteComponentOp } from './viewer-route-ops.js';
 
@@ -28,10 +30,10 @@ let _components = [];
 let _selectedComponentId = null, _selectedComponent = null;
 let _lastLoadMeta = null;
 let _resizeObserver = null;
-let _routeSpatial = null;
+let _routeSpatial = null, _engineeringScheduler = null;
 let _viewerUiStore = null, _viewerUiBindings = null, _routeEngine = null, _hudApi = null, _cadHudBridge = null;
 let _masterDbStore = null, _masterDbResolver = null, _masterDbPopup = null, _macroTerminalApi = null;
-let _cegGraph = null, _knownRouteCompIds = new Set(), _routeRenderSnapshot = new Map(), _autoFitEnabled = false;
+let _cegGraph = null, _knownRouteCompIds = new Set(), _routeRenderSnapshot = new RouteGroupReconciler(), _autoFitEnabled = false;
 
 function _exposeSceneRenderer(renderer) { if (typeof window !== 'undefined') window._sceneRenderer = renderer; }
 function getDomain() { return getActiveDomain(); }
@@ -75,7 +77,7 @@ function refreshScene(reason = 'refresh-scene', meta = {}) {
   _sceneRenderer.loadComponents(getSceneComponents(), domain, _autoFitEnabled);
   const routeDerived = _routeEngine?.getDerivedComponents?.() || [];
   _knownRouteCompIds = new Set(routeDerived.map(c => c.id));
-  _routeRenderSnapshot = buildRouteRenderSnapshot(routeDerived);
+  _routeRenderSnapshot.reset(_routeEngine?.getState().model);
   _lastLoadMeta = buildLoadMeta(reason, meta);
   emit('model-loaded', _lastLoadMeta);
 }
@@ -211,8 +213,8 @@ function buildViewerUiBindingsConfig() {
   return {
     store: _viewerUiStore,
     onNewDxf: () => _cad.newBlankDocument('drawing-2d.dxf'),
-    onUndo: () => _cad.undo(),
-    onRedo: () => _cad.redo(),
+    onUndo: () => _cad.hasDocument()?_cad.undo():_routeEngine?.undo(),
+    onRedo: () => _cad.hasDocument()?_cad.redo():_routeEngine?.redo(),
     isDirty: () => Boolean(_cad.session?.isDirty?.()),
     onPointerMoveCanvas: (ndcX, ndcY) => {
       const snapPt = _cad.getSnapController?.()?.lastCandidate?.point;
@@ -347,13 +349,13 @@ function destroyViewerTab() {
   _masterDbResolver = null;
   _masterDbStore = null;
   _routeSpatial?.dispose(); _routeSpatial = null;
-  _routeEngine?.dispose?.(); _routeEngine = null;
+  _routeEngine?.dispose?.(); _routeEngine = null; _engineeringScheduler?.dispose(); _engineeringScheduler=null;
   _sceneRenderer?.dispose?.();
   _sceneRenderer = null;
   _cad.destroy();
   _cegGraph = null;
   _autoFitEnabled = false; _knownRouteCompIds = new Set();
-  _routeRenderSnapshot = new Map();
+  _routeRenderSnapshot = new RouteGroupReconciler();
   if (typeof window !== 'undefined') {
     window._sceneRenderer = null; window.__viewerShell = null; window.__viewerTab = null; window.__routeEngine = null;
     window.__hudApi = null; window.__cegGraph = null;
@@ -494,8 +496,9 @@ export function initViewerTab() {
     },
     getMacroTerminal: () => _macroTerminalApi,
   });
-  _routeEngine = createRouteEngine();
-  _routeSpatial = new RouteSpatialClient({onWarning: message => appLogger.warn('ROUTE_SPATIAL_WORKER', {message})});
+  _engineeringScheduler=new EngineeringWorkScheduler();
+  _routeEngine = createRouteEngine({preparation:{scheduler:_engineeringScheduler}});
+  _routeSpatial = new RouteSpatialClient({scheduler:_engineeringScheduler,onWarning: message => appLogger.warn('ROUTE_SPATIAL_WORKER', {message})});
   _masterDbStore = createMasterDbStore();
   _masterDbResolver = createMasterDbResolver(_masterDbStore);
   _masterDbPopup = createMasterDbPopup({ store: _masterDbStore, container: document.body });
@@ -507,8 +510,7 @@ export function initViewerTab() {
     const domain = getDomain();
     if (!_sceneRenderer || !domain) return;
     const allDerived = _routeEngine?.getDerivedComponents?.() || [];
-    const diff = diffRouteRenderSnapshot(_routeRenderSnapshot, allDerived);
-    _routeRenderSnapshot = diff.nextSnapshot;
+    const diff = _routeRenderSnapshot.diff(_routeEngine.getState().model);
     _knownRouteCompIds = new Set(allDerived.map((comp) => comp.id));
     if (diff.changed) {
       const result = _sceneRenderer.reconcileComponents?.(diff, domain, { allComponents: getSceneComponents(), autoFit: _autoFitEnabled });

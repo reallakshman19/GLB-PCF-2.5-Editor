@@ -5,8 +5,8 @@ import {routeSegmentRecords,diffSpatialSegments} from './spatial-segment-delta.j
  * Failure is advisory: the legacy route authority is never changed here.
  */
 export class RouteSpatialClient {
-  constructor({workerFactory=()=>new Worker(new URL('./spatial-worker.js',import.meta.url),{type:'module'}),onWarning=()=>{}}={}){
-    this.onWarning=onWarning;this.revision=0;this.ack=0;this.sequence=0;
+  constructor({workerFactory=()=>new Worker(new URL('./spatial-worker.js',import.meta.url),{type:'module'}),onWarning=()=>{},scheduler=null}={}){
+    this.onWarning=onWarning;this.scheduler=scheduler;this.revision=0;this.ack=0;this.sequence=0;
     this.routes=new Map();this.published=new Map();this.dirty=new Map();this.flight=null;this.waiting=null;this.closed=false;
     try{
       this.worker=workerFactory();
@@ -53,14 +53,19 @@ export class RouteSpatialClient {
     }else return;
     message.id=++this.sequence;
     this.flight={id:message.id,job,revision:message.revision};
-    this.timer=setTimeout(()=>this.fail('Spatial worker request timed out'),15000);
-    try{this.worker.postMessage(message);}catch(e){this.fail(e.message);}
+    const flight=this.flight;
+    const dispatch=release=>{
+      flight.release=release;
+      this.timer=setTimeout(()=>this.fail('Spatial worker request timed out'),15000);
+      try{this.worker.postMessage(message);}catch(e){this.fail(e.message);}
+    };
+    try{if(this.scheduler)flight.cancelLease=this.scheduler.acquire({priority:job?0:1,service:'spatial'},dispatch);else dispatch(()=>{});}catch(e){this.fail(e.message);}
   }
   receive(m){
     const f=this.flight;if(!f||m.id!==f.id||this.closed)return;
     clearTimeout(this.timer);
     if(m.error||m.revision!==f.revision){this.fail(m.error||'Invalid spatial revision');return;}
-    this.flight=null;this.ack=m.revision;
+    this.flight=null;this.ack=m.revision;f.release?.();
     if(f.job)f.job.resolve(f.revision===this.revision&&!this.waiting?{...m.result,revision:m.revision}:null);
     this.pump();
   }
@@ -71,7 +76,7 @@ export class RouteSpatialClient {
   }
   dispose(){
     this.closed=true;clearTimeout(this.timer);
-    this.flight?.job?.resolve(null);this.waiting?.resolve(null);
+    this.flight?.cancelLease?.();this.flight?.release?.();this.flight?.job?.resolve(null);this.waiting?.resolve(null);
     this.flight=null;this.waiting=null;this.dirty.clear();this.routes.clear();this.published.clear();
     this.worker?.terminate();this.worker=null;
   }

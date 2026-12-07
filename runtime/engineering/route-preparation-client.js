@@ -4,8 +4,8 @@ import {prepareRouteCommand} from '../../editor/scoped-route-command.js';
  * be replaced by the same local function. One in-flight request and FIFO edits.
  */
 export class RoutePreparationClient{
-  constructor({workerFactory=()=>new Worker(new URL('./route-preparation-worker.js',import.meta.url),{type:'module'}),timeoutMs=5000,onWarning=()=>{}}={}){
-    this.factory=workerFactory;this.timeoutMs=timeoutMs;this.warn=onWarning;
+  constructor({workerFactory=()=>new Worker(new URL('./route-preparation-worker.js',import.meta.url),{type:'module'}),timeoutMs=5000,onWarning=()=>{},scheduler=null}={}){
+    this.factory=workerFactory;this.timeoutMs=timeoutMs;this.warn=onWarning;this.scheduler=scheduler;
     this.queue=[];this.current=null;this.seq=0;this.closed=false;this.worker=null;
   }
   prepare(capture){
@@ -15,6 +15,8 @@ export class RoutePreparationClient{
   pump(){
     if(this.closed||this.current||!this.queue.length)return;
     const job=this.current=this.queue.shift();job.id=++this.seq;
+    const dispatch=release=>{
+    job.release=release;
     try{
       if(!this.worker){
         const w=this.factory();this.worker=w;
@@ -25,10 +27,13 @@ export class RoutePreparationClient{
       this.timer=setTimeout(()=>this.fallback('Route preparation timed out'),this.timeoutMs);
       this.worker.postMessage({id:job.id,capture:job.capture});
     }catch(e){this.fallback(e.message);}
+    };
+    try{if(this.scheduler){this.scheduler.markInteractive();job.cancelLease=this.scheduler.acquire({priority:0,service:'route-preparation'},dispatch);}else dispatch(()=>{});}catch(e){this.fallback(e.message);}
   }
   finish(error,result){
     clearTimeout(this.timer);
     const job=this.current;this.current=null;if(!job)return;
+    job.release?.();
     if(error)job.reject(error);else job.resolve(result);
     queueMicrotask(()=>this.pump());
   }
@@ -41,6 +46,6 @@ export class RoutePreparationClient{
   dispose(){
     this.closed=true;clearTimeout(this.timer);this.worker?.terminate();this.worker=null;
     const jobs=[this.current,...this.queue].filter(Boolean);this.current=null;this.queue=[];
-    for(const job of jobs)job.reject(Error('Route preparation closed'));
+    for(const job of jobs){job.cancelLease?.();job.release?.();job.reject(Error('Route preparation closed'));}
   }
 }

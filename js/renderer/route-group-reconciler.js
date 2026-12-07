@@ -1,0 +1,30 @@
+import {routeModelToComponents} from '../../editor/route-engine-utils.js';
+import {stableComponentFingerprint} from './route-render-reconciler.js';
+// One group per immutable route, plus legacy inline components/guides. Only
+// changed groups are projected/fingerprinted; no whole-scene fingerprint map.
+export class RouteGroupReconciler{
+  constructor(){this.groups=new Map();this.inline=null;this.guides=null;}
+  reset(model){this.groups.clear();this.inline=null;this.guides=null;this.diff(model);}
+  diff(model={}){
+    const next=new Map(),added=[],updated=[],removedIds=[];
+    const reconcile=(key,source,project)=>{
+      const old=this.groups.get(key);
+      if(old?.source===source){next.set(key,old);return;}
+      const components=project(),records=new Map();
+      for(const c of components){
+        if(!c?.id)continue;
+        const prior=old?.records.get(c.id),fp=stableComponentFingerprint(c);
+        records.set(c.id,{comp:c,fp});
+        if(!prior)added.push(c);else if(prior.fp!==fp)updated.push(c);
+      }
+      for(const id of old?.records.keys()||[])if(!records.has(id))removedIds.push(id);
+      next.set(key,{source,records});
+    };
+    for(const route of model.routes||[])reconcile('route:'+route.id,route,()=>routeModelToComponents([route]));
+    reconcile('legacy:inline',model.components,()=>model.components||[]);
+    reconcile('legacy:guides',model.guides,()=>routeModelToComponents([],[],model.guides||[]));
+    for(const [key,old] of this.groups)if(!next.has(key))for(const id of old.records.keys())removedIds.push(id);
+    this.groups=next;
+    return {added,updated,removedIds,changed:!!(added.length||updated.length||removedIds.length)};
+  }
+}

@@ -1,0 +1,39 @@
+/**
+ * Shared admission controller for independent engineering workers. It limits
+ * concurrent CPU jobs, not the number of allocated worker objects. Each job
+ * holds a lease until response/timeout/disposal. No polling while idle.
+ */
+export class EngineeringWorkScheduler{
+  constructor({cores=globalThis.navigator?.hardwareConcurrency||4,memoryGB=globalThis.navigator?.deviceMemory||8,now=()=>Date.now()}={}){
+    this.capacity=Math.max(1,Math.min(4,Math.floor(cores)-1,memoryGB<=2?1:memoryGB<=4?2:4));
+    this.now=now;this.pending=[];this.active=new Map();this.nextId=0;this.closed=false;this.dispatching=false;this.interactiveUntil=0;
+  }
+  markInteractive(){this.interactiveUntil=this.now()+250;}
+  acquire({priority=1,background=false,service='engineering'}={},start){
+    if(this.closed)throw Error('Engineering scheduler closed');
+    const job={id:++this.nextId,priority,background,service,queued:this.now(),start};
+    this.pending.push(job);this.pump();
+    return ()=>{const i=this.pending.indexOf(job);if(i>=0)this.pending.splice(i,1);else if(this.active.has(job.id))this.release(job.id);};
+  }
+  release(id){if(this.active.delete(id))this.pump();}
+  pump(){
+    if(this.closed||this.dispatching)return;
+    this.dispatching=true;
+    try{
+      while(this.active.size<this.capacity&&this.pending.length){
+        const now=this.now(),backgroundActive=[...this.active.values()].some(j=>j.background);
+        // Reserve one execution lane for interactive work on multi-core devices.
+        const candidates=this.pending.filter(j=>!j.background||(!backgroundActive&&(this.capacity===1?this.active.size===0:this.active.size<this.capacity-1)));
+        if(!candidates.length)break;
+        const foreground=candidates.filter(j=>!j.background);
+        const pool=foreground.length&&now<this.interactiveUntil?foreground:candidates;
+        const score=j=>j.priority-Math.floor((now-j.queued)/2000);
+        pool.sort((a,b)=>score(a)-score(b)||a.id-b.id);
+        const j=pool[0];this.pending.splice(this.pending.indexOf(j),1);this.active.set(j.id,j);
+        try{j.start(()=>this.release(j.id));}catch(e){this.active.delete(j.id);throw e;}
+      }
+    }finally{this.dispatching=false;}
+  }
+  snapshot(){return {capacity:this.capacity,active:this.active.size,queued:this.pending.length,services:[...this.active.values()].map(j=>j.service)};}
+  dispose(){this.closed=true;this.pending.length=0;this.active.clear();}
+}

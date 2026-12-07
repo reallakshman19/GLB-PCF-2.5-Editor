@@ -54,3 +54,11 @@ R03 property inspector: selected route segment or attached component can edit
 standard fields or add custom text/number/boolean attributes, at route or local
 scope, using the same prepared transaction API. Attachment projection shares a
 single route lookup rather than recreating maps for each attached component.
+
+R04 increment 1: shared CPU admission scheduler integrated into the two live
+worker clients; limits concurrent jobs by core/memory hints, prioritizes
+interactive tasks and reserves a foreground lane where possible. This is not a
+complete generalized physical worker pool. Route undo/redo uses bounded
+collection-record deltas, and toolbar dispatches by CAD vs piping authority.
+Render reconciliation fingerprints changed route groups only; the compatibility
+scene list and route identity traversal remain. Durable history not yet added.

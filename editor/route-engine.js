@@ -1,6 +1,7 @@
 import { createInitialEditorState } from '../core/state.js';
 import { emit } from '../core/event-bus.js';
 import { createHistoryRecord, createInitialHistoryState } from './history.js';
+import { makeHistoryDelta, applyHistoryDelta } from './route-history-delta.js';
 import { createCommand, CommandTypes } from './command-types.js';
 import { executeEditorCommand } from './command-executor.js';
 import { createRouteProjectionCache, createRouteMetricsCache } from './route-projection-cache.js';
@@ -13,7 +14,7 @@ import { clone, routeBendCandidate, routeModelToComponents, routeTeeCandidate, u
 export const ROUTE_ENGINE_VERSION = '1.0.0-ai2';
 export { registerDefaultRouteHandlers, routeModelToComponents };
 
-function createEditorStore(seedState) {
+function createEditorStore(seedState, maxHistory=200) {
   let state = { ...clone(seedState || createInitialEditorState()), history: createInitialHistoryState() };
   const listeners = new Set();
   return {
@@ -29,20 +30,29 @@ function createEditorStore(seedState) {
         diagnostics: patch.diagnostics ? { ...(state.diagnostics || {}), ...patch.diagnostics } : (state.diagnostics || {}),
       };
       if (!command?.meta?.skipHistory && !command?.meta?.transient) {
-        const record = createHistoryRecord(command, patch, { routeEngineVersion: ROUTE_ENGINE_VERSION });
-        nextState.history = { ...history, undoStack: [...(history.undoStack || []), record], redoStack: [] };
-      } else nextState.history = history;
+        const delta=makeHistoryDelta(state,nextState);
+        const record = createHistoryRecord(command, delta, { routeEngineVersion: ROUTE_ENGINE_VERSION, deltaFormat:1 });
+        nextState.history = { ...history, undoStack: [...(history.undoStack || []), record].slice(-maxHistory), redoStack: [] };
+      } else nextState.history = (patch.model&&patch.model!==state.model)?createInitialHistoryState():history;
       state = nextState;
       listeners.forEach((fn) => fn(state, command, patch));
       return nextState;
     },
+    undo(){return replay('undoStack','redoStack','before');},
+    redo(){return replay('redoStack','undoStack','after');},
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   };
+  function replay(from,to,side){
+    const history=state.history,record=history[from].at(-1);if(!record)return false;
+    state=applyHistoryDelta(state,record.patch,side);
+    state.history={...history,[from]:history[from].slice(0,-1),[to]:[...history[to],record]};
+    listeners.forEach(fn=>fn(state,{type:side==='before'?'ROUTE_UNDO':'ROUTE_REDO'}));return true;
+  }
 }
 
 export function createRouteEngine(options = {}) {
   registerDefaultRouteHandlers();
-  const store = createEditorStore(options.initialState || createInitialEditorState());
+  const store = createEditorStore(options.initialState || createInitialEditorState(),options.maxHistory||200);
   const projection = createRouteProjectionCache(), metrics = createRouteMetricsCache();
   const preparation = new RoutePreparationClient(options.preparation || {});
   let disposed=false;
@@ -130,6 +140,7 @@ export function createRouteEngine(options = {}) {
     store,
     execute,
     executePrepared,
+    undo:()=>store.undo(),redo:()=>store.redo(),
     dispose(){disposed=true;preparation.dispose();listeners.clear();},
     createGuide,
     moveGuide,
