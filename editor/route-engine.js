@@ -1,3 +1,4 @@
+import {useBinaryProjectReference} from '../core/engineering/project-format.js';
 import {createEditorStore,ROUTE_ENGINE_VERSION} from './editor-state-store.js';
 import {networkEditForCommands} from './engineering-network-dispatch.js';
 import {LiveEngineeringAuthorityClient} from '../runtime/engineering/live-authority-client.js';
@@ -176,7 +177,7 @@ export function createRouteEngine(options = {}) {
     warmActiveRoute:()=>authority?authority.warm(getState()):preparation.warm(getActiveRoute()),
     scheduleWarmActiveRoute(){clearTimeout(warmTimer);const route=getActiveRoute();if(disposed||mutations.pending||!route||route.nodes.length+route.segments.length+(route.engineering?.length||0)>10000)return;warmTimer=setTimeout(()=>{warmTimer=null;if(!disposed&&getActiveRoute()===route&&!mutations.pending){const count=getRoutes().reduce((n,r)=>n+r.nodes.length+r.segments.length+(r.engineering?.length||0),0);if(authority){if(count<=250000)authority.warm(getState()).catch(()=>{});}else preparation.warm(route).catch(()=>{});}},300);},
     setReference(reference){authority?.beforeCompatibilityMutation();const state=getState();if(state.model.reference===reference)return;const model={...state.model};if(reference)model.reference=reference;else delete model.reference;store.setState({...state,model});},
-    replaceProject(project){mutations.invalidate();authority?.relinquish();store.setState({...createInitialEditorState(),model:clone(project.model),selection:clone(project.selection||{ids:[]}),history:project.history?clone(project.history):createInitialHistoryState()});},
+    replaceProject(project){mutations.invalidate();authority?.relinquish();store.setState({...createInitialEditorState(),model:clone(useBinaryProjectReference(project).model),selection:clone(project.selection||{ids:[]}),history:project.history?clone(project.history):createInitialHistoryState()});},
     undo:()=>{authority?.beforeCompatibilityMutation();return store.undo();},redo:()=>{authority?.beforeCompatibilityMutation();return store.redo();},undoAsync:()=>historyAsync('undo'),redoAsync:()=>historyAsync('redo'),
     dispose(){disposed=true;mutations.dispose();clearTimeout(warmTimer);authority?.dispose();preparation.dispose();listeners.clear();},
     createGuide,

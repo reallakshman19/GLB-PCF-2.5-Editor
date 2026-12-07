@@ -1,4 +1,4 @@
-import {validGlbReference} from './glb-reference.js';
+import {validGlbReference,portableGlbReference,binaryGlbReference,glbReferenceBytes} from './glb-reference.js';
 import {localRouteChange} from './route-dependencies.js';
 import {routeRecordDelta} from './route-record-delta.js';
 import {assembleStoredHistory} from './history-storage.js';
@@ -49,7 +49,9 @@ export function validateProject(project){
 export function createProject(state,name='Piping project'){
  return {format:PROJECT_FORMAT,version:PROJECT_VERSION,name,model:state.model,selection:state.selection||{ids:[]},...(state.history?{history:state.history}:{})};
 }
+export function serializeProject(project){const {project:valid}=validateProject(project);const reference=portableGlbReference(valid.model.reference);return JSON.stringify(reference===valid.model.reference?valid:{...valid,model:{...valid.model,reference}});}
 export function parseProject(text){return validateProject(JSON.parse(text));}
+export function useBinaryProjectReference(project){const ref=project.model.reference;if(ref?.kind!=='glb'||ref.bytes instanceof ArrayBuffer)return project;return {...project,model:{...project.model,reference:binaryGlbReference(ref.name,glbReferenceBytes(ref))}};}
 export function projectChangeSet(previous,next,{compact=false}={}){
  const changes=[];
  for(const kind of kinds){

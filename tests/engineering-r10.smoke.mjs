@@ -224,3 +224,17 @@ test('deferred spatial updates coalesce, query flushes current revision before d
  worker.onmessage({data:{id:messages[1].id,revision:messages[1].revision,result:{hits:[]}}});assert.equal((await result).revision,messages[1].revision);
  }finally{client.dispose();}
 });
+
+import {binaryGlbReference} from '../core/engineering/glb-reference.js';
+import {serializeProject} from '../core/engineering/project-format.js';
+import {embedEngineeringProject,readEngineeringProject} from '../formats/gltf/engineering-glb-project.js';
+test('live binary GLB reference exports portable JSON and an exact optional binary GLB chunk',()=>{
+ const json=Buffer.from('{"asset":{"version":"2.0"}}'),len=Math.ceil(json.length/4)*4,base=new Uint8Array(20+len),v=new DataView(base.buffer);
+ v.setUint32(0,0x46546c67,true);v.setUint32(4,2,true);v.setUint32(8,base.length,true);v.setUint32(12,len,true);v.setUint32(16,0x4e4f534a,true);base.fill(32,20);base.set(json,20);
+ const ref=binaryGlbReference('equipment.glb',base.buffer),state={model:{routes:[],components:[],guides:[],reference:ref},selection:{ids:[]}};
+ const portable=parseProject(serializeProject(createProject(state)));assert.deepEqual(glbReferenceBytes(portable.project.model.reference),base);
+ const exported=embedEngineeringProject(base.buffer,state),restored=readEngineeringProject(exported);
+ assert.ok(restored.project.model.reference.bytes instanceof ArrayBuffer);assert.deepEqual(glbReferenceBytes(restored.project.model.reference),base);
+ assert.equal(new TextDecoder().decode(exported).includes(ref.base64||'Z2xURgIAAA'),false);
+ const twice=embedEngineeringProject(exported,state);assert.deepEqual(glbReferenceBytes(readEngineeringProject(twice).project.model.reference),base);
+});

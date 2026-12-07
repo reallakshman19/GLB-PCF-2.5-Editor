@@ -1,5 +1,5 @@
 import {historyChangeSet} from '../../core/engineering/history-storage.js';
-import {createProject,projectChangeSet,parseProject,validateProject} from '../../core/engineering/project-format.js';
+import {createProject,projectChangeSet,parseProject,serializeProject} from '../../core/engineering/project-format.js';
 const uid=()=>globalThis.crypto?.randomUUID?.()||'project-'+Date.now()+'-'+Math.random();
 export class EngineeringProjectClient{
  constructor({workerFactory=()=>new Worker(new URL('./project-worker.js',import.meta.url),{type:'module'}),onStatus=()=>{},timeoutMs=10000,deferWrites=false,scheduler=null}={}){
@@ -72,7 +72,7 @@ export class EngineeringProjectClient{
  async serialize(state){
   const project=createProject(state,this.name);
   try{return await this.request('serialize',{project});}
-  catch{validateProject(project);return JSON.stringify(project);}
+  catch{return serializeProject(project);}
  }
  fork(name='Piping project'){this.projectId=uid();this.name=name;this.ack=0;this.saved=null;this.latest=null;this.failed=false;}
  dispose(){this.closed=true;clearTimeout(this.timer);this.cancelLease?.();this.rejectLease?.(Error('Project client closed'));this.transportFailure('Project client closed');}

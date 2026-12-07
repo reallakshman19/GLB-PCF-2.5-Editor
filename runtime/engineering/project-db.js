@@ -1,4 +1,4 @@
-import {glbReferenceBytes,glbReferenceFromBytes} from '../../core/engineering/glb-reference.js';
+import {glbReferenceBytes,binaryGlbReference} from '../../core/engineering/glb-reference.js';
 import {applyRouteRecordDelta} from '../../core/engineering/route-record-delta.js';
 import {assembleProject} from '../../core/engineering/project-format.js';
 const DB='engineering-2.5d-projects-v1';
@@ -57,6 +57,6 @@ export async function loadProject(db,id){
  const [meta,records,asset]=await Promise.all([req(t.objectStore('projects').get(id)),req(t.objectStore('records').index('project').getAll(id)),req(t.objectStore('assets').get([id,'source-glb']))]);await completion;
  if(!meta)throw Error('Saved engineering project not found');
  const reference=records.find(r=>r.kind==='reference'&&r.id==='source');let warning;
- if(reference?.value?.assetId){try{if(!asset?.bytes||asset.bytes.byteLength!==reference.value.byteLength)throw Error('Missing or incomplete binary reference asset');reference.value=glbReferenceFromBytes(reference.value.name,asset.bytes);}catch(e){reference.value=null;warning='GLB reference unavailable; authored project retained: '+e.message;}}
+ if(reference?.value?.assetId){try{if(!asset?.bytes||asset.bytes.byteLength!==reference.value.byteLength)throw Error('Missing or incomplete binary reference asset');reference.value=binaryGlbReference(reference.value.name,asset.bytes);}catch(e){reference.value=null;warning='GLB reference unavailable; authored project retained: '+e.message;}}
  const result=assembleProject(meta,records);if(warning)result.warnings.push(warning);return result;
 }
