@@ -23,3 +23,15 @@ for(const profile of ['draft2d','stick'])test(profile+' batches preserve exact o
  old.traverse(n=>{n.geometry?.dispose();n.material?.dispose();});
  }finally{batch.clear();}assert.equal(group.children.length,0);
 });
+
+import {rankEngineeringLineHit} from '../js/renderer/engineering-line-pick.js';
+test('plan picking prefers cursor proximity over depth for nearby pipe centerlines',()=>{
+ const ray=new THREE.Ray(new THREE.Vector3(0,10,0),new THREE.Vector3(0,-1,0)),obj={isLine:true};
+ const neighbor={object:obj,point:new THREE.Vector3(.2,1,0),distance:9};
+ const target={object:obj,point:new THREE.Vector3(0,0,0),distance:10};
+ assert.equal(rankEngineeringLineHit([neighbor,target],ray),target);
+ const tie={...target,point:new THREE.Vector3(0,2,0),distance:8};
+ assert.equal(rankEngineeringLineHit([target,tie],ray),tie);
+ const solid={object:{isMesh:true},point:new THREE.Vector3(0,3,0),distance:7};
+ assert.equal(rankEngineeringLineHit([solid,target],ray),solid);
+});

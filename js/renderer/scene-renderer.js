@@ -1,3 +1,4 @@
+import {rankEngineeringLineHit} from './engineering-line-pick.js';
 import {EngineeringLineBatches} from './engineering-line-batches.js';
 import {EngineeringPipeBatches} from './engineering-pipe-batches.js';
 import {ComponentRootIndex} from './component-root-index.js';
@@ -425,8 +426,9 @@ export class SceneRenderer {
     raycaster.setFromCamera({ x: ndcX, y: ndcY }, this._camera);
     this._pipeBatches.flushBounds();const intersects = raycaster.intersectObjects([...this._meshGroup.children, ...this._symbolGroup.children], true);
     if (intersects.length > 0) {
-      const instance=this._pipeBatches.hit(intersects[0]);if(instance)return instance;
-      let node = intersects[0].object;
+      const first=!this._isCadMode&&this._visualProfile!=='3d'&&this._pipeBatches.size?rankEngineeringLineHit(intersects,raycaster.ray):intersects[0];
+      const instance=this._pipeBatches.hit(first);if(instance)return instance;
+      let node = first.object;
       while (node) {
         if (node.userData && (node.userData.compId || node.userData.sourceEntityId)) {
           const comp = this._meshIndex.get(node.uuid)
