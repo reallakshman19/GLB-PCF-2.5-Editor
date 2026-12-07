@@ -41,7 +41,7 @@ try{
   const {RouteGroupReconciler}=await import('/js/renderer/route-group-reconciler.js');
   const {toThree}=await import('/geometry/pipe-geometry.js');
   const {EngineeringProjectClient}=await import('/runtime/engineering/project-client.js');
-  const renderer=new SceneRenderer(document.getElementById('canvas')),engine=createRouteEngine(),reconcile=new RouteGroupReconciler();
+  const profiles=[],renderer=new SceneRenderer(document.getElementById('canvas')),engine=createRouteEngine({onProfile:p=>profiles.push(p)}),reconcile=new RouteGroupReconciler();
   function require(v,m){if(!v)throw Error(m);}
   const points=Array.from({length:1001},(_,i)=>({x:(i%100)*1000,y:Math.floor(i/100)*2000,z:0}));
   const rid=engine.createPolyline(points,{size:'150',schedule:'40'});
@@ -57,25 +57,79 @@ try{
   require(hit?.comp?.id===target.id,'Instance picking mismatch: '+hit?.comp?.id);renderer.highlight(hit.mesh);
   require(renderer._pipeBatches.selected.has(target.id),'Instance selection missing');
   reconcile.reset(engine.getState().model);const route=engine.getActiveRoute(),node=route.nodes[500];
-  const t2=performance.now();await engine.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:rid,nodeId:node.id,dx:0,dy:0,dz:250}}]);
-  const diff=reconcile.diff(engine.getState().model);renderer.reconcileComponents(diff,domain,{allComponents:engine.getDerivedComponents()});renderer.renderNow();
-  const edit={ms:performance.now()-t2,updated:diff.updated.length,added:diff.added.length,removed:diff.removedIds.length};
-  require(diff.updated.some(c=>c.type==='PIPE'),'Local pipe update missing');renderer.dispose();engine.dispose();
+  async function editOnce(n,dz){
+   const start=performance.now();await engine.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:rid,nodeId:n,dx:0,dy:0,dz}}]);
+   const committed=performance.now(),diff=reconcile.diff(engine.getState().model),projected=performance.now();
+   renderer.reconcileComponents(diff,domain,{allComponents:engine.getDerivedComponents()});const reconciled=performance.now();renderer.renderNow();
+   return {ms:performance.now()-start,transaction:profiles.at(-1),projectionMs:projected-committed,reconciliationMs:reconciled-projected,renderMs:performance.now()-reconciled,updated:diff.updated.length,added:diff.added.length,removed:diff.removedIds.length};
+  }
+  const edit=await editOnce(node.id,250);require(edit.updated>0,'Local pipe update missing');
+  const warm=[];for(let i=0;i<7;i++)warm.push(await editOnce(node.id,i%2?250:-250));
+  const views=[];
+  for(const profile of ['draft2d','stick']){
+   renderer.applyVisualProfile(profile);
+   const comps=engine.getDerivedComponents(),t=performance.now();
+   renderer.loadComponents(comps,{...domain,name:'unbatched-test'},true);renderer.renderNow();
+   const old={ms:performance.now()-t,calls:renderer._renderer.info.render.calls},t1=performance.now();
+   renderer.loadComponents(comps,domain,true);renderer.renderNow();
+   const next={ms:performance.now()-t1,calls:renderer._renderer.info.render.calls,pages:renderer._pipeBatches.pages.size,pipes:renderer._pipeBatches.size};
+   require(next.pipes===pipes&&next.calls<old.calls,profile+' batching mismatch');
+   renderer.setView('plan');renderer.renderNow();renderer._scene.updateMatrixWorld(true);renderer._camera.updateMatrixWorld(true);
+   const comp=comps.find(c=>c.type==='PIPE'),p=toThree(comp.geometry.origin),ndc=renderer.projectWorldToNdc(p.x,p.y,p.z),picked=renderer.pick(ndc.x,ndc.y);
+   require(picked?.comp?.id===comp.id,profile+' picking mismatch '+picked?.comp?.id);renderer.highlight(picked.mesh);
+   require(renderer._pipeBatches.selected.has(comp.id),profile+' selection missing');
+   views.push({profile,old,next});
+  }
+  renderer.renderNow();await new Promise(r=>setTimeout(r,150));const f=renderer._engineeringFrames;
+  await new Promise(r=>setTimeout(r,250));const idleFrames=renderer._engineeringFrames-f;
+  require(idleFrames<=1,'Idle authored scene redraws continuously: '+idleFrames);
+  renderer.dispose();engine.dispose();
   // Independent actual IndexedDB project worker; restore after browser reload.
-  const small=createRouteEngine(),id=small.startRoute({x:0,y:0,z:0});small.addToPoint(id,{x:0,y:0,z:1000});small.addToPoint(id,{x:0,y:0,z:2000});small.undo();
-  let saved;const ready=new Promise(r=>saved=r),client=new EngineeringProjectClient({onStatus:s=>{if(s.state==='saved')saved(s);if(s.state==='warning')saved(s);}});
+  const small=createRouteEngine(),id=small.startRoute({x:0,y:0,z:0});small.addToPoint(id,{x:0,y:0,z:1000});
+  const ref={kind:'pcf',name:'Reference.pcf',components:[{id:'reference-pipe',type:'PIPE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:0,y:0,z:100}}}],graph:{components:{}}};small.setReference(ref);
+  let saved;const ready=new Promise(r=>saved=r),client=new EngineeringProjectClient({onStatus:s=>{if(s.state==='saved'||s.state==='warning')saved?.(s);}});
   client.sync(small.getState());const status=await Promise.race([ready,new Promise(r=>setTimeout(()=>r({state:'timeout'}),15000))]);
-  require(status.state==='saved','Recovery write failed: '+JSON.stringify(status));const projectId=client.projectId;client.dispose();small.dispose();
-  return {unbatched,batched,edit,projectId};
+  require(status.state==='saved','Recovery write failed: '+JSON.stringify(status));
+  small.moveNode(id,small.getActiveRoute().nodes[1].id,{dz:1000});
+  const second=new Promise(r=>saved=r);client.sync(small.getState());const secondStatus=await second;require(secondStatus.state==='saved','Compact recovery write failed');
+  small.undo();const third=new Promise(r=>saved=r);client.sync(small.getState());require((await third).state==='saved','Undo recovery write failed');
+  const projectId=client.projectId;client.dispose();small.dispose();
+  return {unbatched,batched,edit,warm,views,idleFrames,projectId};
  });
  await page.reload();
  const recovery=await page.evaluate(async projectId=>{
   const {EngineeringProjectClient}=await import('/runtime/engineering/project-client.js');
   const {createRouteEngine}=await import('/editor/route-engine.js');
   const client=new EngineeringProjectClient(),restored=await client.load(projectId),e=createRouteEngine();
-  e.replaceProject(restored.project);const before=e.getActiveRoute().nodes.at(-1).z,redo=e.redo(),after=e.getActiveRoute().nodes.at(-1).z;client.dispose();e.dispose();return {before,redo,after,warnings:restored.warnings};
+  e.replaceProject(restored.project);const before=e.getActiveRoute().nodes.at(-1).z,redo=e.redo(),after=e.getActiveRoute().nodes.at(-1).z;client.dispose();e.dispose();return {before,redo,after,warnings:restored.warnings,reference:restored.project.model.reference?.name};
  },result.projectId);
- assert.equal(recovery.before,1000);assert.equal(recovery.redo,true);assert.equal(recovery.after,2000);assert.deepEqual(errors,[]);
- console.log('R09_BROWSER '+JSON.stringify({...result,recovery,chromiumVersion:browser.version()}));
+ assert.equal(recovery.before,1000);assert.equal(recovery.redo,true);assert.equal(recovery.after,2000);assert.equal(recovery.reference,'Reference.pcf');assert.deepEqual(errors,[]);
+ console.log('R10_BROWSER '+JSON.stringify({...result,recovery,chromiumVersion:browser.version()}));
+ // Scale exercise: many bounded routes rather than a single giant route.
+ for(const size of [10000,50000,100000]){
+  const metrics=await page.evaluate(async size=>{
+   const {SceneRenderer}=await import('/js/renderer/scene-renderer.js');
+   const {buildMesh,buildLabel}=await import('/domains/piping/geometry-builder.js');
+   const {createRouteEngine}=await import('/editor/route-engine.js');
+   const {RouteGroupReconciler}=await import('/js/renderer/route-group-reconciler.js');
+   const domain={name:'piping',buildMesh,buildLabel,buildSymbol:()=>null};
+   const profiles=[],engine=createRouteEngine({onProfile:p=>profiles.push(p)}),renderer=new SceneRenderer(document.getElementById('canvas')),reconcile=new RouteGroupReconciler();
+   try{
+    const routes=Array.from({length:size/1000},(_,r)=>({id:'r'+r,spec:{size:'150'},nodes:Array.from({length:1001},(_,i)=>({id:'n'+i,x:i*100,y:r*1000,z:0})),segments:Array.from({length:1000},(_,i)=>({id:'s'+i,from:'n'+i,to:'n'+(i+1),kind:'PIPE',orientation:'HORIZONTAL'})),engineering:[]}));
+    const active=routes.at(-1).id,t=performance.now();engine.replaceProject({model:{routes,components:[],guides:[]},selection:{activeRouteId:active,ids:[active]}});
+    renderer.applyVisualProfile('stick');const comps=engine.getDerivedComponents(),projectionMs=performance.now()-t,t1=performance.now();renderer.loadComponents(comps,domain,true);renderer.renderNow();
+    const loadMs=performance.now()-t1,calls=renderer._renderer.info.render.calls,pages=renderer._pipeBatches.pages.size;
+    if(renderer._pipeBatches.size!==size)throw Error('Scale fixture lost pipes');
+    reconcile.reset(engine.getState().model);await engine.warmActiveRoute();
+    const timings=[];for(let i=0;i<5;i++){
+     const t=performance.now();await engine.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:active,nodeId:'n500',dz:i%2?-50:50}}]);const p=performance.now();
+     const diff=reconcile.diff(engine.getState().model);renderer.reconcileComponents(diff,domain,{allComponents:engine.getDerivedComponents()});const d=performance.now();renderer.renderNow();timings.push({ms:performance.now()-t,transactionMs:p-t,reconcileMs:d-p,updated:diff.updated.length,profile:profiles.at(-1)});
+     if(!diff.updated.length)throw Error('Scale edit not reconciled');
+    }
+    return {size,projectionMs,loadMs,calls,pages,timings,heapBytes:performance.memory?.usedJSHeapSize??null};
+   }finally{renderer.dispose();engine.dispose();}
+  },size);
+  console.log('R10_SCALE '+JSON.stringify(metrics));
+ }
  await context.close();
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
