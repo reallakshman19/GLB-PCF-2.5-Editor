@@ -1,4 +1,4 @@
-import {readEngineeringProject} from '../../formats/gltf/engineering-glb-project.js';
+import {restoreEngineeringGLB} from '../glb/restoreEngineeringGLB.js';
 import { SceneRenderer } from '../renderer/scene-renderer.js';
 import { attachEngineeringWorkspace } from '../ui/engineering-workspace.js';
 import { renderPanel, clearPanel } from '../ui/component-panel.js';
@@ -185,8 +185,7 @@ async function openGLBFile(file) {
   setViewerStatus(`Loading ${file.name}...`, 'active');
   appLogger.info('VIEWER_TAB_OPEN_GLB_START', { sourceName: file.name });
   try {
-    const embedded=await file.arrayBuffer().then(readEngineeringProject).catch(()=>null);
-    if(embedded&&globalThis.confirm('Open editable authored piping from GLB? Imported reference meshes are not part of the editable project.')){if(_engineeringWorkspace?.restoreProject?.(embedded))return;}
+    if(await restoreEngineeringGLB(file,_engineeringWorkspace))return;
     await _sceneRenderer.loadGLB(url);
     _cad.session?.clear?.();
     _cegGraph = null;

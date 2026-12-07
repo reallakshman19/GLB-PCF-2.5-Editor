@@ -61,3 +61,16 @@ test('GLB embedding retains binary chunk and editable project',()=>{
  const out=embedEngineeringProject(bytes,state);assert.deepEqual([...new Uint8Array(out).slice(-12)],[...bytes.slice(-12)]);
  assert.deepEqual(readEngineeringProject(out).project.model,state.model);
 });
+
+import {createMasterDbResolver} from '../data/masterdb-resolver.js';
+import {applyResolverResult} from '../hud/hud-component-insert.js';
+test('catalog selection respects schedule and incompatible dimensions remain unresolved',()=>{
+ const rows=[{component:'VALVE',subtype:'GATE',size:'100',rating:'150',schedule:'40',length:200},{component:'VALVE',subtype:'GATE',size:'100',rating:'150',schedule:'80',length:300}];
+ const resolver=createMasterDbResolver({getRows:()=>rows,setLastResolution(){}});
+ const exact=resolver.resolveComponent({component:'VALVE',subtype:'GATE',size:'100',rating:'150',schedule:'80'});
+ assert.equal(exact.resolved.length,300);assert.equal(exact.source,'master-db');
+ const mismatch=resolver.resolveComponent({component:'VALVE',subtype:'GATE',size:'150',rating:'150',schedule:'80'});
+ assert.ok(mismatch.warnings.includes('SIZE_FALLBACK'));
+ const ctx=applyResolverResult({component:'VALVE',size:'150',length:200,provenance:'master-db'},mismatch);
+ assert.equal(ctx.length,'');assert.ok(ctx.warnings.length);
+});

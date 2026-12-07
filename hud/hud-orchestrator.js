@@ -43,7 +43,7 @@ const resolveInsertDefaults = (component, shellApi) => {
 function updateInsertContextField(state, field, value, shellApi) {
   const resolvedField=selectInsertionField(state.insertContext||{},field,value,shellApi);if(resolvedField)return resolvedField;
   const insertContext = { ...(state.insertContext || {}), [field]: value };
-  if (['stationMm','schedule','pipingClass','insulation','isonote','supportName'].includes(field))return insertContext;
+  if (['stationMm','pipingClass','insulation','isonote','supportName'].includes(field))return insertContext;
   if (['length','branchLength','weight'].includes(field)) return { ...insertContext, provenance: 'manual', warnings: [] };
   return resolveInsertContext(insertContext, shellApi, { preserveManual: true })?.insertContext || insertContext;
 }

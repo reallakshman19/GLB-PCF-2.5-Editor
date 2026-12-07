@@ -1,3 +1,4 @@
+const incompatibleDimension=result=>result?.warnings?.some(w=>['SIZE_FALLBACK','SUBTYPE_FALLBACK','RATING_FALLBACK','BRANCH_SIZE_FALLBACK','ANGLE_FALLBACK','SCHEDULE_FALLBACK','ENDTYPE_FALLBACK','FACING_FALLBACK'].includes(w));
 import {segmentFrame} from '../core/engineering/pipe-attachments.js';
 export function getInsertDefaults(component = 'VALVE', shellApi) {
   const selected = shellApi?.getSelectedComponent?.();
@@ -47,17 +48,19 @@ export function getInsertDefaults(component = 'VALVE', shellApi) {
     subtype: defaults.subtype,
     size: defaults.size,
     rating: defaults.rating,
-    facing: defaults.facing,
+    schedule:defaults.schedule,
+    facing: upper==='TEE'?undefined:defaults.facing,
     endType: defaults.endType,
     angle: defaults.angle,
     branchSize: defaults.branchSize,
   };
   const result = shellApi?.resolveComponent?.(query);
-  if (result && result.ok && result.resolved) {
+  if(result?.ok&&incompatibleDimension(result)){defaults.warnings=[...result.warnings,'Catalog dimensions incompatible; enter actual dimensions'];defaults.alternatives=result.alternatives||[];defaults.provenance='manual';}
+  else if (result && result.ok && result.resolved) {
     defaults.length = result.resolved.length || '';
     defaults.weight = result.resolved.weight || '';
     if (upper === 'TEE') {
-      defaults.branchLength = result.resolved.branchLength || result.resolved.length || '';
+      defaults.branchLength = result.resolved.branchCenterToEnd || result.resolved.branchLength || '';
     }
     defaults.provenance = result.source || 'master-db';
     defaults.resolvedMatchKey = result.matchKey || null;
@@ -75,6 +78,7 @@ export function applyResolverResult(insertContext = {}, result = null) {
       alternatives: result?.alternatives || [],
     };
   }
+  if(incompatibleDimension(result))return {...insertContext,length:insertContext.provenance==='manual'?insertContext.length:'',branchLength:insertContext.provenance==='manual'?insertContext.branchLength:'',weight:insertContext.provenance==='manual'?insertContext.weight:'',provenance:'manual',warnings:[...result.warnings,'Catalog dimensions incompatible; enter actual dimensions'],alternatives:result.alternatives||[]};
   const resolved = result.resolved || {};
   const keepManual = String(insertContext.provenance || '').toLowerCase() === 'manual';
   return {
@@ -97,7 +101,7 @@ export function applyResolverResult(insertContext = {}, result = null) {
     revision: insertContext.revision || resolved.revision || '',
     datasetVersion: insertContext.datasetVersion || resolved.datasetVersion || '',
     length: keepManual && insertContext.length !== '' ? insertContext.length : (resolved.length ?? insertContext.length ?? ''),
-    branchLength: keepManual && insertContext.branchLength !== '' ? insertContext.branchLength : (resolved.branchLength ?? insertContext.branchLength ?? ''),
+    branchLength: keepManual && insertContext.branchLength !== '' ? insertContext.branchLength : (resolved.branchCenterToEnd ?? resolved.branchLength ?? insertContext.branchLength ?? ''),
     weight: keepManual && insertContext.weight !== '' ? insertContext.weight : (resolved.weight ?? insertContext.weight ?? ''),
     provenance: result.source || 'master-db',
     alternatives: result.alternatives || [],
@@ -112,7 +116,8 @@ export function resolveInsertContext(insertContext = {}, shellApi, options = {})
     subtype: insertContext.subtype,
     size: insertContext.size,
     rating: insertContext.rating,
-    facing: insertContext.facing,
+    schedule:insertContext.schedule,
+    facing: insertContext.component==='TEE'?undefined:insertContext.facing,
     endType: insertContext.endType,
     angle: insertContext.angle !== '' ? Number(insertContext.angle) : undefined,
     branchSize: insertContext.branchSize,
