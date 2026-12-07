@@ -1,4 +1,4 @@
-import {splitRouteRecord,localTopologyTypes} from '../../editor/local-topology-command.js';
+import {editTopologyRecord,localTopologyTypes} from '../../editor/local-topology-command.js';
 import {editLocalNodes,localNodeTypes} from '../../editor/local-node-command.js';
 import {applyPublishedModelDelta} from '../../editor/published-model-delta.js';
 import {assembleStoredHistory} from '../../core/engineering/history-storage.js';
@@ -35,7 +35,7 @@ function execute(operation){
    const local=capture.original&&capture.commands.length===1&&localNodeTypes.has(capture.commands[0].type);
    const topology=capture.original&&capture.commands.length===1&&localTopologyTypes.has(capture.commands[0].type);
    const lookup=(kind,id)=>store.getRecord(capture.id,kind,id);
-   const prepared=local?{id:capture.id,route:editLocalNodes(capture.original,capture.commands[0],lookup)}:topology?{id:capture.id,route:splitRouteRecord(capture.original,capture.commands[0],lookup)}:prepareRouteCommand(capture);
+   const prepared=local?{id:capture.id,route:editLocalNodes(capture.original,capture.commands[0],lookup)}:topology?{id:capture.id,...editTopologyRecord(capture.original,capture.commands[0],lookup)}:prepareRouteCommand(capture);
    patch=mergePreparedRoute(before,capture,prepared);command=createCommand('ROUTE_PREPARED_TRANSACTION',{commands:capture.commands},{source:capture.commands[0].meta?.source||'worker'});result={kind:'route',routeId:capture.id};
   }
  }else if(operation.kind==='auxiliary'){

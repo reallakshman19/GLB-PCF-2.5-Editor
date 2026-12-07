@@ -1,3 +1,4 @@
+import {fittingRefs} from '../core/engineering/legacy-fitting-ports.js';
 import { registerDefaultRouteHandlers } from './route-engine-handlers.js';
 import { getCommandHandler } from './command-handlers.js';
 import { CommandTypes } from './command-types.js';
@@ -14,7 +15,9 @@ export function captureRouteCommand(state,commands,{getRoute}={}){
   if(!commands.every((c,i)=>c.payload.routeId===id&&(editing.has(c.type)||(i===0&&creating.has(c.type)))))throw Error('Unsupported scoped route transaction');
   const original=getRoute?getRoute(id):state.model.routes.find(r=>r.id===id)||null;
   if(creating.has(first.type)?original:!original)throw Error(creating.has(first.type)?'Route already exists':'Route not found');
-  return {id,original,commands:structuredClone(commands)};
+  const prepared=structuredClone(commands);
+  for(const c of prepared)if(c.type===CommandTypes.DELETE_PIPE_ATTACHMENT&&c.payload.heal){const protectedPorts=new Set();for(const l of state.model.connections||[])for(const r of [l.a,l.b])if(r?.routeId===id)protectedPorts.add(r.nodeId);for(const comp of state.model.components||[])for(const r of fittingRefs(comp))if(r.routeId===id)protectedPorts.add(r.nodeId);c.payload.protectedPorts=[...protectedPorts];}
+  return {id,original,commands:prepared};
 }
 
 // Same production handlers are used in worker and fallback. No model mutation
@@ -28,7 +31,7 @@ export function prepareRouteCommand({id,original,commands}){
   }
   const route=state.model.routes.find(r=>r.id===id);
   if(!route)throw Error('Prepared route missing');
-  return {id,route};
+  return {id,route,warnings:state.diagnostics?.networkWarnings};
 }
 
 export function mergePreparedRoute(state,capture,prepared){
@@ -38,5 +41,5 @@ export function mergePreparedRoute(state,capture,prepared){
   const next=routes.slice();
   if(idx<0)next.push(prepared.route);else next[idx]=prepared.route;
   return {model:{...state.model,routes:next},selection:{...state.selection,activeRouteId:capture.id,ids:[capture.id]},
-    diagnostics:{...state.diagnostics,metrics:{...state.diagnostics?.metrics,lastRouteId:capture.id,lastCommandType:capture.commands.at(-1).type}}};
+    diagnostics:{...state.diagnostics,...(prepared.warnings?.length?{networkWarnings:prepared.warnings}:{}),metrics:{...state.diagnostics?.metrics,lastRouteId:capture.id,lastCommandType:capture.commands.at(-1).type}}};
 }

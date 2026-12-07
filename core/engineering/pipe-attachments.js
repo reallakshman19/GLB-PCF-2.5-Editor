@@ -31,8 +31,8 @@ function branchAxis(axis,direction){
   const ref=Math.abs(axis.z)<0.9?{x:0,y:0,z:1}:{x:1,y:0,z:0};
   return unit(add(ref,axis,-dot(ref,axis)));
 }
-export function insertPipeAttachment(route,payload){
-  const f=segmentFrame(route,payload.segmentId);
+export function insertPipeAttachment(route,payload,access=null){
+  const f=segmentFrame(route,payload.segmentId,access?.frame);
   if(!f)throw Error('Selected pipe segment no longer exists');
   const type=String(payload.component||'').toUpperCase(),id=payload.id||uid();
   const station=payload.stationMm===''||payload.stationMm==null?f.length/2:Number(payload.stationMm);
@@ -40,7 +40,7 @@ export function insertPipeAttachment(route,payload){
   const point=add(f.a,f.axis,station);
   const record={id,type,payload:{...payload,id,routeId:route.id},anchor:{segmentId:f.segment.id,fraction:station/f.length},lastPoint:point};
   route.engineering ||= [];
-  if(route.engineering.some(e=>e.id===id))throw Error('Duplicate attached component ID');
+  if(access?access.get('engineering',id):route.engineering.some(e=>e.id===id))throw Error('Duplicate attached component ID');
   if(type==='SUPPORT'){
     record.restraints=supportRestraints(payload.supportType||payload.subtype);
     route.engineering.push(record);return record;
@@ -60,7 +60,7 @@ export function insertPipeAttachment(route,payload){
   const s2={...f.segment,id:uid(),from:n2.id,orientation:classifySegmentOrientation(n2,f.b)};
   // Keep the existing route end as the last node for LINE continuation.
   route.nodes.splice(Math.max(0,route.nodes.length-1),0,n1,n2);
-  route.segments.splice(route.segments.indexOf(f.segment),1,s1,s2);
+  route.segments.splice(access?access.index.segments.get(f.segment.id):route.segments.indexOf(f.segment),1,s1,s2);
   record.anchor=null;record.ports={runIn:n1.id,runOut:n2.id};
   if(type==='TEE'){
     const p=add(point,branch,branchLength),n=createRouteNode(uid(),p.x,p.y,p.z);
@@ -70,7 +70,7 @@ export function insertPipeAttachment(route,payload){
   record.sourceSegmentId=f.segment.id;
   // Rehome existing supports on either remaining pipe. Those within the
   // fitting face-to-face span are retained as unresolved, not silently moved.
-  for(const e of route.engineering){
+  for(const e of access?(access.index.bySegment.get(f.segment.id)||[]).map(id=>route.engineering[access.index.attachments.get(id)]):route.engineering){
     if(e.anchor?.segmentId!==f.segment.id)continue;
     const d=e.anchor.fraction*f.length;
     if(d<=station-length/2){e.anchor={segmentId:s1.id,fraction:d/(station-length/2)};}
@@ -84,11 +84,11 @@ export function insertPipeAttachment(route,payload){
   }
   route.engineering.push(record);return record;
 }
-export function extendTeeBranch(route,{id,dx,dy,dz,nodeId,segmentId}){
-  const record=route.engineering?.find(e=>e.id===id&&e.type==='TEE'),port=record?.ports?.branch;
-  const a=route.nodes.find(n=>n.id===port);
+export function extendTeeBranch(route,{id,dx,dy,dz,nodeId,segmentId},access=null){
+  const record=access?access.get('engineering',id):route.engineering?.find(e=>e.id===id&&e.type==='TEE'),port=record?.type==='TEE'?record.ports?.branch:null;
+  const a=access?access.get('nodes',port):route.nodes.find(n=>n.id===port);
   if(!a)throw Error('Tee branch port unresolved');
-  if(route.segments.some(s=>s.from===port||s.to===port))throw Error('Branch already connected; continue from its pipe end');
+  if(access?(access.index.incident.get(port)||[]).length:route.segments.some(s=>s.from===port||s.to===port))throw Error('Branch already connected; continue from its pipe end');
   const delta={x:Number(dx),y:Number(dy),z:Number(dz)};
   if(![delta.x,delta.y,delta.z].every(Number.isFinite)||mag(delta)<=EPS)throw Error('Enter a nonzero XYZ branch displacement');
   const p=add(a,delta,1),b=createRouteNode(nodeId||uid(),p.x,p.y,p.z);
@@ -99,22 +99,24 @@ export function extendTeeBranch(route,{id,dx,dy,dz,nodeId,segmentId}){
 }
 // Explicit healing only when the adjacent straight pipes are compatible and
 // the branch is unused. Otherwise keep an open gap and the original geometry.
-export function removePipeAttachment(route,id,{heal=false}={}){
-  const record=route.engineering?.find(e=>e.id===id);
+export function removePipeAttachment(route,id,{heal=false}={},access=null){
+  const record=access?access.get('engineering',id):route.engineering?.find(e=>e.id===id);
   if(!record)return false;
   if(heal&&record.ports){
     const {runIn,runOut,branch}=record.ports;
-    const left=route.segments.filter(s=>s.to===runIn),right=route.segments.filter(s=>s.from===runOut);
-    const touches=route.segments.filter(s=>[runIn,runOut,branch].filter(Boolean).some(n=>s.from===n||s.to===n));
-    if(left.length!==1||right.length!==1||touches.length!==2||route.engineering.some(e=>e!==record&&e.ports&&Object.values(e.ports).some(n=>Object.values(record.ports).includes(n))))return false;
-    const l=segmentFrame(route,left[0].id),r=segmentFrame(route,right[0].id);
+    const ports=[runIn,runOut,branch].filter(Boolean);
+    const touches=access?[...new Set(ports.flatMap(n=>access.index.incident.get(n)||[]))].map(id=>access.get('segments',id)):route.segments.filter(s=>ports.some(n=>s.from===n||s.to===n));
+    const left=touches.filter(s=>s.to===runIn),right=touches.filter(s=>s.from===runOut);
+    const otherPort=access?ports.some(n=>(access.index.byNode.get(n)||[]).some(other=>other!==id)):route.engineering.some(e=>e!==record&&e.ports&&Object.values(e.ports).some(n=>ports.includes(n)));
+    if(left.length!==1||right.length!==1||touches.length!==2||otherPort)return false;
+    const l=segmentFrame(route,left[0].id,access?.frame),r=segmentFrame(route,right[0].id,access?.frame);
     if(!l||!r||dot(l.axis,r.axis)<1-1e-8||JSON.stringify(l.segment.properties||{})!==JSON.stringify(r.segment.properties||{}))return false;
     const bridge=sub(r.a,l.b),bridgeAxis=unit(bridge);
     if(!bridgeAxis||dot(bridgeAxis,l.axis)<1-1e-8)return false;
     const merged={...l.segment,id:uid(),to:r.b.id,orientation:classifySegmentOrientation(l.a,r.b)};
     const total=mag(sub(r.b,l.a)),offset=mag(sub(r.a,l.a));
     if(total<=EPS)return false;
-    for(const e of route.engineering){
+    for(const e of access?[...new Set([l.segment.id,r.segment.id].flatMap(s=>access.index.bySegment.get(s)||[]))].map(id=>route.engineering[access.index.attachments.get(id)]):route.engineering){
       if(e.anchor?.segmentId===l.segment.id)e.anchor={segmentId:merged.id,fraction:e.anchor.fraction*l.length/total};
       else if(e.anchor?.segmentId===r.segment.id)e.anchor={segmentId:merged.id,fraction:(offset+e.anchor.fraction*r.length)/total};
     }

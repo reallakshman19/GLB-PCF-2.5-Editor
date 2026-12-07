@@ -14,7 +14,7 @@ export function appendEngineeringAttachmentEditor(container,component,engine,{on
  const button=(title,fn)=>{const b=el('button',title);b.type='button';b.addEventListener('click',fn);return b;};
  async function run(type,payload){
   try{const result=await engine.executePrepared([createCommand(type,{routeId,id,...payload},{source:'engineering-attachment-inspector'})],{isCurrent});
-   if(result&&isCurrent()){status.textContent='Applied';onChange();}
+   if(result&&isCurrent()){status.textContent=engine.getState().diagnostics?.networkWarnings?.join('; ')||'Applied';onChange();}
   }catch(e){status.textContent=e.message;}
  }
  if(record.type==='TEE'&&record.ports?.branch){
@@ -22,7 +22,7 @@ export function appendEngineeringAttachmentEditor(container,component,engine,{on
   const v=['X','Y','Z'].map(k=>input(k,'number',0));v.forEach(f=>root.append(f.wrap));
   root.append(button('Connect branch pipe',()=>run(CommandTypes.EXTEND_TEE_BRANCH,{dx:v[0].control.value,dy:v[1].control.value,dz:v[2].control.value})));
  }
- if(record.ports)root.append(button('Remove fitting and heal straight pipe',()=>run(CommandTypes.DELETE_PIPE_ATTACHMENT,{heal:true})));
+ if(record.ports)root.append(button('Remove fitting and heal straight pipe',()=>run(CommandTypes.DELETE_PIPE_ATTACHMENT,{heal:true,removeOnHealFailure:true})));
  if(record.type==='SUPPORT'){
   root.append(el('div','Support restraints'));
   for(const [index,restraint] of (record.restraints||[]).entries()){

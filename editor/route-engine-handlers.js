@@ -1,4 +1,4 @@
-import {splitRouteRecord} from './local-topology-command.js';
+import {splitRouteRecord,editTopologyRecord,deleteRouteRecords} from './local-topology-command.js';
 import {editLocalNodes} from './local-node-command.js';
 import {recoverFittingIdentities} from '../core/engineering/recover-fitting-identities.js';
 import {bindFittingPort} from '../core/engineering/legacy-fitting-ports.js';
@@ -96,29 +96,26 @@ export function registerDefaultRouteHandlers() {
   registerCommandHandler(CommandTypes.ROUTE_DELETE, (state, command) => {
     const { routeId, segmentId, nodeId } = command.payload;
     if (segmentId || nodeId) {
-      const { index, route } = getRouteOrThrow(state, routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = clone(route);
-      const lookup=nextRoute.engineering?.length?createAttachmentLookup(nextRoute):null;
-      for(const e of nextRoute.engineering||[]){const g=resolvePipeAttachment(nextRoute,e,lookup);e.lastPoint=g.origin;}
-      if (segmentId) nextRoute.segments = nextRoute.segments.filter((s) => s.id !== segmentId);
-      if (nodeId) { nextRoute.nodes = nextRoute.nodes.filter((n) => n.id !== nodeId); nextRoute.segments = nextRoute.segments.filter((s) => s.from !== nodeId && s.to !== nodeId); }
+      const { index, route } = getRouteOrThrow(state, routeId), nextRoutes = [...(state.model.routes || [])], nextRoute=deleteRouteRecords(route,{segmentId,nodeId});
       nextRoutes[index] = nextRoute;
       return patchStateWithRoute(state, nextRoutes, nextRoute.id, command.type);
     }
     return patchStateWithRoute(state, (state.model?.routes || []).filter((route) => route.id !== command.payload.routeId), null, command.type);
   });
   registerCommandHandler(CommandTypes.INSERT_PIPE_ATTACHMENT,(state,command)=>{
-    const {index,route}=getRouteOrThrow(state,command.payload.routeId),next=copyRouteForTopology(route,[command.payload.segmentId]),routes=[...state.model.routes];
-    insertPipeAttachment(next,command.payload);routes[index]=next;
-    return patchStateWithRoute(state,routes,route.id,command.type);
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice(),result=editTopologyRecord(route,command);
+    routes[index]=result.route;const patch=patchStateWithRoute(state,routes,route.id,command.type);
+    if(result.warnings?.length)patch.diagnostics.networkWarnings=result.warnings;return patch;
   });
   registerCommandHandler(CommandTypes.DELETE_PIPE_ATTACHMENT,(state,command)=>{
-    const {index,route}=getRouteOrThrow(state,command.payload.routeId),next=clone(route),routes=[...state.model.routes];
-    if(!removePipeAttachment(next,command.payload.id,{heal:command.payload.heal===true}))throw Error('Cannot heal connected or incompatible fitting; use ordinary removal to retain an open gap');routes[index]=next;
-    return patchStateWithRoute(state,routes,route.id,command.type);
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice(),result=editTopologyRecord(route,command);
+    routes[index]=result.route;const patch=patchStateWithRoute(state,routes,route.id,command.type);
+    if(result.warnings?.length)patch.diagnostics.networkWarnings=result.warnings;return patch;
   });
   registerCommandHandler(CommandTypes.EXTEND_TEE_BRANCH,(state,command)=>{
-    const {index,route}=getRouteOrThrow(state,command.payload.routeId),next=clone(route),routes=[...state.model.routes];
-    extendTeeBranch(next,command.payload);routes[index]=next;return patchStateWithRoute(state,routes,route.id,command.type);
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice(),result=editTopologyRecord(route,command);
+    routes[index]=result.route;const patch=patchStateWithRoute(state,routes,route.id,command.type);
+    if(result.warnings?.length)patch.diagnostics.networkWarnings=result.warnings;return patch;
   });
   registerCommandHandler(CommandTypes.SET_SUPPORT_RESTRAINT,(state,command)=>{
     const {index,route}=getRouteOrThrow(state,command.payload.routeId),next=copyRouteForProperty(route,{id:command.payload.id}),routes=[...state.model.routes];

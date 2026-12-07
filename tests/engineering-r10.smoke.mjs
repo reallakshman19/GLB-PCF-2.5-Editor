@@ -424,3 +424,21 @@ test('live record split preserves exact support positions, unrelated record iden
  const orphan=engine.getRoutes()[0].engineering.find(e=>e.id==='left');assert.equal(orphan.anchor,null);assert.deepEqual(orphan.lastPoint,{x:200,y:0,z:0});assert.match(orphan.warning,/unresolved/);
  }finally{engine.dispose();}
 });
+
+test('canonical attachment edits preserve untouched records and refuse destructive healing while permitting warned removal',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:liveWorker}});
+ try{
+ const id='topology',route={id,spec:{size:'100'},nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:1000,y:0,z:0},{id:'c',x:2000,y:0,z:0}],segments:[{id:'s',from:'a',to:'b',kind:'PIPE'},{id:'t',from:'b',to:'c',kind:'PIPE'}],engineering:[]};
+ insertPhysicalAttachment(route,{id:'S',component:'SUPPORT',segmentId:'t',stationMm:250,supportType:'REST'});
+ e.replaceProject({model:{routes:[route],components:[],guides:[]},selection:{activeRouteId:id,ids:[id]}});
+ const before=e.getRoutes()[0],cmd=(type,payload)=>e.executePrepared([{type,payload:{routeId:id,...payload}}]);
+ await cmd('INSERT_PIPE_ATTACHMENT',{id:'T',component:'TEE',segmentId:'s',stationMm:500,length:100,branchLength:150,facing:'Y+',branchSize:'80'});
+ let r=e.getRoutes()[0];assert.equal(r.engineering[0],before.engineering[0]);assert.equal(r.segments.at(-1),before.segments[1]);
+ await cmd('EXTEND_TEE_BRANCH',{id:'T',dx:0,dy:200,dz:0});const extended=e.getRoutes()[0];assert.equal(extended.engineering[0],before.engineering[0]);
+ await assert.rejects(cmd('DELETE_PIPE_ATTACHMENT',{id:'T',heal:true}),/Cannot heal/);assert.equal(e.getRoutes()[0],extended);
+ await cmd('DELETE_PIPE_ATTACHMENT',{id:'T',heal:true,removeOnHealFailure:true});r=e.getRoutes()[0];
+ assert.equal(r.nodes,extended.nodes);assert.deepEqual(r.segments,extended.segments);assert.equal(r.engineering.length,1);assert.match(e.getState().diagnostics.networkWarnings.join('; '),/open gap/);
+ assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getRoutes()[0],extended);
+ await e.executeAsync({type:'ROUTE_DELETE',payload:{routeId:id,segmentId:'t'}});const support=e.getRoutes()[0].engineering.find(x=>x.id==='S');assert.equal(support.anchor,null);assert.deepEqual(support.lastPoint,{x:1250,y:0,z:0});
+ }finally{e.dispose();}
+});
