@@ -7,7 +7,7 @@ export function routeRecordDelta(before,after){
  for(const [k,v] of Object.entries(after))if(!collections.includes(k)&&!same(before[k],v))fields[k]=v;
  for(const k of collections){
   const a=before[k],b=after[k];
-  if(a===undefined&&b===undefined)continue;
+  if(a===b)continue;
   if(b===undefined){records[k]={unset:true};continue;}
   const old=new Map((a||[]).map(v=>[v.id,v])),next=new Map(b.map(v=>[v.id,v]));
   const upserts=b.filter(v=>!same(old.get(v.id),v)),removed=[...old.keys()].filter(id=>!next.has(id));

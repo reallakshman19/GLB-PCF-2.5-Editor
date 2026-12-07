@@ -20,6 +20,7 @@ export function getRouteOrThrow(state, routeId) {
 }
 const diagnosticsMetricCache = new WeakMap();
 export function buildDiagnostics(state, routeId, commandType) {
+  if(state.diagnostics?.deferMetrics)return {...state.diagnostics,metrics:{...state.diagnostics.metrics,lastRouteId:routeId||null,lastCommandType:commandType}};
   const perRoute = (state.model.routes || []).map(route => {
     let m = diagnosticsMetricCache.get(route);
     if (!m) { m = routeMetrics(route); diagnosticsMetricCache.set(route,m); }

@@ -1,3 +1,4 @@
+import {copyRouteNodes,copyRouteForProperty,copyRouteForTopology} from './route-copy-on-write.js';
 import {setRouteSpecificationProperty} from '../core/engineering/specification-registry.js';
 import {insertPipeAttachment,remapSplitAttachments,segmentFrame,resolvePipeAttachment,createAttachmentLookup,extendTeeBranch,removePipeAttachment,setSupportRestraint} from '../core/engineering/pipe-attachments.js';
 import {setEngineeringProperty} from '../core/engineering/engineering-properties.js';
@@ -11,11 +12,6 @@ import {
 } from './route-engine-utils.js';
 
 const defaultHandlersRegistered = () => !!getCommandHandler(CommandTypes.ROUTE_START);
-function moveNodeAndReclassify(route, node, nextPoint) {
-  node.x = nextPoint.x; node.y = nextPoint.y; node.z = nextPoint.z;
-  const nodeIndex = routeNodeIndex(route);
-  for (const seg of route.segments) if (seg.from === node.id || seg.to === node.id) seg.orientation = classifySegmentOrientation(nodeIndex[seg.from], nodeIndex[seg.to]);
-}
 function splitSegmentInRoute(route, segIndex, point, nodeId = uid('node')) {
   const segment = route.segments[segIndex], nodeIndex = routeNodeIndex(route), a = nodeIndex[segment.from], b = nodeIndex[segment.to];
   const splitPoint = point ? normalizePoint(point) : { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 };
@@ -38,32 +34,34 @@ export function registerDefaultRouteHandlers() {
     return patchStateWithRoute(state, [...(state.model?.routes || []), route], route.id, command.type);
   });
   registerCommandHandler(CommandTypes.ROUTE_SEGMENT_ADD, (state, command) => {
-    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = clone(route);
+    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = {...route,nodes:route.nodes.slice(),segments:route.segments.slice()};
     const lastNode = nextRoute.nodes[nextRoute.nodes.length - 1], target = resolveTargetPoint(nextRoute, command.payload);
     if (pointsEqual(lastNode, target)) throw new Error('Route segment target matches last node');
     const nextNode = createRouteNode(command.payload.nodeId || uid('node'), target.x, target.y, target.z);
     nextRoute.nodes.push(nextNode);
     const segment=createRouteSegment(command.payload.segmentId || uid('segment'),lastNode.id,nextNode.id,command.payload.kind||'PIPE',classifySegmentOrientation(lastNode,nextNode));
-    const prior=nextRoute.segments.find(s=>s.to===lastNode.id);
+    const tail=nextRoute.segments.at(-1),prior=tail?.to===lastNode.id?tail:nextRoute.segments.find(s=>s.to===lastNode.id);
     if(prior?.properties)segment.properties=clone(prior.properties);
     nextRoute.segments.push(segment);
     nextRoutes[index] = nextRoute;
     return patchStateWithRoute(state, nextRoutes, nextRoute.id, command.type);
   });
   registerCommandHandler(CommandTypes.ROUTE_SEGMENT_EDIT, (state, command) => {
-    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = clone(route);
-    const segment = nextRoute.segments.find((seg) => seg.id === command.payload.segmentId);
+    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])];
+    const segment = route.segments.find((seg) => seg.id === command.payload.segmentId);
     if (!segment) throw new Error(`Segment not found: ${command.payload.segmentId}`);
-    const nodeId = command.payload.endpoint === 'from' ? segment.from : segment.to, node = nextRoute.nodes.find((item) => item.id === nodeId);
+    const nodeId = command.payload.endpoint === 'from' ? segment.from : segment.to, node = route.nodes.find((item) => item.id === nodeId);
     if (!node) throw new Error(`Node not found: ${nodeId}`);
-    moveNodeAndReclassify(nextRoute, node, command.payload.absolute ? normalizePoint(command.payload.absolute) : { x: node.x + Number(command.payload.dx || 0), y: node.y + Number(command.payload.dy || 0), z: node.z + Number(command.payload.dz || 0) });
+    const point=command.payload.absolute?normalizePoint(command.payload.absolute):{x:node.x+Number(command.payload.dx||0),y:node.y+Number(command.payload.dy||0),z:node.z+Number(command.payload.dz||0)};
+    const nextRoute=copyRouteNodes(route,[node.id],n=>({...n,...point}));
     nextRoutes[index] = nextRoute;
     return patchStateWithRoute(state, nextRoutes, nextRoute.id, command.type);
   });
   registerCommandHandler(CommandTypes.ROUTE_NODE_MOVE, (state, command) => {
-    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = clone(route), node = nextRoute.nodes.find((item) => item.id === command.payload.nodeId);
+    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], node = route.nodes.find((item) => item.id === command.payload.nodeId);
     if (!node) throw new Error(`Node not found: ${command.payload.nodeId}`);
-    moveNodeAndReclassify(nextRoute, node, command.payload.absolute ? normalizePoint(command.payload.absolute) : { x: node.x + Number(command.payload.dx || 0), y: node.y + Number(command.payload.dy || 0), z: node.z + Number(command.payload.dz || 0) });
+    const point=command.payload.absolute?normalizePoint(command.payload.absolute):{x:node.x+Number(command.payload.dx||0),y:node.y+Number(command.payload.dy||0),z:node.z+Number(command.payload.dz||0)};
+    const nextRoute=copyRouteNodes(route,[node.id],n=>({...n,...point}));
     nextRoutes[index] = nextRoute;
     return patchStateWithRoute(state, nextRoutes, nextRoute.id, command.type);
   });
@@ -76,12 +74,9 @@ export function registerDefaultRouteHandlers() {
     return patchStateWithRoute(state, [...(state.model?.routes || []), route], route.id, command.type);
   });
   registerCommandHandler(CommandTypes.ROUTE_STRETCH, (state, command) => {
-    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = clone(route), nodeIds = Array.isArray(command.payload.nodeId) ? command.payload.nodeId : [command.payload.nodeId], delta = normalizeAxisDelta(command.payload);
-    const nodes = nextRoute.nodes.filter((n) => nodeIds.includes(n.id));
-    if (!nodes.length) throw new Error('No valid nodes found for stretch');
-    for (const node of nodes) { node.x += delta.dx; node.y += delta.dy; node.z += delta.dz; }
-    const nodeIndex = routeNodeIndex(nextRoute);
-    for (const seg of nextRoute.segments) if (nodeIds.includes(seg.from) || nodeIds.includes(seg.to)) seg.orientation = classifySegmentOrientation(nodeIndex[seg.from], nodeIndex[seg.to]);
+    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nodeIds = Array.isArray(command.payload.nodeId) ? command.payload.nodeId : [command.payload.nodeId], delta = normalizeAxisDelta(command.payload);
+    const nextRoute=copyRouteNodes(route,nodeIds,n=>({...n,x:n.x+delta.dx,y:n.y+delta.dy,z:n.z+delta.dz}));
+    if(!nextRoute)throw Error('No valid nodes found for stretch');
     nextRoutes[index] = nextRoute;
     return patchStateWithRoute(state, nextRoutes, nextRoute.id, command.type);
   });
@@ -102,7 +97,7 @@ export function registerDefaultRouteHandlers() {
     return patchStateWithRoute(state, nextRoutes, nextRoute.id, command.type);
   });
   registerCommandHandler(CommandTypes.ROUTE_BREAK, (state, command) => {
-    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = clone(route), segIndex = nextRoute.segments.findIndex((seg) => seg.id === command.payload.segmentId);
+    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = copyRouteForTopology(route,[command.payload.segmentId]), segIndex = nextRoute.segments.findIndex((seg) => seg.id === command.payload.segmentId);
     if (segIndex < 0) throw new Error(`Segment not found: ${command.payload.segmentId}`);
     splitSegmentInRoute(nextRoute, segIndex, command.payload.point);
     nextRoutes[index] = nextRoute;
@@ -119,7 +114,7 @@ export function registerDefaultRouteHandlers() {
     return { model: { ...(state.model || {}), guides: (state.model?.guides || []).filter((g) => !idList.includes(g.id)) } };
   });
   registerCommandHandler(CommandTypes.ROUTE_SPLIT_SEGMENT, (state, command) => {
-    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = clone(route), segIndex = nextRoute.segments.findIndex((seg) => seg.id === command.payload.segmentId);
+    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = copyRouteForTopology(route,[command.payload.segmentId]), segIndex = nextRoute.segments.findIndex((seg) => seg.id === command.payload.segmentId);
     if (segIndex < 0) throw new Error(`Segment not found: ${command.payload.segmentId}`);
     splitSegmentInRoute(nextRoute, segIndex, command.payload.point, command.payload.nodeId || uid('node'));
     nextRoutes[index] = nextRoute;
@@ -139,7 +134,7 @@ export function registerDefaultRouteHandlers() {
     return patchStateWithRoute(state, (state.model?.routes || []).filter((route) => route.id !== command.payload.routeId), null, command.type);
   });
   registerCommandHandler(CommandTypes.INSERT_PIPE_ATTACHMENT,(state,command)=>{
-    const {index,route}=getRouteOrThrow(state,command.payload.routeId),next=clone(route),routes=[...state.model.routes];
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),next=copyRouteForTopology(route,[command.payload.segmentId]),routes=[...state.model.routes];
     insertPipeAttachment(next,command.payload);routes[index]=next;
     return patchStateWithRoute(state,routes,route.id,command.type);
   });
@@ -153,11 +148,11 @@ export function registerDefaultRouteHandlers() {
     extendTeeBranch(next,command.payload);routes[index]=next;return patchStateWithRoute(state,routes,route.id,command.type);
   });
   registerCommandHandler(CommandTypes.SET_SUPPORT_RESTRAINT,(state,command)=>{
-    const {index,route}=getRouteOrThrow(state,command.payload.routeId),next=clone(route),routes=[...state.model.routes];
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),next=copyRouteForProperty(route,{id:command.payload.id}),routes=[...state.model.routes];
     setSupportRestraint(next,command.payload);routes[index]=next;return patchStateWithRoute(state,routes,route.id,command.type);
   });
   registerCommandHandler(CommandTypes.SET_ENGINEERING_PROPERTY,(state,command)=>{
-    const {index,route}=getRouteOrThrow(state,command.payload.routeId),next=clone(route),routes=[...state.model.routes];
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),next=copyRouteForProperty(route,command.payload),routes=[...state.model.routes];
     const {id,segmentId,key,value}=command.payload;
     const entity=id?next.engineering?.find(e=>e.id===id):segmentId?next.segments.find(e=>e.id===segmentId):null;
     if((id||segmentId)&&!entity)throw Error('Engineering entity no longer exists');

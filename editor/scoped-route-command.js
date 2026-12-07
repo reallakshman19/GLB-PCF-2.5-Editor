@@ -21,7 +21,7 @@ export function captureRouteCommand(state,commands){
 // happens here; only one route is cloned, and unrelated routes are never sent.
 export function prepareRouteCommand({id,original,commands}){
   registerDefaultRouteHandlers();
-  let state={model:{routes:original?[original]:[],components:[],guides:[]},selection:{activeRouteId:id,ids:[id]},diagnostics:{metrics:{}}};
+  let state={model:{routes:original?[original]:[],components:[],guides:[]},selection:{activeRouteId:id,ids:[id]},diagnostics:{metrics:{},deferMetrics:true}};
   for(const command of commands){
     const patch=getCommandHandler(command.type)(state,command);
     state={...state,...patch};
