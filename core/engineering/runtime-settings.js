@@ -7,12 +7,15 @@ export const RUNTIME_SETTINGS=Object.freeze({
  agingMs:{label:'Queue priority aging (ms)',initial:2000,min:1,max:60000},
  authorityTimeoutMs:{label:'Authority response timeout (ms)',initial:15000,min:100,max:600000},
  hydrationChunkSize:{label:'Hydration records per message',initial:2048,min:1,max:65536},
- hydrationThreshold:{label:'Stream hydration above records',initial:4096,min:1,max:1000000}
+ hydrationThreshold:{label:'Stream hydration above records',initial:4096,min:1,max:1000000},
+ bendRadialSegments:{label:'Elbow circumferential segments',initial:12,min:6,max:128},
+ bendLongitudinalSegments:{label:'Elbow longitudinal segments',initial:24,min:4,max:256},
+ reducerRadialSegments:{label:'Reducer circumferential segments',initial:24,min:6,max:128}
 });
 export function normalizeRuntimeSettings(input={}){
  const out={};
  for(const [key,d] of Object.entries(RUNTIME_SETTINGS)){
-  const raw=input[key],n=raw===''||raw==null?NaN:Number(raw);
+  const raw=input?.[key],n=raw===''||raw==null?NaN:Number(raw);
   out[key]=Number.isInteger(n)&&n>=d.min&&n<=d.max?n:d.initial;
  }
  return out;

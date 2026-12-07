@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import * as FittingThree from 'three';
-import {buildReducerDraft,buildBendDraft} from '../js/vendor/buildDraftingScene.js';
+import {buildReducerDraft,buildBendDraft,configureFittingResolution} from '../js/vendor/buildDraftingScene.js';
 import {toThree as fittingPoint} from '../geometry/pipe-geometry.js';
 function wallVolume(geo){
  const pos=geo.attributes.position,idx=geo.index.array,edges=new Map();let signed=0;
@@ -33,4 +33,19 @@ test('circular elbow physical wall encloses analytic material volume, not filled
  const expected=Math.PI*(100**2-90**2)*Math.PI/2*1000*scale**3;
  assert.ok(Math.abs(wallVolume(mesh.geometry)-expected)/expected<.06);
  const bad=buildBendDraft({...c,geometry:{...g,ep2:{x:1000,y:0,z:600}}},'NavisDark');assert.notEqual(bad.geometry.userData.physicalWall,true);
+});
+
+test('configured geometry detail changes real tessellation without changing port dimensions',()=>{
+ const c={id:'reducer',type:'REDUCER',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:1000,y:0,z:0},odMm:200,wallThicknessMm:10,reducerSmallOdMm:100,reducerSmallWallThicknessMm:5}};
+ try{
+  configureFittingResolution({reducerRadialSegments:12});const a=buildReducerDraft(c,'NavisDark').geometry;
+  configureFittingResolution({reducerRadialSegments:48});const b=buildReducerDraft(c,'NavisDark').geometry;
+  assert.equal(a.attributes.position.count,48);assert.equal(b.attributes.position.count,192);
+  a.computeBoundingBox();b.computeBoundingBox();assert.deepEqual(a.boundingBox.min.toArray(),b.boundingBox.min.toArray());assert.deepEqual(a.boundingBox.max.toArray(),b.boundingBox.max.toArray());
+  const broken=b.clone();broken.setIndex(Array.from(b.index.array).slice(3));assert.throws(()=>wallVolume(broken),/closed oriented shell/);
+  // Positive control for the bore-intersection test: a truly filled cylinder
+  // must be hit by the very same through-axis ray used on the reducer.
+  const solid=new FittingThree.Mesh(new FittingThree.CylinderGeometry(.1,.1,1,48),new FittingThree.MeshBasicMaterial());solid.updateMatrixWorld(true);
+  assert.ok(new FittingThree.Raycaster(new FittingThree.Vector3(0,-2,0),new FittingThree.Vector3(0,1,0)).intersectObject(solid).length>0);
+ }finally{configureFittingResolution({});}
 });

@@ -399,3 +399,8 @@ test('reducer and tee outlets never inherit the larger pipe physical dimensions'
  const branch=derivePhysicalComponents([r]).filter(c=>c.type==='PIPE').at(-1);
  assert.equal(branch.geometry.odMm,88.9);assert.equal(branch.geometry.wallThicknessMm,4);
 });
+
+test('persisted null runtime policy is recoverable and configurable',()=>{
+ const storage={getItem:()=> 'null',setItem(){}},settings=createRuntimeSettings({storage});
+ assert.equal(settings.get().maxWorkers,4);assert.equal(settings.update({maxWorkers:2}).maxWorkers,2);
+});
