@@ -108,3 +108,14 @@ test('live authority denial resumes existing local preparation path with no dupl
  const e=createRouteEngine({liveAuthority:{workerFactory:()=>{throw Error('denied');}},preparation:{workerFactory:()=>{throw Error('denied');}}});
  try{const id=e.startRoute({x:0,y:0,z:0});await e.executePrepared([{type:'ROUTE_SEGMENT_ADD',payload:{routeId:id,to:{x:0,y:0,z:100}}}]);assert.equal(e.getActiveRoute().segments.length,1);assert.equal(e.getState().history.undoStack.length,2);}finally{e.dispose();}
 });
+
+import {triangleContact,analyzeMeshContacts} from '../core/engineering/mesh-surface-contact.js';
+test('mesh narrowphase detects crossing and coplanar contacts without AABB-only false positives',async()=>{
+ const a=[[0,0,0],[2,0,0],[0,2,0]],b=[[.2,.2,-1],[.2,.2,1],[.3,.3,0]],outside=[[1.5,1.5,0],[3,1.5,0],[1.5,3,0]];
+ assert.equal(triangleContact(a,b),true);assert.equal(triangleContact(a,outside),false);assert.equal(triangleContact(a,a),true);
+ const geometry=v=>({positions:Float64Array.from(v.flat()),indices:null,bounds:[...([0,1,2].map(k=>Math.min(...v.map(p=>p[k])))),...([0,1,2].map(k=>Math.max(...v.map(p=>p[k]))))]});
+ const matrix=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],entity=(id,type,geometry)=>({id,type,parts:[{geometry,matrix}]});
+ const snapshot={geometries:[geometry(a),geometry(b),geometry(outside)],entities:[entity('valve','VALVE',0),entity('equipment','EQUIPMENT',1),entity('pipe','PIPE',2)]};
+ const result=await analyzeMeshContacts(snapshot);assert.equal(result.counts.MESH_SURFACE_CONTACT,1);assert.equal(result.rows[0].otherId,'equipment');
+ const partial=await analyzeMeshContacts(snapshot,{maxPairs:0});assert.equal(partial.partial,true);
+});

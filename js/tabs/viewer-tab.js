@@ -1,3 +1,4 @@
+import {captureSolidContactSnapshot} from '../renderer/engineering-solid-snapshot.js';
 import {captureGlbReference} from '../../core/engineering/glb-reference.js';
 import {restoreEngineeringGLB} from '../glb/restoreEngineeringGLB.js';
 import { SceneRenderer } from '../renderer/scene-renderer.js';
@@ -37,7 +38,7 @@ let _resizeObserver = null;
 let _routeSpatial = null, _engineeringScheduler = null, _engineeringWorkspace = null;
 let _viewerUiStore = null, _viewerUiBindings = null, _routeEngine = null, _hudApi = null, _cadHudBridge = null;
 let _masterDbStore = null, _masterDbResolver = null, _masterDbPopup = null, _macroTerminalApi = null;
-let _cegGraph = null, _knownRouteCompIds = new Set(), _routeRenderSnapshot = new RouteGroupReconciler(), _autoFitEnabled = false;
+let _cegGraph = null, _routeRenderSnapshot = new RouteGroupReconciler(), _autoFitEnabled = false;
 
 function _exposeSceneRenderer(renderer) { if (typeof window !== 'undefined') window._sceneRenderer = renderer; }
 function getDomain() { return getActiveDomain(); }
@@ -79,8 +80,6 @@ function refreshScene(reason = 'refresh-scene', meta = {}) {
   const domain = getDomain();
   if (!_sceneRenderer || !domain) return;
   _sceneRenderer.loadComponents(getSceneComponents(), domain, _autoFitEnabled);
-  const routeDerived = _routeEngine?.getDerivedComponents?.() || [];
-  _knownRouteCompIds = new Set(routeDerived.map(c => c.id));
   _routeRenderSnapshot.reset(_routeEngine?.getState().model);
   _lastLoadMeta = buildLoadMeta(reason, meta);
   emit('model-loaded', _lastLoadMeta);
@@ -361,7 +360,7 @@ function destroyViewerTab() {
   _sceneRenderer = null;
   _cad.destroy();
   _cegGraph = null;
-  _autoFitEnabled = false; _knownRouteCompIds = new Set();
+  _autoFitEnabled = false;
   _routeRenderSnapshot = new RouteGroupReconciler();
   if (typeof window !== 'undefined') {
     window._sceneRenderer = null; window.__viewerShell = null; window.__viewerTab = null; window.__routeEngine = null;
@@ -505,7 +504,7 @@ export function initViewerTab() {
   });
   _engineeringScheduler=new EngineeringWorkScheduler();
   _routeEngine = createRouteEngine({preparation:{scheduler:_engineeringScheduler},liveAuthority:{scheduler:_engineeringScheduler}});
-  _engineeringWorkspace=attachEngineeringWorkspace({engine:_routeEngine,restoreReference:async ref=>{_sceneRenderer.clearReferenceGLB();_components=ref?.components||[];_cegGraph=ref?.graph||null;if(typeof window!=='undefined')window.__cegGraph=_cegGraph;if(ref?.kind==='glb')await _sceneRenderer.loadReferenceGLB(ref);},getExportSnapshot:()=>({sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine.getState().model}),scheduler:_engineeringScheduler,isCadActive:()=>_cad.hasDocument(),status:setViewerStatus,activate:()=>{if(_cad.session?.isDirty?.()&&!globalThis.confirm('Switch from current CAD drawing? Save DXF first if needed.'))return false;_cad.session?.clear?.();refreshScene('piping-workspace');return !_cad.hasDocument();},onRestore:warnings=>{selectComponent(null);refreshScene('engineering-project');setViewerStatus(warnings.length?warnings.join('; '):'Engineering project restored',warnings.length?'active':'ok');}});
+  _engineeringWorkspace=attachEngineeringWorkspace({engine:_routeEngine,getSolidSnapshot:isCurrent=>captureSolidContactSnapshot(getSceneComponents(),getDomain(),_sceneRenderer._glbReference.root,{isCurrent}),restoreReference:async ref=>{_sceneRenderer.clearReferenceGLB();_components=ref?.components||[];_cegGraph=ref?.graph||null;if(typeof window!=='undefined')window.__cegGraph=_cegGraph;if(ref?.kind==='glb')await _sceneRenderer.loadReferenceGLB(ref);},getExportSnapshot:()=>({sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine.getState().model}),scheduler:_engineeringScheduler,isCadActive:()=>_cad.hasDocument(),status:setViewerStatus,activate:()=>{if(_cad.session?.isDirty?.()&&!globalThis.confirm('Switch from current CAD drawing? Save DXF first if needed.'))return false;_cad.session?.clear?.();refreshScene('piping-workspace');return !_cad.hasDocument();},onRestore:warnings=>{selectComponent(null);refreshScene('engineering-project');setViewerStatus(warnings.length?warnings.join('; '):'Engineering project restored',warnings.length?'active':'ok');}});
   _routeSpatial = new RouteSpatialClient({scheduler:_engineeringScheduler,onWarning: message => appLogger.warn('ROUTE_SPATIAL_WORKER', {message})});
   _masterDbStore = createMasterDbStore();
   _masterDbResolver = createMasterDbResolver(_masterDbStore);

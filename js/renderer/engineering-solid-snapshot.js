@@ -1,0 +1,52 @@
+import * as THREE from 'three';
+import {canBatchPipe,pipeInstanceMatrix} from './engineering-pipe-batches.js';
+// Collect detached, actual production solid geometry only when analysis is
+// explicitly requested. Copy live GLB attributes; never transfer live buffers.
+export async function captureSolidContactSnapshot(components,domain,referenceRoot,{isCurrent=()=>true}={}){
+ const geometries=[],entities=[],excluded=[],geometryIds=new WeakMap();
+ const recordGeometry=g=>{
+  if(geometryIds.has(g))return geometryIds.get(g);
+  const a=g.getAttribute('position');if(!a||a.count<3)return null;
+  const positions=new Float64Array(a.count*3),bounds=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
+  for(let i=0;i<a.count;i++){const v=[a.getX(i),a.getY(i),a.getZ(i)];for(let k=0;k<3;k++){positions[i*3+k]=v[k];bounds[k]=Math.min(bounds[k],v[k]);bounds[k+3]=Math.max(bounds[k+3],v[k]);}}
+  if(!bounds.every(Number.isFinite))return null;
+  const index=g.getIndex(),indices=index?Uint32Array.from(index.array):null,id=geometries.length;
+  geometries.push({positions,indices,bounds});geometryIds.set(g,id);return id;
+ };
+ function collect(root,id,type,routeId=null,ports=[]){
+  const parts=[];root.updateMatrixWorld(true);
+  root.traverse(node=>{
+   if(!node.isMesh)return;
+   if(node.isSkinnedMesh||node.isInstancedMesh||node.morphTargetInfluences?.some(v=>v!==0)){excluded.push({id,reason:'Animated or instanced reference geometry not evaluated'});return;}
+   const geometry=recordGeometry(node.geometry);if(geometry!==null)parts.push({geometry,matrix:node.matrixWorld.elements.slice()});
+  });
+  if(parts.length)entities.push({id,type,routeId,ports,parts});else excluded.push({id,reason:'No static solid triangles'});
+ }
+ const pipeGeometry=new THREE.CylinderGeometry(1,1,1,16,1),pipeId=recordGeometry(pipeGeometry);
+ try{
+  for(let i=0;i<components.length;i++){
+   if(!isCurrent())throw Error('Solid contact analysis cancelled');
+   const c=components[i],g=c.geometry||{},routeId=c.attributes?.ROUTE_ID||c.metadata?.routeId||null,ports=[g.ep1,g.ep2,g.bp].filter(p=>p&&[p.x,p.y,p.z].every(Number.isFinite));
+   if(canBatchPipe(c))entities.push({id:c.id,type:'PIPE',routeId,ports,parts:[{geometry:pipeId,matrix:pipeInstanceMatrix(c).elements.slice()}]});
+   else if(['PIPE','VALVE','FLANGE','FLANGE_PAIR','TEE','REDUCER','ELBOW','BEND','OLET','CAP','EQUIPMENT','SUPPORT'].includes(c.type)){
+    let root;
+    try{root=domain.buildMesh(c,'NavisDark',{visualProfile:'3d'});if(root)collect(root,c.id,c.type,routeId,ports);else excluded.push({id:c.id,reason:'No solid builder'});}
+    catch(e){excluded.push({id:c.id,reason:e.message});}
+    finally{root?.traverse(n=>{n.geometry?.dispose?.();if(Array.isArray(n.material))n.material.forEach(m=>m.dispose?.());else n.material?.dispose?.();});}
+   }else excluded.push({id:c.id,reason:'Non-solid or unsupported component type'});
+   if(i%32===0)await new Promise(r=>setTimeout(r,0));
+  }
+  if(referenceRoot){
+   referenceRoot.updateMatrixWorld(true);
+   const meshes=[];referenceRoot.traverse(n=>{if(n.isMesh)meshes.push(n);});
+   for(const node of meshes){
+    if(!isCurrent())throw Error('Solid contact analysis cancelled');
+    if(node.isSkinnedMesh||node.isInstancedMesh||node.morphTargetInfluences?.some(v=>v!==0)){excluded.push({id:node.name,reason:'Animated or instanced reference mesh not evaluated'});continue;}
+    const geometry=recordGeometry(node.geometry);
+    if(geometry!==null)entities.push({id:node.userData?.compId||node.uuid,type:'EQUIPMENT',parts:[{geometry,matrix:node.matrixWorld.elements.slice()}]});
+   }
+  }
+ }finally{pipeGeometry.dispose();}
+ return {geometries,entities,excluded};
+}
+export function solidSnapshotTransfers(snapshot){return snapshot.geometries.flatMap(g=>[g.positions.buffer,...(g.indices?[g.indices.buffer]:[])]);}
