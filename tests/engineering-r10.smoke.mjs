@@ -324,3 +324,18 @@ test('nonconvex closed L prism overlap retains analytic volume inside bounded es
  assert.ok(result);assert.ok(result.lowerM3<=.75+1e-9&&result.upperM3>=.75-1e-9);assert.ok(result.upperM3-result.lowerM3<1);
  assert.equal(await estimateNonconvexOverlap(l.slice(1),box),null);
 });
+
+import {propagateConnectedNodes} from '../core/engineering/connected-node-edit.js';
+import {networkEditForCommands} from '../editor/engineering-network-dispatch.js';
+test('connected record propagation preserves gaps, untouched records, conflicts and topology invalidation',()=>{
+ const a={id:'a',nodes:[{id:'p',x:0,y:0,z:0},{id:'q',x:100,y:0,z:0}],segments:[{id:'s',from:'p',to:'q'}]},b={id:'b',nodes:[{id:'p',x:1,y:0,z:0},{id:'q',x:100,y:0,z:0}],segments:[{id:'s',from:'p',to:'q'}]};
+ const link={id:'l',a:{routeId:'a',nodeId:'p'},b:{routeId:'b',nodeId:'p'}},connections=[link];
+ const edited={...a,nodes:[{...a.nodes[0],z:20},a.nodes[1]]};
+ const result=propagateConnectedNodes([a,b],[edited,b],connections);
+ assert.equal(result.routes[1].nodes[0].z,20);assert.equal(result.routes[1].nodes[0].x,1);assert.equal(result.routes[1].nodes[1],b.nodes[1]);
+ const conflict=propagateConnectedNodes([a,b],[edited,{...b,nodes:[{...b.nodes[0],z:30},b.nodes[1]]}],connections);
+ assert.equal(conflict.warnings.length,1);assert.equal(conflict.routes[1].nodes[0].z,30);
+ const removed=propagateConnectedNodes([a,b],[edited,{...b,nodes:[b.nodes[1]],segments:[]}],connections);assert.equal(removed.warnings.length,0);
+ const command={type:'ROUTE_NODE_MOVE',payload:{routeId:'a',nodeId:'p',dz:20}},state={model:{routes:[a,b],connections,components:[]}};
+ assert.ok(networkEditForCommands(state,[command]));assert.equal(networkEditForCommands({...state,model:{...state.model,connections:[]}},[command]),null);
+});

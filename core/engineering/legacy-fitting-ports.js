@@ -1,3 +1,4 @@
+import {routeNode} from './route-dependencies.js';
 // Explicit cross-route port identities for converted inline fittings. Existing
 // unbound records are not guessed from nearest geometry.
 export const nodeKey=(r,n)=>JSON.stringify([r,n]);
@@ -29,10 +30,11 @@ export function transformLegacyFitting(c,point,vector=p=>p){
  return out;
 }
 export function translateBoundFittings(components,before,after){
- const index=routes=>new Map(routes.flatMap(r=>r.nodes.map(n=>[nodeKey(r.id,n.id),n]))),old=index(before),next=index(after),updated=[],warnings=[];
+ const index=routes=>new Map(routes.map(r=>[r.id,r])),old=index(before),next=index(after),updated=[],warnings=[];
+ const lookup=(routes,r)=>{const route=routes.get(r.routeId);return route&&routeNode(route,r.nodeId);};
  for(const c of components||[]){
   const refs=fittingRefs(c);if(!refs.length)continue;
-  const deltas=refs.map(r=>{const k=nodeKey(r.routeId,r.nodeId),a=old.get(k),b=next.get(k);return a&&b?[b.x-a.x,b.y-a.y,b.z-a.z]:null;});
+  const deltas=refs.map(r=>{const a=lookup(old,r),b=lookup(next,r);return a&&b?[b.x-a.x,b.y-a.y,b.z-a.z]:null;});
   if(deltas.some(d=>!d)){warnings.push('Unresolved fitting port: '+c.id);continue;}
   const d=deltas[0];if(!deltas.some(x=>Math.hypot(...x)>1e-7))continue;
   if(deltas.some(x=>Math.hypot(...x.map((v,i)=>v-d[i]))>1e-7)){warnings.push('Incompatible fitting displacement: '+c.id);continue;}

@@ -1,4 +1,6 @@
-import {fittingRouteLinks,fittingRefs,translateBoundFittings} from './legacy-fitting-ports.js';
+import {routeRecords,connectionRecords,componentRecords} from './network-record-index.js';
+import {routeNode} from './route-dependencies.js';
+import {fittingRefs,translateBoundFittings} from './legacy-fitting-ports.js';
 import {rotateConnectedNodes} from './connected-rotation.js';
 import {rotateNetwork} from './network-rigid-transform.js';
 import {prepareSpecificationTransaction,setRouteSpecificationProperty} from './specification-registry.js';
@@ -10,7 +12,7 @@ const empty=[];
 const pointDistance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 const refKey=r=>JSON.stringify([r.routeId,r.nodeId]);
 const routeOf=(routes,id)=>routes.find(r=>r.id===id);
-function nodeOf(routes,ref){return routeOf(routes,ref.routeId)?.nodes.find(n=>n.id===ref.nodeId);}
+function nodeOf(routes,ref){const r=routeRecords(routes).get(ref.routeId);return r&&routeNode(r,ref.nodeId);}
 export function networkRouteIds(links,root){
  const adjacency=new Map();
  for(const link of links){
@@ -20,6 +22,12 @@ export function networkRouteIds(links,root){
  }
  const seen=new Set([root]),queue=[root];
  for(let i=0;i<queue.length;i++)for(const id of adjacency.get(queue[i])||[])if(!seen.has(id)){seen.add(id);queue.push(id);}
+ return seen;
+}
+function indexedNetworkRouteIds(connections,components,root){
+ const links=connectionRecords(connections),bound=componentRecords(components).bound,seen=new Set([root]),queue=[root];
+ function visit(id){if(!seen.has(id)){seen.add(id);queue.push(id);}}
+ for(let i=0;i<queue.length;i++){const id=queue[i];for(const l of links.get(id)||empty)visit(l.a.routeId===id?l.b.routeId:l.a.routeId);for(const c of bound.get(id)||empty)for(const r of fittingRefs(c))visit(r.routeId);}
  return seen;
 }
 export function inspectConnections(routes,connections=[]){
@@ -37,7 +45,7 @@ export function captureNetworkTransaction(state,command){
  else if(command.type==='link'){
   if(command.a?.routeId===command.b?.routeId)throw Error('Choose endpoints on different routes');
   ids=new Set([command.a?.routeId,command.b?.routeId]);
- }else if(command.type==='translate'||command.type==='rotateNetwork'||command.type==='rotateNodes'||command.type==='bulkProperty'||command.type==='nodeEdit')ids=networkRouteIds([...connections,...fittingRouteLinks(model.components)],root);
+ }else if(command.type==='translate'||command.type==='rotateNetwork'||command.type==='rotateNodes'||command.type==='bulkProperty'||command.type==='nodeEdit')ids=indexedNetworkRouteIds(connections,model.components,root);
  else if(command.type==='unlink')ids=new Set();
  else throw Error('Unknown network operation');
  const originals=model.routes.filter(r=>ids.has(r.id));
