@@ -23,3 +23,25 @@ test('splitting a reduced-size pipe retains both local property overrides',async
  assert.deepEqual(e.getActiveRoute().segments.map(s=>s.properties.size),['80','80']);
  }finally{e.dispose();}
 });
+
+test('linked endpoint move propagates only connected nodes and preserves initial gap',async()=>{
+ const e=createRouteEngine({preparation:{workerFactory:()=>{throw Error('unavailable');}}});try{
+ const a=e.startRoute({x:0,y:0,z:0});e.addToPoint(a,{x:0,y:0,z:100});
+ const b=e.startRoute({x:1,y:0,z:100});e.addToPoint(b,{x:100,y:0,z:100});
+ let [ra,rb]=e.getRoutes();const end=ra.nodes[1].id,start=rb.nodes[0].id;
+ await e.executeNetwork({type:'link',a:{routeId:a,nodeId:end},b:{routeId:b,nodeId:start},toleranceMm:2});
+ await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:a,nodeId:end,dx:10,dy:20,dz:30}}]);
+ [ra,rb]=e.getRoutes();assert.equal(ra.nodes[1].z,130);assert.equal(rb.nodes[0].z,130);assert.equal(rb.nodes[0].x-ra.nodes[1].x,1);assert.equal(rb.nodes[1].x,100);
+ e.undo();assert.equal(e.getRoutes()[1].nodes[0].z,100);
+ e.moveNode(a,end,{dx:0,dy:0,dz:50});assert.equal(e.getRoutes()[1].nodes[0].z,150);
+ }finally{e.dispose();}
+});
+test('moving one valve port preserves face-to-face length',async()=>{
+ const e=createRouteEngine({preparation:{workerFactory:()=>{throw Error('unavailable');}}});try{
+ const id=e.startRoute({x:0,y:0,z:0});e.addToPoint(id,{x:0,y:0,z:3000});
+ await e.executePrepared([{type:'INSERT_PIPE_ATTACHMENT',payload:{routeId:id,segmentId:e.getActiveRoute().segments[0].id,id:'V',component:'VALVE',stationMm:1500,length:200}}]);
+ const port=e.getActiveRoute().engineering[0].ports.runIn;
+ e.moveNode(id,port,{dx:50,dy:0,dz:0});
+ const v=e.getDerivedComponents().find(c=>c.id==='V');assert.equal(v.geometry.ep1.x,50);assert.equal(v.geometry.ep2.x,50);assert.equal(v.geometry.ep2.z-v.geometry.ep1.z,200);
+ }finally{e.dispose();}
+});

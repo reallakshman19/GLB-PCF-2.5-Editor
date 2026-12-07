@@ -386,8 +386,12 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
         if (!state.modifyDraft) { store.patch({ modifyDraft: { baseNodeId: nodeId, baseRouteId: routeId, baseHit: hit.comp.geometry.origin } }); emitHudTrace(state.activeTool === 'MOVE' ? 'MODIFY_BASE_PICKED' : 'STRETCH_BASE_PICKED', { nodeId }); return; }
         const p = state.currentPreviewPoint || state.modifyDraft.baseHit;
         const delta = { dx: p.x - state.modifyDraft.baseHit.x, dy: p.y - state.modifyDraft.baseHit.y, dz: p.z - state.modifyDraft.baseHit.z };
-        if (state.activeTool === 'MOVE') engine.moveNode(routeId, state.modifyDraft.baseNodeId, delta, { source: 'hud-move' });
-        else engine.stretchNode(routeId, state.modifyDraft.baseNodeId, delta, { source: 'hud-stretch' });
+        const baseRouteId=state.modifyDraft.baseRouteId,type=state.activeTool==='MOVE'?CommandTypes.ROUTE_NODE_MOVE:CommandTypes.ROUTE_STRETCH;
+        if(engine.executePrepared){
+          const current=()=>clickEpoch===breakEpoch&&store.getState().modifyDraft===state.modifyDraft&&shellApi.getRouteEngine?.()===engine&&!_isCadActive?.();
+          if(!await engine.executePrepared([createCommand(type,{routeId:baseRouteId,nodeId:state.modifyDraft.baseNodeId,...delta},{source:'hud-node-edit'})],{isCurrent:current}))return;
+        }else if(state.activeTool==='MOVE')engine.moveNode(baseRouteId,state.modifyDraft.baseNodeId,delta,{source:'hud-move'});
+        else engine.stretchNode(baseRouteId,state.modifyDraft.baseNodeId,delta,{source:'hud-stretch'});
         store.patch({ modifyDraft: null, activeTool: null, mode: 'idle' });
       } else if (state.activeTool === 'ROTATE') {
         if (!state.modifyDraft) { store.patch({ modifyDraft: { baseRouteId: routeId, pivot: hit.comp.geometry.origin } }); emitHudTrace('ROTATE_PIVOT_PICKED', { pivot: hit.comp.geometry.origin }); return; }

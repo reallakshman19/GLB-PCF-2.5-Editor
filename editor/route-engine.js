@@ -2,7 +2,7 @@ import { createInitialEditorState } from '../core/state.js';
 import { emit } from '../core/event-bus.js';
 import { createHistoryRecord, createInitialHistoryState } from './history.js';
 import { makeHistoryDelta, applyHistoryDelta } from './route-history-delta.js';
-import {captureNetworkTransaction,mergeNetworkTransaction} from '../core/engineering/network-transaction.js';
+import {captureNetworkTransaction,mergeNetworkTransaction,prepareNetworkTransaction} from '../core/engineering/network-transaction.js';
 import { createCommand, CommandTypes } from './command-types.js';
 import { executeEditorCommand } from './command-executor.js';
 import { createRouteProjectionCache, createRouteMetricsCache } from './route-projection-cache.js';
@@ -76,12 +76,25 @@ export function createRouteEngine(options = {}) {
     };
     listeners.forEach((fn) => fn(nextState, command));
   });
+  const connectedTypes=new Set([CommandTypes.ROUTE_NODE_MOVE,CommandTypes.ROUTE_STRETCH,CommandTypes.ROUTE_SEGMENT_EDIT]);
+  function networkEdit(commands){
+    const state=getState(),routeId=commands[0]?.payload?.routeId||state.selection?.activeRouteId;
+    if(!routeId||!commands.every(c=>connectedTypes.has(c.type)&&(c.payload.routeId||routeId)===routeId))return null;
+    const route=state.model.routes.find(r=>r.id===routeId);
+    if(!route)return null;
+    if(!route.engineering?.some(e=>e.ports)&&!(state.model.connections||[]).some(l=>l.a.routeId===routeId||l.b.routeId===routeId))return null;
+    return {type:'nodeEdit',routeId,commands:commands.map(c=>({...c,payload:{...c.payload,routeId}}))};
+  }
   function execute(command) {
-    const applied = executeEditorCommand(store, command);
+    const network=networkEdit([command]);
+    let applied;
+    if(network){const capture=captureNetworkTransaction(getState(),network),result=prepareNetworkTransaction(capture);applied=store.applyPatch(mergeNetworkTransaction(getState(),capture,result),command);}
+    else applied = executeEditorCommand(store, command);
     notifyTrace('COMMAND_EXECUTED', { commandType: command.type, routeId: command.payload?.routeId || getState().selection?.activeRouteId || null }, true);
     return applied;
   }
   async function executePrepared(commands,{isCurrent=()=>true}={}){
+    const network=networkEdit(commands);if(network){const result=await executeNetwork(network,{isCurrent});return result?getRoutes().find(r=>r.id===network.routeId):null;}
     const capture=captureRouteCommand(getState(),commands);
     const prepared=await preparation.prepare(capture);
     if(disposed||!isCurrent())return null;
