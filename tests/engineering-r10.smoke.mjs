@@ -182,3 +182,11 @@ test('converted tee links branch port to run closure with no proximity inference
   assert.equal(e.getRoutes().find(r=>r.id===branch).nodes[1].z,0);
  }finally{e.dispose();}
 });
+
+import {glbReferenceFromBytes} from '../core/engineering/glb-reference.js';
+test('binary GLB reference encoder preserves bytes across bounded encoding groups',()=>{
+ const bytes=new Uint8Array(100003);for(let i=12;i<bytes.length;i++)bytes[i]=i%251;
+ const v=new DataView(bytes.buffer);v.setUint32(0,0x46546c67,true);v.setUint32(4,2,true);v.setUint32(8,bytes.length,true);
+ const ref=glbReferenceFromBytes('asset.glb',bytes);
+ assert.deepEqual(glbReferenceBytes(ref),bytes);assert.equal(ref.base64,Buffer.from(bytes).toString('base64'));
+});

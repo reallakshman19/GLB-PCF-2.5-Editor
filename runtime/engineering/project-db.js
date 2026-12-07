@@ -1,3 +1,4 @@
+import {glbReferenceBytes,glbReferenceFromBytes} from '../../core/engineering/glb-reference.js';
 import {applyRouteRecordDelta} from '../../core/engineering/route-record-delta.js';
 import {assembleProject} from '../../core/engineering/project-format.js';
 const DB='engineering-2.5d-projects-v1';
@@ -5,28 +6,33 @@ const req=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.
 const done=t=>new Promise((resolve,reject)=>{t.oncomplete=()=>resolve();t.onabort=t.onerror=()=>reject(t.error||Error('Project storage transaction failed'));});
 export async function openProjectDb(factory=globalThis.indexedDB){
  if(!factory)throw Error('Browser project storage unavailable');
- const request=factory.open(DB,1);
- request.onupgradeneeded=()=>{
+ const request=factory.open(DB,2);
+ request.onupgradeneeded=event=>{
   const db=request.result;
-  db.createObjectStore('projects',{keyPath:'id'});
-  const records=db.createObjectStore('records',{keyPath:['projectId','kind','id']});records.createIndex('project','projectId');
-  db.createObjectStore('journal',{keyPath:['projectId','revision']});
+  if(event.oldVersion<1){db.createObjectStore('projects',{keyPath:'id'});const records=db.createObjectStore('records',{keyPath:['projectId','kind','id']});records.createIndex('project','projectId');db.createObjectStore('journal',{keyPath:['projectId','revision']});}
+  if(event.oldVersion<2)db.createObjectStore('assets',{keyPath:['projectId','id']});
  };
- return req(request);
+ const db=await req(request);db.onversionchange=()=>db.close();return db;
 }
 // Acknowledgement means all changed records, metadata and journal entry
 // committed atomically. Per-project revision rejects conflicting writers.
 export async function persistProjectDelta(db,message){
- const t=db.transaction(['projects','records','journal'],'readwrite'),completion=done(t);
+ const t=db.transaction(['projects','records','journal','assets'],'readwrite'),completion=done(t);
  // prevent early rejection becoming an unhandled promise before the request settles
  completion.catch(()=>{});
  try{
-  const metaStore=t.objectStore('projects'),recordStore=t.objectStore('records'),journal=t.objectStore('journal');
+  const metaStore=t.objectStore('projects'),recordStore=t.objectStore('records'),journal=t.objectStore('journal'),assets=t.objectStore('assets');
   const previous=await req(metaStore.get(message.projectId));
   if((previous?.revision||0)!==message.baseRevision)throw Error('Project revision changed in another session');
   if(message.revision<=message.baseRevision)throw Error('Invalid project revision');
   for(const c of message.changes){
-   if(c.routeDelta){
+   if(c.kind==='reference'&&c.id==='source'){
+    const assetId='source-glb';
+    if(c.value?.kind==='glb'){
+     const bytes=glbReferenceBytes(c.value);assets.put({projectId:message.projectId,id:assetId,name:c.value.name,bytes:bytes.buffer});
+     recordStore.put({projectId:message.projectId,kind:'reference',id:'source',value:{kind:'glb',name:c.value.name,assetId,byteLength:bytes.byteLength}});
+    }else{assets.delete([message.projectId,assetId]);if(c.value===null)recordStore.delete([message.projectId,c.kind,c.id]);else recordStore.put({projectId:message.projectId,...c});}
+   }else if(c.routeDelta){
     if(c.kind!=='routes')throw Error('Invalid recovery route delta');
     const old=await req(recordStore.get([message.projectId,c.kind,c.id]));
     if(!old?.value)throw Error('Missing recovery base route');
@@ -47,8 +53,10 @@ export async function listProjects(db){
  return rows.map(({id,name,revision,updatedAt})=>({id,name,revision,updatedAt})).sort((a,b)=>b.updatedAt-a.updatedAt);
 }
 export async function loadProject(db,id){
- const t=db.transaction(['projects','records'],'readonly'),completion=done(t);completion.catch(()=>{});
- const [meta,records]=await Promise.all([req(t.objectStore('projects').get(id)),req(t.objectStore('records').index('project').getAll(id))]);await completion;
+ const t=db.transaction(['projects','records','assets'],'readonly'),completion=done(t);completion.catch(()=>{});
+ const [meta,records,asset]=await Promise.all([req(t.objectStore('projects').get(id)),req(t.objectStore('records').index('project').getAll(id)),req(t.objectStore('assets').get([id,'source-glb']))]);await completion;
  if(!meta)throw Error('Saved engineering project not found');
- return assembleProject(meta,records);
+ const reference=records.find(r=>r.kind==='reference'&&r.id==='source');let warning;
+ if(reference?.value?.assetId){try{if(!asset?.bytes||asset.bytes.byteLength!==reference.value.byteLength)throw Error('Missing or incomplete binary reference asset');reference.value=glbReferenceFromBytes(reference.value.name,asset.bytes);}catch(e){reference.value=null;warning='GLB reference unavailable; authored project retained: '+e.message;}}
+ const result=assembleProject(meta,records);if(warning)result.warnings.push(warning);return result;
 }

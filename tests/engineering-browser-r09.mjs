@@ -117,16 +117,23 @@ try{
   const second=new Promise(r=>saved=r);client.sync(small.getState());const secondStatus=await second;require(secondStatus.state==='saved','Compact recovery write failed');
   small.undo();const third=new Promise(r=>saved=r);client.sync(small.getState());require((await third).state==='saved','Undo recovery write failed');
   const projectId=client.projectId;client.dispose();small.dispose();
-  return {unbatched,batched,edit,warm,views,idleFrames,contactResult,projectId};
+  return {unbatched,batched,edit,warm,views,idleFrames,contactResult,projectId,referenceBytes:binary.byteLength};
  });
  await page.reload();
  const recovery=await page.evaluate(async projectId=>{
   const {EngineeringProjectClient}=await import('/runtime/engineering/project-client.js');
   const {createRouteEngine}=await import('/editor/route-engine.js');
   const client=new EngineeringProjectClient(),restored=await client.load(projectId),e=createRouteEngine();
-  e.replaceProject(restored.project);const before=e.getActiveRoute().nodes.at(-1).z,redo=e.redo(),after=e.getActiveRoute().nodes.at(-1).z;client.dispose();e.dispose();return {before,redo,after,warnings:restored.warnings,reference:restored.project.model.reference?.name};
+  const {openProjectDb}=await import('/runtime/engineering/project-db.js'),{glbReferenceBytes}=await import('/core/engineering/glb-reference.js');
+  const db=await openProjectDb(),tx=db.transaction(['assets','records'],'readonly');
+  const read=request=>new Promise((resolve,reject)=>{request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
+  const [asset,record]=await Promise.all([read(tx.objectStore('assets').get([projectId,'source-glb'])),read(tx.objectStore('records').get([projectId,'reference','source']))]);db.close();
+  if(!(asset.bytes instanceof ArrayBuffer)||record.value.base64||record.value.assetId!=='source-glb')throw Error('Reference not stored as independent binary asset');
+  const recovered=glbReferenceBytes(restored.project.model.reference),raw=new Uint8Array(asset.bytes);
+  if(raw.length!==recovered.length||raw.some((v,i)=>v!==recovered[i]))throw Error('Binary asset recovery differs from stored bytes');
+  e.replaceProject(restored.project);const before=e.getActiveRoute().nodes.at(-1).z,redo=e.redo(),after=e.getActiveRoute().nodes.at(-1).z;client.dispose();e.dispose();return {before,redo,after,warnings:restored.warnings,reference:restored.project.model.reference?.name,binaryBytes:raw.length};
  },result.projectId);
- assert.equal(recovery.before,1000);assert.equal(recovery.redo,true);assert.equal(recovery.after,2000);assert.equal(recovery.reference,'equipment.glb');assert.deepEqual(errors,[]);
+ assert.equal(recovery.before,1000);assert.equal(recovery.redo,true);assert.equal(recovery.after,2000);assert.equal(recovery.reference,'equipment.glb');assert.equal(recovery.binaryBytes,result.referenceBytes);assert.deepEqual(errors,[]);
  console.log('R10_BROWSER '+JSON.stringify({...result,recovery,chromiumVersion:browser.version()}));
  // Scale exercise: many bounded routes rather than a single giant route.
  for(const size of [10000,50000,100000]){

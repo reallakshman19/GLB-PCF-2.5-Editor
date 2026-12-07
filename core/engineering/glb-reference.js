@@ -19,3 +19,16 @@ export async function captureGlbReference(file){
  if(!validGlbReference(reference))throw Error('Invalid GLB reference header');
  return reference;
 }
+
+export function glbReferenceFromBytes(name,buffer){
+ const bytes=buffer instanceof Uint8Array?buffer:new Uint8Array(buffer);
+ // Avoid spreading large buffers into a call or making a byte-at-a-time
+ // concatenation. Intermediate groups are bounded and Base64 is portable.
+ const groups=[],size=24576;
+ for(let i=0;i<bytes.length;i+=size)groups.push(btoa(String.fromCharCode(...bytes.subarray(i,i+size))));
+ const ref={kind:'glb',name,base64:groups.join('')};
+ if(!validGlbReference(ref))throw Error('Invalid GLB reference header');
+ const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ if(view.getUint32(0,true)!==0x46546c67||view.getUint32(4,true)!==2||view.getUint32(8,true)!==bytes.length)throw Error('Invalid GLB reference header');
+ return ref;
+}
