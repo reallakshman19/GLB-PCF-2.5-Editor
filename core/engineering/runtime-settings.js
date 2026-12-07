@@ -1,0 +1,28 @@
+// Application-local runtime policy. Engineering dimensions are never inferred here.
+export const RUNTIME_SETTINGS=Object.freeze({
+ maxWorkers:{label:'Maximum concurrent engineering jobs',initial:4,min:1,max:32},
+ reservedWorkers:{label:'Interactive lanes reserved',initial:1,min:0,max:31},
+ maxBackground:{label:'Concurrent background jobs',initial:1,min:1,max:32},
+ interactiveWindowMs:{label:'Interactive preference (ms)',initial:250,min:0,max:10000},
+ agingMs:{label:'Queue priority aging (ms)',initial:2000,min:1,max:60000},
+ authorityTimeoutMs:{label:'Authority response timeout (ms)',initial:15000,min:100,max:600000},
+ hydrationChunkSize:{label:'Hydration records per message',initial:2048,min:1,max:65536},
+ hydrationThreshold:{label:'Stream hydration above records',initial:4096,min:1,max:1000000}
+});
+export function normalizeRuntimeSettings(input={}){
+ const out={};
+ for(const [key,d] of Object.entries(RUNTIME_SETTINGS)){
+  const raw=input[key],n=raw===''||raw==null?NaN:Number(raw);
+  out[key]=Number.isInteger(n)&&n>=d.min&&n<=d.max?n:d.initial;
+ }
+ return out;
+}
+export function createRuntimeSettings({storage,key='engineering.runtime.settings.v1',onWarning=()=>{}}={}){
+ let saved;try{saved=JSON.parse(storage?.getItem(key)||'{}');}catch(e){onWarning('Runtime settings could not be read: '+e.message);}
+ let current=Object.freeze(normalizeRuntimeSettings(saved)),listeners=new Set();
+ return {get:()=>current,update(patch){
+  const next=Object.freeze(normalizeRuntimeSettings({...current,...patch}));
+  current=next;try{storage?.setItem(key,JSON.stringify(next));}catch(e){onWarning('Runtime settings retained in memory: '+e.message);}
+  for(const fn of listeners)fn(next);return next;
+ },subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn);}};
+}

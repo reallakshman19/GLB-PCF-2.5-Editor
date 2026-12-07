@@ -1,3 +1,4 @@
+import {attachRuntimeSettings} from './engineering-runtime-settings.js';
 import {attachDiagnosticsPanel} from './engineering-diagnostics-panel.js';
 import {EngineeringProjectClient} from '../../runtime/engineering/project-client.js';
 import {attachInventoryPanel} from './engineering-inventory-panel.js';
@@ -5,10 +6,11 @@ const download=(text,name,mime='application/json')=>{
  const url=URL.createObjectURL(new Blob([text],{type:mime})),a=document.createElement('a');
  a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
-export function attachEngineeringWorkspace({engine,activate,isCadActive,status,onRestore,restoreReference,scheduler,getExportSnapshot,getSolidSnapshot}){
+export function attachEngineeringWorkspace({engine,activate,isCadActive,status,onRestore,restoreReference,scheduler,getExportSnapshot,getSolidSnapshot,runtimeSettings}){
  const nodes=['hifi-btn-piping','hifi-btn-project-save','hifi-btn-project-open','hifi-btn-project-recover','hifi-input-project','hifi-project-state'].map(id=>document.getElementById(id));
  const [piping,save,open,recover,file,label]=nodes;
  if(nodes.some(n=>!n))return {dispose(){},isPiping:()=>false};
+ const disposeSettings=runtimeSettings?attachRuntimeSettings(piping,runtimeSettings,status):()=>{};
  let active=false,closed=false,epoch=0;
  const client=new EngineeringProjectClient({deferWrites:true,scheduler,onStatus:s=>{
   label.textContent=s.state==='saved'?'Recovery saved r'+s.revision:s.state==='pending'?'Recovery saving…':'Recovery unavailable — use Save project';
@@ -47,5 +49,5 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
  const disposeDiagnostics=attachDiagnosticsPanel(document.getElementById('hifi-btn-engineering-diagnostics'),engine,scheduler,getSolidSnapshot);
  const disposeInventory=attachInventoryPanel(document.getElementById('hifi-btn-engineering-inventory'),engine,scheduler,status);
  const unsubscribe=engine.subscribe(state=>{if(state.model.routes?.length||state.model.components?.length||state.model.guides?.length||state.model.reference||active||client.latest)client.sync(state);});
- return {restoreProject:restore,isPiping:()=>active&&!isCadActive(),async export(kind,snapshot){const result=await client.export(kind,snapshot);if(!closed){download(result.text,result.filename,result.mime);status(result.warning,'active');}},dispose(){closed=true;epoch++;unsubscribe();listeners.forEach(fn=>fn());disposeInventory();disposeDiagnostics();client.dispose();}};
+ return {restoreProject:restore,isPiping:()=>active&&!isCadActive(),async export(kind,snapshot){const result=await client.export(kind,snapshot);if(!closed){download(result.text,result.filename,result.mime);status(result.warning,'active');}},dispose(){closed=true;epoch++;unsubscribe();listeners.forEach(fn=>fn());disposeSettings();disposeInventory();disposeDiagnostics();client.dispose();}};
 }

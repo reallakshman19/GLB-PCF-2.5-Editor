@@ -1,3 +1,4 @@
+import {createRuntimeSettings} from '../../core/engineering/runtime-settings.js';
 import {createViewerEngineeringCommands} from './viewer-engineering-commands.js';
 import {captureSolidContactSnapshot} from '../renderer/engineering-solid-snapshot.js';
 import {captureGlbReference} from '../../core/engineering/glb-reference.js';
@@ -477,9 +478,11 @@ export function initViewerTab() {
     },
     getMacroTerminal: () => _macroTerminalApi,
   });
-  _engineeringScheduler=new EngineeringWorkScheduler();
-  _routeEngine = createRouteEngine({preparation:{scheduler:_engineeringScheduler},liveAuthority:{scheduler:_engineeringScheduler}});
-  _engineeringWorkspace=attachEngineeringWorkspace({engine:_routeEngine,getSolidSnapshot:isCurrent=>captureSolidContactSnapshot(getSceneComponents(),getDomain(),_sceneRenderer._glbReference.root,{isCurrent}),restoreReference:async ref=>{_sceneRenderer.clearReferenceGLB();_components=ref?.components||[];_cegGraph=ref?.graph||null;if(typeof window!=='undefined')window.__cegGraph=_cegGraph;if(ref?.kind==='glb')await _sceneRenderer.loadReferenceGLB(ref);},getExportSnapshot:()=>({sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine.getState().model}),scheduler:_engineeringScheduler,isCadActive:()=>_cad.hasDocument(),status:setViewerStatus,activate:()=>{if(_cad.session?.isDirty?.()&&!globalThis.confirm('Switch from current CAD drawing? Save DXF first if needed.'))return false;_cad.session?.clear?.();refreshScene('piping-workspace');return !_cad.hasDocument();},onRestore:warnings=>{selectComponent(null);refreshScene('engineering-project');setViewerStatus(warnings.length?warnings.join('; '):'Engineering project restored',warnings.length?'active':'ok');}});
+  let storage;try{storage=globalThis.localStorage;}catch{}
+  const runtimeSettings=createRuntimeSettings({storage,onWarning:message=>appLogger.warn('ENGINEERING_SETTINGS',{message})});
+  _engineeringScheduler=new EngineeringWorkScheduler({settings:runtimeSettings});
+  _routeEngine = createRouteEngine({preparation:{scheduler:_engineeringScheduler},liveAuthority:{scheduler:_engineeringScheduler,settings:runtimeSettings}});
+  _engineeringWorkspace=attachEngineeringWorkspace({engine:_routeEngine,runtimeSettings,getSolidSnapshot:isCurrent=>captureSolidContactSnapshot(getSceneComponents(),getDomain(),_sceneRenderer._glbReference.root,{isCurrent}),restoreReference:async ref=>{_sceneRenderer.clearReferenceGLB();_components=ref?.components||[];_cegGraph=ref?.graph||null;if(typeof window!=='undefined')window.__cegGraph=_cegGraph;if(ref?.kind==='glb')await _sceneRenderer.loadReferenceGLB(ref);},getExportSnapshot:()=>({sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine.getState().model}),scheduler:_engineeringScheduler,isCadActive:()=>_cad.hasDocument(),status:setViewerStatus,activate:()=>{if(_cad.session?.isDirty?.()&&!globalThis.confirm('Switch from current CAD drawing? Save DXF first if needed.'))return false;_cad.session?.clear?.();refreshScene('piping-workspace');return !_cad.hasDocument();},onRestore:warnings=>{selectComponent(null);refreshScene('engineering-project');setViewerStatus(warnings.length?warnings.join('; '):'Engineering project restored',warnings.length?'active':'ok');}});
   _routeSpatial = new RouteSpatialClient({deferUpdates:true,scheduler:_engineeringScheduler,onWarning: message => appLogger.warn('ROUTE_SPATIAL_WORKER', {message})});
   _masterDbStore = createMasterDbStore();
   _masterDbResolver = createMasterDbResolver(_masterDbStore);

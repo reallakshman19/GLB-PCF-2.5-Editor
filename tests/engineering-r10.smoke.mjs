@@ -369,3 +369,18 @@ test('viewer command surface commits through live authority and retains undo sem
   const list=await api.insertRouteComponent({id:'viewer-test',component:'VALVE',routeId:id});assert.ok(list.some(c=>c.id==='viewer-test'));
  }finally{e.dispose();}
 });
+
+import {createRuntimeSettings} from '../core/engineering/runtime-settings.js';
+import {EngineeringWorkScheduler as ConfigurableScheduler} from '../runtime/engineering/work-scheduler.js';
+test('runtime settings persist, apply live, and never interrupt an active lease',()=>{
+ const storage={value:null,getItem(){return this.value;},setItem(k,v){this.value=v;}};
+ const settings=createRuntimeSettings({storage}),scheduler=new ConfigurableScheduler({settings,cores:8,memoryGB:8});
+ const released=[],started=[];const enqueue=n=>scheduler.acquire({},release=>{started.push(n);released.push(release);});
+ try{settings.update({maxWorkers:1});enqueue(1);enqueue(2);assert.deepEqual(started,[1]);
+ settings.update({maxWorkers:2});assert.deepEqual(started,[1,2]);settings.update({maxWorkers:1});enqueue(3);assert.deepEqual(started,[1,2]);
+ released[0]();assert.deepEqual(started,[1,2]);released[1]();assert.deepEqual(started,[1,2,3]);
+ assert.equal(createRuntimeSettings({storage}).get().maxWorkers,1);
+ settings.update({hydrationChunkSize:17,authorityTimeoutMs:1234});assert.equal(createRuntimeSettings({storage}).get().hydrationChunkSize,17);
+ settings.update({maxWorkers:-1});assert.equal(settings.get().maxWorkers,4);
+ }finally{scheduler.dispose();}
+});
