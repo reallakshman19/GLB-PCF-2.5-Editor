@@ -288,3 +288,11 @@ test('convex tessellated intersection volume: overlap, containment, touching, di
  assert.equal(convexIntersectionVolume(a.slice(1),b),null);assert.equal(convexIntersectionVolume(a,b,{budget:{remaining:1}}),null);
  const shifted=t=>t.map(f=>({points:f.points.map(p=>p.map(v=>v+1e6))}));near(convexIntersectionVolume(shifted(a),shifted(b)),1);
 });
+
+test('convex volume excludes coplanar interior triangulation vertices and handles rotated boxes',()=>{
+ const p=[[0,0,0],[2,0,0],[2,2,0],[0,2,0],[0,0,2],[2,0,2],[2,2,2],[0,2,2]];
+ const quads=[[0,3,2,1],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]],faces=[];
+ for(const q of quads){const center=[0,1,2].map(k=>q.reduce((s,i)=>s+p[i][k],0)/4);for(let i=0;i<4;i++)faces.push({points:[p[q[i]],p[q[(i+1)%4]],center]});}
+ const a=faces,b=faces.map(f=>({points:f.points.map(([x,y,z])=>[x+1,y+1,z+1])})),rotate=t=>t.map(f=>({points:f.points.map(([x,y,z])=>[(x-y)/Math.SQRT2,(x+y)/Math.SQRT2,z])}));
+ assert.ok(Math.abs(convexIntersectionVolume(a,b)-1)<1e-8);assert.ok(Math.abs(convexIntersectionVolume(rotate(a),rotate(b))-1)<1e-8);
+});

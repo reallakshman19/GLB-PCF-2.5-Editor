@@ -105,6 +105,7 @@ try{
   try{contactResult=await new Promise((resolve,reject)=>{solidWorker.onmessage=({data:m})=>m.error?reject(Error(m.error)):resolve(m.result);solidWorker.onerror=e=>reject(Error(e.message));solidWorker.postMessage({id:1,snapshot},solidSnapshotTransfers(snapshot));});}finally{solidWorker.terminate();}
   require(contactResult.rows.some(x=>x.otherId==='crossing'||x.entityId==='crossing'),'Actual pipe/equipment surface contact missing');
   require(!contactResult.rows.some(x=>x.otherId==='clear'||x.entityId==='clear'),'Separated equipment contact false positive');
+  const crossed=contactResult.rows.find(x=>x.otherId==='crossing'||x.entityId==='crossing');require(crossed.intersectionVolumeM3===null||crossed.intersectionVolumeM3>0,'Convex crossing volume is nonpositive');
   renderer.clearReferenceGLB();require(!root.parent,'Reference not detached');require(renderer._pipeBatches.size===pipes,'Reference removal destroyed authored pipes');
   box.geometry.dispose();box.material.dispose();renderer.dispose();engine.dispose();
   // Independent actual IndexedDB project worker; restore after browser reload.

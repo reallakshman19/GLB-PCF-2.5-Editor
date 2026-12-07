@@ -9,8 +9,12 @@ function unique(points,eps){
 function mean(points){return mul(points.reduce(add,[0,0,0]),1/points.length);}
 function orderedFace(points,n,eps){
  const vertices=unique(points,eps);if(vertices.length<3)return null;
- const center=mean(vertices),u=unit(sub(vertices[0],center));if(!u)return null;
- const v=cross(n,u);return vertices.sort((a,b)=>Math.atan2(dot(sub(a,center),v),dot(sub(a,center),u))-Math.atan2(dot(sub(b,center),v),dot(sub(b,center),u)));
+ const center=mean(vertices),axis=Math.abs(n[0])<.9?[1,0,0]:[0,1,0],u=unit(cross(axis,n)),v=cross(n,u);
+ const projected=vertices.map(p=>({p,x:dot(sub(p,center),u),y:dot(sub(p,center),v)})).sort((a,b)=>a.x-b.x||a.y-b.y);
+ const turn=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+ function chain(rows){const out=[];for(const row of rows){while(out.length>=2&&turn(out.at(-2),out.at(-1),row)<=eps*eps)out.pop();out.push(row);}return out;}
+ const lower=chain(projected),upper=chain(projected.slice().reverse()),hull=lower.slice(0,-1).concat(upper.slice(0,-1));
+ return hull.length>=3?hull.map(p=>p.p):null;
 }
 function shell(triangles,origin,eps,budget){
  if(triangles.length>4096||!closedTriangleShell(triangles,eps))return null;
@@ -18,10 +22,10 @@ function shell(triangles,origin,eps,budget){
  for(const f of faces){
   let n=unit(cross(sub(f[1],f[0]),sub(f[2],f[0])));if(!n)continue;
   if(dot(n,sub(center,f[0]))>0)n=mul(n,-1);
-  const d=dot(n,f[0]);if(!planes.some(p=>mag(sub(p.n,n))<1e-8&&Math.abs(p.d-d)<=eps))planes.push({n,d});
+  const d=dot(n,f[0]);if((budget.remaining-=planes.length+1)<0)return null;if(!planes.some(p=>mag(sub(p.n,n))<1e-8&&Math.abs(p.d-d)<=eps))planes.push({n,d});
  }
- if(planes.length<4||planes.length*vertices.length>budget.remaining)return null;
- budget.remaining-=planes.length*vertices.length;
+ if(planes.length<4||2*planes.length*vertices.length>budget.remaining)return null;
+ budget.remaining-=2*planes.length*vertices.length;
  if(planes.some(p=>vertices.some(v=>dot(p.n,v)-p.d>eps)))return null;
  const polygons=[];
  for(const p of planes){
