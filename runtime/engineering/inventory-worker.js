@@ -8,6 +8,7 @@ self.onmessage=({data:m})=>{
    for(const id of m.removed)inventory.removeRoute(id);
    let count=0;
    for(const route of m.routes){inventory.updateRoute(route);if(++count%32===0)await new Promise(r=>setTimeout(r,0));}
+   for(const delta of m.deltas||[])inventory.updateRouteDelta(delta);
    if(m.inline!==undefined)inventory.updateInline(m.inline);
    revision=m.revision;self.postMessage({id:m.id,revision,result:inventory.result()});
   }catch(e){self.postMessage({id:m.id,error:String(e.message||e)});}

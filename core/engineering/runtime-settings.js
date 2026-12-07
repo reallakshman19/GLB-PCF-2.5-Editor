@@ -10,6 +10,7 @@ export const RUNTIME_SETTINGS=Object.freeze({
  projectTimeoutMs:{label:'Project storage timeout (ms)',initial:10000,min:100,max:600000},
  maxGeometryWorkers:{label:'Maximum geometry computation workers',initial:2,min:1,max:16},
  geometryWorkerIdleMs:{label:'Idle geometry worker retention (ms)',initial:30000,min:0,max:600000},
+ inventoryTimeoutMs:{label:'Inventory response timeout (ms)',initial:30000,min:100,max:600000},
  geometryTimeoutMs:{label:'Geometry response timeout (ms)',initial:30000,min:100,max:600000},
  geometryBatchSize:{label:'Components per geometry job',initial:64,min:1,max:1024},
  maxIoWorkers:{label:'Maximum independent file I/O workers',initial:2,min:1,max:16},

@@ -1,5 +1,7 @@
 import {componentQuantities,QUANTITY_FIELDS} from './engineering-quantities.js';
-import {routeModelToComponents} from '../../editor/route-engine-utils.js';
+import {streamRouteComponents} from './inventory-projection.js';
+import {localRouteChange} from './route-dependencies.js';
+import {applyRouteRecordDelta} from './route-record-delta.js';
 const present=v=>v!==undefined&&v!==null&&v!=='';
 function addComponent(buckets,c){
  const a=c.attributes||{},g=c.geometry||{},type=String(c.type||'UNKNOWN');
@@ -15,24 +17,35 @@ function addComponent(buckets,c){
 }
 function contribution(components){const result=new Map();for(const c of components)addComponent(result,c);return result;}
 export class EngineeringInventory{
- constructor(){this.groups=new Map();this.buckets=new Map();}
- apply(id,rows){
-  const previous=this.groups.get(id);
-  if(previous)for(const [key,r] of previous){const b=this.buckets.get(key);b.count-=r.count;b.lengthMm-=r.lengthMm;b.unresolved-=r.unresolved;for(const k of QUANTITY_FIELDS){b[k]-=r[k];b.known[k]-=r.known[k];}if(!b.count)this.buckets.delete(key);}
-  if(!rows){this.groups.delete(id);return;}
-  this.groups.set(id,rows);
+ constructor(){this.groups=new Map();this.buckets=new Map();this.routes=new Map();this.work={fullRoutes:0,deltaRoutes:0,projectedComponents:0};}
+ accumulate(target,rows,sign){
   for(const [key,r] of rows){
-   const old=this.buckets.get(key);
-   if(old){old.count+=r.count;old.lengthMm+=r.lengthMm;old.unresolved+=r.unresolved;for(const k of QUANTITY_FIELDS){old[k]+=r[k];old.known[k]+=r.known[k];}}
-   else this.buckets.set(key,{...r,known:{...r.known}});
+   let old=target.get(key);if(!old){if(sign<0)throw Error('Missing inventory contribution');target.set(key,{...r,known:{...r.known}});continue;}
+   old.count+=sign*r.count;old.lengthMm+=sign*r.lengthMm;old.unresolved+=sign*r.unresolved;
+   for(const k of QUANTITY_FIELDS){old[k]+=sign*r[k];old.known[k]+=sign*r.known[k];if(!old.known[k])old[k]=0;}
+   if(!old.count)target.delete(key);
   }
  }
- updateRoute(route){this.apply('route:'+route.id,contribution(routeModelToComponents([route])));}
- removeRoute(id){this.apply('route:'+id,null);}
- updateInline(components){this.apply('inline',contribution(components));}
+ contribution(components){const rows=new Map();for(const c of components){addComponent(rows,c);this.work.projectedComponents++;}return rows;}
+ apply(id,rows){
+  const previous=this.groups.get(id);if(previous)this.accumulate(this.buckets,previous,-1);
+  if(!rows){this.groups.delete(id);return;}
+  this.groups.set(id,rows);this.accumulate(this.buckets,rows,1);
+ }
+ updateRoute(route){
+  const before=this.routes.get(route.id),key='route:'+route.id,change=localRouteChange(before,route);
+  if(change){
+   const old=this.contribution(streamRouteComponents(before,change)),next=this.contribution(streamRouteComponents(route,change)),group=this.groups.get(key);
+   this.accumulate(group,old,-1);this.accumulate(this.buckets,old,-1);this.accumulate(group,next,1);this.accumulate(this.buckets,next,1);this.work.deltaRoutes++;
+  }else{this.apply(key,this.contribution(streamRouteComponents(route)));this.work.fullRoutes++;}
+  this.routes.set(route.id,route);
+ }
+ updateRouteDelta(delta){const before=this.routes.get(delta.id);if(!before)throw Error('Missing inventory route for delta');this.updateRoute(applyRouteRecordDelta(before,delta));}
+ removeRoute(id){this.apply('route:'+id,null);this.routes.delete(id);}
+ updateInline(components){this.apply('inline',this.contribution(components));}
  result(){
   const rows=[...this.buckets.values()].map(r=>({...r,known:{...r.known},lengthMm:Math.max(0,r.lengthMm),...Object.fromEntries(QUANTITY_FIELDS.map(k=>[k,r.known[k]?Math.max(0,r[k]):null]))})).sort((a,b)=>a.type.localeCompare(b.type)||String(a.size).localeCompare(String(b.size)));
   const quantities=Object.fromEntries(QUANTITY_FIELDS.map(k=>{const known=rows.reduce((n,r)=>n+r.known[k],0);return [k,{known,value:known?rows.reduce((n,r)=>n+(r[k]??0),0):null}];}));
-  return {rows,quantities,componentCount:rows.reduce((n,r)=>n+r.count,0),pipeLengthMm:rows.reduce((n,r)=>n+r.lengthMm,0),unresolved:rows.reduce((n,r)=>n+r.unresolved,0)};
+  return {rows,quantities,work:{...this.work},componentCount:rows.reduce((n,r)=>n+r.count,0),pipeLengthMm:rows.reduce((n,r)=>n+r.lengthMm,0),unresolved:rows.reduce((n,r)=>n+r.unresolved,0)};
  }
 }

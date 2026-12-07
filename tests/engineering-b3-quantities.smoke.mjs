@@ -28,3 +28,22 @@ test('material substitution cannot silently carry density of a different materia
  assert.equal(effectiveSpecification(base,{insulation:'B'}).insulationDensityKgM3,undefined);
  const r={spec:{...base}};setRouteSpecificationProperty(r,'material','SS');assert.equal(r.spec.materialDensityKgM3,undefined);
 });
+
+import {copyRouteNodes} from '../editor/route-copy-on-write.js';
+import {routeRecordDelta} from '../core/engineering/route-record-delta.js';
+import {Worker} from 'node:worker_threads';
+import {EngineeringInventoryClient} from '../runtime/engineering/inventory-client.js';
+test('real inventory worker transfers a local node delta and projects only affected components',async()=>{
+ const r={id:'large',spec:{size:'100',odMm:100,wallThicknessMm:5,materialDensityKgM3:7850},nodes:Array.from({length:10001},(_,i)=>({id:'n'+i,x:i*100,y:0,z:0})),segments:Array.from({length:10000},(_,i)=>({id:'s'+i,from:'n'+i,to:'n'+(i+1),kind:'PIPE'}))};
+ const workerFactory=()=>{const w=new Worker(new URL('./engineering-worker-thread.mjs',import.meta.url),{workerData:{module:new URL('../runtime/engineering/inventory-worker.js',import.meta.url).href}}),a={postMessage:m=>w.postMessage(m),terminate:()=>w.terminate()};w.on('message',data=>a.onmessage?.({data}));w.on('error',e=>a.onerror?.(e));return a;};
+ const client=new EngineeringInventoryClient({workerFactory});
+ try{
+  const model={routes:[r],components:[],connections:[]},first=await client.report(model);assert.equal(first.source,'worker');assert.equal(first.componentCount,10000);
+  const next=copyRouteNodes(r,['n5000'],n=>({...n,z:50})),second=await client.report({...model,routes:[next]});
+  assert.equal(second.source,'worker');assert.deepEqual(second.transport,{fullRoutes:0,deltaRoutes:1});assert.equal(second.work.deltaRoutes,1);
+  assert.ok(second.work.projectedComponents-first.work.projectedComponents<=10);
+  const fresh=new QuantityInventory();fresh.updateRoute(next);const expected=fresh.result();
+  assert.equal(second.componentCount,expected.componentCount);assert.ok(Math.abs(second.pipeLengthMm-expected.pipeLengthMm)<1e-6);assert.ok(Math.abs(second.quantities.dryMassKg.value-expected.quantities.dryMassKg.value)<1e-6);
+  const encoded=routeRecordDelta(r,next);assert.equal(encoded.records.nodes.upserts.length,1);
+ }finally{client.dispose();}
+});

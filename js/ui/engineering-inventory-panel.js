@@ -3,9 +3,9 @@ import {EngineeringInventoryClient} from '../../runtime/engineering/inventory-cl
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const columns=[['type','Component'],['size','Size'],['schedule','Schedule'],['pipingClass','Class'],['material','Material'],['insulation','Insulation'],['preset','Subtype / restraint'],['count','Count'],['lengthMm','Pipe length (m)'],['unresolved','Warnings'],['metalVolumeM3','Metal volume (m³)'],['capacityM3','Internal capacity (m³)'],['externalAreaM2','External area (m²)'],['insulationVolumeM3','Insulation volume (m³)'],['dryMassKg','Dry mass (kg)'],['contentsMassKg','Contents mass (kg)'],['insulationMassKg','Insulation mass (kg)'],['operatingMassKg','Operating mass (kg)']];
 function display(row,k,csv=false){if(QUANTITY_FIELDS.includes(k)){const n=row.known[k];return csv?(row[k]===null?'':String(row[k])):(n?row[k].toFixed(4)+' ('+n+'/'+row.count+')':'Unknown');}return k==='lengthMm'?(row[k]/1000).toFixed(3):String(row[k]??'');}
-export function attachInventoryPanel(button,engine,scheduler,status){
+export function attachInventoryPanel(button,engine,scheduler,status,settings){
  if(!button)return ()=>{};
- const client=new EngineeringInventoryClient({scheduler});let closed=false,dialog=null,epoch=0;
+ const client=new EngineeringInventoryClient({scheduler,settings});let closed=false,dialog=null,epoch=0;
  const open=async()=>{
   if(dialog?.open)return;
   const id=++epoch,snapshot=engine.getState().model;
