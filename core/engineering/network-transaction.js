@@ -1,3 +1,4 @@
+import {rotateNetwork} from './network-rigid-transform.js';
 import {prepareSpecificationTransaction,setRouteSpecificationProperty} from './specification-registry.js';
 import {propagateConnectedNodes} from './connected-node-edit.js';
 import {prepareRouteCommand} from '../../editor/scoped-route-command.js';
@@ -34,7 +35,7 @@ export function captureNetworkTransaction(state,command){
  else if(command.type==='link'){
   if(command.a?.routeId===command.b?.routeId)throw Error('Choose endpoints on different routes');
   ids=new Set([command.a?.routeId,command.b?.routeId]);
- }else if(command.type==='translate'||command.type==='bulkProperty'||command.type==='nodeEdit')ids=networkRouteIds(connections,root);
+ }else if(command.type==='translate'||command.type==='rotateNetwork'||command.type==='bulkProperty'||command.type==='nodeEdit')ids=networkRouteIds(connections,root);
  else if(command.type==='unlink')ids=new Set();
  else throw Error('Unknown network operation');
  const originals=model.routes.filter(r=>ids.has(r.id));
@@ -68,6 +69,7 @@ export function prepareNetworkTransaction(capture){
  if(command.type==='unlink'){
   return {kind:'network',routes:[],components:[],connections:connections.filter(l=>l.id!==command.id),warnings:[]};
  }
+ if(command.type==='rotateNetwork')return rotateNetwork(capture);
  if(command.type==='nodeEdit'){
   const original=routeOf(originals,command.routeId);
   const prepared=prepareRouteCommand({id:command.routeId,original,commands:command.commands});
@@ -107,7 +109,7 @@ export function mergeNetworkTransaction(state,capture,result){
  const components=new Map((model.components||[]).map(c=>[c.id,c]));
  for(const original of capture.components)if(components.get(original.id)!==original)throw Error('Connected component changed; repeat operation');
  // Detect inline components inserted while a network transform was preparing.
- if(capture.command.type==='translate'){
+ if(['translate','rotateNetwork'].includes(capture.command.type)){
   const ids=new Set(capture.originals.map(r=>r.id));
   if((model.components||[]).filter(c=>ids.has(c.attributes?.ROUTE_ID||c.metadata?.source?.routeId)).length!==capture.components.length)throw Error('Connected component list changed; repeat operation');
  }

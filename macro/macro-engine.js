@@ -1,3 +1,4 @@
+import {registerEngineeringAttachmentMacros} from './macro-engineering-attachments.js';
 import {ASYNC_ROUTE_CONTEXT} from './macro-prepared-route.js';
 import {
   registerBuiltinCommands,
@@ -26,6 +27,7 @@ function ensureBuiltins() {
   registerMacroRouteAutoFitCommands(getCommandHandler.register);
   registerMacroRouteBreakSupportCommands(getCommandHandler.register);
   registerMacroRouteFlangeCommands(getCommandHandler.register);
+  registerEngineeringAttachmentMacros(getCommandHandler.register);
   registerCadMacroCommands(getCommandHandler.register, getCommandHandler);
   _bootstrapped = true;
 }

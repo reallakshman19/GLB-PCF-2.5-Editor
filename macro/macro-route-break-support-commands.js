@@ -1,3 +1,5 @@
+import {ASYNC_ROUTE_CONTEXT,afterRouteOperation} from './macro-prepared-route.js';
+import {createCommand,CommandTypes} from '../editor/command-types.js';
 import {
   parseMacroRouteKv,
   routeById,
@@ -26,7 +28,8 @@ function breakPipe(args, ctx) {
   const point = resolvePoint(values, opts);
   if (!segmentId || !point) throw new Error('BREAK_PIPE requires segmentId and x,y,z point');
 
-  routeEngine.breakSegment(routeId, segmentId, point, { source: 'macro-break-pipe' });
+  const result=ctx[ASYNC_ROUTE_CONTEXT]&&routeEngine.executePrepared?routeEngine.executePrepared([createCommand(CommandTypes.ROUTE_BREAK,{routeId,segmentId,point},{source:'macro-break-pipe'})]):routeEngine.breakSegment(routeId,segmentId,point,{source:'macro-break-pipe'});
+  return afterRouteOperation(result,()=>{
   const route = routeById(routeEngine, routeId);
   const node = findNodeAtPoint(route, point);
 
@@ -38,7 +41,7 @@ function breakPipe(args, ctx) {
     nodeId: node?.id || null,
     point,
     routeSnapshot: routeSnapshot(route),
-  };
+  };});
 }
 
 function attachSupport(args, ctx) {

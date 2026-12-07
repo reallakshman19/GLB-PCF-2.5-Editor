@@ -100,3 +100,19 @@ test('real preparation worker reuses multiple route working sets and returns loc
  assert.equal(messages.at(-1).capture.original,null);
  }finally{c.dispose();}
 });
+
+import {executeMacroAsync} from '../macro/macro-engine.js';
+test('connected network rigid rotation preserves linked endpoints and support position',async()=>{
+ const e=createRouteEngine({preparation:{workerFactory:()=>{throw Error('unavailable');}}});try{
+ const a=e.startRoute({x:0,y:0,z:0});e.addToPoint(a,{x:100,y:0,z:0});
+ const b=e.startRoute({x:100,y:0,z:0});e.addToPoint(b,{x:200,y:0,z:0});
+ const [ra,rb]=e.getRoutes();
+ await e.executeNetwork({type:'link',a:{routeId:a,nodeId:ra.nodes[1].id},b:{routeId:b,nodeId:rb.nodes[0].id}});
+ const ctx={getRouteEngine:()=>e};
+ await executeMacroAsync('PIPE_SUPPORT ROUTE='+a+' SEGMENT='+ra.segments[0].id+' STATION=50 KIND=REST+GUIDE NAME=S1 ISONOTE=N1',ctx);
+ await e.executeNetwork({type:'rotateNetwork',routeId:a,pivot:{x:0,y:0,z:0},axis:'Y',angle:-90});
+ const [x,y]=e.getRoutes();assert.ok(Math.abs(x.nodes[1].z-100)<1e-8);assert.ok(Math.abs(y.nodes[0].z-100)<1e-8);
+ const support=e.getDerivedComponents().find(c=>c.id==='S1');assert.ok(Math.abs(support.geometry.origin.z-50)<1e-8);assert.equal(support.attributes.ISONOTE,'N1');
+ e.undo();assert.equal(e.getRoutes()[0].nodes[1].x,100);
+ }finally{e.dispose();}
+});
