@@ -102,6 +102,9 @@ export function registerDefaultRouteHandlers() {
     }
     return patchStateWithRoute(state, (state.model?.routes || []).filter((route) => route.id !== command.payload.routeId), null, command.type);
   });
+  registerCommandHandler(CommandTypes.ROUTE_REPLACE_SPAN,(state,command)=>{
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice(),result=editTopologyRecord(route,command);routes[index]=result.route;const patch=patchStateWithRoute(state,routes,route.id,command.type);patch.diagnostics.networkWarnings=result.warnings;return patch;
+  });
   registerCommandHandler(CommandTypes.INSERT_PIPE_ATTACHMENT,(state,command)=>{
     const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice(),result=editTopologyRecord(route,command);
     routes[index]=result.route;const patch=patchStateWithRoute(state,routes,route.id,command.type);

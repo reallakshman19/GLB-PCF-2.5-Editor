@@ -1,3 +1,4 @@
+import {createCommand,CommandTypes} from '../../editor/command-types.js';
 import {segmentFrame} from '../../core/engineering/pipe-attachments.js';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const pointLabel=p=>'X '+Math.round(p.x)+' Y '+Math.round(p.y)+' EL '+Math.round(p.z);
@@ -43,6 +44,9 @@ export function appendEngineeringNetworkEditor(container,component,engine,{onCha
  root.append(source,button('Find nearby pipe ends',find),target,button('Link selected ends',()=>{
   const h=target.value===''?null:hits[Number(target.value)];if(!h){status.textContent='Choose a target first';return;}
   run({type:'link',a:{routeId,nodeId:sourceNode().id},b:{routeId:h.routeId,nodeId:h.nodeId},toleranceMm:Number(tolerance.value)});
+ }),button('Join selected routes',()=>{
+  const h=target.value===''?null:hits[Number(target.value)];if(!h){status.textContent='Choose a target first';return;}
+  run({type:'joinRoutes',a:{routeId,nodeId:sourceNode().id},b:{routeId:h.routeId,nodeId:h.nodeId},toleranceMm:Number(tolerance.value)});
  }));
  for(const link of engine.getState().model.connections||[]){
   if(link.a.routeId!==routeId&&link.b.routeId!==routeId)continue;
@@ -67,5 +71,10 @@ export function appendEngineeringNetworkEditor(container,component,engine,{onCha
   if(type.value==='boolean'){if(!/^(true|false)$/i.test(v)){status.textContent='Enter true or false';return;}v=v.toLowerCase()==='true';}
   run({type:'bulkProperty',routeId,key:k,value:v,overwriteLocal:overwrite.checked});
  }),status);
- container.append(root);
+ const waypoints=el('div'),rows=[];root.append(el('div','Replace selected pipe span (absolute XYZ mm)'),waypoints);
+ function addWaypoint(){const row=el('div'),inputs=['X','Y','Z'].map(k=>{const label=el('label',k+' '),v=el('input');v.type='number';v.step='any';v.style.width='100%';label.append(v);row.append(label);return v;});const record={row,inputs};rows.push(record);row.append(button('Remove waypoint',()=>{rows.splice(rows.indexOf(record),1);row.remove();}));waypoints.append(row);}
+ root.append(button('Add waypoint',addWaypoint),button('Replace pipe span',async()=>{
+  if(!rows.length||rows.some(r=>r.inputs.some(v=>v.value.trim()===''))){status.textContent='Enter XYZ for at least one waypoint';return;}
+  try{const result=await engine.executePrepared([createCommand(CommandTypes.ROUTE_REPLACE_SPAN,{routeId,segmentId,points:rows.map(r=>Object.fromEntries(r.inputs.map((v,i)=>[['x','y','z'][i],Number(v.value)])))})],{isCurrent});if(result&&isCurrent()){status.textContent=engine.getState().diagnostics.networkWarnings?.join('; ')||'Applied';onChange();}}catch(e){status.textContent=e.message;}
+ }));container.append(root);
 }

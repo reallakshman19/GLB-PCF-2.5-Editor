@@ -507,3 +507,27 @@ test('auto bend trim preserves pre-existing support station and retains support 
  assert.equal(await e.undoAsync(),true);assert.equal(e.getActiveRoute().engineering.find(c=>c.id==='inside').anchor.fraction,.95);
  }finally{e.dispose();}
 });
+
+test('join merges exact compatible routes, remaps colliding local IDs and keeps external connections and undo',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:liveWorker}});try{
+ const make=(id,x,y,size='100')=>({id,spec:{size},nodes:[{id:'a',x,y:0,z:0},{id:'b',x:y,y:0,z:0}],segments:[{id:'s',from:'a',to:'b',kind:'PIPE'}],engineering:[]});
+ const a=make('A',0,1000),b=make('B',1000,2000),c=make('C',2000,3000,'80');
+ insertPhysicalAttachment(b,{id:'S',component:'SUPPORT',segmentId:'s',stationMm:250,supportType:'REST'});
+ e.replaceProject({model:{routes:[a,b,c],components:[],guides:[],connections:[{id:'BC',a:{routeId:'B',nodeId:'b'},b:{routeId:'C',nodeId:'a'}}]},selection:{activeRouteId:'A',ids:['A']}});
+ const original=e.getRoutes(),join=(a,b)=>e.executeNetwork({type:'joinRoutes',a,b,toleranceMm:0});
+ await join({routeId:'A',nodeId:'b'},{routeId:'B',nodeId:'a'});
+ const r=e.getRoutes()[0];assert.equal(e.getRoutes().length,2);assert.equal(e.getRoutes()[1],original[2]);assert.equal(r.nodes.length,3);assert.equal(new Set(r.segments.map(s=>s.id)).size,2);assert.equal(r.segments[0].to,r.segments[1].from);
+ assert.equal(e.getDerivedComponents().find(c=>c.id==='S').geometry.origin.x,1250);
+ assert.equal(e.getState().model.connections[0].a.routeId,'A');assert.equal(e.getState().model.connections[0].a.nodeId,r.nodes.at(-1).id);
+ await join({routeId:'A',nodeId:r.nodes.at(-1).id},{routeId:'C',nodeId:'a'});assert.equal(e.getRoutes().length,2);assert.match(e.getState().diagnostics.networkWarnings.join(';'),/specifications/);
+ assert.equal(await e.undoAsync(),true);assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getRoutes(),original);
+ }finally{e.dispose();}
+});
+test('span replacement preserves endpoint IDs, physical properties and unresolved support source position',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:liveWorker}});try{
+ const id=e.createPolyline([{x:0,y:0,z:0},{x:1000,y:0,z:0},{x:2000,y:0,z:0}],{size:'100'}),r=e.getActiveRoute(),s=r.segments[0];
+ await e.executePrepared([{type:'INSERT_PIPE_ATTACHMENT',payload:{routeId:id,segmentId:s.id,id:'station',component:'SUPPORT',stationMm:500,supportType:'REST'}}]);
+ const before=e.getActiveRoute();await e.executePrepared([{type:'ROUTE_REPLACE_SPAN',payload:{routeId:id,segmentId:s.id,points:[{x:0,y:100,z:0},{x:1000,y:100,z:0}]}}]);
+ const next=e.getActiveRoute();assert.equal(next.segments.length,4);assert.equal(next.segments[0].from,s.from);assert.equal(next.segments[2].to,s.to);assert.equal(next.segments[3],before.segments[1]);assert.equal(next.engineering[0].anchor,null);assert.deepEqual(next.engineering[0].lastPoint,{x:500,y:0,z:0});assert.match(e.getState().diagnostics.networkWarnings[0],/unresolved/);assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getActiveRoute(),before);
+ }finally{e.dispose();}
+});

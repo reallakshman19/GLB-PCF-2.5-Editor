@@ -5,7 +5,7 @@ import {classifySegmentOrientation} from './route-metrics.js';
 import {normalizePoint} from './coordinate-normalizer.js';
 import {CommandTypes} from './command-types.js';
 import {uid} from './route-engine-utils.js';
-export const localTopologyTypes=new Set([CommandTypes.ROUTE_BREAK,CommandTypes.ROUTE_SPLIT_SEGMENT,CommandTypes.INSERT_PIPE_ATTACHMENT,CommandTypes.DELETE_PIPE_ATTACHMENT,CommandTypes.EXTEND_TEE_BRANCH]);
+export const localTopologyTypes=new Set([CommandTypes.ROUTE_BREAK,CommandTypes.ROUTE_SPLIT_SEGMENT,CommandTypes.ROUTE_REPLACE_SPAN,CommandTypes.INSERT_PIPE_ATTACHMENT,CommandTypes.DELETE_PIPE_ATTACHMENT,CommandTypes.EXTEND_TEE_BRANCH]);
 // One kernel for compatibility, preparation and live authority. Only the
 // immutable changed records are created; the ordered arrays are publication views.
 export function splitRouteRecord(route,command,lookup=null){
@@ -51,6 +51,7 @@ function cloneAffected(route,access,segments){
 export function editTopologyRecord(route,command,lookup=null){
  const p=command.payload,access=routeAccess(route,lookup),type=command.type;
  if(type===CommandTypes.ROUTE_BREAK||type===CommandTypes.ROUTE_SPLIT_SEGMENT)return {route:splitRouteRecord(route,command,lookup)};
+ if(type===CommandTypes.ROUTE_REPLACE_SPAN)return replaceSpan(route,command,access);
  if(type===CommandTypes.INSERT_PIPE_ATTACHMENT){
   const next=cloneAffected(route,access,[p.segmentId]);insertPipeAttachment(next,p,access);return {route:next};
  }
@@ -79,4 +80,25 @@ export function deleteRouteRecords(route,{segmentId,nodeId}){
  const engineering=route.engineering?.slice();
  for(const id of affected){const e=access.get('engineering',id),g=resolvePipeAttachment(route,e,access.frame);engineering[access.index.attachments.get(id)]={...e,lastPoint:g.origin,...(e.anchor&&removed.has(e.anchor.segmentId)?{anchor:null,warning:'Host pipe removed; attachment retained at last position'}:{})};}
  return {...route,nodes:nodeId?route.nodes.filter(n=>n.id!==nodeId):route.nodes,segments:route.segments.filter(s=>!removed.has(s.id)),...(engineering?{engineering}:{})};
+}
+
+function replaceSpan(route,command,access){
+ const p=command.payload,s=access.get('segments',p.segmentId),a=s&&access.get('nodes',s.from),b=s&&access.get('nodes',s.to);
+ if(!a||!b)throw Error('Selected pipe span no longer exists');
+ if(!Array.isArray(p.points)||!p.points.length||p.points.some(v=>![v?.x,v?.y,v?.z].every(Number.isFinite)))throw Error('Enter finite XYZ intermediate points');
+ const nodes=p.points.map(v=>createRouteNode(uid('node'),v.x,v.y,v.z)),chain=[a,...nodes,b],segments=[];
+ for(let i=1;i<chain.length;i++){const x=chain[i-1],y=chain[i];if(Math.hypot(y.x-x.x,y.y-x.y,y.z-x.z)<=1e-6)throw Error('Replacement contains zero-length pipe');segments.push({...s,id:uid('segment'),from:x.id,to:y.id,orientation:classifySegmentOrientation(x,y)});}
+ const next=cloneAffected(route,access,[s.id]),warnings=[];
+ next.nodes.splice(Math.max(0,next.nodes.length-1),0,...nodes);
+ next.segments.splice(access.index.segments.get(s.id),1,...segments);
+ for(const id of access.index.bySegment.get(s.id)||[]){
+  const i=access.index.attachments.get(id),e=next.engineering[i],t=e.anchor.fraction,point={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t},matches=[];
+  for(let j=0;j<segments.length;j++){const x=chain[j],y=chain[j+1],d=[y.x-x.x,y.y-x.y,y.z-x.z],v=[point.x-x.x,point.y-x.y,point.z-x.z],den=d.reduce((sum,n)=>sum+n*n,0),q=v.reduce((sum,n,k)=>sum+n*d[k],0)/den;
+   if(q>=-1e-9&&q<=1+1e-9&&Math.hypot(...v.map((n,k)=>n-d[k]*q))<=1e-6)matches.push({segmentId:segments[j].id,fraction:Math.max(0,Math.min(1,q))});}
+  // At a shared vertex either adjacent segment represents the exact location.
+  // Keep a unique station only, otherwise retain source position as unresolved.
+  e.lastPoint=point;e.anchor=matches.length===1?matches[0]:null;
+  if(!e.anchor){e.warning='Attachment station unresolved after span replacement; retained original position';warnings.push(e.id+': '+e.warning);}
+ }
+ return {route:next,warnings};
 }

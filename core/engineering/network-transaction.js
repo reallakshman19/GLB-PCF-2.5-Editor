@@ -1,3 +1,4 @@
+import {prepareRouteJoin} from './join-route-records.js';
 import {copyConnectedNetwork} from './copy-connected-network.js';
 import {normalizeProjectDefaults} from './project-defaults.js';
 import {routeRecords,connectionRecords,componentRecords} from './network-record-index.js';
@@ -44,7 +45,7 @@ export function captureNetworkTransaction(state,command){
  let ids;
  if(command.type==='saveSpecification')ids=new Set(model.routes.filter(r=>r.specTemplateId===command.specId).map(r=>r.id));
  else if(['assignSpecification','detachSpecification'].includes(command.type))ids=new Set([root]);
- else if(command.type==='link'){
+ else if(command.type==='link'||command.type==='joinRoutes'){
   if(command.a?.routeId===command.b?.routeId)throw Error('Choose endpoints on different routes');
   ids=new Set([command.a?.routeId,command.b?.routeId]);
  }else if(command.type==='translate'||command.type==='rotateNetwork'||command.type==='rotateNodes'||command.type==='bulkProperty'||command.type==='nodeEdit'||command.type==='copyNetwork')ids=indexedNetworkRouteIds(connections,model.components,root);
@@ -69,6 +70,7 @@ export function prepareNetworkTransaction(capture){
  const {command,connections,originals,components}=capture;
  if(['saveSpecification','assignSpecification','detachSpecification'].includes(command.type))return prepareSpecificationTransaction(capture);
  if(command.type==='setProjectDefaults')return {kind:'network',routes:[],components:[],connections,warnings:[],projectDefaults:normalizeProjectDefaults(command.values)};
+ if(command.type==='joinRoutes')return prepareRouteJoin(capture);
  if(command.type==='link'){
   const a=nodeOf(originals,command.a),b=nodeOf(originals,command.b);
   if(!a||!b)throw Error('Selected endpoint no longer exists');
@@ -125,7 +127,7 @@ export function mergeNetworkTransaction(state,capture,result){
  const components=new Map((model.components||[]).map(c=>[c.id,c]));
  for(const original of capture.components)if(components.get(original.id)!==original)throw Error('Connected component changed; repeat operation');
  // Detect inline components inserted while a network transform was preparing.
- if(['translate','rotateNetwork','rotateNodes','copyNetwork'].includes(capture.command.type)){
+ if(['translate','rotateNetwork','rotateNodes','copyNetwork','joinRoutes'].includes(capture.command.type)){
   const ids=new Set(capture.originals.map(r=>r.id));
   if((model.components||[]).filter(c=>ids.has(c.attributes?.ROUTE_ID||c.metadata?.source?.routeId)||fittingRefs(c).some(r=>ids.has(r.routeId))).length!==capture.components.length)throw Error('Connected component list changed; repeat operation');
  }
@@ -136,6 +138,10 @@ export function mergeNetworkTransaction(state,capture,result){
  if(capture.command.type==='copyNetwork'){
   if(result.routes.some(r=>routes.has(r.id))||result.components.some(c=>components.has(c.id)))throw Error('Copied entity identity collision');
   return {model:{...model,routes:[...model.routes,...result.routes],components:[...(model.components||[]),...result.components],connections:result.connections},selection:{...state.selection,activeRouteId:result.activeRouteId,ids:[result.activeRouteId]},diagnostics:{...state.diagnostics,networkWarnings:result.warnings}};
+ }
+ if(capture.command.type==='joinRoutes'){
+  const changed=new Map(result.components.map(c=>[c.id,c])),removed=new Set(result.removedRouteIds||[]),replacements=new Map(result.routes.map(r=>[r.id,r]));
+  return {model:{...model,routes:removed.size?model.routes.filter(r=>!removed.has(r.id)).map(r=>replacements.get(r.id)||r):model.routes,components:changed.size?(model.components||[]).map(c=>changed.get(c.id)||c):model.components,connections:result.connections},selection:{...state.selection,activeRouteId:result.activeRouteId,ids:[result.activeRouteId]},diagnostics:{...state.diagnostics,networkWarnings:result.warnings}};
  }
  const nextRoutes=new Map(result.routes.map(r=>[r.id,r])),nextComponents=new Map(result.components.map(c=>[c.id,c]));
  return {model:{...model,routes:result.routes.length?model.routes.map(r=>nextRoutes.get(r.id)||r):model.routes,
