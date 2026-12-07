@@ -8,7 +8,8 @@ export function specificationValues(source={}){
  return out;
 }
 export function effectiveSpecification(base={},local={}){
- return {...base,...local,custom:{...base.custom,...local.custom}};
+ const result={...base,...local,custom:{...base.custom,...local.custom}};
+ for(const [identity,density] of [['material','materialDensityKgM3'],['insulation','insulationDensityKgM3']])if(own(local,identity)&&local[identity]!==base[identity]&&!own(local,density))delete result[density];return result;
 }
 export function assignSpecification(route,template,{retain=true}={}){
  const next={...route};
@@ -20,8 +21,8 @@ export function assignSpecification(route,template,{retain=true}={}){
  next.spec=effectiveSpecification(next.specBase,local);return next;
 }
 export function setRouteSpecificationProperty(route,key,value){
- if(!route.specTemplateId){setEngineeringProperty(route.spec||={},key,value);return;}
- route.specOverrides||={};setEngineeringProperty(route.specOverrides,key,value);
+ if(!route.specTemplateId){const spec=route.spec||={};if(key==='material'&&spec.material!==value)delete spec.materialDensityKgM3;if(key==='insulation'&&spec.insulation!==value)delete spec.insulationDensityKgM3;setEngineeringProperty(spec,key,value);return;}
+ route.specOverrides||={};if(key==='material'&&route.spec.material!==value)delete route.specOverrides.materialDensityKgM3;if(key==='insulation'&&route.spec.insulation!==value)delete route.specOverrides.insulationDensityKgM3;setEngineeringProperty(route.specOverrides,key,value);
  route.spec=effectiveSpecification(route.specBase,route.specOverrides);
 }
 export function prepareSpecificationTransaction(capture){

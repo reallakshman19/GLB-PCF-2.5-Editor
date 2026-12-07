@@ -36,6 +36,7 @@ export function newRouteSpec(defaults,spec={}){
  if(['size','schedule'].some(k=>own(spec,k)&&spec[k]!==''&&spec[k]!==undefined&&spec[k]!==base[k])){
   for(const k of ['odMm','wallThicknessMm'])if(!own(spec,k)||spec[k]===undefined||spec[k]==='')delete out[k];
  }
+ for(const [identity,density] of [['material','materialDensityKgM3'],['insulation','insulationDensityKgM3']])if(own(spec,identity)&&spec[identity]!==base[identity]&&!own(spec,density))delete out[density];
  return out;
 }
 export function applyRouteDefaults(command,defaults){

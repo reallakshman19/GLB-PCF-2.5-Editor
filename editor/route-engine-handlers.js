@@ -130,7 +130,9 @@ export function registerDefaultRouteHandlers() {
     const {id,segmentId,key,value}=command.payload;
     const entity=id?next.engineering?.find(e=>e.id===id):segmentId?next.segments.find(e=>e.id===segmentId):null;
     if((id||segmentId)&&!entity)throw Error('Engineering entity no longer exists');
-    if(entity)setEngineeringProperty(entity.properties||={},key,value);else setRouteSpecificationProperty(next,key,value);
+    if(entity){const props=entity.properties||={};if(key==='material'&&value!==(props.material??entity.payload?.material??route.spec?.material)){delete props.materialDensityKgM3;if(entity.payload)delete entity.payload.materialDensityKgM3;}
+    if(key==='insulation'&&value!==(props.insulation??entity.payload?.insulation??route.spec?.insulation)){delete props.insulationDensityKgM3;if(entity.payload)delete entity.payload.insulationDensityKgM3;}
+    setEngineeringProperty(props,key,value);}else setRouteSpecificationProperty(next,key,value);
     if(value===null&&entity?.payload){delete entity.payload[key];if(entity.payload.custom)delete entity.payload.custom[key];}
     routes[index]=next;
     return patchStateWithRoute(state,routes,route.id,command.type);
