@@ -1,6 +1,6 @@
 import {EngineeringProjectClient} from '../../runtime/engineering/project-client.js';
-const download=(text,name)=>{
- const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');
+const download=(text,name,mime='application/json')=>{
+ const url=URL.createObjectURL(new Blob([text],{type:mime})),a=document.createElement('a');
  a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 export function attachEngineeringWorkspace({engine,activate,isCadActive,status,onRestore}){
@@ -42,5 +42,5 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
   }catch(e){status('Recovery unavailable: '+e.message,'error');}
  });
  const unsubscribe=engine.subscribe(state=>{if(state.model.routes?.length||active)client.sync(state);});
- return {isPiping:()=>active&&!isCadActive(),dispose(){closed=true;epoch++;unsubscribe();listeners.forEach(fn=>fn());client.dispose();}};
+ return {isPiping:()=>active&&!isCadActive(),async export(kind,snapshot){const result=await client.export(kind,snapshot);if(!closed){download(result.text,result.filename,result.mime);status(result.warning,'active');}},dispose(){closed=true;epoch++;unsubscribe();listeners.forEach(fn=>fn());client.dispose();}};
 }

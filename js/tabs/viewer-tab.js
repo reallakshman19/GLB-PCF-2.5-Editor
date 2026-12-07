@@ -258,17 +258,17 @@ function buildViewerUiBindingsConfig() {
       if (res?.ok) setViewerStatus('GLB download requested (scene.glb)', 'ok');
       else setViewerStatus(`GLB export failed: ${res?.error || 'no 3D geometry'}`, 'error');
     },
-    onExportDxf: () => {
+    onExportDxf: async () => {
       if (_cad.hasDocument()) {
         _cad.saveDxf();
-      } else if (_cegGraph) {
+      } else if (_routeEngine?.getDerivedComponents().length&&_engineeringWorkspace?.export) { try{await _engineeringWorkspace.export('dxf',{sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine.getState().model});}catch(e){setViewerStatus(e.message,'error');} } else if (_cegGraph) {
         exportCegToDXF(_cegGraph, 'scene-ceg.dxf');
       } else {
         exportToDXF(getSceneComponents(), 'scene.dxf');
       }
     },
-    onExportUxml: () => {
-      const res = exportModelToUXML({
+    onExportUxml: async () => {
+      if(!_cad.hasDocument()&&_routeEngine?.getDerivedComponents().length&&_engineeringWorkspace?.export){try{await _engineeringWorkspace.export('uxml',{sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine.getState().model});}catch(e){setViewerStatus(e.message,'error');}return;} const res = exportModelToUXML({
         cegGraph: _cegGraph,
         cadDoc: _cad.hasDocument() ? _cad.getDocument() : null,
         sourceName: _cad.session?.sourceName || 'DXF Export',

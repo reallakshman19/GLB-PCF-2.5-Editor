@@ -94,3 +94,11 @@ anchors support explicit start elevation. Route preparation retains one
 previous result in the worker and avoids resending its geometry when the
 identical returned route was committed locally. It remains preparation, not
 worker-owned live mutation authority.
+
+R05 increment 3: worker conversion snapshots combine the original imported CEG
+with authored routes and attachments instead of exporting only the stale
+import graph. UXML carries engineering attributes and serialized attachment/
+restraint metadata; DXF uses real XYZ centerlines/point labels for fittings.
+External format conversion is explicitly lossy relative to editable project
+save. Native CAD same-format Save is unchanged. Full external round-trip
+reconstruction, PCF writer and GLB engineering extras remain pending.

@@ -45,6 +45,28 @@ export function cegToDxf(graph) {
           '40', fmt(radius), '50', fmt(startAngle), '51', fmt(endAngle));
         break;
       }
+      case 'VALVE':
+      case 'FLANGE':
+      case 'TEE':
+      case 'REDUCER':
+      case 'ELBOW':
+      case 'BEND':
+      case 'SUPPORT': {
+        // Engineering conversion uses actual XYZ anchor positions, not
+        // fabricated XY circles or unsupported text at the origin.
+        const role = name => (comp.anchorIds||[]).map(id=>anchors[id]).find(a=>a?.role===name)?.point;
+        const a=role('EP1'),b=role('EP2'),center=role('CP')||((a&&b)?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2}:null);
+        const branch=role('BRANCH_OUT'),origin=role('SUPPORT_ORIGIN')||role('ORIGIN')||center||a||b;
+        const line=(p,q)=>lines.push('0','LINE','8',layer,'10',fmt(p.x),'20',fmt(p.y),'30',fmt(p.z),'11',fmt(q.x),'21',fmt(q.y),'31',fmt(q.z));
+        if(a&&b){if((comp.type==='ELBOW'||comp.type==='BEND')&&center){line(a,center);line(center,b);}else line(a,b);}
+        if(center&&branch)line(center,branch);
+        if(origin){
+          lines.push('0','POINT','8',layer,'10',fmt(origin.x),'20',fmt(origin.y),'30',fmt(origin.z));
+          const text=String(comp.attributes?.['SUPPORT-NAME']||comp.attributes?.NAME||comp.type).replace(/[\r\n]/g,' ');
+          lines.push('0','TEXT','8',layer,'10',fmt(origin.x),'20',fmt(origin.y),'30',fmt(origin.z),'40','10','1',text);
+        }
+        break;
+      }
       case 'BLOCK_COMPONENT': {
         const [aId] = comp.anchorIds || [];
         const a = anchors[aId];

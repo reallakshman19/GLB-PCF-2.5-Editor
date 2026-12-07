@@ -9,6 +9,7 @@ self.onmessage=({data:m})=>{
    if(m.type==='persist')result=await persistProjectDelta(await db(),m);
    else if(m.type==='list')result=await listProjects(await db());
    else if(m.type==='load')result=await loadProject(await db(),m.projectId);
+   else if(m.type==='export'){const {serializeEngineeringExport}=await import('../../formats/engineering/export-snapshot.js');result=serializeEngineeringExport(m.kind,m.snapshot);}
    else if(m.type==='parse')result=parseProject(m.text);
    else if(m.type==='serialize'){validateProject(m.project);result=JSON.stringify(m.project);}
    else throw Error('Unknown project task');

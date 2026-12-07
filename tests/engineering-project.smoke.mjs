@@ -57,3 +57,17 @@ test('preparation transport reuses only acknowledged exact route object',async()
  assert.equal(messages[2].reuseToken,null);
  worker.onmessage({data:{id:messages[2].id,result:{id:'r',route}}});await third;c.dispose();
 });
+
+import {buildEngineeringExportGraph,serializeEngineeringExport} from '../formats/engineering/export-snapshot.js';
+import {pcfComponentsToCeg} from '../formats/pcf/pcf-to-ceg.js';
+test('engineering conversion retains imported graph and authored vertical geometry without mutating source',()=>{
+ const source=pcfComponentsToCeg([{id:'existing',type:'PIPE',geometry:{ep1:{x:10,y:0,z:0},ep2:{x:20,y:0,z:0}},attributes:{SIZE:'80'}}]).graph;
+ const route={id:'r',nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:0,y:0,z:3000}],segments:[{id:'s',from:'a',to:'b',kind:'PIPE'}],spec:{size:'150',schedule:'40',custom:{CUSTOM:'A'}},engineering:[{id:'S',type:'SUPPORT',payload:{id:'S',component:'SUPPORT',subtype:'REST+GUIDE',supportName:'S101'},anchor:{segmentId:'s',fraction:0.5},restraints:[{kind:'REST'},{kind:'GUIDE'}]}]};
+ const snap={sourceGraph:source,sourceComponents:[],model:{routes:[route]}};
+ const graph=buildEngineeringExportGraph(snap);
+ assert.equal(Object.keys(source.components).length,1);assert.equal(Object.keys(graph.components).length,3);
+ assert.equal(graph.components['route:r:seg:s'].attributes.CUSTOM,'A');
+ assert.match(graph.components.S.attributes['ENGINEERING-RESTRAINTS'],/GUIDE/);
+ const u=serializeEngineeringExport('uxml',snap);assert.match(u.text,/ENGINEERING-RESTRAINTS/);assert.match(u.text,/existing/);
+ const d=serializeEngineeringExport('dxf',snap);assert.match(d.text,/POINT/);assert.match(d.text,/S101/);assert.match(d.text,/31\n3000/);
+});

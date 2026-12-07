@@ -52,6 +52,7 @@ export class EngineeringProjectClient{
   }finally{this.flight=false;if(!this.failed&&!this.closed)this.pump();}
  }
  retry(){this.failed=false;this.pump();}
+ async export(kind,snapshot){try{return await this.request('export',{kind,snapshot});}catch{const {serializeEngineeringExport}=await import('../../formats/engineering/export-snapshot.js');return serializeEngineeringExport(kind,snapshot);}}
  list(){return this.request('list');}
  load(projectId){return this.request('load',{projectId});}
  async parse(text){try{return await this.request('parse',{text});}catch{return parseProject(text);}}
