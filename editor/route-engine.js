@@ -90,6 +90,8 @@ export function createRouteEngine(options = {}) {
     clearTimeout(warmTimer);warmTimer=null;const before=getState(),start=performance.now();
     // Cancel a queued background hydration when a real edit is requested.
     if(authority.pending&&!authority.pending.operation){
+      // Selection/reference-only changes do not invalidate geometry hydration;
+      // the next request synchronizes the new selection and source descriptor.
       if(authority.pending.release&&authority.replica===before.model&&authority.warming)await authority.warming;
       else authority.relinquish();
       if(!current())return null;

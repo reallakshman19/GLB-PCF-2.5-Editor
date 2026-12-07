@@ -14,8 +14,11 @@ export function createRouteProjectionCache(){
     const groups=routes.map(projectImmutableRoute);
     // Concatenate in bounded groups, avoiding per-component JS push and
     // avoiding function argument limits for very large route counts.
-    let out=[];for(let i=0;i<groups.length;i+=1024)out=out.concat(...groups.slice(i,i+1024));
-    if(legacy.length)out=out.concat(legacy);
+    // Allocate once: repeated concat of growing prefixes is quadratic for
+    // many short routes. Retain immutable per-route component references.
+    const total=groups.reduce((n,g)=>n+g.length,legacy.length),out=new Array(total);let i=0;
+    for(const group of groups)for(const comp of group)out[i++]=comp;
+    for(const comp of legacy)out[i++]=comp;
     lastRoutes=routes;lastInline=inline;lastGuides=guides;derived=out;
     return out;
   }

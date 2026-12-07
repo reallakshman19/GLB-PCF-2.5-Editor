@@ -95,7 +95,10 @@ export class DxfSpatialIndex {
     let shared=true;
     for(const item of this.itemMap.values()){
       const paths=item.paths,active=paths.filter(p=>p.visible!==false);
-      if(paths.length!==active.length)shared=false;
+      // Legacy render paths expose mutable visibility. Invalidate rather than
+      // returning stale cached extent results after a caller edits it.
+      for(const path of paths){let visible=path.visible;Object.defineProperty(path,'visible',{enumerable:true,configurable:true,get:()=>visible,set:value=>{if(value!==visible){visible=value;this.renderWindowTrees=null;}}});}
+      if(paths.length!==active.length){shared=false;item.selectionPathBounds=new WeakMap();for(const p of paths)item.selectionPathBounds.set(p,computePointsBounds(pathBoundsPoints(p)));}
       for(const [set,target] of [[active,visible],[paths,all]]){
         if(!set.length||set.some(p=>p.kind==='unbounded'))continue;
         const bounds=set.length===paths.length?item.bounds:computePointsBounds(set.flatMap(pathBoundsPoints));
