@@ -33,6 +33,17 @@ test('large batches use bounded scene objects and maintain raycast instance iden
  assert.equal(b.size,10000);assert.equal(root.children.length,500);
  const ray=new THREE.Raycaster(new THREE.Vector3(0,1,0.5),new THREE.Vector3(0,-1,0));
  const hit=ray.intersectObjects(root.children,false).find(h=>b.hit(h)?.comp.id==='p0');assert.ok(hit);
- console.log('R09_INSTANCE '+JSON.stringify({pipes:b.size,pages:root.children.length,capacity:b.capacity}));
+ const allocated=[...b.pages].reduce((n,p)=>n+p.allocated,0);assert.equal(allocated,16000);
+ console.log('R09_INSTANCE '+JSON.stringify({pipes:b.size,pages:root.children.length,capacity:b.capacity,allocated}));
+ }finally{b.clear();}
+});
+
+test('dense cell grows capacity and moved pipe migrates to a new cell without losing selection',()=>{
+ const root=new THREE.Group(),b=new EngineeringPipeBatches(root);
+ try{
+ for(let i=0;i<70;i++)b.add(pipe('p'+i,i*100));
+ assert.equal(root.children.length,1);assert.equal(b.entries.get('p0').page.allocated,128);
+ b.select(['p0']);b.update(pipe('p0',30000));assert.equal(root.children.length,2);assert.ok(b.selected.has('p0'));
+ assert.equal(b.hit({object:b.entries.get('p0').page.mesh,instanceId:0}).comp.id,'p0');
  }finally{b.clear();}
 });

@@ -25,17 +25,26 @@ export class EngineeringPipeBatches{
  resources(){
   if(!this.near){this.near=new THREE.CylinderGeometry(1,1,1,16,1);this.far=new THREE.CylinderGeometry(1,1,1,8,1);this.material=new THREE.MeshStandardMaterial({color:0xffffff});}
  }
+ pageKey(c){const p=toThree(c.geometry.ep1);return [p.x,p.y,p.z].map(v=>Math.floor(v/20)).join(',');}
  page(c){
-  // Pages follow source order; local origins retain precision for plant-scale coordinates.
-  const p=toThree(c.geometry.ep1),grid=20,key=[p.x,p.y,p.z].map(v=>Math.floor(v/grid)).join(',');
+  // Spatially local origins retain precision for plant-scale coordinates.
+  const key=this.pageKey(c),grid=20;
   let page=this.available.get(key)?.values().next().value;
   if(page)return page;
   this.resources();
-  const mesh=new THREE.InstancedMesh(this.near,this.material,this.capacity);
+  const allocated=Math.min(32,this.capacity),mesh=new THREE.InstancedMesh(this.near,this.material,allocated);
   mesh.count=0;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.position.set(...key.split(',').map(v=>Number(v)*grid));mesh.userData.engineeringPipeBatch=true;
-  page={key,mesh,items:[],maxRadius:0};this.group.add(mesh);this.pages.add(page);this.markAvailable(page);this.byMesh.set(mesh,page);
+  page={key,mesh,items:[],maxRadius:0,allocated};this.group.add(mesh);this.pages.add(page);this.markAvailable(page);this.byMesh.set(mesh,page);
   return page;
+ }
+ grow(page){
+  const old=page.mesh,capacity=Math.min(this.capacity,page.allocated*2);
+  if(capacity<=page.allocated)throw Error('Instance page is full');
+  const mesh=new THREE.InstancedMesh(old.geometry,this.material,capacity);mesh.count=old.count;mesh.position.copy(old.position);mesh.userData.engineeringPipeBatch=true;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.instanceMatrix.array.set(old.instanceMatrix.array.subarray(0,old.count*16));mesh.instanceMatrix.needsUpdate=true;
+  if(old.instanceColor){mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(capacity*3),3);mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);mesh.instanceColor.array.set(old.instanceColor.array.subarray(0,old.count*3));mesh.instanceColor.needsUpdate=true;}
+  this.byMesh.delete(old);this.group.remove(old);old.dispose?.();page.mesh=mesh;page.allocated=capacity;this.byMesh.set(mesh,page);this.group.add(mesh);this.dirty.add(page);
  }
  markAvailable(page){if(!this.available.has(page.key))this.available.set(page.key,new Set());this.available.get(page.key).add(page);}
  markFull(page){const pages=this.available.get(page.key);pages?.delete(page);if(!pages?.size)this.available.delete(page.key);}
@@ -52,13 +61,17 @@ export class EngineeringPipeBatches{
  add(comp){
   if(!canBatchPipe(comp))return false;
   if(this.entries.has(comp.id))return this.update(comp);
-  const page=this.page(comp),slot=page.items.length,entry={comp,page,slot,handle:{engineeringInstanceId:comp.id,userData:{compId:comp.id}}};
+  const page=this.page(comp),slot=page.items.length;if(slot===page.allocated)this.grow(page);const entry={comp,page,slot,handle:{engineeringInstanceId:comp.id,userData:{compId:comp.id}}};
   page.items.push(entry);page.mesh.count=page.items.length;this.entries.set(comp.id,entry);
   if(page.items.length===this.capacity)this.markFull(page);
   this.write(entry);return true;
  }
  update(comp){
   const entry=this.entries.get(comp.id);if(!entry||!canBatchPipe(comp))return false;
+  if(entry.page.key!==this.pageKey(comp)){
+   const selected=this.selected.has(comp.id),hover=this.hover===comp.id;this.remove(comp.id);this.add(comp);
+   if(selected)this.selected.add(comp.id);if(hover)this.hover=comp.id;this.color(this.entries.get(comp.id));return true;
+  }
   entry.comp=comp;this.write(entry);return true;
  }
  remove(id){

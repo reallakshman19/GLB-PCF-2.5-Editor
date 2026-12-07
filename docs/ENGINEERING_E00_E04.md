@@ -156,3 +156,5 @@ R09 increment 3: authored straight pipes in solid 3D use spatially grouped bound
 R09 renderer verification reconciliation: repository root npm ci fails on existing widest-line@^4.1.0 resolution; the new CPU-side Three.js tests install only the exact browser importmap version in an isolated temporary prefix. No application dependency or existing check weakened. Available GPU page lookup now indexes spatial cells directly, avoiding a scan through all partially filled pages.
 
 R09 follow-up: pure heatmap calculation extracted from UI capability initialization (which requires document). Existing UI and instanced renderer share the same calculation. Real Three.js large-batch and raycast regression added.
+
+R09 increment 4: sparse instance pages start with 32 slots and grow up to 512; moving a pipe across spatial cells migrates its slot with selection preserved. Native CAD point/window query loops now reuse a single visibility policy and avoid intermediate allocation/sorting without changing thresholds. Added advisory Windows D-drive Chromium WebGL renderer and IndexedDB reload regression; distinguish actual job result from workflow status.

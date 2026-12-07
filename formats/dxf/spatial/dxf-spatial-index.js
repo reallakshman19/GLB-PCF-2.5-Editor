@@ -108,9 +108,15 @@ export class DxfSpatialIndex {
   }
   searchPoint(x,y,tolerance=5,options={}) {
     if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(tolerance)||tolerance<0)throw new Error('Invalid point query');
-    const tieTol=Math.max(tolerance*0.02,1e-6);
-    return [...this.tree.searchPoint(x,y,tolerance),...this.unboundedItems.values()].map(item=>({item,area:boxArea(item),span:boxSpan(item),distance:this.eligiblePaths(item,options).reduce((min,p)=>Math.min(min,pathDistance({x,y},p)),Infinity)}))
-      .filter(row=>row.distance<=tolerance+1e-10).sort((a,b)=>((options.preferSmallest&&Math.abs(a.distance-b.distance)<=tieTol)?((Math.abs(a.area-b.area)>1e-6?(a.area-b.area):(Math.abs(a.span-b.span)>1e-6?(a.span-b.span):0))):(a.distance-b.distance))||a.item.id.localeCompare(b.item.id)).map(row=>row.item.id);
+    const tieTol=Math.max(tolerance*0.02,1e-6),policy={...this.options,...options},point={x,y},rows=[];
+    const q={minX:x-tolerance,minY:y-tolerance,maxX:x+tolerance,maxY:y+tolerance};
+    const visit=item=>{
+      let distance=Infinity;
+      for(const p of item.paths||[])if((policy.includeHidden||p.visible!==false)&&(!p.meta||pathVisible(p,this.document,policy)))distance=Math.min(distance,pathDistance(point,p));
+      if(distance<=tolerance+1e-10)rows.push({item,distance,area:options.preferSmallest?boxArea(item):0,span:options.preferSmallest?boxSpan(item):0});
+    };
+    for(const item of this.tree.search(q))visit(item);for(const item of this.unboundedItems.values())visit(item);
+    return rows.sort((a,b)=>((options.preferSmallest&&Math.abs(a.distance-b.distance)<=tieTol)?((Math.abs(a.area-b.area)>1e-6?(a.area-b.area):(Math.abs(a.span-b.span)>1e-6?(a.span-b.span):0))):(a.distance-b.distance))||a.item.id.localeCompare(b.item.id)).map(row=>row.item.id);
   }
   searchProjectedPoint(ndcPt, projectPoint, ndcTol = 0.04, options = {}) {
     if (!ndcPt || !Number.isFinite(ndcPt.x) || !Number.isFinite(ndcPt.y) || !Number.isFinite(ndcTol) || ndcTol < 0) {
@@ -168,26 +174,25 @@ export class DxfSpatialIndex {
     return out;
   }
   searchWindow(window,options={}) {
-    const q=box(window);return [...this.tree.search(q),...this.unboundedItems.values()].filter(item=>{
-      const paths=this.eligiblePaths(item,options);
-      if(!paths.length||paths.some(p=>p.kind==='unbounded'))return false;
-      // The index already computed the exact union of all path bounds.
-      // Visibility remains live: only reuse the union if every path is eligible.
-      if(paths.length===item.paths.length)return boundsContains(q,item.bounds);
-      // A hidden occurrence outside the window must not disqualify a visible
-      // occurrence. Reuse path extents, not cached visibility decisions.
+    const q=box(window),policy={...this.options,...options},out=[];
+    const visible=p=>(policy.includeHidden||p.visible!==false)&&(!p.meta||pathVisible(p,this.document,policy));
+    const visit=item=>{
+      let eligible=0;
+      for(const path of item.paths||[]){if(!visible(path))continue;if(path.kind==='unbounded')return;eligible++;}
+      if(!eligible)return;
+      if(eligible===item.paths.length){if(boundsContains(q,item.bounds))out.push(item.id);return;}
       const canonical=this.itemMap.get(item.id)||item;
-      let byPath=canonical.selectionPathBounds;
-      if(!byPath)canonical.selectionPathBounds=byPath=new WeakMap();
+      let byPath=canonical.selectionPathBounds;if(!byPath)canonical.selectionPathBounds=byPath=new WeakMap();
       let any=false;
-      for(const path of paths){
-        let bounds=byPath.get(path);
-        if(!bounds){bounds=computePointsBounds(pathBoundsPoints(path));byPath.set(path,bounds);}
-        if(!bounds.valid)continue;
-        any=true;if(!boundsContains(q,bounds))return false;
+      for(const path of item.paths){
+        if(!visible(path))continue;
+        let bounds=byPath.get(path);if(!bounds){bounds=computePointsBounds(pathBoundsPoints(path));byPath.set(path,bounds);}
+        if(!bounds.valid)continue;any=true;if(!boundsContains(q,bounds))return;
       }
-      return any;
-    }).map(item=>item.id);
+      if(any)out.push(item.id);
+    };
+    for(const item of this.tree.search(q))visit(item);for(const item of this.unboundedItems.values())visit(item);
+    return out;
   }
   searchCrossing(crossing,options={}) {
     const q=box(crossing);return [...this.tree.search(q),...this.unboundedItems.values()].filter(item=>this.eligiblePaths(item,options).some(p=>pathCrosses(p,q))).map(item=>item.id);
