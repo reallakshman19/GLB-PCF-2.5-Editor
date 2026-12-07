@@ -11,7 +11,7 @@ export function componentOutsideDiameter(component){
 export function physicalGeometryFields(values={}){
  const odMm=explicitOutsideDiameter(values),out={};
  if(odMm!==null)out.odMm=odMm;
- for(const key of ['flangeOdMm','flangeThicknessMm','faceToFaceMm','branchOdMm','wallThicknessMm','branchWallThicknessMm','reducerSmallOdMm','reducerSmallWallThicknessMm']){
+ for(const key of ['flangeOdMm','flangeThicknessMm','flangeBoreMm','faceToFaceMm','branchOdMm','wallThicknessMm','branchWallThicknessMm','reducerSmallOdMm','reducerSmallWallThicknessMm']){
   const value=positive(own(values,key)&&values[key]===null?null:values[key]??values.custom?.[key]);if(value!==null)out[key]=value;
  }
  return out;

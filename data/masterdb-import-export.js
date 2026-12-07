@@ -13,7 +13,7 @@ export function exportMasterDbCsv(rows = []) {
     'Angle', 'RadiusType', 'CenterToEnd', 'TangentLength', 'RunSize', 'BranchSize',
     'RunCenterToEnd', 'BranchCenterToEnd', 'Standard', 'BoreType', 'Revision',
     'DatasetVersion', 'Source', 'Length', 'Weight',
-    'OdMm', 'WallThicknessMm', 'BranchOdMm', 'BranchWallThicknessMm', 'FlangeOdMm', 'FlangeThicknessMm', 'FaceToFaceMm', 'ReducerSmallOdMm', 'ReducerSmallWallThicknessMm'
+    'OdMm', 'WallThicknessMm', 'BranchOdMm', 'BranchWallThicknessMm', 'FlangeOdMm', 'FlangeThicknessMm', 'FlangeBoreMm', 'FaceToFaceMm', 'ReducerSmallOdMm', 'ReducerSmallWallThicknessMm'
   ];
   const lines = [headers.join(',')];
   for (const row of visible) {

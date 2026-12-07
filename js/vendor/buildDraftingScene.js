@@ -1,3 +1,4 @@
+import {perpendicularTeeWall} from '../../geometry/perpendicular-tee-wall.js';
 import {normalizeRuntimeSettings} from '../../core/engineering/runtime-settings.js';
 import {circularBendWall,taperedWall} from '../../geometry/annular-fitting-geometry.js';
 import {unitPipeGeometry} from '../../geometry/hollow-pipe-geometry.js';
@@ -117,6 +118,11 @@ export function buildBendDraft(comp, theme) {
 
 export function buildTeeDraft(comp, theme) {
   if (!comp.geometry.ep1 || !comp.geometry.ep2) return buildGenericDraft(comp, theme);
+  const g=comp.geometry,od=componentOutsideDiameter(comp),ratio=pipeInnerRatio(comp),branchOD=Number(g.branchOdMm),branchWall=Number(g.branchWallThicknessMm);
+  if(g.bp&&od!==null&&ratio!==null&&branchOD>0&&branchWall>0&&branchWall<branchOD/2){
+    const geo=perpendicularTeeWall(toVec3(g.ep1),toVec3(g.ep2),toVec3(g.bp),mmToScene(od/2),mmToScene(od/2)*ratio,mmToScene(branchOD/2),mmToScene(branchOD/2-branchWall),fittingPolicy.teeRadialSegments);
+    if(geo){const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'pipe')}));setUserData(mesh,comp);return mesh;}
+  }
 
   const group = new THREE.Group();
   const run = buildPipeDraft(comp, theme);
@@ -149,7 +155,16 @@ export function buildTeeDraft(comp, theme) {
 }
 
 export function buildFlangeDraft(comp, theme) {
-  const bore = comp.geometry.bore;
+  const g=comp.geometry,bore=g.bore,outer=Number(g.flangeOdMm),thickness=Number(g.flangeThicknessMm),hole=Number(g.flangeBoreMm);
+  // Explicit plate dimensions only: no assumption that nominal bore is ID.
+  // A blind flange is not a through-bore flange.
+  if(comp.type!=='BLIND-FLANGE'&&!String(comp.attributes?.SUBTYPE||'').toUpperCase().includes('BLIND')&&outer>hole&&hole>0&&thickness>0&&g.ep1&&g.ep2){
+   const a=toVec3(g.ep1),b=toVec3(g.ep2);
+   if(Math.abs(a.distanceTo(b)-mmToScene(thickness))<=1e-6*Math.max(1,mmToScene(thickness))){
+    const geo=taperedWall(a,b,mmToScene(outer/2),mmToScene(hole/2),mmToScene(outer/2),mmToScene(hole/2),fittingPolicy.flangeRadialSegments);
+    if(geo){geo.userData.geometryBasis='dimensioned annular flange plate; hub and bolt holes not inferred';const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'flange')}));setUserData(mesh,comp);return mesh;}
+   }
+  }
   // Prefer real PipeData dimensions when the enrichment bridge resolved them;
   // fall back to the bore-multiplier approximation otherwise.
   const realOd = Number(comp.geometry.flangeOdMm);

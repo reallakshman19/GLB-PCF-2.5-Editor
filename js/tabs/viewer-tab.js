@@ -485,9 +485,9 @@ export function initViewerTab() {
   configureFittingResolution(runtimeSettings.get());
   let previousFittingPolicy=runtimeSettings.get(),fittingEpoch=0,closedFittingPolicy=false;
   const unsubscribeFittings=runtimeSettings.subscribe(next=>{
-    const changed=['bendRadialSegments','bendLongitudinalSegments','reducerRadialSegments'].some(k=>next[k]!==previousFittingPolicy[k]);
+    const changed=['bendRadialSegments','bendLongitudinalSegments','reducerRadialSegments','teeRadialSegments','flangeRadialSegments'].some(k=>next[k]!==previousFittingPolicy[k]);
     previousFittingPolicy=next;if(!changed)return;configureFittingResolution(next);
-    const epoch=++fittingEpoch,ids=getSceneComponents().filter(c=>['ELBOW','BEND','REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER'].includes(c.type)).map(c=>c.id),domain=getDomain();
+    const epoch=++fittingEpoch,ids=getSceneComponents().filter(c=>['ELBOW','BEND','REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER','TEE','EQUAL-TEE','REDUCING-TEE','FLANGE'].includes(c.type)).map(c=>c.id),domain=getDomain();
     // Only affected fitting meshes are regenerated; yield between bounded units.
     // A current component is looked up at execution, never overwrite newer edits.
     const rebuild=async()=>{for(const id of ids){if(closedFittingPolicy||epoch!==fittingEpoch||_cad.hasDocument()||!_sceneRenderer||!domain)return;

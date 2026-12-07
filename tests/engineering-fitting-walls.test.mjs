@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import * as FittingThree from 'three';
-import {buildReducerDraft,buildBendDraft,configureFittingResolution} from '../js/vendor/buildDraftingScene.js';
+import {buildReducerDraft,buildBendDraft,buildTeeDraft,buildFlangeDraft,configureFittingResolution} from '../js/vendor/buildDraftingScene.js';
 import {toThree as fittingPoint} from '../geometry/pipe-geometry.js';
 function wallVolume(geo){
  const pos=geo.attributes.position,idx=geo.index.array,edges=new Map();let signed=0;
@@ -48,4 +48,38 @@ test('configured geometry detail changes real tessellation without changing port
   const solid=new FittingThree.Mesh(new FittingThree.CylinderGeometry(.1,.1,1,48),new FittingThree.MeshBasicMaterial());solid.updateMatrixWorld(true);
   assert.ok(new FittingThree.Raycaster(new FittingThree.Vector3(0,-2,0),new FittingThree.Vector3(0,1,0)).intersectObject(solid).length>0);
  }finally{configureFittingResolution({});}
+});
+
+function teeAnalytic(R,r,length,height){
+ // Independent midpoint quadrature of the exact overlap of two cylinders.
+ let overlap=0;const step=2*r/20000;
+ for(let i=0;i<20000;i++){const z=-r+(i+.5)*step;overlap+=2*Math.sqrt(r*r-z*z)*Math.sqrt(R*R-z*z)*step;}
+ return Math.PI*R*R*length+Math.PI*r*r*height-overlap;
+}
+test('equal and reducing tee walls join three open ports and match cylinder-union material volume',()=>{
+ for(const [branchOD,branchWall] of [[200,10],[100,5]]){
+  const g={ep1:{x:-400,y:0,z:0},ep2:{x:400,y:0,z:0},bp:{x:0,y:300,z:0},odMm:200,wallThicknessMm:10,branchOdMm:branchOD,branchWallThicknessMm:branchWall};
+  const c={id:'tee',type:'TEE',geometry:g};const mesh=buildTeeDraft(c,'NavisDark');
+  assert.equal(mesh.geometry?.userData.physicalWall,true);
+  const expected=(teeAnalytic(100,branchOD/2,800,300)-teeAnalytic(90,branchOD/2-branchWall,800,300))*1e-9;
+  const volume=wallVolume(mesh.geometry);assert.ok(Math.abs(volume-expected)/expected<.06,`tee material volume ${volume} vs ${expected}`);
+  mesh.updateMatrixWorld(true);const a=fittingPoint(g.ep1),b=fittingPoint(g.ep2),axis=b.clone().sub(a).normalize();
+  assert.equal(new FittingThree.Raycaster(a.clone().addScaledVector(axis,-1),axis).intersectObject(mesh).length,0);
+  // A ray entering the branch must reach the opposite run bore wall, not
+  // a buried cap or a retained run wall at the junction.
+  const top=fittingPoint(g.bp),direction=top.clone().negate().normalize(),hits=new FittingThree.Raycaster(top.clone().addScaledVector(direction,-.1),direction).intersectObject(mesh);
+  assert.ok(hits.length>0);assert.ok(hits[0].point.dot(direction)>.08);
+  const unsupported=buildTeeDraft({...c,geometry:{...g,branchWallThicknessMm:undefined}},'NavisDark');assert.notEqual(unsupported.geometry?.userData.physicalWall,true);
+ }
+});
+test('dimensioned flange plate has open bore and exact face separation; missing bore is not a physical plate',()=>{
+ const g={ep1:{x:0,y:0,z:0},ep2:{x:0,y:0,z:30},origin:{x:0,y:0,z:15},flangeOdMm:250,flangeBoreMm:120,flangeThicknessMm:30};
+ const c={id:'plate',type:'FLANGE',geometry:g},mesh=buildFlangeDraft(c,'NavisDark');assert.equal(mesh.geometry.userData.physicalWall,true);
+ const expected=Math.PI*(125**2-60**2)*30*1e-9;
+ assert.ok(Math.abs(wallVolume(mesh.geometry)-expected)/expected<.02);
+ mesh.updateMatrixWorld(true);assert.equal(new FittingThree.Raycaster(new FittingThree.Vector3(0,-1,0),new FittingThree.Vector3(0,1,0)).intersectObject(mesh).length,0);
+ for(const geometry of [{...g,flangeBoreMm:undefined},{...g,flangeThicknessMm:60}]){
+  assert.notEqual(buildFlangeDraft({...c,geometry},'NavisDark').geometry?.userData.physicalWall,true);
+ }
+ assert.notEqual(buildFlangeDraft({...c,type:'BLIND-FLANGE'},'NavisDark').geometry?.userData.physicalWall,true);
 });
