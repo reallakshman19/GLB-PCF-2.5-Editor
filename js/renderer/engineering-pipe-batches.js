@@ -19,7 +19,7 @@ function upload(attribute,start,count){
 }
 export class EngineeringPipeBatches{
  constructor(group,{capacity=512,theme='NavisDark'}={}){
-  this.group=group;this.capacity=capacity;this.theme=theme;this.pages=new Set();this.available=new Set();this.entries=new Map();this.byMesh=new WeakMap();this.selected=new Set();this.hover=null;this.field='none';this.range=null;this.lastLod=0;this.dirty=new Set();
+  this.group=group;this.capacity=capacity;this.theme=theme;this.pages=new Set();this.available=new Map();this.entries=new Map();this.byMesh=new WeakMap();this.selected=new Set();this.hover=null;this.field='none';this.range=null;this.lastLod=0;this.dirty=new Set();
  }
  get size(){return this.entries.size;}
  resources(){
@@ -28,15 +28,17 @@ export class EngineeringPipeBatches{
  page(c){
   // Pages follow source order; local origins retain precision for plant-scale coordinates.
   const p=toThree(c.geometry.ep1),grid=20,key=[p.x,p.y,p.z].map(v=>Math.floor(v/grid)).join(',');
-  let page=[...this.available].find(v=>v.key===key);
+  let page=this.available.get(key)?.values().next().value;
   if(page)return page;
   this.resources();
   const mesh=new THREE.InstancedMesh(this.near,this.material,this.capacity);
   mesh.count=0;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.position.set(...key.split(',').map(v=>Number(v)*grid));mesh.userData.engineeringPipeBatch=true;
-  page={key,mesh,items:[],maxRadius:0};this.group.add(mesh);this.pages.add(page);this.available.add(page);this.byMesh.set(mesh,page);
+  page={key,mesh,items:[],maxRadius:0};this.group.add(mesh);this.pages.add(page);this.markAvailable(page);this.byMesh.set(mesh,page);
   return page;
  }
+ markAvailable(page){if(!this.available.has(page.key))this.available.set(page.key,new Set());this.available.get(page.key).add(page);}
+ markFull(page){const pages=this.available.get(page.key);pages?.delete(page);if(!pages?.size)this.available.delete(page.key);}
  baseColor(c){return this.field==='none'?themeColor(this.theme,'pipe'):componentHeatmapColor(c,this.field,this.range);}
  color(entry){
   const {page,slot,comp}=entry,hex=this.selected.has(comp.id)?0xf59e0b:this.hover===comp.id?0x38bdf8:this.baseColor(comp);
@@ -52,7 +54,7 @@ export class EngineeringPipeBatches{
   if(this.entries.has(comp.id))return this.update(comp);
   const page=this.page(comp),slot=page.items.length,entry={comp,page,slot,handle:{engineeringInstanceId:comp.id,userData:{compId:comp.id}}};
   page.items.push(entry);page.mesh.count=page.items.length;this.entries.set(comp.id,entry);
-  if(page.items.length===this.capacity)this.available.delete(page);
+  if(page.items.length===this.capacity)this.markFull(page);
   this.write(entry);return true;
  }
  update(comp){
@@ -65,8 +67,8 @@ export class EngineeringPipeBatches{
   this.entries.delete(id);this.selected.delete(id);if(this.hover===id)this.hover=null;
   if(last!==entry){page.items[slot]=last;last.slot=slot;this.write(last);}
   page.mesh.count=page.items.length;
-  if(!page.items.length){this.group.remove(page.mesh);page.mesh.dispose?.();this.pages.delete(page);this.available.delete(page);this.dirty.delete(page);this.byMesh.delete(page.mesh);}
-  else{this.available.add(page);page.mesh.boundingBox=null;page.mesh.boundingSphere=null;this.dirty.add(page);}
+  if(!page.items.length){this.group.remove(page.mesh);page.mesh.dispose?.();this.pages.delete(page);this.markFull(page);this.dirty.delete(page);this.byMesh.delete(page.mesh);}
+  else{this.markAvailable(page);page.mesh.boundingBox=null;page.mesh.boundingSphere=null;this.dirty.add(page);}
   return true;
  }
  hit(intersection){

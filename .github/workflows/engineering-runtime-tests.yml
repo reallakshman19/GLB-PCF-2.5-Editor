@@ -23,7 +23,10 @@ jobs:
         continue-on-error: true
         run: node tests/engineering-r08-benchmark.mjs
 
-      - name: Install existing renderer dependencies
-        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install browser-matched Three.js test dependency
+        run: |
+          npm install --prefix "$RUNNER_TEMP/engineering-render-deps" --no-save --ignore-scripts --no-audit --no-fund three@0.160.0
+          mkdir -p node_modules
+          ln -s "$RUNNER_TEMP/engineering-render-deps/node_modules/three" node_modules/three
       - name: Solid pipe instance regressions
         run: node --test tests/engineering-pipe-batches.test.mjs
