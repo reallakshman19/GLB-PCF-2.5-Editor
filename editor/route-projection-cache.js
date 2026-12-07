@@ -6,16 +6,16 @@ import {boundsFromPoints} from './coordinate-normalizer.js';
 // Route handlers copy modified routes; unchanged route objects are immutable for
 // this cache. Never cache externally supplied mutable route arrays.
 export function createRouteProjectionCache(){
-  let lastRoutes,lastInline,lastGuides,derived;
+  let lastRoutes,lastInline,lastGuides,derived,legacy;
   const empty=[];
   function get(routes,inline=empty,guides=empty){
     if(routes===lastRoutes&&inline===lastInline&&guides===lastGuides&&derived)return derived;
-    const out=[];
-    for(const route of routes){
-      const values=projectImmutableRoute(route);
-      for(const v of values)out.push(v);
-    }
-    for(const v of routeModelToComponents([],inline,guides))out.push(v);
+    if(inline!==lastInline||guides!==lastGuides||!legacy)legacy=routeModelToComponents([],inline,guides);
+    const groups=routes.map(projectImmutableRoute);
+    // Concatenate in bounded groups, avoiding per-component JS push and
+    // avoiding function argument limits for very large route counts.
+    let out=[];for(let i=0;i<groups.length;i+=1024)out=out.concat(...groups.slice(i,i+1024));
+    if(legacy.length)out=out.concat(legacy);
     lastRoutes=routes;lastInline=inline;lastGuides=guides;derived=out;
     return out;
   }

@@ -167,8 +167,8 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     store.patch({ mode: 'line-draw', visible: true, draft, errors: [] });
     commitCurrentLine(traceName);
   };
-  const commitAuto = (method, source, traceName, reason) => {
-    try { const inserted = shellApi[method]?.({ source }); selectLater(inserted, reason); store.patch({ errors: [] }); emitHudTrace(traceName, { insertedId: inserted?.id || null }, true); }
+  const commitAuto = async (method, source, traceName, reason) => {
+    try { const inserted = await shellApi[method]?.({ source });if(!inserted)return; selectLater(inserted, reason); store.patch({ errors: [] }); emitHudTrace(traceName, { insertedId: inserted?.id || null }, true); }
     catch (err) { store.patch({ visible: true, errors: [errMsg(err)] }); emitHudTrace(`${traceName}_FAIL`, { message: errMsg(err) }, false); }
   };
 
@@ -280,6 +280,11 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
           if(!route)return;
           inserted=engine.getDerivedComponents().find(c=>c.id===payload.id);
           if(inserted?.metadata?.warnings?.length) shellApi.setViewerStatus?.(inserted.metadata.warnings.join('; '),'active');
+        }else if(engine?.executeAsync){
+          payload={...buildInsertPayload(ctx,shellApi),id:uid('inline')};
+          const current=()=>store.getState().insertContext===ctx&&store.getState().mode==='insert-component'&&shellApi.getRouteEngine?.()===engine&&!_isCadActive?.();
+          if(!await engine.executeAsync(createCommand(CommandTypes.INSERT_COMPONENT,payload,{source:'hud-insert'}),{isCurrent:current}))return;
+          inserted=engine.getInlineComponents().find(c=>c.id===payload.id);
         }else ({payload,inserted}=commitInsertDraft(ctx,shellApi));
         selectLater(inserted, 'hud-insert');
         const nextCtx = resolveInsertDefaults(payload.component, shellApi);

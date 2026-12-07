@@ -63,7 +63,8 @@ export class LiveEngineeringAuthorityClient{
  }
  async warm(state){
   if(this.closed||this.pending||this.isOwner(state))return false;
-  try{await this.request(state,null,{background:true});return true;}catch{return false;}
+  const pending=this.request(state,null,{background:true});this.warming=pending.then(()=>true,()=>false);
+  try{return await this.warming;}finally{this.warming=null;}
  }
  dispose(){this.closed=true;this.relinquish(transportError('Engineering authority disposed'));}
 }

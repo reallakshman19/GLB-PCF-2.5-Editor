@@ -35,7 +35,7 @@ function execute(operation){
   ({patch,command,result}=network(before,operation.command));
  }else throw Error('Unknown live engineering transaction');
  const next=store.applyPatch(patch,command),record=next.history.undoStack.at(-1);
- const header=record?{id:record.id,ts:record.ts,meta:record.meta}:null;
+ const header=record&&record!==before.history.undoStack.at(-1)?{id:record.id,ts:record.ts,meta:record.meta}:null;
  return {delta:publishedModelDelta(before,next),command,header,result};
 }
 self.onmessage=({data:m})=>{

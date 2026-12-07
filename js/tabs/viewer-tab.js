@@ -46,7 +46,8 @@ function getComponents() { return _components; }
 function getSelectedComponent() { return _selectedComponent; }
 function getLastLoadMeta() { return _lastLoadMeta; }
 function getRouteEngine() { return _routeEngine; }
-function getSceneComponents() { return [..._components, ...(_routeEngine?.getDerivedComponents?.() || [])]; }
+let combinedSource,combinedDerived,combinedScene;
+function getSceneComponents(){const derived=_routeEngine?.getDerivedComponents?.()||[];if(!_components.length)return derived;if(!derived.length)return _components;if(combinedSource!==_components||combinedDerived!==derived){combinedSource=_components;combinedDerived=derived;combinedScene=_components.concat(derived);}return combinedScene;}
 function getEditorState() { return _routeEngine?.getState?.() || null; }
 function setViewerStatus(text, tone = 'idle') {
   const viewerStatus = byId(VIEWER_UI_IDS.statusInline);
@@ -219,8 +220,8 @@ function buildViewerUiBindingsConfig() {
   return {
     store: _viewerUiStore,
     onNewDxf: () => _cad.newBlankDocument('drawing-2d.dxf'),
-    onUndo: () => _cad.hasDocument()?_cad.undo():_routeEngine?.undoAsync(),
-    onRedo: () => _cad.hasDocument()?_cad.redo():_routeEngine?.redoAsync(),
+    onUndo: () => _cad.hasDocument()?_cad.undo():_routeEngine?.undoAsync().catch(e=>setViewerStatus(e.message,'error')),
+    onRedo: () => _cad.hasDocument()?_cad.redo():_routeEngine?.redoAsync().catch(e=>setViewerStatus(e.message,'error')),
     isDirty: () => Boolean(_cad.session?.isDirty?.()),
     onPointerMoveCanvas: (ndcX, ndcY) => {
       const snapPt = _cad.getSnapController?.()?.lastCandidate?.point;
@@ -325,8 +326,8 @@ function routeOpCtx() {
     components: _components, setComponents, masterDbResolver: _masterDbResolver, refreshScene, selectComponent, emit, setViewerStatus,
   };
 }
-function autoBendRoute(meta = {}) { return autoBendRouteOp(routeOpCtx(), meta); }
-function autoTeeRoute(meta = {}) { return autoTeeRouteOp(routeOpCtx(), meta); }
+function autoBendRoute(meta={}){return autoBendRouteOp(routeOpCtx(),meta).catch(e=>{setViewerStatus(e.message,'error');return null;});}
+function autoTeeRoute(meta={}){return autoTeeRouteOp(routeOpCtx(),meta).catch(e=>{setViewerStatus(e.message,'error');return null;});}
 function deleteSelectedRouteComponent() { return deleteSelectedRouteComponentOp(routeOpCtx()); }
 function onNonCadKeyDown(ev) {
   if (_cad.hasDocument() || ev?.defaultPrevented || ev?.ctrlKey || ev?.metaKey || ev?.altKey) return;
@@ -359,7 +360,7 @@ function destroyViewerTab() {
   _sceneRenderer?.dispose?.();
   _sceneRenderer = null;
   _cad.destroy();
-  _cegGraph = null;
+  _cegGraph = null;combinedSource=combinedDerived=combinedScene=null;
   _autoFitEnabled = false;
   _routeRenderSnapshot = new RouteGroupReconciler();
   if (typeof window !== 'undefined') {

@@ -146,3 +146,11 @@ test('connected rotation preserves fitting closure and endpoint deletion is undo
   assert.equal(await e.undoAsync(),true);assert.equal(e.getState().model.connections.length,1);assert.ok(e.getRoutes().some(r=>r.id===a));
  }finally{e.dispose();}
 });
+
+test('active streamed hydration is reused by an arriving durable edit',async()=>{
+ let starts=0;const e=createRouteEngine({liveAuthority:{workerFactory:()=>{starts++;return liveWorker();},streamThreshold:1,hydrationChunkSize:16}});
+ try{const id=e.createPolyline(Array.from({length:101},(_,i)=>({x:i*100,y:0,z:0}))),node=e.getActiveRoute().nodes[50].id;
+ const warm=e.warmActiveRoute(),edit=e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:id,nodeId:node,dz:40}}]);
+ assert.equal(await warm,true);await edit;assert.equal(starts,1);assert.equal(e.getActiveRoute().nodes[50].z,40);
+ }finally{e.dispose();}
+});

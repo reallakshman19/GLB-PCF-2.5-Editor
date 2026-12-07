@@ -87,7 +87,12 @@ export function createRouteEngine(options = {}) {
     if(!authority)return fallback();
     clearTimeout(warmTimer);warmTimer=null;const before=getState(),start=performance.now();
     // Cancel a queued background hydration when a real edit is requested.
-    if(authority.pending&&!authority.pending.operation)authority.relinquish();
+    if(authority.pending&&!authority.pending.operation){
+      if(authority.pending.release&&authority.replica===before.model&&authority.warming)await authority.warming;
+      else authority.relinquish();
+      if(!current())return null;
+      if(getState().model!==before.model)throw Error('Pipe changed during preparation; repeat the requested edit');
+    }
     let receipt;
     try{receipt=await authority.request(before,operation);}
     catch(e){
@@ -106,7 +111,7 @@ export function createRouteEngine(options = {}) {
         authority.acknowledge(getState());return ok;
       }
       const t=performance.now(),patch=applyPublishedModelDelta(before,receipt.delta);
-      store.applyPatch(patch,receipt.command,receipt.header);authority.acknowledge(getState());
+      store.applyPatch(patch,receipt.command,receipt.header,{published:true});authority.acknowledge(getState());
       profile('route-transaction',{captureMs:0,preparationMs:t-start,mergeMs:0,publicationMs:performance.now()-t,totalMs:performance.now()-start,authority:'worker'});
       if(receipt.result.kind==='route')return getRoutes().find(r=>r.id===receipt.result.routeId);
       if(receipt.result.kind==='network')return {kind:'network',warnings:receipt.result.warnings,routes:getRoutes().filter(r=>receipt.result.routeIds.includes(r.id)),components:getInlineComponents().filter(c=>receipt.result.componentIds.includes(c.id)),connections:getState().model.connections,specifications:getState().model.specifications};

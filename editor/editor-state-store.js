@@ -10,13 +10,13 @@ export function createEditorStore(seedState, maxHistory=200,{adoptSeed=false}={}
   return {
     getState: () => state,
     setState(nextState) { state = nextState; listeners.forEach((fn) => fn(state)); },
-    applyPatch(patch, command, recordHeader=null) {
-      patch=reconcileRemovedEndpoints(state,patch);
+    applyPatch(patch, command, recordHeader=null,{published=false}={}) {
+      if(!published)patch=reconcileRemovedEndpoints(state,patch);
       const history = state.history || createInitialHistoryState();
       const nextState = {
         ...state,
         ...patch,
-        model: patch.model ? { ...(state.model || {}), ...patch.model } : (state.model || {}),
+        model: patch.model ? (published?patch.model:{ ...(state.model || {}), ...patch.model }) : (state.model || {}),
         selection: patch.selection ? { ...(state.selection || {}), ...patch.selection } : (state.selection || {}),
         diagnostics: patch.diagnostics ? { ...(state.diagnostics || {}), ...patch.diagnostics } : (state.diagnostics || {}),
       };
