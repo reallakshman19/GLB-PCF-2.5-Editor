@@ -1,3 +1,4 @@
+import {appendSpecificationEditor} from './engineering-specification-editor.js';
 import {createCommand,CommandTypes} from '../../editor/command-types.js';
 const standard=[['size','Pipe size'],['schedule','Schedule'],['pipingClass','Piping class'],['rating','Pressure rating'],['material','Material'],['insulation','Insulation spec'],['insulationThickness','Insulation thickness (mm)'],['isonote','ISONOTE']];
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
@@ -21,7 +22,7 @@ export function appendEngineeringPropertyEditor(container,component,engine,{onCh
   function getSource(){
     const current=engine.getRoutes().find(r=>r.id===routeId);
     const e=id?current?.engineering?.find(x=>x.id===id):current?.segments.find(x=>x.id===segmentId);
-    return {spec:current?.spec||{},local:scope.value==='route'?current?.spec||{}:{...e?.payload,...e?.properties,custom:{...e?.payload?.custom,...e?.properties?.custom}}};
+    return {spec:current?.spec||{},local:scope.value==='route'?(current?.specTemplateId?current.specOverrides||{}:current?.spec||{}):{...e?.payload,...e?.properties,custom:{...e?.payload?.custom,...e?.properties?.custom}}};
   }
   function fieldKey(){return key.value==='__custom_field__'?customKey.value.trim():key.value;}
   function populate(){
@@ -32,7 +33,7 @@ export function appendEngineeringPropertyEditor(container,component,engine,{onCh
   }
   function refresh(){
     const k=fieldKey(),{spec,local}=getSource(),own=local[k]??local.custom?.[k],inherited=spec[k]??spec.custom?.[k],v=own??inherited??'';
-    custom.hidden=key.value!=='__custom_field__';inherit.hidden=scope.value==='route';
+    custom.hidden=key.value!=='__custom_field__';inherit.hidden=scope.value==='route'&&!engine.getRoutes().find(r=>r.id===routeId)?.specTemplateId;
     type.value=typeof v==='number'?'number':typeof v==='boolean'?'boolean':'text';value.value=String(v);
     status.textContent=scope.value==='route'?'Route default':own===undefined?'Inherited from route':'Local value';
   }
@@ -50,5 +51,5 @@ export function appendEngineeringPropertyEditor(container,component,engine,{onCh
   }
   apply.addEventListener('click',()=>submit(false));inherit.addEventListener('click',()=>submit(true));
   root.append(field('Scope',scope),field('Property',key),custom,field('Value type',type),field('Value',value),apply,inherit,status);
-  container.append(root);populate();
+  container.append(root);populate();appendSpecificationEditor(container,engine,routeId,{onChange,isCurrent});
 }

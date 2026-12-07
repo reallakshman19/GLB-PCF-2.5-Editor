@@ -16,6 +16,8 @@ export function validateProject(project){
  for(const k of kinds)unique(model[k]||[],k);
  const warnings=[];
  const nodeIndex=new Map();
+ const specs=unique(model.specifications||[],'specification');
+ for(const r of model.routes||[])if(r.specTemplateId&&!specs.has(r.specTemplateId))warnings.push('Missing specification '+r.specTemplateId+'; effective route values retained');
  for(const route of model.routes||[]){
   const nodes=unique(route.nodes,'node'),segments=unique(route.segments,'segment');nodeIndex.set(route.id,nodes);
   unique(route.engineering||[],'attachment');

@@ -1,3 +1,4 @@
+import {setRouteSpecificationProperty} from '../core/engineering/specification-registry.js';
 import {insertPipeAttachment,remapSplitAttachments,segmentFrame,resolvePipeAttachment,createAttachmentLookup,extendTeeBranch,removePipeAttachment,setSupportRestraint} from '../core/engineering/pipe-attachments.js';
 import {setEngineeringProperty} from '../core/engineering/engineering-properties.js';
 import { createEmptyRoute } from '../editor/route-contract.js';
@@ -160,7 +161,7 @@ export function registerDefaultRouteHandlers() {
     const {id,segmentId,key,value}=command.payload;
     const entity=id?next.engineering?.find(e=>e.id===id):segmentId?next.segments.find(e=>e.id===segmentId):null;
     if((id||segmentId)&&!entity)throw Error('Engineering entity no longer exists');
-    const target=entity?(entity.properties||={}):(next.spec||={});setEngineeringProperty(target,key,value);
+    if(entity)setEngineeringProperty(entity.properties||={},key,value);else setRouteSpecificationProperty(next,key,value);
     if(value===null&&entity?.payload){delete entity.payload[key];if(entity.payload.custom)delete entity.payload.custom[key];}
     routes[index]=next;
     return patchStateWithRoute(state,routes,route.id,command.type);

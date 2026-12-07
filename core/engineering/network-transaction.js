@@ -1,3 +1,4 @@
+import {prepareSpecificationTransaction,setRouteSpecificationProperty} from './specification-registry.js';
 import {propagateConnectedNodes} from './connected-node-edit.js';
 import {prepareRouteCommand} from '../../editor/scoped-route-command.js';
 import {setEngineeringProperty} from './engineering-properties.js';
@@ -26,9 +27,11 @@ export function inspectConnections(routes,connections=[]){
  });
 }
 export function captureNetworkTransaction(state,command){
- const {model}=state,connections=model.connections||empty,root=command.routeId;
+ const {model}=state,connections=model.connections||empty,root=command.routeId,specifications=model.specifications||empty;
  let ids;
- if(command.type==='link'){
+ if(command.type==='saveSpecification')ids=new Set(model.routes.filter(r=>r.specTemplateId===command.specId).map(r=>r.id));
+ else if(['assignSpecification','detachSpecification'].includes(command.type))ids=new Set([root]);
+ else if(command.type==='link'){
   if(command.a?.routeId===command.b?.routeId)throw Error('Choose endpoints on different routes');
   ids=new Set([command.a?.routeId,command.b?.routeId]);
  }else if(command.type==='translate'||command.type==='bulkProperty'||command.type==='nodeEdit')ids=networkRouteIds(connections,root);
@@ -37,7 +40,7 @@ export function captureNetworkTransaction(state,command){
  const originals=model.routes.filter(r=>ids.has(r.id));
  if(originals.length!==ids.size)throw Error('A connected route no longer exists; resolve the connection or unlink it');
  const components=(model.components||[]).filter(c=>ids.has(c.attributes?.ROUTE_ID||c.metadata?.source?.routeId));
- return {kind:'network',command:structuredClone(command),connections,originals,components};
+ return {kind:'network',command:structuredClone(command),connections,originals,components,specifications};
 }
 const shifted=(p,d)=>p&&[p.x,p.y,p.z].every(Number.isFinite)?{...p,x:p.x+d.x,y:p.y+d.y,z:p.z+d.z}:p;
 function moveLegacyComponent(c,d){
@@ -51,6 +54,7 @@ function moveLegacyComponent(c,d){
 }
 export function prepareNetworkTransaction(capture){
  const {command,connections,originals,components}=capture;
+ if(['saveSpecification','assignSpecification','detachSpecification'].includes(command.type))return prepareSpecificationTransaction(capture);
  if(command.type==='link'){
   const a=nodeOf(originals,command.a),b=nodeOf(originals,command.b);
   if(!a||!b)throw Error('Selected endpoint no longer exists');
@@ -74,7 +78,7 @@ export function prepareNetworkTransaction(capture){
  if(command.type==='bulkProperty'){
   const routes=originals.map(r=>{
    const next=structuredClone(r);next.spec||={};
-   setEngineeringProperty(next.spec,command.key,command.value);
+   setRouteSpecificationProperty(next,command.key,command.value);
    if(command.overwriteLocal===true){
     for(const entity of [...next.segments,...(next.engineering||[])]){
      if(entity.properties)setEngineeringProperty(entity.properties,command.key,null);
@@ -107,8 +111,12 @@ export function mergeNetworkTransaction(state,capture,result){
   const ids=new Set(capture.originals.map(r=>r.id));
   if((model.components||[]).filter(c=>ids.has(c.attributes?.ROUTE_ID||c.metadata?.source?.routeId)).length!==capture.components.length)throw Error('Connected component list changed; repeat operation');
  }
+ if(result.specifications){
+  if((model.specifications||empty)!==capture.specifications)throw Error('Specification registry changed; repeat operation');
+  if(capture.command.type==='saveSpecification'&&model.routes.filter(r=>r.specTemplateId===capture.command.specId).length!==capture.originals.length)throw Error('Specification assignments changed; repeat operation');
+ }
  const nextRoutes=new Map(result.routes.map(r=>[r.id,r])),nextComponents=new Map(result.components.map(c=>[c.id,c]));
  return {model:{...model,routes:result.routes.length?model.routes.map(r=>nextRoutes.get(r.id)||r):model.routes,
-  components:result.components.length?model.components.map(c=>nextComponents.get(c.id)||c):model.components,connections:result.connections},
+  components:result.components.length?model.components.map(c=>nextComponents.get(c.id)||c):model.components,connections:['link','unlink'].includes(capture.command.type)?result.connections:model.connections,...(result.specifications?{specifications:result.specifications}:{})},
   diagnostics:{...state.diagnostics,networkWarnings:result.warnings}};
 }
