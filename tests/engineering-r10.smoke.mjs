@@ -339,3 +339,18 @@ test('connected record propagation preserves gaps, untouched records, conflicts 
  const command={type:'ROUTE_NODE_MOVE',payload:{routeId:'a',nodeId:'p',dz:20}},state={model:{routes:[a,b],connections,components:[]}};
  assert.ok(networkEditForCommands(state,[command]));assert.equal(networkEditForCommands({...state,model:{...state.model,connections:[]}},[command]),null);
 });
+
+import {getInsertDefaults,applyResolverResult,buildInsertPayload} from '../hud/hud-component-insert.js';
+import {exportMasterDbCsv} from '../data/masterdb-import-export.js';
+import {MASTERDB_VISIBLE_COLUMNS} from '../data/masterdb-schema.js';
+test('catalog dimensional columns are editable, exported and propagated without stale matches',()=>{
+ const result=(od,wall)=>({ok:true,source:'master-db',resolved:{odMm:od,wallThicknessMm:wall,length:100},warnings:[]});
+ const ctx=getInsertDefaults('ELBOW',{resolveComponent:()=>result(168.3,7.11)});
+ assert.equal(buildInsertPayload(ctx,{}).odMm,168.3);
+ const next=applyResolverResult(ctx,result(114.3,6.02));assert.equal(buildInsertPayload(next,{}).odMm,114.3);assert.equal(next.wallThicknessMm,6.02);
+ const invalid=applyResolverResult(next,{...result(999,9),warnings:['SIZE_FALLBACK']});assert.equal(buildInsertPayload(invalid,{}).odMm,undefined);
+ const no=applyResolverResult(next,{ok:false,source:'manual',warnings:['NO_MATCH']});assert.equal(no.wallThicknessMm,undefined);assert.equal(no.length,'');
+ const manual=applyResolverResult({provenance:'manual',odMm:100,wallThicknessMm:5},result(200,10));assert.equal(manual.odMm,100);
+ assert.ok(MASTERDB_VISIBLE_COLUMNS.includes('WallThicknessMm'));
+ const csv=exportMasterDbCsv([{component:'PIPE',odMm:168.3,wallThicknessMm:7.11}]);assert.ok(csv.includes('WallThicknessMm'));assert.ok(csv.includes('168.3,7.11'));
+});

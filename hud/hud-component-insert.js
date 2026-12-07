@@ -63,6 +63,7 @@ export function getInsertDefaults(component = 'VALVE', shellApi) {
     if (upper === 'TEE') {
       defaults.branchLength = result.resolved.branchCenterToEnd || result.resolved.branchLength || '';
     }
+    Object.assign(defaults,physicalGeometryFields(result.resolved));
     defaults.provenance = result.source || 'master-db';
     defaults.resolvedMatchKey = result.matchKey || null;
   }
@@ -71,17 +72,23 @@ export function getInsertDefaults(component = 'VALVE', shellApi) {
 }
 
 export function applyResolverResult(insertContext = {}, result = null) {
+  // A different catalog row must not inherit dimensions from the preceding
+  // match. Keep genuinely manual dimensions only when explicitly manual.
+  const keepManual=String(insertContext.provenance||'').toLowerCase()==='manual',prior=physicalGeometryFields(insertContext);
+  const retained={...insertContext};
+  if(!keepManual){for(const k of Object.keys(prior))delete retained[k];}
+  insertContext=retained;
   if (!result?.ok || !result?.resolved) {
     return {
       ...insertContext,
+      ...(!keepManual?{length:'',branchLength:'',weight:'',resolvedMatchKey:null}:{}),
       provenance: result?.source || 'manual',
       warnings: result?.warnings || ['NO_MATCH'],
       alternatives: result?.alternatives || [],
     };
   }
-  if(incompatibleDimension(result))return {...insertContext,length:insertContext.provenance==='manual'?insertContext.length:'',branchLength:insertContext.provenance==='manual'?insertContext.branchLength:'',weight:insertContext.provenance==='manual'?insertContext.weight:'',provenance:'manual',warnings:[...result.warnings,'Catalog dimensions incompatible; enter actual dimensions'],alternatives:result.alternatives||[]};
+  if(incompatibleDimension(result))return {...insertContext,length:insertContext.provenance==='manual'?insertContext.length:'',branchLength:insertContext.provenance==='manual'?insertContext.branchLength:'',weight:insertContext.provenance==='manual'?insertContext.weight:'',provenance:'manual',resolvedMatchKey:null,warnings:[...result.warnings,'Catalog dimensions incompatible; enter actual dimensions'],alternatives:result.alternatives||[]};
   const resolved = result.resolved || {};
-  const keepManual = String(insertContext.provenance || '').toLowerCase() === 'manual';
   return {
     ...insertContext,
     subtype: insertContext.subtype || resolved.subtype || '',
@@ -107,7 +114,7 @@ export function applyResolverResult(insertContext = {}, result = null) {
     provenance: result.source || 'master-db',
     alternatives: result.alternatives || [],
     warnings: result.warnings || [],
-    ...physicalGeometryFields({...resolved,...physicalGeometryFields(insertContext)}),
+    ...physicalGeometryFields({...resolved,...(keepManual?prior:{})}),
     resolvedMatchKey: result.matchKey || null,
   };
 }
@@ -146,6 +153,7 @@ export function buildInsertPayload(insertContext = {}, shellApi) {
     || { x: 0, y: 0, z: 0 };
 
   return {
+    ...physicalGeometryFields(insertContext),
     component: insertContext.component || 'VALVE',
     subtype: insertContext.subtype || '',
     size: insertContext.size || '',
