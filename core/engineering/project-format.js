@@ -1,3 +1,4 @@
+import {assembleStoredHistory} from './history-storage.js';
 export const PROJECT_FORMAT='engineering-2.5d-project';
 export const PROJECT_VERSION=1;
 const kinds=['routes','components','guides'];
@@ -62,5 +63,8 @@ export function assembleProject(meta,records){
  for(const k of kinds)model[k]=(meta.order[k]||[]).map(id=>{
   const value=byKind.get(k).get(id);if(!value)throw Error('Missing stored '+k+' record: '+id);return value;
  });
- return validateProject({format:PROJECT_FORMAT,version:PROJECT_VERSION,name:meta.name,model,selection:meta.selection,...(meta.history?{history:meta.history}:{})});
+ let history=meta.history,warning;
+ if(Object.hasOwn(meta,'historyManifest'))try{history=assembleStoredHistory(meta.historyManifest,records);}catch(e){history=undefined;warning='Recovery history incomplete; model retained: '+e.message;}
+ const result=validateProject({format:PROJECT_FORMAT,version:PROJECT_VERSION,name:meta.name,model,selection:meta.selection,...(history?{history}:{})});
+ if(warning)result.warnings.push(warning);return result;
 }

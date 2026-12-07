@@ -1,3 +1,4 @@
+import {historyChangeSet} from '../../core/engineering/history-storage.js';
 import {createProject,projectChangeSet,parseProject,validateProject} from '../../core/engineering/project-format.js';
 const uid=()=>globalThis.crypto?.randomUUID?.()||'project-'+Date.now()+'-'+Math.random();
 export class EngineeringProjectClient{
@@ -40,7 +41,8 @@ export class EngineeringProjectClient{
   const target=this.latest,projectId=this.projectId,baseRevision=this.ack;
   try{
    const delta=projectChangeSet(this.saved?.model,target.model);
-   const result=await this.request('persist',{projectId,baseRevision,revision:baseRevision+1,name:target.name,selection:target.selection,history:target.history,...delta});
+   const history=historyChangeSet(this.saved?.history,target.history);
+   const result=await this.request('persist',{projectId,baseRevision,revision:baseRevision+1,name:target.name,selection:target.selection,...delta,changes:[...delta.changes,...history.changes],historyManifest:history.manifest});
    if(this.projectId===projectId){this.ack=result.revision;this.saved=target;this.status({state:this.latest===target?'saved':'pending',revision:this.ack,updatedAt:result.updatedAt});}
   }catch(e){
    if(this.projectId===projectId){

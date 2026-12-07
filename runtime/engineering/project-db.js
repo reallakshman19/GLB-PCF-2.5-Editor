@@ -28,7 +28,7 @@ export async function persistProjectDelta(db,message){
    if(c.value===null)recordStore.delete([message.projectId,c.kind,c.id]);
    else recordStore.put({projectId:message.projectId,...c});
   }
-  const meta={id:message.projectId,revision:message.revision,name:message.name,order:message.order,extra:message.extra,selection:message.selection,history:message.history,updatedAt:Date.now()};
+  const meta={id:message.projectId,revision:message.revision,name:message.name,order:message.order,extra:message.extra,selection:message.selection,historyManifest:message.historyManifest,updatedAt:Date.now()};
   metaStore.put(meta);
   journal.put({projectId:message.projectId,revision:message.revision,baseRevision:message.baseRevision,at:meta.updatedAt,changes:message.changes.map(({kind,id,value})=>({kind,id,removed:value===null}))});
   const prune=message.revision-200;if(prune>0)journal.delete(IDBKeyRange.bound([message.projectId,0],[message.projectId,prune]));
