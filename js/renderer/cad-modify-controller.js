@@ -414,6 +414,8 @@ export class CadModifyController {
       const res = this.cadSession.executeCommand(cmd);
       this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
       this.cadSession.selectionManager?.clear();
+      this.renderer?.highlightEntityIds?.([]);
+      this.renderer?.clearSnapGlyph?.();
       this.gripController?.clearSelection();
       this.emit('debug:trace', {
         scope: 'cad-modify',

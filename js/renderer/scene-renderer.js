@@ -8,7 +8,7 @@ import { SceneSelectionHighlighter } from './scene-selection-highlighter.js';
 import { applyHeatmap, applyCadHeatmap, clearHeatmap } from '../ui/heatmap.js';
 import { applyCadMouseMapping, setViewportLocked, triggerSafeBlobDownload, attachWebGLContextRecovery } from './cad-viewport-controls.js';
 import { CadTextAtlas } from './cad-text-atlas.js';
-import { computeSceneBoundsBox, computeSceneBoundsSphere, syncOrthoFrustum, perspectiveFitDistance, fitCameraToBox, pickViewPlanePoint } from './cad-camera-fit.js';
+import { computeSceneBoundsBox, computeSceneBoundsSphere, syncOrthoFrustum, perspectiveFitDistance, fitCameraToBox, pickViewPlanePoint, settleOrbitControlsAndResetZoom } from './cad-camera-fit.js';
 import { appLogger } from '../debug/logger.js';
 import { componentFromUserData } from '../../core/component-model.js';
 import { capabilities } from '../capabilities/capability-registry.js';
@@ -75,6 +75,7 @@ export class SceneRenderer {
     this._lastCadModel = null;
     this._activeHeatmapField = 'none';
     this._selectedEntityIds = [];
+    this._previewOwner = 'hud';
     this._contextLost = false; this._lastViewportW = 0; this._lastViewportH = 0;
     this._cadTextAtlas = new CadTextAtlas(THREE, { maxTextureSize: this._renderer?.capabilities?.maxTextureSize || 4096 });
     this._detachContextRecovery = attachWebGLContextRecovery(this._renderer.domElement, {
@@ -259,11 +260,11 @@ export class SceneRenderer {
     this._applyControlsForProfile(next);
     if (this._lastComponents && this._lastDomain) {
       this.loadComponents(this._lastComponents, this._lastDomain);
-      if (next !== '3d') this.setView('front');
+      if (next !== '3d') this.setView(this._isCadMode ? 'plan' : 'front');
       return;
     }
     this.fitAll();
-    if (next !== '3d') this.setView('front');
+    if (next !== '3d') this.setView(this._isCadMode ? 'plan' : 'front');
   }
 
   async loadGLB(url) {
@@ -389,12 +390,17 @@ export class SceneRenderer {
     const dir = new THREE.Vector3(0, 0, 1);
     const pKey = preset ? resolvePreset(preset) : null;
     if (pKey) {
+      this._activeViewPreset = pKey;
       const dirs = this._isCadMode
-        ? { 'iso-ne': [1, 1, 1], 'iso-nw': [-1, 1, 1], 'iso-se': [1, -1, 1], 'iso-sw': [-1, -1, 1], plan: [0, 0, 1], front: [0, 0, 1], right: [1, 0, 0], left: [-1, 0, 0], back: [0, 0, -1] }
+        ? { 'iso-ne': [1, 1, 1], 'iso-nw': [-1, 1, 1], 'iso-se': [1, -1, 1], 'iso-sw': [-1, -1, 1], plan: [0, 0, 1], front: [0, -1, 0], right: [1, 0, 0], left: [-1, 0, 0], back: [0, 1, 0] }
         : { 'iso-ne': [1, 1, 1], 'iso-nw': [-1, 1, 1], 'iso-se': [1, 1, -1], 'iso-sw': [-1, 1, -1], plan: [0, 1, 0], front: [0, 0, 1], right: [1, 0, 0], left: [-1, 0, 0], back: [0, 0, -1] };
       dir.set(...(dirs[pKey] || (this._isCadMode ? dirs.plan : dirs.front)));
-    } else if (this._visualProfile === '3d') dir.set(1, 1, 1);
-    const upVector = (!this._isCadMode && pKey === 'plan') ? [0, 0, -1] : [0, 1, 0];
+    } else {
+      if (this._visualProfile === '3d') dir.set(1, 1, 1);
+      this._activeViewPreset = this._visualProfile === '3d' ? 'iso-ne' : (this._isCadMode ? 'plan' : 'front');
+    }
+    const baseUp = (!this._isCadMode && pKey === 'plan') ? [0, 0, -1] : [0, 1, 0];
+    const upVector = (this._isCadMode && pKey && pKey !== 'plan') ? [0, 0, 1] : baseUp;
     this._camera.up.set(...upVector);
     this._controls.object.up.set(...upVector);
     this._camera.position.copy(sphere.center).add(dir.normalize().multiplyScalar(dist));
@@ -405,7 +411,7 @@ export class SceneRenderer {
       this._perspectiveCamera.updateProjectionMatrix();
     }
     this._controls.target.copy(sphere.center);
-    this._controls.update();
+    settleOrbitControlsAndResetZoom(this);
     this.updateGrid();
     this.renderNow();
   }
@@ -561,6 +567,8 @@ export class SceneRenderer {
   removeOverlayGroup(group) { if (group && group.isObject3D) this._scene.remove(group); }
 
   updateHudPreview(hudState) {
+    const active = Boolean(hudState?.visible && hudState?.mode && hudState.mode !== 'idle');
+    this._previewOwner = active ? (hudState?.owner || 'hud') : 'hud';
     while (this._previewGroup.children.length > 0) {
       const child = this._previewGroup.children[0];
       this._previewGroup.remove(child);
@@ -576,7 +584,9 @@ export class SceneRenderer {
     this._animId = requestAnimationFrame(() => this._animate());
     this._controls.update();
     const hudState = typeof window !== 'undefined' ? window.__hudApi?.getState?.() : null;
-    if (hudState && ((hudState.visible && hudState.mode && hudState.mode !== 'idle') || this._previewGroup.children.length > 0)) this.updateHudPreview(hudState);
+    if (this._previewOwner !== 'cad-draft' && !(this._isCadMode && hudState?.mode === 'cad-tool') && hudState && ((hudState.visible && hudState.mode && hudState.mode !== 'idle') || this._previewGroup.children.length > 0)) {
+      this.updateHudPreview(hudState);
+    }
     this._renderer.render(this._scene, this._camera);
     this._css2dRenderer.render(this._scene, this._camera);
   }

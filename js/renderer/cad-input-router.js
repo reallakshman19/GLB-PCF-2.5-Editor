@@ -138,6 +138,11 @@ export class CadInputRouter {
         if (res) { ev.preventDefault?.(); ev.stopPropagation?.(); }
         return true;
       }
+      if (String(ev.key || '').toUpperCase() === 'L' && (!coord.modifyController?.shouldAllowShortcut || coord.modifyController.shouldAllowShortcut(ev))) {
+        ev.preventDefault?.();
+        coord.activateDraftTool?.('line');
+        return true;
+      }
       const MODIFY_KEY_MAP = {
         M: 'MOVE', S: 'STRETCH', R: 'ROTATE', B: 'BREAK', J: 'JOIN',
         T: 'TRIM', E: 'EXTEND', O: 'OFFSET', F: 'FILLET', C: 'CHAMFER', X: 'EXPLODE',

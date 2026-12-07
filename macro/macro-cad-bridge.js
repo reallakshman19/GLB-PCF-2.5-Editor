@@ -14,6 +14,7 @@ import { DxfEntity } from '../formats/dxf/model/dxf-entity.js';
 import { DxfBlock } from '../formats/dxf/model/dxf-block.js';
 import { computeEntityAreaAndPerimeter, computePolygonAreaAndPerimeter, documentMeasurement } from '../core/geometry/cad-area-math.js';
 import { executeShapeMacroCommand } from './macro-cad-bridge-shapes.js';
+import { executeModifyMacroCommand } from './macro-cad-bridge-modify.js';
 import {
   AddEntityCommand,
   ArrayEntitiesCommand,
@@ -51,7 +52,7 @@ function buildClampedKnots(n, degree) {
 const KNOWN_OPT_KEYS = new Set([
   'START', 'END', 'AXIS', 'LAYER', 'RADIUS', 'R', 'ROT', 'H', 'HEIGHT',
   'D', 'D1', 'D2', 'DISTANCE', 'OD', 'BORE', 'PLANE', 'TYPE', 'COLOR',
-  'SIDES', 'RATIO', 'PATTERN', 'ANGLE', 'SCALE', 'SOLID',
+  'SIDES', 'RATIO', 'PATTERN', 'ANGLE', 'SCALE', 'SOLID', 'SIZE', 'RATING', 'SUBTYPE', 'BOX',
 ]);
 
 function splitArgsAndOpts(args = [], knownKeysOnly = false) {
@@ -180,9 +181,11 @@ export function executeCadMacroCommand(name, args, ctx) {
     return { message: 'FIT: Framed active drawing' };
   }
   const shapeRes = executeShapeMacroCommand(cmdName, args, ctx, {
-    target, values, opts, layerId, parseCadPoint, resolvePointSequence, commitEntity,
+    target, values, opts, layerId, parseCadPoint, resolvePointSequence, commitEntity, splitArgsAndOpts,
   });
   if (shapeRes) return shapeRes;
+  const modRes = executeModifyMacroCommand(cmdName, args, ctx, { target, values, opts, parseCadPoint });
+  if (modRes) return modRes;
   if (cmdName === 'LINE') {
     const { points, closed } = resolvePointSequence(values, opts, ctx);
     if (points.length < 2) throw new Error('LINE requires at least 2 points or START + displacement');
@@ -272,6 +275,11 @@ export function executeCadMacroCommand(name, args, ctx) {
     if (coordinator?.insertController) {
       const align = rot != null && Number.isFinite(rot) ? { point: pt, angleDeg: rot } : coordinator.insertController.computeAlignment(pt);
       const ent = coordinator.insertController.insertComponent(cmdName, align.point, align.angleDeg);
+      if (ent) {
+        if (opts.SIZE || opts.OD) ent.attributes.size = String(opts.SIZE || opts.OD);
+        if (opts.RATING) ent.attributes.rating = String(opts.RATING);
+        if (opts.SUBTYPE || opts.TYPE) ent.attributes.subtype = String(opts.SUBTYPE || opts.TYPE);
+      }
       ctx.lastPoint = clonePt(align.point);
       ctx.lastEntities = ent ? [ent] : [];
       return { cadEntities: ent ? [ent] : [], message: `CAD ${cmdName} inserted at (${Math.round(align.point.x)}, ${Math.round(align.point.y)})` };
@@ -280,7 +288,7 @@ export function executeCadMacroCommand(name, args, ctx) {
     const ins = new DxfEntity({
       type: 'INSERT', layerId,
       geometry: { insertionPoint: pt, scale: { x: 1, y: 1, z: 1 }, rotation: Number(rot) || 0 },
-      attributes: { blockName, componentType: cmdName },
+      attributes: { blockName, componentType: cmdName, ...(opts.SIZE || opts.OD ? { size: String(opts.SIZE || opts.OD) } : {}), ...(opts.RATING ? { rating: String(opts.RATING) } : {}), ...(opts.SUBTYPE || opts.TYPE ? { subtype: String(opts.SUBTYPE || opts.TYPE) } : {}) },
       state: { generated: true, modified: true },
     });
     return commitEntity(target, ins, ctx, `CAD ${cmdName} inserted`, { lastPoint: pt, commandOptions: { ensureBlock: { name: blockName, create: () => buildSymbolBlockFallback(cmdName, blockName) } } });
@@ -325,11 +333,11 @@ export function executeCadMacroCommand(name, args, ctx) {
     return commitEntity(target, dim, ctx, `CAD DIM_RADIUS created (${dimText})`, { lastPoint: pOut });
   }
   if (cmdName === 'MTEXT' || cmdName === 'LABEL') {
-    const textArgs = splitArgsAndOpts(args, false);
-    const pt = parseCadPoint(textArgs.values[0] || values[0], ctx.lastPoint || { x: 0, y: 0, z: 0 });
-    const rawRest = args.slice(1).filter((t) => !/^(?:H|HEIGHT|LAYER)=/i.test(String(t)));
+    const textVals = args.filter((t) => !/^(?:H|HEIGHT|LAYER)=\S+$/i.test(String(t)));
+    const pt = parseCadPoint(textVals[0] || values[0], ctx.lastPoint || { x: 0, y: 0, z: 0 });
+    const rawRest = textVals.slice(1);
     if (!pt || !rawRest.length) throw new Error(`${cmdName} requires coordinate and text: MTEXT x,y "note" [H=120]`);
-    const text = rawRest.join(' ');
+    const text = rawRest.join(' ').replace(/^["']|["']$/g, '').trim();
     const height = Math.max(10, Number(opts.H || opts.HEIGHT || 120));
     const mtext = new DxfEntity({
       type: 'MTEXT', layerId,
@@ -359,8 +367,9 @@ export function executeCadMacroCommand(name, args, ctx) {
   }
   if (cmdName === 'MIRROR') {
     if (values.length < 2) throw new Error('MIRROR requires axis points: MIRROR [id] p1 p2');
-    const hasId = values.length >= 3;
-    const ids = hasId ? [values[0]] : (session.selectionManager?.getIds()?.length ? session.selectionManager.getIds() : (ctx.lastEntities?.map((e) => e.id).filter(Boolean) || []));
+    const idParts = String(values[0] || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const hasId = values.length >= 3 && idParts.length > 0 && idParts.every((id) => doc.getEntity(id));
+    const ids = hasId ? idParts : (session.selectionManager?.getIds()?.length ? session.selectionManager.getIds() : (ctx.lastEntities?.map((e) => e.id).filter(Boolean) || []));
     const p1 = parseCadPoint(hasId ? values[1] : values[0], { x: 0, y: 0, z: 0 });
     const p2 = parseCadPoint(hasId ? values[2] : values[1], p1);
     const mCmd = new MirrorEntitiesCommand(ids, p1, p2);
@@ -369,18 +378,23 @@ export function executeCadMacroCommand(name, args, ctx) {
     return res;
   }
   if (cmdName === 'COPY' || cmdName === 'COPY_ENT') {
-    const ids = values.length >= 2 ? [values[0]] : (session.selectionManager?.getIds()?.length ? session.selectionManager.getIds() : (ctx.lastEntities?.map((e) => e.id).filter(Boolean) || []));
-    const deltaPt = parseCadPoint(values.length >= 2 ? values[1] : values[0], { x: 0, y: 0, z: 0 });
+    const idParts = String(values[0] || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const hasId = values.length >= 2 && idParts.length > 0 && idParts.every((id) => doc.getEntity(id));
+    const ids = hasId ? idParts : (session.selectionManager?.getIds()?.length ? session.selectionManager.getIds() : (ctx.lastEntities?.map((e) => e.id).filter(Boolean) || []));
+    const deltaPt = parseCadPoint(hasId ? values[1] : values[0], { x: 0, y: 0, z: 0 });
     const cCmd = new CopyEntitiesCommand(ids, deltaPt.x, deltaPt.y, deltaPt.z || 0);
     const res = commitCommand(target, cCmd, ctx, `COPY created ${cCmd.createdEntities?.length || ids.length} entity(s)`);
     ctx.lastEntities = cCmd.createdEntities || ctx.lastEntities;
     return res;
   }
   if (cmdName === 'SCALE' || cmdName === 'SCALE_ENT') {
-    const rawFactor=values.length>=2?values[1]:values[0],axis=String(rawFactor).split(',');
-    const factor=axis.length===2||axis.length===3?{x:Number(axis[0]),y:Number(axis[1]),z:Number(axis[2]??1)}:Number(rawFactor);
-    const ids = values.length >= 2 ? [values[0]] : (session.selectionManager?.getIds()?.length ? session.selectionManager.getIds() : (ctx.lastEntities?.map((e) => e.id).filter(Boolean) || []));
-    const base = values[2] ? parseCadPoint(values[2], { x: 0, y: 0, z: 0 }) : { x: 0, y: 0, z: 0 };
+    const hasId = values.length >= 2 && Boolean(doc.getEntity(values[0]));
+    const rawFactor = hasId ? values[1] : values[0];
+    const axis = String(rawFactor).split(',');
+    const factor = axis.length === 2 || axis.length === 3 ? { x: Number(axis[0]), y: Number(axis[1]), z: Number(axis[2] ?? 1) } : Number(rawFactor);
+    const ids = hasId ? [values[0]] : (session.selectionManager?.getIds()?.length ? session.selectionManager.getIds() : (ctx.lastEntities?.map((e) => e.id).filter(Boolean) || []));
+    const baseTok = hasId ? values[2] : values[1];
+    const base = baseTok ? parseCadPoint(baseTok, { x: 0, y: 0, z: 0 }) : { x: 0, y: 0, z: 0 };
     return commitCommand(target, new ScaleEntitiesCommand(ids, base, factor), ctx, `SCALE (${typeof factor==='number'?factor:[factor.x,factor.y,factor.z].join(',')}x) applied`);
   }
   if (cmdName === 'ROTATE') {
@@ -486,6 +500,11 @@ export function executeCadMacroCommand(name, args, ctx) {
     return commitCommand(target, cmd, ctx, `${cmdName} applied to ${values[0]}`);
   }
   if (cmdName === 'AUTO_BEND') {
+    const optR = Number(opts.R ?? opts.RADIUS);
+    if (values.length === 0 && Number.isFinite(optR)) {
+      coordinator?.routingModifyController?.setBendRadius?.(optR);
+      return { message: `AUTO_BEND radius set to ${optR} mm` };
+    }
     if (values.length < 2) throw new Error('AUTO_BEND requires polylineId vertexIndex [R=150]');
     const radius = Number(opts.R ?? opts.RADIUS ?? values[2] ?? 150);
     return commitCommand(target, new AutoBendPolylineCommand({ entityId: values[0], vertexIndex: Number(values[1]), radius }), ctx, `AUTO_BEND applied (R=${radius})`);
@@ -541,11 +560,12 @@ export function executeCadMacroCommand(name, args, ctx) {
 
 export const CAD_MACRO_COMMANDS = Object.freeze([
   'CAD_NEW', 'EXPORT_DXF', 'UNDO', 'REDO', 'FIT',
-  'RECTANGLE', 'RECT', 'POLYGON', 'ELLIPSE', 'LEADER', 'HATCH',
+  'RECTANGLE', 'RECT', 'POLYGON', 'ELLIPSE', 'LEADER', 'HATCH', 'RAY', 'XLINE',
   'BLOCK', 'INSERT', 'LAYISO', 'LAYOFF', 'LAYON', 'LAYCUR',
   'COPY', 'COPY_ENT', 'SCALE', 'SCALE_ENT', 'ROTATE', 'ARRAY', 'AREA', 'SECTIONPROPS',
   'DIM_LINEAR', 'DIM_ALIGNED', 'DIM_RADIUS', 'MTEXT',
   'FILLET', 'CHAMFER', 'OFFSET', 'TRIM', 'EXTEND', 'BREAK', 'JOIN', 'EXPLODE', 'MATCHPROP', 'AUTO_BEND', 'AUTO_TEE',
+  'MOVE', 'STRETCH', 'DELETE',
   'LAYER_NEW', 'LAYER_USE', 'LAYER_SET',
 ]);
 

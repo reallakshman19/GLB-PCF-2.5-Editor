@@ -12,6 +12,9 @@ export const initialHudState = {
   draft: null,
   preview: null,
   provenance: null,
+  cadToolState: null,
+  cadPrompt: '',
+  cadTool: null,
   errors: [],
 };
 

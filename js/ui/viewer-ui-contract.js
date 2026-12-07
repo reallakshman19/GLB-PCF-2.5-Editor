@@ -84,6 +84,7 @@ export const VIEWER_UI_IDS = Object.freeze({
   toolFlange: 'hifi-tool-flange',
   toolTee: 'hifi-tool-tee',
   toolSupport: 'hifi-tool-support',
+  toolBlock: 'hifi-tool-block',
   toolMove: 'hifi-tool-move',
   toolCopy: 'hifi-tool-copy',
   toolArray: 'hifi-tool-array',

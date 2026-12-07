@@ -54,6 +54,7 @@ export function applySelectionOp(coord, entities, label) {
   coord._ctx?.renderer?.highlightEntityIds?.(ids);
   coord.inspectorController?.renderSelection?.(entities);
   coord._ctx?.setViewerStatus?.(label, ids.length ? 'ok' : 'idle');
+  coord._ctx?.syncCadHud?.();
   return entities;
 }
 

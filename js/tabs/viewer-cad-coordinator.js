@@ -21,6 +21,7 @@ import { CadInsertController } from '../renderer/cad-insert-controller.js';
 import { CadAnnotateController } from '../renderer/cad-annotate-controller.js';
 import { CadContextMenu } from '../ui/cad/cad-context-menu.js';
 import { CadViewCube } from '../ui/cad/cad-view-cube.js';
+import { installCadTextDblClickEditor, openInlineTextEditForEntity } from '../ui/cad/cad-text-edit-helper.js';
 import { renderPanel } from '../ui/component-panel.js';
 import { VIEWER_UI_MODES } from '../ui/viewer-ui-state.js';
 import { VIEWER_UI_IDS, byId } from '../ui/viewer-ui-contract.js';
@@ -80,7 +81,7 @@ export class ViewerCadCoordinator {
     } else {
       this._ctx.setViewerStatus('Ready', 'idle');
     }
-    this._ctx.syncCadHud?.(active ? prompt : '');
+    this._ctx.syncCadHud?.(active ? prompt : '', this._getActiveToolName?.() || null);
   }
 
   init(ctx) {
@@ -141,7 +142,7 @@ export class ViewerCadCoordinator {
     });
     this.viewCube = new CadViewCube({
       container,
-      onSelectView: (preset) => renderer?.setView?.(preset),
+      onSelectView: (preset) => { renderer?.setView?.(preset); this._ctx?.setActiveViewPresetUi?.(preset); },
       onFitAll: () => renderer?.fitAll?.(),
       isLocked: () => Boolean(renderer?._viewLocked),
       onToggleState: (open) => byId(VIEWER_UI_IDS.viewCube)?.classList?.toggle?.('active', Boolean(open)),
@@ -155,6 +156,7 @@ export class ViewerCadCoordinator {
         renderer?.highlightEntityIds?.(ids);
         this.inspectorController?.renderSelection(entities);
         setViewerStatus(ids.length ? `Selected ${ids.length} entities` : 'Selection cleared', 'idle');
+        this._ctx?.syncCadHud?.();
       }, emit,
     });
     this.insertController = new CadInsertController({
@@ -212,6 +214,7 @@ export class ViewerCadCoordinator {
 
     this._inputRouter = new CadInputRouter(this);
     this._inputRouter.attach();
+    this._detachTextDblClick = installCadTextDblClickEditor({ container, coordinator: this, renderer });
     this._exposeWindowRefs(true);
   }
 
@@ -394,6 +397,7 @@ export class ViewerCadCoordinator {
     ctx.resetNonCadModel();
     ctx.setViewerMode(VIEWER_UI_MODES.draft2d);
     ctx.renderer?.setView?.('plan');
+    ctx.setActiveViewPresetUi?.('plan');
     ctx.renderer?.renderCadModel(renderModel, { autoFit: false });
     const THREE = ctx.renderer?.getThree?.() || (typeof window !== 'undefined' && window.THREE) || null;
     if (THREE && typeof ctx.renderer?.fitBox === 'function') {
@@ -403,6 +407,7 @@ export class ViewerCadCoordinator {
       ctx.renderer?.fitAll?.();
     }
     ctx.selectComponent(null, null, 'new-blank-dxf');
+    ctx.syncCadHud?.('', null);
     this.layerManager?.refresh?.();
     this._syncLayerPill();
     ctx.getMacroTerminal?.()?.updateBadges?.();
@@ -419,7 +424,9 @@ export class ViewerCadCoordinator {
     ctx.resetNonCadModel();
     ctx.setViewerMode(VIEWER_UI_MODES.draft2d);
     ctx.renderer?.renderCadModel(renderModel, { autoFit: true });
+    ctx.setActiveViewPresetUi?.('plan');
     ctx.selectComponent(null, null, 'file-import');
+    ctx.syncCadHud?.('', null);
     this.layerManager?.refresh?.();
     this._syncLayerPill();
     ctx.getMacroTerminal?.()?.updateBadges?.();
@@ -466,24 +473,28 @@ export class ViewerCadCoordinator {
     this.inspectorController?.renderSelection([]);
     this.layerManager?.refresh?.();
     this._ctx?.setViewerStatus(message, 'ok');
+    this._ctx?.syncCadHud?.('', null);
   }
 
   activateDraftTool(tool, opts) {
     this._deactivateAllTools('draft');
     const res = this.draftController?.activateTool(tool, opts);
     this._ctx?.setActiveToolUi?.(String(tool || '').toLowerCase());
+    this._ctx?.syncCadHud?.('', String(tool || '').toLowerCase(), { reopen: true });
     return res;
   }
   activateInsertTool(component, opts) {
     this._deactivateAllTools('insert');
     const res = this.insertController?.activateTool(component, opts);
     this._ctx?.setActiveToolUi?.(String(component || '').toLowerCase());
+    this._ctx?.syncCadHud?.('', String(component || '').toUpperCase(), { reopen: true });
     return res;
   }
   activateAnnotateTool(tool, opts) {
     this._deactivateAllTools('annotate');
     const res = this.annotateController?.activateTool(tool, opts);
     this._ctx?.setActiveToolUi?.(String(tool || '').toLowerCase().replace(/_/g, '-'));
+    this._ctx?.syncCadHud?.('', String(tool || '').toLowerCase(), { reopen: true });
     return res;
   }
   activateModifyTool(tool, meta) {
@@ -491,14 +502,17 @@ export class ViewerCadCoordinator {
     if (tool === 'DELETE' && (this.session.selectionManager?.count || 0) > 0) {
       const delRes = this.modifyController?.deleteSelection?.();
       this._ctx?.clearActiveToolUi?.();
+      this._ctx?.syncCadHud?.('', null);
       return delRes;
     }
     if (MODIFY_TOOLS.has(tool)) {
       const ok = this.modifyController?.activateTool(tool, meta);
       if (this.modifyController?.isToolActive?.()) {
         this._ctx?.setActiveToolUi?.(String(tool || '').toLowerCase().replace(/_/g, '-'));
+        this._ctx?.syncCadHud?.('', tool, { reopen: true });
       } else {
         this._ctx?.clearActiveToolUi?.();
+        this._ctx?.syncCadHud?.('', null);
       }
       return ok;
     }
@@ -508,7 +522,20 @@ export class ViewerCadCoordinator {
   copySelection() { return copySelectionOp(this); }
   cutSelection() { return cutSelectionOp(this); }
   createBlockFromSelection(name, basePoint = null, opts = {}) { return createBlockFromSelectionOp(this, name, basePoint, opts); }
-  activateBlockInsertTool(name, opts = {}) { this._deactivateAllTools('insert'); return this.insertController?.activateBlockTool?.(name, opts); }
+  activateBlockInsertTool(name = null, opts = {}) {
+    this._deactivateAllTools('insert');
+    const blocks = this.session?.document?.blocks ? Object.keys(this.session.document.blocks).filter((n) => !String(n).startsWith('*')) : [];
+    const targetName = name || blocks[0] || '';
+    if (!targetName) {
+      this._ctx?.clearActiveToolUi?.();
+      this._ctx?.setViewerStatus('BLOCK: No named blocks in drawing yet (right-click selection -> Create Block)', 'idle');
+      return false;
+    }
+    const res = this.insertController?.activateBlockTool?.(targetName, opts);
+    this._ctx?.setActiveToolUi?.('block');
+    this._ctx?.syncCadHud?.('', 'BLOCK', { reopen: true });
+    return res;
+  }
   isolateSelectedLayers() { return runQuickLayerActionOp(this, 'LAYISO'); }
   turnOffSelectedLayers() { return runQuickLayerActionOp(this, 'LAYOFF'); }
   turnAllLayersOn() { return runQuickLayerActionOp(this, 'LAYON'); }
@@ -527,12 +554,15 @@ export class ViewerCadCoordinator {
   }
   clearSelection() { return applySelectionOp(this, [], 'Selection cleared'); }
   zoomToSelection() { return zoomToSelectionOp(this); }
+  editTextEntity(entity, screenPos) { return openInlineTextEditForEntity(this, entity, screenPos); }
   selectAllVisible() { return selectAllVisibleOp(this); }
   selectSimilar(seedEntity = null) { return selectSimilarOp(this, seedEntity, collectSimilarEntities); }
 
   destroy() {
     this._inputRouter?.destroy?.();
     this._inputRouter = null;
+    this._detachTextDblClick?.();
+    this._detachTextDblClick = null;
     const layerPill = byId(VIEWER_UI_IDS.activeLayerPill);
     if (layerPill && this._onLayerPillClick) {
       layerPill.removeEventListener('click', this._onLayerPillClick);

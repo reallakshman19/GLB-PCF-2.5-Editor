@@ -47,7 +47,7 @@ export class CadBreakJoinController {
     this.splitOnly = false;
     this.pickedIds = [];
 
-    this.THREE = renderer?._three || (typeof window !== 'undefined' && window.THREE) || null;
+    this.THREE = renderer?.getThree?.() || renderer?._three || (typeof window !== 'undefined' && window.THREE) || null;
     this._markerGroup = null;
     this._initMarkerGroup();
 
@@ -433,7 +433,7 @@ export class CadBreakJoinController {
     const mat = new this.THREE.LineBasicMaterial({ color: 0xf59e0b, depthTest: false });
     this._markerGroup.add(new this.THREE.LineSegments(geom, mat));
     this._markerGroup.visible = true;
-    this.renderer?._renderScene?.();
+    this.renderer?.renderNow?.();
   }
 
   _clearMarkers() {

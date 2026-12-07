@@ -188,6 +188,7 @@ export function initViewerUiBindings(config) {
     onShowHudArcMode,
     onShowHudEllipseMode,
     onShowHudInsertMode,
+    onShowHudBlockMode,
     onActivateModifyTool,
     onActivateAnnotateTool,
     onToggleSnap,
@@ -381,6 +382,7 @@ export function initViewerUiBindings(config) {
     [VIEWER_UI_IDS.toolFlange, 'flange', () => onShowHudInsertMode?.('FLANGE')],
     [VIEWER_UI_IDS.toolTee, 'tee', () => onShowHudInsertMode?.('TEE')],
     [VIEWER_UI_IDS.toolSupport, 'support', () => onShowHudInsertMode?.('SUPPORT')],
+    [VIEWER_UI_IDS.toolBlock, 'block', () => onShowHudBlockMode?.()],
     [VIEWER_UI_IDS.toolMove, 'move', () => onActivateModifyTool?.('MOVE')],
     [VIEWER_UI_IDS.toolCopy, 'copy', () => onActivateModifyTool?.('COPY')],
     [VIEWER_UI_IDS.toolArray, 'array', () => onActivateModifyTool?.('ARRAY')],
@@ -495,6 +497,12 @@ export function initViewerUiBindings(config) {
     },
     setCursorPoint(point) {
       store.dispatch({ type: VIEWER_UI_ACTIONS.setCursorPoint, point });
+    },
+    setActiveViewPreset(preset) {
+      const normalized = String(preset || 'plan').trim().toLowerCase();
+      queryAll('[data-view]').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-view') === normalized);
+      });
     },
     destroy() {
       unsubscribeStore?.();

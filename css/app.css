@@ -2473,6 +2473,13 @@ body {
   max-height: 46%;
   overflow-y: auto;
 }
+.hud-overlay.is-active {
+  max-height: calc(100% - 72px);
+  overflow-y: auto;
+}
+#hifi-stage-top-left > .hud-overlay.is-active {
+  max-height: calc(100% - 38px);
+}
 #hifi-stage-top-left > .hud-overlay.is-hidden {
   max-height: none;
   overflow: visible;
@@ -2677,6 +2684,83 @@ body {
   transition: filter 0.1s;
 }
 .hud-action-btn:hover { filter: brightness(1.15); }
+
+/* ── Badges, Tables, Chips & Macro Strip ── */
+.hud-badge {
+  font-family: var(--font-code);
+  font-size: 8px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--bg-3);
+  border: 1px solid var(--steel);
+  color: var(--text-secondary);
+}
+.hud-textarea { resize: vertical; min-height: 36px; line-height: 1.3; }
+.hud-chip-row { display: flex; flex-wrap: wrap; gap: 3px; }
+.hud-chip-btn {
+  flex: 1;
+  min-width: 34px;
+  height: 20px;
+  background: var(--bg-3);
+  border: 1px solid var(--steel);
+  border-radius: 3px;
+  color: var(--text-secondary);
+  font-family: var(--font-code);
+  font-size: 9px;
+  cursor: pointer;
+  padding: 0 5px;
+}
+.hud-chip-btn:hover { background: var(--bg-4); color: var(--text-primary); border-color: var(--amber); }
+.hud-segment-table {
+  border-bottom: 1px solid var(--steel);
+  padding: 4px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: var(--font-code);
+  font-size: 8.5px;
+}
+.hud-segment-head, .hud-segment-row {
+  display: grid;
+  grid-template-columns: 20px 1fr 1fr 1fr;
+  gap: 4px;
+}
+.hud-segment-head { color: var(--text-muted); font-size: 7.5px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 2px; }
+.hud-segment-row { color: var(--text-secondary); }
+.hud-segment-empty { padding: 4px 8px; font-family: var(--font-code); font-size: 8px; color: var(--text-muted); border-bottom: 1px solid var(--steel); }
+.hud-macro-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 4px 6px;
+  background: rgba(15, 23, 42, 0.45);
+  border-bottom: 1px solid var(--steel);
+}
+.hud-macro-code {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-code);
+  font-size: 8.5px;
+  color: #38bdf8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hud-macro-btns { display: flex; gap: 3px; flex-shrink: 0; }
+.hud-mini-btn {
+  height: 18px;
+  padding: 0 5px;
+  background: var(--bg-3);
+  border: 1px solid var(--steel);
+  border-radius: 3px;
+  color: var(--text-secondary);
+  font-family: var(--font-code);
+  font-size: 8px;
+  cursor: pointer;
+}
+.hud-mini-btn:hover { background: var(--bg-4); color: var(--text-primary); border-color: #38bdf8; }
 
 /* ── Idle message ── */
 .hud-idle-msg {

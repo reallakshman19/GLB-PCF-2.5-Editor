@@ -30,7 +30,26 @@ export function syncOrthoFrustum(renderer, radius) {
   renderer._orthoCamera.right = r * aspect;
   renderer._orthoCamera.top = r;
   renderer._orthoCamera.bottom = -r;
+  renderer._orthoCamera.zoom = 1;
   renderer._orthoCamera.updateProjectionMatrix();
+}
+
+export function settleOrbitControlsAndResetZoom(renderer) {
+  const controls = renderer?._controls;
+  if (controls) {
+    const prevDamping = controls.enableDamping;
+    controls.enableDamping = false;
+    controls.update();
+    if (renderer._orthoCamera) {
+      renderer._orthoCamera.zoom = 1;
+      renderer._orthoCamera.updateProjectionMatrix();
+    }
+    controls.update();
+    controls.enableDamping = prevDamping;
+  } else if (renderer?._orthoCamera) {
+    renderer._orthoCamera.zoom = 1;
+    renderer._orthoCamera.updateProjectionMatrix();
+  }
 }
 
 export function perspectiveFitDistance(THREE, renderer, radius) {
@@ -94,39 +113,47 @@ export function fitCameraToBox(THREE, renderer, box, marginRatio = 0.04, options
       if (px < minX) minX = px; if (px > maxX) maxX = px;
       if (py < minY) minY = py; if (py > maxY) maxY = py;
     }
-    const boxW = Math.max(maxX - minX, 0.001);
-    const boxH = Math.max(maxY - minY, 0.001);
+    const rawW = maxX - minX;
+    const rawH = maxY - minY;
+    const degenerateFloor = Math.max(rawW, rawH) < 1e-3 ? 1 : 0.001;
+    const boxW = Math.max(rawW, degenerateFloor);
+    const boxH = Math.max(rawH, degenerateFloor);
     const orthoRadius = aspect >= (boxW / boxH) ? (boxH / 2) * (1 + marginRatio) : ((boxW / aspect) / 2) * (1 + marginRatio);
     syncOrthoFrustum(renderer, orthoRadius);
     const dist = renderer._camera === renderer._perspectiveCamera
       ? perspectiveFitDistance(THREE, renderer, Math.max(boxW, boxH) / 2)
       : Math.max(orthoRadius * 2, curDir.length(), 500);
+    if (renderer._camera === renderer._perspectiveCamera) {
+      renderer._perspectiveCamera.near = Math.max(0.01, dist - Math.max(boxW, boxH, 1) * 6);
+      renderer._perspectiveCamera.far = Math.max(1000, dist + Math.max(boxW, boxH, 1) * 10);
+      renderer._perspectiveCamera.updateProjectionMatrix();
+    }
     renderer._camera.position.copy(center).add(viewDir.multiplyScalar(dist));
     renderer._camera.lookAt(center);
     renderer._controls.target.copy(center);
-    renderer._controls.update();
+    settleOrbitControlsAndResetZoom(renderer);
     renderer.updateGrid();
     renderer.renderNow?.();
     return;
   }
 
-  const boxW = Math.max(size.x, 0.001);
-  const boxH = Math.max(size.y, 0.001);
+  const rawW = size.x;
+  const rawH = size.y;
+  const degenerateFloor = Math.max(rawW, rawH) < 1e-3 ? 1 : 0.001;
+  const boxW = Math.max(rawW, degenerateFloor);
+  const boxH = Math.max(rawH, degenerateFloor);
   const orthoRadius = aspect >= (boxW / boxH) ? (boxH / 2) * (1 + marginRatio) : ((boxW / aspect) / 2) * (1 + marginRatio);
+  syncOrthoFrustum(renderer, orthoRadius);
 
-  renderer._orthoRadius = orthoRadius;
-  renderer._orthoCamera.left = -orthoRadius * aspect;
-  renderer._orthoCamera.right = orthoRadius * aspect;
-  renderer._orthoCamera.top = orthoRadius;
-  renderer._orthoCamera.bottom = -orthoRadius;
-  renderer._orthoCamera.updateProjectionMatrix();
-
-  const dist = Math.max(orthoRadius * 2, 500);
-  if (renderer._isCadMode) renderer._camera.up.set(0, 1, 0);
+  const dist = renderer._camera === renderer._perspectiveCamera
+    ? perspectiveFitDistance(THREE, renderer, Math.max(boxW, boxH) / 2)
+    : Math.max(orthoRadius * 2, 500);
+  if (renderer._isCadMode) { renderer._camera.up.set(0, 1, 0); renderer._activeViewPreset = 'plan'; }
+  else { renderer._activeViewPreset = 'front'; }
   renderer._camera.position.set(center.x, center.y, center.z + dist);
   renderer._camera.lookAt(center);
   renderer._controls.target.copy(center);
-  renderer._controls.update();
+  settleOrbitControlsAndResetZoom(renderer);
   renderer.updateGrid();
   renderer.renderNow?.();
 }

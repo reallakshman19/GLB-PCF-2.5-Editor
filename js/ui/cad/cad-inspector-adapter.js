@@ -122,7 +122,7 @@ export function formatCadInspectorSections(entity, renderPrim = null, cadDoc = n
       break;
     }
     case 'RAY':case 'XLINE':{
-      geomRows.push({label:'Origin',value:formatPoint(g.point)},{label:'Direction',value:formatPoint(g.direction)},{label:'Length',value:'Unbounded (not included in schedule length)'});break;
+      geomRows.push({label:'Origin',value:formatPoint(geom.point)},{label:'Direction',value:formatPoint(geom.direction)},{label:'Length',value:'Unbounded (not included in schedule length)'});break;
     }
     case 'LINE': {
       const start = geom.start || renderPrim?.start;
