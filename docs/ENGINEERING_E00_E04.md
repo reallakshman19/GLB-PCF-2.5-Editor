@@ -39,3 +39,13 @@ R02 spatial transport now emits only changed segment envelopes and removals,
 compared to the last submitted route geometry. The derived worker applies
 segment-local index changes. Detection still scans changed routes and the
 route identity collection; it is not yet a fully indexed mutation stream.
+
+R03 increment: route-local attached engineering entities. Valve/flange/tee/reducer
+insertion on selected pipe with an explicit station creates shared pipe/fitting
+port nodes and trims the run. Missing dimensions retain an unresolved component
+without cutting. Supports use segment fraction, typed restraint presets, tags and
+ISONOTE; split remaps the attachment. Pipe properties inherit from route spec
+with local overrides, custom primitive fields supported by a command API.
+Still pending: full network constraints, branch connectivity across routes,
+reducer downstream size propagation, blind terminal fitting, full restraint
+visualization, durable history/recovery and property inspector integration.

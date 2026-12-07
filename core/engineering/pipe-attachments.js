@@ -1,0 +1,103 @@
+import {createRouteNode,createRouteSegment} from '../../editor/route-contract.js';
+import {classifySegmentOrientation} from '../../editor/route-metrics.js';
+const EPS=1e-6;
+const uid=()=>globalThis.crypto?.randomUUID?.()||'eng-'+Date.now()+'-'+Math.random();
+const sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z});
+const add=(a,b,k)=>({x:a.x+b.x*k,y:a.y+b.y*k,z:a.z+b.z*k});
+const dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+const mag=a=>Math.hypot(a.x,a.y,a.z);
+const unit=a=>{const l=mag(a);return l>EPS?{x:a.x/l,y:a.y/l,z:a.z/l}:null;};
+const xyz=p=>({x:p.x,y:p.y,z:p.z});
+export function segmentFrame(route,segmentId){
+  const segment=route.segments.find(s=>s.id===segmentId);
+  const a=route.nodes.find(n=>n.id===segment?.from),b=route.nodes.find(n=>n.id===segment?.to);
+  const axis=a&&b?unit(sub(b,a)):null;
+  return axis?{segment,a,b,axis,length:mag(sub(b,a))}:null;
+}
+export function supportRestraints(type){
+  const tokens=String(type||'REST').toUpperCase().replaceAll(' ','').split('+');
+  // Actual restraint axes are explicit, independent of the display name.
+  return tokens.map(t=>({kind:t,frame:['GUIDE','LINESTOP','LIMITSTOP'].includes(t)?'PIPE':'GLOBAL',
+    direction:t==='REST'||t==='SPRING'?'Z':t==='GUIDE'?'LATERAL':t==='LINESTOP'?'AXIAL':null,
+    unilateral:t==='REST',gap:null,stiffness:null}));
+}
+function branchAxis(axis,direction){
+  const d=String(direction||'').replace('−','-').toUpperCase();
+  const chosen=/^[XYZ][+-]$/.test(d)?{x:d[0]==='X'?(d[1]==='-'?-1:1):0,y:d[0]==='Y'?(d[1]==='-'?-1:1):0,z:d[0]==='Z'?(d[1]==='-'?-1:1):0}:null;
+  if(chosen)return unit(add(chosen,axis,-dot(chosen,axis)));
+  const ref=Math.abs(axis.z)<0.9?{x:0,y:0,z:1}:{x:1,y:0,z:0};
+  return unit(add(ref,axis,-dot(ref,axis)));
+}
+export function insertPipeAttachment(route,payload){
+  const f=segmentFrame(route,payload.segmentId);
+  if(!f)throw Error('Selected pipe segment no longer exists');
+  const type=String(payload.component||'').toUpperCase(),id=payload.id||uid();
+  const station=payload.stationMm===''||payload.stationMm==null?f.length/2:Number(payload.stationMm);
+  if(!Number.isFinite(station)||station<0||station>f.length)throw Error('Station must be within the selected pipe');
+  const point=add(f.a,f.axis,station);
+  const record={id,type,payload:{...payload,id,routeId:route.id},anchor:{segmentId:f.segment.id,fraction:station/f.length},lastPoint:point};
+  route.engineering ||= [];
+  if(route.engineering.some(e=>e.id===id))throw Error('Duplicate attached component ID');
+  if(type==='SUPPORT'){
+    record.restraints=supportRestraints(payload.supportType||payload.subtype);
+    route.engineering.push(record);return record;
+  }
+  if(!['VALVE','FLANGE','TEE','REDUCER'].includes(type))throw Error('Unsupported inline fitting');
+  const length=Number(payload.length),branchLength=Number(payload.branchLength||payload.branchCenterToEnd),branch=type==='TEE'?branchAxis(f.axis,payload.facing):null;
+  // Missing or incompatible catalog geometry is kept as an unresolved
+  // engineering object. Never invent a dimension or cut the host pipe.
+  if(!(length>EPS)||station-length/2<=EPS||station+length/2>=f.length-EPS||
+     (type==='TEE'&&(!(branchLength>EPS)||!branch))||(type==='FLANGE'&&String(payload.subtype).toUpperCase()==='BLIND')){
+    record.warning='Unresolved fitting dimensions, branch direction or available pipe length; pipe not cut';
+    route.engineering.push(record);return record;
+  }
+  const a=add(point,f.axis,-length/2),b=add(point,f.axis,length/2);
+  const n1=createRouteNode(uid(),a.x,a.y,a.z),n2=createRouteNode(uid(),b.x,b.y,b.z);
+  const s1={...f.segment,id:uid(),to:n1.id,orientation:classifySegmentOrientation(f.a,n1)};
+  const s2={...f.segment,id:uid(),from:n2.id,orientation:classifySegmentOrientation(n2,f.b)};
+  // Keep the existing route end as the last node for LINE continuation.
+  route.nodes.splice(Math.max(0,route.nodes.length-1),0,n1,n2);
+  route.segments.splice(route.segments.indexOf(f.segment),1,s1,s2);
+  record.anchor=null;record.ports={runIn:n1.id,runOut:n2.id};
+  if(type==='TEE'){
+    const p=add(point,branch,branchLength),n=createRouteNode(uid(),p.x,p.y,p.z);
+    route.nodes.splice(Math.max(0,route.nodes.length-1),0,n);
+    record.ports.branch=n.id;record.branchDirection=branch;
+  }
+  record.sourceSegmentId=f.segment.id;
+  // Rehome existing supports on either remaining pipe. Those within the
+  // fitting face-to-face span are retained as unresolved, not silently moved.
+  for(const e of route.engineering){
+    if(e.anchor?.segmentId!==f.segment.id)continue;
+    const d=e.anchor.fraction*f.length;
+    if(d<=station-length/2){e.anchor={segmentId:s1.id,fraction:d/(station-length/2)};}
+    else if(d>=station+length/2){e.anchor={segmentId:s2.id,fraction:(d-station-length/2)/(f.length-station-length/2)};}
+    else{e.lastPoint=add(f.a,f.axis,d);e.anchor=null;e.warning='Attachment lies within inserted fitting; reattach to pipe';}
+  }
+  route.engineering.push(record);return record;
+}
+export function remapSplitAttachments(route,oldId,first,second,splitFraction){
+  if(!(splitFraction>0&&splitFraction<1))return;
+  for(const e of route.engineering||[]){
+    if(e.anchor?.segmentId!==oldId)continue;
+    const t=e.anchor.fraction;
+    e.anchor=t<=splitFraction?{segmentId:first.id,fraction:t/splitFraction}:{segmentId:second.id,fraction:(t-splitFraction)/(1-splitFraction)};
+  }
+}
+export function resolvePipeAttachment(route,record){
+  const nodes=new Map(route.nodes.map(n=>[n.id,n]));
+  if(record.ports){
+    const a=nodes.get(record.ports.runIn),b=nodes.get(record.ports.runOut),branch=nodes.get(record.ports.branch);
+    if(a&&b){
+      const origin=add(a,sub(b,a),0.5),actual=mag(sub(b,a)),nominal=Number(record.payload.length);
+      const warning=Math.abs(actual-nominal)>1e-4?'Fitting port separation differs from nominal length':undefined;
+      return {origin,ep1:xyz(a),ep2:xyz(b),bp:branch?xyz(branch):null,warning};
+    }
+    return {origin:record.lastPoint,warning:'Fitting port reference missing'};
+  }
+  if(record.anchor){
+    const f=segmentFrame(route,record.anchor.segmentId);
+    if(f)return {origin:add(f.a,f.axis,record.anchor.fraction*f.length),axis:f.axis,warning:record.warning};
+  }
+  return {origin:record.lastPoint,warning:record.warning||'Pipe attachment unresolved'};
+}

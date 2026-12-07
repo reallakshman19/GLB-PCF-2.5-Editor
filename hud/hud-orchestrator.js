@@ -1,3 +1,7 @@
+import {segmentFrame} from '../core/engineering/pipe-attachments.js';
+import {projectPointOnSegment3D} from '../core/engineering/segment-spatial-index.js';
+import {createCommand,CommandTypes} from '../editor/command-types.js';
+import {uid} from '../editor/route-engine-utils.js';
 import { emit } from '../core/event-bus.js';
 import { initialHudState, createHudTrace } from './hud-contract.js';
 import { createHudStore } from './hud-state.js';
@@ -7,7 +11,7 @@ import { computePreviewPoint, getActiveRouteAnchor, commitLineDraft } from './hu
 import { buildRepeatLineDraft, safeResolveLineDraftPreview, updateLineDraftField } from './hud-line-professional.js';
 import { addPolylineAbsolutePoint, addPolylineSegment, closePolylineDraft, createPolylineDraft, finishPolylineDraftPayload, setPolylinePreviewPoint, undoPolylineSegment, updatePolylineDraftField } from './hud-polyline-professional.js';
 import { addSplineAbsolutePoint, addSplinePoint, clearSplineDraft, createSplineDraft, finishSplineDraftPayload, setSplinePreviewPoint, undoSplinePoint, updateSplineDraftField } from './hud-spline-professional.js';
-import { getInsertDefaults, resolveInsertContext, commitInsertDraft } from './hud-component-insert.js';
+import { getInsertDefaults, resolveInsertContext, commitInsertDraft, buildInsertPayload } from './hud-component-insert.js';
 import { CadSnapController } from '../js/renderer/cad-snap-controller.js';
 import { resolveRouteBreakPlacement } from './route-break-placement.js';
 import { commitPreparedLine, commitPreparedPolyline, commitPreparedBreak } from './prepared-route-actions.js';
@@ -37,7 +41,8 @@ const resolveInsertDefaults = (component, shellApi) => {
 };
 function updateInsertContextField(state, field, value, shellApi) {
   const insertContext = { ...(state.insertContext || {}), [field]: value };
-  if (field === 'length' || field === 'weight') return { ...insertContext, provenance: 'manual', warnings: [] };
+  if (['stationMm','schedule','pipingClass','insulation','isonote','supportName'].includes(field))return insertContext;
+  if (['length','branchLength','weight'].includes(field)) return { ...insertContext, provenance: 'manual', warnings: [] };
   return resolveInsertContext(insertContext, shellApi, { preserveManual: true })?.insertContext || insertContext;
 }
 const shapeComp = (kind, center, radius, extra = {}) => ({
@@ -206,7 +211,8 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
         store.patch({ activeTool: null, modifyDraft: null, mode: 'idle', errors: [] });
       } else if (state.activeTool === 'DELETE') {
         if (routeId) {
-          engine.execute({ type: 'ROUTE_DELETE', payload: segmentId ? { routeId, segmentId } : (nodeId ? { routeId, nodeId } : { routeId }), meta: { source: 'hud-delete' } });
+          if(routeAttrs.ENGINEERING_ATTACHMENT_ID)engine.execute({type:CommandTypes.DELETE_PIPE_ATTACHMENT,payload:{routeId,id:routeAttrs.ENGINEERING_ATTACHMENT_ID},meta:{source:'hud-delete'}});
+        else engine.execute({ type: 'ROUTE_DELETE', payload: segmentId ? { routeId, segmentId } : (nodeId ? { routeId, nodeId } : { routeId }), meta: { source: 'hud-delete' } });
           shellApi.selectComponent?.(null, null, 'hud-delete');
         } else if (shellApi.deleteSelectedRouteComponent) {
           shellApi.deleteSelectedRouteComponent();
@@ -256,10 +262,19 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
       } catch (err) { store.patch({ errors: [errMsg(err)] }); emitHudTrace('SPLINE_COMMIT_FAIL', { message: errMsg(err) }, false); }
     },
     commitRise: () => commitVertical(1, 'LINE_RISE_COMMIT'), commitDrop: () => commitVertical(-1, 'LINE_DROP_COMMIT'),
-    commitInsert: () => {
+    commitInsert: async () => {
       const state = store.getState(); if (state.mode !== 'insert-component') return;
       try {
-        const { payload, inserted } = commitInsertDraft(state.insertContext, shellApi);
+        let payload,inserted;
+        const engine=shellApi.getRouteEngine?.(),ctx=state.insertContext;
+        if(ctx?.segmentId&&engine?.executePrepared&&['VALVE','FLANGE','TEE','REDUCER','SUPPORT'].includes(ctx.component)){
+          payload={...buildInsertPayload(ctx,shellApi),id:uid('attached')};
+          const current=()=>store.getState().insertContext===ctx&&store.getState().mode==='insert-component'&&shellApi.getRouteEngine?.()===engine&&!_isCadActive?.();
+          const route=await engine.executePrepared([createCommand(CommandTypes.INSERT_PIPE_ATTACHMENT,payload,{source:'hud-insert'})],{isCurrent:current});
+          if(!route)return;
+          inserted=engine.getDerivedComponents().find(c=>c.id===payload.id);
+          if(inserted?.metadata?.warnings?.length) shellApi.setViewerStatus?.(inserted.metadata.warnings.join('; '),'active');
+        }else ({payload,inserted}=commitInsertDraft(ctx,shellApi));
         selectLater(inserted, 'hud-insert');
         const nextCtx = resolveInsertDefaults(payload.component, shellApi);
         store.patch({ visible: true, mode: 'insert-component', insertContext: nextCtx, provenance: payload.provenance || 'manual', errors: [] });
@@ -317,7 +332,22 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
       }
       return;
     }
-    if (state.mode === 'insert-component') { if (worldPt) { store.patch({ insertContext: { ...(state.insertContext || {}), point: worldPt } }); emitHudTrace('INSERT_POINT_SET', { point: worldPt }); } return; }
+    if (state.mode === 'insert-component') {
+      if(worldPt){
+        const hit=pickHit(ev)?.comp,routeId=hit?.attributes?.ROUTE_ID,segmentId=hit?.attributes?.SEGMENT_ID;
+        const route=shellApi.getRouteEngine?.()?.getRoutes?.().find(r=>r.id===routeId);
+        const f=route&&segmentFrame(route,segmentId);
+        let ctx={...(state.insertContext||{}),point:worldPt,routeId:null,segmentId:null,stationMm:null,pipeLength:null};
+        if(f){
+          const vertical=Math.hypot(f.axis.x,f.axis.y)<1e-6;
+          const p=vertical?{station:f.length/2,point:{x:f.a.x,y:f.a.y,z:(f.a.z+f.b.z)/2}}:projectPointOnSegment3D(worldPt,f.a,f.b);
+          ctx={...ctx,routeId,segmentId,stationMm:p.station,pipeLength:f.length,point:p.point,size:hit.attributes.SIZE||route.spec?.size||ctx.size,schedule:route.spec?.schedule||'',pipingClass:route.spec?.pipingClass||'',insulation:route.spec?.insulation||''};
+          ctx=resolveInsertContext(ctx,shellApi,{preserveManual:true}).insertContext;
+          if(vertical)ctx.warnings=[...(ctx.warnings||[]),'Riser: midpoint shown; enter exact station in mm'];
+        }
+        store.patch({insertContext:ctx});emitHudTrace('INSERT_POINT_SET',{point:ctx.point,segmentId:ctx.segmentId});
+      }return;
+    }
     if (state.mode === 'polyline-draw') { if (worldPt) { const draft = addPolylineAbsolutePoint(state.draft || {}, worldPt); patchDraft(draft); emitHudTrace('POLYLINE_POINT_ADDED', { points: draft.points?.length || 0, segments: draft.segments?.length || 0 }, !(draft.errors || []).length); } return; }
     if (state.mode === 'spline-draw') { if (worldPt) { const draft = addSplineAbsolutePoint(state.draft || {}, worldPt); patchDraft(draft); emitHudTrace('SPLINE_POINT_ADDED', { points: draft.points?.length || 0 }, !(draft.errors || []).length); } return; }
     if (state.mode === 'circle-draw') {
@@ -433,7 +463,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
       draft.previewPoint = computePreviewPoint(anchorPoint, draft.axis, draft.lengthMm, draft.sign);
       store.patch({ draft });
     }
-    if (state.mode === 'insert-component' && state.insertContext) store.patch({ insertContext: { ...(state.insertContext || {}), point: getActiveRouteAnchor(shellApi) } });
+    if (state.mode === 'insert-component' && state.insertContext && !state.insertContext.segmentId) store.patch({ insertContext: { ...(state.insertContext || {}), point: getActiveRouteAnchor(shellApi) } });
   }) || (() => {});
 
   const api = {

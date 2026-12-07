@@ -78,7 +78,8 @@ export function deleteSelectedRouteComponentOp({ cad, routeEngine, selectedCompo
   const segmentId = selectedComponent?.metadata?.segmentId || attrs.SEGMENT_ID || null;
   const nodeId = selectedComponent?.metadata?.source?.nodeId || null;
   if (routeId && routeEngine) {
-    routeEngine.execute({
+    if(attrs.ENGINEERING_ATTACHMENT_ID)routeEngine.execute({type:'DELETE_PIPE_ATTACHMENT',payload:{routeId,id:attrs.ENGINEERING_ATTACHMENT_ID},meta:{source:'delete-selected'}});
+    else routeEngine.execute({
       type: 'ROUTE_DELETE',
       payload: segmentId ? { routeId, segmentId } : (nodeId ? { routeId, nodeId } : { routeId }),
       meta: { source: 'delete-selected' },

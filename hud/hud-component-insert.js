@@ -1,3 +1,4 @@
+import {segmentFrame} from '../core/engineering/pipe-attachments.js';
 export function getInsertDefaults(component = 'VALVE', shellApi) {
   const selected = shellApi?.getSelectedComponent?.();
   const activeRoute = shellApi?.getRouteEngine?.()?.getActiveRoute?.();
@@ -31,6 +32,14 @@ export function getInsertDefaults(component = 'VALVE', shellApi) {
   };
 
   if (upper === 'SUPPORT') defaults.subtype = 'REST';
+  defaults.schedule=routeSpec.schedule||'';defaults.pipingClass=routeSpec.pipingClass||'';defaults.insulation=routeSpec.insulation||'';
+  defaults.facing=upper==='TEE'?'AUTO':defaults.facing;
+  const routeId=selected?.attributes?.ROUTE_ID,segmentId=selected?.attributes?.SEGMENT_ID;
+  const selectedRoute=shellApi?.getRouteEngine?.()?.getRoutes?.().find(r=>r.id===routeId);
+  const frame=selectedRoute&&segmentFrame(selectedRoute,segmentId);
+  if(frame){defaults.routeId=routeId;defaults.segmentId=segmentId;defaults.stationMm=frame.length/2;defaults.pipeLength=frame.length;defaults.point=selected.geometry.origin;
+    defaults.size=selected.attributes.SIZE||selectedRoute.spec?.size||defaults.size;
+    defaults.schedule=selectedRoute.spec?.schedule||'';defaults.pipingClass=selectedRoute.spec?.pipingClass||'';defaults.insulation=selectedRoute.spec?.insulation||'';}
 
   // Resolve immediately against Master DB
   const query = {
@@ -155,6 +164,9 @@ export function buildInsertPayload(insertContext = {}, shellApi) {
     facing: insertContext.facing || '',
     endType: insertContext.endType || '',
     point,
+    routeId:insertContext.routeId,segmentId:insertContext.segmentId,stationMm:insertContext.stationMm,
+    schedule:insertContext.schedule,pipingClass:insertContext.pipingClass,insulation:insertContext.insulation,
+    isonote:insertContext.isonote,supportName:insertContext.supportName,supportType:insertContext.component==='SUPPORT'?insertContext.subtype:undefined,
   };
 }
 

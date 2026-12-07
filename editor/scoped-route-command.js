@@ -4,7 +4,8 @@ import { CommandTypes } from './command-types.js';
 
 const creating=new Set([CommandTypes.ROUTE_START,CommandTypes.ROUTE_POLYLINE_CREATE]);
 const editing=new Set([CommandTypes.ROUTE_SEGMENT_ADD,CommandTypes.ROUTE_SEGMENT_EDIT,CommandTypes.ROUTE_NODE_MOVE,
-  CommandTypes.ROUTE_STRETCH,CommandTypes.ROUTE_ROTATE,CommandTypes.ROUTE_BREAK,CommandTypes.ROUTE_SPLIT_SEGMENT]);
+  CommandTypes.ROUTE_STRETCH,CommandTypes.ROUTE_ROTATE,CommandTypes.ROUTE_BREAK,CommandTypes.ROUTE_SPLIT_SEGMENT,
+  CommandTypes.INSERT_PIPE_ATTACHMENT,CommandTypes.DELETE_PIPE_ATTACHMENT,CommandTypes.SET_ENGINEERING_PROPERTY]);
 
 export function captureRouteCommand(state,commands){
   if(!commands.length)throw Error('Empty route transaction');

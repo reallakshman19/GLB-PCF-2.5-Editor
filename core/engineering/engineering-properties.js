@@ -1,0 +1,16 @@
+// Shared engineering attributes; class is not the same as pressure rating.
+const fields={size:'SIZE',schedule:'SCHEDULE',pipingClass:'PIPING-CLASS',material:'MATERIAL',
+  insulation:'INSULATION-SPEC',insulationThickness:'INSULATION-THICKNESS',rating:'RATING',isonote:'ISONOTE'};
+export function engineeringAttributes(spec={},overrides={}){
+  const values={...spec,...overrides},out={};
+  for(const [key,attribute] of Object.entries(fields))if(values[key]!==undefined&&values[key]!=='')out[attribute]=values[key];
+  for(const [key,value] of Object.entries({...spec.custom,...overrides.custom}))out[key]=value;
+  return out;
+}
+export function setEngineeringProperty(target,key,value){
+  if(typeof key!=='string'||!key.trim()||['__proto__','constructor','prototype'].includes(key))throw Error('Invalid engineering field');
+  if(value!==null&&!['string','number','boolean'].includes(typeof value))throw Error('Engineering field must be text, number or boolean');
+  if(typeof value==='number'&&!Number.isFinite(value))throw Error('Invalid numeric field');
+  if(Object.hasOwn(fields,key)){if(value===null)delete target[key];else target[key]=value;}
+  else{target.custom={...target.custom};if(value===null)delete target.custom[key];else Object.defineProperty(target.custom,key,{value,enumerable:true,writable:true,configurable:true});}
+}

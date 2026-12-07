@@ -1,3 +1,5 @@
+import {insertPipeAttachment,remapSplitAttachments,segmentFrame,resolvePipeAttachment} from '../core/engineering/pipe-attachments.js';
+import {setEngineeringProperty} from '../core/engineering/engineering-properties.js';
 import { createEmptyRoute } from '../editor/route-contract.js';
 import { CommandTypes } from './command-types.js';
 import { getCommandHandler, registerCommandHandler } from './command-handlers.js';
@@ -16,9 +18,11 @@ function moveNodeAndReclassify(route, node, nextPoint) {
 function splitSegmentInRoute(route, segIndex, point, nodeId = uid('node')) {
   const segment = route.segments[segIndex], nodeIndex = routeNodeIndex(route), a = nodeIndex[segment.from], b = nodeIndex[segment.to];
   const splitPoint = point ? normalizePoint(point) : { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 };
+  const frame=segmentFrame(route,segment.id);
   const middleNode = createRouteNode(nodeId, splitPoint.x, splitPoint.y, splitPoint.z);
   const first = createRouteSegment(uid('segment'), segment.from, middleNode.id, segment.kind || 'PIPE', classifySegmentOrientation(a, middleNode));
   const second = createRouteSegment(uid('segment'), middleNode.id, segment.to, segment.kind || 'PIPE', classifySegmentOrientation(middleNode, b));
+  if(frame){const t=((splitPoint.x-a.x)*frame.axis.x+(splitPoint.y-a.y)*frame.axis.y+(splitPoint.z-a.z)*frame.axis.z)/frame.length;remapSplitAttachments(route,segment.id,first,second,t);}
   route.nodes.push(middleNode); route.segments.splice(segIndex, 1, first, second);
   return { middleNode, first, second };
 }
@@ -120,12 +124,31 @@ export function registerDefaultRouteHandlers() {
     const { routeId, segmentId, nodeId } = command.payload;
     if (segmentId || nodeId) {
       const { index, route } = getRouteOrThrow(state, routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = clone(route);
+      for(const e of nextRoute.engineering||[]){const g=resolvePipeAttachment(nextRoute,e);e.lastPoint=g.origin;}
       if (segmentId) nextRoute.segments = nextRoute.segments.filter((s) => s.id !== segmentId);
       if (nodeId) { nextRoute.nodes = nextRoute.nodes.filter((n) => n.id !== nodeId); nextRoute.segments = nextRoute.segments.filter((s) => s.from !== nodeId && s.to !== nodeId); }
       nextRoutes[index] = nextRoute;
       return patchStateWithRoute(state, nextRoutes, nextRoute.id, command.type);
     }
     return patchStateWithRoute(state, (state.model?.routes || []).filter((route) => route.id !== command.payload.routeId), null, command.type);
+  });
+  registerCommandHandler(CommandTypes.INSERT_PIPE_ATTACHMENT,(state,command)=>{
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),next=clone(route),routes=[...state.model.routes];
+    insertPipeAttachment(next,command.payload);routes[index]=next;
+    return patchStateWithRoute(state,routes,route.id,command.type);
+  });
+  registerCommandHandler(CommandTypes.DELETE_PIPE_ATTACHMENT,(state,command)=>{
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),next=clone(route),routes=[...state.model.routes];
+    next.engineering=(next.engineering||[]).filter(e=>e.id!==command.payload.id);routes[index]=next;
+    return patchStateWithRoute(state,routes,route.id,command.type);
+  });
+  registerCommandHandler(CommandTypes.SET_ENGINEERING_PROPERTY,(state,command)=>{
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),next=clone(route),routes=[...state.model.routes];
+    const {id,segmentId,key,value}=command.payload;
+    const entity=id?next.engineering?.find(e=>e.id===id):segmentId?next.segments.find(e=>e.id===segmentId):null;
+    if((id||segmentId)&&!entity)throw Error('Engineering entity no longer exists');
+    const target=entity?(entity.properties||={}):(next.spec||={});setEngineeringProperty(target,key,value);routes[index]=next;
+    return patchStateWithRoute(state,routes,route.id,command.type);
   });
   registerCommandHandler(CommandTypes.INSERT_COMPONENT, (state, command) => modelPatch(state, [...(state.model?.routes || [])], [...(state.model?.components || []), normalizeInlineComponent(command.payload, state)], command.payload.routeId || state.selection?.activeRouteId || null, command.type));
   registerCommandHandler(CommandTypes.DELETE_COMPONENT, (state, command) => modelPatch(state, [...(state.model?.routes || [])], (state.model?.components || []).filter((item) => item.id !== command.payload.id), command.payload.routeId || state.selection?.activeRouteId || null, command.type));
