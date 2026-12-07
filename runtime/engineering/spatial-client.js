@@ -5,8 +5,8 @@ import {routeSegmentRecords,diffSpatialSegments,updateLocalSpatialSegments} from
  * Failure is advisory: the legacy route authority is never changed here.
  */
 export class RouteSpatialClient {
-  constructor({workerFactory=()=>new Worker(new URL('./spatial-worker.js',import.meta.url),{type:'module'}),onWarning=()=>{},scheduler=null}={}){
-    this.onWarning=onWarning;this.scheduler=scheduler;this.revision=0;this.ack=0;this.sequence=0;
+  constructor({workerFactory=()=>new Worker(new URL('./spatial-worker.js',import.meta.url),{type:'module'}),onWarning=()=>{},scheduler=null,deferUpdates=false}={}){
+    this.onWarning=onWarning;this.scheduler=scheduler;this.deferUpdates=deferUpdates;this.syncTimer=null;this.revision=0;this.ack=0;this.sequence=0;
     this.routes=new Map();this.published=new Map();this.publishedRoutes=new Map();this.dirty=new Map();this.flight=null;this.waiting=null;this.closed=false;
     try{
       this.worker=workerFactory();
@@ -21,8 +21,9 @@ export class RouteSpatialClient {
     for(const id of this.routes.keys())if(!next.has(id))this.dirty.set(id,null);
     for(const [id,r] of next)if(this.routes.get(id)!==r)this.dirty.set(id,r);
     this.routes=next;
-    if(this.dirty.size){this.revision++;this.pump();}
+    if(this.dirty.size){this.revision++;if(this.deferUpdates)this.schedulePump();else this.pump();}
   }
+  schedulePump(){if(this.closed||this.syncTimer!==null||this.flight)return;this.syncTimer=setTimeout(()=>{this.syncTimer=null;this.pump();},0);}
   query(point,options={}){
     if(this.closed)return Promise.resolve(null);
     if(this.waiting)this.waiting.resolve(null);
@@ -32,6 +33,7 @@ export class RouteSpatialClient {
     });
   }
   pump(){
+    if(this.syncTimer!==null){clearTimeout(this.syncTimer);this.syncTimer=null;}
     if(this.closed||this.flight)return;
     let message,job;
     if(this.dirty.size){
@@ -76,7 +78,7 @@ export class RouteSpatialClient {
     this.onWarning(reason);
   }
   dispose(){
-    this.closed=true;clearTimeout(this.timer);
+    this.closed=true;clearTimeout(this.timer);clearTimeout(this.syncTimer);this.syncTimer=null;
     this.flight?.cancelLease?.();this.flight?.release?.();this.flight?.job?.resolve(null);this.waiting?.resolve(null);
     this.flight=null;this.waiting=null;this.dirty.clear();this.routes.clear();this.published.clear();this.publishedRoutes.clear();
     this.worker?.terminate();this.worker=null;

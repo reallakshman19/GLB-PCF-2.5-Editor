@@ -36,20 +36,25 @@ export class EngineeringProjectClient{
   this.status({state:'pending'});this.failed=false;this.schedule();
  }
  schedule(){
-  if(this.closed||this.flight||this.timer!==null)return;
+  if(this.closed||this.flight||this.timer!==null||this.saved===this.latest)return;
   if(!this.deferWrites){this.pump();return;}
   this.timer=setTimeout(()=>{this.timer=null;this.pump();},50);
  }
  async pump(){
   if(this.closed||this.flight||this.failed||!this.latest||this.saved===this.latest)return;
   this.flight=true;
-  const target=this.latest,projectId=this.projectId,baseRevision=this.ack;
+  let target=this.latest;const projectId=this.projectId,baseRevision=this.ack,saved=this.saved;
   try{
-   const delta=projectChangeSet(this.saved?.model,target.model,{compact:true});
-   const history=historyChangeSet(this.saved?.history,target.history,{compact:true});
-   const persist=()=>this.request('persist',{projectId,baseRevision,revision:baseRevision+1,name:target.name,selection:target.selection,...delta,changes:[...delta.changes,...history.changes],historyManifest:history.manifest});
+   const persist=async()=>{
+    // Capture the newest immutable snapshot only once the background lease is
+    // available. Encoding while waiting for a lease defeats admission control.
+    if(this.closed||this.projectId!==projectId)return null;
+    target=this.latest;
+    const delta=projectChangeSet(saved?.model,target.model,{compact:true}),history=historyChangeSet(saved?.history,target.history,{compact:true});
+    return this.request('persist',{projectId,baseRevision,revision:baseRevision+1,name:target.name,selection:target.selection,...delta,changes:[...delta.changes,...history.changes],historyManifest:history.manifest});
+   };
    const result=this.scheduler?await new Promise((resolve,reject)=>{this.rejectLease=reject;this.cancelLease=this.scheduler.acquire({priority:5,background:true,service:'project-recovery'},release=>{this.rejectLease=null;persist().then(resolve,reject).finally(release);});}):await persist();
-   if(this.projectId===projectId){this.ack=result.revision;this.saved=target;this.status({state:this.latest===target?'saved':'pending',revision:this.ack,updatedAt:result.updatedAt});}
+   if(result&&this.projectId===projectId){this.ack=result.revision;this.saved=target;this.status({state:this.latest===target?'saved':'pending',revision:this.ack,updatedAt:result.updatedAt});}
   }catch(e){
    if(!this.closed&&this.projectId===projectId){
     // Unknown outcome: never replay to the same revision. New recovery copy

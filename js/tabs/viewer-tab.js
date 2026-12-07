@@ -506,7 +506,7 @@ export function initViewerTab() {
   _engineeringScheduler=new EngineeringWorkScheduler();
   _routeEngine = createRouteEngine({preparation:{scheduler:_engineeringScheduler},liveAuthority:{scheduler:_engineeringScheduler}});
   _engineeringWorkspace=attachEngineeringWorkspace({engine:_routeEngine,getSolidSnapshot:isCurrent=>captureSolidContactSnapshot(getSceneComponents(),getDomain(),_sceneRenderer._glbReference.root,{isCurrent}),restoreReference:async ref=>{_sceneRenderer.clearReferenceGLB();_components=ref?.components||[];_cegGraph=ref?.graph||null;if(typeof window!=='undefined')window.__cegGraph=_cegGraph;if(ref?.kind==='glb')await _sceneRenderer.loadReferenceGLB(ref);},getExportSnapshot:()=>({sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine.getState().model}),scheduler:_engineeringScheduler,isCadActive:()=>_cad.hasDocument(),status:setViewerStatus,activate:()=>{if(_cad.session?.isDirty?.()&&!globalThis.confirm('Switch from current CAD drawing? Save DXF first if needed.'))return false;_cad.session?.clear?.();refreshScene('piping-workspace');return !_cad.hasDocument();},onRestore:warnings=>{selectComponent(null);refreshScene('engineering-project');setViewerStatus(warnings.length?warnings.join('; '):'Engineering project restored',warnings.length?'active':'ok');}});
-  _routeSpatial = new RouteSpatialClient({scheduler:_engineeringScheduler,onWarning: message => appLogger.warn('ROUTE_SPATIAL_WORKER', {message})});
+  _routeSpatial = new RouteSpatialClient({deferUpdates:true,scheduler:_engineeringScheduler,onWarning: message => appLogger.warn('ROUTE_SPATIAL_WORKER', {message})});
   _masterDbStore = createMasterDbStore();
   _masterDbResolver = createMasterDbResolver(_masterDbStore);
   _masterDbPopup = createMasterDbPopup({ store: _masterDbStore, container: document.body });
@@ -584,7 +584,7 @@ export function initViewerTab() {
     _sceneRenderer?.setTheme?.(themeSelect.value);
     _viewerUiStore?.dispatch({ type: VIEWER_UI_ACTIONS.setTheme, theme: themeSelect.value });
   }
-  setViewerMode(VIEWER_UI_MODES.draft2d);
+  setViewerMode(VIEWER_UI_MODES.draft2d);_routeEngine.warmActiveRoute().catch(()=>{});
   const syncBtn = byId(VIEWER_UI_IDS.incrementalSync);
   if (syncBtn) {
     const syncTitle = () => (_autoFitEnabled ? 'Auto-Fit ON: View will automatically zoom to fit when geometry updates' : 'Auto-Fit OFF: View will not zoom when geometry updates');

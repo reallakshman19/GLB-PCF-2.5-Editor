@@ -52,8 +52,7 @@ self.onmessage=({data:m})=>{
   }
   if(m.seed){
    if(store)throw Error('Authority already initialized');
-   owner=m.owner;store=createEditorStore(m.seed,m.maxHistory);
-   store.setState(m.seed);revision=0;
+   owner=m.owner;store=createEditorStore(m.seed,m.maxHistory,{adoptSeed:true});revision=0;
   }
   if(!store||owner!==m.owner||revision!==m.expected)throw Error('Authority revision changed');
   const syncStart=performance.now();

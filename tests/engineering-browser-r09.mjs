@@ -175,7 +175,7 @@ try{
    const points=Array.from({length:1001},(_,i)=>({x:i*100,y:0,z:0})),id='full-ui-route';
    await e.executePrepared([{type:'ROUTE_POLYLINE_CREATE',payload:{routeId:id,points,spec:{size:'150'}}}]);
    const node=e.getRoutes().find(v=>v.id===id).nodes[500].id,times=[];
-   for(let i=0;i<5;i++){const t=performance.now();await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:id,nodeId:node,dz:i%2?-50:50}}]);const commitMs=performance.now()-t;await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);times.push({commitMs,publishedFrameMs:performance.now()-t});}
+   for(let i=0;i<5;i++){const t=performance.now();await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:id,nodeId:node,dz:i%2?-50:50}}]);const commitMs=performance.now()-t,profile=e.getLastProfile();await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);times.push({commitMs,publishedFrameMs:performance.now()-t,profile});}
    const debugHiddenRenders=(window.__debugRenderCount?.()||0)-debugStart;
    if(debugHiddenRenders)throw Error('Hidden Debug view rendered '+debugHiddenRenders+' times');
    if(r._pipeBatches.size!==1000)throw Error('Full app did not render authored pipes');

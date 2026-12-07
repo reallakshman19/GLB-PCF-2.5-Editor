@@ -29,7 +29,7 @@ export function createRouteEngine(options = {}) {
   const preparation = new RoutePreparationClient(options.preparation || {});
   const authority=options.liveAuthority?new LiveEngineeringAuthorityClient({...options.liveAuthority,maxHistory:options.maxHistory||200,scheduler:options.liveAuthority.scheduler||options.preparation?.scheduler}):null;
   let disposed=false,warmTimer=null,lastPublicationTiming={};const mutations=new OrderedEngineeringMutations();
-  const profile=(phase,details)=>{try{options.onProfile?.({phase,...details});}catch{}};
+  let lastProfile=null;const profile=(phase,details)=>{lastProfile={phase,...details};try{options.onProfile?.(lastProfile);}catch{}};
   const listeners = new Set();
   const getState = () => store.getState();
   const getRoutes = () => getState().model?.routes || [];
@@ -199,6 +199,7 @@ export function createRouteEngine(options = {}) {
     getAutoTeeCandidate,
     autoTee,
     getState,
+    getLastProfile:()=>lastProfile,
     getRoutes,
     getInlineComponents,
     getDerivedComponents: () => projection.get(getRoutes(), getInlineComponents(), getState().model?.guides),

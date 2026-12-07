@@ -211,3 +211,16 @@ test('auto-fit uses catalog center-to-end dimensions rather than radius interpre
   const g=e.getInlineComponents()[0].geometry;assert.ok(Math.abs(Math.hypot(g.cp.x-g.ep1.x,g.cp.y-g.ep1.y,g.cp.z-g.ep1.z)-120)<1e-6);
  }finally{e.dispose();}
 });
+
+import {RouteSpatialClient} from '../runtime/engineering/spatial-client.js';
+test('deferred spatial updates coalesce, query flushes current revision before dispatch',async()=>{
+ const messages=[],worker={postMessage:m=>messages.push(m),terminate(){}};
+ const client=new RouteSpatialClient({workerFactory:()=>worker,deferUpdates:true});
+ try{
+ const route=z=>({id:'r',nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:100,y:0,z}],segments:[{id:'s',from:'a',to:'b'}]});
+ client.sync([route(0)]);client.sync([route(25)]);assert.equal(messages.length,0);
+ const result=client.query({x:50,y:0,z:10});assert.equal(messages.length,1);assert.equal(messages[0].upserts[0].b.z,25);
+ worker.onmessage({data:{id:messages[0].id,revision:messages[0].revision}});assert.equal(messages[1].type,'query');
+ worker.onmessage({data:{id:messages[1].id,revision:messages[1].revision,result:{hits:[]}}});assert.equal((await result).revision,messages[1].revision);
+ }finally{client.dispose();}
+});
