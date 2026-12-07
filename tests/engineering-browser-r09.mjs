@@ -7,7 +7,9 @@ const root=process.cwd(),deps=process.env.ENGINEERING_TEST_DEPS;
 if(!deps)throw Error('ENGINEERING_TEST_DEPS required');
 const {chromium}=await import(pathToFileURL(join(deps,'node_modules','playwright','index.mjs')).href);
 const three=join(deps,'node_modules','three');
-const pageHtml='<!doctype html><html><head><meta charset="utf-8"><script type="importmap">{"imports":{"three":"/__three/build/three.module.js","three/addons/":"/__three/examples/jsm/"}}</script></head><body><div id="canvas" style="position:relative;width:1000px;height:700px"></div></body></html>';
+const productionHtml=await readFile(join(root,'index.html'),'utf8'),map=JSON.parse(productionHtml.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
+map.imports.three='/__three/build/three.module.js';map.imports['three/addons/']='/__three/examples/jsm/';
+const pageHtml='<!doctype html><html><head><meta charset="utf-8"><script type="importmap">'+JSON.stringify(map)+'</script></head><body><div id="canvas" style="position:relative;width:1000px;height:700px"></div></body></html>';
 const server=createServer(async(req,res)=>{
  try{
   const url=new URL(req.url,'http://localhost');
@@ -30,7 +32,11 @@ try{
  await page.goto(address);
  const result=await page.evaluate(async()=>{
   const {SceneRenderer}=await import('/js/renderer/scene-renderer.js');
-  const {domain}=await import('/domains/piping/index.js');
+  // Use the actual piping geometry and symbol modules, without loading the
+  // unrelated DXF/PCF import UI in this renderer-focused fixture.
+  const {buildMesh,buildLabel}=await import('/domains/piping/geometry-builder.js');
+  const {buildSupportSymbol}=await import('/domains/piping/symbol-library.js');
+  const domain={name:'piping',buildMesh,buildLabel,buildSymbol:c=>c.type==='SUPPORT'?buildSupportSymbol(c):null};
   const {createRouteEngine}=await import('/editor/route-engine.js');
   const {RouteGroupReconciler}=await import('/js/renderer/route-group-reconciler.js');
   const {toThree}=await import('/geometry/pipe-geometry.js');

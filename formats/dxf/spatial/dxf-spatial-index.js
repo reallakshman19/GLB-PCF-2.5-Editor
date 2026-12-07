@@ -115,7 +115,8 @@ export class DxfSpatialIndex {
       for(const p of item.paths||[])if((policy.includeHidden||p.visible!==false)&&(!p.meta||pathVisible(p,this.document,policy)))distance=Math.min(distance,pathDistance(point,p));
       if(distance<=tolerance+1e-10)rows.push({item,distance,area:options.preferSmallest?boxArea(item):0,span:options.preferSmallest?boxSpan(item):0});
     };
-    for(const item of this.tree.search(q))visit(item);for(const item of this.unboundedItems.values())visit(item);
+    const candidates=this.tree instanceof SpatialIndex2D?this.tree.search(q):this.tree.searchPoint(x,y,tolerance);
+    for(const item of candidates)visit(item);for(const item of this.unboundedItems.values())visit(item);
     return rows.sort((a,b)=>((options.preferSmallest&&Math.abs(a.distance-b.distance)<=tieTol)?((Math.abs(a.area-b.area)>1e-6?(a.area-b.area):(Math.abs(a.span-b.span)>1e-6?(a.span-b.span):0))):(a.distance-b.distance))||a.item.id.localeCompare(b.item.id)).map(row=>row.item.id);
   }
   searchProjectedPoint(ndcPt, projectPoint, ndcTol = 0.04, options = {}) {

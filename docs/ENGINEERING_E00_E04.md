@@ -158,3 +158,5 @@ R09 renderer verification reconciliation: repository root npm ci fails on existi
 R09 follow-up: pure heatmap calculation extracted from UI capability initialization (which requires document). Existing UI and instanced renderer share the same calculation. Real Three.js large-batch and raycast regression added.
 
 R09 increment 4: sparse instance pages start with 32 slots and grow up to 512; moving a pipe across spatial cells migrates its slot with selection preserved. Native CAD point/window query loops now reuse a single visibility policy and avoid intermediate allocation/sorting without changing thresholds. Added advisory Windows D-drive Chromium WebGL renderer and IndexedDB reload regression; distinguish actual job result from workflow status.
+
+R09 reconciliation: preserve injected spatial-index searchPoint port while native SpatialIndex2D uses allocation-reduced candidate traversal. Windows browser test uses production import map and actual piping geometry/symbol builders, without unrelated DXF import UI. First browser run reached D:\\ and launched Chromium but stopped before rendering at missing import-map dependency; not counted as a pass.
