@@ -10,7 +10,7 @@ export class GlbReferenceScene{
    if(!node.isMesh)return;
    const data=node.userData||{},original=data.originalCompId||data.compId||node.name||'mesh';
    if(!data.glbReference){data.originalCompId=original;data.compId='glb-ref:'+node.uuid;data.glbReference=true;node.userData=data;}
-   const comp=componentFromUserData(data)||{};
+   const comp=data.originalCompId&&data.type?componentFromUserData(data)||{}:{type:'REFERENCE_MESH',geometry:{},attributes:{}};
    // Never expose authored route/attachment identity from a foreign GLB.
    const attrs={...comp.attributes,SOURCE:'glb-reference',REFERENCE_NAME:this.root.name};
    for(const key of ['ROUTE_ID','SEGMENT_ID','ENGINEERING_ATTACHMENT_ID'])delete attrs[key];

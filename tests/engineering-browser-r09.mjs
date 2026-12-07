@@ -83,10 +83,21 @@ try{
   renderer.renderNow();await new Promise(r=>setTimeout(r,150));const f=renderer._engineeringFrames;
   await new Promise(r=>setTimeout(r,250));const idleFrames=renderer._engineeringFrames-f;
   require(idleFrames<=1,'Idle authored scene redraws continuously: '+idleFrames);
-  renderer.dispose();engine.dispose();
+  // Actual standalone binary GLB, decoded from its project reference record.
+  const THREE=renderer.getThree(),{GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js'),{captureGlbReference,glbReferenceBytes}=await import('/core/engineering/glb-reference.js');
+  const source=new THREE.Group(),box=new THREE.Mesh(new THREE.BoxGeometry(1,2,3),new THREE.MeshStandardMaterial({color:0x4488aa}));box.position.set(10,2,3);box.name='equipment';source.add(box);
+  const binary=await new Promise((resolve,reject)=>new GLTFExporter().parse(source,resolve,reject,{binary:true}));
+  const reference=await captureGlbReference(new File([binary],'equipment.glb',{type:'model/gltf-binary'}));require(glbReferenceBytes(reference).length===binary.byteLength,'GLB bytes changed');
+  await renderer.loadReferenceGLB(reference);const root=renderer._glbReference.root;
+  require(root&&root.parent===renderer._meshGroup,'GLB reference missing');
+  renderer.applyVisualProfile('3d');require(renderer._glbReference.root===root&&root.parent===renderer._meshGroup,'Reference lost during profile change');
+  renderer.setTheme('DraftLight');require(root.parent===renderer._meshGroup,'Reference lost during theme change');
+  const refIds=[...renderer._compIndex.keys()].filter(id=>id.startsWith('glb-ref:'));require(refIds.length===1,'Reference selection identity not namespaced');
+  renderer.clearReferenceGLB();require(!root.parent,'Reference not detached');require(renderer._pipeBatches.size===pipes,'Reference removal destroyed authored pipes');
+  box.geometry.dispose();box.material.dispose();renderer.dispose();engine.dispose();
   // Independent actual IndexedDB project worker; restore after browser reload.
   const small=createRouteEngine(),id=small.startRoute({x:0,y:0,z:0});small.addToPoint(id,{x:0,y:0,z:1000});
-  const ref={kind:'pcf',name:'Reference.pcf',components:[{id:'reference-pipe',type:'PIPE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:0,y:0,z:100}}}],graph:{components:{}}};small.setReference(ref);
+  small.setReference(reference);
   let saved;const ready=new Promise(r=>saved=r),client=new EngineeringProjectClient({onStatus:s=>{if(s.state==='saved'||s.state==='warning')saved?.(s);}});
   client.sync(small.getState());const status=await Promise.race([ready,new Promise(r=>setTimeout(()=>r({state:'timeout'}),15000))]);
   require(status.state==='saved','Recovery write failed: '+JSON.stringify(status));
@@ -103,7 +114,7 @@ try{
   const client=new EngineeringProjectClient(),restored=await client.load(projectId),e=createRouteEngine();
   e.replaceProject(restored.project);const before=e.getActiveRoute().nodes.at(-1).z,redo=e.redo(),after=e.getActiveRoute().nodes.at(-1).z;client.dispose();e.dispose();return {before,redo,after,warnings:restored.warnings,reference:restored.project.model.reference?.name};
  },result.projectId);
- assert.equal(recovery.before,1000);assert.equal(recovery.redo,true);assert.equal(recovery.after,2000);assert.equal(recovery.reference,'Reference.pcf');assert.deepEqual(errors,[]);
+ assert.equal(recovery.before,1000);assert.equal(recovery.redo,true);assert.equal(recovery.after,2000);assert.equal(recovery.reference,'equipment.glb');assert.deepEqual(errors,[]);
  console.log('R10_BROWSER '+JSON.stringify({...result,recovery,chromiumVersion:browser.version()}));
  // Scale exercise: many bounded routes rather than a single giant route.
  for(const size of [10000,50000,100000]){

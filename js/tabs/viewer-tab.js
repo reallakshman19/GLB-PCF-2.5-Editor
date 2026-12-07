@@ -187,11 +187,11 @@ async function openGLBFile(file) {
   appLogger.info('VIEWER_TAB_OPEN_GLB_START', { sourceName: file.name });
   try {
     if(await restoreEngineeringGLB(file,_engineeringWorkspace))return;
-    const reference=await captureGlbReference(file);
+    const reference=await captureGlbReference(file);await _sceneRenderer.loadReferenceGLB(reference);
     _cad.session?.clear?.();
     _cegGraph = null;
     if (typeof window !== 'undefined') window.__cegGraph = null;
-    setComponents([]);await _sceneRenderer.loadReferenceGLB(reference);_routeEngine?.setReference(reference);setViewerMode(VIEWER_UI_MODES.mode3d);refreshScene('glb-reference',{sourceName:file.name,sourceType:'glb'});
+    setComponents([]);_routeEngine?.setReference(reference);setViewerMode(VIEWER_UI_MODES.mode3d);refreshScene('glb-reference',{sourceName:file.name,sourceType:'glb'});
     selectComponent(null, null, 'glb-import');
     _lastLoadMeta = buildLoadMeta('glb-import', { sourceName: file.name, sourceType: 'glb' });
     emit('model-loaded', _lastLoadMeta);

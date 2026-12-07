@@ -5,10 +5,10 @@ export class OrderedEngineeringMutations{
  constructor(){this.tail=Promise.resolve();this.closed=false;this.pending=0;this.epoch=0;}
  run(task,isCurrent=()=>true){
   if(this.closed)return Promise.reject(Error('Engineering session closed'));
-  const epoch=this.epoch;this.pending++;
+  const epoch=this.epoch,immediate=this.pending===0;this.pending++;
   const current=()=>!this.closed&&epoch===this.epoch&&isCurrent();
   const run=async()=>current()?task(current):null;
-  const result=this.tail.then(run,run);
+  const result=immediate?run():this.tail.then(run,run);
   this.tail=result.then(()=>{},()=>{});
   return result.finally(()=>this.pending--);
  }
