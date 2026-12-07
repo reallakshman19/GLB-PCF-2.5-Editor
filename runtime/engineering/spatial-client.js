@@ -1,3 +1,4 @@
+import {routeSegmentRecords,diffSpatialSegments} from './spatial-segment-delta.js';
 /**
  * One persistent derived worker. Only one message in flight; updates coalesce by
  * route ID and queries are latest-wins. No full model copies per pointer event.
@@ -6,7 +7,7 @@
 export class RouteSpatialClient {
   constructor({workerFactory=()=>new Worker(new URL('./spatial-worker.js',import.meta.url),{type:'module'}),onWarning=()=>{}}={}){
     this.onWarning=onWarning;this.revision=0;this.ack=0;this.sequence=0;
-    this.routes=new Map();this.dirty=new Map();this.flight=null;this.waiting=null;this.closed=false;
+    this.routes=new Map();this.published=new Map();this.dirty=new Map();this.flight=null;this.waiting=null;this.closed=false;
     try{
       this.worker=workerFactory();
       this.worker.onmessage=e=>this.receive(e.data);
@@ -34,10 +35,17 @@ export class RouteSpatialClient {
     if(this.closed||this.flight)return;
     let message,job;
     if(this.dirty.size){
-      const routes=[],removed=[];
-      for(const [id,r] of this.dirty)r?routes.push({id:r.id,nodes:r.nodes,segments:r.segments}):removed.push(id);
+      const upserts=[],removedSegments=[],removed=[];
+      for(const [id,r] of this.dirty){
+        if(!r){removed.push(id);this.published.delete(id);continue;}
+        const next=routeSegmentRecords(r),previous=this.published.get(id)||new Map();
+        const delta=diffSpatialSegments(previous,next);
+        for(const item of delta.upserts)upserts.push(item);
+        for(const item of delta.removedSegments)removedSegments.push(item);
+        this.published.set(id,next);
+      }
       this.dirty.clear();
-      message={type:'update',baseRevision:this.ack,revision:this.revision,routes,removed};
+      message={type:'update',baseRevision:this.ack,revision:this.revision,upserts,removedSegments,removed};
     }else if(this.waiting){
       job=this.waiting;this.waiting=null;
       if(job.revision!==this.revision){job.resolve(null);return;}
@@ -64,7 +72,7 @@ export class RouteSpatialClient {
   dispose(){
     this.closed=true;clearTimeout(this.timer);
     this.flight?.job?.resolve(null);this.waiting?.resolve(null);
-    this.flight=null;this.waiting=null;this.dirty.clear();this.routes.clear();
+    this.flight=null;this.waiting=null;this.dirty.clear();this.routes.clear();this.published.clear();
     this.worker?.terminate();this.worker=null;
   }
 }

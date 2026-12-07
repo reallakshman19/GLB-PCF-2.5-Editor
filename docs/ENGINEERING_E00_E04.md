@@ -34,3 +34,8 @@ generation. Fallback is safe because preparation has no mutation authority.
 Legacy synchronous macros and commands still commit to the same route store.
 This is preparation/commit separation, NOT worker-owned model authority. Other
 commands, full-model render traversal and durable recovery remain to migrate.
+
+R02 spatial transport now emits only changed segment envelopes and removals,
+compared to the last submitted route geometry. The derived worker applies
+segment-local index changes. Detection still scans changed routes and the
+route identity collection; it is not yet a fully indexed mutation stream.

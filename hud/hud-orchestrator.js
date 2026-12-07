@@ -142,7 +142,8 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
       const input={...requested,draft:{...requested.draft,routeId:state.draft?.routeId||requested.draft?.routeId,anchorPoint:state.draft?.anchorPoint||requested.draft?.anchorPoint}};
       const result = engine?.executePrepared?await commitPreparedLine(input,shellApi,current):commitLineDraft(input,shellApi);
       if(!result||!current())return;
-      const nextDraft = buildInitialLineDraft(shellApi, { ...(state.draft || {}), routeId: result.routeId, anchorPoint: result.anchorPoint, lengthMm: state.draft?.lengthMm });
+      const latest=store.getState().draft||state.draft||{};
+      const nextDraft = buildInitialLineDraft(shellApi, { ...latest, routeId: result.routeId, anchorPoint: result.anchorPoint, lengthMm: latest.lengthMm });
       nextDraft.previewPoint = result.previewPoint;
       store.patch({ visible: true, mode: 'line-draw', draft: nextDraft, lastLengthMm: result.lastLengthMm, errors: [] });
       emitHudTrace(traceName, { routeId: result.routeId, axis: nextDraft.axis, lengthMm: result.lastLengthMm }, true);
@@ -153,7 +154,8 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
   };
   const commitVertical = (sign, traceName) => {
     const state = store.getState();
-    const draft = { ...(state.draft || {}), axis: 'Z', sign };
+    const draft = updateLineDraftField(updateLineDraftField(state.draft||{},'axis','Z'),'sign',sign);
+    draft.commandText='Z'+(sign<0?-1:1)*(Number(draft.lengthMm)||1000);
     draft.previewPoint = computePreviewPoint(draft.anchorPoint, 'Z', draft.lengthMm, sign);
     store.patch({ mode: 'line-draw', visible: true, draft, errors: [] });
     commitCurrentLine(traceName);

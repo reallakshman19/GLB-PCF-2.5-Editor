@@ -24,32 +24,35 @@ export class SegmentSpatialIndex {
     for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)out.push(x+','+y);
     return out;
   }
+  removeSegment(routeId,segmentId){
+    const key=this.key(routeId,segmentId),r=this.records.get(key);
+    if(!r)return;
+    if(r.cells)for(const c of r.cells){const bucket=this.cells.get(c);bucket.delete(key);if(!bucket.size)this.cells.delete(c);}
+    else this.overflow.delete(key);
+    this.records.delete(key);
+    const members=this.routes.get(routeId);members?.delete(key);if(members&&!members.size)this.routes.delete(routeId);
+  }
   removeRoute(id){
     for(const key of this.routes.get(id)||[]){
-      const r=this.records.get(key);
-      if(r?.cells)for(const c of r.cells){const bucket=this.cells.get(c);bucket.delete(key);if(!bucket.size)this.cells.delete(c);}
-      else this.overflow.delete(key);
-      this.records.delete(key);
+      const r=this.records.get(key);if(r)this.removeSegment(id,r.segmentId);
     }
-    this.routes.delete(id);
+  }
+  upsertSegment({routeId,segmentId,a,b}){
+    this.removeSegment(routeId,segmentId);
+    if(!a||!b||![a.x,a.y,a.z,b.x,b.y,b.z].every(Number.isFinite))return;
+    const length=Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z);
+    if(!length||!Number.isFinite(length))return;
+    const key=this.key(routeId,segmentId),cells=this.keys(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.max(a.x,b.x),Math.max(a.y,b.y));
+    this.records.set(key,{routeId,segmentId,a,b,length,cells});
+    if(!this.routes.has(routeId))this.routes.set(routeId,new Set());
+    this.routes.get(routeId).add(key);
+    if(cells)for(const c of cells){if(!this.cells.has(c))this.cells.set(c,new Set());this.cells.get(c).add(key);}
+    else this.overflow.add(key);
   }
   replaceRoute(route){
     this.removeRoute(route.id);
     const nodes=new Map((route.nodes||[]).map(n=>[n.id,n]));
-    const keys=[];
-    for(const s of route.segments||[]){
-      const a=nodes.get(s.from),b=nodes.get(s.to);
-      if(!a||!b||![a.x,a.y,a.z,b.x,b.y,b.z].every(Number.isFinite))continue;
-      const length=Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z);
-      if(!length)continue;
-      const key=this.key(route.id,s.id);
-      const cells=this.keys(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.max(a.x,b.x),Math.max(a.y,b.y));
-      this.records.set(key,{routeId:route.id,segmentId:s.id,a,b,length,cells});
-      keys.push(key);
-      if(cells)for(const c of cells){if(!this.cells.has(c))this.cells.set(c,new Set());this.cells.get(c).add(key);}
-      else this.overflow.add(key);
-    }
-    this.routes.set(route.id,keys);
+    for(const s of route.segments||[])this.upsertSegment({routeId:route.id,segmentId:s.id,a:nodes.get(s.from),b:nodes.get(s.to)});
   }
   query(point,{tolerance=25,mode='plan',routeId=null,segmentId=null,limit=16}={}){
     if(!point||![point.x,point.y].every(Number.isFinite)||!Number.isFinite(tolerance)||tolerance<0)throw Error('Invalid spatial query');

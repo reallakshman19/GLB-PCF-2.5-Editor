@@ -9,7 +9,8 @@ self.onmessage=async({data:m})=>{
       if(m.baseRevision!==revision)throw Error('Spatial revision mismatch');
       let count=0;
       for(const id of m.removed){index.removeRoute(id);if(++count%16===0)await yieldTask();}
-      for(const route of m.routes){index.replaceRoute(route);if(++count%16===0)await yieldTask();}
+      for(const s of m.removedSegments){index.removeSegment(s.routeId,s.segmentId);if(++count%256===0)await yieldTask();}
+      for(const s of m.upserts){index.upsertSegment(s);if(++count%256===0)await yieldTask();}
       revision=m.revision;
       self.postMessage({id:m.id,revision});
     }else if(m.type==='query'){

@@ -35,7 +35,7 @@ test('worker bridge coalesces changes and drops stale query result',async()=>{
   c.sync([route('a',100)]);c.sync([route('a',200)]);
   assert.equal(messages.length,1);
   worker.onmessage({data:{id:first.id,revision:first.revision}});
-  const update=messages[1];assert.equal(update.routes[0].nodes[0].z,200);
+  const update=messages[1];assert.equal(update.upserts[0].a.z,200);
   worker.onmessage({data:{id:update.id,revision:update.revision}});
   const pending=c.query({x:0,y:0,z:500});const query=messages[2];
   c.sync([]);worker.onmessage({data:{id:query.id,revision:query.revision,result:{hits:[]}}});
@@ -139,4 +139,25 @@ test('worker denial fallback uses same scoped handler and cancelled action never
     assert.equal(engine.getActiveRoute().nodes.length,1);
     await engine.executePrepared([cmd]);assert.equal(engine.getActiveRoute().nodes.at(-1).z,100);
   }finally{engine.dispose();}
+});
+
+test('spatial worker publishes only changed segments and removes stale segments',async()=>{
+  const messages=[];const worker={postMessage:m=>messages.push(m),terminate(){}};
+  const c=new RouteSpatialClient({workerFactory:()=>worker});
+  const a={id:'long',nodes:[{id:'0',x:0,y:0,z:0},{id:'1',x:0,y:0,z:100},{id:'2',x:100,y:0,z:100},{id:'3',x:200,y:0,z:100}],
+    segments:[{id:'s1',from:'0',to:'1'},{id:'s2',from:'1',to:'2'},{id:'s3',from:'2',to:'3'}]};
+  c.sync([a]);assert.equal(messages[0].upserts.length,3);
+  worker.onmessage({data:{id:messages[0].id,revision:messages[0].revision}});
+  const next=structuredClone(a);next.nodes[0].z=-100;next.segments.pop();
+  c.sync([next]);assert.equal(messages[1].upserts.length,1);assert.equal(messages[1].upserts[0].segmentId,'s1');
+  assert.deepEqual(messages[1].removedSegments,[{routeId:'long',segmentId:'s3'}]);
+  c.dispose();
+});
+test('spatial delta updates leave unaffected index records unchanged',()=>{
+  const i=new SegmentSpatialIndex();i.replaceRoute(route('a'));i.replaceRoute(route('b',5000));
+  const before=i.records.get(i.key('b','s'));
+  i.upsertSegment({routeId:'a',segmentId:'s',a:{x:10,y:0,z:0},b:{x:10,y:0,z:3000}});
+  assert.equal(i.records.get(i.key('b','s')),before);
+  assert.equal(i.query({x:10,y:0,z:1000},{mode:'3d',tolerance:1}).hits[0].station,1000);
+  i.removeSegment('a','s');assert.equal(i.records.size,1);
 });
