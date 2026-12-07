@@ -1,5 +1,5 @@
 import {isMeshEntity,meshTopology,meshMetrics} from '../../../geometry/cad/native-mesh.js';
-import { nativeMeasurementUnits } from '../../../formats/dxf/dxf-units.js';
+import { nativeMeasurementUnits } from '../../../formats/dxf/native-units.js';
 /**
  * js/ui/cad/cad-inspector-adapter.js
  *
@@ -9,6 +9,38 @@ import { nativeMeasurementUnits } from '../../../formats/dxf/dxf-units.js';
  */
 
 import { computeEntityAreaAndPerimeter } from '../../../core/geometry/cad-area-math.js';
+import { splitMTextFontAndData, composeMTextWithFont } from '../../../formats/dxf/render/annotations/mtext-font-codec.js';
+
+export function buildTextFieldEditUpdates(entity, field, value) {
+  if (!entity) return null;
+  const isMText = String(entity.type || '').toUpperCase() === 'MTEXT';
+  const raw = String(entity.attributes?.text ?? '');
+  const split = isMText ? splitMTextFontAndData(raw) : { data: raw, envelope: {}, raw };
+
+  if (field === 'text') {
+    const nextText = isMText
+      ? composeMTextWithFont(split.envelope, String(value ?? ''), null, { isMText: true })
+      : String(value ?? '');
+    return { text: nextText };
+  }
+  if (field === 'mtextRaw') return { text: String(value ?? '') };
+  if (field === 'mtextStrip') {
+    return { text: composeMTextWithFont(null, split.data, null, { isMText, stripFormatting: true }) };
+  }
+  if (field === 'styleName') return { styleName: String(value || 'STANDARD').trim() || 'STANDARD' };
+
+  const overrideMap = {
+    mtextFont: { font: String(value ?? '').trim() || null },
+    mtextBold: { bold: value === true || value === 'true' },
+    mtextItalic: { italic: value === true || value === 'true' },
+    mtextUnderline: { underline: value === true || value === 'true' },
+    mtextTracking: { tracking: value === '' || value == null ? null : Number(value) },
+    mtextOblique: { oblique: value === '' || value == null ? null : Number(value) },
+  };
+  const override = overrideMap[field];
+  if (!override) return null;
+  return { text: composeMTextWithFont(split.envelope, split.data, override, { isMText }) };
+}
 
 export const CAD_ACI_OPTIONS = Object.freeze([
   { value: 256, label: 'ByLayer (256)' },
@@ -122,7 +154,7 @@ export function formatCadInspectorSections(entity, renderPrim = null, cadDoc = n
       break;
     }
     case 'RAY':case 'XLINE':{
-      geomRows.push({label:'Origin',value:formatPoint(g.point)},{label:'Direction',value:formatPoint(g.direction)},{label:'Length',value:'Unbounded (not included in schedule length)'});break;
+      geomRows.push({label:'Origin',value:formatPoint(geom.point)},{label:'Direction',value:formatPoint(geom.direction)},{label:'Length',value:'Unbounded (not included in schedule length)'});break;
     }
     case 'LINE': {
       const start = geom.start || renderPrim?.start;
@@ -184,12 +216,26 @@ export function formatCadInspectorSections(entity, renderPrim = null, cadDoc = n
 
     case 'TEXT':
     case 'MTEXT': {
-      const text = entity?.attributes?.text || renderPrim?.text || entity?.attributes?.rawText || '—';
+      const rawText = String(entity?.attributes?.text ?? renderPrim?.rawText ?? renderPrim?.text ?? '');
+      const split = type === 'MTEXT' ? splitMTextFontAndData(rawText) : { data: rawText, envelope: null, raw: rawText };
       const pos = geom.insertionPoint || geom.position || renderPrim?.position;
       const height = entity?.attributes?.height ?? geom.height ?? renderPrim?.height;
       const rawRot = entity?.attributes?.rotation ?? geom.rotation ?? renderPrim?.rotation ?? 0;
       const rotDeg = type === 'MTEXT' ? (Number(rawRot) * 180) / Math.PI : Number(rawRot);
-      geomRows.push({ label: 'Text Content', value: text, highlight: true, editable: true, field: 'text', type: 'text', rawValue: String(entity?.attributes?.text ?? '') });
+      const env = split.envelope || {};
+      const styleNames = ((cadDoc?.tables?.textStyles || cadDoc?.tables?.styles)?.orderedRecords || []).map((r) => r.name).filter(Boolean);
+      geomRows.push({ label: 'Text Content', value: split.data || '—', highlight: true, editable: true, field: 'text', type: 'text', rawValue: split.data });
+      geomRows.push({ label: 'Text Style', value: entity?.attributes?.styleName || 'STANDARD', editable: Boolean(entity), field: 'styleName', type: 'style-select', options: styleNames, rawValue: entity?.attributes?.styleName || 'STANDARD' });
+      if (type === 'MTEXT') {
+        geomRows.push({ label: 'Font Family', value: env.font || '—', editable: Boolean(entity), field: 'mtextFont', type: 'mtext-format-text', rawValue: env.font || '' });
+        geomRows.push({ label: 'Bold', value: env.bold ? 'Yes' : 'No', editable: Boolean(entity), field: 'mtextBold', type: 'mtext-format-bool', rawValue: Boolean(env.bold) });
+        geomRows.push({ label: 'Italic', value: env.italic ? 'Yes' : 'No', editable: Boolean(entity), field: 'mtextItalic', type: 'mtext-format-bool', rawValue: Boolean(env.italic) });
+        geomRows.push({ label: 'Underline', value: env.underline ? 'Yes' : 'No', editable: Boolean(entity), field: 'mtextUnderline', type: 'mtext-format-bool', rawValue: Boolean(env.underline) });
+        geomRows.push({ label: 'Tracking', value: env.tracking != null ? formatNum(env.tracking, 2) : '—', editable: Boolean(entity), field: 'mtextTracking', type: 'mtext-format-num', min: 0.1, rawValue: env.tracking ?? '' });
+        geomRows.push({ label: 'Oblique (°)', value: env.oblique != null ? formatNum(env.oblique, 2) : '—', editable: Boolean(entity), field: 'mtextOblique', type: 'mtext-format-num', min: -85, max: 85, rawValue: env.oblique ?? '' });
+        geomRows.push({ label: 'Inline Format', value: env.cleanPrefix || env.wrappedBraces ? 'Isolated' : 'Plain', editable: Boolean(entity), field: 'mtextStrip', type: 'mtext-strip-btn', rawValue: split.data });
+        geomRows.push({ label: 'Raw DXF Text', value: rawText || '—', editable: Boolean(entity), field: 'mtextRaw', type: 'text', rawValue: rawText });
+      }
       geomRows.push({ label: 'Position', value: formatPoint(pos) });
       geomRows.push({ label: 'Height', value: formatNum(height), editable: true, field: 'height', type: 'number', min: 0.001, rawValue: Number(height) });
       geomRows.push({ label: 'Rotation', value: `${formatNum(rotDeg, 2)}°`, editable: Boolean(entity), field: 'rotation', type: 'number', rawValue: rotDeg, isMTextRad: type === 'MTEXT' });

@@ -4,15 +4,25 @@ import { transformConic, scaleAffine } from '../../../geometry/cad/affine3d.js';
 import {validateRemoval} from './native-reference-validation.js';
 import {validateEditing} from './edit-commands/edit-validation.js';
 /** Validate the entire source operand plan before the first mutation. */
-const supported = new Set(['MOVE','ROTATE','SCALE','COPY','MIRROR','ARRAY','CREATE_BLOCK','DELETE','CHANGE_LAYER','CREATE_LAYER','CHANGE_PROPERTIES','MATCH_PROPERTIES','EDIT_TEXT','EDIT_GEOMETRY','GRIP_EDIT','TRIM','EXTEND','OFFSET','FILLET','CHAMFER','EXPLODE','JOIN','BREAK','AUTO_TEE','AUTO_BEND_POLYLINE','ADD_ENTITY']);
+const supported = new Set(['MOVE','ROTATE','SCALE','COPY','MIRROR','ARRAY','CREATE_BLOCK','DELETE','CHANGE_LAYER','CREATE_LAYER','CHANGE_PROPERTIES','MATCH_PROPERTIES','EDIT_TEXT','EDIT_GEOMETRY','GRIP_EDIT','TRIM','EXTEND','OFFSET','FILLET','CHAMFER','EXPLODE','JOIN','BREAK','AUTO_TEE','AUTO_BEND_POLYLINE','ADD_ENTITY','OCR_CONVERT']);
 const geometric = new Set(['LINE','RAY','XLINE','POINT','CIRCLE','ARC','ELLIPSE','LWPOLYLINE','POLYLINE','SPLINE','TEXT','MTEXT','ATTRIB','INSERT','DIMENSION','LEADER','HATCH','SOLID','TRACE','3DFACE','MESH']);
 function finite(value,seen=new Set()) {
   if(typeof value === 'number' && !Number.isFinite(value)) throw new Error('Non-finite command operand');
   if(value && typeof value === 'object' && !seen.has(value)) {seen.add(value);for(const [key,v] of Object.entries(value))if(!['source','rawTags','stream'].includes(key))finite(v,seen);}
 }
-export function validateCommand(command,document) {
-  if(!document || document.readOnly) throw new Error('Editable source document required');
-  if(command.commands) { for(const child of command.commands) validateCommand(child,document); return; }
+export function validateCommand(command, document, context = null) {
+  if (!document || document.readOnly) throw new Error('Editable source document required');
+  const ctx = context || { plannedLayers: new Set(['0']) };
+  if (command.commands) {
+    for (const child of command.commands) {
+      validateCommand(child, document, ctx);
+      if (child?.name === 'CREATE_LAYER') {
+        const layerKey = String(child.layerName || child.layer?.name || child.layerParams?.name || '').trim().toUpperCase();
+        if (layerKey) ctx.plannedLayers.add(layerKey);
+      }
+    }
+    return;
+  }
   if(!supported.has(command.name) && typeof command.validateOperands !== 'function') throw new Error('Unsupported command plan');
   const ids = command.entityIds || command.sourceEntityIds || [command.entityId,command.entity1Id,command.entity2Id].filter(Boolean);
   if(new Set(ids).size !== ids.length) throw new Error('Duplicate command operands');
@@ -42,14 +52,24 @@ export function validateCommand(command,document) {
       }else if(command.sx!==command.sy && (['TEXT','MTEXT','ATTRIB','INSERT','DIMENSION'].includes(e.type) || e.geometry.vertices?.some(v=>v.bulge))) throw new Error('Unsupported nonuniform native curve or annotation scale');
     }
   }
-  if(command.name==='CHANGE_LAYER') {
-    const target=document.getLayer(command.targetLayer);
-    if(!target || target.locked || target.frozen) throw new Error('Unavailable target layer');
+  if (command.name === 'CHANGE_LAYER') {
+    const target = document.getLayer(command.targetLayer);
+    const key = String(command.targetLayer || '').trim().toUpperCase();
+    if (!target) {
+      if (!ctx.plannedLayers?.has(key)) throw new Error('Unavailable target layer');
+    } else if (target.locked || target.frozen) {
+      throw new Error('Unavailable target layer');
+    }
   }
   if(command.name==='EDIT_TEXT') {
     if(entities.some(e=>!['TEXT','MTEXT','ATTRIB','DIMENSION'].includes(e.type))) throw new Error('Text entity required');
     if(command.updates.height!=null && command.updates.height<=0) throw new Error('Text height must be positive');
-    if(command.updates.styleName && !document.tables.textStyles.getRecord?.(command.updates.styleName)) throw new Error('Unknown text style');
+    if(command.updates.styleName) {
+      const styleKey = String(command.updates.styleName).trim();
+      if (styleKey.toUpperCase() !== 'STANDARD' && !document.tables.textStyles.getRecord?.(styleKey)) {
+        throw new Error('Unknown text style');
+      }
+    }
   }
   if(command.name==='CHANGE_PROPERTIES') {
     const p=command.properties;

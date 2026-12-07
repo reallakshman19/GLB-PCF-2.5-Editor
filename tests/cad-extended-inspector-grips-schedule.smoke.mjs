@@ -284,7 +284,7 @@ test('Mini-Phase 22: GripManager & GripEditCommand for ELLIPSE, SPLINE & LEADER 
   assert.equal(leader.geometry.vertices[2].x, 90);
 });
 
-test('Mini-Phase 22: CadInspectorController edits, DIMENSION blockName clearing, Exporter & CadCommandBar', () => {
+test('Mini-Phase 22: CadInspectorController edits, DIMENSION blockName clearing, Exporter & CadCommandBar', async () => {
   const { makeNode, findByField } = createFakeDomEnv();
   const prevDoc = globalThis.document;
   globalThis.document = { createElement: makeNode };
@@ -310,7 +310,7 @@ test('Mini-Phase 22: CadInspectorController edits, DIMENSION blockName clearing,
     const ratioInput = findByField(container, 'ratio');
     assert.ok(ratioInput, 'ELLIPSE ratio input rendered');
     ratioInput.value = '0.75';
-    ratioInput.onchange();
+    await ratioInput.onchange();
     assert.equal(ellipse.geometry.ratio, 0.75);
 
     // HATCH pattern select + angle edit
@@ -318,7 +318,7 @@ test('Mini-Phase 22: CadInspectorController edits, DIMENSION blockName clearing,
     const patternSelect = findByField(container, 'patternName');
     assert.ok(patternSelect, 'HATCH patternName select rendered');
     patternSelect.value = 'SOLID';
-    patternSelect.onchange();
+    await patternSelect.onchange();
     assert.equal(hatch.attributes.patternName, 'SOLID');
 
     // LEADER landing edit
@@ -326,7 +326,7 @@ test('Mini-Phase 22: CadInspectorController edits, DIMENSION blockName clearing,
     const endX = findByField(container, 'end.x');
     assert.ok(endX, 'LEADER end.x input rendered');
     endX.value = '140';
-    endX.onchange();
+    await endX.onchange();
     assert.equal(leader.geometry.vertices.at(-1).x, 140);
 
     // SPLINE closed flag toggle
@@ -334,7 +334,7 @@ test('Mini-Phase 22: CadInspectorController edits, DIMENSION blockName clearing,
     const closedSelect = findByField(container, 'closed');
     assert.ok(closedSelect, 'SPLINE closed select rendered');
     closedSelect.value = 'true';
-    closedSelect.onchange();
+    await closedSelect.onchange();
     assert.equal(Boolean(spline.attributes.flags & 1), true);
 
     // DIMENSION override text edit
@@ -342,7 +342,7 @@ test('Mini-Phase 22: CadInspectorController edits, DIMENSION blockName clearing,
     const dimText = findByField(container, 'text');
     assert.ok(dimText, 'DIMENSION text override input rendered');
     dimText.value = '420 TYP';
-    dimText.onchange();
+    await dimText.onchange();
     assert.equal(dim.attributes.text, '420 TYP');
 
     // Enriched property exporter & summary

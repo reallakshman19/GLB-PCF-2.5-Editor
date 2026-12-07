@@ -1,13 +1,14 @@
 import { SceneRenderer } from '../renderer/scene-renderer.js';
 import { renderPanel, clearPanel } from '../ui/component-panel.js';
 import { exportToDXF, exportCegToDXF } from '../glb/exportToDXF.js';
-import { uxmlToCeg, looksLikeUxml, exportCegToUXML } from '../../formats/uxml/ceg-uxml-bridge.js';
+import { uxmlToCeg, looksLikeUxml, exportModelToUXML, pcfToUxmlCeg } from '../../formats/uxml/ceg-uxml-bridge.js';
 import { getActiveDomain } from '../../core/domain-registry.js';
 import { emit } from '../../core/event-bus.js';
 import { appLogger } from '../debug/logger.js';
 import { createRouteEngine } from '../../editor/route-engine.js';
 import { createCommand } from '../../editor/command-types.js';
 import { createHudOrchestrator } from '../../hud/hud-orchestrator.js';
+import { createHudCadBridge } from '../../hud/hud-cad-bridge.js';
 import { createMasterDbStore } from '../../data/masterdb-store.js';
 import { createMasterDbResolver } from '../../data/masterdb-resolver.js';
 import { createMasterDbPopup } from '../../data/masterdb-popup.js';
@@ -17,6 +18,7 @@ import { createViewerUiStore, VIEWER_UI_ACTIONS, VIEWER_UI_MODES } from '../ui/v
 import { VIEWER_UI_IDS, byId } from '../ui/viewer-ui-contract.js';
 import { buildRouteRenderSnapshot, diffRouteRenderSnapshot, summarizeRouteRenderDiff } from '../renderer/route-render-reconciler.js';
 import { createViewerCadCoordinator } from './viewer-cad-coordinator.js';
+import { autoBendRouteOp, autoTeeRouteOp, deleteSelectedRouteComponentOp } from './viewer-route-ops.js';
 
 let _sceneRenderer = null;
 let _cad = createViewerCadCoordinator();
@@ -24,7 +26,7 @@ let _components = [];
 let _selectedComponentId = null, _selectedComponent = null;
 let _lastLoadMeta = null;
 let _resizeObserver = null;
-let _viewerUiStore = null, _viewerUiBindings = null, _routeEngine = null, _hudApi = null;
+let _viewerUiStore = null, _viewerUiBindings = null, _routeEngine = null, _hudApi = null, _cadHudBridge = null;
 let _masterDbStore = null, _masterDbResolver = null, _masterDbPopup = null, _macroTerminalApi = null;
 let _cegGraph = null, _knownRouteCompIds = new Set(), _routeRenderSnapshot = new Map(), _autoFitEnabled = false;
 
@@ -79,6 +81,10 @@ function setViewerMode(mode) {
   if (mode !== VIEWER_UI_MODES.draft2d && mode !== VIEWER_UI_MODES.stick && mode !== VIEWER_UI_MODES.mode3d) throw new Error(`Unsupported viewer mode: ${mode}`);
   _viewerUiStore.dispatch({ type: VIEWER_UI_ACTIONS.setActiveMode, mode });
   _sceneRenderer?.applyVisualProfile?.(mode);
+  if (_sceneRenderer?._activeViewPreset) {
+    _viewerUiBindings?.setActiveViewPreset?.(_sceneRenderer._activeViewPreset);
+    _cad.viewCube?.setActivePreset?.(_sceneRenderer._activeViewPreset);
+  }
 }
 function openComponentPanel(component, mesh = null) {
   const sidePanel = byId(VIEWER_UI_IDS.inspector);
@@ -98,7 +104,7 @@ function selectComponent(component, mesh = null, reason = 'select-component') {
   emit('component-selected', { id: _selectedComponentId, comp: _selectedComponent, component: _selectedComponent, mesh: mesh || null, reason, at: Date.now() });
 }
 function handleScenePick(ev) {
-  if (!_sceneRenderer) return;
+  if (!_sceneRenderer || _cad.hasDocument?.()) return;
   if (ev.target?.closest?.('.hud-overlay')) return;
   const hudMode = _hudApi?.getState?.()?.mode;
   if (hudMode && hudMode !== 'idle') return;
@@ -141,8 +147,8 @@ async function openTextModel(textOrBytes, sourceName = 'text-model') {
       appLogger.info('VIEWER_TAB_UXML_IMPORT', { sourceName, ...result.enrichment });
     } else {
       components = domain.parse(text, sourceName, appLogger);
-      _cegGraph  = null;
-      if (typeof window !== 'undefined') window.__cegGraph = null;
+      _cegGraph = pcfToUxmlCeg(components, sourceName);
+      if (typeof window !== 'undefined') window.__cegGraph = _cegGraph;
     }
     setComponents(components);
     setViewerMode(VIEWER_UI_MODES.draft2d);
@@ -165,6 +171,9 @@ async function openGLBFile(file) {
   appLogger.info('VIEWER_TAB_OPEN_GLB_START', { sourceName: file.name });
   try {
     await _sceneRenderer.loadGLB(url);
+    _cad.session?.clear?.();
+    _cegGraph = null;
+    if (typeof window !== 'undefined') window.__cegGraph = null;
     setViewerMode(VIEWER_UI_MODES.mode3d);
     setComponents([]);
     selectComponent(null, null, 'glb-import');
@@ -207,13 +216,33 @@ function buildViewerUiBindingsConfig() {
     onModeChange: (mode) => setViewerMode(mode),
     onToggleLineDiagram: (enabled) => setViewerMode(enabled ? VIEWER_UI_MODES.stick : VIEWER_UI_MODES.draft2d),
     onCameraAction: (action, payload) => {
-      if (action === 'fit-all') _sceneRenderer?.fitAll?.();
-      if (action === 'set-view') _sceneRenderer?.setView?.(payload);
+      if (action === 'fit-all') {
+        _sceneRenderer?.fitAll?.();
+        if (_sceneRenderer?._activeViewPreset) {
+          _viewerUiBindings?.setActiveViewPreset?.(_sceneRenderer._activeViewPreset);
+          _cad.viewCube?.setActivePreset?.(_sceneRenderer._activeViewPreset);
+        }
+      }
+      if (action === 'set-view') {
+        _sceneRenderer?.setView?.(payload);
+        _viewerUiBindings?.setActiveViewPreset?.(payload);
+        _cad.viewCube?.setActivePreset?.(payload);
+      }
+      if (action === 'toggle-view-cube') _cad.viewCube?.toggle?.();
     },
-    onHeatmapChange: (field) => _sceneRenderer?.setHeatmap?.(field || 'none', getSceneComponents()),
+    onHeatmapChange: (field) => {
+      const f = field || 'none';
+      const res = _sceneRenderer?.setHeatmap?.(f, getSceneComponents());
+      setViewerStatus(f === 'none' ? 'Heatmap cleared' : `Heatmap: ${f}${res?.mode === 'cad' ? ' (CAD)' : ''}`, f === 'none' ? 'idle' : 'ok');
+    },
     onLabelsVisibleChange: (visible) => _sceneRenderer?.setLabelsVisible?.(Boolean(visible)),
     onThemeChange: (theme) => _sceneRenderer?.setTheme?.(theme || 'NavisDark'),
-    onExportGlb: async () => _sceneRenderer?.exportGLB?.(),
+    onExportGlb: async () => {
+      setViewerStatus('Preparing GLB export...', 'active');
+      const res = await _sceneRenderer?.exportGLB?.();
+      if (res?.ok) setViewerStatus('GLB download requested (scene.glb)', 'ok');
+      else setViewerStatus(`GLB export failed: ${res?.error || 'no 3D geometry'}`, 'error');
+    },
     onExportDxf: () => {
       if (_cad.hasDocument()) {
         _cad.saveDxf();
@@ -223,7 +252,15 @@ function buildViewerUiBindingsConfig() {
         exportToDXF(getSceneComponents(), 'scene.dxf');
       }
     },
-    onExportUxml: () => { if (_cegGraph) exportCegToUXML(_cegGraph, 'scene.uxml'); else setViewerStatus('Export UXML needs a CEG model (open a DXF or UXML first)', 'error'); },
+    onExportUxml: () => {
+      const res = exportModelToUXML({
+        cegGraph: _cegGraph,
+        cadDoc: _cad.hasDocument() ? _cad.getDocument() : null,
+        sourceName: _cad.session?.sourceName || 'DXF Export',
+        sceneComponents: getSceneComponents(),
+      });
+      setViewerStatus(res.ok ? 'UXML download requested (scene.uxml)' : res.message, res.ok ? 'ok' : 'error');
+    },
     onOpenMasterDb: () => _masterDbPopup?.open?.(),
     onShowHudLineMode: () => (ensureCadWorkspace() ? _cad.activateDraftTool('line') : _hudApi?.showLineMode?.()),
     onShowHudPolylineMode: () => (ensureCadWorkspace() ? _cad.activateDraftTool('polyline') : _hudApi?.showPolylineMode?.()),
@@ -234,8 +271,10 @@ function buildViewerUiBindingsConfig() {
     onShowHudArcMode: () => (ensureCadWorkspace() ? _cad.activateDraftTool('arc') : _hudApi?.showArcMode?.()),
     onShowHudEllipseMode: () => (ensureCadWorkspace() ? _cad.activateDraftTool('ellipse') : _hudApi?.showCircleMode?.()),
     onShowHudInsertMode: (component) => (ensureCadWorkspace() ? _cad.activateInsertTool(component) : _hudApi?.showInsertMode?.(component)),
+    onShowHudBlockMode: () => (ensureCadWorkspace() ? _cad.activateBlockInsertTool() : setViewerStatus('Open or create a 2D drawing first', 'idle')),
     onActivateModifyTool: (tool) => {
       if (_cad.hasDocument() && _cad.activateModifyTool(tool) !== false) return;
+      if (!_cad.hasDocument() && String(tool || '').toUpperCase() === 'DELETE' && deleteSelectedRouteComponent()) return;
       _hudApi?.activateModifyTool?.(tool);
     },
     onActivateAnnotateTool: (tool) => {
@@ -245,15 +284,18 @@ function buildViewerUiBindingsConfig() {
     onToggleSnap: (enabled) => _cad.setSnapEnabled(enabled),
     onToggleOrtho: (enabled) => _cad.setOrthoEnabled(enabled),
     onTogglePolar: (enabled) => _cad.setPolarEnabled(enabled),
+    onToggleEscMode: (mode) => _cad.setEscMode?.(mode),
     onAutoBend: () => autoBendRoute({ source: 'toolbar-auto-bend' }),
     onAutoTee: () => autoTeeRoute({ source: 'toolbar-auto-tee' }),
+    onOcrConvert: () => (ensureCadWorkspace() ? _cad.activateOcrConvertTool?.() : setViewerStatus('Open or create a 2D drawing first', 'idle')),
     onPanelChange: (panelKey, open) => {
       const tone = open ? 'active' : 'idle';
       if (panelKey === 'layers') { _cad.layerManager?.toggle(open); setViewerStatus(open ? 'Layer manager open' : 'Layer manager closed', tone); return; }
-      if (panelKey === 'macro') { setViewerStatus(open ? 'Macro tray open' : 'Macro tray closed', tone); return; }
+      if (panelKey === 'macro') { if (open) _macroTerminalApi?.updateBadges?.(); setViewerStatus(open ? 'Macro tray open' : 'Macro tray closed', tone); return; }
       if (panelKey === 'inspector') { setViewerStatus(open ? 'Inspector open' : 'Inspector collapsed', tone); return; }
       if (panelKey === 'leftPalette') { setViewerStatus(open ? 'Left tools expanded' : 'Left tools collapsed', tone); return; }
-      if (panelKey === 'rightViewbar') setViewerStatus(open ? 'View bar expanded' : 'View bar collapsed', tone);
+      if (panelKey === 'rightViewbar') { setViewerStatus(open ? 'View bar expanded' : 'View bar collapsed', tone); return; }
+      if (panelKey === 'viewLock') _sceneRenderer?.setLocked?.(open, setViewerStatus);
     },
     onSelect: (componentId) => {
       if (_selectedComponentId === componentId) return;
@@ -261,74 +303,25 @@ function buildViewerUiBindingsConfig() {
     },
   };
 }
-function getSelectedRouteRef() {
-  const attrs = _selectedComponent?.attributes || {};
+function routeOpCtx() {
   return {
-    routeId: attrs.ROUTE_ID || attrs['ROUTE_ID'] || _routeEngine?.getActiveRoute?.()?.id || null,
-    segmentId: attrs.SEGMENT_ID || attrs['SEGMENT_ID'] || null,
+    cad: _cad, routeEngine: _routeEngine, selectedComponent: _selectedComponent, selectedComponentId: _selectedComponentId,
+    components: _components, setComponents, masterDbResolver: _masterDbResolver, refreshScene, selectComponent, emit, setViewerStatus,
   };
 }
-function resolveAutoBendCandidate() {
-  if (!_routeEngine) return null;
-  const ref = getSelectedRouteRef();
-  const route = _routeEngine.getRoutes?.().find((item) => item.id === ref.routeId) || _routeEngine.getActiveRoute?.() || null;
-  if (!route) return null;
-  if (ref.segmentId) {
-    const segIndex = (route.segments || []).findIndex((seg) => seg.id === ref.segmentId);
-    const fromNodeId = segIndex >= 0 ? route.segments[segIndex].from : null;
-    const toNodeId = segIndex >= 0 ? route.segments[segIndex].to : null;
-    return _routeEngine.getAutoBendCandidate?.(route.id, toNodeId)
-      || _routeEngine.getAutoBendCandidate?.(route.id, fromNodeId)
-      || _routeEngine.getAutoBendCandidate?.(route.id, null);
+function autoBendRoute(meta = {}) { return autoBendRouteOp(routeOpCtx(), meta); }
+function autoTeeRoute(meta = {}) { return autoTeeRouteOp(routeOpCtx(), meta); }
+function deleteSelectedRouteComponent() { return deleteSelectedRouteComponentOp(routeOpCtx()); }
+function onNonCadKeyDown(ev) {
+  if (_cad.hasDocument() || ev?.defaultPrevented || ev?.ctrlKey || ev?.metaKey || ev?.altKey) return;
+  const tag = String(ev.target?.tagName || (typeof document !== 'undefined' ? document.activeElement?.tagName : '') || '').toUpperCase();
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (ev.key === 'Delete' || ev.key === 'Backspace') {
+    if (deleteSelectedRouteComponent()) { ev.preventDefault?.(); ev.stopPropagation?.(); }
   }
-  return _routeEngine.getAutoBendCandidate?.(route.id, null);
-}
-function autoBendRoute(meta = {}) {
-  if (_cad.hasDocument()) return _cad.activateModifyTool('AUTO_BEND', meta);
-  if (!_routeEngine) throw new Error('Route engine not initialized');
-  const candidate = resolveAutoBendCandidate();
-  if (!candidate) throw new Error('No bend conversion candidate found');
-  const route = _routeEngine.getRoutes?.().find((item) => item.id === candidate.routeId) || _routeEngine.getActiveRoute?.() || null;
-  const query = { component: 'ELBOW', subtype: 'LR', size: candidate.size || route?.spec?.size || '', rating: candidate.rating || route?.spec?.rating || '', angle: candidate.angle };
-  const result = _masterDbResolver?.resolveComponent?.(query) || null;
-  const list = _routeEngine.autoBend({
-    routeId: candidate.routeId,
-    nodeId: candidate.nodeId,
-    resolved: result?.resolved || {},
-    provenance: result?.source || 'manual',
-    matchKey: result?.matchKey || '',
-  }, { source: meta.source || 'viewer-auto-bend' });
-  refreshScene('auto-bend', { sourceName: 'auto-bend', sourceType: 'route' });
-  const inserted = Array.isArray(list) ? list.find((item) => item.id === `route:${candidate.routeId}:auto-bend:${candidate.nodeId}`) || list[list.length - 1] : null;
-  if (inserted) selectComponent(inserted, null, 'auto-bend');
-  emit('debug:trace', { scope: 'viewer', event: 'AUTO_BEND', ok: true, timestamp: Date.now(), details: { candidate, result } });
-  setViewerStatus('Auto Bend converted', 'ok');
-  return inserted;
-}
-function autoTeeRoute(meta = {}) {
-  if (_cad.hasDocument()) return _cad.activateModifyTool('AUTO_TEE', meta);
-  if (!_routeEngine) throw new Error('Route engine not initialized');
-  const ref = getSelectedRouteRef();
-  const candidate = _routeEngine.getAutoTeeCandidate?.(ref.routeId, null) || _routeEngine.getAutoTeeCandidate?.(null, null);
-  if (!candidate) throw new Error('No tee conversion candidate found');
-  const query = { component: 'TEE', subtype: candidate.subtype || 'EQUAL', size: candidate.runSize || '', branchSize: candidate.branchSize || candidate.runSize || '', rating: candidate.rating || '' };
-  const result = _masterDbResolver?.resolveComponent?.(query) || null;
-  const list = _routeEngine.autoTee({
-    routeId: candidate.routeId,
-    nodeId: candidate.nodeId,
-    candidate,
-    resolved: result?.resolved || {},
-    provenance: result?.source || 'manual',
-    matchKey: result?.matchKey || '',
-  }, { source: meta.source || 'viewer-auto-tee' });
-  refreshScene('auto-tee', { sourceName: 'auto-tee', sourceType: 'route' });
-  const inserted = Array.isArray(list) ? list.find((item) => item.id === `route:${candidate.routeId}:auto-tee:${candidate.nodeId}`) || list[list.length - 1] : null;
-  if (inserted) selectComponent(inserted, null, 'auto-tee');
-  emit('debug:trace', { scope: 'viewer', event: 'AUTO_TEE', ok: true, timestamp: Date.now(), details: { candidate, result } });
-  setViewerStatus('Auto Tee converted', 'ok');
-  return inserted;
 }
 function destroyViewerTab() {
+  if (typeof window !== 'undefined') window.removeEventListener('keydown', onNonCadKeyDown);
   const container = byId(VIEWER_UI_IDS.canvas);
   if (container) container.removeEventListener('click', handleScenePick);
   if (_resizeObserver && container) _resizeObserver.unobserve(container);
@@ -337,8 +330,8 @@ function destroyViewerTab() {
   _viewerUiBindings?.destroy?.();
   _viewerUiBindings = null;
   _viewerUiStore = null;
-  _hudApi?.destroy?.();
-  _hudApi = null;
+  _cadHudBridge?.destroy?.(); _cadHudBridge = null;
+  _hudApi?.destroy?.(); _hudApi = null;
   _masterDbPopup?.destroy?.();
   _masterDbPopup = null;
   _macroTerminalApi?.host?.remove?.();
@@ -421,6 +414,7 @@ export function getViewerShellApi() {
     },
     autoBendRoute,
     autoTeeRoute,
+    deleteSelectedRouteComponent,
     createEditorCommand: (type, payload = {}, meta = {}) => createCommand(type, payload, meta),
     fitAll: () => _sceneRenderer?.fitAll?.(),
     setView: (preset) => _sceneRenderer?.setView?.(preset),
@@ -464,8 +458,16 @@ export function initViewerTab() {
       _lastLoadMeta = buildLoadMeta(reason, meta);
       emit('model-loaded', _lastLoadMeta);
     },
+    setActiveViewPresetUi: (preset) => {
+      _viewerUiBindings?.setActiveViewPreset?.(preset);
+      _cad.viewCube?.setActivePreset?.(preset);
+    },
     setActiveToolUi: (tool) => _viewerUiStore?.dispatch({ type: VIEWER_UI_ACTIONS.setActiveTool, tool: tool || null }),
     clearActiveToolUi: () => _viewerUiStore?.dispatch({ type: VIEWER_UI_ACTIONS.setActiveTool, tool: null }),
+    syncEscModeUi: (mode) => _viewerUiStore?.dispatch({ type: VIEWER_UI_ACTIONS.toggleEscMode, mode }),
+    isMasterDbOpen: () => Boolean(_masterDbPopup?.isOpen?.()),
+    closeMasterDb: () => _masterDbPopup?.close?.(),
+    syncCadHud: (prompt, tool = null, options = {}) => { _hudApi?.setCadStatus?.(prompt, tool); _cadHudBridge?.sync?.(options); },
     syncDraftAidUi: (kind, enabled, extra = {}) => {
       if (!_viewerUiStore) return;
       if (kind === 'snap') {
@@ -508,6 +510,10 @@ export function initViewerTab() {
   if (sidePanel) clearPanel(sidePanel);
   setViewerStatus('Viewer ready', 'idle');
   container.addEventListener('click', handleScenePick);
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('keydown', onNonCadKeyDown);
+    window.addEventListener('keydown', onNonCadKeyDown);
+  }
   _viewerUiStore = createViewerUiStore({
     activeMode: VIEWER_UI_MODES.draft2d, lineDiagramEnabled: false,
     panelVisibility: { leftPalette: true, rightViewbar: true, inspector: true, macro: false, hud: true },
@@ -522,8 +528,11 @@ export function initViewerTab() {
     window.__masterDbStore = _masterDbStore;
   }
   try {
-    _hudApi = createHudOrchestrator({ container, shellApi: getViewerShellApi() });
+    _hudApi = createHudOrchestrator({ container, shellApi: getViewerShellApi(), isCadActive: () => _cad.hasDocument() });
     if (_hudApi?.getSnapController) _cad.setSnapController(_hudApi.getSnapController());
+    _cadHudBridge = createHudCadBridge({ coordinator: _cad, hudApi: _hudApi, getMacroTerminal: () => _macroTerminalApi, setViewerStatus });
+    _hudApi.setCadBridge(_cadHudBridge, () => _cad.hasDocument());
+    _cadHudBridge.init();
     if (typeof window !== 'undefined') window.__hudApi = _hudApi;
   } catch (err) {
     appLogger.warn('VIEWER_TAB_HUD_INIT_WARN', { message: String(err?.message || err) });
@@ -557,15 +566,12 @@ export function initViewerTab() {
   setViewerMode(VIEWER_UI_MODES.draft2d);
   const syncBtn = byId(VIEWER_UI_IDS.incrementalSync);
   if (syncBtn) {
-    syncBtn.title = _autoFitEnabled
-      ? 'Auto-Fit ON: View will automatically zoom to fit when geometry updates'
-      : 'Auto-Fit OFF: View will not zoom when geometry updates';
+    const syncTitle = () => (_autoFitEnabled ? 'Auto-Fit ON: View will automatically zoom to fit when geometry updates' : 'Auto-Fit OFF: View will not zoom when geometry updates');
+    syncBtn.title = syncTitle();
     syncBtn.addEventListener('click', () => {
       _autoFitEnabled = !_autoFitEnabled;
       syncBtn.classList.toggle('active', _autoFitEnabled);
-      syncBtn.title = _autoFitEnabled
-        ? 'Auto-Fit ON: View will automatically zoom to fit when geometry updates'
-        : 'Auto-Fit OFF: View will not zoom when geometry updates';
+      syncBtn.title = syncTitle();
       setViewerStatus(_autoFitEnabled ? 'Auto-Fit enabled' : 'Auto-Fit disabled', _autoFitEnabled ? 'ok' : 'idle');
     });
   }

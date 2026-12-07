@@ -16,6 +16,7 @@ export {
   layoutTextEntity,
   layoutMTextEntity,
 } from './text-layout-engine.js';
+export { splitMTextFontAndData, composeMTextWithFont } from './mtext-font-codec.js';
 
 export {
   projectAnnotation,

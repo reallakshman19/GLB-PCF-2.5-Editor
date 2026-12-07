@@ -46,9 +46,11 @@ const shapeComp = (kind, center, radius, extra = {}) => ({
 });
 const radiusBetween = (a, b) => Math.sqrt((b.x - a.x) ** 2 + (b.y - a.y) ** 2 + (b.z - a.z) ** 2);
 
-export function createHudOrchestrator({ container, shellApi }) {
+export function createHudOrchestrator({ container, shellApi, isCadActive = null, cadBridge = null }) {
   if (!container) throw new Error('HUD requires a container');
   if (!shellApi) throw new Error('HUD requires shellApi');
+  let _cadBridge = cadBridge;
+  let _isCadActive = typeof isCadActive === 'function' ? isCadActive : null;
   const snapController = new CadSnapController({ shellApi, renderer: shellApi.renderer });
   const store = createHudStore({ ...clone(initialHudState), visible: false, mode: 'idle', errors: [], lastLengthMm: null });
   const patchDraft = (draft) => store.patch({ draft, draftPoints: draft.points || [], currentPreviewPoint: draft.previewPoint || null, errors: draft.errors || [] });
@@ -148,11 +150,19 @@ export function createHudOrchestrator({ container, shellApi }) {
   };
 
   const overlay = createHudOverlay(container, {
-    open: () => store.patch({ visible: true, errors: [] }), hide: () => store.patch({ visible: false, errors: [], mode: 'idle' }),
-    activateLine, activatePolyline, activateSpline, activateCircle, activateArc, activateInsert, activateModifyTool, cancel: cancelHud,
+    open: () => (_isCadActive?.() && _cadBridge ? _cadBridge.sync({ forceOpen: true }) : store.patch({ visible: true, errors: [] })),
+    hide: () => (_isCadActive?.() && _cadBridge ? _cadBridge.sync({ forceHide: true }) : store.patch({ visible: false, errors: [], mode: 'idle' })),
+    activateLine, activatePolyline, activateSpline, activateCircle, activateArc, activateInsert, activateModifyTool,
+    cancel: () => (_isCadActive?.() && _cadBridge ? _cadBridge.handleCancel() : cancelHud()),
     setAxis: setAxisFn, setSign: setSignFn,
+    isRouteAxisActive: () => store.getState().mode === 'line-draw' || store.getState().mode === 'polyline-draw' || store.getState().mode === 'spline-draw',
+    cadAction: (action) => _cadBridge?.handleAction?.(action),
     updateField: (field, value) => {
       const state = store.getState();
+      if (state.mode === 'cad-tool' && _cadBridge) {
+        _cadBridge.updateField(field, value);
+        return;
+      }
       if (state.mode === 'line-draw') {
         const draft = updateLineDraftField(state.draft || {}, field, value);
         store.patch({ draft, axisLock: draft.axis, errors: draft.errors || [] });
@@ -161,6 +171,31 @@ export function createHudOrchestrator({ container, shellApi }) {
       else if (state.mode === 'insert-component') {
         const insertContext = updateInsertContextField(state, field, value, shellApi);
         store.patch({ insertContext, provenance: insertContext.provenance || 'manual', errors: [] });
+      } else if (state.mode === 'modify-tool') {
+        store.patch({ modifyDraft: { ...(state.modifyDraft || {}), [field]: value }, errors: [] });
+      }
+    },
+    commitModify: () => {
+      const state = store.getState();
+      if (state.mode !== 'modify-tool') return;
+      const sel = shellApi.getSelectedComponent?.();
+      const engine = shellApi.getRouteEngine?.();
+      if (!sel || !engine) { store.patch({ errors: ['Select a component first'] }); return; }
+      const attrs = sel.attributes || {};
+      const routeId = sel.metadata?.routeId || attrs.ROUTE_ID;
+      const segmentId = sel.metadata?.segmentId || attrs.SEGMENT_ID;
+      const nodeId = sel.metadata?.source?.nodeId;
+      if (state.activeTool === 'ROTATE' && routeId) {
+        engine.execute({ type: 'ROUTE_ROTATE', payload: { routeId, compId: sel.id, angleDeg: Number(state.modifyDraft?.angle) || 90, axis: state.modifyDraft?.around || 'Z' }, meta: { source: 'hud-rotate' } });
+        store.patch({ activeTool: null, modifyDraft: null, mode: 'idle', errors: [] });
+      } else if (state.activeTool === 'DELETE') {
+        if (routeId) {
+          engine.execute({ type: 'ROUTE_DELETE', payload: segmentId ? { routeId, segmentId } : (nodeId ? { routeId, nodeId } : { routeId }), meta: { source: 'hud-delete' } });
+          shellApi.selectComponent?.(null, null, 'hud-delete');
+        } else if (shellApi.deleteSelectedRouteComponent) {
+          shellApi.deleteSelectedRouteComponent();
+        }
+        store.patch({ activeTool: null, modifyDraft: null, mode: 'idle', errors: [] });
       }
     },
     commitLine: () => { if (store.getState().mode === 'line-draw') commitCurrentLine(); },
@@ -218,7 +253,9 @@ export function createHudOrchestrator({ container, shellApi }) {
   const unsubscribeRender = store.subscribe((state) => overlay.render(state));
   overlay.render(store.getState());
   const offKeyboard = installHudKeyboard(overlay.root, {
-    line: activateLine, insert: activateInsert, axis: setAxisFn, sign: setSignFn, cancel: cancelHud,
+    isCadActive: () => Boolean(_isCadActive?.() || store.getState().mode === 'cad-tool'),
+    line: activateLine, insert: activateInsert, axis: setAxisFn, sign: setSignFn,
+    cancel: () => (_isCadActive?.() && _cadBridge ? _cadBridge.handleCancel() : cancelHud()),
     commit: () => {
       const state = store.getState();
       if (state.mode === 'line-draw') overlay.root.querySelector('[data-action="commit-line"]')?.click();
@@ -231,7 +268,7 @@ export function createHudOrchestrator({ container, shellApi }) {
   const onPointerClick = (ev) => {
     if (ev.target?.closest?.('.hud-overlay')) return;
     const state = store.getState();
-    if (!state.visible) return;
+    if (!state.visible || state.mode === 'cad-tool' || _isCadActive?.()) return;
     const basePt = state.draft?.anchorPoint || (state.draftPoints?.length ? state.draftPoints[state.draftPoints.length - 1] : null);
     const rawPt = pickPlane(ev, basePt?.z || 0);
     const snapResult = snapController.resolveSnap(rawPt, basePt);
@@ -305,12 +342,14 @@ export function createHudOrchestrator({ container, shellApi }) {
     } catch (err) { store.patch({ errors: [errMsg(err)] }); }
   };
   const onDoubleClick = () => {
-    const state = store.getState(); if (!state.visible) return;
+    const state = store.getState();
+    if (!state.visible || state.mode === 'cad-tool' || _isCadActive?.()) return;
     if (state.mode === 'polyline-draw') overlay.root.querySelector('[data-action="poly-finish"]')?.click();
     else if (state.mode === 'spline-draw') overlay.root.querySelector('[data-action="spline-finish"]')?.click();
   };
   const onPointerMove = (ev) => {
-    const state = store.getState(); if (!state.visible) return;
+    const state = store.getState();
+    if (!state.visible || state.mode === 'cad-tool' || _isCadActive?.()) return;
     const basePt = state.draft?.anchorPoint || (state.draftPoints?.length ? state.draftPoints[state.draftPoints.length - 1] : null);
     const rawHit = pickPlane(ev, basePt?.z || 0);
     const snapResult = snapController.resolveSnap(rawHit, basePt);
@@ -367,6 +406,32 @@ export function createHudOrchestrator({ container, shellApi }) {
     getState: () => store.getState(), showLineMode: activateLine, showPolylineMode: activatePolyline, showSplineMode: activateSpline,
     showCircleMode: activateCircle, showArcMode: activateArc, activateModifyTool, showInsertMode: (component = 'VALVE') => activateInsert(component),
     getSnapController: () => snapController,
+    setCadBridge: (bridge, cadCheckFn = null) => {
+      _cadBridge = bridge || null;
+      if (typeof cadCheckFn === 'function') _isCadActive = cadCheckFn;
+    },
+    setCadStatus: (cadPrompt = '', cadTool = null) => {
+      const cur = store.getState();
+      const clearingNonCad = !cadTool && cur.mode !== 'cad-tool';
+      store.patch({
+        cadPrompt: String(cadPrompt || ''),
+        cadTool: cadTool || null,
+        ...(clearingNonCad ? { mode: 'idle', visible: false, activeTool: null, modifyDraft: null, draft: null, insertContext: null, errors: [] } : {}),
+      });
+    },
+    setCadToolState: (cadToolState, cadPrompt = '', opts = {}) => {
+      const next = {
+        mode: 'cad-tool',
+        cadToolState,
+        cadPrompt: String(cadPrompt ?? store.getState().cadPrompt ?? ''),
+        cadTool: cadToolState?.tool || null,
+        activeTool: null,
+        modifyDraft: null,
+        errors: opts.errors ?? [],
+      };
+      if (opts.visible !== undefined) next.visible = Boolean(opts.visible);
+      store.patch(next);
+    },
     destroy() {
       shellApi.renderer?.clearSnapGlyph?.();
       for (const fn of [offKeyboard, offRoute, unsubscribeRender]) { try { fn?.(); } catch (_) {} }

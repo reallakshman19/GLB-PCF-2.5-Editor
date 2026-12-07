@@ -15,6 +15,7 @@
 import { DxfEntity } from '../../formats/dxf/model/dxf-entity.js';
 import { AddEntityCommand } from '../../core/commands/cad/index.js';
 import { buildRegularPolygonVertices, buildEllipseGeometry } from '../../core/geometry/cad-primitive-generators.js';
+import { formatDocLength, getDocumentUnitLabel } from '../../core/geometry/cad-unit-format.js';
 
 export const CadDraftTool = Object.freeze({
   LINE: 'line',
@@ -54,12 +55,14 @@ export class CadDraftController {
     cadSession = null,
     snapController = null,
     onPromptChange = null,
+    standaloneKeyEvents = true,
     emit = null,
   } = {}) {
     this.container = container;
     this.renderer = renderer;
     this.cadSession = cadSession;
     this.snapController = snapController;
+    this._standaloneKeyEvents = standaloneKeyEvents !== false;
     this.onPromptChange = onPromptChange || (() => {});
     this.emit = emit || (() => {});
 
@@ -72,6 +75,7 @@ export class CadDraftController {
     this.arcStartAngle = 0;
     this.arcRadius = 0;
     this.polygonSides = 6;
+    this.polygonInscribed = true;
 
     this._boundOnPointerMove = this._onPointerMove.bind(this);
     this._boundOnPointerDown = this._onPointerDown.bind(this);
@@ -86,7 +90,7 @@ export class CadDraftController {
     this.container.addEventListener('pointermove', this._boundOnPointerMove);
     this.container.addEventListener('pointerdown', this._boundOnPointerDown);
     this.container.addEventListener('dblclick', this._boundOnDblClick);
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && this._standaloneKeyEvents) {
       window.addEventListener('keydown', this._boundOnKeyDown);
     }
   }
@@ -141,6 +145,7 @@ export class CadDraftController {
 
   activateTool(tool, options = {}) {
     const normalized = String(tool || '').toLowerCase();
+    this._clearPreview();
     this.activeTool = normalized;
     this.chainPoints = [];
     this.anchorPoint = null;
@@ -216,24 +221,26 @@ export class CadDraftController {
       const dist = Math.hypot(dx, dy);
       const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
       const toolName = this.activeTool.toUpperCase();
+      const doc = this.cadSession?.document;
+      const unit = getDocumentUnitLabel(doc);
+      const lenStr = formatDocLength(dist, doc, 1);
 
       if (this.activeTool === CadDraftTool.LINE) {
-        const segCount = this.chainPoints.length;
-        this.onPromptChange(`${toolName}: Next point (L: ${dist.toFixed(1)} mm, ∠: ${angle.toFixed(1)}°) [Enter=Finish, C=Close, Segs: ${segCount}]`);
+        this.onPromptChange(`${toolName}: Next point (L: ${lenStr}, ∠: ${angle.toFixed(1)}°) [Enter=Finish, C=Close, Segs: ${this.chainPoints.length}]`);
       } else if (this.activeTool === CadDraftTool.POLYLINE) {
-        this.onPromptChange(`${toolName}: Next vertex (L: ${dist.toFixed(1)} mm, Vertices: ${this.chainPoints.length}) [Enter=Commit, C=Close]`);
+        this.onPromptChange(`${toolName}: Next vertex (L: ${lenStr}, Vertices: ${this.chainPoints.length}) [Enter=Commit, C=Close]`);
+      } else if (this.activeTool === CadDraftTool.SPLINE) {
+        this.onPromptChange(`SPLINE: Next point (L: ${lenStr}, Pts: ${this.chainPoints.length}) [Enter=Commit, C=Close]`);
       } else if (this.activeTool === CadDraftTool.CIRCLE) {
-        this.onPromptChange(`CIRCLE: Radius: ${dist.toFixed(1)} mm [Click to create]`);
+        this.onPromptChange(`CIRCLE: Radius: ${lenStr} [Click to create]`);
       } else if (this.activeTool === CadDraftTool.RECTANGLE) {
-        this.onPromptChange(`RECTANGLE: W=${Math.abs(dx).toFixed(1)} × H=${Math.abs(dy).toFixed(1)} mm [Click opposite corner]`);
+        this.onPromptChange(`RECTANGLE: W=${Math.abs(dx).toFixed(1)} × H=${Math.abs(dy).toFixed(1)} ${unit} [Click opposite corner]`);
       } else if (this.activeTool === CadDraftTool.POLYGON) {
-        this.onPromptChange(`POLYGON (${this.polygonSides} sides): Radius=${dist.toFixed(1)} mm [Click vertex, S=<sides>]`);
+        this.onPromptChange(`POLYGON (${this.polygonSides} sides): Radius=${lenStr} [Click vertex, S=<sides>]`);
       } else if (this.activeTool === CadDraftTool.ELLIPSE) {
-        this.onPromptChange(this.chainPoints.length === 1
-          ? `ELLIPSE: Major semi-axis=${dist.toFixed(1)} mm [Click major endpoint]`
-          : `ELLIPSE: Specify minor axis point [Click to create]`);
+        this.onPromptChange(this.chainPoints.length === 1 ? `ELLIPSE: Major semi-axis=${lenStr} [Click major endpoint]` : `ELLIPSE: Specify minor axis point [Click to create]`);
       } else if (this.activeTool === CadDraftTool.ARC) {
-        this.onPromptChange(`ARC: Specify angle endpoint [Click to create]`);
+        this.onPromptChange(this.chainPoints.length === 1 ? `ARC: Radius=${lenStr}, Start ∠=${angle.toFixed(1)}° [Click start point]` : `ARC: End ∠=${angle.toFixed(1)}° [Click to create]`);
       }
 
       this._updatePreview();
@@ -273,11 +280,14 @@ export class CadDraftController {
     const p = { x: norm(pt.x), y: norm(pt.y), z: norm(pt.z || 0) };
 
     if (!this.anchorPoint) {
-      // First point of drafting action
       this.anchorPoint = { ...p };
       this.chainPoints = [{ ...p }];
-      const toolName = this.activeTool.toUpperCase();
-      this.onPromptChange(`${toolName}: Specify next point`);
+      this.currentPreviewPoint = { ...p };
+      const msg = this.activeTool === CadDraftTool.ARC ? 'ARC: Specify start point on circumference'
+        : this.activeTool === CadDraftTool.ELLIPSE ? 'ELLIPSE: Specify major axis endpoint'
+        : `${this.activeTool.toUpperCase()}: Specify next point`;
+      this.onPromptChange(msg);
+      this._updatePreview();
       return;
     }
 
@@ -332,43 +342,31 @@ export class CadDraftController {
       this._clearPreview();
       this.onPromptChange('RECTANGLE: Specify first corner [Esc to cancel]');
     } else if (this.activeTool === CadDraftTool.POLYGON) {
+      let ok = true;
       try {
-        const vertices = buildRegularPolygonVertices(this.anchorPoint, p, this.polygonSides);
-        const poly = new DxfEntity({
-          type: 'LWPOLYLINE',
-          layerId: targetLayer,
-          geometry: { vertices, closed: true },
-          state: { generated: true, modified: true },
-        });
+        const vertices = buildRegularPolygonVertices(this.anchorPoint, p, this.polygonSides, { inscribed: this.polygonInscribed !== false });
+        const poly = new DxfEntity({ type: 'LWPOLYLINE', layerId: targetLayer, geometry: { vertices, closed: true }, state: { generated: true, modified: true } });
         this._executeAddEntity(poly);
-      } catch (err) {
-        this.onPromptChange(`POLYGON: ${err.message}`);
-      }
+      } catch (err) { ok = false; this.onPromptChange(`POLYGON: ${err.message}`); }
       this.anchorPoint = null;
       this.chainPoints = [];
       this._clearPreview();
-      this.onPromptChange(`POLYGON (sides=${this.polygonSides}): Specify center point [Esc to cancel]`);
+      if (ok) this.onPromptChange(`POLYGON (sides=${this.polygonSides}): Specify center point [S=<sides>, Esc to cancel]`);
     } else if (this.activeTool === CadDraftTool.ELLIPSE) {
       if (this.chainPoints.length === 1) {
         this.chainPoints.push({ ...p });
         this.onPromptChange('ELLIPSE: Specify minor axis distance point');
       } else if (this.chainPoints.length >= 2) {
+        let ok = true;
         try {
           const geom = buildEllipseGeometry(this.anchorPoint, this.chainPoints[1], p);
-          const ellipse = new DxfEntity({
-            type: 'ELLIPSE',
-            layerId: targetLayer,
-            geometry: geom,
-            state: { generated: true, modified: true },
-          });
+          const ellipse = new DxfEntity({ type: 'ELLIPSE', layerId: targetLayer, geometry: geom, state: { generated: true, modified: true } });
           this._executeAddEntity(ellipse);
-        } catch (err) {
-          this.onPromptChange(`ELLIPSE: ${err.message}`);
-        }
+        } catch (err) { ok = false; this.onPromptChange(`ELLIPSE: ${err.message}`); }
         this.anchorPoint = null;
         this.chainPoints = [];
         this._clearPreview();
-        this.onPromptChange('ELLIPSE: Specify center point [Esc to cancel]');
+        if (ok) this.onPromptChange('ELLIPSE: Specify center point [Esc to cancel]');
       }
     } else if (this.activeTool === CadDraftTool.CIRCLE) {
       const radius = Math.hypot(p.x - this.anchorPoint.x, p.y - this.anchorPoint.y);
@@ -391,25 +389,15 @@ export class CadDraftController {
     } else if (this.activeTool === CadDraftTool.ARC) {
       const toDeg = (dx, dy) => ((Math.atan2(dy, dx) * 180) / Math.PI + 360) % 360;
       if (this.chainPoints.length === 1) {
-        // Second click: radius & start angle in DXF degrees
-        this.arcRadius = Math.hypot(p.x - this.anchorPoint.x, p.y - this.anchorPoint.y);
+        const r = Math.hypot(p.x - this.anchorPoint.x, p.y - this.anchorPoint.y);
+        if (!(r > 0.001)) { this.onPromptChange('ARC: Start point must differ from center'); return; }
+        this.arcRadius = r;
         this.arcStartAngle = toDeg(p.x - this.anchorPoint.x, p.y - this.anchorPoint.y);
         this.chainPoints.push({ ...p });
         this.onPromptChange('ARC: Specify end angle point');
       } else if (this.chainPoints.length >= 2) {
-        // Third click: end angle in DXF degrees
         const endAngle = toDeg(p.x - this.anchorPoint.x, p.y - this.anchorPoint.y);
-        const newArc = new DxfEntity({
-          type: 'ARC',
-          layerId: targetLayer,
-          geometry: {
-            center: { ...this.anchorPoint },
-            radius: this.arcRadius || 100,
-            startAngle: this.arcStartAngle,
-            endAngle,
-          },
-          state: { generated: true, modified: true },
-        });
+        const newArc = new DxfEntity({ type: 'ARC', layerId: targetLayer, geometry: { center: { ...this.anchorPoint }, radius: this.arcRadius, startAngle: this.arcStartAngle, endAngle }, state: { generated: true, modified: true } });
         this._executeAddEntity(newArc);
         this.anchorPoint = null;
         this.chainPoints = [];
@@ -468,7 +456,8 @@ export class CadDraftController {
   }
 
   commitActiveChain(close = false) {
-    if (!this.activeTool) return;
+    if (!this.activeTool) return false;
+    let committed = false;
 
     if (this.activeTool === CadDraftTool.POLYLINE) {
       if (this.chainPoints.length >= 2) {
@@ -483,7 +472,7 @@ export class CadDraftController {
           },
           state: { generated: true, modified: true },
         });
-        this._executeAddEntity(poly);
+        committed = this._executeAddEntity(poly);
       }
       this.deactivateTool();
     } else if (this.activeTool === CadDraftTool.SPLINE) {
@@ -499,7 +488,7 @@ export class CadDraftController {
           attributes: { flags: close ? 9 : 8 },
           state: { generated: true, modified: true },
         });
-        this._executeAddEntity(spline);
+        committed = this._executeAddEntity(spline);
       }
       this.deactivateTool();
     } else if (this.activeTool === CadDraftTool.LINE) {
@@ -515,12 +504,13 @@ export class CadDraftController {
           },
           state: { generated: true, modified: true },
         });
-        this._executeAddEntity(closingLine);
+        committed = this._executeAddEntity(closingLine);
       }
       this.deactivateTool();
     } else {
       this.deactivateTool();
     }
+    return committed;
   }
 
   _updatePreview() {
@@ -538,10 +528,12 @@ export class CadDraftController {
       ];
     } else if (this.activeTool === CadDraftTool.POLYGON) {
       try {
-        const ring = buildRegularPolygonVertices(this.anchorPoint, this.currentPreviewPoint, this.polygonSides);
+        const ring = buildRegularPolygonVertices(this.anchorPoint, this.currentPreviewPoint, this.polygonSides, { inscribed: this.polygonInscribed !== false });
         draftPoints = [...ring, ring[0]];
         mode = 'polyline-draw';
       } catch (_) {}
+    } else if (this.activeTool === CadDraftTool.ELLIPSE && this.chainPoints.length === 1) {
+      mode = 'line-draw';
     } else if (this.activeTool === CadDraftTool.ELLIPSE && this.chainPoints.length >= 2) {
       try {
         const g = buildEllipseGeometry(this.anchorPoint, this.chainPoints[1], this.currentPreviewPoint);
@@ -563,6 +555,7 @@ export class CadDraftController {
       } catch (_) {}
     }
     const hudState = {
+      owner: 'cad-draft',
       visible: true,
       mode,
       draft: {
@@ -577,7 +570,7 @@ export class CadDraftController {
 
   _clearPreview() {
     if (!this.renderer) return;
-    this.renderer.updateHudPreview?.({ visible: false, mode: 'idle' });
+    this.renderer.updateHudPreview?.({ owner: 'cad-draft', visible: false, mode: 'idle' });
   }
 
   destroy() {

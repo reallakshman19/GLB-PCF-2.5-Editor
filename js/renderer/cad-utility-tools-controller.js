@@ -1,5 +1,5 @@
 import {contourMeasurement} from '../../core/geometry/cad-contours.js';
-import { nativeMeasurementUnits } from '../../formats/dxf/dxf-units.js';
+import { nativeMeasurementUnits } from '../../formats/dxf/native-units.js';
 /**
  * js/renderer/cad-utility-tools-controller.js
  *
@@ -88,8 +88,11 @@ export class CadUtilityToolsController {
     }
 
     if(upper===CadUtilityTool.AREA&&preIds.length>1){
-      const m=documentMeasurement(contourMeasurement(preIds.map(id=>this.cadSession?.getEntity?.(id)).filter(Boolean)),this.cadSession?.document);
-      this.lastMeasurement=m;this.onPromptChange(m.summary);this.emit('debug:trace',{scope:'cad-modify',event:'AREA_MEASURE',ok:true,details:m});return {ok:true,stage:'complete',measurement:m};
+      const cm=contourMeasurement(preIds.map(id=>this.cadSession?.getEntity?.(id)).filter(Boolean));
+      if(cm?.complete&&cm.areaMm2!=null){
+        const m=documentMeasurement(cm,this.cadSession?.document);
+        this.lastMeasurement=m;this.onPromptChange(m.summary);this.emit('debug:trace',{scope:'cad-modify',event:'AREA_MEASURE',ok:true,details:m});return {ok:true,stage:'complete',measurement:m};
+      }
     }
     if (upper === CadUtilityTool.AREA && preIds.length === 1) {
       const pre = this.cadSession?.getEntity?.(preIds[0]);
@@ -187,7 +190,7 @@ export class CadUtilityToolsController {
       }
     }
     if (!fallbackPt || !this.cadSession?.hasDocument?.()) return null;
-    const ids = this.cadSession.spatialIndex?.searchPoint?.(fallbackPt.x, fallbackPt.y, this._getTolerance()) || [];
+    const ids = this.cadSession.spatialIndex?.searchPoint?.(fallbackPt.x, fallbackPt.y, this._getTolerance(), { preferSmallest: true }) || [];
     for (const id of ids) {
       const ent = this.cadSession.getEntity(id);
       if (ent && !ent.state?.deleted) return ent;
@@ -213,10 +216,10 @@ export class CadUtilityToolsController {
 
   _executeExplode(entityIds) {
     try {
-      const cmd = new ExplodeCommand(entityIds);
-      const res = this.cadSession.executeCommand(cmd);
+      const explodeCmd = new ExplodeCommand(entityIds);
+      const res = this.cadSession.executeCommand(explodeCmd);
       this.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
-      const created = cmd.createdEntities || [];
+      const created = explodeCmd.createdEntities || [];
       const createdIds = created.map((e) => e.id);
       this.cadSession.selectionManager?.select?.(createdIds);
       this.gripController?.setSelectedEntities?.(created, this.cadSession.document);
@@ -259,8 +262,12 @@ export class CadUtilityToolsController {
     if (this.activeTool === CadUtilityTool.EXPLODE) {
       const target = hitEntity || this._pickEntityAt(null, clickPoint);
       if (!target) {
-        this.onPromptChange('EXPLODE: Click a valid Polyline or Block Insert');
+        this.onPromptChange('EXPLODE: Click a valid Polyline or Block Insert [Esc: Cancel]');
         return null;
+      }
+      if (!EXPLODABLE_TYPES.has(String(target.type || '').toUpperCase())) {
+        this.onPromptChange(`EXPLODE: ${target.type} is already primitive — click a Polyline or Block Insert [Esc: Cancel]`);
+        return { ok: false, error: 'Not explodable' };
       }
       return this._executeExplode([target.id]);
     }

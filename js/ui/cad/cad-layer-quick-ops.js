@@ -12,10 +12,22 @@ import {
   AddEntityCommand,
   CompositeCadCommand,
   CreateBlockCommand,
+  CreateLayerCommand,
   DeleteEntitiesCommand,
 } from '../../../core/commands/cad/index.js';
+import { attachLayerDefinition } from '../../../core/commands/cad/edit-commands/generated-entity.js';
+import { collectDocumentLayerEntries, hasDocumentLayerOrImplicit } from './cad-layer-closure.js';
 import { cloneNativeValue } from '../../../core/commands/cad/change-set.js';
 import { applyTranslation } from '../../../core/commands/cad/transform-commands.js';
+
+function ensureDocLayerForOp(document, layerName, session = null) {
+  if (!document || !layerName || document.getLayer(layerName)) return document?.getLayer?.(layerName) || null;
+  if (session?.document === document && typeof session.executeCommand === 'function') {
+    session.executeCommand(new CreateLayerCommand({ name: layerName }));
+    return document.getLayer(layerName);
+  }
+  return attachLayerDefinition(document, { name: layerName });
+}
 
 export function isolateLayers(document, layerNames = [], session = null) {
   if (!document) return { visibleLayers: [], changed: 0 };
@@ -26,12 +38,17 @@ export function isolateLayers(document, layerNames = [], session = null) {
   let changed = 0;
   let firstKept = null;
 
-  for (const layer of document.layerRecords || []) {
+  for (const layer of collectDocumentLayerEntries(document)) {
     const keep = keepSet.has(String(layer.name || '').trim().toUpperCase());
     if (keep && !firstKept) firstKept = layer.name;
     const wasVisible = layer.isVisible ? layer.isVisible() : !layer.off;
-    if (wasVisible !== keep) changed++;
-    document.setLayerVisibility(layer.name, keep);
+    if (wasVisible !== keep) {
+      ensureDocLayerForOp(document, layer.name, session);
+      changed++;
+      document.setLayerVisibility(layer.name, keep);
+    } else if (document.getLayer(layer.name)) {
+      document.setLayerVisibility(layer.name, keep);
+    }
   }
 
   if (session && firstKept && !keepSet.has(String(session.activeLayer || '0').trim().toUpperCase())) {
@@ -49,12 +66,15 @@ export function turnOffLayers(document, layerNames = [], session = null) {
   let changed = 0;
   let fallbackVisible = null;
 
-  for (const layer of document.layerRecords || []) {
+  for (const layer of collectDocumentLayerEntries(document)) {
     const key = String(layer.name || '').trim().toUpperCase();
     if (offSet.has(key)) {
       const wasVisible = layer.isVisible ? layer.isVisible() : !layer.off;
-      if (wasVisible) changed++;
-      document.setLayerVisibility(layer.name, false);
+      if (wasVisible) {
+        ensureDocLayerForOp(document, layer.name, session);
+        changed++;
+      }
+      if (document.getLayer(layer.name)) document.setLayerVisibility(layer.name, false);
     } else if (!fallbackVisible && !layer.frozen && !layer.off) {
       fallbackVisible = layer.name;
     }
@@ -62,26 +82,27 @@ export function turnOffLayers(document, layerNames = [], session = null) {
 
   if (session && offSet.has(String(session.activeLayer || '0').trim().toUpperCase())) {
     if (fallbackVisible) session.setActiveLayer?.(fallbackVisible);
-    else if (document.getLayer('0') && !offSet.has('0')) session.setActiveLayer?.('0');
+    else if (!offSet.has('0') && hasDocumentLayerOrImplicit(document, '0')) session.setActiveLayer?.('0');
   }
   return { turnedOff: [...offSet], changed };
 }
 
 export function turnAllLayersOn(document) {
   if (!document) return { count: 0 };
-  let count = 0;
-  for (const layer of document.layerRecords || []) {
-    document.setLayerVisibility(layer.name, true);
-    document.setLayerFrozen(layer.name, false);
-    count++;
+  const entries = collectDocumentLayerEntries(document);
+  for (const layer of entries) {
+    if (document.getLayer(layer.name)) {
+      document.setLayerVisibility(layer.name, true);
+      document.setLayerFrozen(layer.name, false);
+    }
   }
-  return { count };
+  return { count: entries.length };
 }
 
 export function setCurrentLayerFromEntity(session, entity) {
   if (!session?.document || !entity) return null;
   const target = String(entity.layerId || '0').trim() || '0';
-  if (!session.document.getLayer(target)) return null;
+  if (!hasDocumentLayerOrImplicit(session.document, target)) return null;
   session.setActiveLayer?.(target);
   return target;
 }
@@ -162,7 +183,7 @@ export function pasteCutSnapshotsOp(coordinator) {
   const clones = snaps.map((snap) => {
     const ent = new DxfEntity({
       type: snap.type,
-      layerId: coordinator.session.document?.getLayer(snap.layerId) ? snap.layerId : '0',
+      layerId: hasDocumentLayerOrImplicit(coordinator.session.document, snap.layerId) ? snap.layerId : '0',
       space: snap.space || 'model',
       style: cloneNativeValue(snap.style || {}),
       geometry: cloneNativeValue(snap.geometry || {}),

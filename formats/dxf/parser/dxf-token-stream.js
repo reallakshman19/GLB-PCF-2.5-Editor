@@ -1,4 +1,5 @@
 import {BINARY_DXF_SIGNATURE,binaryGroupType,binaryValue} from '../dxf-binary-tags.js';
+import { dxfVersionNumber } from '../native-units.js';
 /** Lossless byte-backed token views. Values are decoded lazily; source bytes never normalize. */
 class DxfToken {
   constructor(stream, code, line, start, codeEnd, valueStart, valueEnd, end, binaryLexeme=null) {
@@ -105,7 +106,8 @@ export class DxfTokenStream {
         break;
       }
       const lexeme = ascii.decode(this.#bytes.subarray(a.start, a.end)).trim();
-      const code = /^[0-9]+$/.test(lexeme) && Number(lexeme) <= 1071 ? Number(lexeme) : null;
+      const parsed = /^-?[0-9]+$/.test(lexeme) ? Number(lexeme) : NaN;
+      const code = Number.isInteger(parsed) && parsed >= -5 && parsed <= 1071 ? parsed : null;
       if (code === null) this.diagnostics.push({ code: 'INVALID_GROUP_CODE', severity: 'error', line: a.line, offset: a.start });
       const token = new DxfToken(this, code, a.line, a.start, a.end, b.start, b.end, b.next);
       this.tokens.push(token);
@@ -121,7 +123,8 @@ export class DxfTokenStream {
       if(key==='$ACADVER')this.acadVersion=ascii.decode(this.#bytes.subarray(next.valueStart,next.valueEnd)).trim();
       if(key==='$DWGCODEPAGE')this.declaredCodepage=ascii.decode(this.#bytes.subarray(next.valueStart,next.valueEnd)).trim();
     }
-    if (this.inputKind === 'text' || this.bomLength || (this.acadVersion && this.acadVersion >= 'AC1021')) return;
+    const ver = dxfVersionNumber(this.acadVersion);
+    if (this.inputKind === 'text' || this.bomLength || (ver !== null && ver >= 1021)) return;
     const label = this.declaredCodepage ? CODEPAGES[this.declaredCodepage.toUpperCase()] : this.binary ? 'windows-1252' : 'utf-8';
     try {
       if (!label) throw new RangeError('Unsupported codepage');

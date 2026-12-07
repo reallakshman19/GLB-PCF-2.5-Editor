@@ -158,7 +158,7 @@ test('Mini-Phase 16: ChangePropertiesCommand style modes serialize losslessly on
   assert.equal(rLine.style.colorIndex, 1);
 });
 
-test('Mini-Phase 16: CadInspectorController interactive DOM edits, batch styling & grip/highlight sync', () => {
+test('Mini-Phase 16: CadInspectorController interactive DOM edits, batch styling & grip/highlight sync', async () => {
   const { makeNode, findByField } = createFakeDomEnv();
   const prevDoc = globalThis.document;
   globalThis.document = { createElement: makeNode };
@@ -201,7 +201,7 @@ test('Mini-Phase 16: CadInspectorController interactive DOM edits, batch styling
     const radiusInput = findByField(container, 'radius');
     assert.ok(radiusInput, 'Circle radius input must render');
     radiusInput.value = '275';
-    radiusInput.onchange();
+    await radiusInput.onchange();
     assert.equal(circle.geometry.radius, 275);
     assert.deepEqual(highlightedIds, [circle.id]);
     assert.deepEqual(gripEntities.map((e) => e.id), [circle.id]);
@@ -209,7 +209,7 @@ test('Mini-Phase 16: CadInspectorController interactive DOM edits, batch styling
     const colorSelect = findByField(container, 'color');
     assert.ok(colorSelect, 'Color select must render');
     colorSelect.value = '4'; // Cyan
-    colorSelect.onchange();
+    await colorSelect.onchange();
     assert.equal(circle.style.colorIndex, 4);
 
     // 2. MTEXT height & rotation (degrees -> radians)
@@ -218,11 +218,11 @@ test('Mini-Phase 16: CadInspectorController interactive DOM edits, batch styling
     const rotInput = findByField(container, 'rotation');
     assert.ok(heightInput && rotInput);
     heightInput.value = '180';
-    heightInput.onchange();
+    await heightInput.onchange();
     assert.equal(mtext.attributes.height, 180);
 
     rotInput.value = '45';
-    rotInput.onchange();
+    await rotInput.onchange();
     assert.ok(Math.abs(mtext.attributes.rotation - Math.PI / 4) < 1e-6);
 
     // 3. Batch styling across circle + mtext
@@ -234,7 +234,7 @@ test('Mini-Phase 16: CadInspectorController interactive DOM edits, batch styling
     const batchColorSel = findByField(container, 'batch-color');
     assert.ok(batchColorSel);
     batchColorSel.value = '3'; // Green
-    batchColorSel.onchange();
+    await batchColorSel.onchange();
     assert.equal(circle.style.colorIndex, 3);
     assert.equal(mtext.style.colorIndex, 3);
     assert.equal(highlightedIds.length, 2);

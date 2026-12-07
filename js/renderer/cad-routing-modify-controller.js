@@ -27,6 +27,7 @@ export class CadRoutingModifyController {
     onPromptChange = null,
     emit = null,
     autoAttach = false,
+    standaloneKeyEvents = true,
   } = {}) {
     this.container = container;
     this.renderer = renderer;
@@ -36,6 +37,7 @@ export class CadRoutingModifyController {
     this.snapController = snapController;
     this.onPromptChange = onPromptChange || (() => {});
     this.emit = emit || (() => {});
+    this._standaloneKeyEvents = standaloneKeyEvents !== false;
 
     this.activeTool = null;
     this.step = 0;
@@ -44,7 +46,7 @@ export class CadRoutingModifyController {
     this.splitHeaderOnTee = true;
     this.insertTeeSymbol = true;
 
-    this.THREE = renderer?._three || (typeof window !== 'undefined' && window.THREE) || null;
+    this.THREE = renderer?.getThree?.() || renderer?._three || (typeof window !== 'undefined' && window.THREE) || null;
     this._markerGroup = null;
     this._initMarkerGroup();
 
@@ -71,7 +73,7 @@ export class CadRoutingModifyController {
     };
     container.addEventListener('click', this._boundHandlers.click);
     container.addEventListener('pointermove', this._boundHandlers.move);
-    window.addEventListener('keydown', this._boundHandlers.keydown);
+    if (this._standaloneKeyEvents) window.addEventListener('keydown', this._boundHandlers.keydown);
   }
 
   detachEvents() {
@@ -112,15 +114,18 @@ export class CadRoutingModifyController {
       .map((id) => this.cadSession?.getEntity?.(id))
       .filter((e) => e && !e.state?.deleted && e.type === 'LINE');
 
+    let preErr = null;
     if (preLines.length === 2 && !options.interactivePick) {
       if (upper === CadRoutingTool.AUTO_BEND) {
         const res = this._commitLineBend(preLines[0], preLines[1]);
         if (res?.ok) return res;
+        preErr = res?.error || null;
       } else if (upper === CadRoutingTool.AUTO_TEE) {
         const pair = this._inferHeaderAndBranch(preLines[0], preLines[1]);
         if (pair) {
           const res = this._commitAutoTee(pair.header, pair.branch);
           if (res?.ok) return res;
+          preErr = res?.error || null;
         }
       }
     }
@@ -129,7 +134,8 @@ export class CadRoutingModifyController {
     this.step = 1;
     this.pickedEntity1 = null;
     if (this.container) this.container.style.cursor = 'crosshair';
-    this._updatePrompt();
+    if (preErr) this.onPromptChange(`${upper === CadRoutingTool.AUTO_BEND ? 'AUTO-BEND' : 'AUTO-TEE'}: ${preErr} — pick on canvas`);
+    else this._updatePrompt();
     this.emit('debug:trace', {
       scope: 'cad-routing-modify',
       event: 'TOOL_ACTIVATE',
@@ -459,7 +465,7 @@ export class CadRoutingModifyController {
     const mat = new this.THREE.LineBasicMaterial({ color, depthTest: false });
     this._markerGroup.add(new this.THREE.LineSegments(geom, mat));
     this._markerGroup.visible = true;
-    this.renderer?._renderScene?.();
+    this.renderer?.renderNow?.();
   }
 
   _clearMarker() {

@@ -4,37 +4,35 @@ export function installHudKeyboard(root, handlers = {}) {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
 
     const target = ev.target;
-    const isTypingTarget = target && /input|textarea|select/i.test(target.tagName || '');
-    const insideHud = !!(root && target && root.contains(target));
+    const isTypingTarget = Boolean(
+      target && (/input|textarea|select/i.test(target.tagName || '') || target.isContentEditable)
+    );
 
-    if (isTypingTarget && !insideHud && ev.key !== 'Escape') return;
+    if (isTypingTarget && (ev.key !== 'Escape' || (root?.contains && !root.contains(target)))) return;
 
-    const key = String(ev.key || '').toLowerCase();
-
-    if (key === 'escape') {
+    const k = String(ev.key || '').toLowerCase();
+    if (k === 'escape') {
+      if (handlers.isCadActive?.() && root?.contains && !root.contains(target) && target?.closest?.('.cad-inline-text-prompt, .cad-context-menu, .masterdb-modal, .hifi-layer-panel')) {
+        return;
+      }
+      ev.preventDefault();
       handlers.cancel?.();
       return;
     }
 
-    if (key === 'enter') {
-      handlers.commit?.();
-      return;
-    }
+    if (handlers.isCadActive?.()) return;
 
-    if (ev.shiftKey && key === 'b') return handlers.autoBend?.();
-    if (ev.shiftKey && key === 't') return handlers.autoTee?.();
-
-    if (key === 'l') return handlers.line?.();
-    if (key === 'v') return handlers.insert?.('VALVE');
-    if (key === 'f') return handlers.insert?.('FLANGE');
-    if (key === 'e') return handlers.insert?.('ELBOW');
-    if (key === 't') return handlers.insert?.('TEE');
-    if (key === 's') return handlers.insert?.('SUPPORT');
-    if (key === 'r') return handlers.insert?.('REDUCER');
-
-    if (key === 'x' || key === 'y' || key === 'z') return handlers.axis?.(key.toUpperCase());
-    if (key === '+' || key === '=') return handlers.sign?.(1);
-    if (key === '-' || key === '_') return handlers.sign?.(-1);
+    if (k === 'l') { ev.preventDefault(); handlers.line?.(); return; }
+    if (k === 'v') { ev.preventDefault(); handlers.insert?.('VALVE'); return; }
+    if (k === 'f') { ev.preventDefault(); handlers.insert?.('FLANGE'); return; }
+    if (k === 'e') { ev.preventDefault(); handlers.insert?.('ELBOW'); return; }
+    if (k === 't') { ev.preventDefault(); handlers.insert?.('TEE'); return; }
+    if (k === 's') { ev.preventDefault(); handlers.insert?.('SUPPORT'); return; }
+    if (k === 'r') { ev.preventDefault(); handlers.insert?.('REDUCER'); return; }
+    if (k === 'x' || k === 'y' || k === 'z') { ev.preventDefault(); handlers.axis?.(k.toUpperCase()); return; }
+    if (k === '+' || k === '=') { ev.preventDefault(); handlers.sign?.(1); return; }
+    if (k === '-') { ev.preventDefault(); handlers.sign?.(-1); return; }
+    if (k === 'enter') { ev.preventDefault(); handlers.commit?.(); }
   };
 
   window.addEventListener('keydown', onKeyDown);

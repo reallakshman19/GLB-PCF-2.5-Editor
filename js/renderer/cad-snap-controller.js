@@ -6,7 +6,7 @@
  */
 
 import { CadSnapService, CadSnapMode } from '../../core/geometry/cad-snaps.js';
-import { applyDraftingConstraints } from '../../core/geometry/cad-constraints.js';
+import { applyDraftingConstraints, constrainPointOrtho } from '../../core/geometry/cad-constraints.js';
 
 export class CadSnapController {
   constructor({ shellApi = null, renderer = null, tolerancePx = 14 } = {}) {
@@ -165,7 +165,55 @@ export class CadSnapController {
               },
             });
           }
+        } else if (type === 'ELLIPSE' && prim.center) {
+          const major = prim.majorAxis || prim.axisX;
+          if (!major) continue;
+          const axisLen = Math.hypot(major.x, major.y, major.z || 0);
+          let ratio = Number(prim.sourceRatio ?? prim.ratio);
+          if (!Number.isFinite(ratio) && prim.axisY && axisLen > 0) {
+            ratio = Math.hypot(prim.axisY.x, prim.axisY.y, prim.axisY.z || 0) / axisLen;
+          }
+          if (!axisLen || !Number.isFinite(ratio) || ratio <= 0) continue;
+          const extX = Math.max(axisLen, 1) + pad;
+          if (checkBounds && (px < prim.center.x - extX || px > prim.center.x + extX || py < prim.center.y - extX || py > prim.center.y + extX)) continue;
+          entities.push({
+            id: prim.primitiveId || prim.sourceEntityId || `prim-${i}`,
+            type: 'ELLIPSE',
+            handle: prim.handle || `H${i}`,
+            geometry: {
+              center: { x: prim.center.x, y: prim.center.y, z: prim.center.z || 0 },
+              majorAxis: { x: major.x, y: major.y, z: major.z || 0 },
+              ratio: Math.min(1, ratio),
+              startParam: prim.startParam ?? ((prim.startAngle ?? 0) * Math.PI) / 180,
+              endParam: prim.endParam ?? ((prim.endAngle ?? 360) * Math.PI) / 180,
+            },
+          });
+        } else if (type === 'SPLINE' && Array.isArray(prim.controlPoints) && prim.controlPoints.length >= 2) {
+          entities.push({
+            id: prim.primitiveId || prim.sourceEntityId || `prim-${i}`,
+            type: 'SPLINE',
+            handle: prim.handle || `H${i}`,
+            geometry: {
+              degree: prim.degree || 3,
+              knots: prim.knots || [],
+              controlPoints: prim.controlPoints,
+              weights: prim.weights || [],
+              fitPoints: prim.fitPoints || [],
+            },
+          });
         } else if (type === 'LWPOLYLINE' || type === 'POLYLINE') {
+          if (Array.isArray(prim.vertices) && prim.vertices.some((v) => Number(v?.bulge))) {
+            entities.push({
+              id: prim.primitiveId || prim.sourceEntityId || `prim-${i}`,
+              type: 'LWPOLYLINE',
+              handle: prim.handle || `H${i}`,
+              geometry: {
+                vertices: prim.vertices,
+                closed: Boolean(prim.closed),
+              },
+            });
+            continue;
+          }
           const pts = prim.points || [];
           if (pts.length >= 2) {
             for (let j = 0; j < pts.length - 1; j++) {
@@ -242,6 +290,7 @@ export class CadSnapController {
       return this.lastCandidate;
     }
 
+    let objSnap = null;
     if (this.snapEnabled) {
       const camera = this.renderer?._camera;
       const viewportHeight = this.renderer?._container?.clientHeight || 800;
@@ -257,23 +306,42 @@ export class CadSnapController {
       });
 
       if (candidate && candidate.point) {
-        this.lastCandidate = {
+        objSnap = {
           point: { ...candidate.point },
           mode: candidate.mode,
           entityId: candidate.entityId || null,
           distance: candidate.distance,
           isObjectSnap: true,
         };
-        return this.lastCandidate;
       }
     }
 
-    if (basePoint && (effectiveOrtho || effectivePolar)) {
+    if (basePoint && effectiveOrtho) {
+      const sourcePt = objSnap ? objSnap.point : rawHit;
+      const ortho = constrainPointOrtho(sourcePt, basePoint);
+      const alreadyAligned = objSnap && Math.hypot(ortho.point.x - objSnap.point.x, ortho.point.y - objSnap.point.y) < 1e-6;
+      this.lastCandidate = {
+        point: ortho.point,
+        mode: objSnap ? (alreadyAligned ? objSnap.mode : `${objSnap.mode}+ORTHO`) : 'ORTHO',
+        angleDeg: ortho.angleDeg,
+        entityId: objSnap?.entityId || null,
+        isObjectSnap: Boolean(objSnap),
+        isConstrained: true,
+      };
+      return this.lastCandidate;
+    }
+
+    if (objSnap) {
+      this.lastCandidate = objSnap;
+      return this.lastCandidate;
+    }
+
+    if (basePoint && effectivePolar) {
       const constrained = applyDraftingConstraints(rawHit, basePoint, {
-        ortho: effectiveOrtho,
-        polar: effectivePolar,
+        ortho: false,
+        polar: true,
         polarIncrementDeg: polarInc,
-        polarToleranceDeg: options.polarToleranceDeg ?? 6,
+        polarToleranceDeg: options.polarToleranceDeg ?? 8,
       });
       if (constrained.isConstrained) {
         this.lastCandidate = {

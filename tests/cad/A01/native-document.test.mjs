@@ -199,11 +199,11 @@ test('unknown entities, CLASSES and repeated custom sections are first-class pre
   assert.equal(new TextDecoder().decode(doc.originalBytes), source);
 });
 
-test('unsupported binary, unsupported codepage and invalid encoding retain recoverable bytes', () => {
+test('malformed binary, unsupported codepage and invalid encoding retain recoverable bytes', () => {
   const binary = Uint8Array.from(Buffer.from('AutoCAD Binary DXF\r\n\x1a\0binary', 'latin1'));
   const doc = Parser.parse(binary);
   assert.equal(doc.readOnly, true);
-  assert.ok(doc.diagnostics.some(d => d.code === 'UNSUPPORTED_BINARY_DXF'));
+  assert.ok(doc.diagnostics.some(d => d.code === 'INVALID_BINARY_TAG' && d.severity === 'error'));
   assert.deepEqual(doc.originalBytes, binary);
   const unsupported = Parser.parse(new TextEncoder().encode(drawing(text(), '9\n$ACADVER\n1\nAC1015\n9\n$DWGCODEPAGE\n3\nANSI_99999\n')));
   assert.equal(unsupported.readOnly, true);

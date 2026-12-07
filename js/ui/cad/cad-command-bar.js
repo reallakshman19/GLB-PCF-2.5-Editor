@@ -55,8 +55,7 @@ const IDLE_TOOL_ALIASES = Object.freeze({
   SCALE: ['modify', 'SCALE'],
   MI: ['modify', 'MIRROR'],
   MIRROR: ['modify', 'MIRROR'],
-  BR: ['modify', 'BREAK'],
-  BREAK: ['modify', 'BREAK'],
+  B: ['modify', 'BREAK'], BR: ['modify', 'BREAK'], BREAK: ['modify', 'BREAK'],
   J: ['modify', 'JOIN'],
   JOIN: ['modify', 'JOIN'],
   X: ['modify', 'EXPLODE'],
@@ -72,8 +71,7 @@ const IDLE_TOOL_ALIASES = Object.freeze({
   SELECTSIMILAR: ['modify', 'SELECTSIMILAR'],
   TR: ['modify', 'TRIM'],
   TRIM: ['modify', 'TRIM'],
-  EX: ['modify', 'EXTEND'],
-  EXTEND: ['modify', 'EXTEND'],
+  E: ['modify', 'EXTEND'], EX: ['modify', 'EXTEND'], EXTEND: ['modify', 'EXTEND'],
   O: ['modify', 'OFFSET'],
   OFFSET: ['modify', 'OFFSET'],
   F: ['modify', 'FILLET'],
@@ -81,14 +79,12 @@ const IDLE_TOOL_ALIASES = Object.freeze({
   CH: ['modify', 'CHAMFER'],
   CHA: ['modify', 'CHAMFER'],
   CHAMFER: ['modify', 'CHAMFER'],
-  E: ['modify', 'DELETE'],
-  ERASE: ['modify', 'DELETE'],
-  DEL: ['modify', 'DELETE'],
-  DELETE: ['modify', 'DELETE'],
+  D: ['modify', 'DELETE'], ERASE: ['modify', 'DELETE'], DEL: ['modify', 'DELETE'], DELETE: ['modify', 'DELETE'],
   AB: ['modify', 'AUTO_BEND'],
   AUTOBEND: ['modify', 'AUTO_BEND'],
   AT: ['modify', 'AUTO_TEE'],
   AUTOTEE: ['modify', 'AUTO_TEE'],
+  OCR: ['modify', 'OCR_CONVERT'], OCRNATIVE: ['modify', 'OCR_CONVERT'], OCRCONVERT: ['modify', 'OCR_CONVERT'],
   DL: ['annotate', 'dim_linear'],
   DIMLIN: ['annotate', 'dim_linear'],
   DIMLINEAR: ['annotate', 'dim_linear'],
@@ -284,8 +280,9 @@ export class CadCommandBar {
         }
       }
       if ((aTool === 'MTEXT' || aTool === 'LEADER') && !/^[+-]?@?[\d.]/.test(raw)) {
-        annotate.pendingText = raw.replace(/^["']|["']$/g, '');
-        this.setViewerStatus(`${aTool}: Text set to "${annotate.pendingText}" [Esc: Cancel]`, 'active');
+        const cleanText = raw.replace(/^(?:TEXT|T)\s*=\s*/i, '').replace(/^["']|["']$/g, '');
+        annotate.setPendingText?.(aTool, cleanText);
+        this.setViewerStatus(`${aTool}: Text set to "${cleanText}" [Esc: Cancel]`, 'active');
         return { ok: true, mode: `${aTool.toLowerCase()}-text` };
       }
       try {

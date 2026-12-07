@@ -14,6 +14,7 @@
 import { aciToRgb, rgbToHex } from '../../../formats/dxf/render/dxf-style-resolver.js';
 import { CreateLayerCommand } from '../../../core/commands/cad/index.js';
 import { DxfRenderAdapter } from '../../../formats/dxf/render/dxf-render-adapter.js';
+import { collectDocumentLayerEntries } from './cad-layer-closure.js';
 
 const ACI_SWATCHES = [
   [1, 'Red'], [2, 'Yellow'], [3, 'Green'], [4, 'Cyan'],
@@ -183,6 +184,14 @@ export class CadLayerManager {
     };
     panel.querySelector('#hifi-layer-btn-add')?.addEventListener('click', submitAdd);
     nameInput?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitAdd(); } });
+    panel.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this._isOpen) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.close();
+        this.onLayerStateChange({ type: 'panel-close' });
+      }
+    });
   }
 
   setSession(cadSession) {
@@ -222,14 +231,14 @@ export class CadLayerManager {
 
   getLayers() {
     const doc = this.cadSession?.document;
-    if (!doc) return [];
-    if (typeof doc.getAllLayers === 'function') {
-      return doc.getAllLayers();
-    }
-    if (doc.tables?.layers instanceof Map) {
-      return [...doc.tables.layers.values()];
-    }
-    return [];
+    return collectDocumentLayerEntries(doc);
+  }
+
+  _ensureLayerForMutation(layerName) {
+    const doc = this.cadSession?.document;
+    const name = String(layerName || '').trim();
+    if (!doc || !name || doc.getLayer?.(name)) return;
+    try { this.cadSession.executeCommand(new CreateLayerCommand({ name })); } catch (_) {}
   }
 
   getActiveLayerName() {
@@ -261,6 +270,7 @@ export class CadLayerManager {
   cycleLayerColor(layerName) {
     const doc = this.cadSession?.document;
     if (!doc) return;
+    this._ensureLayerForMutation(layerName);
     const layer = doc.getLayer(layerName);
     if (!layer) return;
     const idx = ACI_SWATCHES.findIndex(([c]) => c === Math.abs(layer.colorIndex || 7));
@@ -276,6 +286,7 @@ export class CadLayerManager {
     const doc = this.cadSession?.document;
     if (!doc) return;
     const name = String(layerName);
+    this._ensureLayerForMutation(name);
     doc.setLayerVisibility(name, visible);
     const layer = doc.getLayer(name);
     const isVis = layer ? layer.isVisible() : Boolean(visible);
@@ -288,6 +299,7 @@ export class CadLayerManager {
     const doc = this.cadSession?.document;
     if (!doc) return;
     const name = String(layerName);
+    this._ensureLayerForMutation(name);
     doc.setLayerFrozen(name, frozen);
     const layer = doc.getLayer(name);
     const isVis = layer ? layer.isVisible() : !frozen;
@@ -300,6 +312,7 @@ export class CadLayerManager {
     const doc = this.cadSession?.document;
     if (!doc) return;
     const name = String(layerName);
+    this._ensureLayerForMutation(name);
     doc.setLayerLocked(name, locked);
     this.refresh();
     this.onLayerStateChange({ type: 'locked', layer: name, locked: Boolean(locked) });
@@ -328,6 +341,7 @@ export class CadLayerManager {
     const upperTarget = String(targetLayerName || '0').trim().toUpperCase();
     for (const layer of this.getLayers()) {
       const isTarget = String(layer.name).trim().toUpperCase() === upperTarget;
+      this._ensureLayerForMutation(layer.name);
       doc.setLayerVisibility(layer.name, isTarget);
       this._syncMeshVisibility(layer.name, isTarget);
     }
@@ -468,6 +482,13 @@ export class CadLayerManager {
     const visEl = this.panelElement?.querySelector('#hifi-layer-visible-summary');
     if (totalEl) totalEl.textContent = `${totalCount} layer${totalCount === 1 ? '' : 's'}`;
     if (visEl) visEl.textContent = `${visibleCount} visible`;
+  }
+
+  destroy() {
+    this.close();
+    this.panelElement?.remove?.();
+    this.panelElement = null;
+    this.tableBody = null;
   }
 }
 

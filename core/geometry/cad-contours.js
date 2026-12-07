@@ -44,7 +44,8 @@ export function contourSegments(entity){
   }catch{return [];}
  }else if(['LWPOLYLINE','POLYLINE'].includes(entity.type)&&!(entity.attributes?.flags&(8|16|64))&&!g.is3D){
   const v=(g.vertices||[]).map(q=>({...q,z:g.elevation??q.z??0}));
-  for(let j=0;j<(g.closed?v.length:v.length-1);j++)add(v[j],v[(j+1)%v.length],Number(v[j].bulge)||0);
+  if(g.closed&&v.length===2&&!(Number(v[0].bulge)||0)&&!(Number(v[1].bulge)||0))add(v[0],v[1],0);
+  else for(let j=0;j<(g.closed?v.length:v.length-1);j++)add(v[j],v[(j+1)%v.length],Number(v[j].bulge)||0);
  }
  return out;
 }
@@ -63,10 +64,15 @@ export function assembleContours(segments,tolerance=1e-3){
   if(best>=0){nodes[best].points.push(q);return best;}
   const id=nodes.length,k=key(a,b,c);nodes.push({point:q,points:[q],edges:[]});if(!bins.has(k))bins.set(k,[]);bins.get(k).push(id);return id;
  }
+ const collapsed=[];
  for(const s of segments){
   const a=node(s.p1),b=node(s.p2),id=edges.length;
-  if(a===b){issues.push({code:'collapsed-edge',entityId:s.entity.id});continue;}
+  if(a===b){collapsed.push({s,nodeId:a});continue;}
   edges.push({a,b,s});nodes[a].edges.push(id);nodes[b].edges.push(id);
+ }
+ for(const {s,nodeId} of collapsed){
+  if(!s.bulge&&!s.native&&nodes[nodeId].edges.length>=2)continue;
+  issues.push({code:'collapsed-edge',entityId:s.entity.id});
  }
  const visited=new Set(),used=new Set();
  for(let seed=0;seed<nodes.length;seed++){
@@ -149,39 +155,66 @@ function curveContact(A,B,tol,adj){
  };
  return check(A,B)||check(B,A);
 }
-// Ray parity for native monotone pieces and circular edges.
-export function pointInContour(q,chain){
- let crossings=0;
- for(const s of chain.segments){
-  if(s.native){
-   const c=nativeContourCurve(s),ts=[0,...c.extrema({x:0,y:1}),1].sort((a,b)=>a-b);
-   for(let i=1;i<ts.length;i++){
-    let a=ts[i-1],b=ts[i];const y=t=>c.at(t).y-q.y,eps=32*Number.EPSILON*Math.max(1,Math.abs(q.y),Math.abs(s.p1.y),Math.abs(s.p2.y));
-    const ord=t=>Math.abs(y(t))<=eps?0:y(t),ya=ord(a),yb=ord(b);if((ya>0)===(yb>0))continue;
-    if(ya===0)b=a;else if(yb===0)a=b;else for(let j=0;j<52;j++){const m=(a+b)/2;if((ord(m)>0)===(ya>0))a=m;else b=m;}
-    if(c.at((a+b)/2).x>q.x)crossings++;
-   }continue;
-  }
-  if(!s.bulge){const a=s.p1,b=s.p2;if((a.y>q.y)!==(b.y>q.y)&&q.x<a.x+(b.x-a.x)*(q.y-a.y)/(b.y-a.y))crossings++;continue;}
-  const a=bulgeArc(s.p1,s.p2,s.bulge);if(!a)continue;
-  const lo=a.startAngle,hi=lo+a.sweep,ts=[0,1];
-  for(let k=Math.floor((Math.min(lo,hi)-Math.PI/2)/Math.PI);k<=Math.ceil((Math.max(lo,hi)-Math.PI/2)/Math.PI);k++){const t=(Math.PI/2+k*Math.PI-lo)/a.sweep;if(t>1e-12&&t<1-1e-12)ts.push(t);}
-  ts.sort((a,b)=>a-b);
+// Ray parity for native monotone pieces and circular edges using unified half-open rule (y > q.y).
+function segmentRayCrossings(s,qy,hits){
+ if(s.native){
+  const c=nativeContourCurve(s),ts=[0,...c.extrema({x:0,y:1}),1].sort((a,b)=>a-b);
   for(let i=1;i<ts.length;i++){
-   let l=ts[i-1],h=ts[i];
-   const pos=t=>t===0?s.p1:t===1?s.p2:arcPoint(a.center,a.radius,lo+a.sweep*t);
-   const eps=Number.EPSILON*32*Math.max(1,Math.abs(q.y),Math.abs(a.center.y),a.radius);
-   const ordinate=t=>{const y=pos(t).y-q.y;return Math.abs(y)<=eps?0:y;};
-   const yl=ordinate(l),yh=ordinate(h);
-   if((yl>0)===(yh>0))continue;
-   let x;
-   if(yl===0)x=pos(l).x;
-   else if(yh===0)x=pos(h).x;
-   else{const sign=yl>0;for(let j=0;j<52;j++){const m=(l+h)/2;if((ordinate(m)>0)===sign)l=m;else h=m;}x=pos((l+h)/2).x;}
-   if(x>q.x)crossings++;
+   let a=ts[i-1],b=ts[i];const ya=c.at(a).y-qy,yb=c.at(b).y-qy;
+   if((ya>0)===(yb>0))continue;
+   const sign=ya>0;
+   for(let j=0;j<52;j++){const m=(a+b)/2;if((c.at(m).y-qy>0)===sign)a=m;else b=m;}
+   hits.push(c.at((a+b)/2).x);
+  }return;
+ }
+ if(!s.bulge){
+  const a=s.p1,b=s.p2;
+  if((a.y>qy)!==(b.y>qy))hits.push(a.x+(b.x-a.x)*(qy-a.y)/(b.y-a.y));
+  return;
+ }
+ const a=bulgeArc(s.p1,s.p2,s.bulge);if(!a)return;
+ const lo=a.startAngle,hi=lo+a.sweep,ts=[0,1];
+ for(let k=Math.floor((Math.min(lo,hi)-Math.PI/2)/Math.PI);k<=Math.ceil((Math.max(lo,hi)-Math.PI/2)/Math.PI);k++){const t=(Math.PI/2+k*Math.PI-lo)/a.sweep;if(t>1e-12&&t<1-1e-12)ts.push(t);}
+ ts.sort((a,b)=>a-b);
+ for(let i=1;i<ts.length;i++){
+  let l=ts[i-1],h=ts[i];
+  const pos=t=>t===0?s.p1:t===1?s.p2:arcPoint(a.center,a.radius,lo+a.sweep*t);
+  const yl=pos(l).y-qy,yh=pos(h).y-qy;
+  if((yl>0)===(yh>0))continue;
+  const sign=yl>0;
+  for(let j=0;j<52;j++){const m=(l+h)/2;if((pos(m).y-qy>0)===sign)l=m;else h=m;}
+  hits.push(pos((l+h)/2).x);
+ }
+}
+export function pointInContour(q,chain){
+ const hits=[];
+ for(const s of chain.segments)segmentRayCrossings(s,q.y,hits);
+ let crossings=0;for(const x of hits)if(x>q.x)crossings++;
+ return Boolean(crossings%2);
+}
+function loopBounds(c){
+ let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+ const addP=q=>{minX=Math.min(minX,q.x);maxX=Math.max(maxX,q.x);minY=Math.min(minY,q.y);maxY=Math.max(maxY,q.y);};
+ for(const s of c.segments){
+  addP(s.p1);addP(s.p2);
+  if(s.native){const f=nativeContourCurve(s);for(const n of [{x:1,y:0},{x:0,y:1}])for(const t of f.extrema(n))addP(f.at(t));}
+  else if(s.bulge){
+   const a=bulgeArc(s.p1,s.p2,s.bulge);
+   if(a)for(let k=Math.floor((Math.min(a.startAngle,a.startAngle+a.sweep))/(Math.PI/2));k<=Math.ceil((Math.max(a.startAngle,a.startAngle+a.sweep))/(Math.PI/2));k++){const ang=k*Math.PI/2,t=(ang-a.startAngle)/a.sweep;if(t>0&&t<1)addP(arcPoint(a.center,a.radius,ang));}
   }
  }
- return Boolean(crossings%2);
+ return {minX,minY,maxX,maxY};
+}
+function loopProbePoint(c,tol){
+ const b=c.bounds,h=b.maxY-b.minY;
+ for(const f of [.5,.37,.63,.23,.77]){
+  const y=b.minY+h*f;
+  if(c.vertices.some(v=>Math.abs(v.y-y)<=tol*.01))continue;
+  const xs=[];for(const s of c.segments)segmentRayCrossings(s,y,xs);
+  xs.sort((u,v)=>u-v);
+  for(let k=0;k+1<xs.length;k+=2)if(xs[k+1]-xs[k]>tol)return {x:(xs[k]+xs[k+1])/2,y,z:c.elevation};
+ }
+ return c.vertices[0];
 }
 export function reconstructContours(entities,tolerance=1e-3){
  const segments=[],unsupported=[];
@@ -225,8 +258,18 @@ export function reconstructContours(entities,tolerance=1e-3){
    c.area=Math.abs(signed);c.perimeter=length;
   }else{c.area=m.areaMm2;c.perimeter=m.perimeterMm;}
   perimeter+=c.perimeter;
+  c.bounds=loopBounds(c);
   if(bad.has(i)){c.role='ambiguous';continue;}
-  c.depth=loops.reduce((n,b,j)=>n+(j!==i&&!bad.has(j)&&Math.abs(c.elevation-b.elevation)<=tolerance&&pointInContour(c.vertices[0],b)?1:0),0);
+ }
+ const probes=loops.map(c=>bad.has(loops.indexOf(c))?c.vertices[0]:loopProbePoint(c,tolerance));
+ for(let i=0;i<loops.length;i++){
+  const c=loops[i];if(bad.has(i))continue;
+  const q=probes[i],cb=c.bounds;
+  c.depth=loops.reduce((n,b,j)=>{
+   if(j===i||bad.has(j)||Math.abs(c.elevation-b.elevation)>tolerance||c.area>=b.area)return n;
+   const bb=b.bounds;if(cb.minX<bb.minX-tolerance||cb.maxX>bb.maxX+tolerance||cb.minY<bb.minY-tolerance||cb.maxY>bb.maxY+tolerance)return n;
+   return n+(pointInContour(q,b)?1:0);
+  },0);
   c.role=c.depth%2?'hole':'outer';area+=(c.depth%2?-1:1)*c.area;
  }
  const complete=issues.length===0;

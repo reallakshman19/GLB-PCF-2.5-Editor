@@ -10,10 +10,99 @@
  * fidelity in tables, BOMs, and engineering annotations.
  */
 
-const FONT_FAMILY = '500 96px "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif';
+import { resolveCanvasTextStyle, drawCanvasTextLines } from './cad-text-atlas.js';
+
 const BASE_FONT_SIZE = 96;
 const LINE_HEIGHT_PX = 120;
 const PADDING_X = 12;
+const MAX_STANDALONE_DIM = 2048;
+
+function applyUvRect(geometry, rect) {
+  const uv = geometry?.attributes?.uv;
+  if (!uv || typeof uv.setXY !== 'function' || !rect) return false;
+  const du = rect.u1 - rect.u0;
+  const dv = rect.v1 - rect.v0;
+  for (let i = 0; i < uv.count; i++) {
+    const u = typeof uv.getX === 'function' ? uv.getX(i) : uv.array[i * 2];
+    const v = typeof uv.getY === 'function' ? uv.getY(i) : uv.array[i * 2 + 1];
+    uv.setXY(i, rect.u0 + u * du, rect.v0 + v * dv);
+  }
+  uv.needsUpdate = true;
+  return true;
+}
+
+function buildPlanarTextMesh({ texture, cellW, cellH, padX, textWidthPx, baselineY, lineHeightPx, fontPx, lineCount, uvRect }, prim, THREE, height) {
+  const pxToUnits = height / fontPx;
+  const planeW = cellW * pxToUnits;
+  const planeH = cellH * pxToUnits;
+  const textWidthUnits = textWidthPx * pxToUnits;
+  const leftPaddingUnits = padX * pxToUnits;
+  const firstBaselineOffsetUnits = (cellH - baselineY) * pxToUnits;
+  const lastBaselineY = baselineY + (lineCount - 1) * lineHeightPx;
+  const lastBaselineOffsetUnits = (cellH - lastBaselineY) * pxToUnits;
+  const blockHeightUnits = height + (lineCount - 1) * lineHeightPx * pxToUnits;
+
+  const hAlign = String(prim.hAlign || 'LEFT').toUpperCase();
+  let originX = leftPaddingUnits;
+  if (hAlign === 'CENTER' || hAlign === 'MIDDLE') originX = planeW / 2;
+  else if (hAlign === 'RIGHT') originX = leftPaddingUnits + textWidthUnits;
+
+  let originY = firstBaselineOffsetUnits;
+  const vAlign = String(prim.vAlign || 'BASELINE').toUpperCase();
+  if (vAlign === 'BOTTOM') originY = Math.max(0, lastBaselineOffsetUnits - 16 * (height / BASE_FONT_SIZE));
+  else if (vAlign === 'MIDDLE') originY = lastBaselineOffsetUnits + blockHeightUnits * 0.5 - 8 * (height / BASE_FONT_SIZE);
+  else if (vAlign === 'TOP') originY = firstBaselineOffsetUnits + height;
+
+  const geometry = new THREE.PlaneGeometry(planeW, planeH);
+  if (uvRect && !applyUvRect(geometry, uvRect)) {
+    geometry.dispose?.();
+    return null;
+  }
+  geometry.translate(-originX + planeW / 2, -originY + planeH / 2, 0);
+
+  const material = new THREE.MeshBasicMaterial({
+    map: texture,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    alphaTest: 0.02,
+  });
+
+  const mesh = new THREE.Mesh(geometry, material);
+  const pos = prim.position || { x: 0, y: 0, z: 0 };
+  mesh.position.set(pos.x, pos.y, pos.z || 0);
+
+  const rotZ = Number(prim.rotationRad) || 0;
+  const ax = prim.xAxis, ay = prim.yAxis;
+  if (ax && ay && (Math.abs(ax.z || 0) > 1e-6 || Math.abs(ay.z || 0) > 1e-6) &&
+      typeof THREE.Vector3 === 'function' && typeof THREE.Matrix4 === 'function' && mesh.quaternion?.setFromRotationMatrix) {
+    const u = new THREE.Vector3(ax.x, ax.y, ax.z || 0).normalize();
+    const v = new THREE.Vector3(ay.x, ay.y, ay.z || 0).normalize();
+    const n = new THREE.Vector3().crossVectors(u, v).normalize();
+    if (n.lengthSq() > 1e-8) {
+      mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(u, v, n));
+      mesh.userData = { ...(mesh.userData || {}), isCadLabel: true };
+      return mesh;
+    }
+  }
+  mesh.rotation.z = rotZ;
+  mesh.userData = { ...(mesh.userData || {}), isCadLabel: true };
+  return mesh;
+}
+
+function buildFallbackTextOutline(prim, height, THREE) {
+  const pos = prim.position || { x: 0, y: 0, z: 0 };
+  const geo = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(pos.x, pos.y, pos.z || 0),
+    new THREE.Vector3(pos.x + height, pos.y, pos.z || 0),
+  ]);
+  const mat = new THREE.LineBasicMaterial({
+    color: Number.isFinite(prim.style?.color) ? prim.style.color : 0xffffff,
+  });
+  const line = new THREE.Line(geo, mat);
+  line.userData = { ...(line.userData || {}), isCadLabel: true };
+  return line;
+}
 
 /**
  * Resolves color for a text primitive.
@@ -55,114 +144,102 @@ export function buildCadPlanarText(prim, THREE, options = {}) {
   const widthFactor = Number.isFinite(Number(prim.widthFactor)) && Number(prim.widthFactor) > 0
     ? Number(prim.widthFactor)
     : 1.0;
+  const hAlign = String(prim.hAlign || 'LEFT').toUpperCase();
+  const colorHex = resolveTextColorHex(prim, options.theme);
+  const fontMeta = prim.fontMeta || (prim.obliqueAngle ? { oblique: prim.obliqueAngle } : null);
+  const typo = resolveCanvasTextStyle(fontMeta);
 
-  // Browser / DOM Canvas Path
-  if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+  if (options.textAtlas && !options.textAtlas._uvUnsupported && typeof THREE?.PlaneGeometry === 'function') {
+    let uvMismatch = false;
     try {
-      const canvas = document.createElement('canvas');
-      const ctx = canvas.getContext('2d', { willReadFrequently: false });
-      if (ctx) {
-        const lines = text.split(/\r?\n/);
-        ctx.font = FONT_FAMILY;
-        const lineWidths = lines.map((line) => ctx.measureText(line).width);
-        const textWidthPx = Math.max(...lineWidths, 10) * widthFactor;
-
-        // Texture dimensions with generous headroom for crisp multi-line downsampling
-        const lineCount = Math.max(1, lines.length);
-        const canvasW = Math.ceil(textWidthPx + PADDING_X * 2);
-        const canvasH = Math.max(136, Math.ceil((lineCount - 1) * LINE_HEIGHT_PX + BASE_FONT_SIZE + 40));
-        canvas.width = canvasW;
-        canvas.height = canvasH;
-
-        // Re-set font after canvas dimension resize
-        ctx.font = FONT_FAMILY;
-        ctx.fillStyle = resolveTextColorHex(prim, options.theme);
-        ctx.textBaseline = 'alphabetic';
-
-        const hAlign = String(prim.hAlign || 'LEFT').toUpperCase();
-        const baselineY = 100;
-        if (hAlign === 'CENTER' || hAlign === 'MIDDLE') {
-          ctx.textAlign = 'center';
-        } else if (hAlign === 'RIGHT') {
-          ctx.textAlign = 'right';
-        } else {
-          ctx.textAlign = 'left';
-        }
-        const drawX = hAlign === 'CENTER' || hAlign === 'MIDDLE'
-          ? canvasW / 2
-          : (hAlign === 'RIGHT' ? canvasW - PADDING_X : PADDING_X);
-        lines.forEach((line, idx) => {
-          ctx.fillText(line, drawX, baselineY + idx * LINE_HEIGHT_PX);
-        });
-
-        const texture = new THREE.CanvasTexture(canvas);
-        texture.generateMipmaps = true;
-        texture.minFilter = THREE.LinearMipmapLinearFilter;
-        texture.magFilter = THREE.LinearFilter;
-
-        // Physical dimensions in CAD drawing units (mm)
-        const pxToUnits = height / BASE_FONT_SIZE;
-        const planeW = canvasW * pxToUnits;
-        const planeH = canvasH * pxToUnits;
-        const textWidthUnits = textWidthPx * pxToUnits;
-        const leftPaddingUnits = PADDING_X * pxToUnits;
-        const firstBaselineOffsetUnits = (canvasH - baselineY) * pxToUnits;
-        const lastBaselineY = baselineY + (lineCount - 1) * LINE_HEIGHT_PX;
-        const lastBaselineOffsetUnits = (canvasH - lastBaselineY) * pxToUnits;
-        const blockHeightUnits = height + (lineCount - 1) * LINE_HEIGHT_PX * pxToUnits;
-
-        // Calculate anchor offset relative to (0, 0)
-        let originX = leftPaddingUnits;
-        if (hAlign === 'CENTER' || hAlign === 'MIDDLE') {
-          originX = planeW / 2;
-        } else if (hAlign === 'RIGHT') {
-          originX = leftPaddingUnits + textWidthUnits;
-        }
-
-        let originY = firstBaselineOffsetUnits;
-        const vAlign = String(prim.vAlign || 'BASELINE').toUpperCase();
-        if (vAlign === 'BOTTOM') {
-          originY = Math.max(0, lastBaselineOffsetUnits - 16 * pxToUnits);
-        } else if (vAlign === 'MIDDLE') {
-          originY = lastBaselineOffsetUnits + blockHeightUnits * 0.5 - 8 * pxToUnits;
-        } else if (vAlign === 'TOP') {
-          originY = firstBaselineOffsetUnits + height;
-        }
-
-        const geometry = new THREE.PlaneGeometry(planeW, planeH);
-        // Translate so geometry local origin (0, 0, 0) is at exact baseline anchor point
-        geometry.translate(-originX + planeW / 2, -originY + planeH / 2, 0);
-
-        const material = new THREE.MeshBasicMaterial({
-          map: texture,
-          transparent: true,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-          alphaTest: 0.02,
-        });
-
-        const mesh = new THREE.Mesh(geometry, material);
-        const pos = prim.position || { x: 0, y: 0, z: 0 };
-        mesh.position.set(pos.x, pos.y, pos.z || 0);
-
-        const rotZ = Number(prim.rotationRad) || 0;
-        mesh.rotation.z = rotZ;
-
-        return mesh;
+      const slot = options.textAtlas.allocate({ text, widthFactor, hAlign, colorHex, fontMeta });
+      if (slot) {
+        const mesh = buildPlanarTextMesh({
+          texture: slot.texture,
+          cellW: slot.cellW,
+          cellH: slot.cellH,
+          padX: slot.padX,
+          textWidthPx: slot.textWidthPx,
+          baselineY: slot.baselineY,
+          lineHeightPx: slot.lineHeightPx,
+          fontPx: slot.effFontPx,
+          lineCount: slot.lineCount,
+          uvRect: slot,
+        }, prim, THREE, height);
+        if (mesh) return mesh;
+        options.textAtlas._uvUnsupported = true;
+        uvMismatch = true;
       }
     } catch {
-      // Fallback if canvas context fails
+      uvMismatch = true;
+    }
+    if (!uvMismatch) {
+      return buildFallbackTextOutline(prim, height, THREE);
     }
   }
 
-  // Headless / Node.js fallback: simple bounding marker for unit tests
-  const pos = prim.position || { x: 0, y: 0, z: 0 };
-  const geo = new THREE.BufferGeometry().setFromPoints([
-    new THREE.Vector3(pos.x, pos.y, pos.z || 0),
-    new THREE.Vector3(pos.x + height, pos.y, pos.z || 0),
-  ]);
-  const mat = new THREE.LineBasicMaterial({
-    color: Number.isFinite(prim.style?.color) ? prim.style.color : 0xffffff,
-  });
-  return new THREE.Line(geo, mat);
+  // Standalone / DOM Canvas Path (bounded to MAX_STANDALONE_DIM with mipmaps disabled)
+  if (typeof document !== 'undefined' && typeof document.createElement === 'function' && typeof THREE?.CanvasTexture === 'function') {
+    try {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas?.getContext?.('2d', { willReadFrequently: false });
+      if (ctx) {
+        const lines = text.split(/\r?\n/);
+        const lineCount = Math.max(1, lines.length);
+        ctx.font = typo.buildCssFont(BASE_FONT_SIZE);
+        const shearPad = Math.abs(Math.tan((typo.oblique * Math.PI) / 180)) * BASE_FONT_SIZE * 0.5;
+        const lineWidths = lines.map((line) => ctx.measureText(line).width);
+        const rawTextW = Math.max(...lineWidths, 10) * widthFactor + shearPad;
+        const rawCanvasW = Math.ceil(rawTextW + PADDING_X * 2);
+        const rawCanvasH = Math.max(136, Math.ceil((lineCount - 1) * LINE_HEIGHT_PX + BASE_FONT_SIZE + 40));
+
+        const fitScale = Math.min(1, MAX_STANDALONE_DIM / Math.max(rawCanvasW, 1), MAX_STANDALONE_DIM / Math.max(rawCanvasH, 1));
+        const fontPx = BASE_FONT_SIZE * fitScale;
+        const lineHeightPx = LINE_HEIGHT_PX * fitScale;
+        const padX = PADDING_X * fitScale;
+        const baselineY = 100 * fitScale;
+        const textWidthPx = rawTextW * fitScale;
+        const canvasW = Math.max(4, Math.ceil(rawCanvasW * fitScale));
+        const canvasH = Math.max(4, Math.ceil(rawCanvasH * fitScale));
+        canvas.width = canvasW;
+        canvas.height = canvasH;
+
+        ctx.font = typo.buildCssFont(fitScale === 1 ? BASE_FONT_SIZE : fontPx);
+        ctx.fillStyle = colorHex;
+        ctx.textBaseline = 'alphabetic';
+        ctx.textAlign = (hAlign === 'CENTER' || hAlign === 'MIDDLE')
+          ? 'center'
+          : (hAlign === 'RIGHT' ? 'right' : 'left');
+        const drawX = (hAlign === 'CENTER' || hAlign === 'MIDDLE')
+          ? canvasW / 2
+          : (hAlign === 'RIGHT' ? canvasW - padX : padX);
+        drawCanvasTextLines(ctx, lines, {
+          hAlign, widthFactor, drawX, baselineY, lineHeightPx, fontPx, typo, offsetX: 0, offsetY: 0,
+        });
+
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.generateMipmaps = false;
+        texture.minFilter = THREE.LinearFilter;
+        texture.magFilter = THREE.LinearFilter;
+
+        const mesh = buildPlanarTextMesh({
+          texture,
+          cellW: canvasW,
+          cellH: canvasH,
+          padX,
+          textWidthPx,
+          baselineY,
+          lineHeightPx,
+          fontPx,
+          lineCount,
+          uvRect: null,
+        }, prim, THREE, height);
+        if (mesh) return mesh;
+      }
+    } catch {
+      // Fallback to headless outline marker if canvas context fails
+    }
+  }
+
+  return buildFallbackTextOutline(prim, height, THREE);
 }

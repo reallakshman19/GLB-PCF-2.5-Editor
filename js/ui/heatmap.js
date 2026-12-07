@@ -106,11 +106,65 @@ export function applyHeatmap(scene, field, components) {
   });
 }
 
+const CAD_CAT_PALETTE = [0x0284c7, 0x16a34a, 0xea580c, 0x9333ea, 0xdb2777, 0xd97706, 0x0d9488, 0xdc2626];
+
+function cadCategoryColor(label) {
+  let h = 2166136261;
+  const s = String(label || '0');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return CAD_CAT_PALETTE[(h >>> 0) % CAD_CAT_PALETTE.length];
+}
+
+function measureCadObjSpan(obj, ud) {
+  if (Number.isFinite(ud.radius) && ud.radius > 0) return ud.radius * 2;
+  if (Number.isFinite(ud.length) && ud.length > 0) return ud.length;
+  const geom = obj?.geometry;
+  if (geom) {
+    if (!geom.boundingBox) geom.computeBoundingBox?.();
+    if (geom.boundingBox && !geom.boundingBox.isEmpty()) {
+      return geom.boundingBox.min.distanceTo(geom.boundingBox.max);
+    }
+  }
+  return null;
+}
+
+export function applyCadHeatmap(scene, field) {
+  if (!scene) return 0;
+  let min = Infinity, max = -Infinity;
+  const rows = [];
+  scene.traverse((obj) => {
+    if ((!obj.isMesh && !obj.isLine && !obj.isPoints) || !obj.material) return;
+    let cur = obj, ud = null;
+    while (cur && !ud) {
+      if (cur.userData?.compId || cur.userData?.sourceEntityId) ud = cur.userData;
+      cur = cur.parent;
+    }
+    if (!ud) return;
+    const metric = field === 'OD' ? measureCadObjSpan(obj, ud) : null;
+    if (metric != null && metric > 0) { min = Math.min(min, metric); max = Math.max(max, metric); }
+    rows.push({ obj, ud, metric });
+  });
+  const span = max - min || 1;
+  for (const { obj, ud, metric } of rows) {
+    let colorHex = 0x0284c7;
+    if (field === 'material') colorHex = cadCategoryColor(ud.layer || ud.type || '0');
+    else if (metric != null && Number.isFinite(min) && max > min) colorHex = heatMapColor((metric - min) / span);
+    else colorHex = cadCategoryColor(ud.type || ud.layer || '0');
+    captureOriginalColor(obj);
+    if (Array.isArray(obj.material)) obj.material.forEach((m) => setMaterialColor(m, colorHex));
+    else setMaterialColor(obj.material, colorHex);
+  }
+  return rows.length;
+}
+
 export function clearHeatmap(scene) {
   if (!scene) return;
 
   scene.traverse(obj => {
-    if (!obj.isMesh || !obj.material) return;
+    if ((!obj.isMesh && !obj.isLine && !obj.isPoints) || !obj.material) return;
 
     if (Array.isArray(obj.material)) {
       const orig = Array.isArray(obj.userData._origColor) ? obj.userData._origColor : [];

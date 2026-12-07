@@ -7,6 +7,7 @@
  */
 
 import { buildCadPlanarText } from './cad-text-builder.js';
+import { CadTextAtlas } from './cad-text-atlas.js';
 import { computeHatchPatternLines } from '../../core/geometry/cad-primitive-generators.js';
 
 const DEFAULT_LINE_COLOR = 0xffffff;
@@ -54,6 +55,8 @@ function createPrimitiveObject(prim, THREE, options = {}) {
   switch (type) {
     case 'text':
     case 'mtext':
+    case 'attrib':
+    case 'attdef':
       return createTextObject(prim, THREE, options);
 
     case 'point': {
@@ -87,6 +90,11 @@ function createPrimitiveObject(prim, THREE, options = {}) {
           prim.arrow.tip,
         ].map((p) => new THREE.Vector3(p.x, p.y, p.z || 0));
         grp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(aPts), new THREE.LineBasicMaterial({ color })));
+      }
+      if (prim.text && rawPoints.length >= 2) {
+        const tip = rawPoints[rawPoints.length - 1];
+        const txt = createTextObject({ text: prim.text, position: { x: tip.x + 80, y: tip.y, z: tip.z || 0 }, height: prim.height || 180, style: prim.style }, THREE, options);
+        if (txt) { txt.userData = { ...(txt.userData || {}), isCadLabel: true }; grp.add(txt); }
       }
       return grp;
     }
@@ -169,7 +177,10 @@ function createPrimitiveObject(prim, THREE, options = {}) {
       if (prim.text && labelPos) {
         const h = Math.max(120, Math.min(span * 0.075, 220));
         const txt = createTextObject({ text: prim.text, position: labelPos, height: h, rotation: rotDeg, style: prim.style }, THREE, options);
-        if (txt) grp.add(txt);
+        if (txt) {
+          txt.userData = { ...(txt.userData || {}), isCadLabel: true };
+          grp.add(txt);
+        }
       }
       return grp.children.length ? grp : null;
     }
@@ -234,9 +245,19 @@ export function buildCadScene(renderModel, THREE, options = {}) {
     return root;
   }
 
+  const ownedAtlas = !options.textAtlas && typeof THREE?.CanvasTexture === 'function'
+    ? new CadTextAtlas(THREE, { maxTextureSize: options.maxTextureSize })
+    : null;
+  if (ownedAtlas) {
+    root.userData = { ...(root.userData || {}), _ownedTextAtlas: ownedAtlas };
+  }
+  const sceneOptions = options.textAtlas
+    ? options
+    : { ...options, textAtlas: ownedAtlas };
+
   for (const prim of renderModel.primitives) {
     if (!prim) continue;
-    const obj = createPrimitiveObject(prim, THREE, options);
+    const obj = createPrimitiveObject(prim, THREE, sceneOptions);
     if (!obj) continue;
 
     if (prim.style && prim.style.visible === false) {
@@ -244,6 +265,7 @@ export function buildCadScene(renderModel, THREE, options = {}) {
     }
 
     const sourceEntityId = prim.sourceEntityId || `dxf:entity:unknown`;
+    const isLabelType = prim.type === 'text' || prim.type === 'mtext' || prim.type === 'attrib' || prim.type === 'attdef';
     obj.userData = {
       compId: sourceEntityId,
       sourceEntityId,
@@ -254,10 +276,15 @@ export function buildCadScene(renderModel, THREE, options = {}) {
       length: prim.length,
       radius: prim.radius,
       text: prim.text,
+      isCadLabel: isLabelType,
       position: prim.position,
       start: prim.start,
       end: prim.end,
     };
+    if (options.labelsVisible === false) {
+      if (isLabelType) obj.visible = false;
+      else obj.traverse?.((c) => { if (c.userData?.isCadLabel) c.visible = false; });
+    }
 
     root.add(obj);
   }

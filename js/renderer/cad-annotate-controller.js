@@ -14,6 +14,8 @@
 import { DxfEntity } from '../../formats/dxf/model/dxf-entity.js';
 import { AddEntityCommand, CompositeCadCommand } from '../../core/commands/cad/index.js';
 import { buildRegularPolygonVertices } from '../../core/geometry/cad-primitive-generators.js';
+import { getDocumentUnitLabel } from '../../core/geometry/cad-unit-format.js';
+import { CadInlineTextPrompt } from '../ui/cad/cad-inline-text-prompt.js';
 
 export const CadAnnotateTool = Object.freeze({
   DIM_LINEAR: 'DIM_LINEAR',
@@ -38,6 +40,7 @@ export class CadAnnotateController {
     snapController = null,
     onPromptChange = null,
     emit = null,
+    standaloneKeyEvents = true,
   } = {}) {
     this.container = container;
     this.renderer = renderer;
@@ -46,17 +49,23 @@ export class CadAnnotateController {
     this.snapController = snapController;
     this.onPromptChange = onPromptChange || (() => {});
     this.emit = emit || (() => {});
+    this._standaloneKeyEvents = standaloneKeyEvents !== false;
 
     this.activeTool = null;
     this.points = [];
     this.targetCurve = null;
     this.textHeight = 220;
+    this.mtextText = 'PIPE NOTE';
+    this.leaderText = 'NOTE';
     this.pendingText = 'PIPE NOTE';
+    this._explicitMtext = false;
+    this._explicitLeader = false;
     this.unitSuffix = 'mm';
-    this.hatchPattern = 'ANSI31';
-    this.hatchSolid = false;
+    this.unitExplicit = false;
+    this.hatchPattern = 'ANSI31'; this.hatchSolid = false; this.hatchAngle = 45; this.hatchScale = 1;
+    this._textPrompt = this.container ? new CadInlineTextPrompt({ container: this.container }) : null;
 
-    this.THREE = renderer?._three || (typeof window !== 'undefined' && window.THREE) || null;
+    this.THREE = renderer?.getThree?.() || renderer?._three || (typeof window !== 'undefined' && window.THREE) || null;
     this._previewGroup = null;
     this._initPreviewGroup();
 
@@ -83,7 +92,7 @@ export class CadAnnotateController {
     };
     container.addEventListener('click', this._boundHandlers.click);
     container.addEventListener('pointermove', this._boundHandlers.move);
-    window.addEventListener('keydown', this._boundHandlers.keydown);
+    if (this._standaloneKeyEvents) window.addEventListener('keydown', this._boundHandlers.keydown);
   }
 
   detachEvents() {
@@ -100,6 +109,18 @@ export class CadAnnotateController {
     return Boolean(this.activeTool);
   }
 
+  _docUnit() {
+    return this.unitExplicit ? this.unitSuffix : getDocumentUnitLabel(this.cadSession?.document);
+  }
+
+  setPendingText(toolName, text) {
+    const clean = String(text || '').trim() || 'NOTE';
+    const up = String(toolName || '').toUpperCase();
+    if (up === CadAnnotateTool.LEADER) { this.leaderText = clean; this._explicitLeader = true; }
+    else { this.mtextText = clean; this.pendingText = clean; this._explicitMtext = true; }
+    this._updatePrompt();
+  }
+
   activateTool(toolName, options = {}) {
     const upper = String(toolName || '').toUpperCase();
     if (!Object.values(CadAnnotateTool).includes(upper)) {
@@ -109,9 +130,11 @@ export class CadAnnotateController {
     this.activeTool = upper;
     this.points = [];
     this.targetCurve = null;
+    this._explicitMtext = false;
+    this._explicitLeader = false;
     if (Number.isFinite(options.height) && options.height > 0) this.textHeight = options.height;
-    if (typeof options.text === 'string' && options.text.trim()) this.pendingText = options.text.trim();
-    if (typeof options.unitSuffix === 'string') this.unitSuffix = options.unitSuffix;
+    if (typeof options.text === 'string' && options.text.trim()) this.setPendingText(upper, options.text);
+    if (typeof options.unitSuffix === 'string') { this.unitSuffix = options.unitSuffix; this.unitExplicit = true; } else { this.unitExplicit = false; }
     if (this.container) this.container.style.cursor = 'crosshair';
     this._updatePrompt();
     this.emit('debug:trace', { scope: 'cad-annotate', event: 'TOOL_ACTIVATE', ok: true, timestamp: Date.now(), details: { tool: upper } });
@@ -119,6 +142,7 @@ export class CadAnnotateController {
   }
 
   cancelTool() {
+    this._textPrompt?.close?.();
     if (!this.activeTool) return;
     const prior = this.activeTool;
     this.activeTool = null;
@@ -134,11 +158,11 @@ export class CadAnnotateController {
   _updatePrompt() {
     if (!this.activeTool) return;
     if (this.activeTool === CadAnnotateTool.MTEXT) {
-      this.onPromptChange(`MTEXT ("${this.pendingText}"): Click text insertion point [Esc: Cancel]`);
+      this.onPromptChange(`MTEXT ("${this.mtextText}"): Click text point [type text or T=.. in CMD, Esc: Cancel]`);
     } else if (this.activeTool === CadAnnotateTool.LEADER) {
       this.onPromptChange(this.points.length === 0
-        ? `LEADER ("${this.pendingText}"): Click arrow tip point [type text or coords, Esc: Cancel]`
-        : `LEADER ("${this.pendingText}"): Click landing point [Esc: Cancel]`);
+        ? `LEADER ("${this.leaderText}"): Click arrow tip point [Esc: Cancel]`
+        : `LEADER ("${this.leaderText}"): Click landing point [Esc: Cancel]`);
     } else if (this.activeTool === CadAnnotateTool.HATCH) {
       const pat = this.hatchSolid ? 'SOLID' : this.hatchPattern;
       this.onPromptChange(`HATCH (${pat}): Click inside or on closed Polyline / Circle [SOLID|ANSI31, Esc: Cancel]`);
@@ -198,12 +222,35 @@ export class CadAnnotateController {
 
   handlePointerClick(ev) {
     if (!this.activeTool || !this.cadSession?.hasDocument?.()) return;
-    if (ev.target?.closest?.('.hud-overlay, .masterdb-popup-portal, .hifi-layer-panel, #hifi-cad-cmdbar')) return;
+    if (ev.target?.closest?.('.hud-overlay, .masterdb-popup-portal, .hifi-layer-panel, #hifi-cad-cmdbar, .cad-inline-text-prompt')) return;
     const rawPt = this._pickWorldPoint(ev, 0) || { x: 0, y: 0, z: 0 };
     const shiftKey = Boolean(ev?.shiftKey);
     const shouldResolve = this.snapController?.shouldResolvePoint?.(shiftKey) ?? this.snapController?.isSnapEnabled?.();
     const snap = shouldResolve ? this.snapController.resolveSnap(rawPt, this.points[0], { shiftKey }) : null;
     const pt = snap?.point || rawPt;
+    if (this.activeTool === CadAnnotateTool.MTEXT && !this._explicitMtext && this._textPrompt) {
+      const rect = this.container.getBoundingClientRect();
+      this._textPrompt.open({
+        screenX: ev.clientX - rect.left + 8, screenY: ev.clientY - rect.top + 8,
+        worldPt: pt, renderer: this.renderer,
+        initialText: this.mtextText, multiline: true, title: 'MTEXT Annotation',
+        onCommit: (txt) => { this.mtextText = txt; this.processAction(pt, null, { text: txt }); },
+      });
+      ev.stopPropagation();
+      return;
+    }
+    if (this.activeTool === CadAnnotateTool.LEADER && this.points.length === 1 && !this._explicitLeader && this._textPrompt) {
+      const rect = this.container.getBoundingClientRect();
+      this._textPrompt.open({
+        screenX: ev.clientX - rect.left + 8, screenY: ev.clientY - rect.top + 8,
+        worldPt: pt, renderer: this.renderer,
+        initialText: this.leaderText, multiline: false, title: 'LEADER Callout',
+        onCommit: (txt) => { this.leaderText = txt; this.processAction(pt, null, { text: txt }); },
+        onCancel: () => { this.points = []; this._clearPreview(); this._updatePrompt(); },
+      });
+      ev.stopPropagation();
+      return;
+    }
     let target = null;
     if (this.activeTool === CadAnnotateTool.DIM_RADIUS && !this.targetCurve) target = this._findNearbyCurve(pt);
     else if (this.activeTool === CadAnnotateTool.HATCH) target = this._findNearbyBoundary(pt);
@@ -216,7 +263,7 @@ export class CadAnnotateController {
     const p = { x: point.x, y: point.y, z: point.z ?? 0 };
 
     if (this.activeTool === CadAnnotateTool.MTEXT) {
-      const text = options.text || this.pendingText;
+      const text = options.text || this.mtextText;
       const height = options.height || this.textHeight;
       return this._commitMText(p, text, height);
     }
@@ -228,7 +275,7 @@ export class CadAnnotateController {
         return { step: 2, point: p };
       }
       const [tip, landing] = this.points;
-      const res = this._commitLeader(tip, landing, options.text || this.pendingText, options.height || this.textHeight);
+      const res = this._commitLeader(tip, landing, options.text || this.leaderText, options.height || this.textHeight);
       this.points = [];
       this._clearPreview();
       return res;
@@ -327,7 +374,7 @@ export class CadAnnotateController {
     const tB1 = { x: ext2.x - (ux + nx) * tick * 0.5, y: ext2.y - (uy + ny) * tick * 0.5, z };
     const tB2 = { x: ext2.x + (ux + nx) * tick * 0.5, y: ext2.y + (uy + ny) * tick * 0.5, z };
 
-    return { p1, p2, ext1, ext2, extEnd1, extEnd2, midDim, textPos, tA1, tA2, tB1, tB2, value, h, rotDeg, text: fmtDimValue(value, this.unitSuffix) };
+    return { p1, p2, ext1, ext2, extEnd1, extEnd2, midDim, textPos, tA1, tA2, tB1, tB2, value, h, rotDeg, text: fmtDimValue(value, this._docUnit()) };
   }
 
   _extendBeyond(origin, target, over) {
@@ -349,7 +396,7 @@ export class CadAnnotateController {
     const outLen = Math.max(r * 1.45, d);
     const pOut = { x: c.x + outLen * ux, y: c.y + outLen * uy, z: c.z ?? 0 };
     const h = Math.max(120, Math.min(r * 0.25, this.textHeight));
-    return { center: c, r, pEdge, pOut, h, text: `R${fmtDimValue(r, this.unitSuffix)}` };
+    return { center: c, r, pEdge, pOut, h, text: `R${fmtDimValue(r, this._docUnit())}` };
   }
 
   _commitLinearOrAlignedDim(mode, p1, p2, p3) {
@@ -477,7 +524,7 @@ export class CadAnnotateController {
       type: 'HATCH',
       layerId,
       geometry: { boundaries: [{ points: pts }], elevation: g.elevation ?? 0 },
-      attributes: { patternName, isSolid, scale: Number(options.scale ?? 1) || 1, angle: Number(options.angle ?? 45) },
+      attributes: { patternName, isSolid, scale: Number(options.scale ?? this.hatchScale ?? 1) || 1, angle: Number(options.angle ?? this.hatchAngle ?? 45) },
       state: { generated: true, modified: true },
     });
     return this._commitEntity(hatch, 'HATCH_COMMIT', { patternName, isSolid });
@@ -526,7 +573,7 @@ export class CadAnnotateController {
     const mat = new this.THREE.LineBasicMaterial({ color: 0x38bdf8, depthTest: false });
     this._previewGroup.add(new this.THREE.LineSegments(geom, mat));
     this._previewGroup.visible = true;
-    this.renderer?._renderScene?.();
+    this.renderer?.renderNow?.();
   }
 
   _clearPreview() {
@@ -542,6 +589,7 @@ export class CadAnnotateController {
 
   destroy() {
     this.cancelTool();
+    this._textPrompt?.close?.();
     this.detachEvents();
     if (this._previewGroup && this.renderer) this.renderer.removeOverlayGroup?.(this._previewGroup);
   }

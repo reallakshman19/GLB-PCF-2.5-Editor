@@ -124,6 +124,7 @@ function updateCanvasOverlays(state) {
   const snapMode = byId(VIEWER_UI_IDS.snapMode);
   const orthoMode = byId(VIEWER_UI_IDS.orthoMode);
   const polarMode = byId(VIEWER_UI_IDS.polarMode);
+  const escMode = byId(VIEWER_UI_IDS.escMode);
   const activeProfile = byId(VIEWER_UI_IDS.activeProfile);
 
   if (activeToolPill) {
@@ -151,6 +152,12 @@ function updateCanvasOverlays(state) {
   if (polarMode) {
     polarMode.textContent = `POLAR: ${state.polarEnabled ? `${state.polarIncrementDeg || 45}°` : 'Off'}`;
     polarMode.classList?.toggle?.('active', Boolean(state.polarEnabled));
+  }
+
+  if (escMode) {
+    const stepFirst = state.escChainMode === 'step-first';
+    escMode.textContent = `ESC: ${stepFirst ? '2-Step' : 'Exit'}`;
+    escMode.classList?.toggle?.('active', stepFirst);
   }
 
   if (activeProfile) {
@@ -188,16 +195,19 @@ export function initViewerUiBindings(config) {
     onShowHudArcMode,
     onShowHudEllipseMode,
     onShowHudInsertMode,
+    onShowHudBlockMode,
     onActivateModifyTool,
     onActivateAnnotateTool,
     onToggleSnap,
     onToggleOrtho,
     onTogglePolar,
+    onToggleEscMode,
     onNewDxf,
     onUndo,
     onRedo,
     onAutoBend,
     onAutoTee,
+    onOcrConvert,
     isDirty,
     onPointerMoveCanvas,
   } = config || {};
@@ -345,6 +355,11 @@ export function initViewerUiBindings(config) {
     onTogglePolar?.(Boolean(nextState.polarEnabled));
   }, unsubs);
 
+  bindClick(VIEWER_UI_IDS.escMode, () => {
+    const nextState = store.dispatch({ type: VIEWER_UI_ACTIONS.toggleEscMode });
+    onToggleEscMode?.(nextState.escChainMode);
+  }, unsubs);
+
   bindClick(VIEWER_UI_IDS.layerToggle, () => {
     const nextState = store.dispatch({ type: VIEWER_UI_ACTIONS.toggleLayers });
     onPanelChange?.('layers', Boolean(nextState.layersOpen));
@@ -356,7 +371,7 @@ export function initViewerUiBindings(config) {
   }, unsubs);
 
   bindClick(VIEWER_UI_IDS.viewCube, () => {
-    onCameraAction?.('set-view', 'iso-ne');
+    onCameraAction?.('toggle-view-cube');
   }, unsubs);
 
   queryAll('[data-view]').forEach((button) => {
@@ -381,6 +396,7 @@ export function initViewerUiBindings(config) {
     [VIEWER_UI_IDS.toolFlange, 'flange', () => onShowHudInsertMode?.('FLANGE')],
     [VIEWER_UI_IDS.toolTee, 'tee', () => onShowHudInsertMode?.('TEE')],
     [VIEWER_UI_IDS.toolSupport, 'support', () => onShowHudInsertMode?.('SUPPORT')],
+    [VIEWER_UI_IDS.toolBlock, 'block', () => onShowHudBlockMode?.()],
     [VIEWER_UI_IDS.toolMove, 'move', () => onActivateModifyTool?.('MOVE')],
     [VIEWER_UI_IDS.toolCopy, 'copy', () => onActivateModifyTool?.('COPY')],
     [VIEWER_UI_IDS.toolArray, 'array', () => onActivateModifyTool?.('ARRAY')],
@@ -417,6 +433,7 @@ export function initViewerUiBindings(config) {
 
   bindClick(VIEWER_UI_IDS.convertBend, () => onAutoBend?.(), unsubs);
   bindClick(VIEWER_UI_IDS.convertTee, () => onAutoTee?.(), unsubs);
+  bindClick(VIEWER_UI_IDS.convertOcr, () => onOcrConvert?.(), unsubs);
 
   bindClick(VIEWER_UI_IDS.macroToggle, () => {
     const current = store.getState();
@@ -432,6 +449,31 @@ export function initViewerUiBindings(config) {
     store.dispatch({ type: VIEWER_UI_ACTIONS.setPanelVisibility, panelKey: 'leftPalette', open: nextOpen });
     onPanelChange?.('leftPalette', nextOpen);
   }, unsubs);
+
+  const moreBtn = byId('hifi-left-palette-more');
+  const railContent = byId(VIEWER_UI_IDS.leftPalette)?.querySelector?.('.hifi-rail-content');
+  if (moreBtn && railContent) {
+    const syncMoreLabel = () => {
+      const atBottom = railContent.scrollTop + railContent.clientHeight >= railContent.scrollHeight - 6;
+      const fitsAll = railContent.scrollHeight <= railContent.clientHeight + 2;
+      moreBtn.style.display = fitsAll ? 'none' : 'block';
+      moreBtn.textContent = atBottom ? '▴ Top' : '▾ More';
+    };
+    const onMore = () => {
+      const atBottom = railContent.scrollTop + railContent.clientHeight >= railContent.scrollHeight - 6;
+      railContent.scrollTop = atBottom ? 0 : (railContent.scrollTop + 160);
+      syncMoreLabel();
+    };
+    moreBtn.addEventListener('click', onMore);
+    railContent.addEventListener('scroll', syncMoreLabel);
+    if (typeof window !== 'undefined') window.addEventListener('resize', syncMoreLabel);
+    syncMoreLabel();
+    unsubs.push(() => {
+      moreBtn.removeEventListener('click', onMore);
+      railContent.removeEventListener('scroll', syncMoreLabel);
+      if (typeof window !== 'undefined') window.removeEventListener('resize', syncMoreLabel);
+    });
+  }
 
   bindClick(VIEWER_UI_IDS.rightViewbarToggle, () => {
     const current = store.getState();
@@ -470,6 +512,12 @@ export function initViewerUiBindings(config) {
     },
     setCursorPoint(point) {
       store.dispatch({ type: VIEWER_UI_ACTIONS.setCursorPoint, point });
+    },
+    setActiveViewPreset(preset) {
+      const normalized = String(preset || 'plan').trim().toLowerCase();
+      queryAll('[data-view]').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-view') === normalized);
+      });
     },
     destroy() {
       unsubscribeStore?.();

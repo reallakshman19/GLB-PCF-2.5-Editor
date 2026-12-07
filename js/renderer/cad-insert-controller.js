@@ -99,6 +99,7 @@ export class CadInsertController {
     this.snapController = options.snapController;
     this.onPromptChange = options.onPromptChange || (() => {});
     this.emit = options.emit || (() => {});
+    this._standaloneKeyEvents = options.standaloneKeyEvents !== false;
 
     this.activeComponent = null; // 'VALVE' | 'FLANGE' | 'TEE' | 'SUPPORT'
     this.activeBlockName = null;
@@ -107,7 +108,7 @@ export class CadInsertController {
     this.currentRotation = 0; // in degrees
     this.manualAngleOffset = 0; // user-adjusted angle offset
 
-    this.THREE = options.renderer?._three || (typeof window !== 'undefined' && window.THREE) || null;
+    this.THREE = options.renderer?.getThree?.() || options.renderer?._three || (typeof window !== 'undefined' && window.THREE) || null;
     this._overlayGroup = null;
     this._initOverlayGroup();
 
@@ -129,14 +130,18 @@ export class CadInsertController {
     if (!this.container) return;
     this.container.addEventListener('pointermove', this._boundOnPointerMove);
     this.container.addEventListener('pointerdown', this._boundOnPointerDown);
-    window.addEventListener('keydown', this._boundOnKeyDown);
+    if (this._standaloneKeyEvents && typeof window !== 'undefined') {
+      window.addEventListener('keydown', this._boundOnKeyDown);
+    }
   }
 
   detachEvents() {
     if (!this.container) return;
     this.container.removeEventListener('pointermove', this._boundOnPointerMove);
     this.container.removeEventListener('pointerdown', this._boundOnPointerDown);
-    window.removeEventListener('keydown', this._boundOnKeyDown);
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this._boundOnKeyDown);
+    }
   }
 
   isToolActive() {
@@ -444,6 +449,8 @@ export class CadInsertController {
 
     if (key === 'escape') {
       ev.preventDefault();
+      ev.stopPropagation?.();
+      ev.stopImmediatePropagation?.();
       this.deactivateTool();
       return;
     }
@@ -513,7 +520,7 @@ export class CadInsertController {
     lines.rotation.z = (rotationDeg * Math.PI) / 180;
     this._overlayGroup.add(lines);
     this._overlayGroup.visible = true;
-    this.renderer?._renderScene?.();
+    this.renderer?.renderNow?.();
   }
 
   _clearPreview() {
@@ -525,7 +532,7 @@ export class CadInsertController {
       c.material?.dispose?.();
     }
     this._overlayGroup.visible = false;
-    this.renderer?._renderScene?.();
+    this.renderer?.renderNow?.();
   }
 
   destroy() {
