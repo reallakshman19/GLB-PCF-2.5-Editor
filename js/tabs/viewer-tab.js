@@ -6,6 +6,7 @@ import { getActiveDomain } from '../../core/domain-registry.js';
 import { emit } from '../../core/event-bus.js';
 import { appLogger } from '../debug/logger.js';
 import { createRouteEngine } from '../../editor/route-engine.js';
+import { RouteSpatialClient } from '../../runtime/engineering/spatial-client.js';
 import { createCommand } from '../../editor/command-types.js';
 import { createHudOrchestrator } from '../../hud/hud-orchestrator.js';
 import { createHudCadBridge } from '../../hud/hud-cad-bridge.js';
@@ -26,6 +27,7 @@ let _components = [];
 let _selectedComponentId = null, _selectedComponent = null;
 let _lastLoadMeta = null;
 let _resizeObserver = null;
+let _routeSpatial = null;
 let _viewerUiStore = null, _viewerUiBindings = null, _routeEngine = null, _hudApi = null, _cadHudBridge = null;
 let _masterDbStore = null, _masterDbResolver = null, _masterDbPopup = null, _macroTerminalApi = null;
 let _cegGraph = null, _knownRouteCompIds = new Set(), _routeRenderSnapshot = new Map(), _autoFitEnabled = false;
@@ -338,6 +340,7 @@ function destroyViewerTab() {
   _macroTerminalApi = null;
   _masterDbResolver = null;
   _masterDbStore = null;
+  _routeSpatial?.dispose(); _routeSpatial = null;
   _routeEngine = null;
   _sceneRenderer?.dispose?.();
   _sceneRenderer = null;
@@ -375,6 +378,7 @@ export function getViewerShellApi() {
     getSelectedComponent,
     getLastLoadMeta,
     getRouteEngine,
+    queryRouteSpatial: (point, options) => _routeSpatial?.query(point, options) || Promise.resolve(null),
     getEditorState,
     setComponents,
     appendComponent,
@@ -485,6 +489,7 @@ export function initViewerTab() {
     getMacroTerminal: () => _macroTerminalApi,
   });
   _routeEngine = createRouteEngine();
+  _routeSpatial = new RouteSpatialClient({onWarning: message => appLogger.warn('ROUTE_SPATIAL_WORKER', {message})});
   _masterDbStore = createMasterDbStore();
   _masterDbResolver = createMasterDbResolver(_masterDbStore);
   _masterDbPopup = createMasterDbPopup({ store: _masterDbStore, container: document.body });
@@ -492,6 +497,7 @@ export function initViewerTab() {
     emit('debug:trace', { scope: 'masterdb', event: 'STATE_CHANGE', ok: true, timestamp: Date.now(), details: { rowCount: (state.rows || []).length, open: Boolean(state.open), dirty: Boolean(state.dirty), lastResolution: state.lastResolution || null } });
   });
   _routeEngine.subscribe(() => {
+    _routeSpatial?.sync(_routeEngine.getRoutes());
     const domain = getDomain();
     if (!_sceneRenderer || !domain) return;
     const allDerived = _routeEngine?.getDerivedComponents?.() || [];

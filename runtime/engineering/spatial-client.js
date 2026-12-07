@@ -1,0 +1,70 @@
+/**
+ * One persistent derived worker. Only one message in flight; updates coalesce by
+ * route ID and queries are latest-wins. No full model copies per pointer event.
+ * Failure is advisory: the legacy route authority is never changed here.
+ */
+export class RouteSpatialClient {
+  constructor({workerFactory=()=>new Worker(new URL('./spatial-worker.js',import.meta.url),{type:'module'}),onWarning=()=>{}}={}){
+    this.onWarning=onWarning;this.revision=0;this.ack=0;this.sequence=0;
+    this.routes=new Map();this.dirty=new Map();this.flight=null;this.waiting=null;this.closed=false;
+    try{
+      this.worker=workerFactory();
+      this.worker.onmessage=e=>this.receive(e.data);
+      this.worker.onerror=e=>this.fail(e.message||'Spatial worker failed');
+      this.worker.onmessageerror=()=>this.fail('Spatial worker message failed');
+    }catch(e){this.fail(e.message);}
+  }
+  sync(routes){
+    if(this.closed)return;
+    const next=new Map(routes.map(r=>[r.id,r]));
+    for(const id of this.routes.keys())if(!next.has(id))this.dirty.set(id,null);
+    for(const [id,r] of next)if(this.routes.get(id)!==r)this.dirty.set(id,r);
+    this.routes=next;
+    if(this.dirty.size){this.revision++;this.pump();}
+  }
+  query(point,options={}){
+    if(this.closed)return Promise.resolve(null);
+    if(this.waiting)this.waiting.resolve(null);
+    return new Promise(resolve=>{
+      this.waiting={point:{...point},options:{...options},revision:this.revision,resolve};
+      this.pump();
+    });
+  }
+  pump(){
+    if(this.closed||this.flight)return;
+    let message,job;
+    if(this.dirty.size){
+      const routes=[],removed=[];
+      for(const [id,r] of this.dirty)r?routes.push({id:r.id,nodes:r.nodes,segments:r.segments}):removed.push(id);
+      this.dirty.clear();
+      message={type:'update',baseRevision:this.ack,revision:this.revision,routes,removed};
+    }else if(this.waiting){
+      job=this.waiting;this.waiting=null;
+      if(job.revision!==this.revision){job.resolve(null);return;}
+      message={type:'query',revision:this.revision,point:job.point,options:job.options};
+    }else return;
+    message.id=++this.sequence;
+    this.flight={id:message.id,job,revision:message.revision};
+    this.timer=setTimeout(()=>this.fail('Spatial worker request timed out'),15000);
+    try{this.worker.postMessage(message);}catch(e){this.fail(e.message);}
+  }
+  receive(m){
+    const f=this.flight;if(!f||m.id!==f.id||this.closed)return;
+    clearTimeout(this.timer);
+    if(m.error||m.revision!==f.revision){this.fail(m.error||'Invalid spatial revision');return;}
+    this.flight=null;this.ack=m.revision;
+    if(f.job)f.job.resolve(f.revision===this.revision&&!this.waiting?{...m.result,revision:m.revision}:null);
+    this.pump();
+  }
+  fail(reason){
+    if(this.closed)return;
+    this.dispose();
+    this.onWarning(reason);
+  }
+  dispose(){
+    this.closed=true;clearTimeout(this.timer);
+    this.flight?.job?.resolve(null);this.waiting?.resolve(null);
+    this.flight=null;this.waiting=null;this.dirty.clear();this.routes.clear();
+    this.worker?.terminate();this.worker=null;
+  }
+}

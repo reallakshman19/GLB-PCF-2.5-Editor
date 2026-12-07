@@ -32,7 +32,7 @@ export function registerDefaultRouteHandlers() {
     return patchStateWithRoute(state, [...(state.model?.routes || []), route], route.id, command.type);
   });
   registerCommandHandler(CommandTypes.ROUTE_SEGMENT_ADD, (state, command) => {
-    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = clone(state.model.routes || []), nextRoute = clone(route);
+    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = clone(route);
     const lastNode = nextRoute.nodes[nextRoute.nodes.length - 1], target = resolveTargetPoint(nextRoute, command.payload);
     if (pointsEqual(lastNode, target)) throw new Error('Route segment target matches last node');
     const nextNode = createRouteNode(command.payload.nodeId || uid('node'), target.x, target.y, target.z);
@@ -42,7 +42,7 @@ export function registerDefaultRouteHandlers() {
     return patchStateWithRoute(state, nextRoutes, nextRoute.id, command.type);
   });
   registerCommandHandler(CommandTypes.ROUTE_SEGMENT_EDIT, (state, command) => {
-    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = clone(state.model.routes || []), nextRoute = clone(route);
+    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = clone(route);
     const segment = nextRoute.segments.find((seg) => seg.id === command.payload.segmentId);
     if (!segment) throw new Error(`Segment not found: ${command.payload.segmentId}`);
     const nodeId = command.payload.endpoint === 'from' ? segment.from : segment.to, node = nextRoute.nodes.find((item) => item.id === nodeId);
@@ -52,7 +52,7 @@ export function registerDefaultRouteHandlers() {
     return patchStateWithRoute(state, nextRoutes, nextRoute.id, command.type);
   });
   registerCommandHandler(CommandTypes.ROUTE_NODE_MOVE, (state, command) => {
-    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = clone(state.model.routes || []), nextRoute = clone(route), node = nextRoute.nodes.find((item) => item.id === command.payload.nodeId);
+    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = clone(route), node = nextRoute.nodes.find((item) => item.id === command.payload.nodeId);
     if (!node) throw new Error(`Node not found: ${command.payload.nodeId}`);
     moveNodeAndReclassify(nextRoute, node, command.payload.absolute ? normalizePoint(command.payload.absolute) : { x: node.x + Number(command.payload.dx || 0), y: node.y + Number(command.payload.dy || 0), z: node.z + Number(command.payload.dz || 0) });
     nextRoutes[index] = nextRoute;
@@ -67,7 +67,7 @@ export function registerDefaultRouteHandlers() {
     return patchStateWithRoute(state, [...(state.model?.routes || []), route], route.id, command.type);
   });
   registerCommandHandler(CommandTypes.ROUTE_STRETCH, (state, command) => {
-    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = clone(state.model.routes || []), nextRoute = clone(route), nodeIds = Array.isArray(command.payload.nodeId) ? command.payload.nodeId : [command.payload.nodeId], delta = normalizeAxisDelta(command.payload);
+    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = clone(route), nodeIds = Array.isArray(command.payload.nodeId) ? command.payload.nodeId : [command.payload.nodeId], delta = normalizeAxisDelta(command.payload);
     const nodes = nextRoute.nodes.filter((n) => nodeIds.includes(n.id));
     if (!nodes.length) throw new Error('No valid nodes found for stretch');
     for (const node of nodes) { node.x += delta.dx; node.y += delta.dy; node.z += delta.dz; }
@@ -77,7 +77,7 @@ export function registerDefaultRouteHandlers() {
     return patchStateWithRoute(state, nextRoutes, nextRoute.id, command.type);
   });
   registerCommandHandler(CommandTypes.ROUTE_ROTATE, (state, command) => {
-    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = clone(state.model.routes || []), nextRoute = clone(route);
+    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = clone(route);
     const { pivot, angle, axis, nodeIds } = command.payload;
     if (!pivot || angle === undefined) throw new Error('Rotate requires pivot and angle');
     const p = normalizePoint(pivot), rad = angle * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad);
@@ -93,7 +93,7 @@ export function registerDefaultRouteHandlers() {
     return patchStateWithRoute(state, nextRoutes, nextRoute.id, command.type);
   });
   registerCommandHandler(CommandTypes.ROUTE_BREAK, (state, command) => {
-    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = clone(state.model.routes || []), nextRoute = clone(route), segIndex = nextRoute.segments.findIndex((seg) => seg.id === command.payload.segmentId);
+    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = clone(route), segIndex = nextRoute.segments.findIndex((seg) => seg.id === command.payload.segmentId);
     if (segIndex < 0) throw new Error(`Segment not found: ${command.payload.segmentId}`);
     splitSegmentInRoute(nextRoute, segIndex, command.payload.point);
     nextRoutes[index] = nextRoute;
@@ -110,7 +110,7 @@ export function registerDefaultRouteHandlers() {
     return { model: { ...(state.model || {}), guides: (state.model?.guides || []).filter((g) => !idList.includes(g.id)) } };
   });
   registerCommandHandler(CommandTypes.ROUTE_SPLIT_SEGMENT, (state, command) => {
-    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = clone(state.model.routes || []), nextRoute = clone(route), segIndex = nextRoute.segments.findIndex((seg) => seg.id === command.payload.segmentId);
+    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = clone(route), segIndex = nextRoute.segments.findIndex((seg) => seg.id === command.payload.segmentId);
     if (segIndex < 0) throw new Error(`Segment not found: ${command.payload.segmentId}`);
     splitSegmentInRoute(nextRoute, segIndex, command.payload.point, command.payload.nodeId || uid('node'));
     nextRoutes[index] = nextRoute;
@@ -119,7 +119,7 @@ export function registerDefaultRouteHandlers() {
   registerCommandHandler(CommandTypes.ROUTE_DELETE, (state, command) => {
     const { routeId, segmentId, nodeId } = command.payload;
     if (segmentId || nodeId) {
-      const { index, route } = getRouteOrThrow(state, routeId), nextRoutes = clone(state.model.routes || []), nextRoute = clone(route);
+      const { index, route } = getRouteOrThrow(state, routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = clone(route);
       if (segmentId) nextRoute.segments = nextRoute.segments.filter((s) => s.id !== segmentId);
       if (nodeId) { nextRoute.nodes = nextRoute.nodes.filter((n) => n.id !== nodeId); nextRoute.segments = nextRoute.segments.filter((s) => s.from !== nodeId && s.to !== nodeId); }
       nextRoutes[index] = nextRoute;
@@ -130,7 +130,7 @@ export function registerDefaultRouteHandlers() {
   registerCommandHandler(CommandTypes.INSERT_COMPONENT, (state, command) => modelPatch(state, [...(state.model?.routes || [])], [...(state.model?.components || []), normalizeInlineComponent(command.payload, state)], command.payload.routeId || state.selection?.activeRouteId || null, command.type));
   registerCommandHandler(CommandTypes.DELETE_COMPONENT, (state, command) => modelPatch(state, [...(state.model?.routes || [])], (state.model?.components || []).filter((item) => item.id !== command.payload.id), command.payload.routeId || state.selection?.activeRouteId || null, command.type));
   registerCommandHandler(CommandTypes.AUTO_BEND, (state, command) => {
-    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = clone(state.model.routes || []), nextRoute = ensureRouteFlags(clone(route)), candidate = routeBendCandidate(nextRoute, command.payload.nodeId);
+    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = ensureRouteFlags(clone(route)), candidate = routeBendCandidate(nextRoute, command.payload.nodeId);
     if (!candidate) throw new Error('No eligible bend conversion candidate found');
     if (!nextRoute.convertedBendNodes.includes(candidate.nodeId)) nextRoute.convertedBendNodes.push(candidate.nodeId);
     const payload = buildAutoBendPayload(nextRoute, candidate, command.payload.resolved || {}, command.payload), component = normalizeInlineComponent(payload, { model: state.model, selection: state.selection });
@@ -143,7 +143,7 @@ export function registerDefaultRouteHandlers() {
     return modelPatch(state, nextRoutes, (state.model?.components || []).filter((item) => item.id !== component.id).concat(component), nextRoute.id, command.type);
   });
   registerCommandHandler(CommandTypes.AUTO_TEE, (state, command) => {
-    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = clone(state.model.routes || []), nextRoute = ensureRouteFlags(clone(route));
+    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = ensureRouteFlags(clone(route));
     const candidate = command.payload.candidate || routeTeeCandidate(state.model?.routes || [], nextRoute, command.payload.nodeId);
     if (!candidate) throw new Error('No eligible tee conversion candidate found');
     let targetNodeId = candidate.nodeId;

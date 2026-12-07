@@ -1,0 +1,21 @@
+# Engineering runtime migration E00–E04, increment 1
+
+Base: da3d65508b654a30d6d787ca9f219bb78349c164.
+
+Production route changes retain references to untouched routes. The viewer maintains a
+persistent independent spatial worker with route-level change coalescing and a
+revision-aware query API. Its index is derived, not a second mutation authority.
+The normalized record store and authority worker/client provide transaction deltas,
+reverse dependencies and version-checked undo/redo for the next command migration.
+They do not yet own the existing HUD or macro commands.
+
+The spatial index handles plan projection, true XYZ distances and riser intervals.
+A plan query without elevation reports vertical ambiguity, not a fabricated pick.
+This increment does not implement a full adaptive pool, durable journal, CAD worker
+migration, port/attachment schema, or live asynchronous route mutations. Route-level
+rather than segment-level synchronization remains a scalability limitation for very
+long individual routes. Overflow candidates are scanned for long segment bounds.
+Existing legacy synchronous commands remain the sole live mutation path until a
+command family is migrated. No operation is blocked by diagnostic availability.
+
+Run: node --test tests/engineering-runtime.smoke.mjs
