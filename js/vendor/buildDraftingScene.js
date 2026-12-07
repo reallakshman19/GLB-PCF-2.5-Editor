@@ -1,3 +1,5 @@
+import {reducerBuffers,valveBuffers} from '../../geometry/annular-wall-kernel.js';
+import {wallGeometry} from '../../geometry/annular-fitting-geometry.js';
 import {axialValveBody,hubFlange} from '../../geometry/dimensioned-fitting-bodies.js';
 import {perpendicularTeeWall} from '../../geometry/perpendicular-tee-wall.js';
 import {normalizeRuntimeSettings} from '../../core/engineering/runtime-settings.js';
@@ -217,8 +219,8 @@ export function buildFlangeDraft(comp, theme) {
 export function buildValveDraft(comp, theme) {
   const g=comp.geometry||{};
   if(g.ep1&&g.ep2&&g.valveProfile==='AXISYMMETRIC'){
-   const geo=axialValveBody(toVec3(g.ep1),toVec3(g.ep2),{body:mmToScene(Number(g.valveBodyOdMm)),bore:mmToScene(Number(g.valveBoreMm)),end:mmToScene(Number(g.valveEndOdMm)),bodyLength:mmToScene(Number(g.valveBodyLengthMm)),endLength:mmToScene(Number(g.valveEndLengthMm)),face:mmToScene(Number(g.faceToFaceMm))},fittingPolicy.valveRadialSegments);
-   if(geo){const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'valve')}));setUserData(mesh,comp);return mesh;}
+   const geo=wallGeometry(valveBuffers(comp,fittingPolicy.valveRadialSegments));
+   if(geo){geo.userData.geometryBasis='explicit axisymmetric through-bore valve body profile; internal trim and actuator not modeled';const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'valve')}));setUserData(mesh,comp);return mesh;}
   }
   let origin;
   if (comp.geometry.ep1 && comp.geometry.ep2) {
@@ -263,15 +265,7 @@ export function buildValveDraft(comp, theme) {
 }
 
 export function buildReducerDraft(comp,theme){
- const g=comp.geometry||{},od=componentOutsideDiameter(comp),ratio=pipeInnerRatio(comp),small=Number(g.reducerSmallOdMm),wall=Number(g.reducerSmallWallThicknessMm);
- // The authored reducer contract assigns runIn to the large end and runOut to
- // the small end. Imported eccentric geometry needs an explicit face normal.
- const eccentric=comp.type==='ECCENTRIC-REDUCER'||String(comp.attributes?.SUBTYPE||'').toUpperCase().includes('ECC');
- const axis=eccentric&&g.reducerAxis?toVec3(g.reducerAxis):null;
- if(!g.ep1||!g.ep2||od===null||ratio===null||!(small>0&&small<=od&&wall>0&&wall<small/2)||(eccentric&&!axis))return buildGenericDraft(comp,theme);
- const a=toVec3(g.ep1),b=toVec3(g.ep2);
- if(eccentric){const direction=axis.clone().normalize(),d=b.clone().sub(a),radial=d.clone().addScaledVector(direction,-d.dot(direction));if(Math.abs(radial.length()-mmToScene((od-small)/2))>1e-6)return buildGenericDraft(comp,theme);}
- const geo=taperedWall(a,b,mmToScene(od/2),mmToScene(od/2)*ratio,mmToScene(small/2),mmToScene(small/2-wall),fittingPolicy.reducerRadialSegments,axis);
+ const geo=wallGeometry(reducerBuffers(comp,fittingPolicy.reducerRadialSegments));
  if(!geo)return buildGenericDraft(comp,theme);
  const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'pipe')}));setUserData(mesh,comp);return mesh;
 }

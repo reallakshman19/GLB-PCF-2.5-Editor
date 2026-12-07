@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import {annularSweep} from './annular-fitting-geometry.js';
+import {wallGeometry} from './annular-fitting-geometry.js';
+import {axialValveBuffers} from './annular-wall-kernel.js';
 function frame(a,b){
  const axis=b.clone().sub(a),length=axis.length();if(!(length>0))return null;axis.normalize();
  const u=(Math.abs(axis.x)<.9?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0));u.addScaledVector(axis,-u.dot(axis)).normalize();return {axis,length,u,v:axis.clone().cross(u)};
@@ -7,12 +8,7 @@ function frame(a,b){
 // Explicit axisymmetric valve body profile. No seat, gate, ball, stem or
 // bonnet is inferred from nominal type. All lengths and diameters are data.
 export function axialValveBody(a,b,p,n){
- const f=frame(a,b);if(!f)return null;
- const {body,bore,end,bodyLength,endLength,face}=p,transition=(f.length-bodyLength-2*endLength)/2;
- if(![body,bore,end,bodyLength,endLength,face].every(v=>Number.isFinite(v)&&v>0)||!(body>=end&&end>bore&&transition>1e-9)||Math.abs(face-f.length)>1e-6)return null;
- const stations=[0,endLength,endLength+transition,endLength+transition+bodyLength,f.length-endLength,f.length];
- const radii=[end,end,body,body,end,end].map(v=>v/2);
- const g=annularSweep(stations.map((z,i)=>({center:a.clone().addScaledVector(f.axis,z),u:f.u,v:f.v,outer:radii[i],inner:bore/2})),n);
+ const g=wallGeometry(axialValveBuffers(a,b,p,n));
  if(g)g.userData.geometryBasis='explicit axisymmetric through-bore valve body profile; internal trim and actuator not modeled';
  return g;
 }

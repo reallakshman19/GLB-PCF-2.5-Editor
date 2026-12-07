@@ -11,12 +11,12 @@ export function attachSolidContactAction(container,{getSnapshot,scheduler,isCurr
   button.disabled=true;summary.textContent='Preparing solid geometry snapshot…';body.replaceChildren();
   try{
    const snapshot=await getSnapshot(current);if(!current())return;
-   summary.textContent='Analyzing actual tessellated solid surfaces…';
+   const snapshotWarnings=snapshot.warnings||[];summary.textContent='Analyzing actual tessellated solid surfaces…';
    const dispatch=done=>{
     release=done;
     try{
      worker=new Worker(new URL('../../runtime/engineering/solid-contact-worker.js',import.meta.url),{type:'module'});
-     worker.onmessage=({data:m})=>{if(!current()||m.id!==id)return;finish();if(m.error){summary.textContent=m.error;return;}render(m.result);};
+     worker.onmessage=({data:m})=>{if(!current()||m.id!==id)return;finish();if(m.error){summary.textContent=m.error;return;}render(m.result);for(const warning of snapshotWarnings)body.append(el('p',warning));};
      worker.onerror=e=>{finish();if(current())summary.textContent=e.message||'Solid analysis worker unavailable';};
      timer=setTimeout(()=>{finish();if(current())summary.textContent='Solid contact analysis timed out; no complete result available';},60000);
      worker.postMessage({id,snapshot},solidSnapshotTransfers(snapshot));

@@ -105,7 +105,7 @@ try{
   const actualDomain={...domain,name:'piping'};
   try{
    const direct=await captureSolidContactSnapshot([fitting],actualDomain,null),remote=await captureSolidContactSnapshot([fitting],actualDomain,null,{geometryClient});
-   require(remote.entities.length===1&&remote.geometries.length===1&&!remote.warnings.length,'Geometry worker did not generate fitting');
+   require(remote.entities.length===1&&remote.geometries.length===1&&!remote.warnings.length,'Geometry worker did not generate fitting: '+JSON.stringify({warnings:remote.warnings,excluded:remote.excluded}));
    require(remote.geometries[0].positions instanceof Float64Array&&remote.geometries[0].indices instanceof Uint32Array,'Worker did not return typed geometry');
    require(JSON.stringify(Array.from(remote.geometries[0].positions))===JSON.stringify(Array.from(direct.geometries[0].positions)),'Worker geometry differs from production renderer');
    require(JSON.stringify(remote.entities[0].parts)===JSON.stringify(direct.entities[0].parts),'Worker transforms differ');

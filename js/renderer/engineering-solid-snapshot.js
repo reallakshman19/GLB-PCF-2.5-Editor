@@ -1,3 +1,4 @@
+import {workerGeometryType} from '../../geometry/annular-wall-kernel.js';
 import {pipeShapeKey,unitPipeGeometry} from '../../geometry/hollow-pipe-geometry.js';
 import {canBatchPipe,pipeInstanceMatrix} from './engineering-pipe-batches.js';
 // Collect detached, actual production solid geometry only when analysis is
@@ -37,14 +38,14 @@ export async function captureSolidContactSnapshot(components,domain,referenceRoo
    const c=components[i],g=c.geometry||{},routeId=c.attributes?.ROUTE_ID||c.metadata?.routeId||null,ports=[g.ep1,g.ep2,g.bp].filter(p=>p&&[p.x,p.y,p.z].every(Number.isFinite));
    if(canBatchPipe(c))entities.push({id:c.id,type:'PIPE',routeId,ports,parts:[{geometry:pipeId(c),matrix:pipeInstanceMatrix(c).elements.slice()}]});
    else if(supported.has(c.type)){
-    if(geometryClient&&domain.name==='piping')deferred.push(c);else local(c);
+    if(geometryClient&&domain.name==='piping'&&workerGeometryType(c))deferred.push(c);else local(c);
    }else excluded.push({id:c.id,reason:'Non-solid or unsupported component type'});
    if(i%32===0)await new Promise(r=>setTimeout(r,0));
   }
   if(deferred.length)for await(const batch of geometryClient.batches(deferred,{isCurrent})){
    if(batch.warning){warnings.push('Geometry worker fallback: '+batch.warning);for(const c of batch.components){if(!isCurrent())throw Error('Solid contact analysis cancelled');local(c);await new Promise(r=>setTimeout(r,0));}continue;}
    const byId=new Map(batch.components.map(c=>[c.id,c]));
-   for(const record of batch.records){const c=byId.get(record.id);if(!c)continue;if(!record.parts.length){excluded.push({id:c.id,reason:record.reason||'No static solid triangles'});continue;}const offset=geometries.length;geometries.push(...record.geometries);entities.push({...describe(c),parts:record.parts.map(p=>({...p,geometry:p.geometry+offset}))});}
+   for(const record of batch.records){const c=byId.get(record.id);if(!c)continue;if(record.fallback){local(c);continue;}if(!record.parts.length){excluded.push({id:c.id,reason:record.reason||'No static solid triangles'});continue;}const offset=geometries.length;geometries.push(...record.geometries);entities.push({...describe(c),parts:record.parts.map(p=>({...p,geometry:p.geometry+offset}))});}
   }
   if(referenceRoot){
    for(const {node,matrix} of referenceParts){
