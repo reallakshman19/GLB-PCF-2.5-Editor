@@ -32,7 +32,7 @@ export async function captureSolidContactSnapshot(components,domain,referenceRoo
    if(!isCurrent())throw Error('Solid contact analysis cancelled');
    const c=components[i],g=c.geometry||{},routeId=c.attributes?.ROUTE_ID||c.metadata?.routeId||null,ports=[g.ep1,g.ep2,g.bp].filter(p=>p&&[p.x,p.y,p.z].every(Number.isFinite));
    if(canBatchPipe(c))entities.push({id:c.id,type:'PIPE',routeId,ports,parts:[{geometry:pipeId(c),matrix:pipeInstanceMatrix(c).elements.slice()}]});
-   else if(['PIPE','VALVE','FLANGE','FLANGE_PAIR','TEE','REDUCER','ELBOW','BEND','OLET','CAP','EQUIPMENT','SUPPORT'].includes(c.type)){
+   else if(['PIPE','VALVE','FLANGE','FLANGE_PAIR','TEE','EQUAL-TEE','REDUCING-TEE','REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER','ELBOW','BEND','OLET','CAP','EQUIPMENT','SUPPORT'].includes(c.type)){
     let root;
     try{root=domain.buildMesh(c,'NavisDark',{visualProfile:'3d'});if(root)collect(root,c.id,c.type,routeId,ports);else excluded.push({id:c.id,reason:'No solid builder'});}
     catch(e){excluded.push({id:c.id,reason:e.message});}

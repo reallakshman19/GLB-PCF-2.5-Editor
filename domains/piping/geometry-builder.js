@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { toThree, SCALE } from '../../geometry/pipe-geometry.js';
 import {
   buildPipeDraft, buildBendDraft, buildTeeDraft,
-  buildFlangeDraft, buildValveDraft, buildGenericDraft,
+  buildFlangeDraft, buildValveDraft, buildGenericDraft, buildReducerDraft,
   setUserData,
 } from '../../js/vendor/buildDraftingScene.js';
 import {
@@ -296,9 +296,9 @@ const MESH_DISPATCH = {
   'CHECK-VALVE':         buildValveDraft,
   'CONTROL-VALVE':       buildValveDraft,
   'SAFETY-VALVE':        buildValveDraft,
-  'REDUCER':             buildGenericDraft,
-  'CONCENTRIC-REDUCER':  buildGenericDraft,
-  'ECCENTRIC-REDUCER':   buildGenericDraft,
+  'REDUCER':             buildReducerDraft,
+  'CONCENTRIC-REDUCER':  buildReducerDraft,
+  'ECCENTRIC-REDUCER':   buildReducerDraft,
   'CAP':                 buildGenericDraft,
   'COUPLING':            buildGenericDraft,
   'UNION':               buildGenericDraft,

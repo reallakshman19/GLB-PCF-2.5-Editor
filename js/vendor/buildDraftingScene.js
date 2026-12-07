@@ -1,3 +1,4 @@
+import {circularBendWall,taperedWall} from '../../geometry/annular-fitting-geometry.js';
 import {unitPipeGeometry} from '../../geometry/hollow-pipe-geometry.js';
 import {componentOutsideDiameter,pipeInnerRatio} from '../../core/engineering/physical-dimensions.js';
 import {tangentBendCurve} from '../../geometry/tangent-bend-curve.js';
@@ -96,12 +97,14 @@ export function buildBendDraft(comp, theme) {
 
   const source=comp.metadata?.source;
   const converted=typeof source?.id==='string'&&source.id===comp.id&&source.id.includes(':auto-bend:');
-  const curve = (converted?tangentBendCurve(ep1V,cpV,ep2V):null)||new THREE.QuadraticBezierCurve3(ep1V, cpV, ep2V);
+  const ratio=pipeInnerRatio(comp);
+  const exact=(converted||ratio!==null)?tangentBendCurve(ep1V,cpV,ep2V):null;
+  const curve=exact||new THREE.QuadraticBezierCurve3(ep1V, cpV, ep2V);
   const tubeSegments = 24;
   const radialSegments = 12;
   const radius = mmToScene((componentOutsideDiameter(comp)??minBore(comp.geometry.bore)) / 2);
 
-  const geo = new THREE.TubeGeometry(curve, tubeSegments, radius, radialSegments, false);
+  const geo=(ratio!==null&&circularBendWall(exact,radius,radius*ratio,tubeSegments,radialSegments))||new THREE.TubeGeometry(curve, tubeSegments, radius, radialSegments, false);
   const mat = new THREE.MeshStandardMaterial({ color: themeColor(theme, 'pipe') });
   const mesh = new THREE.Mesh(geo, mat);
 
@@ -231,4 +234,16 @@ export function buildValveDraft(comp, theme) {
 
   setUserData(group, comp);
   return group;
+}
+
+export function buildReducerDraft(comp,theme){
+ const g=comp.geometry||{},od=componentOutsideDiameter(comp),ratio=pipeInnerRatio(comp),small=Number(g.reducerSmallOdMm),wall=Number(g.reducerSmallWallThicknessMm);
+ // The authored reducer contract assigns runIn to the large end and runOut to
+ // the small end. Imported eccentric geometry needs an explicit face normal.
+ const eccentric=comp.type==='ECCENTRIC-REDUCER'||String(comp.attributes?.SUBTYPE||'').toUpperCase().includes('ECC');
+ const axis=eccentric&&g.reducerAxis?toVec3(g.reducerAxis):null;
+ if(!g.ep1||!g.ep2||od===null||ratio===null||!(small>0&&small<=od&&wall>0&&wall<small/2)||(eccentric&&!axis))return buildGenericDraft(comp,theme);
+ const a=toVec3(g.ep1),b=toVec3(g.ep2),geo=taperedWall(a,b,mmToScene(od/2),mmToScene(od/2)*ratio,mmToScene(small/2),mmToScene(small/2-wall),24,axis);
+ if(!geo)return buildGenericDraft(comp,theme);
+ const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'pipe')}));setUserData(mesh,comp);return mesh;
 }
