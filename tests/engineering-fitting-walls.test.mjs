@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import * as FittingThree from 'three';
-import {buildReducerDraft,buildBendDraft,buildTeeDraft,buildFlangeDraft,configureFittingResolution} from '../js/vendor/buildDraftingScene.js';
+import {buildReducerDraft,buildBendDraft,buildTeeDraft,buildFlangeDraft,buildValveDraft,configureFittingResolution} from '../js/vendor/buildDraftingScene.js';
 import {toThree as fittingPoint} from '../geometry/pipe-geometry.js';
 function wallVolume(geo){
  const pos=geo.attributes.position,idx=geo.index.array,edges=new Map();let signed=0;
@@ -82,4 +82,24 @@ test('dimensioned flange plate has open bore and exact face separation; missing 
   assert.notEqual(buildFlangeDraft({...c,geometry},'NavisDark').geometry?.userData.physicalWall,true);
  }
  assert.notEqual(buildFlangeDraft({...c,type:'BLIND-FLANGE'},'NavisDark').geometry?.userData.physicalWall,true);
+});
+
+test('integral hub flange is one closed shell with independent through bolt holes',()=>{
+ const g={ep1:{x:0,y:0,z:0},ep2:{x:0,y:0,z:80},flangeOdMm:300,flangeBoreMm:100,flangeThicknessMm:30,flangeHubBaseOdMm:160,flangeHubEndOdMm:120,flangeHubLengthMm:50,flangeBoltCircleMm:240,flangeBoltHoleMm:20,flangeBoltCount:8,flangeBoltClockDeg:0};
+ const c={id:'hub',type:'FLANGE',geometry:g},mesh=buildFlangeDraft(c,'NavisDark');assert.match(mesh.geometry?.userData.geometryBasis||'',/integral tapered hub/);
+ const expected=Math.PI*((150**2-50**2-8*10**2)*30+50*((80**2+80*60+60**2)/3-50**2))*1e-9;
+ assert.ok(Math.abs(wallVolume(mesh.geometry)-expected)/expected<.025);
+ mesh.updateMatrixWorld(true);const direction=new FittingThree.Vector3(0,1,0);
+ for(const x of [0,.12])assert.equal(new FittingThree.Raycaster(new FittingThree.Vector3(x,-1,0),direction).intersectObject(mesh).length,0);
+ assert.ok(new FittingThree.Raycaster(new FittingThree.Vector3(.10,-1,0),direction).intersectObject(mesh).length>0);
+ assert.notEqual(buildFlangeDraft({...c,geometry:{...g,flangeBoltCircleMm:150}},'NavisDark').geometry?.userData.physicalWall,true);
+});
+test('explicit axisymmetric valve body profile has open bore and true face length, not invented trim',()=>{
+ const g={ep1:{x:0,y:0,z:0},ep2:{x:300,y:0,z:0},valveProfile:'AXISYMMETRIC',faceToFaceMm:300,valveBodyOdMm:200,valveEndOdMm:120,valveBoreMm:100,valveBodyLengthMm:100,valveEndLengthMm:40};
+ const c={id:'valve',type:'VALVE',geometry:g},mesh=buildValveDraft(c,'NavisDark');assert.match(mesh.geometry?.userData.geometryBasis||'',/internal trim/);
+ const expected=Math.PI*(100*100**2+80*60**2+120*(100**2+100*60+60**2)/3-300*50**2)*1e-9;
+ assert.ok(Math.abs(wallVolume(mesh.geometry)-expected)/expected<.025);
+ mesh.updateMatrixWorld(true);assert.equal(new FittingThree.Raycaster(new FittingThree.Vector3(0,0,-1),new FittingThree.Vector3(0,0,1)).intersectObject(mesh).length,0);
+ assert.notEqual(buildValveDraft({...c,geometry:{...g,valveProfile:undefined}},'NavisDark').geometry?.userData.physicalWall,true);
+ assert.notEqual(buildValveDraft({...c,geometry:{...g,faceToFaceMm:400}},'NavisDark').geometry?.userData.physicalWall,true);
 });

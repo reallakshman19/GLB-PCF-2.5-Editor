@@ -11,9 +11,11 @@ export function componentOutsideDiameter(component){
 export function physicalGeometryFields(values={}){
  const odMm=explicitOutsideDiameter(values),out={};
  if(odMm!==null)out.odMm=odMm;
- for(const key of ['flangeOdMm','flangeThicknessMm','flangeBoreMm','faceToFaceMm','branchOdMm','wallThicknessMm','branchWallThicknessMm','reducerSmallOdMm','reducerSmallWallThicknessMm']){
+ for(const key of ['flangeOdMm','flangeThicknessMm','flangeBoreMm','faceToFaceMm','branchOdMm','wallThicknessMm','branchWallThicknessMm','reducerSmallOdMm','reducerSmallWallThicknessMm','flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm','flangeBoltCircleMm','flangeBoltHoleMm','flangeBoltCount','valveBodyOdMm','valveBoreMm','valveEndOdMm','valveBodyLengthMm','valveEndLengthMm']){
   const value=positive(own(values,key)&&values[key]===null?null:values[key]??values.custom?.[key]);if(value!==null)out[key]=value;
  }
+ const clock=values.flangeBoltClockDeg??values.custom?.flangeBoltClockDeg;if(clock!==null&&clock!==undefined&&clock!==''&&Number.isFinite(Number(clock)))out.flangeBoltClockDeg=Number(clock);
+ if(values.valveProfile==='AXISYMMETRIC')out.valveProfile=values.valveProfile;
  return out;
 }
 

@@ -1,3 +1,4 @@
+import {axialValveBody,hubFlange} from '../../geometry/dimensioned-fitting-bodies.js';
 import {perpendicularTeeWall} from '../../geometry/perpendicular-tee-wall.js';
 import {normalizeRuntimeSettings} from '../../core/engineering/runtime-settings.js';
 import {circularBendWall,taperedWall} from '../../geometry/annular-fitting-geometry.js';
@@ -160,6 +161,8 @@ export function buildFlangeDraft(comp, theme) {
   // A blind flange is not a through-bore flange.
   if(comp.type!=='BLIND-FLANGE'&&!String(comp.attributes?.SUBTYPE||'').toUpperCase().includes('BLIND')&&outer>hole&&hole>0&&plateThickness>0&&g.ep1&&g.ep2){
    const a=toVec3(g.ep1),b=toVec3(g.ep2);
+   const detailed=hubFlange(a,b,{od:mmToScene(outer),bore:mmToScene(hole),plate:mmToScene(plateThickness),hubBase:mmToScene(Number(g.flangeHubBaseOdMm)),hubEnd:mmToScene(Number(g.flangeHubEndOdMm)),hubLength:mmToScene(Number(g.flangeHubLengthMm)),boltCircle:mmToScene(Number(g.flangeBoltCircleMm)),boltHole:mmToScene(Number(g.flangeBoltHoleMm)),boltCount:Number(g.flangeBoltCount),clock:g.flangeBoltClockDeg==null?NaN:Number(g.flangeBoltClockDeg)},fittingPolicy.flangeRadialSegments);
+   if(detailed){const mesh=new THREE.Mesh(detailed,new THREE.MeshStandardMaterial({color:themeColor(theme,'flange')}));setUserData(mesh,comp);return mesh;}
    if(Math.abs(a.distanceTo(b)-mmToScene(plateThickness))<=1e-6*Math.max(1,mmToScene(plateThickness))){
     const geo=taperedWall(a,b,mmToScene(outer/2),mmToScene(hole/2),mmToScene(outer/2),mmToScene(hole/2),fittingPolicy.flangeRadialSegments);
     if(geo){geo.userData.geometryBasis='dimensioned annular flange plate; hub and bolt holes not inferred';const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'flange')}));setUserData(mesh,comp);return mesh;}
@@ -212,6 +215,11 @@ export function buildFlangeDraft(comp, theme) {
 }
 
 export function buildValveDraft(comp, theme) {
+  const g=comp.geometry||{};
+  if(g.ep1&&g.ep2&&g.valveProfile==='AXISYMMETRIC'){
+   const geo=axialValveBody(toVec3(g.ep1),toVec3(g.ep2),{body:mmToScene(Number(g.valveBodyOdMm)),bore:mmToScene(Number(g.valveBoreMm)),end:mmToScene(Number(g.valveEndOdMm)),bodyLength:mmToScene(Number(g.valveBodyLengthMm)),endLength:mmToScene(Number(g.valveEndLengthMm)),face:mmToScene(Number(g.faceToFaceMm))},fittingPolicy.valveRadialSegments);
+   if(geo){const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'valve')}));setUserData(mesh,comp);return mesh;}
+  }
   let origin;
   if (comp.geometry.ep1 && comp.geometry.ep2) {
     const ep1V = toVec3(comp.geometry.ep1);
