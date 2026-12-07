@@ -1,32 +1,35 @@
+import {StatelessEngineeringPool} from './stateless-engineering-pool.js';
 import {historyChangeSet} from '../../core/engineering/history-storage.js';
 import {createProject,projectChangeSet,parseProject,serializeProject} from '../../core/engineering/project-format.js';
 const uid=()=>globalThis.crypto?.randomUUID?.()||'project-'+Date.now()+'-'+Math.random();
 export class EngineeringProjectClient{
  constructor({workerFactory=null,ioWorkerFactory=null,onStatus=()=>{},timeoutMs=10000,deferWrites=false,scheduler=null,settings=null}={}){
-  this.factory=workerFactory||(()=>new Worker(new URL('./project-worker.js',import.meta.url),{type:'module'}));this.ioFactory=ioWorkerFactory||workerFactory||(()=>new Worker(new URL('./project-io-worker.js',import.meta.url),{type:'module'}));this.ioWorker=null;this.ioPending=new Map();this.settings=settings;this.onStatus=onStatus;this.deferWrites=deferWrites;this.scheduler=scheduler;this.timer=null;this.timeoutMs=timeoutMs;this.pending=new Map();this.seq=0;this.closed=false;this.worker=null;
+  this.factory=workerFactory||(()=>new Worker(new URL('./project-worker.js',import.meta.url),{type:'module'}));this.ioFactory=ioWorkerFactory||workerFactory||(()=>new Worker(new URL('./project-io-worker.js',import.meta.url),{type:'module'}));this.ioPool=new StatelessEngineeringPool({factory:this.ioFactory,scheduler,settings,timeoutMs});this.settings=settings;this.onStatus=onStatus;this.deferWrites=deferWrites;this.scheduler=scheduler;this.timer=null;this.timeoutMs=timeoutMs;this.pending=new Map();this.seq=0;this.closed=false;this.worker=null;
   this.projectId=uid();this.name='Piping project';this.ack=0;this.saved=null;this.latest=null;this.flight=false;this.failed=false;
  }
+ get ioWorker(){return this.ioPool.firstWorker;}
  status(s){try{this.onStatus(s);}catch{}}
  request(type,payload={}){
   if(this.closed)return Promise.reject(Error('Project client closed'));
-  const io=['parse','serialize','export'].includes(type),slot=io?'ioWorker':'worker',pending=io?this.ioPending:this.pending,policy=this.settings?.get();
+  if(['parse','serialize','export'].includes(type))return this.ioPool.run(type,payload);
+  const slot='worker',pending=this.pending,policy=this.settings?.get();
   try{
    if(!this[slot]){
-    const w=(io?this.ioFactory:this.factory)();this[slot]=w;
+    const w=this.factory();this[slot]=w;
     w.onmessage=({data:m})=>{if(this[slot]!==w)return;const p=pending.get(m.id);if(!p)return;clearTimeout(p.timer);pending.delete(m.id);m.error?p.reject(Error(m.error)):p.resolve(m.result);};
-    w.onerror=e=>this.transportFailure(e.message||'Project worker unavailable',io);
-    w.onmessageerror=()=>this.transportFailure('Project worker message failed',io);
+    w.onerror=e=>this.transportFailure(e.message||'Project worker unavailable');
+    w.onmessageerror=()=>this.transportFailure('Project worker message failed');
    }
   }catch(e){return Promise.reject(e);}
   const id=++this.seq;
   return new Promise((resolve,reject)=>{
-   const timer=setTimeout(()=>this.transportFailure(io?'Project I/O worker timed out':'Project storage worker timed out',io),(io?policy?.ioTimeoutMs:policy?.projectTimeoutMs)??this.timeoutMs);
+   const timer=setTimeout(()=>this.transportFailure('Project storage worker timed out'),policy?.projectTimeoutMs??this.timeoutMs);
    pending.set(id,{resolve,reject,timer});
-   try{this[slot].postMessage({...payload,type,id});}catch(e){this.transportFailure(e.message,io);}
+   try{this[slot].postMessage({...payload,type,id});}catch(e){this.transportFailure(e.message);}
   });
  }
- transportFailure(reason,io=false){
-  const slot=io?'ioWorker':'worker',pending=io?this.ioPending:this.pending;
+ transportFailure(reason){
+  const slot='worker',pending=this.pending;
   this[slot]?.terminate();this[slot]=null;
   for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error(reason));}
   pending.clear();
@@ -77,5 +80,5 @@ export class EngineeringProjectClient{
   catch{return serializeProject(project);}
  }
  fork(name='Piping project'){this.projectId=uid();this.name=name;this.ack=0;this.saved=null;this.latest=null;this.failed=false;}
- dispose(){this.closed=true;clearTimeout(this.timer);this.cancelLease?.();this.rejectLease?.(Error('Project client closed'));this.transportFailure('Project client closed');this.transportFailure('Project client closed',true);}
+ dispose(){this.closed=true;clearTimeout(this.timer);this.cancelLease?.();this.rejectLease?.(Error('Project client closed'));this.transportFailure('Project client closed');this.ioPool.dispose();}
 }

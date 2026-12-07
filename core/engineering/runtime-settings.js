@@ -8,6 +8,8 @@ export const RUNTIME_SETTINGS=Object.freeze({
  authorityTimeoutMs:{label:'Authority response timeout (ms)',initial:15000,min:100,max:600000},
  preparationTimeoutMs:{label:'Preparation response timeout (ms)',initial:5000,min:100,max:600000},
  projectTimeoutMs:{label:'Project storage timeout (ms)',initial:10000,min:100,max:600000},
+ maxIoWorkers:{label:'Maximum independent file I/O workers',initial:2,min:1,max:16},
+ ioWorkerIdleMs:{label:'Idle file worker retention (ms)',initial:30000,min:0,max:600000},
  ioTimeoutMs:{label:'Import/export response timeout (ms)',initial:10000,min:100,max:600000},
  recoveryDelayMs:{label:'Recovery write debounce (ms)',initial:50,min:0,max:60000},
  hydrationChunkSize:{label:'Hydration records per message',initial:2048,min:1,max:65536},

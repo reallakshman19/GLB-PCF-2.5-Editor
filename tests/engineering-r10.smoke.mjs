@@ -540,3 +540,21 @@ test('order-only publication reuses original routes, guides and component record
  const delta=orderDelta(before,after);for(const k of ['routes','guides','components'])assert.equal(delta.collections[k].find(x=>x.position===0).reuse,true);
  const result=applyOrderDelta(before,structuredClone(delta));assert.equal(result.model.routes[0],b);assert.equal(result.model.guides[0],h);assert.equal(result.model.components[0],d);
 });
+
+import {StatelessEngineeringPool} from '../runtime/engineering/stateless-engineering-pool.js';
+test('real stateless I/O worker pool bounds physical workers, reuses them and releases scheduler leases',async()=>{
+ const settings=createRuntimeSettings({storage:{getItem:()=>null,setItem(){}}});settings.update({maxIoWorkers:2});
+ const scheduler=new EngineeringWorkScheduler({cores:8,memoryGB:8,settings});let starts=0;
+ const factory=()=>{starts++;const w=new Worker(new URL('./engineering-worker-thread.mjs',import.meta.url),{workerData:{module:new URL('../runtime/engineering/project-io-worker.js',import.meta.url).href}});const a={postMessage:(m,transfer)=>w.postMessage(m,transfer),terminate:()=>w.terminate()};w.on('message',data=>a.onmessage?.({data}));w.on('error',e=>a.onerror?.(e));return a;};
+ const pool=new StatelessEngineeringPool({factory,scheduler,settings});try{
+ const project={format:'engineering-2.5d-project',version:1,name:'Pool test',model:{routes:[],components:[],guides:[]},selection:{ids:[]}};
+ const text=JSON.stringify(project),requests=Array.from({length:5},()=>pool.run('parse',{text}));
+ assert.equal(pool.snapshot().workers,2);assert.equal(pool.snapshot().busy,2);assert.equal(pool.snapshot().queued,3);
+ const results=await Promise.all(requests);for(const r of results)assert.deepEqual(r.project,project);
+ assert.equal(starts,2);assert.equal(scheduler.snapshot().active,0);
+ settings.update({maxIoWorkers:1});assert.equal(pool.snapshot().workers,1);
+ assert.equal(await pool.run('serialize',{project}),text);assert.equal(starts,2);
+ await assert.rejects(pool.run('unknown'),/Unsupported engineering I\/O operation/);
+ assert.equal(scheduler.snapshot().active,0);
+ }finally{pool.dispose();scheduler.dispose();}
+});
