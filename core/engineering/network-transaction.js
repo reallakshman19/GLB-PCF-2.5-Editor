@@ -53,7 +53,7 @@ export function captureNetworkTransaction(state,command){
  else throw Error('Unknown network operation');
  const originals=model.routes.filter(r=>ids.has(r.id));
  if(!originals.some(r=>r.id===root)&&['translate','rotateNetwork','rotateNodes','bulkProperty','nodeEdit','copyNetwork'].includes(command.type))throw Error('Selected route no longer exists');
- const components=(model.components||[]).filter(c=>ids.has(c.attributes?.ROUTE_ID||c.metadata?.source?.routeId)||fittingRefs(c).some(r=>ids.has(r.routeId)));
+ const components=(model.components||[]).filter(c=>ids.has(c.attributes?.ROUTE_ID||c.metadata?.source?.routeId)||ids.has(c.attributes?.BRANCH_ROUTE_ID||c.metadata?.source?.branchRouteId)||fittingRefs(c).some(r=>ids.has(r.routeId)));
  return {kind:'network',command:structuredClone(command),connections,originals,components,specifications,projectDefaults:model.projectDefaults};
 }
 const shifted=(p,d)=>p&&[p.x,p.y,p.z].every(Number.isFinite)?{...p,x:p.x+d.x,y:p.y+d.y,z:p.z+d.z}:p;
@@ -129,7 +129,7 @@ export function mergeNetworkTransaction(state,capture,result){
  // Detect inline components inserted while a network transform was preparing.
  if(['translate','rotateNetwork','rotateNodes','copyNetwork','joinRoutes'].includes(capture.command.type)){
   const ids=new Set(capture.originals.map(r=>r.id));
-  if((model.components||[]).filter(c=>ids.has(c.attributes?.ROUTE_ID||c.metadata?.source?.routeId)||fittingRefs(c).some(r=>ids.has(r.routeId))).length!==capture.components.length)throw Error('Connected component list changed; repeat operation');
+  if((model.components||[]).filter(c=>ids.has(c.attributes?.ROUTE_ID||c.metadata?.source?.routeId)||ids.has(c.attributes?.BRANCH_ROUTE_ID||c.metadata?.source?.branchRouteId)||fittingRefs(c).some(r=>ids.has(r.routeId))).length!==capture.components.length)throw Error('Connected component list changed; repeat operation');
  }
  if(result.specifications){
   if((model.specifications||empty)!==capture.specifications)throw Error('Specification registry changed; repeat operation');

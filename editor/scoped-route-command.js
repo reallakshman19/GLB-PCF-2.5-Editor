@@ -42,5 +42,5 @@ export function mergePreparedRoute(state,capture,prepared){
   const next=routes.slice();
   if(idx<0)next.push(prepared.route);else next[idx]=prepared.route;
   return {model:{...state.model,routes:next},selection:{...state.selection,activeRouteId:capture.id,ids:[capture.id]},
-    diagnostics:{...state.diagnostics,...(prepared.warnings?.length?{networkWarnings:prepared.warnings}:{}),metrics:{...state.diagnostics?.metrics,lastRouteId:capture.id,lastCommandType:capture.commands.at(-1).type}}};
+    diagnostics:{...state.diagnostics,...(prepared.warnings?{networkWarnings:prepared.warnings}:{}),metrics:{...state.diagnostics?.metrics,lastRouteId:capture.id,lastCommandType:capture.commands.at(-1).type}}};
 }

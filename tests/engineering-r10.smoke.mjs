@@ -531,3 +531,12 @@ test('span replacement preserves endpoint IDs, physical properties and unresolve
  const next=e.getActiveRoute();assert.equal(next.segments.length,4);assert.equal(next.segments[0].from,s.from);assert.equal(next.segments[2].to,s.to);assert.equal(next.segments[3],before.segments[1]);assert.equal(next.engineering[0].anchor,null);assert.deepEqual(next.engineering[0].lastPoint,{x:500,y:0,z:0});assert.match(e.getState().diagnostics.networkWarnings[0],/unresolved/);assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getActiveRoute(),before);
  }finally{e.dispose();}
 });
+
+import {publishedModelDelta as orderDelta,applyPublishedModelDelta as applyOrderDelta} from '../editor/published-model-delta.js';
+test('order-only publication reuses original routes, guides and component records rather than transferring payloads',()=>{
+ const a={id:'a',nodes:[],segments:[]},b={id:'b',nodes:[],segments:[]},g={id:'g',points:[]},h={id:'h',points:[]},c={id:'c'},d={id:'d'};
+ const before={model:{routes:[a,b],guides:[g,h],components:[c,d]},selection:{ids:[]}};
+ const after={...before,model:{routes:[b],guides:[h],components:[d]}};
+ const delta=orderDelta(before,after);for(const k of ['routes','guides','components'])assert.equal(delta.collections[k].find(x=>x.position===0).reuse,true);
+ const result=applyOrderDelta(before,structuredClone(delta));assert.equal(result.model.routes[0],b);assert.equal(result.model.guides[0],h);assert.equal(result.model.components[0],d);
+});
