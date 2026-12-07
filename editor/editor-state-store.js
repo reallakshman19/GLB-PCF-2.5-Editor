@@ -1,15 +1,20 @@
+import {NormalizedModelStore} from './normalized-model-store.js';
 import {reconcileRemovedEndpoints} from './reconcile-topology.js';
 import {createInitialEditorState} from '../core/state.js';
 import {createHistoryRecord,createInitialHistoryState} from './history.js';
 import {makeHistoryDelta,applyHistoryDelta} from './route-history-delta.js';
 import {clone} from './route-engine-utils.js';
 export const ROUTE_ENGINE_VERSION='1.0.0-ai2';
-export function createEditorStore(seedState, maxHistory=200,{adoptSeed=false}={}) {
+export function createEditorStore(seedState, maxHistory=200,{adoptSeed=false,normalizeModel=false}={}) {
   let state = adoptSeed?seedState:{ ...clone(seedState || createInitialEditorState()), history: createInitialHistoryState() };
+  const normalized=normalizeModel?new NormalizedModelStore(state.model):null;
+  const publish=next=>{if(normalized)next={...next,model:normalized.publish(next.model)};state=next;};
   const listeners = new Set();
   return {
     getState: () => state,
-    setState(nextState) { state = nextState; listeners.forEach((fn) => fn(state)); },
+    getRoute(id){return normalized?normalized.getRoute(id):(state.model.routes||[]).find(r=>r.id===id)||null;},
+    getRecord(routeId,kind,id){return normalized?normalized.getRecord(routeId,kind,id):this.getRoute(routeId)?.[kind]?.find(r=>r.id===id);},
+    setState(nextState) { publish(nextState); listeners.forEach((fn) => fn(state)); },
     applyPatch(patch, command, recordHeader=null,{published=false}={}) {
       if(!published)patch=reconcileRemovedEndpoints(state,patch);
       const history = state.history || createInitialHistoryState();
@@ -25,9 +30,9 @@ export function createEditorStore(seedState, maxHistory=200,{adoptSeed=false}={}
         const record = recordHeader?{...recordHeader,command,patch:delta}:createHistoryRecord(command, delta, { routeEngineVersion: ROUTE_ENGINE_VERSION, deltaFormat:1 });
         nextState.history = { ...history, undoStack: [...(history.undoStack || []), record].slice(-maxHistory), redoStack: [] };
       } else nextState.history = (patch.model&&patch.model!==state.model)?createInitialHistoryState():history;
-      state = nextState;
+      publish(nextState);
       listeners.forEach((fn) => fn(state, command, patch));
-      return nextState;
+      return state;
     },
     undo(){return replay('undoStack','redoStack','before');},
     redo(){return replay('redoStack','undoStack','after');},
@@ -35,7 +40,7 @@ export function createEditorStore(seedState, maxHistory=200,{adoptSeed=false}={}
   };
   function replay(from,to,side){
     const history=state.history,record=history[from].at(-1);if(!record)return false;
-    state=applyHistoryDelta(state,record.patch,side);
+    publish(applyHistoryDelta(state,record.patch,side));
     state.history={...history,[from]:history[from].slice(0,-1),[to]:[...history[to],record]};
     listeners.forEach(fn=>fn(state,{type:side==='before'?'ROUTE_UNDO':'ROUTE_REDO'}));return true;
   }

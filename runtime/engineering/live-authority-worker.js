@@ -27,7 +27,7 @@ function execute(operation){
   const n=networkEditForCommands(before,operation.commands);
   if(n){const prepared=network(before,n);patch=prepared.patch;command=prepared.command;result={kind:'route',routeId:n.routeId};}
   else{
-   const capture=captureRouteCommand(before,operation.commands),prepared=prepareRouteCommand(capture);
+   const capture=captureRouteCommand(before,operation.commands,{getRoute:id=>store.getRoute(id)}),prepared=prepareRouteCommand(capture);
    patch=mergePreparedRoute(before,capture,prepared);command=createCommand('ROUTE_PREPARED_TRANSACTION',{commands:capture.commands},{source:capture.commands[0].meta?.source||'worker'});result={kind:'route',routeId:capture.id};
   }
  }else if(operation.kind==='auxiliary'){
@@ -42,17 +42,17 @@ function execute(operation){
 }
 self.onmessage=({data:m})=>{
  try{
-  if(m.hydrate){
+  if(m.hydrate||m.hydrateBatch){
    if(store)throw Error('Authority already initialized');
    if(!hydration){hydration=new AuthorityHydration();owner=m.owner;}
    if(owner!==m.owner)throw Error('Authority hydration owner mismatch');
-   const seed=hydration.accept(m.hydrate);
-   if(seed){store=createEditorStore(seed,m.maxHistory,{adoptSeed:true});hydration=null;revision=0;}
+   let seed=null;for(const packet of m.hydrateBatch||[m.hydrate])seed=hydration.accept(packet)||seed;
+   if(seed){store=createEditorStore(seed,m.maxHistory,{adoptSeed:true,normalizeModel:true});hydration=null;revision=0;}
    self.postMessage({id:m.id,owner,revision:0,hydrationAck:true});return;
   }
   if(m.seed){
    if(store)throw Error('Authority already initialized');
-   owner=m.owner;store=createEditorStore(m.seed,m.maxHistory,{adoptSeed:true});revision=0;
+   owner=m.owner;store=createEditorStore(m.seed,m.maxHistory,{adoptSeed:true,normalizeModel:true});revision=0;
   }
   if(!store||owner!==m.owner||revision!==m.expected)throw Error('Authority revision changed');
   const syncStart=performance.now();

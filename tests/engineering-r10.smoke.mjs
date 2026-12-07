@@ -255,3 +255,25 @@ test('historical fitting migration requires source identity, marker and unique e
  assert.equal(await e.undoAsync(),true);assert.equal(e.getInlineComponents()[0].metadata.portRefs,undefined);
  }finally{e.dispose();}
 });
+
+import {NormalizedModelStore} from '../editor/normalized-model-store.js';
+import {authorityHydrationBatches} from '../runtime/engineering/authority-hydration.js';
+test('normalized live record table preserves exact record identities through local edits and replay',()=>{
+ const e=createRouteEngine();try{
+  const id=e.createPolyline(Array.from({length:20},(_,i)=>({x:i*100,y:0,z:0}))),before=e.getState().model,n=before.routes[0].nodes[10],other=before.routes[0].nodes[0],table=new NormalizedModelStore(before);
+  assert.equal(table.getRecord(id,'nodes',n.id),n);
+  e.moveNode(id,n.id,{dz:40});table.publish(e.getState().model);
+  assert.equal(table.getRecord(id,'nodes',n.id).z,40);assert.equal(table.getRecord(id,'nodes',other.id),other);
+  e.undo();table.publish(e.getState().model);assert.equal(table.getRecord(id,'nodes',n.id),n);
+  e.redo();table.publish(e.getState().model);assert.equal(table.getRecord(id,'nodes',n.id).z,40);
+  e.execute({type:'ROUTE_DELETE',payload:{routeId:id}});table.publish(e.getState().model);assert.equal(table.getRoute(id),null);
+ }finally{e.dispose();}
+});
+test('hydration groups short routes within bounded record payloads and preserves the full model',()=>{
+ const e=createRouteEngine();try{
+  for(let i=0;i<30;i++)e.createPolyline([{x:i,y:0,z:0},{x:i,y:100,z:0}]);
+  const state=e.getState(),batches=[...authorityHydrationBatches(state,32)],receiver=new AuthorityHydration();let restored;
+  for(const batch of batches){assert.ok(batch.reduce((n,p)=>n+(p.records?.length||1),0)<=32);for(const p of batch)restored=receiver.accept(structuredClone(p))||restored;}
+  assert.deepEqual(restored.model,state.model);assert.deepEqual(restored.history,state.history);assert.ok(batches.length<[...authorityHydrationPackets(state,32)].length);
+ }finally{e.dispose();}
+});

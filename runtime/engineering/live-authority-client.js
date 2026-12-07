@@ -1,6 +1,6 @@
 import {publishedModelDelta} from '../../editor/published-model-delta.js';
 import {historyChangeSet} from '../../core/engineering/history-storage.js';
-import {authorityRecordCount,authorityHydrationPackets} from './authority-hydration.js';
+import {authorityRecordCount,authorityHydrationBatches} from './authority-hydration.js';
 // Exactly one live writer per epoch. The UI only publishes acknowledged
 // receipts. A synchronous compatibility mutation explicitly relinquishes
 // worker ownership; unacknowledged worker changes have no durable side effect.
@@ -38,7 +38,7 @@ export class LiveEngineeringAuthorityClient{
      let seed;
      if(!this.worker){
       const w=this.worker=this.factory();this.owner=ownerId();this.revision=0;seed=seedFor(state);this.replica=state.model;this.snapshot=state;
-      if(authorityRecordCount(state)>this.streamThreshold){job.packets=authorityHydrationPackets(state,this.hydrationChunkSize);seed=undefined;}
+      if(authorityRecordCount(state)>this.streamThreshold){job.packets=authorityHydrationBatches(state,this.hydrationChunkSize);seed=undefined;}
       w.onmessage=({data:m})=>{
        if(this.worker!==w||this.pending?.id!==m.id||m.owner!==this.owner)return;
        if(m.hydrationAck){const p=this.pending;clearTimeout(p.timer);p.nextPacket=setTimeout(()=>this.sendHydration(p),0);return;}
@@ -65,7 +65,7 @@ export class LiveEngineeringAuthorityClient{
   if(this.pending!==job)return;
   try{const next=job.packets.next();if(next.done){job.packets=null;job.hydrationMs=performance.now()-job.dispatchedAt;this.sendOperation(job);return;}
    job.timer=setTimeout(()=>this.relinquish(transportError('Authority hydration timed out')),this.timeoutMs);
-   this.worker.postMessage({id:job.id,owner:this.owner,expected:0,hydrate:next.value,maxHistory:this.maxHistory});
+   this.worker.postMessage({id:job.id,owner:this.owner,expected:0,hydrateBatch:next.value,maxHistory:this.maxHistory});
   }catch(e){this.relinquish(transportError(e.message));}
  }
  finish(error,result){

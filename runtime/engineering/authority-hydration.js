@@ -53,3 +53,20 @@ export class AuthorityHydration{
   return null;
  }
 }
+
+// Group adjacent small packets into one bounded transport message. Retain
+// logical chunk boundaries and acknowledgments, avoiding one task per route
+// header and per collection of a short route.
+export function* authorityHydrationBatches(state,limit=2048){
+ let batch=[],count=0;
+ for(const p of authorityHydrationPackets(state,limit)){
+  // Large/non-local historical entries are sent separately.
+  if(p.kind==='history'||p.kind==='begin'||p.kind==='finish'){
+   if(batch.length)yield batch;batch=[];count=0;yield [p];continue;
+  }
+  const size=p.records?.length||1;
+  if(batch.length&&(count+size>limit||batch.length>=64)){yield batch;batch=[];count=0;}
+  batch.push(p);count+=size;
+ }
+ if(batch.length)yield batch;
+}

@@ -7,12 +7,12 @@ const editing=new Set([CommandTypes.ROUTE_SEGMENT_ADD,CommandTypes.ROUTE_SEGMENT
   CommandTypes.ROUTE_STRETCH,CommandTypes.ROUTE_ROTATE,CommandTypes.ROUTE_BREAK,CommandTypes.ROUTE_SPLIT_SEGMENT,
   CommandTypes.INSERT_PIPE_ATTACHMENT,CommandTypes.DELETE_PIPE_ATTACHMENT,CommandTypes.SET_ENGINEERING_PROPERTY,CommandTypes.EXTEND_TEE_BRANCH,CommandTypes.SET_SUPPORT_RESTRAINT]);
 
-export function captureRouteCommand(state,commands){
+export function captureRouteCommand(state,commands,{getRoute}={}){
   if(!commands.length)throw Error('Empty route transaction');
   const first=commands[0],id=first.payload.routeId||state.selection?.activeRouteId;
   if(!id)throw Error('Route ID required for prepared operation');
   if(!commands.every((c,i)=>c.payload.routeId===id&&(editing.has(c.type)||(i===0&&creating.has(c.type)))))throw Error('Unsupported scoped route transaction');
-  const original=state.model.routes.find(r=>r.id===id)||null;
+  const original=getRoute?getRoute(id):state.model.routes.find(r=>r.id===id)||null;
   if(creating.has(first.type)?original:!original)throw Error(creating.has(first.type)?'Route already exists':'Route not found');
   return {id,original,commands:structuredClone(commands)};
 }
