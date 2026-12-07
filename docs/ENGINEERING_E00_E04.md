@@ -26,3 +26,11 @@ segment fallback; changed route or cancelled tool results cannot mutate the mode
 The focused runtime test suite exercises real worker threads, stale replies,
 vertical and overlapping elevation queries, undo/redo and 10k indexed routes.
 The separate test workflow does not change existing required checks or app behavior.
+
+R02: scoped preparation executes the same production route handlers in a lazy
+persistent worker. LINE/rise/drop, polyline and BREAK HUD operations submit scoped
+commands and commit only after checking the original route reference and tool
+generation. Fallback is safe because preparation has no mutation authority.
+Legacy synchronous macros and commands still commit to the same route store.
+This is preparation/commit separation, NOT worker-owned model authority. Other
+commands, full-model render traversal and durable recovery remain to migrate.

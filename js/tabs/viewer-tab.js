@@ -341,7 +341,7 @@ function destroyViewerTab() {
   _masterDbResolver = null;
   _masterDbStore = null;
   _routeSpatial?.dispose(); _routeSpatial = null;
-  _routeEngine = null;
+  _routeEngine?.dispose?.(); _routeEngine = null;
   _sceneRenderer?.dispose?.();
   _sceneRenderer = null;
   _cad.destroy();

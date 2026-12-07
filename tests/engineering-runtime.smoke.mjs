@@ -99,3 +99,44 @@ test('unchanged route projections and metrics reuse their records',()=>{
   assert.equal(before[1],after[1]);assert.equal(oldMetrics.routes.perRoute[1],newMetrics.routes.perRoute[1]);
   assert.equal(newMetrics.routes.totalLength,6000);
 });
+
+import {createRouteEngine} from '../editor/route-engine.js';
+import {createCommand,CommandTypes} from '../editor/command-types.js';
+import {commitPreparedLine} from '../hud/prepared-route-actions.js';
+const workerFactory=()=>actualWorker(new URL('../runtime/engineering/route-preparation-worker.js',import.meta.url));
+test('live prepared route transaction creates vertical pipe atomically and preserves unrelated route',async()=>{
+  const engine=createRouteEngine({preparation:{workerFactory}});
+  try{
+    const other=engine.startRoute({x:500,y:0,z:0},{size:'80'});
+    const untouched=engine.getRoutes().find(r=>r.id===other);
+    const routeId='riser';
+    const result=await engine.executePrepared([
+      createCommand(CommandTypes.ROUTE_START,{routeId,x:0,y:0,z:2000,spec:{size:'150'}}),
+      createCommand(CommandTypes.ROUTE_SEGMENT_ADD,{routeId,to:{x:0,y:0,z:5000}})
+    ]);
+    assert.equal(result.segments[0].orientation,'VERTICAL');
+    assert.equal(engine.getRoutes()[0],untouched);
+    assert.equal(engine.getState().history.undoStack.length,2);
+    assert.equal(engine.getMetrics().verticalLength,3000);
+  }finally{engine.dispose();}
+});
+test('prepared route conflict cannot overwrite synchronous edit',async()=>{
+  const engine=createRouteEngine({preparation:{workerFactory}});
+  try{
+    const routeId=engine.startRoute({x:0,y:0,z:0});
+    const pending=engine.executePrepared([createCommand(CommandTypes.ROUTE_SEGMENT_ADD,{routeId,to:{x:100,y:0,z:0}})]);
+    engine.addToPoint(routeId,{x:0,y:0,z:100});
+    await assert.rejects(pending,/Pipe changed/);
+    assert.equal(engine.getActiveRoute().nodes.at(-1).z,100);
+  }finally{engine.dispose();}
+});
+test('worker denial fallback uses same scoped handler and cancelled action never commits',async()=>{
+  const engine=createRouteEngine({preparation:{workerFactory:()=>{throw Error('denied');}}});
+  try{
+    const id=engine.startRoute({x:0,y:0,z:0});
+    const cmd=createCommand(CommandTypes.ROUTE_SEGMENT_ADD,{routeId:id,to:{x:0,y:0,z:100}});
+    assert.equal(await engine.executePrepared([cmd],{isCurrent:()=>false}),null);
+    assert.equal(engine.getActiveRoute().nodes.length,1);
+    await engine.executePrepared([cmd]);assert.equal(engine.getActiveRoute().nodes.at(-1).z,100);
+  }finally{engine.dispose();}
+});

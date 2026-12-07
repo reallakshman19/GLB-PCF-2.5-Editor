@@ -4,6 +4,8 @@ import { createHistoryRecord, createInitialHistoryState } from './history.js';
 import { createCommand, CommandTypes } from './command-types.js';
 import { executeEditorCommand } from './command-executor.js';
 import { createRouteProjectionCache, createRouteMetricsCache } from './route-projection-cache.js';
+import { captureRouteCommand, mergePreparedRoute } from './scoped-route-command.js';
+import { RoutePreparationClient } from '../runtime/engineering/route-preparation-client.js';
 import { normalizeAxisDelta, normalizePoint } from './coordinate-normalizer.js';
 import { registerDefaultRouteHandlers } from './route-engine-handlers.js';
 import { clone, routeBendCandidate, routeModelToComponents, routeTeeCandidate, uid } from './route-engine-utils.js';
@@ -42,6 +44,8 @@ export function createRouteEngine(options = {}) {
   registerDefaultRouteHandlers();
   const store = createEditorStore(options.initialState || createInitialEditorState());
   const projection = createRouteProjectionCache(), metrics = createRouteMetricsCache();
+  const preparation = new RoutePreparationClient(options.preparation || {});
+  let disposed=false;
   const listeners = new Set();
   const getState = () => store.getState();
   const getRoutes = () => getState().model?.routes || [];
@@ -65,6 +69,16 @@ export function createRouteEngine(options = {}) {
     const applied = executeEditorCommand(store, command);
     notifyTrace('COMMAND_EXECUTED', { commandType: command.type, routeId: command.payload?.routeId || getState().selection?.activeRouteId || null }, true);
     return applied;
+  }
+  async function executePrepared(commands,{isCurrent=()=>true}={}){
+    const capture=captureRouteCommand(getState(),commands);
+    const prepared=await preparation.prepare(capture);
+    if(disposed||!isCurrent())return null;
+    const patch=mergePreparedRoute(getState(),capture,prepared);
+    const command=createCommand('ROUTE_PREPARED_TRANSACTION',{commands:capture.commands},{source:capture.commands[0].meta?.source||'worker'});
+    store.applyPatch(patch,command);
+    notifyTrace('ROUTE_PREPARED_COMMITTED',{routeId:capture.id,commandCount:commands.length},true);
+    return prepared.route;
   }
   const run = (type, payload, meta = {}, ret = () => getActiveRoute()) => { execute(createCommand(type, payload, meta)); return ret(); };
   const startRoute = (point, spec = {}, meta = {}) => {
@@ -115,6 +129,8 @@ export function createRouteEngine(options = {}) {
     version: ROUTE_ENGINE_VERSION,
     store,
     execute,
+    executePrepared,
+    dispose(){disposed=true;preparation.dispose();listeners.clear();},
     createGuide,
     moveGuide,
     deleteGuide,

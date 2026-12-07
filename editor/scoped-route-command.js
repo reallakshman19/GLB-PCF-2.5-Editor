@@ -1,0 +1,41 @@
+import { registerDefaultRouteHandlers } from './route-engine-handlers.js';
+import { getCommandHandler } from './command-handlers.js';
+import { CommandTypes } from './command-types.js';
+
+const creating=new Set([CommandTypes.ROUTE_START,CommandTypes.ROUTE_POLYLINE_CREATE]);
+const editing=new Set([CommandTypes.ROUTE_SEGMENT_ADD,CommandTypes.ROUTE_SEGMENT_EDIT,CommandTypes.ROUTE_NODE_MOVE,
+  CommandTypes.ROUTE_STRETCH,CommandTypes.ROUTE_ROTATE,CommandTypes.ROUTE_BREAK,CommandTypes.ROUTE_SPLIT_SEGMENT]);
+
+export function captureRouteCommand(state,commands){
+  if(!commands.length)throw Error('Empty route transaction');
+  const first=commands[0],id=first.payload.routeId||state.selection?.activeRouteId;
+  if(!id)throw Error('Route ID required for prepared operation');
+  if(!commands.every((c,i)=>c.payload.routeId===id&&(editing.has(c.type)||(i===0&&creating.has(c.type)))))throw Error('Unsupported scoped route transaction');
+  const original=state.model.routes.find(r=>r.id===id)||null;
+  if(creating.has(first.type)?original:!original)throw Error(creating.has(first.type)?'Route already exists':'Route not found');
+  return {id,original,commands:structuredClone(commands)};
+}
+
+// Same production handlers are used in worker and fallback. No model mutation
+// happens here; only one route is cloned, and unrelated routes are never sent.
+export function prepareRouteCommand({id,original,commands}){
+  registerDefaultRouteHandlers();
+  let state={model:{routes:original?[original]:[],components:[],guides:[]},selection:{activeRouteId:id,ids:[id]},diagnostics:{metrics:{}}};
+  for(const command of commands){
+    const patch=getCommandHandler(command.type)(state,command);
+    state={...state,...patch};
+  }
+  const route=state.model.routes.find(r=>r.id===id);
+  if(!route)throw Error('Prepared route missing');
+  return {id,route};
+}
+
+export function mergePreparedRoute(state,capture,prepared){
+  if(prepared.id!==capture.id||prepared.route?.id!==capture.id)throw Error('Prepared route identity mismatch');
+  const routes=state.model.routes,idx=routes.findIndex(r=>r.id===capture.id);
+  if((idx<0?null:routes[idx])!==capture.original)throw Error('Pipe changed during preparation; repeat the requested edit');
+  const next=routes.slice();
+  if(idx<0)next.push(prepared.route);else next[idx]=prepared.route;
+  return {model:{...state.model,routes:next},selection:{...state.selection,activeRouteId:capture.id,ids:[capture.id]},
+    diagnostics:{...state.diagnostics,metrics:{...state.diagnostics?.metrics,lastRouteId:capture.id,lastCommandType:capture.commands.at(-1).type}}};
+}
