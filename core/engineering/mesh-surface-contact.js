@@ -1,3 +1,4 @@
+import {closedTriangleShell,pointInClosedShell,containsBounds} from './closed-shell-containment.js';
 // Exact separating-axis test on the supplied tessellated triangles, not on
 // nominal bore or bounding boxes alone. Scene coordinates are metres.
 const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
@@ -64,12 +65,20 @@ export async function analyzeMeshContacts(snapshot,{tolerance=1e-7,maxPairs=1000
   if(bounds.every(Number.isFinite))entities.push({...e,bounds,index:i});
   if(i%1024===0)await yieldControl();
  }
- const tree=makeTree(entities.slice(),16),cache=new Map();let cacheSize=0,pairs=0,triangleTests=0,partial=false,omittedRows=0;
+ const tree=makeTree(entities.slice(),16),cache=new Map();let cacheSize=0,pairs=0,triangleTests=0,partial=false,omittedRows=0,containmentUnchecked=0;
  function treeFor(e){
   if(cache.has(e.index)){const v=cache.get(e.index);cache.delete(e.index);cache.set(e.index,v);return v.tree;}
-  const t=triangles(e,geometries);const value=makeTree(t);
+  const t=triangles(e,geometries);const value=makeTree(t.slice());value.triangles=t;
   if(t.length<=maxCachedTriangles){while(cache.size&&cacheSize+t.length>maxCachedTriangles){const key=cache.keys().next().value;cacheSize-=cache.get(key).count;cache.delete(key);}cache.set(e.index,{tree:value,count:t.length});cacheSize+=t.length;}
   return value;
+ }
+ async function consume(){if(++triangleTests>maxTriangleTests){partial=true;return false;}if(triangleTests%4096===0)await yieldControl();return true;}
+ function closed(tree){return tree.closed??=(closedTriangleShell(tree.triangles,tolerance));}
+ async function enclosed(outer,inner){
+  if(!containsBounds(outer.bounds,inner.bounds,tolerance))return false;
+  if(!closed(outer)||!closed(inner)){containmentUnchecked++;return false;}
+  const result=await pointInClosedShell(inner.triangles[0].points[0],outer.triangles,{tolerance,consume});
+  if(result===null)containmentUnchecked++;return result===true;
  }
  async function contact(a,b){
   const pending=[[a,b]];
@@ -78,8 +87,7 @@ export async function analyzeMeshContacts(snapshot,{tolerance=1e-7,maxPairs=1000
    if(x.items&&y.items){
     for(const p of x.items)for(const q of y.items){
      if(!overlap(p.bounds,q.bounds,tolerance))continue;
-     if(++triangleTests>maxTriangleTests){partial=true;return false;}
-     if(triangleTests%4096===0)await yieldControl();
+     if(!await consume())return false;
      if(triangleContact(p.points,q.points,tolerance))return true;
     }
    }else if(x.items){pending.push([x,y.left],[x,y.right]);}
@@ -95,13 +103,13 @@ export async function analyzeMeshContacts(snapshot,{tolerance=1e-7,maxPairs=1000
    if(a.index===b.index||(b.type!=='PIPE'&&b.index<a.index))continue;
    if(++pairs>maxPairs){partial=true;break outer;}
    if(pairs%256===0)await yieldControl();
-   if(await contact(treeFor(a),treeFor(b))){
-    const code=connected(a,b)?'CONNECTED_SURFACE_CONTACT':'MESH_SURFACE_CONTACT';
-    counts[code]=(counts[code]||0)+1;
-    if(rows.length<maxRows)rows.push({code,entityId:a.id,otherId:b.id,type:a.type,otherType:b.type});else omittedRows++;
-   }
+   const ta=treeFor(a),tb=treeFor(b),surface=await contact(ta,tb);
+   let code=null,containedId=null;
+   if(surface)code=connected(a,b)?'CONNECTED_SURFACE_CONTACT':'MESH_SURFACE_CONTACT';
+   else if(!partial){if(await enclosed(ta,tb)){code='MESH_CONTAINMENT';containedId=b.id;}else if(!partial&&await enclosed(tb,ta)){code='MESH_CONTAINMENT';containedId=a.id;}}
+   if(code){counts[code]=(counts[code]||0)+1;if(rows.length<maxRows)rows.push({code,entityId:a.id,otherId:b.id,type:a.type,otherType:b.type,...(containedId?{containedId}:{})});else omittedRows++;}
    if(partial)break outer;
   }
  }
- return {rows,counts,objects:entities.length,pairs:Math.min(pairs,maxPairs),triangleTests:Math.min(triangleTests,maxTriangleTests),partial,omittedRows,excluded:snapshot.excluded||[]};
+ return {rows,counts,objects:entities.length,pairs:Math.min(pairs,maxPairs),triangleTests:Math.min(triangleTests,maxTriangleTests),partial,omittedRows,containmentUnchecked,excluded:snapshot.excluded||[]};
 }

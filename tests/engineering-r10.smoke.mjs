@@ -190,3 +190,24 @@ test('binary GLB reference encoder preserves bytes across bounded encoding group
  const ref=glbReferenceFromBytes('asset.glb',bytes);
  assert.deepEqual(glbReferenceBytes(ref),bytes);assert.equal(ref.base64,Buffer.from(bytes).toString('base64'));
 });
+
+import {closedTriangleShell,pointInClosedShell} from '../core/engineering/closed-shell-containment.js';
+test('closed-shell containment detects fully enclosed solids and rejects open surfaces',async()=>{
+ const cube=(lo,hi)=>{
+  const p=[[lo,lo,lo],[hi,lo,lo],[hi,hi,lo],[lo,hi,lo],[lo,lo,hi],[hi,lo,hi],[hi,hi,hi],[lo,hi,hi]];
+  return [[0,2,1],[0,3,2],[4,5,6],[4,6,7],[0,1,5],[0,5,4],[1,2,6],[1,6,5],[2,3,7],[2,7,6],[3,0,4],[3,4,7]].map(f=>({points:f.map(i=>p[i])}));
+ };
+ const outer=cube(0,10),inner=cube(2,3);assert.equal(closedTriangleShell(outer),true);assert.equal(closedTriangleShell(outer.slice(1)),false);
+ assert.equal(await pointInClosedShell([2,2,2],outer),true);assert.equal(await pointInClosedShell([20,20,20],outer),false);
+ const geom=(t,lo,hi)=>({positions:Float64Array.from(t.flatMap(v=>v.points.flat())),indices:null,bounds:[lo,lo,lo,hi,hi,hi]});
+ const matrix=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],entities=[{id:'outer',type:'EQUIPMENT',parts:[{geometry:0,matrix}]},{id:'inner',type:'PIPE',parts:[{geometry:1,matrix}]}];
+ const result=await analyzeMeshContacts({geometries:[geom(outer,0,10),geom(inner,2,3)],entities});assert.equal(result.counts.MESH_CONTAINMENT,1);assert.equal(result.rows[0].containedId,'inner');
+ const open=await analyzeMeshContacts({geometries:[geom(outer.slice(1),0,10),geom(inner,2,3)],entities});assert.equal(open.rows.length,0);assert.ok(open.containmentUnchecked>0);
+});
+test('auto-fit uses catalog center-to-end dimensions rather than radius interpretation',()=>{
+ const e=createRouteEngine();try{
+  const id=e.createPolyline([{x:0,y:0,z:0},{x:1000,y:0,z:0},{x:1500,y:500,z:0}],{size:'150'});
+  e.autoBend({routeId:id,nodeId:e.getActiveRoute().nodes[1].id,resolved:{centerToEnd:120}});
+  const g=e.getInlineComponents()[0].geometry;assert.ok(Math.abs(Math.hypot(g.cp.x-g.ep1.x,g.cp.y-g.ep1.y,g.cp.z-g.ep1.z)-120)<1e-6);
+ }finally{e.dispose();}
+});

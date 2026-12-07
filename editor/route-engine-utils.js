@@ -55,10 +55,11 @@ function calculateBendAngle(a, b, c) {
   return angleDeg;
 }
 const calculateBendTrim = (length, angleDeg) => (angleDeg <= 0 || angleDeg >= 180 ? length : length * Math.tan((angleDeg * Math.PI / 180) / 2));
-function orthogonalElbowControl(prevNode, cornerNode, nextNode, length = null) {
+function orthogonalElbowControl(prevNode, cornerNode, nextNode, length = null, centerToEnd = null) {
   const inVec = directionVector(prevNode, cornerNode), outVec = directionVector(cornerNode, nextNode);
   const inMag = Math.sqrt(inVec.x ** 2 + inVec.y ** 2 + inVec.z ** 2) || 1, outMag = Math.sqrt(outVec.x ** 2 + outVec.y ** 2 + outVec.z ** 2) || 1;
-  const trim = Math.min(inMag, outMag, calculateBendTrim(Number.isFinite(Number(length)) && Number(length) > 0 ? Number(length) : 250, calculateBendAngle(prevNode, cornerNode, nextNode)));
+  const requested=Number(centerToEnd)>0?Number(centerToEnd):calculateBendTrim(Number.isFinite(Number(length)) && Number(length) > 0 ? Number(length) : 250, calculateBendAngle(prevNode, cornerNode, nextNode));
+  const trim=Math.min(inMag,outMag,requested);
   return {
     ep1: { x: cornerNode.x - (inVec.x / inMag) * trim, y: cornerNode.y - (inVec.y / inMag) * trim, z: cornerNode.z - (inVec.z / inMag) * trim },
     cp: clonePoint(cornerNode),
@@ -125,11 +126,11 @@ export function routeTeeCandidate(routes, targetRoute, preferredNodeId = null) {
 export function buildAutoBendPayload(route, candidate, resolved = {}, payload = {}) {
   const nodeIndex = routeNodeIndex(route), prevSeg = (route.segments || []).find((seg) => seg.id === candidate.prevSegId) || candidate.prevSeg, nextSeg = (route.segments || []).find((seg) => seg.id === candidate.nextSegId) || candidate.nextSeg;
   const prevNode = clonePoint(nodeIndex[prevSeg.from]), cornerNode = clonePoint(nodeIndex[prevSeg.to]), nextNode = clonePoint(nodeIndex[nextSeg.to]);
-  const elbow = orthogonalElbowControl(prevNode, cornerNode, nextNode, resolved.length || payload.length);
+  const elbow = orthogonalElbowControl(prevNode, cornerNode, nextNode, resolved.length || payload.length,resolved.centerToEnd||payload.centerToEnd);
   return { id: `route:${route.id}:auto-bend:${candidate.nodeId}`, routeId: route.id, component: 'ELBOW', point: cornerNode, origin: cornerNode, ep1: elbow.ep1, ep2: elbow.ep2, cp: elbow.cp, subtype: resolved.subtype || payload.subtype || payload.radiusType || 'LR', size: resolved.size || payload.size || route.spec?.size || '', rating: resolved.rating || payload.rating || route.spec?.rating || '', angle: resolved.angle || payload.angle || 90, length: resolved.centerToEnd || resolved.length || payload.length || '', weight: resolved.weight || payload.weight || '', provenance: payload.provenance || 'manual', matchKey: payload.matchKey || '', pipelineRef: route.spec?.pipelineRef || route.spec?.pipeline || 'ROUTE-AUTHORED' };
 }
 export function buildAutoTeePayload(routes, route, candidate, resolved = {}, payload = {}) {
-  const nodeIndex = routeNodeIndex(route), point = clonePoint(nodeIndex[candidate.nodeId]), runLen = resolved.length || payload.length || 0, branchLen = payload.branchLength || resolved.branchLength || runLen;
+  const nodeIndex = routeNodeIndex(route), point = clonePoint(nodeIndex[candidate.nodeId]), runLen = Number(resolved.runCenterToEnd || payload.runCenterToEnd || resolved.length || payload.length || 0), branchLen = Number(resolved.branchCenterToEnd || payload.branchCenterToEnd || payload.branchLength || resolved.branchLength || runLen);
   let runFrom = clonePoint(point), runTo = clonePoint(point), bp = clonePoint(point);
   if (candidate.prevSeg) {
     const origFrom = clonePoint(nodeIndex[candidate.prevSeg.from]);
