@@ -47,7 +47,7 @@ export function captureNetworkTransaction(state,command){
  else if(command.type==='link'){
   if(command.a?.routeId===command.b?.routeId)throw Error('Choose endpoints on different routes');
   ids=new Set([command.a?.routeId,command.b?.routeId]);
- }else if(command.type==='translate'||command.type==='rotateNetwork'||command.type==='rotateNodes'||command.type==='bulkProperty'||command.type==='nodeEdit')ids=indexedNetworkRouteIds(connections,model.components,root);
+ }else if(command.type==='translate'||command.type==='rotateNetwork'||command.type==='rotateNodes'||command.type==='bulkProperty'||command.type==='nodeEdit'||command.type==='copyNetwork')ids=indexedNetworkRouteIds(connections,model.components,root);
  else if(command.type==='unlink'||command.type==='setProjectDefaults')ids=new Set();
  else throw Error('Unknown network operation');
  const originals=model.routes.filter(r=>ids.has(r.id));
