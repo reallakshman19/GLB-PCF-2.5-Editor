@@ -1,3 +1,4 @@
+import {estimateNonconvexOverlap} from './nonconvex-overlap-estimate.js';
 import {convexIntersectionVolume} from './convex-solid-intersection.js';
 import {closedTriangleShell,pointInClosedShell,containsBounds} from './closed-shell-containment.js';
 // Exact separating-axis test on the supplied tessellated triangles, not on
@@ -59,14 +60,14 @@ function connected(a,b){
  if(!a.routeId||a.routeId!==b.routeId)return false;
  return (a.ports||[]).some(p=>(b.ports||[]).some(q=>Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)<=.001));
 }
-export async function analyzeMeshContacts(snapshot,{tolerance=1e-7,maxPairs=100000,maxTriangleTests=2000000,maxRows=2000,maxCachedTriangles=250000,maxVolumePairs=128,maxVolumeWork=1000000,yieldControl=async()=>{}}={}){
+export async function analyzeMeshContacts(snapshot,{tolerance=1e-7,maxPairs=100000,maxTriangleTests=2000000,maxRows=2000,maxCachedTriangles=250000,maxVolumePairs=128,maxVolumeWork=1000000,maxEstimatePairs=8,maxEstimateWork=500000,yieldControl=async()=>{}}={}){
  const geometries=snapshot.geometries,entities=[],rows=[],counts={};
  for(const [i,e] of snapshot.entities.entries()){
   const bounds=empty();for(const part of e.parts)merge(bounds,transformBounds(geometries[part.geometry],part.matrix));
   if(bounds.every(Number.isFinite))entities.push({...e,bounds,index:i});
   if(i%1024===0)await yieldControl();
  }
- const tree=makeTree(entities.slice(),16),cache=new Map();let cacheSize=0,pairs=0,triangleTests=0,partial=false,omittedRows=0,containmentUnchecked=0,volumeUnchecked=0,volumePairs=0;const volumeBudget={remaining:maxVolumeWork};
+ const tree=makeTree(entities.slice(),16),cache=new Map();let cacheSize=0,pairs=0,triangleTests=0,partial=false,omittedRows=0,containmentUnchecked=0,volumeUnchecked=0,volumePairs=0;const volumeBudget={remaining:maxVolumeWork},estimateBudget={remaining:maxEstimateWork};let estimatePairs=0;
  function treeFor(e){
   if(cache.has(e.index)){const v=cache.get(e.index);cache.delete(e.index);cache.set(e.index,v);return v.tree;}
   const t=triangles(e,geometries);const value=makeTree(t.slice());value.triangles=t;
@@ -108,7 +109,7 @@ export async function analyzeMeshContacts(snapshot,{tolerance=1e-7,maxPairs=1000
    let code=null,containedId=null;
    if(surface)code=connected(a,b)?'CONNECTED_SURFACE_CONTACT':'MESH_SURFACE_CONTACT';
    else if(!partial){if(await enclosed(ta,tb)){code='MESH_CONTAINMENT';containedId=b.id;}else if(!partial&&await enclosed(tb,ta)){code='MESH_CONTAINMENT';containedId=a.id;}}
-   if(code){counts[code]=(counts[code]||0)+1;let intersectionVolumeM3=null;if(volumePairs<maxVolumePairs&&volumeBudget.remaining>0){volumePairs++;intersectionVolumeM3=convexIntersectionVolume(ta.triangles,tb.triangles,{tolerance,budget:volumeBudget});}if(intersectionVolumeM3===null)volumeUnchecked++;if(rows.length<maxRows)rows.push({code,entityId:a.id,otherId:b.id,type:a.type,otherType:b.type,...(containedId?{containedId}:{}),intersectionVolumeM3});else omittedRows++;}
+   if(code){counts[code]=(counts[code]||0)+1;let intersectionVolumeM3=null;if(volumePairs<maxVolumePairs&&volumeBudget.remaining>0){volumePairs++;intersectionVolumeM3=convexIntersectionVolume(ta.triangles,tb.triangles,{tolerance,budget:volumeBudget});}let intersectionEstimate=null;if(intersectionVolumeM3===null&&estimatePairs<maxEstimatePairs&&estimateBudget.remaining>0){estimatePairs++;intersectionEstimate=await estimateNonconvexOverlap(ta.triangles,tb.triangles,{tolerance,budget:estimateBudget,yieldControl});}if(intersectionVolumeM3===null&&!intersectionEstimate)volumeUnchecked++;if(rows.length<maxRows)rows.push({code,entityId:a.id,otherId:b.id,type:a.type,otherType:b.type,...(containedId?{containedId}:{}),intersectionVolumeM3,...(intersectionEstimate?{intersectionEstimate}:{})});else omittedRows++;}
    if(partial)break outer;
   }
  }

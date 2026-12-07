@@ -310,3 +310,17 @@ test('record-native node, segment and stretch commands match legacy execution an
  for(let i=0;i<3;i++){local.undo();assert.equal(await worker.undoAsync(),true);assert.deepEqual(worker.getRoutes(),local.getRoutes());}
  }finally{worker.dispose();local.dispose();}
 });
+
+import {estimateNonconvexOverlap} from '../core/engineering/nonconvex-overlap-estimate.js';
+test('nonconvex closed L prism overlap retains analytic volume inside bounded estimate',async()=>{
+ const prism=(p,faces)=>{const n=p.length,points=[...p.map(([x,y])=>[x,y,0]),...p.map(([x,y])=>[x,y,1])],tris=[];
+  for(const f of faces){tris.push(f.slice().reverse(),f.map(i=>i+n));}
+  for(let i=0;i<n;i++){const j=(i+1)%n;tris.push([i,j,j+n],[i,j+n,i+n]);}
+  return tris.map(f=>({points:f.map(i=>points[i])}));
+ };
+ const l=prism([[0,0],[2,0],[2,1],[1,1],[1,2],[0,2]],[[0,1,2],[0,2,3],[0,3,5],[3,4,5]]);
+ const box=prism([[.5,.5],[1.5,.5],[1.5,1.5],[.5,1.5]],[[0,1,2],[0,2,3]]);
+ const result=await estimateNonconvexOverlap(l,box,{maxDepth:5,maxCells:4096,budget:{remaining:500000}});
+ assert.ok(result);assert.ok(result.lowerM3<=.75+1e-9&&result.upperM3>=.75-1e-9);assert.ok(result.upperM3-result.lowerM3<1);
+ assert.equal(await estimateNonconvexOverlap(l.slice(1),box),null);
+});
