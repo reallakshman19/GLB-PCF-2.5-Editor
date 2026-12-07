@@ -1,6 +1,6 @@
 import {appendSpecificationEditor} from './engineering-specification-editor.js';
 import {createCommand,CommandTypes} from '../../editor/command-types.js';
-const standard=[['size','Pipe size'],['schedule','Schedule'],['pipingClass','Piping class'],['rating','Pressure rating'],['material','Material'],['insulation','Insulation spec'],['insulationThickness','Insulation thickness (mm)'],['isonote','ISONOTE']];
+const standard=[['size','Pipe size'],['schedule','Schedule'],['pipingClass','Piping class'],['rating','Pressure rating'],['material','Material'],['insulation','Insulation spec'],['insulationThickness','Insulation thickness (mm)'],['isonote','ISONOTE'],['materialDensityKgM3','Material density (kg/m³)'],['fluidDensityKgM3','Contents density (kg/m³)'],['insulationDensityKgM3','Insulation density (kg/m³)'],['dryMassKg','Explicit dry mass (kg)']];
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 function field(label,control){const row=el('label');row.style.display='grid';row.style.gap='3px';row.style.margin='6px 0';row.append(el('span',label),control);return row;}
 function option(value,label){const o=el('option',label);o.value=value;return o;}
@@ -34,7 +34,7 @@ export function appendEngineeringPropertyEditor(container,component,engine,{onCh
   function refresh(){
     const k=fieldKey(),{spec,local}=getSource(),own=local[k]??local.custom?.[k],inherited=spec[k]??spec.custom?.[k],v=own??inherited??'';
     custom.hidden=key.value!=='__custom_field__';inherit.hidden=scope.value==='route'&&!engine.getRoutes().find(r=>r.id===routeId)?.specTemplateId;
-    type.value=typeof v==='number'?'number':typeof v==='boolean'?'boolean':'text';value.value=String(v);
+    type.value=['materialDensityKgM3','fluidDensityKgM3','insulationDensityKgM3','dryMassKg','insulationThickness'].includes(k)||typeof v==='number'?'number':typeof v==='boolean'?'boolean':'text';value.value=String(v);
     status.textContent=scope.value==='route'?'Route default':own===undefined?'Inherited from route':'Local value';
   }
   scope.addEventListener('change',populate);key.addEventListener('change',refresh);

@@ -1,6 +1,6 @@
 // Shared engineering attributes; class is not the same as pressure rating.
 const fields={size:'SIZE',schedule:'SCHEDULE',pipingClass:'PIPING-CLASS',material:'MATERIAL',
-  insulation:'INSULATION-SPEC',insulationThickness:'INSULATION-THICKNESS',rating:'RATING',isonote:'ISONOTE'};
+  insulation:'INSULATION-SPEC',insulationThickness:'INSULATION-THICKNESS',rating:'RATING',isonote:'ISONOTE',materialDensityKgM3:'MATERIAL-DENSITY-KG-M3',fluidDensityKgM3:'FLUID-DENSITY-KG-M3',insulationDensityKgM3:'INSULATION-DENSITY-KG-M3',dryMassKg:'DRY-MASS-KG'};
 export function engineeringAttributes(spec={},overrides={}){
   const values={...spec,...overrides},out={};
   for(const [key,attribute] of Object.entries(fields))if(values[key]!==undefined&&values[key]!=='')out[attribute]=values[key];

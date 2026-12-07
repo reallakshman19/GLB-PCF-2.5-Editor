@@ -5,6 +5,7 @@ export const PROJECT_DEFAULT_FIELDS=Object.freeze({
  pipingClass:{label:'Piping class',kind:'text'},rating:{label:'Pressure rating',kind:'text'},
  material:{label:'Material',kind:'text'},insulation:{label:'Insulation specification',kind:'text'},
  insulationThickness:{label:'Insulation thickness (mm)',kind:'nonnegative'},
+ materialDensityKgM3:{label:'Material density (kg/m³)',kind:'positive'},fluidDensityKgM3:{label:'Contents density (kg/m³; zero for empty)',kind:'nonnegative'},insulationDensityKgM3:{label:'Insulation density (kg/m³)',kind:'positive'},
  odMm:{label:'Outside diameter (mm)',kind:'positive'},wallThicknessMm:{label:'Wall thickness (mm)',kind:'positive'},
  startElevationMm:{label:'Start elevation (mm)',kind:'number'},lineLengthMm:{label:'Line preview length (mm)',kind:'positive'},
  valveSubtype:{label:'Valve subtype',kind:'text'},flangeSubtype:{label:'Flange subtype',kind:'text'},
@@ -26,7 +27,7 @@ export function normalizeProjectDefaults(values={}){
  }
  return out;
 }
-const specFields=['size','schedule','pipingClass','rating','material','insulation','insulationThickness','odMm','wallThicknessMm'];
+const specFields=['size','schedule','pipingClass','rating','material','insulation','insulationThickness','materialDensityKgM3','fluidDensityKgM3','insulationDensityKgM3','odMm','wallThicknessMm'];
 export function newRouteSpec(defaults,spec={}){
  const base=normalizeProjectDefaults(defaults),out={};
  for(const k of specFields)if(own(base,k))out[k]=base[k];

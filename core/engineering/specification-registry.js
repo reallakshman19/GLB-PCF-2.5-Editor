@@ -1,6 +1,6 @@
 import {setEngineeringProperty} from './engineering-properties.js';
 const own=(o,k)=>Object.hasOwn(o||{},k);
-const fields=['size','schedule','pipingClass','rating','material','insulation','insulationThickness','isonote'];
+const fields=['size','schedule','pipingClass','rating','material','insulation','insulationThickness','isonote','materialDensityKgM3','fluidDensityKgM3','insulationDensityKgM3'];
 export function specificationValues(source={}){
  const out={};
  for(const k of fields)if(own(source,k)&&source[k]!==undefined&&source[k]!==null&&source[k]!=='')setEngineeringProperty(out,k,source[k]);

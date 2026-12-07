@@ -1,7 +1,8 @@
+import {QUANTITY_FIELDS} from '../../core/engineering/engineering-quantities.js';
 import {EngineeringInventoryClient} from '../../runtime/engineering/inventory-client.js';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
-const columns=[['type','Component'],['size','Size'],['schedule','Schedule'],['pipingClass','Class'],['material','Material'],['insulation','Insulation'],['preset','Subtype / restraint'],['count','Count'],['lengthMm','Pipe length (m)'],['unresolved','Warnings']];
-function display(row,k){return k==='lengthMm'?(row[k]/1000).toFixed(3):String(row[k]??'');}
+const columns=[['type','Component'],['size','Size'],['schedule','Schedule'],['pipingClass','Class'],['material','Material'],['insulation','Insulation'],['preset','Subtype / restraint'],['count','Count'],['lengthMm','Pipe length (m)'],['unresolved','Warnings'],['metalVolumeM3','Metal volume (m³)'],['capacityM3','Internal capacity (m³)'],['externalAreaM2','External area (m²)'],['insulationVolumeM3','Insulation volume (m³)'],['dryMassKg','Dry mass (kg)'],['contentsMassKg','Contents mass (kg)'],['insulationMassKg','Insulation mass (kg)'],['operatingMassKg','Operating mass (kg)']];
+function display(row,k,csv=false){if(QUANTITY_FIELDS.includes(k)){const n=row.known[k];return csv?(row[k]===null?'':String(row[k])):(n?row[k].toFixed(4)+' ('+n+'/'+row.count+')':'Unknown');}return k==='lengthMm'?(row[k]/1000).toFixed(3):String(row[k]??'');}
 export function attachInventoryPanel(button,engine,scheduler,status){
  if(!button)return ()=>{};
  const client=new EngineeringInventoryClient({scheduler});let closed=false,dialog=null,epoch=0;
@@ -15,12 +16,13 @@ export function attachInventoryPanel(button,engine,scheduler,status){
   try{
    const result=await client.report(snapshot);if(closed||id!==epoch)return;
    message.textContent=result.componentCount+' items · '+(result.pipeLengthMm/1000).toFixed(3)+' m pipe · '+result.unresolved+' warnings · '+result.source+(result.warning?' · '+result.warning:'')+(engine.getState().model!==snapshot?' · Snapshot: model has since changed':'');
+   body.append(el('p','Quantity values are known-item subtotals, not complete totals unless coverage equals count. Straight pipe geometry is analytic; fittings require explicit dry mass in kg. Blank density or dimensions remain unknown. Contents and insulation zero must be explicitly supplied.'));
    const table=el('table'),head=el('tr');for(const [,label] of columns)head.append(el('th',label));table.append(head);
    const renderRows=(start=0)=>{const end=Math.min(start+100,result.rows.length);for(let i=start;i<end;i++){const tr=el('tr');for(const [key] of columns)tr.append(el('td',display(result.rows[i],key)));table.append(tr);}return end;};
    body.append(table);
    let next=renderRows();const more=el('button','Show next 100 rows');more.hidden=next>=result.rows.length;more.onclick=()=>{next=renderRows(next);more.hidden=next>=result.rows.length;};body.append(more);
    const csv=el('button','Download CSV');csv.onclick=()=>{
-    const quote=v=>'"'+String(v).replaceAll('"','""')+'"',text=[columns.map(([,l])=>quote(l)).join(','),...result.rows.map(r=>columns.map(([k])=>quote(display(r,k))).join(','))].join('\n');
+    const quote=v=>'"'+String(v).replaceAll('"','""')+'"',text=[columns.flatMap(([k,l])=>QUANTITY_FIELDS.includes(k)?[quote(l),quote(l+' known items')]:[quote(l)]).join(','),...result.rows.map(r=>columns.flatMap(([k])=>QUANTITY_FIELDS.includes(k)?[quote(display(r,k,true)),quote(r.known[k])]:[quote(display(r,k,true))]).join(','))].join('\n');
     const url=URL.createObjectURL(new Blob([text],{type:'text/csv'})),a=el('a');a.href=url;a.download='piping-inventory.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
    };dialog.insertBefore(csv,close);
   }catch(e){if(!closed&&id===epoch){message.textContent=e.message;status?.(e.message,'active');}}
