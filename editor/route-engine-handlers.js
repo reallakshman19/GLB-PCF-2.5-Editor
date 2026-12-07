@@ -41,7 +41,10 @@ export function registerDefaultRouteHandlers() {
     if (pointsEqual(lastNode, target)) throw new Error('Route segment target matches last node');
     const nextNode = createRouteNode(command.payload.nodeId || uid('node'), target.x, target.y, target.z);
     nextRoute.nodes.push(nextNode);
-    nextRoute.segments.push(createRouteSegment(command.payload.segmentId || uid('segment'), lastNode.id, nextNode.id, command.payload.kind || 'PIPE', classifySegmentOrientation(lastNode, nextNode)));
+    const segment=createRouteSegment(command.payload.segmentId || uid('segment'),lastNode.id,nextNode.id,command.payload.kind||'PIPE',classifySegmentOrientation(lastNode,nextNode));
+    const prior=nextRoute.segments.find(s=>s.to===lastNode.id);
+    if(prior?.properties)segment.properties=clone(prior.properties);
+    nextRoute.segments.push(segment);
     nextRoutes[index] = nextRoute;
     return patchStateWithRoute(state, nextRoutes, nextRoute.id, command.type);
   });

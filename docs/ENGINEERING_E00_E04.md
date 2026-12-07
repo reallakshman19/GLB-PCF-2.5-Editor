@@ -70,3 +70,9 @@ straight-pipe healing requires compatible adjacent segments and unused branch;
 ordinary delete still leaves a gap. Selected support restraint gap/stiffness/load
 are editable through the same prepared command path. Multi-route connectivity,
 constraint propagation, durable recovery and full symbol rendering remain pending.
+
+R04 increment 3: subsequent straight route segments retain preceding segment
+property overrides (including tee branch and reducer outlet size). Solid support
+symbols compose rest, guide, axial stop and spring using the existing renderer.
+Limit-stop direction can be explicitly chosen as axial/lateral; unset direction
+is not guessed. Draft 2D support glyph remains the existing simplified cross.

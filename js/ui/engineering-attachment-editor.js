@@ -30,6 +30,12 @@ export function appendEngineeringAttachmentEditor(container,component,engine,{on
      const raw=f.control.value.trim();run(CommandTypes.SET_SUPPORT_RESTRAINT,{index,field,value:raw===''?null:Number(raw)});
     }));
    }
+   if(restraint.kind==='LIMITSTOP'){
+    const direction=el('select');
+    for(const k of ['','AXIAL','LATERAL']){const o=el('option',k||'Choose restraint direction');o.value=k;direction.append(o);}
+    direction.value=restraint.direction||'';
+    section.append(direction,button('Apply direction',()=>run(CommandTypes.SET_SUPPORT_RESTRAINT,{index,field:'direction',value:direction.value})));
+   }
    root.append(section);
   }
  }

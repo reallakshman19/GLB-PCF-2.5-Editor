@@ -292,7 +292,13 @@ export function createSupportSymbol(pos, type, pipeAxis, odInMM) {
         return group;
     }
 
-    if (type === 'GUIDE') {
+    if (type === 'GUIDE_ONLY') {
+        group.add(makeArrow(rightDir, 0, od, MAT_SUPPORT));
+        group.add(makeArrow(leftDir, 0, od, MAT_SUPPORT));
+    } else if (type === 'AXIAL_STOP') {
+        group.add(makeArrow(axis, 0, od, MAT_SUPPORT));
+        group.add(makeArrow(axis.clone().negate(), 0, od, MAT_SUPPORT));
+    } else if (type === 'GUIDE') {
         group.add(makeArrow(rightDir, 0, od, MAT_SUPPORT));
         group.add(makeArrow(leftDir, 0, od, MAT_SUPPORT));
         group.add(makeArrow(upDir, 0, od, MAT_SUPPORT));
