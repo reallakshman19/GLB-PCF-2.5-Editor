@@ -110,3 +110,11 @@ prevents overwriting intervening edits. Existing gaps are retained and reported.
 Connections survive native project save/recovery and undo. Automatic propagation
 for arbitrary individual-node edits, normalized port graph ownership and
 multi-route fitting insertion are still pending.
+
+R05 increment 5: explicit connected-network bulk properties preserve local
+overrides by default, optionally clear those overrides. Demand-driven
+independent inventory worker caches per-route contribution buckets and
+recalculates only changed route groups, includes support restraint presets,
+pipe centerline length and unresolved counts. UI shows snapshot and CSV,
+paginates rows. Quantities are authored geometry only; no catalog mass,
+procurement allowance, or complete imported reference MTO claimed.

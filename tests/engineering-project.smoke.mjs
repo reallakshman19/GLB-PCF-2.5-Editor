@@ -89,3 +89,34 @@ test('separate route endpoints link and move together in an atomic undoable netw
  const restored=parseProject(JSON.stringify(createProject(e.getState())));assert.equal(restored.project.model.connections.length,1);
  }finally{e.dispose();}
 });
+
+import {EngineeringInventory} from '../core/engineering/inventory.js';
+import {EngineeringInventoryClient} from '../runtime/engineering/inventory-client.js';
+import {Worker} from 'node:worker_threads';
+function inventoryWorker(){
+ const w=new Worker(new URL('./engineering-worker-thread.mjs',import.meta.url),{workerData:{module:new URL('../runtime/engineering/inventory-worker.js',import.meta.url).href}});
+ const a={postMessage:m=>w.postMessage(m),terminate:()=>w.terminate()};w.on('message',data=>a.onmessage?.({data}));w.on('error',e=>a.onerror?.(e));return a;
+}
+test('real inventory worker retains route contributions and processes changed routes',async()=>{
+ const c=new EngineeringInventoryClient({workerFactory:inventoryWorker});
+ const make=(id,z)=>({id,nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:0,y:0,z}],segments:[{id:'s',from:'a',to:'b',kind:'PIPE'}],spec:{size:'150',schedule:'40'}});
+ const a=make('a',1000),b=make('b',2000),inline=[];
+ try{
+ const first=await c.report({routes:[a,b],components:inline});assert.equal(first.source,'worker');assert.equal(first.pipeLengthMm,3000);
+ const next=await c.report({routes:[a,make('b',3000)],components:inline});assert.equal(next.pipeLengthMm,4000);
+ const last=await c.report({routes:[a],components:inline});assert.equal(last.pipeLengthMm,1000);assert.equal(last.componentCount,1);
+ }finally{c.dispose();}
+});
+test('bulk connected-route property preserves local overrides unless explicitly cleared',async()=>{
+ const e=createRouteEngine({preparation:{workerFactory:()=>{throw Error('unavailable');}}});try{
+ const a=e.startRoute({x:0,y:0,z:0},{schedule:'20'});e.addToPoint(a,{x:0,y:0,z:100});
+ const b=e.startRoute({x:0,y:0,z:100},{schedule:'40'});e.addToPoint(b,{x:100,y:0,z:100});
+ const ra=e.getRoutes()[0],rb=e.getRoutes()[1];
+ await e.executeNetwork({type:'link',a:{routeId:a,nodeId:ra.nodes[1].id},b:{routeId:b,nodeId:rb.nodes[0].id}});
+ await e.executePrepared([{type:'SET_ENGINEERING_PROPERTY',payload:{routeId:a,segmentId:ra.segments[0].id,key:'schedule',value:'80'}}]);
+ await e.executeNetwork({type:'bulkProperty',routeId:b,key:'schedule',value:'60'});
+ assert.equal(e.getRoutes()[0].spec.schedule,'60');assert.equal(e.getRoutes()[0].segments[0].properties.schedule,'80');
+ await e.executeNetwork({type:'bulkProperty',routeId:a,key:'schedule',value:'100',overwriteLocal:true});
+ assert.equal(e.getRoutes()[0].segments[0].properties.schedule,undefined);assert.equal(e.getRoutes()[1].spec.schedule,'100');
+ }finally{e.dispose();}
+});

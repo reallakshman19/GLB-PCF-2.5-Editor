@@ -1,9 +1,10 @@
 import {EngineeringProjectClient} from '../../runtime/engineering/project-client.js';
+import {attachInventoryPanel} from './engineering-inventory-panel.js';
 const download=(text,name,mime='application/json')=>{
  const url=URL.createObjectURL(new Blob([text],{type:mime})),a=document.createElement('a');
  a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
-export function attachEngineeringWorkspace({engine,activate,isCadActive,status,onRestore}){
+export function attachEngineeringWorkspace({engine,activate,isCadActive,status,onRestore,scheduler}){
  const nodes=['hifi-btn-piping','hifi-btn-project-save','hifi-btn-project-open','hifi-btn-project-recover','hifi-input-project','hifi-project-state'].map(id=>document.getElementById(id));
  const [piping,save,open,recover,file,label]=nodes;
  if(nodes.some(n=>!n))return {dispose(){},isPiping:()=>false};
@@ -41,6 +42,7 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
    dialog.showModal();
   }catch(e){status('Recovery unavailable: '+e.message,'error');}
  });
+ const disposeInventory=attachInventoryPanel(document.getElementById('hifi-btn-engineering-inventory'),engine,scheduler,status);
  const unsubscribe=engine.subscribe(state=>{if(state.model.routes?.length||state.model.components?.length||state.model.guides?.length||active||client.latest)client.sync(state);});
- return {isPiping:()=>active&&!isCadActive(),async export(kind,snapshot){const result=await client.export(kind,snapshot);if(!closed){download(result.text,result.filename,result.mime);status(result.warning,'active');}},dispose(){closed=true;epoch++;unsubscribe();listeners.forEach(fn=>fn());client.dispose();}};
+ return {isPiping:()=>active&&!isCadActive(),async export(kind,snapshot){const result=await client.export(kind,snapshot);if(!closed){download(result.text,result.filename,result.mime);status(result.warning,'active');}},dispose(){closed=true;epoch++;unsubscribe();listeners.forEach(fn=>fn());disposeInventory();client.dispose();}};
 }

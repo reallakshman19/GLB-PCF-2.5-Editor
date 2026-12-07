@@ -47,6 +47,19 @@ export function appendEngineeringNetworkEditor(container,component,engine,{onCha
   root.append(el('div','Connection to '+(link.a.routeId===routeId?link.b.routeId:link.a.routeId)),button('Unlink',()=>run({type:'unlink',id:link.id})));
  }
  const controls=['X','Y','Z'].map(k=>{const label=el('label',k+' mm '),input=el('input');input.type='number';input.value='0';input.style.width='100%';label.append(input);root.append(label);return input;});
- root.append(button('Move connected routes',()=>run({type:'translate',routeId,dx:controls[0].value,dy:controls[1].value,dz:controls[2].value})),status);
+ root.append(button('Move connected routes',()=>run({type:'translate',routeId,dx:controls[0].value,dy:controls[1].value,dz:controls[2].value})));
+ const property=el('select'),custom=el('input'),value=el('input'),type=el('select'),overwrite=el('input');custom.placeholder='Custom field name';value.placeholder='Property value';overwrite.type='checkbox';
+ for(const [k,l] of [['size','Pipe size'],['schedule','Schedule'],['pipingClass','Piping class'],['rating','Rating'],['material','Material'],['insulation','Insulation'],['insulationThickness','Insulation thickness'],['custom','Custom property']])property.append(option(k,l));
+ for(const k of ['text','number','boolean'])type.append(option(k,k));
+ custom.hidden=true;property.onchange=()=>{custom.hidden=property.value!=='custom';};
+ const label=el('label','Replace component overrides ');label.append(overwrite);
+ root.append(el('div','Bulk connected-route property'),property,custom,type,value,label,button('Apply to connected routes',()=>{
+  const k=property.value==='custom'?custom.value.trim():property.value;
+  let v=value.value;
+  if(!k){status.textContent='Enter property name';return;}
+  if(type.value==='number'){if(!v.trim()||!Number.isFinite(Number(v))){status.textContent='Enter a finite number';return;}v=Number(v);}
+  if(type.value==='boolean'){if(!/^(true|false)$/i.test(v)){status.textContent='Enter true or false';return;}v=v.toLowerCase()==='true';}
+  run({type:'bulkProperty',routeId,key:k,value:v,overwriteLocal:overwrite.checked});
+ }),status);
  container.append(root);
 }

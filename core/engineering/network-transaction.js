@@ -1,3 +1,4 @@
+import {setEngineeringProperty} from './engineering-properties.js';
 const uid=()=>globalThis.crypto?.randomUUID?.()||'connection-'+Date.now()+'-'+Math.random();
 const empty=[];
 const pointDistance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
@@ -28,7 +29,7 @@ export function captureNetworkTransaction(state,command){
  if(command.type==='link'){
   if(command.a?.routeId===command.b?.routeId)throw Error('Choose endpoints on different routes');
   ids=new Set([command.a?.routeId,command.b?.routeId]);
- }else if(command.type==='translate')ids=networkRouteIds(connections,root);
+ }else if(command.type==='translate'||command.type==='bulkProperty')ids=networkRouteIds(connections,root);
  else if(command.type==='unlink')ids=new Set();
  else throw Error('Unknown network operation');
  const originals=model.routes.filter(r=>ids.has(r.id));
@@ -60,6 +61,20 @@ export function prepareNetworkTransaction(capture){
  }
  if(command.type==='unlink'){
   return {kind:'network',routes:[],components:[],connections:connections.filter(l=>l.id!==command.id),warnings:[]};
+ }
+ if(command.type==='bulkProperty'){
+  const routes=originals.map(r=>{
+   const next=structuredClone(r);next.spec||={};
+   setEngineeringProperty(next.spec,command.key,command.value);
+   if(command.overwriteLocal===true){
+    for(const entity of [...next.segments,...(next.engineering||[])]){
+     if(entity.properties)setEngineeringProperty(entity.properties,command.key,null);
+     if(entity.payload){delete entity.payload[command.key];if(entity.payload.custom)delete entity.payload.custom[command.key];}
+    }
+   }
+   return next;
+  });
+  return {kind:'network',routes,components:[],connections,warnings:[]};
  }
  const d={x:Number(command.dx),y:Number(command.dy),z:Number(command.dz)};
  if(![d.x,d.y,d.z].every(Number.isFinite)||Math.hypot(d.x,d.y,d.z)===0)throw Error('Enter a nonzero XYZ translation');
