@@ -22,6 +22,7 @@ function splitSegmentInRoute(route, segIndex, point, nodeId = uid('node')) {
   const middleNode = createRouteNode(nodeId, splitPoint.x, splitPoint.y, splitPoint.z);
   const first = createRouteSegment(uid('segment'), segment.from, middleNode.id, segment.kind || 'PIPE', classifySegmentOrientation(a, middleNode));
   const second = createRouteSegment(uid('segment'), middleNode.id, segment.to, segment.kind || 'PIPE', classifySegmentOrientation(middleNode, b));
+  if(segment.properties){first.properties=clone(segment.properties);second.properties=clone(segment.properties);}
   if(frame){const t=((splitPoint.x-a.x)*frame.axis.x+(splitPoint.y-a.y)*frame.axis.y+(splitPoint.z-a.z)*frame.axis.z)/frame.length;remapSplitAttachments(route,segment.id,first,second,t);}
   route.nodes.push(middleNode); route.segments.splice(segIndex, 1, first, second);
   return { middleNode, first, second };

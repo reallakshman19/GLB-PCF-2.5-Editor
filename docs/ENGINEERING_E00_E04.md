@@ -120,3 +120,5 @@ paginates rows. Quantities are authored geometry only; no catalog mass,
 procurement allowance, or complete imported reference MTO claimed.
 
 R05 reconciliation: inventory dialog is modeless; editing remains available during calculation. Recovery status distinguishes pending writes from acknowledged saves, and the connection inspector displays current endpoint gap or unresolved link.
+
+R06 increment 1: CAD window selection reuses indexed geometry extents when all occurrence paths are eligible; mixed-visibility queries cache individual path extents but re-evaluate visibility every time. Existing timing threshold unchanged. Split pipes retain local property overrides.

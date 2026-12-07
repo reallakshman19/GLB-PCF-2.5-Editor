@@ -104,7 +104,7 @@ export class DxfSpatialIndex {
     if(paths.some(p=>p.approximate))this.diagnostics.push({entityId:entity.id,code:'APPROXIMATE_SELECTION_GEOMETRY'});
   }
   eligiblePaths(item,options={}) {
-    const policy={...this.options,...options};return (item.paths || []).filter(p=>pathVisible(p,this.document,policy) && (policy.includeHidden || p.visible!==false));
+    const policy={...this.options,...options};return (item.paths || []).filter(p=>(policy.includeHidden || p.visible!==false) && (!p.meta || pathVisible(p,this.document,policy)));
   }
   searchPoint(x,y,tolerance=5,options={}) {
     if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(tolerance)||tolerance<0)throw new Error('Invalid point query');
@@ -169,7 +169,23 @@ export class DxfSpatialIndex {
   }
   searchWindow(window,options={}) {
     const q=box(window);return [...this.tree.search(q),...this.unboundedItems.values()].filter(item=>{
-      const paths=this.eligiblePaths(item,options);return paths.length && !paths.some(p=>p.kind==='unbounded') && boundsContains(q,computePointsBounds(paths.flatMap(pathBoundsPoints)));
+      const paths=this.eligiblePaths(item,options);
+      if(!paths.length||paths.some(p=>p.kind==='unbounded'))return false;
+      // The index already computed the exact union of all path bounds.
+      // Visibility remains live: only reuse the union if every path is eligible.
+      if(paths.length===item.paths.length)return boundsContains(q,item.bounds);
+      // A hidden occurrence outside the window must not disqualify a visible
+      // occurrence. Reuse path extents, not cached visibility decisions.
+      let byPath=item.selectionPathBounds;
+      if(!byPath)item.selectionPathBounds=byPath=new WeakMap();
+      let any=false;
+      for(const path of paths){
+        let bounds=byPath.get(path);
+        if(!bounds){bounds=computePointsBounds(pathBoundsPoints(path));byPath.set(path,bounds);}
+        if(!bounds.valid)continue;
+        any=true;if(!boundsContains(q,bounds))return false;
+      }
+      return any;
     }).map(item=>item.id);
   }
   searchCrossing(crossing,options={}) {
