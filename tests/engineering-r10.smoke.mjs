@@ -404,3 +404,23 @@ test('persisted null runtime policy is recoverable and configurable',()=>{
  const storage={getItem:()=> 'null',setItem(){}},settings=createRuntimeSettings({storage});
  assert.equal(settings.get().maxWorkers,4);assert.equal(settings.update({maxWorkers:2}).maxWorkers,2);
 });
+
+test('live record split preserves exact support positions, unrelated record identity and undo/redo',async()=>{
+ const engine=createRouteEngine({liveAuthority:{workerFactory:liveWorker}});
+ try{
+ const id='record-split',route={id,spec:{size:'100'},nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:1000,y:0,z:0},{id:'c',x:2000,y:0,z:0}],segments:[{id:'s',from:'a',to:'b',kind:'PIPE',orientation:'HORIZONTAL'},{id:'t',from:'b',to:'c',kind:'PIPE',orientation:'HORIZONTAL'}],engineering:[]};
+ insertPhysicalAttachment(route,{id:'left',component:'SUPPORT',segmentId:'s',stationMm:200,supportType:'REST'});
+ insertPhysicalAttachment(route,{id:'right',component:'SUPPORT',segmentId:'s',stationMm:800,supportType:'REST'});
+ insertPhysicalAttachment(route,{id:'unaffected',component:'SUPPORT',segmentId:'t',stationMm:500,supportType:'REST'});
+ engine.replaceProject({model:{routes:[route],components:[],guides:[]},selection:{activeRouteId:id,ids:[id]}});
+ const before=engine.getRoutes()[0],positions=r=>derivePhysicalComponents([r]).filter(c=>c.type==='SUPPORT').map(c=>[c.id,c.geometry.origin]);
+ await engine.executePrepared([{type:'ROUTE_SPLIT_SEGMENT',payload:{routeId:id,segmentId:'s',nodeId:'middle',firstSegmentId:'first',secondSegmentId:'second',point:{x:500,y:0,z:0}}}]);
+ const after=engine.getRoutes()[0];assert.equal(engine.getLastProfile().authority,'worker');assert.deepEqual(positions(after),positions(before));
+ assert.deepEqual(after.engineering.slice(0,2).map(e=>e.anchor),[{segmentId:'first',fraction:.4},{segmentId:'second',fraction:.6000000000000001}]);
+ assert.equal(after.engineering[2],before.engineering[2]);assert.equal(after.segments[2],before.segments[1]);
+ assert.equal(await engine.undoAsync(),true);assert.deepEqual(engine.getRoutes()[0],before);assert.equal(await engine.redoAsync(),true);assert.deepEqual(engine.getRoutes()[0],after);
+ // Falsifier: station cannot remain valid when split falls outside host span.
+ await engine.executePrepared([{type:'ROUTE_SPLIT_SEGMENT',payload:{routeId:id,segmentId:'first',point:{x:-100,y:0,z:0}}}]);
+ const orphan=engine.getRoutes()[0].engineering.find(e=>e.id==='left');assert.equal(orphan.anchor,null);assert.deepEqual(orphan.lastPoint,{x:200,y:0,z:0});assert.match(orphan.warning,/unresolved/);
+ }finally{engine.dispose();}
+});

@@ -1,10 +1,10 @@
-import {routeDependencies} from '../core/engineering/route-dependencies.js';
+import {splitRouteRecord} from './local-topology-command.js';
 import {editLocalNodes} from './local-node-command.js';
 import {recoverFittingIdentities} from '../core/engineering/recover-fitting-identities.js';
 import {bindFittingPort} from '../core/engineering/legacy-fitting-ports.js';
 import {copyRouteNodes,copyRouteForProperty,copyRouteForTopology} from './route-copy-on-write.js';
 import {setRouteSpecificationProperty} from '../core/engineering/specification-registry.js';
-import {insertPipeAttachment,remapSplitAttachments,segmentFrame,resolvePipeAttachment,createAttachmentLookup,extendTeeBranch,removePipeAttachment,setSupportRestraint} from '../core/engineering/pipe-attachments.js';
+import {insertPipeAttachment,segmentFrame,resolvePipeAttachment,createAttachmentLookup,extendTeeBranch,removePipeAttachment,setSupportRestraint} from '../core/engineering/pipe-attachments.js';
 import {setEngineeringProperty} from '../core/engineering/engineering-properties.js';
 import { createEmptyRoute } from '../editor/route-contract.js';
 import { CommandTypes } from './command-types.js';
@@ -16,18 +16,6 @@ import {
 } from './route-engine-utils.js';
 
 const defaultHandlersRegistered = () => !!getCommandHandler(CommandTypes.ROUTE_START);
-function splitSegmentInRoute(route, segIndex, point, nodeId = uid('node'), lookup=null) {
-  const segment = route.segments[segIndex], a = lookup?lookup('nodes',segment.from):route.nodes.find(n=>n.id===segment.from), b = lookup?lookup('nodes',segment.to):route.nodes.find(n=>n.id===segment.to);
-  const splitPoint = point ? normalizePoint(point) : { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 };
-  const frame=segmentFrame(route,segment.id,{nodes:{get:id=>id===a.id?a:id===b.id?b:null},segments:{get:id=>id===segment.id?segment:null}});
-  const middleNode = createRouteNode(nodeId, splitPoint.x, splitPoint.y, splitPoint.z);
-  const first = createRouteSegment(uid('segment'), segment.from, middleNode.id, segment.kind || 'PIPE', classifySegmentOrientation(a, middleNode));
-  const second = createRouteSegment(uid('segment'), middleNode.id, segment.to, segment.kind || 'PIPE', classifySegmentOrientation(middleNode, b));
-  if(segment.properties){first.properties=clone(segment.properties);second.properties=clone(segment.properties);}
-  if(frame){const t=((splitPoint.x-a.x)*frame.axis.x+(splitPoint.y-a.y)*frame.axis.y+(splitPoint.z-a.z)*frame.axis.z)/frame.length;remapSplitAttachments(route,segment.id,first,second,t);}
-  route.nodes.push(middleNode); route.segments.splice(segIndex, 1, first, second);
-  return { middleNode, first, second };
-}
 const modelPatch = (state, routes, components, routeId, type) => ({ model: { ...(state.model || {}), routes, components }, diagnostics: buildDiagnostics(state, routeId, type) });
 
 export function registerDefaultRouteHandlers() {
@@ -87,12 +75,9 @@ export function registerDefaultRouteHandlers() {
     nextRoutes[index] = nextRoute;
     return patchStateWithRoute(state, nextRoutes, nextRoute.id, command.type);
   });
-  registerCommandHandler(CommandTypes.ROUTE_BREAK, (state, command) => {
-    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = copyRouteForTopology(route,[command.payload.segmentId]), deps=routeDependencies(route), segIndex=deps.segments.get(command.payload.segmentId)??-1;
-    if (segIndex < 0) throw new Error(`Segment not found: ${command.payload.segmentId}`);
-    splitSegmentInRoute(nextRoute, segIndex, command.payload.point,undefined,(kind,id)=>route[kind][deps.nodes.get(id)]);
-    nextRoutes[index] = nextRoute;
-    return patchStateWithRoute(state, nextRoutes, nextRoute.id, command.type);
+  registerCommandHandler(CommandTypes.ROUTE_BREAK,(state,command)=>{
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice();
+    routes[index]=splitRouteRecord(route,command);return patchStateWithRoute(state,routes,route.id,command.type);
   });
   registerCommandHandler(CommandTypes.GUIDE_CREATE, (state, command) => ({ model: { ...(state.model || {}), guides: [...(state.model?.guides || []), { id: command.payload.id || uid('guide'), type: command.payload.guideType || 'LINE', points: (command.payload.points || []).map((p) => normalizePoint(p)), attributes: { SOURCE: 'guide-layer' } }] } }));
   registerCommandHandler(CommandTypes.GUIDE_MOVE, (state, command) => {
@@ -104,12 +89,9 @@ export function registerDefaultRouteHandlers() {
     const idList = Array.isArray(command.payload.id) ? command.payload.id : [command.payload.id];
     return { model: { ...(state.model || {}), guides: (state.model?.guides || []).filter((g) => !idList.includes(g.id)) } };
   });
-  registerCommandHandler(CommandTypes.ROUTE_SPLIT_SEGMENT, (state, command) => {
-    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = copyRouteForTopology(route,[command.payload.segmentId]), deps=routeDependencies(route), segIndex=deps.segments.get(command.payload.segmentId)??-1;
-    if (segIndex < 0) throw new Error(`Segment not found: ${command.payload.segmentId}`);
-    splitSegmentInRoute(nextRoute, segIndex, command.payload.point, command.payload.nodeId || uid('node'),(kind,id)=>route[kind][deps.nodes.get(id)]);
-    nextRoutes[index] = nextRoute;
-    return patchStateWithRoute(state, nextRoutes, nextRoute.id, command.type);
+  registerCommandHandler(CommandTypes.ROUTE_SPLIT_SEGMENT,(state,command)=>{
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice();
+    routes[index]=splitRouteRecord(route,command);return patchStateWithRoute(state,routes,route.id,command.type);
   });
   registerCommandHandler(CommandTypes.ROUTE_DELETE, (state, command) => {
     const { routeId, segmentId, nodeId } = command.payload;
