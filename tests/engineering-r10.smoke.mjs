@@ -238,3 +238,20 @@ test('live binary GLB reference exports portable JSON and an exact optional bina
  assert.equal(new TextDecoder().decode(exported).includes(ref.base64||'Z2xURgIAAA'),false);
  const twice=embedEngineeringProject(exported,state);assert.deepEqual(glbReferenceBytes(readEngineeringProject(twice).project.model.reference),base);
 });
+
+import {recoverFittingIdentities} from '../core/engineering/recover-fitting-identities.js';
+test('historical fitting migration requires source identity, marker and unique exact ports; undoable worker transaction',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:liveWorker}});
+ try{
+ const id=e.createPolyline([{x:0,y:0,z:0},{x:1000,y:0,z:0},{x:1000,y:1000,z:0}],{size:'150'});
+ e.autoBend({routeId:id,nodeId:e.getActiveRoute().nodes[1].id,resolved:{length:100}});
+ const state=e.getState(),model=structuredClone(state.model),old=model.components[0],refs=old.metadata.portRefs;delete old.metadata.portRefs;
+ assert.equal(recoverFittingIdentities(model).recovered,1);
+ const noMarker=structuredClone(model);noMarker.routes[0].convertedBendNodes=[];assert.equal(recoverFittingIdentities(noMarker).recovered,0);
+ const ambiguous=structuredClone(model),r=ambiguous.routes[0],n=r.nodes.find(n=>n.id===refs.ep1.nodeId);
+ r.nodes.push({...n,id:'duplicate'}, {id:'far',x:-100,y:0,z:0});r.segments.push({id:'extra',from:'far',to:'duplicate'});assert.equal(recoverFittingIdentities(ambiguous).recovered,0);
+ e.replaceProject({model,selection:state.selection});await e.executeAsync({type:'RECOVER_LEGACY_FITTINGS',payload:{}});
+ assert.deepEqual(e.getInlineComponents()[0].metadata.portRefs,refs);assert.equal(e.getState().diagnostics.legacyFittingRecovery,1);
+ assert.equal(await e.undoAsync(),true);assert.equal(e.getInlineComponents()[0].metadata.portRefs,undefined);
+ }finally{e.dispose();}
+});

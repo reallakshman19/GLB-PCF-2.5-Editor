@@ -9,7 +9,7 @@ export function publishedModelDelta(before,after){
  }
  const fields={},unset=[];
  for(const key of Object.keys(h.values)){if(Object.hasOwn(after.model,key))fields[key]=after.model[key];else unset.push(key);}
- return {collections,fields,unset,selection:after.selection,diagnostics:{networkWarnings:after.diagnostics?.networkWarnings,metrics:{lastRouteId:after.diagnostics?.metrics?.lastRouteId,lastCommandType:after.diagnostics?.metrics?.lastCommandType}}};
+ return {collections,fields,unset,selection:after.selection,diagnostics:{networkWarnings:after.diagnostics?.networkWarnings,legacyFittingRecovery:after.diagnostics?.legacyFittingRecovery,metrics:{lastRouteId:after.diagnostics?.metrics?.lastRouteId,lastCommandType:after.diagnostics?.metrics?.lastCommandType}}};
 }
 export function applyPublishedModelDelta(state,receipt){
  const model={...state.model,...receipt.fields};

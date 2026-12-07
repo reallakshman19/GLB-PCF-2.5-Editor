@@ -1,3 +1,4 @@
+import {recoverFittingIdentities} from '../core/engineering/recover-fitting-identities.js';
 import {bindFittingPort} from '../core/engineering/legacy-fitting-ports.js';
 import {copyRouteNodes,copyRouteForProperty,copyRouteForTopology} from './route-copy-on-write.js';
 import {setRouteSpecificationProperty} from '../core/engineering/specification-registry.js';
@@ -29,6 +30,7 @@ const modelPatch = (state, routes, components, routeId, type) => ({ model: { ...
 
 export function registerDefaultRouteHandlers() {
   if (defaultHandlersRegistered()) return;
+  registerCommandHandler(CommandTypes.RECOVER_LEGACY_FITTINGS,(state)=>{const result=recoverFittingIdentities(state.model);return {model:{...state.model,components:result.components},diagnostics:{...state.diagnostics,networkWarnings:result.warnings,legacyFittingRecovery:result.recovered}};});
   registerCommandHandler(CommandTypes.ROUTE_START, (state, command) => {
     const point = normalizePoint(command.payload), route = createEmptyRoute(command.payload.routeId || uid('route'), command.payload.spec || {});
     route.nodes.push(createRouteNode(command.payload.nodeId || uid('node'), point.x, point.y, point.z));

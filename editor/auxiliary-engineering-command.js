@@ -6,7 +6,7 @@ const guides=new Set([CommandTypes.GUIDE_CREATE,CommandTypes.GUIDE_MOVE,CommandT
 const inline=new Set([CommandTypes.INSERT_COMPONENT,CommandTypes.DELETE_COMPONENT]);
 const fittings=new Set([CommandTypes.AUTO_BEND,CommandTypes.AUTO_TEE]);
 const kinds=['routes','components','guides'];
-export function isAuxiliaryCommand(type){return guides.has(type)||inline.has(type)||fittings.has(type)||type===CommandTypes.ROUTE_DELETE;}
+export function isAuxiliaryCommand(type){return guides.has(type)||inline.has(type)||fittings.has(type)||type===CommandTypes.ROUTE_DELETE||type===CommandTypes.RECOVER_LEGACY_FITTINGS;}
 export function captureAuxiliaryCommand(state,command){
  if(!isAuxiliaryCommand(command.type))throw Error('Unsupported auxiliary engineering command');
  const {model,selection}=state,id=command.payload.routeId||selection?.activeRouteId,route=(model.routes||[]).find(r=>r.id===id);
@@ -15,6 +15,7 @@ export function captureAuxiliaryCommand(state,command){
  else if(command.type===CommandTypes.DELETE_COMPONENT){scoped.components=(model.components||[]).filter(c=>c.id===command.payload.id);}
  else if(command.type===CommandTypes.INSERT_COMPONENT){if(route)scoped.routes=[route];}
  else if(command.type===CommandTypes.ROUTE_DELETE){if(route)scoped.routes=[route];}
+ else if(command.type===CommandTypes.RECOVER_LEGACY_FITTINGS){scoped.routes=model.routes||[];scoped.components=model.components||[];full.push('routes','components');}
  else if(fittings.has(command.type)){
   scoped.routes=command.type===CommandTypes.AUTO_TEE?model.routes||[]:route?[route]:[];
   if(command.type===CommandTypes.AUTO_TEE)full.push('routes');
@@ -47,6 +48,6 @@ export function mergeAuxiliaryCommand(state,capture,result){
   const order=d.order||[...old.filter(v=>index.has(v.id)).map(v=>v.id),...d.upserts.filter(e=>!old.some(v=>v.id===e.id)).map(e=>e.id)];
   model[k]=order.map(id=>index.get(id));
  }
- const diagnostics={...state.diagnostics,metrics:{...state.diagnostics?.metrics,lastRouteId:result.diagnostics?.metrics?.lastRouteId??state.selection?.activeRouteId,lastCommandType:capture.request.command.type}};
+ const diagnostics={...state.diagnostics,...(capture.request.command.type===CommandTypes.RECOVER_LEGACY_FITTINGS?{legacyFittingRecovery:result.diagnostics?.legacyFittingRecovery??0,networkWarnings:result.diagnostics?.networkWarnings||[]}:{}),metrics:{...state.diagnostics?.metrics,lastRouteId:result.diagnostics?.metrics?.lastRouteId??state.selection?.activeRouteId,lastCommandType:capture.request.command.type}};
  return {model,selection:result.selection||state.selection,diagnostics};
 }
