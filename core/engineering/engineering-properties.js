@@ -4,7 +4,7 @@ const fields={size:'SIZE',schedule:'SCHEDULE',pipingClass:'PIPING-CLASS',materia
 export function engineeringAttributes(spec={},overrides={}){
   const values={...spec,...overrides},out={};
   for(const [key,attribute] of Object.entries(fields))if(values[key]!==undefined&&values[key]!=='')out[attribute]=values[key];
-  for(const [key,value] of Object.entries({...spec.custom,...overrides.custom}))out[key]=value;
+  for(const [key,value] of Object.entries({...spec.custom,...overrides.custom}))if(!['SOURCE','ROUTE_ID','SEGMENT_ID','ENGINEERING_ATTACHMENT_ID','TYPE','SUPPORT-KIND','SUPPORT-NAME','PIPELINE-REFERENCE','__proto__','constructor','prototype'].includes(key)&&!Object.values(fields).includes(key))Object.defineProperty(out,key,{value,enumerable:true,writable:true,configurable:true});
   return out;
 }
 export function setEngineeringProperty(target,key,value){

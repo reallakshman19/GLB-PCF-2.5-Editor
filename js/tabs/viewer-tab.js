@@ -1,5 +1,6 @@
 import { SceneRenderer } from '../renderer/scene-renderer.js';
 import { renderPanel, clearPanel } from '../ui/component-panel.js';
+import { appendEngineeringPropertyEditor } from '../ui/engineering-property-editor.js';
 import { exportToDXF, exportCegToDXF } from '../glb/exportToDXF.js';
 import { uxmlToCeg, looksLikeUxml, exportModelToUXML, pcfToUxmlCeg } from '../../formats/uxml/ceg-uxml-bridge.js';
 import { getActiveDomain } from '../../core/domain-registry.js';
@@ -95,6 +96,11 @@ function openComponentPanel(component, mesh = null) {
   if (!component) { clearPanel(sidePanel); return; }
   const domain = getDomain();
   renderPanel(domain?.getInfoPanelSections?.(component) || [], sidePanel);
+  const engine=_routeEngine,id=component.id;
+  appendEngineeringPropertyEditor(sidePanel,component,engine,{
+    isCurrent:()=>_routeEngine===engine&&_selectedComponent?.id===id&&!_cad.hasDocument(),
+    onChange:()=>{const current=engine.getDerivedComponents().find(c=>c.id===id);if(current){_selectedComponent=current;openComponentPanel(current);}}
+  });
 }
 function selectComponent(component, mesh = null, reason = 'select-component') {
   _selectedComponent = component || null;

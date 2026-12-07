@@ -1,4 +1,4 @@
-import {resolvePipeAttachment} from '../core/engineering/pipe-attachments.js';
+import {resolvePipeAttachment,createAttachmentLookup} from '../core/engineering/pipe-attachments.js';
 import {engineeringAttributes} from '../core/engineering/engineering-properties.js';
 import { createRouteNode, createRouteSegment } from './route-contract.js';
 import { applyDelta, clonePoint, normalizeAxisDelta, normalizePoint, pointsEqual } from './coordinate-normalizer.js';
@@ -208,7 +208,7 @@ export function normalizeInlineComponent(payload = {}, state) {
       bore: parseBore(payload),
       size: null,
     },
-    attributes: normalizeInlineAttributes(payload, routeId),
+    attributes: {...normalizeInlineAttributes(payload, routeId),...engineeringAttributes({},payload)},
     metadata: { source: payload, squareText: null, squarePos: null, circleText: null, circleCoord: null, warnings: [] },
   };
 }
@@ -225,8 +225,9 @@ export function routeModelToComponents(routes = [], inlineComponents = [], guide
   for (const route of routes || []) {
     const nodeIndex = routeNodeIndex(route);
     for (const seg of route.segments || []) components.push(routeSegmentToComponent(route, seg, nodeIndex));
+    const attachmentLookup=route.engineering?.length?createAttachmentLookup(route):null;
     for(const record of route.engineering||[]){
-      const g=resolvePipeAttachment(route,record),p={...route.spec,...record.payload,...record.properties,point:g.origin,ep1:g.ep1,ep2:g.ep2,bp:g.bp,routeId:route.id};
+      const g=resolvePipeAttachment(route,record,attachmentLookup),p={...route.spec,...record.payload,...record.properties,point:g.origin,ep1:g.ep1,ep2:g.ep2,bp:g.bp,routeId:route.id};
       const comp=normalizeInlineComponent(p,{model:{routes:[route]},selection:{activeRouteId:route.id}});
       comp.attributes={...comp.attributes,...engineeringAttributes(route.spec,{...record.payload,...record.properties}),ENGINEERING_ATTACHMENT_ID:record.id};
       comp.geometry.pipeAxis=g.axis||null;

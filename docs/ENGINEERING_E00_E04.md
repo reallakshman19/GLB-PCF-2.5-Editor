@@ -49,3 +49,8 @@ with local overrides, custom primitive fields supported by a command API.
 Still pending: full network constraints, branch connectivity across routes,
 reducer downstream size propagation, blind terminal fitting, full restraint
 visualization, durable history/recovery and property inspector integration.
+
+R03 property inspector: selected route segment or attached component can edit
+standard fields or add custom text/number/boolean attributes, at route or local
+scope, using the same prepared transaction API. Attachment projection shares a
+single route lookup rather than recreating maps for each attached component.

@@ -8,9 +8,12 @@ const dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
 const mag=a=>Math.hypot(a.x,a.y,a.z);
 const unit=a=>{const l=mag(a);return l>EPS?{x:a.x/l,y:a.y/l,z:a.z/l}:null;};
 const xyz=p=>({x:p.x,y:p.y,z:p.z});
-export function segmentFrame(route,segmentId){
-  const segment=route.segments.find(s=>s.id===segmentId);
-  const a=route.nodes.find(n=>n.id===segment?.from),b=route.nodes.find(n=>n.id===segment?.to);
+export function createAttachmentLookup(route){
+  return {nodes:new Map(route.nodes.map(n=>[n.id,n])),segments:new Map(route.segments.map(s=>[s.id,s]))};
+}
+export function segmentFrame(route,segmentId,lookup){
+  const segment=lookup?lookup.segments.get(segmentId):route.segments.find(s=>s.id===segmentId);
+  const a=lookup?lookup.nodes.get(segment?.from):route.nodes.find(n=>n.id===segment?.from),b=lookup?lookup.nodes.get(segment?.to):route.nodes.find(n=>n.id===segment?.to);
   const axis=a&&b?unit(sub(b,a)):null;
   return axis?{segment,a,b,axis,length:mag(sub(b,a))}:null;
 }
@@ -84,8 +87,8 @@ export function remapSplitAttachments(route,oldId,first,second,splitFraction){
     e.anchor=t<=splitFraction?{segmentId:first.id,fraction:t/splitFraction}:{segmentId:second.id,fraction:(t-splitFraction)/(1-splitFraction)};
   }
 }
-export function resolvePipeAttachment(route,record){
-  const nodes=new Map(route.nodes.map(n=>[n.id,n]));
+export function resolvePipeAttachment(route,record,lookup=createAttachmentLookup(route)){
+  const nodes=lookup.nodes;
   if(record.ports){
     const a=nodes.get(record.ports.runIn),b=nodes.get(record.ports.runOut),branch=nodes.get(record.ports.branch);
     if(a&&b){
@@ -96,7 +99,7 @@ export function resolvePipeAttachment(route,record){
     return {origin:record.lastPoint,warning:'Fitting port reference missing'};
   }
   if(record.anchor){
-    const f=segmentFrame(route,record.anchor.segmentId);
+    const f=segmentFrame(route,record.anchor.segmentId,lookup);
     if(f)return {origin:add(f.a,f.axis,record.anchor.fraction*f.length),axis:f.axis,warning:record.warning};
   }
   return {origin:record.lastPoint,warning:record.warning||'Pipe attachment unresolved'};

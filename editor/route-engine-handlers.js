@@ -1,4 +1,4 @@
-import {insertPipeAttachment,remapSplitAttachments,segmentFrame,resolvePipeAttachment} from '../core/engineering/pipe-attachments.js';
+import {insertPipeAttachment,remapSplitAttachments,segmentFrame,resolvePipeAttachment,createAttachmentLookup} from '../core/engineering/pipe-attachments.js';
 import {setEngineeringProperty} from '../core/engineering/engineering-properties.js';
 import { createEmptyRoute } from '../editor/route-contract.js';
 import { CommandTypes } from './command-types.js';
@@ -124,7 +124,8 @@ export function registerDefaultRouteHandlers() {
     const { routeId, segmentId, nodeId } = command.payload;
     if (segmentId || nodeId) {
       const { index, route } = getRouteOrThrow(state, routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = clone(route);
-      for(const e of nextRoute.engineering||[]){const g=resolvePipeAttachment(nextRoute,e);e.lastPoint=g.origin;}
+      const lookup=nextRoute.engineering?.length?createAttachmentLookup(nextRoute):null;
+      for(const e of nextRoute.engineering||[]){const g=resolvePipeAttachment(nextRoute,e,lookup);e.lastPoint=g.origin;}
       if (segmentId) nextRoute.segments = nextRoute.segments.filter((s) => s.id !== segmentId);
       if (nodeId) { nextRoute.nodes = nextRoute.nodes.filter((n) => n.id !== nodeId); nextRoute.segments = nextRoute.segments.filter((s) => s.from !== nodeId && s.to !== nodeId); }
       nextRoutes[index] = nextRoute;
@@ -147,7 +148,9 @@ export function registerDefaultRouteHandlers() {
     const {id,segmentId,key,value}=command.payload;
     const entity=id?next.engineering?.find(e=>e.id===id):segmentId?next.segments.find(e=>e.id===segmentId):null;
     if((id||segmentId)&&!entity)throw Error('Engineering entity no longer exists');
-    const target=entity?(entity.properties||={}):(next.spec||={});setEngineeringProperty(target,key,value);routes[index]=next;
+    const target=entity?(entity.properties||={}):(next.spec||={});setEngineeringProperty(target,key,value);
+    if(value===null&&entity?.payload){delete entity.payload[key];if(entity.payload.custom)delete entity.payload.custom[key];}
+    routes[index]=next;
     return patchStateWithRoute(state,routes,route.id,command.type);
   });
   registerCommandHandler(CommandTypes.INSERT_COMPONENT, (state, command) => modelPatch(state, [...(state.model?.routes || [])], [...(state.model?.components || []), normalizeInlineComponent(command.payload, state)], command.payload.routeId || state.selection?.activeRouteId || null, command.type));
