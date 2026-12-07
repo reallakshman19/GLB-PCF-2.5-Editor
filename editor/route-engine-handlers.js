@@ -148,13 +148,13 @@ export function registerDefaultRouteHandlers() {
     return modelPatch(state, nextRoutes, (state.model?.components || []).filter((item) => item.id !== component.id).concat(component), nextRoute.id, command.type);
   });
   registerCommandHandler(CommandTypes.AUTO_TEE, (state, command) => {
-    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = ensureRouteFlags(clone(route));
+    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])];let nextRoute = ensureRouteFlags(clone(route));
     const candidate = command.payload.candidate || routeTeeCandidate(state.model?.routes || [], nextRoute, command.payload.nodeId);
     if (!candidate) throw new Error('No eligible tee conversion candidate found');
     let targetNodeId = candidate.nodeId;
     if (candidate.isMidSegmentSplit) {
       const segIndex=nextRoute.segments.findIndex(seg=>seg.id===candidate.intersectedSegment?.id);
-      if(segIndex>=0){const {middleNode,first,second}=splitSegmentInRoute(nextRoute,segIndex,candidate.point);targetNodeId=middleNode.id;Object.assign(candidate,{nodeId:targetNodeId,prevSeg:first,nextSeg:second,nodeIndex:routeNodeIndex(nextRoute)});}
+      if(segIndex>=0){nextRoute=splitRouteRecord(nextRoute,{type:CommandTypes.ROUTE_SPLIT_SEGMENT,payload:{segmentId:candidate.intersectedSegment.id,point:candidate.point}});const middleNode=nextRoute.nodes.at(-1),first=nextRoute.segments[segIndex],second=nextRoute.segments[segIndex+1];targetNodeId=middleNode.id;Object.assign(candidate,{nodeId:targetNodeId,prevSeg:first,nextSeg:second,nodeIndex:routeNodeIndex(nextRoute)});}
     }
     if (!nextRoute.convertedTeeNodes.includes(targetNodeId)) nextRoute.convertedTeeNodes.push(targetNodeId);
     const payload = buildAutoTeePayload(state.model?.routes || [], nextRoute, candidate, command.payload.resolved || {}, command.payload), component = normalizeInlineComponent(payload, { model: state.model, selection: state.selection });

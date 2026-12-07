@@ -1,3 +1,4 @@
+import {copyConnectedNetwork} from './copy-connected-network.js';
 import {normalizeProjectDefaults} from './project-defaults.js';
 import {routeRecords,connectionRecords,componentRecords} from './network-record-index.js';
 import {routeNode} from './route-dependencies.js';
@@ -50,7 +51,7 @@ export function captureNetworkTransaction(state,command){
  else if(command.type==='unlink'||command.type==='setProjectDefaults')ids=new Set();
  else throw Error('Unknown network operation');
  const originals=model.routes.filter(r=>ids.has(r.id));
- if(!originals.some(r=>r.id===root)&&['translate','rotateNetwork','rotateNodes','bulkProperty','nodeEdit'].includes(command.type))throw Error('Selected route no longer exists');
+ if(!originals.some(r=>r.id===root)&&['translate','rotateNetwork','rotateNodes','bulkProperty','nodeEdit','copyNetwork'].includes(command.type))throw Error('Selected route no longer exists');
  const components=(model.components||[]).filter(c=>ids.has(c.attributes?.ROUTE_ID||c.metadata?.source?.routeId)||fittingRefs(c).some(r=>ids.has(r.routeId)));
  return {kind:'network',command:structuredClone(command),connections,originals,components,specifications,projectDefaults:model.projectDefaults};
 }
@@ -81,6 +82,7 @@ export function prepareNetworkTransaction(capture){
  if(command.type==='unlink'){
   return {kind:'network',routes:[],components:[],connections:connections.filter(l=>l.id!==command.id),warnings:[]};
  }
+ if(command.type==='copyNetwork')return copyConnectedNetwork(capture);
  if(command.type==='rotateNetwork')return rotateNetwork(capture);
  if(command.type==='rotateNodes')return rotateConnectedNodes(capture);
  if(command.type==='nodeEdit'){
@@ -123,13 +125,17 @@ export function mergeNetworkTransaction(state,capture,result){
  const components=new Map((model.components||[]).map(c=>[c.id,c]));
  for(const original of capture.components)if(components.get(original.id)!==original)throw Error('Connected component changed; repeat operation');
  // Detect inline components inserted while a network transform was preparing.
- if(['translate','rotateNetwork','rotateNodes'].includes(capture.command.type)){
+ if(['translate','rotateNetwork','rotateNodes','copyNetwork'].includes(capture.command.type)){
   const ids=new Set(capture.originals.map(r=>r.id));
   if((model.components||[]).filter(c=>ids.has(c.attributes?.ROUTE_ID||c.metadata?.source?.routeId)||fittingRefs(c).some(r=>ids.has(r.routeId))).length!==capture.components.length)throw Error('Connected component list changed; repeat operation');
  }
  if(result.specifications){
   if((model.specifications||empty)!==capture.specifications)throw Error('Specification registry changed; repeat operation');
   if(capture.command.type==='saveSpecification'&&model.routes.filter(r=>r.specTemplateId===capture.command.specId).length!==capture.originals.length)throw Error('Specification assignments changed; repeat operation');
+ }
+ if(capture.command.type==='copyNetwork'){
+  if(result.routes.some(r=>routes.has(r.id))||result.components.some(c=>components.has(c.id)))throw Error('Copied entity identity collision');
+  return {model:{...model,routes:[...model.routes,...result.routes],components:[...(model.components||[]),...result.components],connections:result.connections},selection:{...state.selection,activeRouteId:result.activeRouteId,ids:[result.activeRouteId]},diagnostics:{...state.diagnostics,networkWarnings:result.warnings}};
  }
  const nextRoutes=new Map(result.routes.map(r=>[r.id,r])),nextComponents=new Map(result.components.map(c=>[c.id,c]));
  return {model:{...model,routes:result.routes.length?model.routes.map(r=>nextRoutes.get(r.id)||r):model.routes,

@@ -51,7 +51,7 @@ export function appendEngineeringNetworkEditor(container,component,engine,{onCha
   root.append(el('div','Connection to '+(link.a.routeId===routeId?link.b.routeId:link.a.routeId)+' · '+(gap===null?'unresolved':gap.toFixed(3)+' mm gap')),button('Unlink',()=>run({type:'unlink',id:link.id})));
  }
  const controls=['X','Y','Z'].map(k=>{const label=el('label',k+' mm '),input=el('input');input.type='number';input.value='0';input.style.width='100%';label.append(input);root.append(label);return input;});
- root.append(button('Move connected routes',()=>run({type:'translate',routeId,dx:controls[0].value,dy:controls[1].value,dz:controls[2].value})));
+ root.append(button('Move connected routes',()=>run({type:'translate',routeId,dx:controls[0].value,dy:controls[1].value,dz:controls[2].value})),button('Copy connected routes',()=>run({type:'copyNetwork',routeId,dx:controls[0].value,dy:controls[1].value,dz:controls[2].value})));
  const rotationAxis=el('select'),rotationAngle=el('input');for(const axis of ['X','Y','Z'])rotationAxis.append(option(axis,axis));rotationAxis.value='Z';rotationAngle.type='number';rotationAngle.value='90';
  root.append(el('div','Rotate connected routes about selected endpoint'),rotationAxis,rotationAngle,button('Rotate network',()=>run({type:'rotateNetwork',routeId,pivot:sourceNode(),axis:rotationAxis.value,angle:Number(rotationAngle.value)})));
  const property=el('select'),custom=el('input'),value=el('input'),type=el('select'),overwrite=el('input');custom.placeholder='Custom field name';value.placeholder='Property value';overwrite.type='checkbox';

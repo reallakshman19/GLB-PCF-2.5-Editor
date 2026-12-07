@@ -472,3 +472,26 @@ test('authority selection-only sync does not re-encode history and retains undo 
  for(const key of ['workerReceiveDelayMs','workerReplyDelayMs','workerInitMs','operationPostMs','syncBuildMs'])assert.ok(Number.isFinite(receipt.timing[key]),key);
  }finally{client.dispose();engine.dispose();}
 });
+
+test('mid-segment tee conversion uses canonical split, and copied network has independent fitting and attachment identities',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:liveWorker}});
+ try{
+ const run=e.createPolyline([{x:0,y:0,z:0},{x:2000,y:0,z:0}],{size:'150'}),branch=e.createPolyline([{x:1000,y:0,z:0},{x:1000,y:1000,z:0}],{size:'100'});
+ const original=e.getRoutes().find(r=>r.id===run);
+ await e.executePrepared([{type:'INSERT_PIPE_ATTACHMENT',payload:{routeId:run,segmentId:original.segments[0].id,id:'support-mid-tee',component:'SUPPORT',stationMm:250,supportType:'REST'}}]);
+ const candidate=e.getAutoTeeCandidate(run);assert.equal(candidate.isMidSegmentSplit,true);
+ await e.executeAsync({type:'AUTO_TEE',payload:{routeId:run,candidate,resolved:{length:100,branchLength:80}}});
+ const before=e.getRoutes(),fit=e.getInlineComponents()[0];assert.equal(fit.metadata.portRefs.bp.routeId,branch);
+ assert.equal(e.getDerivedComponents().find(c=>c.id==='support-mid-tee').geometry.origin.x,250);
+ const result=await e.executeNetwork({type:'copyNetwork',routeId:run,dx:0,dy:0,dz:2000});
+ assert.equal(result.routes.length,2);assert.equal(result.components.length,1);
+ assert.equal(e.getRoutes().length,4);assert.equal(e.getRoutes()[0],before[0]);assert.equal(e.getRoutes()[1],before[1]);
+ const copied=result.components[0];assert.notEqual(copied.id,fit.id);assert.equal(copied.geometry.ep1.z,2000);
+ const refs=copied.metadata.portRefs;for(const r of Object.values(refs)){assert.ok(result.routes.some(x=>x.id===r.routeId&&x.nodes.some(n=>n.id===r.nodeId)));assert.ok(![run,branch].includes(r.routeId));}
+ const copiedSupport=e.getDerivedComponents().find(c=>c.type==='SUPPORT'&&c.id!=='support-mid-tee');assert.equal(copiedSupport.geometry.origin.z,2000);
+ await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:refs.bp.routeId,nodeId:refs.bp.nodeId,dz:50}}]);
+ assert.equal(e.getInlineComponents()[0],fit);assert.equal(e.getInlineComponents().find(c=>c.id===copied.id).geometry.bp.z,2050);
+ assert.equal(await e.undoAsync(),true);assert.equal(await e.undoAsync(),true);assert.equal(e.getRoutes().length,2);assert.equal(e.getInlineComponents().length,1);
+ assert.equal(await e.redoAsync(),true);assert.equal(e.getRoutes().length,4);
+ }finally{e.dispose();}
+});
