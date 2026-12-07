@@ -27,6 +27,7 @@ export const VIEWER_UI_ACTIONS = Object.freeze({
   toggleSnap: 'toggle-snap',
   toggleOrtho: 'toggle-ortho',
   togglePolar: 'toggle-polar',
+  toggleEscMode: 'toggle-esc-mode',
   toggleLayers: 'toggle-layers',
   toggleViewLock: 'toggle-view-lock',
   setCursorPoint: 'set-cursor-point',
@@ -169,6 +170,13 @@ function reduceViewerUiState(state, action) {
     return { ...state, layersOpen: next };
   }
 
+  if (action.type === VIEWER_UI_ACTIONS.toggleEscMode) {
+    const next = action.mode === 'step-first' || action.mode === 'exit'
+      ? action.mode
+      : (state.escChainMode === 'step-first' ? 'exit' : 'step-first');
+    return { ...state, escChainMode: next };
+  }
+
   if (action.type === VIEWER_UI_ACTIONS.toggleViewLock) {
     const next = action.locked == null ? !Boolean(state.viewLocked) : Boolean(action.locked);
     return { ...state, viewLocked: next };
@@ -223,6 +231,7 @@ export function createViewerUiStore(initialState = {}) {
     orthoEnabled: false,
     polarEnabled: false,
     polarIncrementDeg: 45,
+    escChainMode: 'exit',
     layersOpen: false,
     viewLocked: false,
     cursorPoint: null,

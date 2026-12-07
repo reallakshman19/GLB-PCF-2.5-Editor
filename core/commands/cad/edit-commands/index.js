@@ -52,3 +52,7 @@ export {
 export {
   CreateBlockCommand,
 } from './create-block-command.js';
+
+export {
+  ConvertOcrToNativeCommand,
+} from './convert-ocr-native-command.js';

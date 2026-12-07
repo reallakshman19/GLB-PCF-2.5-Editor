@@ -23,7 +23,7 @@ const ICON_BY_TOOL = Object.freeze({
   BREAK: '✂', JOIN: '⋈', EXPLODE: '✴', MATCHPROP: '◈', TRIM: '⌶', EXTEND: '⇥',
   OFFSET: '∥', FILLET: '╭', CHAMFER: '⟋', DELETE: '✕',
   dim_linear: '↔', dim_aligned: '⤢', dim_radius: '◷', mtext: '¶', leader: '↗', hatch: '▤',
-  DIST: '📏', AREA: '▣', AUTO_BEND: '╭', AUTO_TEE: '⊤', idle: '◈',
+  DIST: '📏', AREA: '▣', AUTO_BEND: '╭', AUTO_TEE: '⊤', OCR_CONVERT: '⬡', idle: '◈',
 });
 
 const numOr = (v, fb) => (String(v ?? '').trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : fb);
@@ -107,6 +107,14 @@ export function formatToolMacroPreview(snap = {}) {
   if (family === 'convert') {
     if (tool === 'AUTO_BEND') return `AUTO_BEND R=${numOr(inputs.bendRadius, 150)}`;
     if (tool === 'AUTO_TEE') return `AUTO_TEE`;
+    if (tool === 'OCR_CONVERT') {
+      const gap = numOr(inputs.endpointGapTol, 0.05);
+      const ang = numOr(inputs.collinearAngleTolDeg, 1.5);
+      const fit = numOr(inputs.circleFitTol, 0.08);
+      const tm = inputs.textMode || 'ocr-labels';
+      const rm = inputs.replaceMode === 'Archive' ? 'archive-layer' : 'replace';
+      return `OCR_CONVERT GAP=${gap} ANGLE=${ang} FIT=${fit} TEXT=${tm} MODE=${rm}`;
+    }
   }
   if (family === 'annotate') {
     if (tool === 'mtext') return `MTEXT ${inputs.coordInput || '0,0'} "${inputs.mtextText || 'PIPE NOTE'}" H=${numOr(inputs.textHeight, 220)}`;
@@ -513,6 +521,38 @@ export function buildCadToolViewSpec(snap = {}) {
         [{ id: 'bendPreset', label: 'Quick R', type: 'chips', opts: ['100', '150', '250', '400'], flex: 1 }],
       ];
       info = ['Step', stepBadge || '1/2', 'Hint', 'Click corner or 2 lines'];
+    } else if (tool === 'OCR_CONVERT') {
+      const st = snap.ocrStats || {};
+      rows = [
+        [
+          { id: 'endpointGapTol', label: 'Gap Tol', type: 'number', val: String(inputs.endpointGapTol ?? 0.05), min: 0.001, step: 0.01, flex: 1 },
+          { id: 'collinearAngleTolDeg', label: 'Angle °', type: 'number', val: String(inputs.collinearAngleTolDeg ?? 1.5), min: 0.1, step: 0.25, flex: 1 },
+          { id: 'circleFitTol', label: 'Fit Tol', type: 'number', val: String(inputs.circleFitTol ?? 0.08), min: 0.005, step: 0.01, flex: 1 },
+        ],
+        [
+          { id: 'textMode', label: 'Text Mode', type: 'select', opts: [{ value: 'ocr-labels', label: 'OCR -> TEXT' }, { value: 'group-poly', label: 'Group Poly' }, { value: 'skip', label: 'Keep Raw' }], val: inputs.textMode || 'ocr-labels', flex: 2 },
+          { id: 'textConfidenceMin', label: 'Conf', type: 'number', val: String(inputs.textConfidenceMin ?? 0.62), min: 0.1, max: 1, step: 0.05, flex: 1 },
+        ],
+        [
+          { id: 'replaceMode', label: 'Apply Mode', type: 'seg', opts: ['Replace', 'Archive'], val: inputs.replaceMode === 'Archive' ? 'Archive' : 'Replace', flex: 2 },
+          { id: 'scope', label: 'Scope', type: 'seg', opts: ['All', 'Sel'], val: inputs.scope === 'Sel' ? 'Sel' : 'All', flex: 1 },
+        ],
+        [
+          { id: 'shapeFilter', label: 'Targets', type: 'select', opts: [{ value: 'ALL', label: 'All (O/E/A/H/L)' }, { value: 'CURVES', label: 'Circles / Ellipses / Arcs' }, { value: 'HEX_LINES', label: 'Hexagons / Lines' }, { value: 'LINES', label: 'Merge Lines Only' }], val: inputs.shapeFilter || 'ALL', flex: 1 },
+        ],
+      ];
+      info = [
+        'In -> Out', st.inputLineCount != null ? `${st.inputLineCount} -> ${st.outputEntityCount} (-${st.reductionPct}%)` : '—',
+        'O / Ell', `${st.circles ?? 0} / ${st.ellipses ?? 0}`,
+        'Arc / Hex', `${st.arcs ?? 0} / ${st.hexagons ?? 0}`,
+        'Ln / Txt', `${st.lines ?? 0} / ${st.textLabels ?? 0}`,
+      ];
+      actions = [
+        { label: 'Preview', action: 'cad-ocr-preview' },
+        { label: 'Auto Tol', action: 'cad-ocr-auto' },
+        { label: 'Apply', action: 'cad-ocr-apply', primary: true },
+        { label: 'Esc', action: 'cancel', danger: true },
+      ];
     } else {
       rows = [[
         { id: 'splitHeaderOnTee', label: 'Split Header', type: 'seg', opts: ['Yes', 'No'], val: inputs.splitHeaderOnTee === false ? 'No' : 'Yes', flex: 1 },

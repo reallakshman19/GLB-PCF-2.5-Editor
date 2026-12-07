@@ -68,6 +68,7 @@ export class CadTransformController {
     onPromptChange = null,
     emit = null,
     autoAttach = false,
+    standaloneKeyEvents = true,
   } = {}) {
     this.container = container;
     this.renderer = renderer;
@@ -75,6 +76,7 @@ export class CadTransformController {
     this.overlay = overlay;
     this.gripController = gripController;
     this.snapController = snapController;
+    this._standaloneKeyEvents = standaloneKeyEvents !== false;
     this.onPromptChange = onPromptChange || (() => {});
     this.emit = emit || (() => {});
 
@@ -102,7 +104,9 @@ export class CadTransformController {
 
     container.addEventListener('click', this._boundPointerHandler.click);
     container.addEventListener('pointermove', this._boundPointerHandler.move);
-    window.addEventListener('keydown', this._boundPointerHandler.keydown);
+    if (this._standaloneKeyEvents && typeof window !== 'undefined') {
+      window.addEventListener('keydown', this._boundPointerHandler.keydown);
+    }
   }
 
   detachEvents() {

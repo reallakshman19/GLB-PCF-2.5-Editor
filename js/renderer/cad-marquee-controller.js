@@ -186,7 +186,7 @@ export class CadMarqueeController {
 
   handlePointerDown(ev) {
     if (ev.button !== 0 || !this.cadSession?.hasDocument?.() || this.isSpacePanning?.()) return;
-    if (ev.target?.closest?.('.hud-overlay, .masterdb-popup-portal, .hifi-layer-panel, #hifi-cad-cmdbar, .cad-context-menu')) return;
+    if (ev.target?.closest?.('.hud-overlay, .masterdb-popup-portal, .hifi-layer-panel, .cad-layer-panel, #hifi-cad-cmdbar, .cad-context-menu, .cad-inline-text-prompt, .cad-view-cube')) return;
 
     // Yield precedence to active drafting, insert, annotate, or pick-first modify tools
     if (this.draftController?.isToolActive?.()) return;

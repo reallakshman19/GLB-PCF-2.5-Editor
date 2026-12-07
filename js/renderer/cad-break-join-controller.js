@@ -30,6 +30,7 @@ export class CadBreakJoinController {
     onPromptChange = null,
     emit = null,
     autoAttach = false,
+    standaloneKeyEvents = true,
   } = {}) {
     this.container = container;
     this.renderer = renderer;
@@ -39,6 +40,7 @@ export class CadBreakJoinController {
     this.snapController = snapController;
     this.onPromptChange = onPromptChange || (() => {});
     this.emit = emit || (() => {});
+    this._standaloneKeyEvents = standaloneKeyEvents !== false;
 
     this.activeTool = null;
     this.step = 0;
@@ -76,7 +78,7 @@ export class CadBreakJoinController {
     };
     container.addEventListener('click', this._boundPointerHandler.click);
     container.addEventListener('pointermove', this._boundPointerHandler.move);
-    window.addEventListener('keydown', this._boundPointerHandler.keydown);
+    if (this._standaloneKeyEvents) window.addEventListener('keydown', this._boundPointerHandler.keydown);
   }
 
   detachEvents() {

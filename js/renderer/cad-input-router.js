@@ -2,9 +2,11 @@
  * js/renderer/cad-input-router.js
  *
  * Single deterministic keyboard & shortcut router for CAD tools, grips, hover cycling,
- * context menus, and idle selection. Prevents competing window keydown listeners
- * and enforces exact Escape/Tab priority order.
+ * context menus, modals, and idle selection. Runs in capture phase on window so
+ * Escape priority and shortcuts execute cleanly before competing bubble listeners.
  */
+
+import { handleCadEscapeKey } from '../tabs/viewer-cad-esc.js';
 
 export class CadInputRouter {
   constructor(coordinator = null) {
@@ -16,7 +18,7 @@ export class CadInputRouter {
     this.destroy();
     if (typeof window === 'undefined') return;
     this._onKeyDown = (ev) => this.handleKeyDown(ev);
-    window.addEventListener('keydown', this._onKeyDown);
+    window.addEventListener('keydown', this._onKeyDown, true);
   }
 
   handleKeyDown(ev) {
@@ -24,8 +26,9 @@ export class CadInputRouter {
     if (!coord?.hasDocument?.() || ev?.defaultPrevented) return false;
 
     const fnKey = String(ev.key || '').toUpperCase();
-    const tag = (ev.target?.tagName || (typeof document !== 'undefined' ? document.activeElement?.tagName : '') || '').toUpperCase();
-    const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    const target = ev.target || (typeof document !== 'undefined' ? document.activeElement : null);
+    const tag = String(target?.tagName || '').toUpperCase();
+    const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(target?.isContentEditable);
 
     if (fnKey === 'F8') {
       ev.preventDefault?.();
@@ -43,48 +46,11 @@ export class CadInputRouter {
       return true;
     }
 
-    if (coord.annotateController?._textPrompt?.isOpen?.() || isTyping) return false;
-
     if (ev.key === 'Escape') {
-      if (coord.contextMenu?.isOpen?.()) {
-        coord.contextMenu.close();
-        ev.preventDefault?.();
-        return true;
-      }
-      if (coord.gripController?.isDragging) {
-        coord.gripController.handleKeyDown?.(ev);
-        return true;
-      }
-      if (coord.marqueeController?.isDragging) {
-        coord.marqueeController.handleKeyDown?.(ev);
-        return true;
-      }
-      if (coord.draftController?.isToolActive?.()) {
-        coord.draftController._onKeyDown?.(ev);
-        return true;
-      }
-      if (coord.insertController?.isToolActive?.()) {
-        coord.insertController._onKeyDown?.(ev);
-        return true;
-      }
-      if (coord.annotateController?.isToolActive?.()) {
-        coord.annotateController.handleKeyDown?.(ev);
-        return true;
-      }
-      if (coord.modifyController?.isToolActive?.()) {
-        coord.modifyController.handleKeyDown?.(ev);
-        return true;
-      }
-      const selMgr = coord.session?.selectionManager;
-      const hasSel = (selMgr?.count || 0) > 0 || (coord.gripController?.activeGrips?.length || 0) > 0;
-      if (hasSel) {
-        selMgr?.clear?.();
-        coord.gripController?.clearSelection?.();
-        coord.marqueeController?.onSelectionChange?.([], []);
-        coord._ctx?.setViewerStatus?.('Selection cleared', 'idle');
-        ev.preventDefault?.();
-        return true;
-      }
+      return handleCadEscapeKey(coord, ev, { isTyping, target });
+    }
+
+    if (coord._textEditPrompt?.isOpen?.() || coord.annotateController?._textPrompt?.isOpen?.() || isTyping) {
       return false;
     }
 
@@ -159,7 +125,7 @@ export class CadInputRouter {
 
   destroy() {
     if (typeof window !== 'undefined' && this._onKeyDown) {
-      window.removeEventListener('keydown', this._onKeyDown);
+      window.removeEventListener('keydown', this._onKeyDown, true);
     }
     this._onKeyDown = null;
   }

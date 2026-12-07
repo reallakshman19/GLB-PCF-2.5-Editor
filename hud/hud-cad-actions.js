@@ -90,6 +90,7 @@ export function executeHudCadAction(action, ctx) {
     sync();
     return;
   }
+
   if (action === 'cad-toggle-macro') {
     const btn = typeof document !== 'undefined' && document.getElementById('hifi-btn-macro-toggle');
     if (btn) btn.click();
@@ -108,6 +109,31 @@ export function executeHudCadAction(action, ctx) {
     if (res?.ok === false) throw new Error(res.error || `Macro rejected: ${line}`);
     sync();
     return;
+  }
+
+  if (family === 'convert' && tool === 'OCR_CONVERT' && coordinator.ocrConvertController) {
+    const oc = coordinator.ocrConvertController;
+    if (action === 'cad-ocr-preview') {
+      oc.analyzePreview();
+      sync();
+      return;
+    }
+    if (action === 'cad-ocr-auto') {
+      oc.resetAutoTolerances();
+      sync();
+      return;
+    }
+    if (action === 'cad-ocr-apply') {
+      const res = oc.applyConversion();
+      if (!res?.ok) throw new Error(res?.error || 'OCR convert failed');
+      coordinator._ctx?.clearActiveToolUi?.();
+      coordinator._ctx?.syncCadTree?.();
+      coordinator._syncDirtyIndicator?.();
+      recordMacro(formatToolMacroPreview(snap), res.message);
+      setViewerStatus?.(res.message, 'ok');
+      sync();
+      return;
+    }
   }
   if (action === 'cad-macro-append') {
     const line = formatToolMacroPreview(snap);

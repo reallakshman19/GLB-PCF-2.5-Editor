@@ -296,14 +296,14 @@ export function createHudOverlay(container, handlers = {}) {
       return;
     }
 
-    root.style.width = isCad && cadTool !== 'idle' ? '248px' : '216px';
+    root.style.width = isCad && cadTool !== 'idle' ? (cadTool === 'OCR_CONVERT' ? '272px' : '248px') : '216px';
     root.style.opacity = String(state.opacity ?? 1);
 
     if (isCad) {
       const cs = state.cadToolState;
       const spec = buildCadToolViewSpec(cs);
       const blockSig = cs.tool === 'BLOCK' ? (cs.blockNames || []).join(',') : '';
-      const vKey = `cad:${cs.family}:${cs.tool}:${cs.inputs?.scaleMode || ''}:${cs.inputs?.arrayMode || ''}:${cs.inputs?.circleMode || ''}:${cs.inputs?.breakMode || ''}:${blockSig}`;
+      const vKey = `cad:${cs.family}:${cs.tool}:${cs.inputs?.scaleMode || ''}:${cs.inputs?.arrayMode || ''}:${cs.inputs?.circleMode || ''}:${cs.inputs?.breakMode || ''}:${cs.inputs?.replaceMode || ''}:${cs.inputs?.scope || ''}:${blockSig}`;
       patchHudRoot(root, vKey, () => renderCadSpecHtml(spec, state.errors || []), spec, state.errors || []);
       return;
     }

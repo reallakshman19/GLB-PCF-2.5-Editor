@@ -12,6 +12,9 @@ export function installHudKeyboard(root, handlers = {}) {
 
     const k = String(ev.key || '').toLowerCase();
     if (k === 'escape') {
+      if (handlers.isCadActive?.() && root?.contains && !root.contains(target) && target?.closest?.('.cad-inline-text-prompt, .cad-context-menu, .masterdb-modal, .hifi-layer-panel')) {
+        return;
+      }
       ev.preventDefault();
       handlers.cancel?.();
       return;

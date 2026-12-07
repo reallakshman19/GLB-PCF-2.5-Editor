@@ -184,6 +184,14 @@ export class CadLayerManager {
     };
     panel.querySelector('#hifi-layer-btn-add')?.addEventListener('click', submitAdd);
     nameInput?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitAdd(); } });
+    panel.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this._isOpen) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.close();
+        this.onLayerStateChange({ type: 'panel-close' });
+      }
+    });
   }
 
   setSession(cadSession) {

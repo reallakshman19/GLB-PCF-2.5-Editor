@@ -10,7 +10,8 @@
  * fidelity in tables, BOMs, and engineering annotations.
  */
 
-const FONT_FAMILY_SUFFIX = '"Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif';
+import { resolveCanvasTextStyle, drawCanvasTextLines } from './cad-text-atlas.js';
+
 const BASE_FONT_SIZE = 96;
 const LINE_HEIGHT_PX = 120;
 const PADDING_X = 12;
@@ -145,11 +146,13 @@ export function buildCadPlanarText(prim, THREE, options = {}) {
     : 1.0;
   const hAlign = String(prim.hAlign || 'LEFT').toUpperCase();
   const colorHex = resolveTextColorHex(prim, options.theme);
+  const fontMeta = prim.fontMeta || (prim.obliqueAngle ? { oblique: prim.obliqueAngle } : null);
+  const typo = resolveCanvasTextStyle(fontMeta);
 
   if (options.textAtlas && !options.textAtlas._uvUnsupported && typeof THREE?.PlaneGeometry === 'function') {
     let uvMismatch = false;
     try {
-      const slot = options.textAtlas.allocate({ text, widthFactor, hAlign, colorHex });
+      const slot = options.textAtlas.allocate({ text, widthFactor, hAlign, colorHex, fontMeta });
       if (slot) {
         const mesh = buildPlanarTextMesh({
           texture: slot.texture,
@@ -183,9 +186,10 @@ export function buildCadPlanarText(prim, THREE, options = {}) {
       if (ctx) {
         const lines = text.split(/\r?\n/);
         const lineCount = Math.max(1, lines.length);
-        ctx.font = `500 ${BASE_FONT_SIZE}px ${FONT_FAMILY_SUFFIX}`;
+        ctx.font = typo.buildCssFont(BASE_FONT_SIZE);
+        const shearPad = Math.abs(Math.tan((typo.oblique * Math.PI) / 180)) * BASE_FONT_SIZE * 0.5;
         const lineWidths = lines.map((line) => ctx.measureText(line).width);
-        const rawTextW = Math.max(...lineWidths, 10) * widthFactor;
+        const rawTextW = Math.max(...lineWidths, 10) * widthFactor + shearPad;
         const rawCanvasW = Math.ceil(rawTextW + PADDING_X * 2);
         const rawCanvasH = Math.max(136, Math.ceil((lineCount - 1) * LINE_HEIGHT_PX + BASE_FONT_SIZE + 40));
 
@@ -200,7 +204,7 @@ export function buildCadPlanarText(prim, THREE, options = {}) {
         canvas.width = canvasW;
         canvas.height = canvasH;
 
-        ctx.font = `500 ${fitScale === 1 ? BASE_FONT_SIZE : fontPx.toFixed(2)}px ${FONT_FAMILY_SUFFIX}`;
+        ctx.font = typo.buildCssFont(fitScale === 1 ? BASE_FONT_SIZE : fontPx);
         ctx.fillStyle = colorHex;
         ctx.textBaseline = 'alphabetic';
         ctx.textAlign = (hAlign === 'CENTER' || hAlign === 'MIDDLE')
@@ -209,14 +213,9 @@ export function buildCadPlanarText(prim, THREE, options = {}) {
         const drawX = (hAlign === 'CENTER' || hAlign === 'MIDDLE')
           ? canvasW / 2
           : (hAlign === 'RIGHT' ? canvasW - padX : padX);
-        const canScale = widthFactor !== 1 && typeof ctx.save === 'function' && typeof ctx.scale === 'function' && typeof ctx.restore === 'function';
-        if (canScale) {
-          ctx.save();
-          ctx.scale(widthFactor, 1);
-        }
-        const scaledDrawX = canScale ? drawX / widthFactor : drawX;
-        lines.forEach((line, idx) => ctx.fillText(line, scaledDrawX, baselineY + idx * lineHeightPx));
-        if (canScale) ctx.restore();
+        drawCanvasTextLines(ctx, lines, {
+          hAlign, widthFactor, drawX, baselineY, lineHeightPx, fontPx, typo, offsetX: 0, offsetY: 0,
+        });
 
         const texture = new THREE.CanvasTexture(canvas);
         texture.generateMipmaps = false;

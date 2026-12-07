@@ -449,6 +449,8 @@ export class CadInsertController {
 
     if (key === 'escape') {
       ev.preventDefault();
+      ev.stopPropagation?.();
+      ev.stopImmediatePropagation?.();
       this.deactivateTool();
       return;
     }

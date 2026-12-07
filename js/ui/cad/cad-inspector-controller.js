@@ -14,6 +14,7 @@ import {
   CAD_ACI_OPTIONS,
   buildColorPropertyPatch,
   buildLineTypePropertyPatch,
+  buildTextFieldEditUpdates,
 } from './cad-inspector-adapter.js';
 import {
   exportToCsv,
@@ -422,6 +423,58 @@ export class CadInspectorController {
       return;
     }
 
+    if (row.type === 'style-select' && singleEntity) {
+      const opts = Array.from(new Set(['STANDARD', row.rawValue, ...(row.options || [])].filter(Boolean)));
+      const select = this._createStyledSelect(row.field, opts.map((s) => ({ value: s, label: s })), row.rawValue || 'STANDARD');
+      select.onchange = () => {
+        const updates = buildTextFieldEditUpdates(singleEntity, row.field, select.value);
+        return updates ? this._commitInspectorCommand(new EditTextCommand(singleEntity.id, updates), [singleEntity.id]) : false;
+      };
+      tdValue.appendChild(select);
+      return;
+    }
+
+    if (row.type === 'mtext-format-bool' && singleEntity) {
+      const select = this._createStyledSelect(row.field, [{ value: 'true', label: 'Yes' }, { value: 'false', label: 'No' }], String(Boolean(row.rawValue)));
+      select.onchange = () => {
+        const updates = buildTextFieldEditUpdates(singleEntity, row.field, select.value === 'true');
+        return updates ? this._commitInspectorCommand(new EditTextCommand(singleEntity.id, updates), [singleEntity.id]) : false;
+      };
+      tdValue.appendChild(select);
+      return;
+    }
+
+    if ((row.type === 'mtext-format-text' || row.type === 'mtext-format-num') && singleEntity) {
+      const input = document.createElement('input');
+      input.type = row.type === 'mtext-format-num' ? 'number' : 'text';
+      if (input.type === 'number') input.step = 'any';
+      input.className = 'cad-inspector-input';
+      input.setAttribute('data-cad-field', row.field);
+      input.value = row.rawValue ?? '';
+      this._styleInput(input);
+      input.onchange = () => {
+        const updates = buildTextFieldEditUpdates(singleEntity, row.field, input.value);
+        return updates ? this._commitInspectorCommand(new EditTextCommand(singleEntity.id, updates), [singleEntity.id]) : false;
+      };
+      tdValue.appendChild(input);
+      return;
+    }
+
+    if (row.type === 'mtext-strip-btn' && singleEntity) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cad-inspector-btn';
+      btn.setAttribute('data-cad-field', row.field);
+      btn.textContent = 'Strip Formatting';
+      this._styleButton(btn);
+      btn.onclick = () => {
+        const updates = buildTextFieldEditUpdates(singleEntity, row.field, null);
+        return updates ? this._commitInspectorCommand(new EditTextCommand(singleEntity.id, updates), [singleEntity.id]) : false;
+      };
+      tdValue.appendChild(btn);
+      return;
+    }
+
     if (row.type === 'text' && singleEntity) {
       const input = document.createElement('input');
       input.type = 'text';
@@ -429,8 +482,12 @@ export class CadInspectorController {
       input.setAttribute('data-cad-field', row.field);
       input.value = row.rawValue ?? row.value ?? '';
       this._styleInput(input);
-      input.onchange = () =>
-        this._commitInspectorCommand(new EditTextCommand(singleEntity.id, { text: input.value }), [singleEntity.id]);
+      input.onchange = () => {
+        const updates = (singleEntity.type === 'MTEXT' || singleEntity.type === 'TEXT')
+          ? buildTextFieldEditUpdates(singleEntity, row.field, input.value)
+          : { text: input.value };
+        return this._commitInspectorCommand(new EditTextCommand(singleEntity.id, updates || { text: input.value }), [singleEntity.id]);
+      };
       tdValue.appendChild(input);
       return;
     }

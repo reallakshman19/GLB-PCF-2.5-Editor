@@ -19,6 +19,7 @@ import { CadInputRouter } from '../renderer/cad-input-router.js';
 import { installSpacePanArbitrator } from '../renderer/cad-viewport-controls.js';
 import { CadInsertController } from '../renderer/cad-insert-controller.js';
 import { CadAnnotateController } from '../renderer/cad-annotate-controller.js';
+import { CadOcrConvertController } from '../renderer/cad-ocr-convert-controller.js';
 import { CadContextMenu } from '../ui/cad/cad-context-menu.js';
 import { CadViewCube } from '../ui/cad/cad-view-cube.js';
 import { installCadTextDblClickEditor, openInlineTextEditForEntity } from '../ui/cad/cad-text-edit-helper.js';
@@ -26,15 +27,8 @@ import { renderPanel } from '../ui/component-panel.js';
 import { VIEWER_UI_MODES } from '../ui/viewer-ui-state.js';
 import { VIEWER_UI_IDS, byId } from '../ui/viewer-ui-contract.js';
 import { CadCommandBar } from '../ui/cad/cad-command-bar.js';
-import {
-  applySelectionOp, collectSimilarEntities, copySelectionOp, pasteClipboardOp, selectAllVisibleOp, selectSimilarOp, zoomToSelectionOp,
-} from '../ui/cad/cad-selection-helpers.js';
-import {
-  createBlockFromSelectionOp,
-  cutSelectionOp,
-  pasteCutSnapshotsOp,
-  runQuickLayerActionOp,
-} from '../ui/cad/cad-layer-quick-ops.js';
+import { applySelectionOp, collectSimilarEntities, copySelectionOp, pasteClipboardOp, selectAllVisibleOp, selectSimilarOp, zoomToSelectionOp } from '../ui/cad/cad-selection-helpers.js';
+import { createBlockFromSelectionOp, cutSelectionOp, pasteCutSnapshotsOp, runQuickLayerActionOp } from '../ui/cad/cad-layer-quick-ops.js';
 
 const MODIFY_TOOLS = new Set([
   'MOVE', 'STRETCH', 'ROTATE', 'SCALE', 'COPY', 'MIRROR',
@@ -58,16 +52,10 @@ export class ViewerCadCoordinator {
     this.viewCube = null;
     this._panArbitrator = null;
     this.inspectorController = null;
-    this.insertController = null;
-    this.annotateController = null;
-    this.commandBar = null;
-    this._ctx = null;
-    this._snapController = null;
-    this._keyHandler = null;
-    this._unsubSession = null;
-    this._clipboardIds = [];
-    this._clipboardCutSnapshots = [];
-    this._pasteCount = 0;
+    this.insertController = null; this.annotateController = null; this.ocrConvertController = null; this.commandBar = null;
+    this._ctx = null; this._snapController = null; this._keyHandler = null; this._unsubSession = null;
+    this.escChainMode = 'exit';
+    this._clipboardIds = []; this._clipboardCutSnapshots = []; this._pasteCount = 0;
   }
 
   _handlePromptChange(prompt) {
@@ -164,11 +152,8 @@ export class ViewerCadCoordinator {
       standaloneKeyEvents: false,
       onPromptChange, emit,
     });
-    this.annotateController = new CadAnnotateController({
-      container, renderer, cadSession: this.session, gripController: this.gripController,
-      standaloneKeyEvents: false,
-      onPromptChange, emit,
-    });
+    this.annotateController = new CadAnnotateController({ container, renderer, cadSession: this.session, gripController: this.gripController, standaloneKeyEvents: false, onPromptChange, emit });
+    this.ocrConvertController = new CadOcrConvertController({ container, renderer, cadSession: this.session, onPromptChange, emit });
     this.marqueeController.insertController = this.insertController;
     this.marqueeController.annotateController = this.annotateController;
     this.commandBar = new CadCommandBar({
@@ -252,6 +237,7 @@ export class ViewerCadCoordinator {
       this.draftController?.isToolActive?.() ||
       this.insertController?.isToolActive?.() ||
       this.annotateController?.isToolActive?.() ||
+      this.ocrConvertController?.isToolActive?.() ||
       this.marqueeController?.isDragging
     );
   }
@@ -370,23 +356,20 @@ export class ViewerCadCoordinator {
     exportBtn.textContent = this.session?.isDirty?.() ? 'Export DXF *' : 'Export DXF';
   }
 
+  setEscMode(mode = 'exit') {
+    this.escChainMode = mode === 'step-first' ? 'step-first' : 'exit';
+    this._ctx?.syncEscModeUi?.(this.escChainMode);
+    this._ctx?.setViewerStatus?.(`Esc mode: ${this.escChainMode === 'step-first' ? '2-Step (Reset chain then exit)' : 'Exit tool immediately'}`, 'active');
+    return this.escChainMode;
+  }
+  toggleEscMode() { return this.setEscMode(this.escChainMode === 'step-first' ? 'exit' : 'step-first'); }
   _deactivateAllTools(except = null) {
-    if (except !== 'draft') {
-      this.draftController?.deactivateTool?.();
-      this.draftController?.cancel?.();
-    }
-    if (except !== 'insert') {
-      this.insertController?.deactivateTool?.();
-      this.insertController?.cancel?.();
-    }
-    if (except !== 'annotate') {
-      this.annotateController?.cancelTool?.();
-      this.annotateController?.cancel?.();
-    }
-    if (except !== 'modify') {
-      this.modifyController?.cancelTool?.();
-      this.modifyController?.cancel?.();
-    }
+    if (except !== 'draft') { this.draftController?.deactivateTool?.(); this.draftController?.cancel?.(); }
+    if (except !== 'insert') { this.insertController?.deactivateTool?.(); this.insertController?.cancel?.(); }
+    if (except !== 'annotate') { this.annotateController?.cancelTool?.(); this.annotateController?.cancel?.(); }
+    if (except !== 'modify') { this.modifyController?.cancelTool?.(); this.modifyController?.cancel?.(); }
+    if (except !== 'ocr') { this.ocrConvertController?.cancelTool?.(); }
+    if (!except) this._ctx?.clearActiveToolUi?.();
   }
 
   newBlankDocument(fileName = 'drawing-2d.dxf') {
@@ -498,6 +481,7 @@ export class ViewerCadCoordinator {
     return res;
   }
   activateModifyTool(tool, meta) {
+    if (tool === 'OCR_CONVERT') return this.activateOcrConvertTool(meta);
     this._deactivateAllTools('modify');
     if (tool === 'DELETE' && (this.session.selectionManager?.count || 0) > 0) {
       const delRes = this.modifyController?.deleteSelection?.();
@@ -558,35 +542,28 @@ export class ViewerCadCoordinator {
   selectAllVisible() { return selectAllVisibleOp(this); }
   selectSimilar(seedEntity = null) { return selectSimilarOp(this, seedEntity, collectSimilarEntities); }
 
+  activateOcrConvertTool(opts = {}) {
+    if (!this.hasDocument()) return false;
+    this._deactivateAllTools('ocr');
+    const ok = this.ocrConvertController?.activate(opts);
+    if (ok) { this._ctx?.setActiveToolUi?.('ocr-convert'); this._ctx?.syncCadHud?.('', 'OCR_CONVERT', { reopen: true }); }
+    return ok;
+  }
   destroy() {
-    this._inputRouter?.destroy?.();
-    this._inputRouter = null;
-    this._detachTextDblClick?.();
-    this._detachTextDblClick = null;
+    this._inputRouter?.destroy?.(); this._inputRouter = null; this._detachTextDblClick?.(); this._detachTextDblClick = null;
     const layerPill = byId(VIEWER_UI_IDS.activeLayerPill);
-    if (layerPill && this._onLayerPillClick) {
-      layerPill.removeEventListener('click', this._onLayerPillClick);
-    }
-    this._onLayerPillClick = null;
-    this._unsubSession?.();
-    this._unsubSession = null;
+    if (layerPill && this._onLayerPillClick) layerPill.removeEventListener('click', this._onLayerPillClick);
+    this._onLayerPillClick = null; this._unsubSession?.(); this._unsubSession = null;
     this._panArbitrator?.destroy?.(); this._panArbitrator = null;
-    this.contextMenu?.destroy?.(); this.contextMenu = null;
-    this.viewCube?.destroy?.(); this.viewCube = null;
+    this.contextMenu?.destroy?.(); this.contextMenu = null; this.viewCube?.destroy?.(); this.viewCube = null;
     this.hoverController?.destroy?.(); this.hoverController?.detach?.(); this.hoverController = null;
-    this.gripController?.destroy?.(); this.gripController = null;
-    this.gripOverlay?.destroy?.(); this.gripOverlay = null;
-    this.modifyController?.destroy?.(); this.modifyController = null;
-    this.layerManager?.destroy?.(); this.layerManager = null;
-    this.draftController?.destroy?.(); this.draftController = null;
-    this.marqueeController?.destroy?.(); this.marqueeController = null;
-    this.inspectorController = null;
-    this.insertController?.destroy?.(); this.insertController = null;
+    this.gripController?.destroy?.(); this.gripController = null; this.gripOverlay?.destroy?.(); this.gripOverlay = null;
+    this.modifyController?.destroy?.(); this.modifyController = null; this.layerManager?.destroy?.(); this.layerManager = null;
+    this.draftController?.destroy?.(); this.draftController = null; this.marqueeController?.destroy?.(); this.marqueeController = null;
+    this.inspectorController = null; this.insertController?.destroy?.(); this.insertController = null;
     this.annotateController?.destroy?.(); this.annotateController = null;
-    this.commandBar?.destroy?.(); this.commandBar = null;
-    this.session?.clear?.();
-    this._ctx = null;
-    this._exposeWindowRefs(false);
+    this.ocrConvertController?.destroy?.(); this.ocrConvertController = null;
+    this.commandBar?.destroy?.(); this.commandBar = null; this.session?.clear?.(); this._ctx = null; this._exposeWindowRefs(false);
   }
 }
 

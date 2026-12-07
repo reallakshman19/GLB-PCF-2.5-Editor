@@ -56,6 +56,7 @@ export {
   MatchPropertiesCommand,
   ArrayEntitiesCommand,
   CreateBlockCommand,
+  ConvertOcrToNativeCommand,
 } from './edit-commands/index.js';
 
 

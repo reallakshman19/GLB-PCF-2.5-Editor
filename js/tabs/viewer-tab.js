@@ -284,8 +284,10 @@ function buildViewerUiBindingsConfig() {
     onToggleSnap: (enabled) => _cad.setSnapEnabled(enabled),
     onToggleOrtho: (enabled) => _cad.setOrthoEnabled(enabled),
     onTogglePolar: (enabled) => _cad.setPolarEnabled(enabled),
+    onToggleEscMode: (mode) => _cad.setEscMode?.(mode),
     onAutoBend: () => autoBendRoute({ source: 'toolbar-auto-bend' }),
     onAutoTee: () => autoTeeRoute({ source: 'toolbar-auto-tee' }),
+    onOcrConvert: () => (ensureCadWorkspace() ? _cad.activateOcrConvertTool?.() : setViewerStatus('Open or create a 2D drawing first', 'idle')),
     onPanelChange: (panelKey, open) => {
       const tone = open ? 'active' : 'idle';
       if (panelKey === 'layers') { _cad.layerManager?.toggle(open); setViewerStatus(open ? 'Layer manager open' : 'Layer manager closed', tone); return; }
@@ -462,6 +464,9 @@ export function initViewerTab() {
     },
     setActiveToolUi: (tool) => _viewerUiStore?.dispatch({ type: VIEWER_UI_ACTIONS.setActiveTool, tool: tool || null }),
     clearActiveToolUi: () => _viewerUiStore?.dispatch({ type: VIEWER_UI_ACTIONS.setActiveTool, tool: null }),
+    syncEscModeUi: (mode) => _viewerUiStore?.dispatch({ type: VIEWER_UI_ACTIONS.toggleEscMode, mode }),
+    isMasterDbOpen: () => Boolean(_masterDbPopup?.isOpen?.()),
+    closeMasterDb: () => _masterDbPopup?.close?.(),
     syncCadHud: (prompt, tool = null, options = {}) => { _hudApi?.setCadStatus?.(prompt, tool); _cadHudBridge?.sync?.(options); },
     syncDraftAidUi: (kind, enabled, extra = {}) => {
       if (!_viewerUiStore) return;

@@ -14,6 +14,65 @@ export const ATLAS_PAD_Y = 6;
 export const ATLAS_GUTTER = 4;
 export const ATLAS_MAX_PAGE_SIZE = 1024;
 export const ATLAS_MAX_PAGES = 16;
+const SHX_MONO_RE = /^(?:txt|simplex|romans|romand|isocp|iso\w*|complex|gothic\w*)(?:\.shx)?$/i;
+
+export function resolveCanvasTextStyle(fontMeta = null) {
+  const rawFont = String(fontMeta?.font || '').trim().replace(/["';]/g, '');
+  const bold = Boolean(fontMeta?.bold);
+  const italic = Boolean(fontMeta?.italic);
+  const underline = Boolean(fontMeta?.underline);
+  const rawOblique = Number(fontMeta?.oblique ?? fontMeta?.obliqueAngle ?? 0);
+  const oblique = Number.isFinite(rawOblique) ? Math.max(-75, Math.min(75, rawOblique)) : 0;
+  let fontStack = ATLAS_FONT_STACK;
+  if (rawFont) {
+    if (SHX_MONO_RE.test(rawFont)) {
+      fontStack = 'Consolas, "JetBrains Mono", monospace';
+    } else if (!/\.shx$/i.test(rawFont)) {
+      fontStack = `"${rawFont}", ${ATLAS_FONT_STACK}`;
+    }
+  }
+  const weight = bold ? '700' : '500';
+  const stylePrefix = italic ? 'italic ' : '';
+  const buildCssFont = (px) => `${stylePrefix}${weight} ${typeof px === 'number' && !Number.isInteger(px) ? px.toFixed(2) : px}px ${fontStack}`;
+  const isCustom = Boolean(rawFont || bold || italic || underline || Math.abs(oblique) > 1e-4);
+  const cacheSuffix = isCustom ? `|${rawFont}|${bold ? 1 : 0}|${italic ? 1 : 0}|${underline ? 1 : 0}|${oblique.toFixed(1)}` : '';
+  return { font: rawFont, bold, italic, underline, oblique, fontStack, buildCssFont, isCustom, cacheSuffix };
+}
+
+export function drawCanvasTextLines(ctx, lines, { hAlign = 'LEFT', widthFactor = 1, drawX = 0, baselineY = 0, lineHeightPx = 50, fontPx = 40, typo = null, offsetX = 0, offsetY = 0 } = {}) {
+  const shear = typo?.oblique ? Math.tan((typo.oblique * Math.PI) / 180) : 0;
+  const hasTransform = Math.abs(shear) > 1e-4 && typeof ctx.transform === 'function' && typeof ctx.save === 'function';
+  const useXform = (widthFactor !== 1 && typeof ctx.scale === 'function' && typeof ctx.save === 'function') || hasTransform;
+  const canFillRect = Boolean(typo?.underline) && typeof ctx.fillRect === 'function';
+
+  lines.forEach((line, idx) => {
+    const lineY = offsetY + baselineY + idx * lineHeightPx;
+    const anchorX = offsetX + drawX;
+    if (useXform) {
+      ctx.save();
+      if (typeof ctx.translate === 'function') {
+        ctx.translate(anchorX, lineY);
+        if (widthFactor !== 1) ctx.scale(widthFactor, 1);
+        if (hasTransform) ctx.transform(1, 0, -shear, 1, 0, 0);
+        ctx.fillText(line, 0, 0);
+      } else {
+        if (widthFactor !== 1) ctx.scale(widthFactor, 1);
+        ctx.fillText(line, widthFactor !== 1 ? anchorX / widthFactor : anchorX, lineY);
+      }
+      ctx.restore?.();
+    } else {
+      ctx.fillText(line, anchorX, lineY);
+    }
+    if (canFillRect && line.length > 0) {
+      const measuredW = (ctx.measureText?.(line)?.width || line.length * fontPx * 0.55) * widthFactor;
+      const ulX = (hAlign === 'CENTER' || hAlign === 'MIDDLE')
+        ? anchorX - measuredW * 0.5
+        : (hAlign === 'RIGHT' ? anchorX - measuredW : anchorX);
+      const ulY = lineY + Math.max(1.5, fontPx * 0.1);
+      ctx.fillRect(ulX, ulY, Math.max(1, measuredW), Math.max(1.5, fontPx * 0.065));
+    }
+  });
+}
 
 export class CadTextAtlas {
   constructor(THREE, options = {}) {
@@ -128,10 +187,11 @@ export class CadTextAtlas {
    * Rasterizes (or returns cached) glyph block inside the shared texture atlas.
    * Automatically scales oversized strings/multiline blocks to stay within pageSize.
    */
-  allocate({ text, widthFactor = 1, hAlign = 'LEFT', colorHex = '#ffffff' }) {
+  allocate({ text, widthFactor = 1, hAlign = 'LEFT', colorHex = '#ffffff', fontMeta = null }) {
     if (this._exhausted) return null;
     if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
-    const key = `${colorHex}|${hAlign}|${Number(widthFactor).toFixed(3)}|${text}`;
+    const typo = resolveCanvasTextStyle(fontMeta);
+    const key = `${colorHex}|${hAlign}|${Number(widthFactor).toFixed(3)}${typo.cacheSuffix}|${text}`;
     const cached = this._entries.get(key);
     if (cached) return cached;
 
@@ -143,9 +203,10 @@ export class CadTextAtlas {
     const fontPx = this.fontPx;
     const lineHeightPx = Math.round(fontPx * this.lineHeightRatio);
     const baseBaselineY = fontPx + Math.round(fontPx * 0.04);
-    measureCtx.font = `500 ${fontPx}px ${ATLAS_FONT_STACK}`;
+    measureCtx.font = typo.buildCssFont(fontPx);
+    const shearPad = Math.abs(Math.tan((typo.oblique * Math.PI) / 180)) * fontPx * 0.5;
     const lineWidths = lines.map((line) => measureCtx.measureText(line).width);
-    const rawTextW = Math.max(...lineWidths, 6) * widthFactor;
+    const rawTextW = Math.max(...lineWidths, 6) * widthFactor + shearPad;
     const rawCellW = Math.ceil(rawTextW + ATLAS_PAD_X * 2);
     const rawCellH = Math.max(Math.ceil(fontPx * 1.42), Math.ceil((lineCount - 1) * lineHeightPx + fontPx + 18));
 
@@ -171,7 +232,7 @@ export class CadTextAtlas {
     ctx.rect(px, py, cellW, cellH);
     ctx.clip();
 
-    ctx.font = `500 ${effFontPx.toFixed(2)}px ${ATLAS_FONT_STACK}`;
+    ctx.font = typo.buildCssFont(effFontPx);
     ctx.fillStyle = colorHex;
     ctx.textBaseline = 'alphabetic';
     ctx.textAlign = (hAlign === 'CENTER' || hAlign === 'MIDDLE')
@@ -182,14 +243,10 @@ export class CadTextAtlas {
       ? cellW / 2
       : (hAlign === 'RIGHT' ? cellW - padX : padX);
 
-    if (widthFactor !== 1 && typeof ctx.scale === 'function') {
-      ctx.translate(px, py);
-      ctx.scale(widthFactor, 1);
-      const sx = localDrawX / widthFactor;
-      lines.forEach((line, idx) => ctx.fillText(line, sx, baselineY + idx * effLineHeight));
-    } else {
-      lines.forEach((line, idx) => ctx.fillText(line, px + localDrawX, py + baselineY + idx * effLineHeight));
-    }
+    drawCanvasTextLines(ctx, lines, {
+      hAlign, widthFactor, drawX: localDrawX, baselineY,
+      lineHeightPx: effLineHeight, fontPx: effFontPx, typo, offsetX: px, offsetY: py,
+    });
     ctx.restore();
     page.texture.needsUpdate = true;
 

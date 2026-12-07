@@ -84,6 +84,7 @@ const IDLE_TOOL_ALIASES = Object.freeze({
   AUTOBEND: ['modify', 'AUTO_BEND'],
   AT: ['modify', 'AUTO_TEE'],
   AUTOTEE: ['modify', 'AUTO_TEE'],
+  OCR: ['modify', 'OCR_CONVERT'], OCRNATIVE: ['modify', 'OCR_CONVERT'], OCRCONVERT: ['modify', 'OCR_CONVERT'],
   DL: ['annotate', 'dim_linear'],
   DIMLIN: ['annotate', 'dim_linear'],
   DIMLINEAR: ['annotate', 'dim_linear'],

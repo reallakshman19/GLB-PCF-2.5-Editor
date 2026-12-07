@@ -10,7 +10,9 @@ import {
   DeleteEntitiesCommand,
   GripEditCommand,
   CompositeCadCommand,
+  ConvertOcrToNativeCommand,
 } from '../core/commands/cad/index.js';
+import { analyzeOcrConversion, autoSuggestOcrOptions } from '../core/geometry/ocr-reconstruct/index.js';
 
 function resolveIds(doc, session, ctx, rawToken = null) {
   if (rawToken) {
@@ -120,6 +122,44 @@ export function executeModifyMacroCommand(cmdName, _args, ctx, helpers) {
     renderer?.highlightEntityIds?.([]);
     ctx.lastEntities = [];
     return { cadEntities: [], renderModel: res.renderModel, message: `CAD DELETE removed ${ids.length} entity(s)` };
+  }
+
+  if (cmdName === 'OCR_CONVERT') {
+    const scopeSel = String(opts.SCOPE || '').toUpperCase() === 'SEL' ? (session.selectionManager?.getIds?.() || []) : [];
+    const targetEnts = scopeSel.length ? scopeSel.map((id) => doc.getEntity(id)).filter((e) => e && !e.state?.deleted) : doc.entities;
+    const baseOpts = autoSuggestOcrOptions(targetEnts);
+    const gap = Number(opts.GAP);
+    const ang = Number(opts.ANGLE);
+    const fit = Number(opts.FIT);
+    const conf = Number(opts.CONF);
+    const runOpts = {
+      ...baseOpts,
+      ...(Number.isFinite(gap) && gap > 0 ? { endpointGapTol: gap, overlapDedupTol: gap * 0.6, collinearOffsetTol: gap * 0.8 } : {}),
+      ...(Number.isFinite(ang) && ang > 0 ? { collinearAngleTolDeg: ang } : {}),
+      ...(Number.isFinite(fit) && fit > 0 ? { circleFitTol: fit, arcFitTol: fit, polygonFitTol: fit, ellipseFitTol: fit * 1.4 } : {}),
+      ...(opts.TEXT ? { textMode: String(opts.TEXT).toLowerCase() } : {}),
+      ...(Number.isFinite(conf) && conf > 0 ? { textConfidenceMin: conf } : {}),
+      replaceMode: String(opts.MODE || '').toLowerCase() === 'archive-layer' ? 'archive-layer' : 'replace',
+    };
+    const plan = analyzeOcrConversion(targetEnts, runOpts);
+    if (!plan.sourceEntityIds.length || !plan.createdSpecs.length) {
+      return { cadEntities: [], message: 'OCR_CONVERT: No fragments matched tolerances' };
+    }
+    const cmd = new ConvertOcrToNativeCommand({
+      sourceEntityIds: plan.sourceEntityIds,
+      createdSpecs: plan.createdSpecs,
+      replaceMode: runOpts.replaceMode,
+    });
+    const res = session.executeCommand(cmd);
+    renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
+    ctx.lastEntities = cmd.createdEntities;
+    const s = plan.stats;
+    return {
+      cadEntities: cmd.createdEntities,
+      renderModel: res.renderModel,
+      stats: s,
+      message: `OCR_CONVERT: ${plan.sourceEntityIds.length} frags -> ${cmd.createdEntities.length} native (-${s.reductionPct}%) [O:${s.circles} E:${s.ellipses} A:${s.arcs} H:${s.hexagons} L:${s.lines} T:${s.textLabels}]`,
+    };
   }
 
   return null;

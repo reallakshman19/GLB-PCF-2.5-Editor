@@ -27,6 +27,7 @@ export class CadRoutingModifyController {
     onPromptChange = null,
     emit = null,
     autoAttach = false,
+    standaloneKeyEvents = true,
   } = {}) {
     this.container = container;
     this.renderer = renderer;
@@ -36,6 +37,7 @@ export class CadRoutingModifyController {
     this.snapController = snapController;
     this.onPromptChange = onPromptChange || (() => {});
     this.emit = emit || (() => {});
+    this._standaloneKeyEvents = standaloneKeyEvents !== false;
 
     this.activeTool = null;
     this.step = 0;
@@ -71,7 +73,7 @@ export class CadRoutingModifyController {
     };
     container.addEventListener('click', this._boundHandlers.click);
     container.addEventListener('pointermove', this._boundHandlers.move);
-    window.addEventListener('keydown', this._boundHandlers.keydown);
+    if (this._standaloneKeyEvents) window.addEventListener('keydown', this._boundHandlers.keydown);
   }
 
   detachEvents() {

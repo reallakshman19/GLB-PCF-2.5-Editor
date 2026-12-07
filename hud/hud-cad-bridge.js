@@ -44,6 +44,7 @@ const TOOL_DEFAULTS = Object.freeze({
   dim_radius: { textHeight: 220, unitSuffix: 'doc' },
   AUTO_BEND: { bendRadius: 150 },
   AUTO_TEE: { splitHeaderOnTee: true, insertTeeSymbol: true },
+  OCR_CONVERT: { endpointGapTol: 0.05, collinearAngleTolDeg: 1.5, circleFitTol: 0.08, textMode: 'ocr-labels', textConfidenceMin: 0.62, replaceMode: 'Replace', scope: 'All', shapeFilter: 'ALL' },
 });
 
 export function createHudCadBridge({
@@ -79,6 +80,7 @@ export function createHudCadBridge({
     if (mod?.routingModifyController?.activeTool) return { family: 'convert', tool: mod.routingModifyController.activeTool, controller: mod.routingModifyController };
     if (mod?.utilityController?.activeTool) return { family: 'modify', tool: mod.utilityController.activeTool, controller: mod.utilityController };
     if (mod?.activeTool) return { family: 'modify', tool: mod.activeTool, controller: mod };
+    if (coordinator.ocrConvertController?.isToolActive?.()) return { family: 'convert', tool: 'OCR_CONVERT', controller: coordinator.ocrConvertController };
     const ann = coordinator.annotateController;
     if (ann?.activeTool) return { family: 'annotate', tool: String(ann.activeTool).toLowerCase(), controller: ann };
     return { family: 'idle', tool: 'idle', controller: null };
@@ -120,6 +122,22 @@ export function createHudCadBridge({
         rotation: Number(controller.currentRotation || inputs.rotOffset || 0),
         matchKey: controller._lastResolveResult?.matchKey || inputs.subtype || '',
         stepLabel: controller.currentPreviewPoint ? 'Preview' : 'Place',
+      };
+    }
+
+    if (family === 'convert' && tool === 'OCR_CONVERT' && controller) {
+      const o = controller.options || {};
+      inputs.endpointGapTol = o.endpointGapTol ?? 0.05;
+      inputs.collinearAngleTolDeg = o.collinearAngleTolDeg ?? 1.5;
+      inputs.circleFitTol = o.circleFitTol ?? 0.08;
+      inputs.textMode = o.textMode || 'ocr-labels';
+      inputs.textConfidenceMin = o.textConfidenceMin ?? 0.62;
+      inputs.replaceMode = o.replaceMode === 'archive-layer' ? 'Archive' : 'Replace';
+      inputs.scope = controller.scope === 'selection' ? 'Sel' : 'All';
+      return {
+        family, tool, inputs, activeLayer, selectionCount: selCount, prompt,
+        ocrStats: controller.plan?.stats || null,
+        stepLabel: controller.plan ? 'Preview' : 'Ready',
       };
     }
 
@@ -195,10 +213,10 @@ export function createHudCadBridge({
       nextVisible = true;
       if (!isTool) pinnedIdleOpen = true;
       else dismissedToolKey = null;
-    } else if (options.forceHide === true) {
+    } else if (options.forceHide === true || options.collapse === true) {
       nextVisible = false;
-      if (isTool) dismissedToolKey = toolKey;
-      else pinnedIdleOpen = false;
+      if (isTool && options.forceHide === true) dismissedToolKey = toolKey;
+      if (!isTool) pinnedIdleOpen = false;
     } else if (isTool) {
       nextVisible = dismissedToolKey !== toolKey;
     } else {
@@ -290,7 +308,23 @@ export function createHudCadBridge({
       }
       if (field === 'breakMode' && mod?.breakJoinController) mod.breakJoinController.splitOnly = String(value).startsWith('Split');
     }
-    if (family === 'convert' && field === 'bendRadius') {
+    if (family === 'convert' && tool === 'OCR_CONVERT' && controller) {
+      inputs[field] = value;
+      if (field === 'scope') controller.setScope?.(value === 'Sel' ? 'selection' : 'all');
+      else if (field === 'replaceMode') controller.setOption?.('replaceMode', value === 'Archive' ? 'archive-layer' : 'replace');
+      else if (field === 'textMode') controller.setOption?.('textMode', String(value || 'ocr-labels'));
+      else if (field === 'shapeFilter') {
+        const v = String(value || 'ALL');
+        controller.setOption?.('enableCircles', v === 'ALL' || v === 'CURVES');
+        controller.setOption?.('enableEllipses', v === 'ALL' || v === 'CURVES');
+        controller.setOption?.('enableArcs', v === 'ALL' || v === 'CURVES');
+        controller.setOption?.('enableHexagons', v === 'ALL' || v === 'HEX_LINES');
+        controller.setOption?.('enableLines', v === 'ALL' || v === 'HEX_LINES' || v === 'LINES');
+      } else if (['endpointGapTol', 'collinearAngleTolDeg', 'circleFitTol', 'textConfidenceMin'].includes(field) && Number.isFinite(Number(value))) {
+        controller.setOption?.(field, Number(value));
+      }
+      controller.analyzePreview?.();
+    } else if (family === 'convert' && field === 'bendRadius') {
       coordinator.modifyController?.routingModifyController?.setBendRadius?.(Number(value));
     }
     if (family === 'annotate' && controller) {

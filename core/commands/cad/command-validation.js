@@ -4,7 +4,7 @@ import { transformConic, scaleAffine } from '../../../geometry/cad/affine3d.js';
 import {validateRemoval} from './native-reference-validation.js';
 import {validateEditing} from './edit-commands/edit-validation.js';
 /** Validate the entire source operand plan before the first mutation. */
-const supported = new Set(['MOVE','ROTATE','SCALE','COPY','MIRROR','ARRAY','CREATE_BLOCK','DELETE','CHANGE_LAYER','CREATE_LAYER','CHANGE_PROPERTIES','MATCH_PROPERTIES','EDIT_TEXT','EDIT_GEOMETRY','GRIP_EDIT','TRIM','EXTEND','OFFSET','FILLET','CHAMFER','EXPLODE','JOIN','BREAK','AUTO_TEE','AUTO_BEND_POLYLINE','ADD_ENTITY']);
+const supported = new Set(['MOVE','ROTATE','SCALE','COPY','MIRROR','ARRAY','CREATE_BLOCK','DELETE','CHANGE_LAYER','CREATE_LAYER','CHANGE_PROPERTIES','MATCH_PROPERTIES','EDIT_TEXT','EDIT_GEOMETRY','GRIP_EDIT','TRIM','EXTEND','OFFSET','FILLET','CHAMFER','EXPLODE','JOIN','BREAK','AUTO_TEE','AUTO_BEND_POLYLINE','ADD_ENTITY','OCR_CONVERT']);
 const geometric = new Set(['LINE','RAY','XLINE','POINT','CIRCLE','ARC','ELLIPSE','LWPOLYLINE','POLYLINE','SPLINE','TEXT','MTEXT','ATTRIB','INSERT','DIMENSION','LEADER','HATCH','SOLID','TRACE','3DFACE','MESH']);
 function finite(value,seen=new Set()) {
   if(typeof value === 'number' && !Number.isFinite(value)) throw new Error('Non-finite command operand');
@@ -64,7 +64,12 @@ export function validateCommand(command, document, context = null) {
   if(command.name==='EDIT_TEXT') {
     if(entities.some(e=>!['TEXT','MTEXT','ATTRIB','DIMENSION'].includes(e.type))) throw new Error('Text entity required');
     if(command.updates.height!=null && command.updates.height<=0) throw new Error('Text height must be positive');
-    if(command.updates.styleName && !document.tables.textStyles.getRecord?.(command.updates.styleName)) throw new Error('Unknown text style');
+    if(command.updates.styleName) {
+      const styleKey = String(command.updates.styleName).trim();
+      if (styleKey.toUpperCase() !== 'STANDARD' && !document.tables.textStyles.getRecord?.(styleKey)) {
+        throw new Error('Unknown text style');
+      }
+    }
   }
   if(command.name==='CHANGE_PROPERTIES') {
     const p=command.properties;

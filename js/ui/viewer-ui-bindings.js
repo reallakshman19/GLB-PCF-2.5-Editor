@@ -124,6 +124,7 @@ function updateCanvasOverlays(state) {
   const snapMode = byId(VIEWER_UI_IDS.snapMode);
   const orthoMode = byId(VIEWER_UI_IDS.orthoMode);
   const polarMode = byId(VIEWER_UI_IDS.polarMode);
+  const escMode = byId(VIEWER_UI_IDS.escMode);
   const activeProfile = byId(VIEWER_UI_IDS.activeProfile);
 
   if (activeToolPill) {
@@ -151,6 +152,12 @@ function updateCanvasOverlays(state) {
   if (polarMode) {
     polarMode.textContent = `POLAR: ${state.polarEnabled ? `${state.polarIncrementDeg || 45}°` : 'Off'}`;
     polarMode.classList?.toggle?.('active', Boolean(state.polarEnabled));
+  }
+
+  if (escMode) {
+    const stepFirst = state.escChainMode === 'step-first';
+    escMode.textContent = `ESC: ${stepFirst ? '2-Step' : 'Exit'}`;
+    escMode.classList?.toggle?.('active', stepFirst);
   }
 
   if (activeProfile) {
@@ -194,11 +201,13 @@ export function initViewerUiBindings(config) {
     onToggleSnap,
     onToggleOrtho,
     onTogglePolar,
+    onToggleEscMode,
     onNewDxf,
     onUndo,
     onRedo,
     onAutoBend,
     onAutoTee,
+    onOcrConvert,
     isDirty,
     onPointerMoveCanvas,
   } = config || {};
@@ -346,6 +355,11 @@ export function initViewerUiBindings(config) {
     onTogglePolar?.(Boolean(nextState.polarEnabled));
   }, unsubs);
 
+  bindClick(VIEWER_UI_IDS.escMode, () => {
+    const nextState = store.dispatch({ type: VIEWER_UI_ACTIONS.toggleEscMode });
+    onToggleEscMode?.(nextState.escChainMode);
+  }, unsubs);
+
   bindClick(VIEWER_UI_IDS.layerToggle, () => {
     const nextState = store.dispatch({ type: VIEWER_UI_ACTIONS.toggleLayers });
     onPanelChange?.('layers', Boolean(nextState.layersOpen));
@@ -419,6 +433,7 @@ export function initViewerUiBindings(config) {
 
   bindClick(VIEWER_UI_IDS.convertBend, () => onAutoBend?.(), unsubs);
   bindClick(VIEWER_UI_IDS.convertTee, () => onAutoTee?.(), unsubs);
+  bindClick(VIEWER_UI_IDS.convertOcr, () => onOcrConvert?.(), unsubs);
 
   bindClick(VIEWER_UI_IDS.macroToggle, () => {
     const current = store.getState();

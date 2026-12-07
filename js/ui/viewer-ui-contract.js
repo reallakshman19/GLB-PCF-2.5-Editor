@@ -30,6 +30,7 @@ export const VIEWER_UI_IDS = Object.freeze({
   snapMode: 'hifi-snap-mode',
   orthoMode: 'hifi-ortho-mode',
   polarMode: 'hifi-polar-mode',
+  escMode: 'hifi-esc-mode',
   activeProfile: 'hifi-active-profile',
   activeLayerPill: 'hifi-active-layer-pill',
 
@@ -112,6 +113,7 @@ export const VIEWER_UI_IDS = Object.freeze({
   toolArea: 'hifi-tool-area',
   convertBend: 'hifi-btn-convert-bend',
   convertTee: 'hifi-btn-convert-tee',
+  convertOcr: 'hifi-btn-convert-ocr',
 
   macroToggle: 'hifi-btn-macro-toggle',
   macroTray: 'hifi-macro-tray',

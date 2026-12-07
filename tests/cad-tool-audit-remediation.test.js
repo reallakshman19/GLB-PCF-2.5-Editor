@@ -176,7 +176,7 @@ test('Tool & Context Menu Remediation E2E: Previews, Zoom-to-Sel, MTEXT dblclick
   const dxfPath = path.resolve('Comments/dxf-1/STD-98-103440-MP-2343-00001-0018-GG1000SR0523-01.dxf');
   expect(fs.existsSync(dxfPath)).toBe(true);
   const dxfText = fs.readFileSync(dxfPath, 'utf8');
-  await page.evaluate((t) => window.__cadCoordinator.openDxf(t, 'STD-98.dxf'), dxfText);
+  await page.evaluate((t) => { window.__cadCoordinator.openDxf(t, 'STD-98.dxf'); }, dxfText);
   await page.evaluate(() => {
     const firstId = window.__cadSession.document.entities.find((e) => !e.state?.deleted)?.id;
     window.__cadSession.selectionManager.select([firstId]);

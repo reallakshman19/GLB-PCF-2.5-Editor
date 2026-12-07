@@ -5,6 +5,7 @@
  */
 
 import { EditTextCommand } from '../../../core/commands/cad/entity-modify-commands.js';
+import { splitMTextFontAndData, composeMTextWithFont } from '../../../formats/dxf/render/annotations/mtext-font-codec.js';
 import { CadInlineTextPrompt } from './cad-inline-text-prompt.js';
 import { applySelectionOp } from './cad-selection-helpers.js';
 import { pickCadEntityAtEvent } from '../../renderer/cad-entity-pick.js';
@@ -38,18 +39,55 @@ export function openInlineTextEditForEntity(coord, entity, { screenX = null, scr
     sy = ndc ? ((1 - ndc.y) * 0.5) * rect.height + 8 : 120;
   }
 
+  const rawText = String(entity.attributes?.text || '');
+  const isMText = String(entity.type || '').toUpperCase() === 'MTEXT';
+  const split = isMText ? splitMTextFontAndData(rawText) : { data: rawText, envelope: {}, raw: rawText };
+  const initialStyleName = entity.attributes?.styleName || 'STANDARD';
+  const styleNames = ((session?.document?.tables?.textStyles || session?.document?.tables?.styles)?.orderedRecords || []).map((r) => r.name).filter(Boolean);
+  const fontMeta = {
+    ...(split.envelope || {}),
+    styleName: initialStyleName,
+  };
+
   coord._ctx?.setViewerStatus?.(`Editing ${entity.type} text (Enter to apply, Esc to cancel)`, 'active');
   coord._textEditPrompt.open({
     screenX: sx,
     screenY: sy,
     worldPt,
     renderer,
-    initialText: entity.attributes?.text || '',
-    multiline: entity.type === 'MTEXT',
+    initialText: split.data,
+    rawText: split.raw,
+    fontMeta,
+    styleNames,
+    multiline: isMText,
     title: `Edit ${entity.type}`,
-    onCommit: (nextText) => {
+    onCommit: (nextText, meta = null) => {
       try {
-        const res = session.executeCommand(new EditTextCommand(entity.id, { text: nextText }));
+        let composedText = nextText;
+        if (isMText && meta) {
+          if (meta.rawMode) {
+            composedText = nextText;
+          } else if (meta.stripFormatting) {
+            composedText = composeMTextWithFont(null, nextText, null, { isMText: true, stripFormatting: true });
+          } else {
+            const fm = meta.fontMeta || {};
+            const env = meta.baseEnvelope ?? split.envelope;
+            const hasTr = fm.tracking !== '' && fm.tracking != null;
+            const hasOb = fm.oblique !== '' && fm.oblique != null;
+            composedText = composeMTextWithFont(env, nextText, {
+              font: fm.font || null,
+              bold: Boolean(fm.bold),
+              italic: Boolean(fm.italic),
+              underline: Boolean(fm.underline),
+              tracking: !hasTr ? null : (Number(fm.tracking) === env?.tracking ? undefined : Number(fm.tracking)),
+              oblique: !hasOb ? null : (Number(fm.oblique) === env?.oblique ? undefined : Number(fm.oblique)),
+            }, { isMText: true });
+          }
+        }
+        const updates = { text: composedText };
+        const nextStyle = meta?.fontMeta?.styleName;
+        if (nextStyle && nextStyle !== initialStyleName) updates.styleName = nextStyle;
+        const res = session.executeCommand(new EditTextCommand(entity.id, updates));
         renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
         const updated = session.getEntity(entity.id);
         applySelectionOp(coord, updated && !updated.state?.deleted ? [updated] : [], `${entity.type} text updated`);

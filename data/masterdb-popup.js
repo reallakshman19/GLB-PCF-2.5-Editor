@@ -87,15 +87,27 @@ export function createMasterDbPopup({ store, container = document.body } = {}) {
     if (ev.target === root) store.close();
   });
 
+  const onWindowKeyDown = (ev) => {
+    if (ev.key === 'Escape' && store.getState()?.open) {
+      ev.preventDefault?.();
+      ev.stopPropagation?.();
+      ev.stopImmediatePropagation?.();
+      store.close();
+    }
+  };
+  if (typeof window !== 'undefined') window.addEventListener('keydown', onWindowKeyDown, true);
+
   return {
     root,
     render,
+    isOpen: () => Boolean(store.getState()?.open),
     open() {
       store.open();
       emit('debug:trace', { scope: 'masterdb', event: 'OPEN', ok: true, timestamp: Date.now() });
     },
     close() { store.close(); },
     destroy() {
+      if (typeof window !== 'undefined') window.removeEventListener('keydown', onWindowKeyDown, true);
       unsub?.();
       root.remove();
       appLogger.info('MASTERDB_POPUP_DESTROY', {});
