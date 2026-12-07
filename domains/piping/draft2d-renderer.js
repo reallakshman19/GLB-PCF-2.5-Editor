@@ -47,7 +47,7 @@ const PALETTES = {
   },
 };
 
-function palette(theme) {
+export function draftPipePalette(theme) {
   return PALETTES[theme] || PALETTES.NavisDark;
 }
 function finiteNumber(value, fallback = 0) {
@@ -137,30 +137,20 @@ function pipeHalfWidth(comp) {
   );
   return Math.max(16, Math.min(90, bore / 2)) * SCALE;
 }
-function addDoubleLinePipe(root, comp, ep1, ep2, edgeColor, centerColor, options = {}) {
-  const dir = direction(ep1, ep2);
-  const perp = perpDraftPlane(dir);
-  const halfWidth = options.halfWidth ?? pipeHalfWidth(comp);
-  const a1 = ep1.clone().add(perp.clone().multiplyScalar(halfWidth));
-  const a2 = ep2.clone().add(perp.clone().multiplyScalar(halfWidth));
-  const b1 = ep1.clone().add(perp.clone().multiplyScalar(-halfWidth));
-  const b2 = ep2.clone().add(perp.clone().multiplyScalar(-halfWidth));
-  root.add(makeLine([a1, a2], edgeColor, comp));
-  root.add(makeLine([b1, b2], edgeColor, comp));
-  root.add(makeLine([ep1, ep2], centerColor, comp, {
-    dashed: true,
-    dashSize: 0.12,
-    gapSize: 0.06,
-  }));
-  if (options.endCaps !== false) {
-    root.add(makeSegments([a1, b1, a2, b2], edgeColor, comp));
-  }
-  return {
-    dir,
-    perp,
-    halfWidth,
-    edges: { a1, a2, b1, b2 },
-  };
+// One source of truth for the individual and batched Draft 2D pipe outline.
+export function draftPipeGeometry(comp,ep1,ep2,options={}){
+  const dir=direction(ep1,ep2),perp=perpDraftPlane(dir),halfWidth=options.halfWidth??pipeHalfWidth(comp);
+  const a1=ep1.clone().addScaledVector(perp,halfWidth),a2=ep2.clone().addScaledVector(perp,halfWidth);
+  const b1=ep1.clone().addScaledVector(perp,-halfWidth),b2=ep2.clone().addScaledVector(perp,-halfWidth);
+  return {dir,perp,halfWidth,edges:{a1,a2,b1,b2}};
+}
+function addDoubleLinePipe(root,comp,ep1,ep2,edgeColor,centerColor,options={}){
+  const geometry=draftPipeGeometry(comp,ep1,ep2,options),{a1,a2,b1,b2}=geometry.edges;
+  root.add(makeLine([a1,a2],edgeColor,comp));
+  root.add(makeLine([b1,b2],edgeColor,comp));
+  root.add(makeLine([ep1,ep2],centerColor,comp,{dashed:true,dashSize:0.12,gapSize:0.06}));
+  if(options.endCaps!==false)root.add(makeSegments([a1,b1,a2,b2],edgeColor,comp));
+  return geometry;
 }
 function arcSpan(startAngle, endAngle, closed = false) {
   if (closed) return Math.PI * 2;
@@ -235,7 +225,7 @@ function addDoubleLineCurve(root, comp, points, edgeColor, centerColor) {
   }));
 }
 export function buildDraft2dPipe(comp, theme) {
-  const pal = palette(theme);
+  const pal = draftPipePalette(theme);
   const { ep1, ep2 } = endpoints(comp.geometry || {});
   const root = makeGroup(comp);
   addDoubleLinePipe(root, comp, ep1, ep2, pal.pipeEdge, pal.centerline);
@@ -245,7 +235,7 @@ export function buildDraft2dLine(comp, theme) {
   return buildDraft2dPipe(comp, theme);
 }
 export function buildDraft2dArc(comp, theme) {
-  const pal = palette(theme);
+  const pal = draftPipePalette(theme);
   const modelPts = arcModelPoints(comp.geometry || {}, 64);
   const root = makeGroup(comp);
   if (modelPts.length >= 2) {
@@ -255,7 +245,7 @@ export function buildDraft2dArc(comp, theme) {
   return buildDraft2dPipe(comp, theme);
 }
 export function buildDraft2dBend(comp, theme) {
-  const pal = palette(theme);
+  const pal = draftPipePalette(theme);
   const g = comp.geometry || {};
   const root = makeGroup(comp);
   const modelPts = arcModelPoints(g, 48);
@@ -270,7 +260,7 @@ export function buildDraft2dBend(comp, theme) {
   return root;
 }
 export function buildDraft2dTee(comp, theme) {
-  const pal = palette(theme);
+  const pal = draftPipePalette(theme);
   const g = comp.geometry || {};
   const { ep1, ep2 } = endpoints(g);
   const root = makeGroup(comp);
@@ -294,7 +284,7 @@ export function buildDraft2dTee(comp, theme) {
   return root;
 }
 export function buildDraft2dValve(comp, theme) {
-  const pal = palette(theme);
+  const pal = draftPipePalette(theme);
   const { ep1, ep2 } = endpoints(comp.geometry || {});
   const root = makeGroup(comp);
   addDoubleLinePipe(root, comp, ep1, ep2, pal.pipeEdge, pal.centerline, {
@@ -327,7 +317,7 @@ export function buildDraft2dValve(comp, theme) {
   return root;
 }
 export function buildDraft2dFlange(comp, theme) {
-  const pal = palette(theme);
+  const pal = draftPipePalette(theme);
   const { ep1, ep2 } = endpoints(comp.geometry || {});
   const root = makeGroup(comp);
   addDoubleLinePipe(root, comp, ep1, ep2, pal.pipeEdge, pal.centerline, {
@@ -349,7 +339,7 @@ export function buildDraft2dFlange(comp, theme) {
   return root;
 }
 export function buildDraft2dReducer(comp, theme) {
-  const pal = palette(theme);
+  const pal = draftPipePalette(theme);
   const { ep1, ep2 } = endpoints(comp.geometry || {});
   const root = makeGroup(comp);
   const dir = direction(ep1, ep2);
@@ -374,7 +364,7 @@ export function buildDraft2dReducer(comp, theme) {
   return root;
 }
 export function buildDraft2dSupport(comp, theme) {
-  const pal = palette(theme);
+  const pal = draftPipePalette(theme);
   const root = makeGroup(comp);
   const origin = centerFromGeometry(comp.geometry || {});
   const down = new THREE.Vector3(0, -1, 0);
@@ -392,7 +382,7 @@ export function buildDraft2dSupport(comp, theme) {
   return root;
 }
 export function buildDraft2dGuide(comp, theme) {
-  const pal = palette(theme);
+  const pal = draftPipePalette(theme);
   const pts = Array.isArray(comp.geometry?.points)
     ? comp.geometry.points.map(v)
     : [];
@@ -416,7 +406,7 @@ export function buildDraft2dGuide(comp, theme) {
   return root;
 }
 export function buildDraft2dGeneric(comp, theme) {
-  const pal = palette(theme);
+  const pal = draftPipePalette(theme);
   const { ep1, ep2 } = endpoints(comp.geometry || {});
   const root = makeGroup(comp);
   addDoubleLinePipe(root, comp, ep1, ep2, pal.pipeEdge, pal.centerline, {

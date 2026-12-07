@@ -29,7 +29,7 @@ jobs:
           mkdir -p node_modules
           ln -s "$RUNNER_TEMP/engineering-render-deps/node_modules/three" node_modules/three
       - name: Solid pipe instance regressions
-        run: node --test tests/engineering-pipe-batches.test.mjs
+        run: node --test tests/engineering-pipe-batches.test.mjs tests/engineering-line-batches.test.mjs
 
   browser-windows:
     name: Windows D-drive Chromium engineering regression

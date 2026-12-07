@@ -11,7 +11,7 @@ const COLORS = {
   HighContrastReview:  { pipe: 0x00ff00, fitting: 0xff00ff, support: 0xffff00 },
 };
 
-function palette(theme) {
+export function stickPipePalette(theme) {
   return COLORS[theme] || COLORS.NavisDark;
 }
 
@@ -157,7 +157,7 @@ function arcPoints(g = {}, segmentCount = 32) {
 }
 
 export function buildLineStick(comp, theme) {
-  const c = palette(theme);
+  const c = stickPipePalette(theme);
   const { ep1, ep2 } = endpoints(comp.geometry || {});
   const root = makeGroup(comp);
 
@@ -166,7 +166,7 @@ export function buildLineStick(comp, theme) {
 }
 
 export function buildArcStick(comp, theme) {
-  const c = palette(theme);
+  const c = stickPipePalette(theme);
   const pts = arcPoints(comp.geometry || {}, 48);
 
   if (pts.length < 2) return buildLineStick(comp, theme);
@@ -177,7 +177,7 @@ export function buildArcStick(comp, theme) {
 }
 
 export function buildBendStick(comp, theme) {
-  const c = palette(theme);
+  const c = stickPipePalette(theme);
   const g = comp.geometry || {};
   const pts = arcPoints(g, 32);
 
@@ -197,7 +197,7 @@ export function buildBendStick(comp, theme) {
 }
 
 export function buildTeeStick(comp, theme) {
-  const c = palette(theme);
+  const c = stickPipePalette(theme);
   const g = comp.geometry || {};
   const { ep1, ep2 } = endpoints(g);
   const root = makeGroup(comp);
@@ -224,7 +224,7 @@ export function buildTeeStick(comp, theme) {
 }
 
 export function buildValveStick(comp, theme) {
-  const c = palette(theme);
+  const c = stickPipePalette(theme);
   const { ep1, ep2 } = endpoints(comp.geometry || {});
   const root = makeGroup(comp);
 
@@ -257,7 +257,7 @@ export function buildValveStick(comp, theme) {
 }
 
 export function buildFlangeStick(comp, theme) {
-  const c = palette(theme);
+  const c = stickPipePalette(theme);
   const { ep1, ep2 } = endpoints(comp.geometry || {});
   const root = makeGroup(comp);
 
@@ -283,7 +283,7 @@ export function buildFlangeStick(comp, theme) {
 }
 
 export function buildReducerStick(comp, theme) {
-  const c = palette(theme);
+  const c = stickPipePalette(theme);
   const { ep1, ep2 } = endpoints(comp.geometry || {});
   const root = makeGroup(comp);
 
@@ -310,7 +310,7 @@ export function buildReducerStick(comp, theme) {
 }
 
 export function buildSupportStick(comp, theme) {
-  const c = palette(theme);
+  const c = stickPipePalette(theme);
   const root = makeGroup(comp);
 
   const origin = centerFromGeometry(comp.geometry || {});
@@ -333,7 +333,7 @@ export function buildSupportStick(comp, theme) {
 }
 
 export function buildGenericFittingStick(comp, theme) {
-  const c = palette(theme);
+  const c = stickPipePalette(theme);
   const { ep1, ep2 } = endpoints(comp.geometry || {});
   const root = makeGroup(comp);
 

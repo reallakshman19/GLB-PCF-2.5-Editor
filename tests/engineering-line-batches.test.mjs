@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {EngineeringLineBatches} from '../js/renderer/engineering-line-batches.js';
+import {buildDraft2dPipe} from '../domains/piping/draft2d-renderer.js';
+import {buildLineStick} from '../domains/piping/line-diagram-symbols.js';
+const pipe=(id,x,z=0)=>({id,type:'PIPE',attributes:{SOURCE:'route-engine'},geometry:{ep1:{x,y:0,z},ep2:{x:x+1000,y:0,z:z+100},bore:150}});
+for(const profile of ['draft2d','stick'])test(profile+' batches preserve exact outline, dash distances, raycast and export',()=>{
+ const group=new THREE.Group(),batch=new EngineeringLineBatches(group,profile,{capacity:8});
+ try{
+ const c=pipe('p0',0),old=profile==='draft2d'?buildDraft2dPipe(c,'NavisDark'):buildLineStick(c,'NavisDark');
+ batch.add(c);for(let i=1;i<20;i++)batch.add(pipe('p'+i,i*1000));
+ const e=batch.entries.get(c.id),page=e.page,edge=page.layers[0],pos=edge.mesh.geometry.getAttribute('position');
+ const expected=profile==='draft2d'?[...old.children[0].geometry.attributes.position.array,...old.children[1].geometry.attributes.position.array,...old.children[3].geometry.attributes.position.array]:[...old.children[0].geometry.attributes.position.array];
+ assert.deepEqual(Array.from(pos.array.slice(0,expected.length)),expected);
+ if(profile==='draft2d'){const d=page.layers[1].mesh.geometry.getAttribute('lineDistance');assert.equal(d.getX(0),0);assert.ok(Math.abs(d.getX(1)-Math.sqrt(1.01))<1e-6);}
+ batch.flushBounds();group.updateMatrixWorld(true);const ray=new THREE.Raycaster(new THREE.Vector3(0,1,.5),new THREE.Vector3(0,-1,0));ray.params.Line.threshold=.1;
+ assert.ok(ray.intersectObjects(group.children,false).some(h=>batch.hit(h)?.comp.id===c.id));
+ batch.select([c.id]);const colors=edge.mesh.geometry.getAttribute('color');const color=new THREE.Color().fromBufferAttribute(colors,0);assert.equal(color.getHex(),0xf59e0b);
+ batch.update(pipe(c.id,40000));assert.ok(batch.selected.has(c.id));assert.notEqual(batch.entries.get(c.id).page,page);
+ batch.remove('p1');assert.equal(batch.size,19);for(const [id,e] of batch.entries)assert.equal(batch.hit({object:e.page.layers[0].mesh,index:e.slot*e.page.layers[0].vertices}).comp.id,id);
+ const out=batch.exportGroup();assert.equal(out.group.children.length,19);assert.ok(out.group.children.some(o=>o.userData.compId===c.id));out.dispose();
+ old.traverse(n=>{n.geometry?.dispose();n.material?.dispose();});
+ }finally{batch.clear();}assert.equal(group.children.length,0);
+});
