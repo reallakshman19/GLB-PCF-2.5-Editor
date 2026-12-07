@@ -1,6 +1,6 @@
 import { createRouteNode, createRouteSegment } from './route-contract.js';
 import { applyDelta, clonePoint, normalizeAxisDelta, normalizePoint, pointsEqual } from './coordinate-normalizer.js';
-import { aggregateRouteMetrics, classifySegmentOrientation, routeNodeIndex } from './route-metrics.js';
+import { classifySegmentOrientation, routeNodeIndex, routeMetrics } from './route-metrics.js';
 
 export const uid = (prefix) => globalThis.crypto?.randomUUID?.() || `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 export const clone = (value) => (typeof structuredClone === 'function' ? structuredClone(value) : JSON.parse(JSON.stringify(value)));
@@ -16,8 +16,15 @@ export function getRouteOrThrow(state, routeId) {
   if (index < 0) throw new Error(`Route not found: ${routeId || state.selection?.activeRouteId || 'unknown'}`);
   return { index, route: state.model.routes[index] };
 }
+const diagnosticsMetricCache = new WeakMap();
 export function buildDiagnostics(state, routeId, commandType) {
-  const metrics = aggregateRouteMetrics(state.model.routes || []);
+  const perRoute = (state.model.routes || []).map(route => {
+    let m = diagnosticsMetricCache.get(route);
+    if (!m) { m = routeMetrics(route); diagnosticsMetricCache.set(route,m); }
+    return m;
+  });
+  const metrics = {routeCount:perRoute.length,totalLength:0,verticalLength:0,horizontalLength:0,spatialLength:0,perRoute};
+  for(const m of perRoute) for(const k of ['totalLength','verticalLength','horizontalLength','spatialLength']) metrics[k]+=m[k];
   return { traces: [...(state.diagnostics?.traces || [])], metrics: { ...(state.diagnostics?.metrics || {}), routes: metrics, lastRouteId: routeId || null, lastCommandType: commandType } };
 }
 export function patchStateWithRoute(state, nextRoutes, routeId, commandType, extra = {}) {

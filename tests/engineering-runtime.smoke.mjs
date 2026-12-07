@@ -47,3 +47,55 @@ test('local indexed queries exclude unrelated regions',()=>{
   const result=index.query({x:16000,y:0,z:900});
   assert.equal(result.total,1);assert.equal(result.hits[0].routeId,'4');
 });
+
+import {Worker} from 'node:worker_threads';
+import {EngineeringAuthorityClient} from '../runtime/engineering/authority-client.js';
+import {resolveRouteBreakPlacement} from '../hud/route-break-placement.js';
+import {createRouteProjectionCache,createRouteMetricsCache} from '../editor/route-projection-cache.js';
+
+function actualWorker(url){
+  // Bridge only the browser worker transport; production worker module and
+  // algorithms execute in a real independent Node worker thread.
+  const wrapper=new URL('./engineering-worker-thread.mjs',import.meta.url);
+  const w=new Worker(wrapper,{workerData:{module:url.href}});
+  const adapter={postMessage:m=>w.postMessage(m),terminate:()=>w.terminate()};
+  w.on('message',data=>adapter.onmessage?.({data}));
+  w.on('error',e=>adapter.onerror?.(e));
+  return adapter;
+}
+test('real authority worker transactions and undo',async()=>{
+  const client=new EngineeringAuthorityClient({workerFactory:()=>actualWorker(new URL('../runtime/engineering/authority-worker.js',import.meta.url))});
+  try{
+    assert.equal((await client.commit([{id:'node',value:record('node')}])).revision,1);
+    assert.equal((await client.request('get',{entityId:'node'})).version,1);
+    await client.undo();assert.equal((await client.request('get',{entityId:'node'})).value,null);
+    await client.redo();assert.equal((await client.request('get',{entityId:'node'})).value.id,'node');
+  }finally{client.dispose();}
+});
+test('real spatial worker consumes committed route updates',async()=>{
+  const client=new RouteSpatialClient({workerFactory:()=>actualWorker(new URL('../runtime/engineering/spatial-worker.js',import.meta.url))});
+  try{
+    client.sync([route('A')]);
+    const result=await client.query({x:0,y:0,z:1234},{mode:'3d'});
+    assert.equal(result.hits[0].station,1234);
+    client.sync([route('A',5000)]);
+    const next=await client.query({x:0,y:0,z:6000},{mode:'3d'});
+    assert.equal(next.hits[0].point.z,6000);
+  }finally{client.dispose();}
+});
+test('slow worker fallback projects onto actual riser, rejects stale route and endpoint',async()=>{
+  let routes=[route('a')];
+  const engine={getRoutes:()=>routes},shellApi={queryRouteSpatial:()=>new Promise(()=>{})};
+  const params={engine,shellApi,routeId:'a',segmentId:'s',point:{x:10,y:40,z:1200},timeoutMs:1};
+  assert.deepEqual(await resolveRouteBreakPlacement(params),{point:{x:0,y:0,z:1200}});
+  assert.equal((await resolveRouteBreakPlacement({...params,point:{x:0,y:0,z:0}})).endpoint,true);
+  const pending=resolveRouteBreakPlacement(params);routes=[route('a',100)];assert.equal(await pending,null);
+});
+test('unchanged route projections and metrics reuse their records',()=>{
+  const a=route('a'),b=route('b',4000);
+  const cache=createRouteProjectionCache(),metrics=createRouteMetricsCache();
+  const before=cache.get([a,b]),oldMetrics=metrics([a,b]);
+  const after=cache.get([route('a',100),b]),newMetrics=metrics([route('a',100),b]);
+  assert.equal(before[1],after[1]);assert.equal(oldMetrics.routes.perRoute[1],newMetrics.routes.perRoute[1]);
+  assert.equal(newMetrics.routes.totalLength,6000);
+});

@@ -19,3 +19,10 @@ Existing legacy synchronous commands remain the sole live mutation path until a
 command family is migrated. No operation is blocked by diagnostic availability.
 
 Run: node --test tests/engineering-runtime.smoke.mjs
+
+Increment 2: route projections and metrics reuse unchanged route records. HUD
+BREAK uses the indexed worker query with an 80 ms wait budget and exact selected
+segment fallback; changed route or cancelled tool results cannot mutate the model.
+The focused runtime test suite exercises real worker threads, stale replies,
+vertical and overlapping elevation queries, undo/redo and 10k indexed routes.
+The separate test workflow does not change existing required checks or app behavior.

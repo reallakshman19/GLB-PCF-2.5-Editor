@@ -3,6 +3,13 @@
  * A bounded XY grid indexes projected envelopes; long segments use an overflow
  * set rather than allocating a cell for every metre of a plant.
  */
+export function projectPointOnSegment3D(point,a,b){
+  if(!point||!a||!b||![point.x,point.y,point.z,a.x,a.y,a.z,b.x,b.y,b.z].every(Number.isFinite))return null;
+  const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,len2=dx*dx+dy*dy+dz*dz;
+  if(!len2||!Number.isFinite(len2))return null;
+  const t=Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.y-a.y)*dy+(point.z-a.z)*dz)/len2));
+  return {point:{x:a.x+t*dx,y:a.y+t*dy,z:a.z+t*dz},station:t*Math.sqrt(len2),length:Math.sqrt(len2)};
+}
 export class SegmentSpatialIndex {
   constructor({cellSize=2000,maxCells=256}={}) {
     this.cellSize=cellSize; this.maxCells=maxCells;
@@ -12,7 +19,7 @@ export class SegmentSpatialIndex {
   cell(v){return Math.floor(v/this.cellSize);}
   keys(minX,minY,maxX,maxY){
     const x0=this.cell(minX),x1=this.cell(maxX),y0=this.cell(minY),y1=this.cell(maxY);
-    if((x1-x0+1)*(y1-y0+1)>this.maxCells)return null;
+    if(![x0,x1,y0,y1].every(Number.isSafeInteger)||(x1-x0+1)*(y1-y0+1)>this.maxCells)return null;
     const out=[];
     for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)out.push(x+','+y);
     return out;
@@ -62,8 +69,9 @@ export class SegmentSpatialIndex {
       const {a,b,length}=r,dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;
       const xy=dx*dx+dy*dy,vertical=xy<1e-12;
       const clamp=t=>Math.max(0,Math.min(1,t));
-      const t=mode==='3d'?clamp(((point.x-a.x)*dx+(point.y-a.y)*dy+(point.z-a.z)*dz)/(length*length)):
+      const t=mode==='3d'?(projectPointOnSegment3D(point,a,b)?.station/length):
         vertical?(hasZ&&dz?clamp((point.z-a.z)/dz):0.5):clamp(((point.x-a.x)*dx+(point.y-a.y)*dy)/xy);
+      if(!Number.isFinite(t))continue;
       const p={x:a.x+t*dx,y:a.y+t*dy,z:a.z+t*dz};
       const distance=mode==='3d'?Math.hypot(point.x-p.x,point.y-p.y,point.z-p.z):Math.hypot(point.x-p.x,point.y-p.y);
       if(distance>tolerance)continue;

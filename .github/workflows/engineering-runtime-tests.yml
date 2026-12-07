@@ -1,0 +1,20 @@
+name: Engineering runtime tests
+on:
+  pull_request:
+    paths:
+      - 'core/engineering/**'
+      - 'runtime/engineering/**'
+      - 'editor/**'
+      - 'hud/**'
+      - 'tests/engineering-*'
+      - '.github/workflows/engineering-runtime-tests.yml'
+  workflow_dispatch:
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test tests/engineering-runtime.smoke.mjs

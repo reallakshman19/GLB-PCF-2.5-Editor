@@ -9,6 +9,7 @@ import { addPolylineAbsolutePoint, addPolylineSegment, closePolylineDraft, creat
 import { addSplineAbsolutePoint, addSplinePoint, clearSplineDraft, createSplineDraft, finishSplineDraftPayload, setSplinePreviewPoint, undoSplinePoint, updateSplineDraftField } from './hud-spline-professional.js';
 import { getInsertDefaults, resolveInsertContext, commitInsertDraft } from './hud-component-insert.js';
 import { CadSnapController } from '../js/renderer/cad-snap-controller.js';
+import { resolveRouteBreakPlacement } from './route-break-placement.js';
 
 const clone = (value) => (typeof structuredClone === 'function' ? structuredClone(value) : JSON.parse(JSON.stringify(value)));
 const emitHudTrace = (event, details = {}, ok = true) => emit('debug:trace', createHudTrace(event, details, ok));
@@ -265,7 +266,9 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     autoTee: () => commitAuto('autoTeeRoute', 'hud-kb-auto-tee', 'AUTO_TEE_COMMIT', 'hud-kb-auto-tee'),
   });
 
-  const onPointerClick = (ev) => {
+  let breakEpoch=0;
+  const onPointerClick = async (ev) => {
+    const clickEpoch=++breakEpoch;
     if (ev.target?.closest?.('.hud-overlay')) return;
     const state = store.getState();
     if (!state.visible || state.mode === 'cad-tool' || _isCadActive?.()) return;
@@ -332,7 +335,12 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
         engine.rotateNodes(routeId, state.modifyDraft.pivot, Math.atan2(p.y - state.modifyDraft.pivot.y, p.x - state.modifyDraft.pivot.x) * 180 / Math.PI, 'Z', null, { source: 'hud-rotate' });
         store.patch({ modifyDraft: null, activeTool: null, mode: 'idle' });
       } else if (state.activeTool === 'BREAK' && segmentId) {
-        engine.breakSegment(routeId, segmentId, pickPlane(ev, hit.comp.geometry.origin.z) || hit.comp.geometry.origin, { source: 'hud-break' });
+        const point=pickPlane(ev, hit.comp.geometry.origin.z) || hit.comp.geometry.origin;
+        const placement=await resolveRouteBreakPlacement({shellApi,engine,routeId,segmentId,point});
+        if(clickEpoch!==breakEpoch||store.getState()!==state||shellApi.getRouteEngine?.()!==engine||_isCadActive?.())return;
+        if(!placement){store.patch({errors:['Pipe changed; select the segment again.']});return;}
+        if(placement.endpoint){store.patch({errors:['Selected point is already a pipe endpoint.']});return;}
+        engine.breakSegment(routeId, segmentId, placement.point, { source: 'hud-break' });
         store.patch({ activeTool: null, mode: 'idle' });
       } else if (state.activeTool === 'DELETE') {
         engine.execute({ type: 'ROUTE_DELETE', payload: segmentId ? { routeId, segmentId } : (nodeId ? { routeId, nodeId } : { routeId }), meta: { source: 'hud-delete' } });

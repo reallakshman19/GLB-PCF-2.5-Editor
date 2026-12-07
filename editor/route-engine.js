@@ -3,8 +3,8 @@ import { emit } from '../core/event-bus.js';
 import { createHistoryRecord, createInitialHistoryState } from './history.js';
 import { createCommand, CommandTypes } from './command-types.js';
 import { executeEditorCommand } from './command-executor.js';
-import { aggregateRouteMetrics } from './route-metrics.js';
-import { boundsFromPoints, normalizeAxisDelta, normalizePoint } from './coordinate-normalizer.js';
+import { createRouteProjectionCache, createRouteMetricsCache } from './route-projection-cache.js';
+import { normalizeAxisDelta, normalizePoint } from './coordinate-normalizer.js';
 import { registerDefaultRouteHandlers } from './route-engine-handlers.js';
 import { clone, routeBendCandidate, routeModelToComponents, routeTeeCandidate, uid } from './route-engine-utils.js';
 
@@ -41,6 +41,7 @@ function createEditorStore(seedState) {
 export function createRouteEngine(options = {}) {
   registerDefaultRouteHandlers();
   const store = createEditorStore(options.initialState || createInitialEditorState());
+  const projection = createRouteProjectionCache(), metrics = createRouteMetricsCache();
   const listeners = new Set();
   const getState = () => store.getState();
   const getRoutes = () => getState().model?.routes || [];
@@ -56,8 +57,7 @@ export function createRouteEngine(options = {}) {
     nextState.diagnostics = nextState.diagnostics || { traces: [], metrics: {} };
     nextState.diagnostics.metrics = {
       ...(nextState.diagnostics.metrics || {}),
-      routes: aggregateRouteMetrics(nextState.model?.routes || []),
-      bounds: boundsFromPoints((nextState.model?.routes || []).flatMap((route) => route.nodes || [])),
+      ...metrics(nextState.model?.routes || []),
     };
     listeners.forEach((fn) => fn(nextState, command));
   });
@@ -137,8 +137,8 @@ export function createRouteEngine(options = {}) {
     getState,
     getRoutes,
     getInlineComponents,
-    getDerivedComponents: () => routeModelToComponents(getRoutes(), getInlineComponents(), getState().model?.guides || []),
-    getMetrics: () => aggregateRouteMetrics(getRoutes()),
+    getDerivedComponents: () => projection.get(getRoutes(), getInlineComponents(), getState().model?.guides),
+    getMetrics: () => metrics(getRoutes()).routes,
     getActiveRoute,
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   };
