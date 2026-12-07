@@ -19,11 +19,22 @@ export class EngineeringInventoryClient{
   const changed=[...next.values()].filter(r=>this.routes.get(r.id)!==r),routes=[],deltas=[];
   for(const route of changed){const before=this.routes.get(route.id);if(this.service==='inventory'&&localRouteChange(before,route))deltas.push(routeRecordDelta(before,route));else routes.push(route);}
   const removed=[...this.routes.keys()].filter(id=>!next.has(id));
-  const message={id:++this.seq,baseRevision:this.revision,revision:this.revision+1,routes,deltas,removed,inline:this.inline===snapshot.components?undefined:snapshot.components,connections:this.connections===snapshot.connections?undefined:snapshot.connections};
   try{
-   const result=await this.dispatch(message);
-   this.routes=next;this.inline=snapshot.components;this.connections=snapshot.connections;this.revision=message.revision;
-   return {...result,source:'worker',revision:this.revision,transport:{fullRoutes:routes.length,deltaRoutes:deltas.length}};
+   const limit=this.settings?.get().inventoryBatchRecords??20000,batches=[];let group=[],records=0;
+   // Initial transfers are sliced on whole route boundaries. A single long
+   // route retains its atomic topology, while unrelated routes yield leases.
+   if(this.service==='inventory'){
+    for(const route of routes){const n=route.nodes.length+route.segments.length+(route.engineering?.length||0);
+     if(group.length&&records+n>limit){batches.push(group);group=[];records=0;}group.push(route);records+=n;}
+    if(group.length||!batches.length)batches.push(group);
+   }else batches.push(routes);
+   let result,revision=this.revision;
+   for(let i=0;i<batches.length;i++){
+    const first=i===0,last=i===batches.length-1,message={id:++this.seq,baseRevision:revision,revision:revision+1,routes:batches[i],deltas:last?deltas:[],removed:first?removed:[],inline:last&&this.inline!==snapshot.components?snapshot.components:undefined,connections:last&&this.connections!==snapshot.connections?snapshot.connections:undefined};
+    result=await this.dispatch(message);revision=message.revision;
+   }
+   this.routes=next;this.inline=snapshot.components;this.connections=snapshot.connections;this.revision=revision;
+   return {...result,source:'worker',revision:this.revision,transport:{fullRoutes:routes.length,deltaRoutes:deltas.length},transferBatches:batches.length};
   }catch(e){
    this.reset();
    if(this.closed)throw e;
