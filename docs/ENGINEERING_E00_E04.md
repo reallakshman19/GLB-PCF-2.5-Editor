@@ -62,3 +62,11 @@ complete generalized physical worker pool. Route undo/redo uses bounded
 collection-record deltas, and toolbar dispatches by CAD vs piping authority.
 Render reconciliation fingerprints changed route groups only; the compatibility
 scene list and route identity traversal remain. Durable history not yet added.
+
+R04 increment 2: explicit tee branch extension shares its existing port node
+within the route; no disconnected duplicate branch point. Reducer sets size on
+immediate downstream segment (not a network-wide sizing solver). Explicit
+straight-pipe healing requires compatible adjacent segments and unused branch;
+ordinary delete still leaves a gap. Selected support restraint gap/stiffness/load
+are editable through the same prepared command path. Multi-route connectivity,
+constraint propagation, durable recovery and full symbol rendering remain pending.

@@ -77,7 +77,58 @@ export function insertPipeAttachment(route,payload){
     else if(d>=station+length/2){e.anchor={segmentId:s2.id,fraction:(d-station-length/2)/(f.length-station-length/2)};}
     else{e.lastPoint=add(f.a,f.axis,d);e.anchor=null;e.warning='Attachment lies within inserted fitting; reattach to pipe';}
   }
+  if(type==='REDUCER'&&payload.branchSize)s2.properties={...s2.properties,size:payload.branchSize};
   route.engineering.push(record);return record;
+}
+export function extendTeeBranch(route,{id,dx,dy,dz,nodeId,segmentId}){
+  const record=route.engineering?.find(e=>e.id===id&&e.type==='TEE'),port=record?.ports?.branch;
+  const a=route.nodes.find(n=>n.id===port);
+  if(!a)throw Error('Tee branch port unresolved');
+  if(route.segments.some(s=>s.from===port||s.to===port))throw Error('Branch already connected; continue from its pipe end');
+  const delta={x:Number(dx),y:Number(dy),z:Number(dz)};
+  if(![delta.x,delta.y,delta.z].every(Number.isFinite)||mag(delta)<=EPS)throw Error('Enter a nonzero XYZ branch displacement');
+  const p=add(a,delta,1),b=createRouteNode(nodeId||uid(),p.x,p.y,p.z);
+  const segment=createRouteSegment(segmentId||uid(),a.id,b.id,'PIPE',classifySegmentOrientation(a,b));
+  if(record.payload.branchSize)segment.properties={size:record.payload.branchSize};
+  route.nodes.push(b);route.segments.push(segment);
+  return segment;
+}
+// Explicit healing only when the adjacent straight pipes are compatible and
+// the branch is unused. Otherwise keep an open gap and the original geometry.
+export function removePipeAttachment(route,id,{heal=false}={}){
+  const record=route.engineering?.find(e=>e.id===id);
+  if(!record)return false;
+  if(heal&&record.ports){
+    const {runIn,runOut,branch}=record.ports;
+    const left=route.segments.filter(s=>s.to===runIn),right=route.segments.filter(s=>s.from===runOut);
+    const touches=route.segments.filter(s=>[runIn,runOut,branch].filter(Boolean).some(n=>s.from===n||s.to===n));
+    if(left.length!==1||right.length!==1||touches.length!==2||route.engineering.some(e=>e!==record&&e.ports&&Object.values(e.ports).some(n=>Object.values(record.ports).includes(n))))return false;
+    const l=segmentFrame(route,left[0].id),r=segmentFrame(route,right[0].id);
+    if(!l||!r||dot(l.axis,r.axis)<1-1e-8||JSON.stringify(l.segment.properties||{})!==JSON.stringify(r.segment.properties||{}))return false;
+    const bridge=sub(r.a,l.b),bridgeAxis=unit(bridge);
+    if(!bridgeAxis||dot(bridgeAxis,l.axis)<1-1e-8)return false;
+    const merged={...l.segment,id:uid(),to:r.b.id,orientation:classifySegmentOrientation(l.a,r.b)};
+    const total=mag(sub(r.b,l.a)),offset=mag(sub(r.a,l.a));
+    if(total<=EPS)return false;
+    for(const e of route.engineering){
+      if(e.anchor?.segmentId===l.segment.id)e.anchor={segmentId:merged.id,fraction:e.anchor.fraction*l.length/total};
+      else if(e.anchor?.segmentId===r.segment.id)e.anchor={segmentId:merged.id,fraction:(offset+e.anchor.fraction*r.length)/total};
+    }
+    const index=route.segments.indexOf(l.segment);
+    route.segments=route.segments.filter(s=>s!==l.segment&&s!==r.segment);route.segments.splice(index,0,merged);
+    route.nodes=route.nodes.filter(n=>![runIn,runOut,branch].includes(n.id));
+  }
+  route.engineering=route.engineering.filter(e=>e.id!==id);
+  return true;
+}
+export function setSupportRestraint(route,{id,index,field,value}){
+  const record=route.engineering?.find(e=>e.id===id&&e.type==='SUPPORT'),restraint=record?.restraints?.[index];
+  if(!restraint||!['gap','stiffness','load','direction','unilateral'].includes(field))throw Error('Unknown restraint field');
+  if(['gap','stiffness','load'].includes(field)){
+    if(value!==null&&(typeof value!=='number'||!Number.isFinite(value)||(field!=='load'&&value<0)))throw Error('Invalid restraint value');
+  }else if(field==='direction'&&!['X','Y','Z','AXIAL','LATERAL','LATERAL_2'].includes(value))throw Error('Unknown restraint direction');
+  else if(field==='unilateral'&&typeof value!=='boolean')throw Error('Expected Boolean restraint value');
+  restraint[field]=value;
 }
 export function remapSplitAttachments(route,oldId,first,second,splitFraction){
   if(!(splitFraction>0&&splitFraction<1))return;

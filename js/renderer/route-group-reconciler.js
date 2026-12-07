@@ -9,7 +9,7 @@ export class RouteGroupReconciler{
     const next=new Map(),added=[],updated=[],removedIds=[];
     const reconcile=(key,source,project)=>{
       const old=this.groups.get(key);
-      if(old?.source===source){next.set(key,old);return;}
+      if(old&&old.source===source){next.set(key,old);return;}
       const components=project(),records=new Map();
       for(const c of components){
         if(!c?.id)continue;

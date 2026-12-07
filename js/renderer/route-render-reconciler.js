@@ -42,6 +42,9 @@ export function stableComponentFingerprint(comp = {}) {
     geometry: comp.geometry || {},
     attributes: comp.attributes || {},
     metadataSource: comp.metadata?.source || null,
+    restraints: comp.metadata?.restraints || [],
+    ports: comp.metadata?.ports || null,
+    attachment: comp.metadata?.attachment || null,
   }));
 }
 

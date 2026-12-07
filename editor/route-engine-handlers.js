@@ -1,4 +1,4 @@
-import {insertPipeAttachment,remapSplitAttachments,segmentFrame,resolvePipeAttachment,createAttachmentLookup} from '../core/engineering/pipe-attachments.js';
+import {insertPipeAttachment,remapSplitAttachments,segmentFrame,resolvePipeAttachment,createAttachmentLookup,extendTeeBranch,removePipeAttachment,setSupportRestraint} from '../core/engineering/pipe-attachments.js';
 import {setEngineeringProperty} from '../core/engineering/engineering-properties.js';
 import { createEmptyRoute } from '../editor/route-contract.js';
 import { CommandTypes } from './command-types.js';
@@ -140,8 +140,16 @@ export function registerDefaultRouteHandlers() {
   });
   registerCommandHandler(CommandTypes.DELETE_PIPE_ATTACHMENT,(state,command)=>{
     const {index,route}=getRouteOrThrow(state,command.payload.routeId),next=clone(route),routes=[...state.model.routes];
-    next.engineering=(next.engineering||[]).filter(e=>e.id!==command.payload.id);routes[index]=next;
+    if(!removePipeAttachment(next,command.payload.id,{heal:command.payload.heal===true}))throw Error('Cannot heal connected or incompatible fitting; use ordinary removal to retain an open gap');routes[index]=next;
     return patchStateWithRoute(state,routes,route.id,command.type);
+  });
+  registerCommandHandler(CommandTypes.EXTEND_TEE_BRANCH,(state,command)=>{
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),next=clone(route),routes=[...state.model.routes];
+    extendTeeBranch(next,command.payload);routes[index]=next;return patchStateWithRoute(state,routes,route.id,command.type);
+  });
+  registerCommandHandler(CommandTypes.SET_SUPPORT_RESTRAINT,(state,command)=>{
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),next=clone(route),routes=[...state.model.routes];
+    setSupportRestraint(next,command.payload);routes[index]=next;return patchStateWithRoute(state,routes,route.id,command.type);
   });
   registerCommandHandler(CommandTypes.SET_ENGINEERING_PROPERTY,(state,command)=>{
     const {index,route}=getRouteOrThrow(state,command.payload.routeId),next=clone(route),routes=[...state.model.routes];

@@ -1,6 +1,7 @@
 import { SceneRenderer } from '../renderer/scene-renderer.js';
 import { renderPanel, clearPanel } from '../ui/component-panel.js';
 import { appendEngineeringPropertyEditor } from '../ui/engineering-property-editor.js';
+import { appendEngineeringAttachmentEditor } from '../ui/engineering-attachment-editor.js';
 import { exportToDXF, exportCegToDXF } from '../glb/exportToDXF.js';
 import { uxmlToCeg, looksLikeUxml, exportModelToUXML, pcfToUxmlCeg } from '../../formats/uxml/ceg-uxml-bridge.js';
 import { getActiveDomain } from '../../core/domain-registry.js';
@@ -99,10 +100,12 @@ function openComponentPanel(component, mesh = null) {
   const domain = getDomain();
   renderPanel(domain?.getInfoPanelSections?.(component) || [], sidePanel);
   const engine=_routeEngine,id=component.id;
-  appendEngineeringPropertyEditor(sidePanel,component,engine,{
+  const editOptions={
     isCurrent:()=>_routeEngine===engine&&_selectedComponent?.id===id&&!_cad.hasDocument(),
-    onChange:()=>{const current=engine.getDerivedComponents().find(c=>c.id===id);if(current){_selectedComponent=current;openComponentPanel(current);}}
-  });
+    onChange:()=>{const current=engine.getDerivedComponents().find(c=>c.id===id);if(current){_selectedComponent=current;openComponentPanel(current);}else selectComponent(null);}
+  };
+  appendEngineeringPropertyEditor(sidePanel,component,engine,editOptions);
+  appendEngineeringAttachmentEditor(sidePanel,component,engine,editOptions);
 }
 function selectComponent(component, mesh = null, reason = 'select-component') {
   _selectedComponent = component || null;

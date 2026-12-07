@@ -34,3 +34,29 @@ test('render group reconciles only changed route and guide deletion',()=>{
  e.deleteGuide(g);assert.deepEqual(r.diff(e.getState().model).removedIds,[g]);
  }finally{e.dispose();}
 });
+
+import {createCommand,CommandTypes} from '../editor/command-types.js';
+test('tee branch shares real node, keeps run and can undo branch extension',async()=>{
+ const e=createRouteEngine({preparation:{workerFactory:()=>{throw Error('unavailable');}}});try{
+ const routeId=e.startRoute({x:0,y:0,z:0},{size:'150'});e.addToPoint(routeId,{x:0,y:0,z:3000});
+ const segmentId=e.getActiveRoute().segments[0].id;
+ await e.executePrepared([createCommand(CommandTypes.INSERT_PIPE_ATTACHMENT,{routeId,segmentId,id:'T',component:'TEE',stationMm:1500,length:200,branchLength:100,branchSize:'80',facing:'AUTO'})]);
+ const port=e.getActiveRoute().engineering[0].ports.branch;
+ await e.executePrepared([createCommand(CommandTypes.EXTEND_TEE_BRANCH,{routeId,id:'T',dx:500,dy:0,dz:0})]);
+ const branch=e.getActiveRoute().segments.at(-1);assert.equal(branch.from,port);assert.equal(branch.properties.size,'80');
+ assert.equal(e.undo(),true);assert.equal(e.getActiveRoute().segments.length,2);e.redo();assert.equal(e.getActiveRoute().segments.length,3);
+ await assert.rejects(e.executePrepared([createCommand(CommandTypes.DELETE_PIPE_ATTACHMENT,{routeId,id:'T',heal:true})]),/Cannot heal/);
+ }finally{e.dispose();}
+});
+test('straight valve healing preserves support location and undo',async()=>{
+ const e=createRouteEngine({preparation:{workerFactory:()=>{throw Error('unavailable');}}});try{
+ const routeId=e.startRoute({x:0,y:0,z:0});e.addToPoint(routeId,{x:0,y:0,z:3000});const segmentId=e.getActiveRoute().segments[0].id;
+ await e.executePrepared([createCommand(CommandTypes.INSERT_PIPE_ATTACHMENT,{routeId,segmentId,id:'S',component:'SUPPORT',stationMm:500,subtype:'REST+GUIDE'})]);
+ await e.executePrepared([createCommand(CommandTypes.INSERT_PIPE_ATTACHMENT,{routeId,segmentId,id:'V',component:'VALVE',stationMm:1500,length:200})]);
+ await e.executePrepared([createCommand(CommandTypes.SET_SUPPORT_RESTRAINT,{routeId,id:'S',index:0,field:'gap',value:3})]);
+ assert.equal(e.getDerivedComponents().find(c=>c.id==='S').metadata.restraints[0].gap,3);
+ await e.executePrepared([createCommand(CommandTypes.DELETE_PIPE_ATTACHMENT,{routeId,id:'V',heal:true})]);
+ assert.equal(e.getActiveRoute().segments.length,1);assert.equal(e.getMetrics().totalLength,3000);assert.equal(e.getDerivedComponents().find(c=>c.id==='S').geometry.origin.z,500);
+ e.undo();assert.equal(e.getActiveRoute().segments.length,2);
+ }finally{e.dispose();}
+});
