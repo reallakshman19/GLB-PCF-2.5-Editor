@@ -15,7 +15,11 @@ export function applyPublishedModelDelta(state,receipt){
  const model={...state.model,...receipt.fields};
  for(const key of receipt.unset)delete model[key];
  for(const [key,changes] of Object.entries(receipt.collections)){
-  const previous=model[key]||[],ids=new Set(changes.map(c=>c.id)),old=new Map(previous.filter(v=>ids.has(v.id)).map(v=>[v.id,v]));
+  const previous=model[key]||[];
+  if(changes.every(c=>Number.isInteger(c.position)&&previous[c.position]?.id===c.id)){
+   const next=previous.slice();for(const c of changes){const value=c.delta?applyRouteRecordDelta(previous[c.position],c.delta):c.value;if(!value||value.id!==c.id)throw Error('Invalid authority publication record');next[c.position]=value;}model[key]=next;continue;
+  }
+  const ids=new Set(changes.map(c=>c.id)),old=new Map(previous.filter(v=>ids.has(v.id)).map(v=>[v.id,v]));
   const next=previous.filter(v=>!ids.has(v.id));
   for(const c of changes.filter(v=>v.position!==null).sort((a,b)=>a.position-b.position)){
    const value=c.delta?applyRouteRecordDelta(old.get(c.id),c.delta):c.value;

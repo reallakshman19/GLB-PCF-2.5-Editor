@@ -1,3 +1,4 @@
+import {editLocalNodes} from './local-node-command.js';
 import {recoverFittingIdentities} from '../core/engineering/recover-fitting-identities.js';
 import {bindFittingPort} from '../core/engineering/legacy-fitting-ports.js';
 import {copyRouteNodes,copyRouteForProperty,copyRouteForTopology} from './route-copy-on-write.js';
@@ -49,24 +50,13 @@ export function registerDefaultRouteHandlers() {
     nextRoutes[index] = nextRoute;
     return patchStateWithRoute(state, nextRoutes, nextRoute.id, command.type);
   });
-  registerCommandHandler(CommandTypes.ROUTE_SEGMENT_EDIT, (state, command) => {
-    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])];
-    const segment = route.segments.find((seg) => seg.id === command.payload.segmentId);
-    if (!segment) throw new Error(`Segment not found: ${command.payload.segmentId}`);
-    const nodeId = command.payload.endpoint === 'from' ? segment.from : segment.to, node = route.nodes.find((item) => item.id === nodeId);
-    if (!node) throw new Error(`Node not found: ${nodeId}`);
-    const point=command.payload.absolute?normalizePoint(command.payload.absolute):{x:node.x+Number(command.payload.dx||0),y:node.y+Number(command.payload.dy||0),z:node.z+Number(command.payload.dz||0)};
-    const nextRoute=copyRouteNodes(route,[node.id],n=>({...n,...point}));
-    nextRoutes[index] = nextRoute;
-    return patchStateWithRoute(state, nextRoutes, nextRoute.id, command.type);
+  registerCommandHandler(CommandTypes.ROUTE_SEGMENT_EDIT, (state,command)=>{
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice();
+    routes[index]=editLocalNodes(route,command);return patchStateWithRoute(state,routes,route.id,command.type);
   });
-  registerCommandHandler(CommandTypes.ROUTE_NODE_MOVE, (state, command) => {
-    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], node = route.nodes.find((item) => item.id === command.payload.nodeId);
-    if (!node) throw new Error(`Node not found: ${command.payload.nodeId}`);
-    const point=command.payload.absolute?normalizePoint(command.payload.absolute):{x:node.x+Number(command.payload.dx||0),y:node.y+Number(command.payload.dy||0),z:node.z+Number(command.payload.dz||0)};
-    const nextRoute=copyRouteNodes(route,[node.id],n=>({...n,...point}));
-    nextRoutes[index] = nextRoute;
-    return patchStateWithRoute(state, nextRoutes, nextRoute.id, command.type);
+  registerCommandHandler(CommandTypes.ROUTE_NODE_MOVE, (state,command)=>{
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice();
+    routes[index]=editLocalNodes(route,command);return patchStateWithRoute(state,routes,route.id,command.type);
   });
   registerCommandHandler(CommandTypes.ROUTE_POLYLINE_CREATE, (state, command) => {
     const { routeId, points, spec } = command.payload;
@@ -76,12 +66,9 @@ export function registerDefaultRouteHandlers() {
     for (let i = 0; i < route.nodes.length - 1; i++) route.segments.push(createRouteSegment(uid('segment'), route.nodes[i].id, route.nodes[i + 1].id, 'PIPE', classifySegmentOrientation(route.nodes[i], route.nodes[i + 1])));
     return patchStateWithRoute(state, [...(state.model?.routes || []), route], route.id, command.type);
   });
-  registerCommandHandler(CommandTypes.ROUTE_STRETCH, (state, command) => {
-    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nodeIds = Array.isArray(command.payload.nodeId) ? command.payload.nodeId : [command.payload.nodeId], delta = normalizeAxisDelta(command.payload);
-    const nextRoute=copyRouteNodes(route,nodeIds,n=>({...n,x:n.x+delta.dx,y:n.y+delta.dy,z:n.z+delta.dz}));
-    if(!nextRoute)throw Error('No valid nodes found for stretch');
-    nextRoutes[index] = nextRoute;
-    return patchStateWithRoute(state, nextRoutes, nextRoute.id, command.type);
+  registerCommandHandler(CommandTypes.ROUTE_STRETCH, (state,command)=>{
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice();
+    routes[index]=editLocalNodes(route,command);return patchStateWithRoute(state,routes,route.id,command.type);
   });
   registerCommandHandler(CommandTypes.ROUTE_ROTATE, (state, command) => {
     const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = clone(route);

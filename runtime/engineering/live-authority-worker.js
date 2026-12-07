@@ -1,3 +1,4 @@
+import {editLocalNodes,localNodeTypes} from '../../editor/local-node-command.js';
 import {applyPublishedModelDelta} from '../../editor/published-model-delta.js';
 import {assembleStoredHistory} from '../../core/engineering/history-storage.js';
 import {AuthorityHydration} from './authority-hydration.js';
@@ -27,7 +28,11 @@ function execute(operation){
   const n=networkEditForCommands(before,operation.commands);
   if(n){const prepared=network(before,n);patch=prepared.patch;command=prepared.command;result={kind:'route',routeId:n.routeId};}
   else{
-   const capture=captureRouteCommand(before,operation.commands,{getRoute:id=>store.getRoute(id)}),prepared=prepareRouteCommand(capture);
+   const capture=captureRouteCommand(before,operation.commands,{getRoute:id=>store.getRoute(id)});
+   // Single fixed-topology edits read canonical ID records directly. Multi-
+   // command and topology transactions still use shared compatibility handlers.
+   const local=capture.original&&capture.commands.length===1&&localNodeTypes.has(capture.commands[0].type);
+   const prepared=local?{id:capture.id,route:editLocalNodes(capture.original,capture.commands[0],(kind,id)=>store.getRecord(capture.id,kind,id))}:prepareRouteCommand(capture);
    patch=mergePreparedRoute(before,capture,prepared);command=createCommand('ROUTE_PREPARED_TRANSACTION',{commands:capture.commands},{source:capture.commands[0].meta?.source||'worker'});result={kind:'route',routeId:capture.id};
   }
  }else if(operation.kind==='auxiliary'){

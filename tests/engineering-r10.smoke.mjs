@@ -296,3 +296,17 @@ test('convex volume excludes coplanar interior triangulation vertices and handle
  const a=faces,b=faces.map(f=>({points:f.points.map(([x,y,z])=>[x+1,y+1,z+1])})),rotate=t=>t.map(f=>({points:f.points.map(([x,y,z])=>[(x-y)/Math.SQRT2,(x+y)/Math.SQRT2,z])}));
  assert.ok(Math.abs(convexIntersectionVolume(a,b)-1)<1e-8);assert.ok(Math.abs(convexIntersectionVolume(rotate(a),rotate(b))-1)<1e-8);
 });
+
+test('record-native node, segment and stretch commands match legacy execution and undo',async()=>{
+ const worker=createRouteEngine({liveAuthority:{workerFactory:liveWorker}}),local=createRouteEngine();
+ try{
+ const id=local.createPolyline([{x:0,y:0,z:0},{x:100,y:0,z:0},{x:200,y:0,z:0}]),r=local.getActiveRoute();
+ worker.replaceProject({model:local.getState().model,selection:local.getState().selection,history:local.getState().history});
+ for(const command of [
+ {type:'ROUTE_NODE_MOVE',payload:{routeId:id,nodeId:r.nodes[1].id,dz:30}},
+ {type:'ROUTE_SEGMENT_EDIT',payload:{routeId:id,segmentId:r.segments[1].id,endpoint:'to',dy:20}},
+ {type:'ROUTE_STRETCH',payload:{routeId:id,nodeId:[r.nodes[0].id,r.nodes[1].id],dx:15}}
+ ]){local.execute(command);await worker.executePrepared([command]);assert.deepEqual(worker.getRoutes(),local.getRoutes());}
+ for(let i=0;i<3;i++){local.undo();assert.equal(await worker.undoAsync(),true);assert.deepEqual(worker.getRoutes(),local.getRoutes());}
+ }finally{worker.dispose();local.dispose();}
+});

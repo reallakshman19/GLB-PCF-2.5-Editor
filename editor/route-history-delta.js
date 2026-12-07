@@ -2,6 +2,9 @@
 // collection in every history entry. Positions preserve route order on undo.
 const collections=['routes','components','guides'];
 function collectionDelta(before=[],after=[]){
+  // Fixed-order edits are the dominant path. Avoid two complete hash maps
+  // when only immutable record versions changed.
+  if(before.length===after.length){const changes=[];let ordered=true;for(let i=0;i<before.length;i++){const a=before[i],b=after[i];if(a.id!==b.id){ordered=false;break;}if(a!==b)changes.push({id:a.id,before:{v:a,i},after:{v:b,i}});}if(ordered)return changes;}
   const prev=new Map(before.map((v,i)=>[v.id,{v,i}])),next=new Map(after.map((v,i)=>[v.id,{v,i}]));
   const changes=[];
   for(const [id,a] of prev){const b=next.get(id);if(!b||a.v!==b.v||a.i!==b.i)changes.push({id,before:a,after:b||null});}

@@ -102,8 +102,10 @@ export class DxfSpatialIndex {
         if(bounds.valid)target.push({id:item.id,...box(bounds)});
       }
     }
-    const normal=new SpatialIndex2D();normal.load(visible);
-    const hidden=shared?normal:new SpatialIndex2D();if(!shared)hidden.load(all);
+    // The original broad phase already contains exactly the all-visible
+    // finite extents. Build a second tree only for genuinely mixed visibility.
+    const normal=shared&&this.tree instanceof SpatialIndex2D?this.tree:new SpatialIndex2D();if(normal!==this.tree)normal.load(visible);
+    const hidden=this.tree instanceof SpatialIndex2D?this.tree:shared?normal:new SpatialIndex2D();if(hidden!==this.tree&&hidden!==normal)hidden.load(all);
     this.renderWindowTrees={normal,hidden};
   }
   remove(id) {
