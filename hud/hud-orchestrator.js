@@ -255,12 +255,14 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     addSplinePoint: () => { const state = store.getState(); if (state.mode !== 'spline-draw') return; const draft = addSplinePoint(state.draft || {}); patchDraft(draft); if (!(draft.errors || []).length) emitHudTrace('SPLINE_POINT_ADDED', { points: draft.points?.length || 0 }, true); },
     undoSplinePoint: () => { const state = store.getState(); if (state.mode !== 'spline-draw') return; const draft = undoSplinePoint(state.draft || {}); patchDraft(draft); emitHudTrace('SPLINE_UNDO', { points: draft.points?.length || 0 }, true); },
     clearSpline: () => { const state = store.getState(); if (state.mode !== 'spline-draw') return; const draft = clearSplineDraft(state.draft || {}); store.patch({ draft, draftPoints: [], currentPreviewPoint: null, errors: [] }); emitHudTrace('SPLINE_CLEAR', {}, true); },
-    finishSpline: () => {
+    finishSpline: async () => {
       const state = store.getState(); if (state.mode !== 'spline-draw') return;
       const payload = finishSplineDraftPayload(state.draft || {});
       if (!payload.ok) { store.patch({ errors: payload.errors || [] }); emitHudTrace('SPLINE_COMMIT_FAIL', { errors: payload.errors || [] }, false); return; }
       try {
-        shellApi.getRouteEngine?.().createGuide(payload.points, payload.guideType, { source: 'hud-spline', pipelineRef: payload.pipelineRef || undefined });
+        const engine=shellApi.getRouteEngine?.(),meta={source:'hud-spline',pipelineRef:payload.pipelineRef||undefined};
+        if(engine.executeAsync){if(!await engine.executeAsync(createCommand(CommandTypes.GUIDE_CREATE,{id:uid('guide'),points:payload.points,guideType:payload.guideType},meta),{isCurrent:()=>store.getState().mode==='spline-draw'&&shellApi.getRouteEngine?.()===engine&&!_isCadActive?.()}))return;}
+        else engine.createGuide(payload.points,payload.guideType,meta);
         store.patch({ mode: 'idle', draft: null, draftPoints: [], currentPreviewPoint: null, errors: [] });
         emitHudTrace('SPLINE_COMMIT', { points: payload.points.length, guideType: payload.guideType }, true);
       } catch (err) { store.patch({ errors: [errMsg(err)] }); emitHudTrace('SPLINE_COMMIT_FAIL', { message: errMsg(err) }, false); }
@@ -398,7 +400,9 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
       } else if (state.activeTool === 'ROTATE') {
         if (!state.modifyDraft) { store.patch({ modifyDraft: { baseRouteId: routeId, pivot: hit.comp.geometry.origin } }); emitHudTrace('ROTATE_PIVOT_PICKED', { pivot: hit.comp.geometry.origin }); return; }
         const p = state.currentPreviewPoint || state.modifyDraft.pivot;
-        engine.rotateNodes(routeId, state.modifyDraft.pivot, Math.atan2(p.y - state.modifyDraft.pivot.y, p.x - state.modifyDraft.pivot.x) * 180 / Math.PI, 'Z', null, { source: 'hud-rotate' });
+        const angle=Math.atan2(p.y-state.modifyDraft.pivot.y,p.x-state.modifyDraft.pivot.x)*180/Math.PI;
+        if(engine.executeAsync){if(!await engine.executeAsync(createCommand(CommandTypes.ROUTE_ROTATE,{routeId,pivot:state.modifyDraft.pivot,angle,axis:'Z',nodeIds:null},{source:'hud-rotate'}),{isCurrent:()=>store.getState().mode===state.mode&&store.getState().activeTool===state.activeTool&&shellApi.getRouteEngine?.()===engine&&!_isCadActive?.()}))return;}
+        else engine.rotateNodes(routeId,state.modifyDraft.pivot,angle,'Z',null,{source:'hud-rotate'});
         store.patch({ modifyDraft: null, activeTool: null, mode: 'idle' });
       } else if (state.activeTool === 'BREAK' && segmentId) {
         const point=pickPlane(ev, hit.comp.geometry.origin.z) || hit.comp.geometry.origin;
@@ -412,7 +416,9 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
         }else engine.breakSegment(routeId, segmentId, placement.point, { source: 'hud-break' });
         store.patch({ activeTool: null, mode: 'idle' });
       } else if (state.activeTool === 'DELETE') {
-        engine.execute({ type: 'ROUTE_DELETE', payload: segmentId ? { routeId, segmentId } : (nodeId ? { routeId, nodeId } : { routeId }), meta: { source: 'hud-delete' } });
+        const attachmentId=hit.comp.attributes?.ENGINEERING_ATTACHMENT_ID;
+        const command=createCommand(attachmentId?CommandTypes.DELETE_PIPE_ATTACHMENT:CommandTypes.ROUTE_DELETE,attachmentId?{routeId,id:attachmentId}:segmentId?{routeId,segmentId}:nodeId?{routeId,nodeId}:{routeId},{source:'hud-delete'});
+        if(engine.executeAsync){if(!await engine.executeAsync(command,{isCurrent:()=>store.getState().mode===state.mode&&store.getState().activeTool===state.activeTool&&shellApi.getRouteEngine?.()===engine&&!_isCadActive?.()}))return;}else engine.execute(command);
         store.patch({ activeTool: null, mode: 'idle' });
       }
       emitHudTrace('MODIFY_TOOL_APPLIED', { tool: state.activeTool, compId: hit.comp.id });

@@ -133,3 +133,16 @@ test('bounded authority hydration preserves large route and mixed history',async
   await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:id,nodeId:n,dz:25}}]);assert.equal(e.getActiveRoute().nodes[50].z,100);
  }finally{e.dispose();}
 });
+
+test('connected rotation preserves fitting closure and endpoint deletion is undoable',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:liveWorker}});
+ try{
+  const a=e.createPolyline([{x:0,y:0,z:0},{x:100,y:0,z:0}]),b=e.createPolyline([{x:100,y:0,z:0},{x:200,y:0,z:0}]);
+  const r=e.getRoutes().find(r=>r.id===a),q=e.getRoutes().find(r=>r.id===b),n=r.nodes[1].id,m=q.nodes[0].id;
+  await e.executeNetwork({type:'link',a:{routeId:a,nodeId:n},b:{routeId:b,nodeId:m},toleranceMm:1});
+  await e.executePrepared([{type:'ROUTE_ROTATE',payload:{routeId:a,pivot:{x:0,y:0,z:0},axis:'Z',angle:90}}]);
+  const rotated=e.getRoutes().find(r=>r.id===b);assert.ok(Math.abs(rotated.nodes[0].x)<1e-7);assert.equal(rotated.nodes[0].y,100);assert.equal(rotated.nodes[1].x,200);
+  await e.executeAsync({type:'ROUTE_DELETE',payload:{routeId:a}});assert.equal(e.getState().model.connections.length,0);
+  assert.equal(await e.undoAsync(),true);assert.equal(e.getState().model.connections.length,1);assert.ok(e.getRoutes().some(r=>r.id===a));
+ }finally{e.dispose();}
+});

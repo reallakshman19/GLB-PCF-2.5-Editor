@@ -1,3 +1,4 @@
+import {reconcileRemovedEndpoints} from './reconcile-topology.js';
 import {createInitialEditorState} from '../core/state.js';
 import {createHistoryRecord,createInitialHistoryState} from './history.js';
 import {makeHistoryDelta,applyHistoryDelta} from './route-history-delta.js';
@@ -10,6 +11,7 @@ export function createEditorStore(seedState, maxHistory=200,{adoptSeed=false}={}
     getState: () => state,
     setState(nextState) { state = nextState; listeners.forEach((fn) => fn(state)); },
     applyPatch(patch, command, recordHeader=null) {
+      patch=reconcileRemovedEndpoints(state,patch);
       const history = state.history || createInitialHistoryState();
       const nextState = {
         ...state,
