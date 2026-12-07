@@ -1,0 +1,53 @@
+import {createEditorStore} from '../../editor/editor-state-store.js';
+import {registerDefaultRouteHandlers} from '../../editor/route-engine-handlers.js';
+import {networkEditForCommands} from '../../editor/engineering-network-dispatch.js';
+import {captureRouteCommand,prepareRouteCommand,mergePreparedRoute} from '../../editor/scoped-route-command.js';
+import {captureNetworkTransaction,prepareNetworkTransaction,mergeNetworkTransaction} from '../../core/engineering/network-transaction.js';
+import {captureAuxiliaryCommand,prepareAuxiliaryCommand,mergeAuxiliaryCommand} from '../../editor/auxiliary-engineering-command.js';
+import {publishedModelDelta} from '../../editor/published-model-delta.js';
+import {createCommand} from '../../editor/command-types.js';
+let owner=null,store=null,revision=0;
+registerDefaultRouteHandlers();
+function network(state,command){
+ const capture=captureNetworkTransaction(state,command),result=prepareNetworkTransaction(capture);
+ return {patch:mergeNetworkTransaction(state,capture,result),result:{kind:'network',warnings:result.warnings||[],routeIds:result.routes.map(r=>r.id),componentIds:result.components.map(c=>c.id)},command:createCommand('NETWORK_TRANSACTION',command,{source:'engineering-network'})};
+}
+function execute(operation){
+ const before=store.getState();
+ if(operation.kind==='undo'||operation.kind==='redo'){
+  const ok=store[operation.kind]();
+  return {action:operation.kind,ok};
+ }
+ let patch,command,result;
+ if(operation.kind==='route'){
+  const n=networkEditForCommands(before,operation.commands);
+  if(n){const prepared=network(before,n);patch=prepared.patch;command=prepared.command;result={kind:'route',routeId:n.routeId};}
+  else{
+   const capture=captureRouteCommand(before,operation.commands),prepared=prepareRouteCommand(capture);
+   patch=mergePreparedRoute(before,capture,prepared);command=createCommand('ROUTE_PREPARED_TRANSACTION',{commands:capture.commands},{source:capture.commands[0].meta?.source||'worker'});result={kind:'route',routeId:capture.id};
+  }
+ }else if(operation.kind==='auxiliary'){
+  const capture=captureAuxiliaryCommand(before,operation.command),prepared=prepareAuxiliaryCommand(capture.request);
+  patch=mergeAuxiliaryCommand(before,capture,prepared);command=operation.command;result={kind:'auxiliary'};
+ }else if(operation.kind==='network'){
+  ({patch,command,result}=network(before,operation.command));
+ }else throw Error('Unknown live engineering transaction');
+ const next=store.applyPatch(patch,command),record=next.history.undoStack.at(-1);
+ const header=record?{id:record.id,ts:record.ts,meta:record.meta}:null;
+ return {delta:publishedModelDelta(before,next),command,header,result};
+}
+self.onmessage=({data:m})=>{
+ try{
+  if(m.seed){
+   if(store)throw Error('Authority already initialized');
+   owner=m.owner;store=createEditorStore(m.seed,m.maxHistory);
+   store.setState(m.seed);revision=0;
+  }
+  if(!store||owner!==m.owner||revision!==m.expected)throw Error('Authority revision changed');
+  if(!m.operation){self.postMessage({id:m.id,owner,revision,ready:true});return;}
+  // The worker is the live commit owner for this epoch. It publishes a
+  // revision receipt only after the production handler and history commit.
+  const result=execute(m.operation);revision++;
+  self.postMessage({id:m.id,owner,revision,result});
+ }catch(e){self.postMessage({id:m.id,owner:m.owner,revision,error:String(e.message||e)});}
+};

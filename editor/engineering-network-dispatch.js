@@ -1,0 +1,10 @@
+import {CommandTypes} from './command-types.js';
+  const connectedTypes=new Set([CommandTypes.ROUTE_NODE_MOVE,CommandTypes.ROUTE_STRETCH,CommandTypes.ROUTE_SEGMENT_EDIT]);
+export function networkEditForCommands(state,commands){
+    const routeId=commands[0]?.payload?.routeId||state.selection?.activeRouteId;
+    if(!routeId||!commands.every(c=>connectedTypes.has(c.type)&&(c.payload.routeId||routeId)===routeId))return null;
+    const route=state.model.routes.find(r=>r.id===routeId);
+    if(!route)return null;
+    if(!route.engineering?.some(e=>e.ports)&&!(state.model.connections||[]).some(l=>l.a.routeId===routeId||l.b.routeId===routeId))return null;
+    return {type:'nodeEdit',routeId,commands:commands.map(c=>({...c,payload:{...c.payload,routeId}}))};
+  }

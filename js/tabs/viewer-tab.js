@@ -220,8 +220,8 @@ function buildViewerUiBindingsConfig() {
   return {
     store: _viewerUiStore,
     onNewDxf: () => _cad.newBlankDocument('drawing-2d.dxf'),
-    onUndo: () => _cad.hasDocument()?_cad.undo():_routeEngine?.undo(),
-    onRedo: () => _cad.hasDocument()?_cad.redo():_routeEngine?.redo(),
+    onUndo: () => _cad.hasDocument()?_cad.undo():_routeEngine?.undoAsync(),
+    onRedo: () => _cad.hasDocument()?_cad.redo():_routeEngine?.redoAsync(),
     isDirty: () => Boolean(_cad.session?.isDirty?.()),
     onPointerMoveCanvas: (ndcX, ndcY) => {
       const snapPt = _cad.getSnapController?.()?.lastCandidate?.point;
@@ -504,7 +504,7 @@ export function initViewerTab() {
     getMacroTerminal: () => _macroTerminalApi,
   });
   _engineeringScheduler=new EngineeringWorkScheduler();
-  _routeEngine = createRouteEngine({preparation:{scheduler:_engineeringScheduler}});
+  _routeEngine = createRouteEngine({preparation:{scheduler:_engineeringScheduler},liveAuthority:{scheduler:_engineeringScheduler}});
   _engineeringWorkspace=attachEngineeringWorkspace({engine:_routeEngine,restoreReference:async ref=>{_sceneRenderer.clearReferenceGLB();_components=ref?.components||[];_cegGraph=ref?.graph||null;if(typeof window!=='undefined')window.__cegGraph=_cegGraph;if(ref?.kind==='glb')await _sceneRenderer.loadReferenceGLB(ref);},getExportSnapshot:()=>({sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine.getState().model}),scheduler:_engineeringScheduler,isCadActive:()=>_cad.hasDocument(),status:setViewerStatus,activate:()=>{if(_cad.session?.isDirty?.()&&!globalThis.confirm('Switch from current CAD drawing? Save DXF first if needed.'))return false;_cad.session?.clear?.();refreshScene('piping-workspace');return !_cad.hasDocument();},onRestore:warnings=>{selectComponent(null);refreshScene('engineering-project');setViewerStatus(warnings.length?warnings.join('; '):'Engineering project restored',warnings.length?'active':'ok');}});
   _routeSpatial = new RouteSpatialClient({scheduler:_engineeringScheduler,onWarning: message => appLogger.warn('ROUTE_SPATIAL_WORKER', {message})});
   _masterDbStore = createMasterDbStore();

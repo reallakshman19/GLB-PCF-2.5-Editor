@@ -85,3 +85,26 @@ test('raw GLB source is a separate exact-byte recovery record and round trips th
  assert.deepEqual(assembleProject({...first,name:'Recovery',selection:{ids:[]}},first.changes).project.model.reference,ref);
  assert.equal(projectChangeSet(model,{routes:[],components:[],guides:[]}).changes.find(v=>v.kind==='reference').value,null);
 });
+
+function liveWorker(){
+ const w=new Worker(new URL('./engineering-worker-thread.mjs',import.meta.url),{workerData:{module:new URL('../runtime/engineering/live-authority-worker.js',import.meta.url).href}});
+ const a={postMessage:m=>w.postMessage(m),terminate:()=>w.terminate()};w.on('message',data=>a.onmessage?.({data}));w.on('error',e=>a.onerror?.(e));return a;
+}
+test('live worker authority publishes revision deltas, undo/redo and explicit synchronous ownership handoff',async()=>{
+ const profiles=[],e=createRouteEngine({liveAuthority:{workerFactory:liveWorker},onProfile:p=>profiles.push(p)});
+ try{
+ const r=e.createPolyline([{x:0,y:0,z:0},{x:100,y:0,z:0},{x:200,y:0,z:0}]),other=e.startRoute({x:1000,y:0,z:0}),untouched=e.getActiveRoute();
+ const n=e.getRoutes().find(v=>v.id===r).nodes[1].id,cmd=dz=>({type:'ROUTE_NODE_MOVE',payload:{routeId:r,nodeId:n,dz}});
+ await e.executePrepared([cmd(50)]);await e.executePrepared([cmd(25)]);
+ assert.equal(e.getRoutes().find(v=>v.id===r).nodes[1].z,75);assert.equal(e.getRoutes().find(v=>v.id===other),untouched);
+ assert.equal(profiles.at(-1).authority,'worker');assert.equal(await e.undoAsync(),true);assert.equal(e.getRoutes().find(v=>v.id===r).nodes[1].z,50);
+ assert.equal(await e.redoAsync(),true);assert.equal(e.getRoutes().find(v=>v.id===r).nodes[1].z,75);
+ e.moveNode(r,n,{dz:10});await e.executePrepared([cmd(15)]);assert.equal(e.getRoutes().find(v=>v.id===r).nodes[1].z,100);
+ const pending=e.executePrepared([cmd(500)]);e.moveNode(r,n,{dz:1});await assert.rejects(pending,/Pipe changed/);
+ assert.equal(e.getRoutes().find(v=>v.id===r).nodes[1].z,101);
+ }finally{e.dispose();}
+});
+test('live authority denial resumes existing local preparation path with no duplicate mutation',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:()=>{throw Error('denied');}},preparation:{workerFactory:()=>{throw Error('denied');}}});
+ try{const id=e.startRoute({x:0,y:0,z:0});await e.executePrepared([{type:'ROUTE_SEGMENT_ADD',payload:{routeId:id,to:{x:0,y:0,z:100}}}]);assert.equal(e.getActiveRoute().segments.length,1);assert.equal(e.getState().history.undoStack.length,2);}finally{e.dispose();}
+});
