@@ -119,3 +119,17 @@ test('mesh narrowphase detects crossing and coplanar contacts without AABB-only 
  const result=await analyzeMeshContacts(snapshot);assert.equal(result.counts.MESH_SURFACE_CONTACT,1);assert.equal(result.rows[0].otherId,'equipment');
  const partial=await analyzeMeshContacts(snapshot,{maxPairs:0});assert.equal(partial.partial,true);
 });
+
+import {authorityHydrationPackets,AuthorityHydration} from '../runtime/engineering/authority-hydration.js';
+test('bounded authority hydration preserves large route and mixed history',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:liveWorker,streamThreshold:1,hydrationChunkSize:16}});
+ try{
+  const id=e.createPolyline(Array.from({length:101},(_,i)=>({x:i*100,y:0,z:0}))),n=e.getActiveRoute().nodes[50].id;
+  e.moveNode(id,n,{dz:50});e.moveNode(id,n,{dz:25});e.undo();
+  const state=e.getState(),packets=[...authorityHydrationPackets(state,16)],receiver=new AuthorityHydration();let decoded;
+  for(const p of packets){if(p.records)assert.ok(p.records.length<=16);decoded=receiver.accept(structuredClone(p))||decoded;}
+  assert.deepEqual(decoded.model,state.model);assert.deepEqual(decoded.history,state.history);
+  assert.equal(await e.warmActiveRoute(),true);assert.equal(await e.redoAsync(),true);assert.equal(e.getActiveRoute().nodes[50].z,75);
+  await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:id,nodeId:n,dz:25}}]);assert.equal(e.getActiveRoute().nodes[50].z,100);
+ }finally{e.dispose();}
+});

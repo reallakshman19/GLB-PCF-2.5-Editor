@@ -1,3 +1,4 @@
+import {AuthorityHydration} from './authority-hydration.js';
 import {createEditorStore} from '../../editor/editor-state-store.js';
 import {registerDefaultRouteHandlers} from '../../editor/route-engine-handlers.js';
 import {networkEditForCommands} from '../../editor/engineering-network-dispatch.js';
@@ -6,7 +7,7 @@ import {captureNetworkTransaction,prepareNetworkTransaction,mergeNetworkTransact
 import {captureAuxiliaryCommand,prepareAuxiliaryCommand,mergeAuxiliaryCommand} from '../../editor/auxiliary-engineering-command.js';
 import {publishedModelDelta} from '../../editor/published-model-delta.js';
 import {createCommand} from '../../editor/command-types.js';
-let owner=null,store=null,revision=0;
+let owner=null,store=null,revision=0,hydration=null;
 registerDefaultRouteHandlers();
 function network(state,command){
  const capture=captureNetworkTransaction(state,command),result=prepareNetworkTransaction(capture);
@@ -39,6 +40,14 @@ function execute(operation){
 }
 self.onmessage=({data:m})=>{
  try{
+  if(m.hydrate){
+   if(store)throw Error('Authority already initialized');
+   if(!hydration){hydration=new AuthorityHydration();owner=m.owner;}
+   if(owner!==m.owner)throw Error('Authority hydration owner mismatch');
+   const seed=hydration.accept(m.hydrate);
+   if(seed){store=createEditorStore(seed,m.maxHistory,{adoptSeed:true});hydration=null;revision=0;}
+   self.postMessage({id:m.id,owner,revision:0,hydrationAck:true});return;
+  }
   if(m.seed){
    if(store)throw Error('Authority already initialized');
    owner=m.owner;store=createEditorStore(m.seed,m.maxHistory);
