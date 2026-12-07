@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createProject,parseProject,projectChangeSet,assembleProject} from '../core/engineering/project-format.js';
+import {createRouteEngine} from '../editor/route-engine.js';
+import {EngineeringProjectClient} from '../runtime/engineering/project-client.js';
+test('authored project round trip retains ports, support restraints and typed custom fields',()=>{
+ const route={id:'r',nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:0,y:0,z:100}],segments:[{id:'s',from:'a',to:'b'}],spec:{custom:{tag:'A',load:0,enabled:false}},engineering:[{id:'S',type:'SUPPORT',anchor:{segmentId:'s',fraction:0.5},restraints:[{kind:'REST',gap:3}]}]};
+ const state={model:{routes:[route],components:[],guides:[]},selection:{activeRouteId:'r',ids:['r']}};
+ const project=createProject(state),result=parseProject(JSON.stringify(project));assert.deepEqual(result.project,project);
+ const e=createRouteEngine();try{e.replaceProject(result.project);assert.deepEqual(e.getActiveRoute(),route);assert.equal(e.undo(),false);}finally{e.dispose();}
+ const changed=structuredClone(route);changed.nodes[1].z=200;
+ const d=projectChangeSet(state.model,{...state.model,routes:[changed]});assert.equal(d.changes.length,1);
+ const recovered=assembleProject({...d,name:'Recovered',selection:state.selection},d.changes);
+ assert.equal(recovered.project.model.routes[0].nodes[1].z,200);
+});
+test('bad topology is rejected before replacing current project; unresolved support is warned',()=>{
+ const project=createProject({model:{routes:[{id:'r',nodes:[],segments:[{id:'s',from:'x',to:'y'}]}]}});
+ assert.throws(()=>parseProject(JSON.stringify(project)),/Missing segment endpoint/);
+ project.model.routes[0].segments=[];project.model.routes[0].engineering=[{id:'S',anchor:{segmentId:'missing',fraction:0.5}}];
+ assert.equal(parseProject(JSON.stringify(project)).warnings.length,1);
+});
+test('recovery client coalesces edits while write pending; failed storage preserves export',async()=>{
+ const messages=[],worker={postMessage:m=>messages.push(m),terminate(){}};
+ const c=new EngineeringProjectClient({workerFactory:()=>worker,timeoutMs:1000});
+ const make=z=>({model:{routes:[{id:'r',nodes:[{id:'a',x:0,y:0,z}],segments:[]}],components:[],guides:[]},selection:{ids:[]}});
+ c.sync(make(0));c.sync(make(1));c.sync(make(2));assert.equal(messages.length,1);
+ worker.onmessage({data:{id:messages[0].id,result:{revision:1}}});await new Promise(r=>setTimeout(r,0));
+ assert.equal(messages[1].changes[0].value.nodes[0].z,2);assert.equal(messages[1].baseRevision,1);
+ worker.onmessage({data:{id:messages[1].id,error:'storage full'}});await new Promise(r=>setTimeout(r,0));assert.equal(c.failed,true);
+ const p=c.serialize(make(2));worker.onmessage({data:{id:messages[2].id,error:'worker unavailable'}});
+ assert.equal(JSON.parse(await p).model.routes[0].nodes[0].z,2);c.dispose();
+});

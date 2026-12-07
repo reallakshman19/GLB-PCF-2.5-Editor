@@ -1,0 +1,46 @@
+import {EngineeringProjectClient} from '../../runtime/engineering/project-client.js';
+const download=(text,name)=>{
+ const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');
+ a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+export function attachEngineeringWorkspace({engine,activate,isCadActive,status,onRestore}){
+ const nodes=['hifi-btn-piping','hifi-btn-project-save','hifi-btn-project-open','hifi-btn-project-recover','hifi-input-project','hifi-project-state'].map(id=>document.getElementById(id));
+ const [piping,save,open,recover,file,label]=nodes;
+ if(nodes.some(n=>!n))return {dispose(){},isPiping:()=>false};
+ let active=false,closed=false,epoch=0;
+ const client=new EngineeringProjectClient({onStatus:s=>{
+  label.textContent=s.state==='saved'?'Recovery saved r'+s.revision:'Recovery unavailable — use Save project';
+  label.title=s.message||'Local recovery contains authored engineering routes, fittings and supports';
+ }});
+ const listeners=[];
+ const on=(n,event,fn)=>{n.addEventListener(event,fn);listeners.push(()=>n.removeEventListener(event,fn));};
+ const switchPiping=()=>{
+  if(isCadActive()&&!activate())return false;
+  active=true;piping.classList.add('active');piping.setAttribute('aria-pressed','true');return true;
+ };
+ const restore=({project,warnings=[]})=>{
+  if(closed)return;
+  if(engine.getRoutes().length&&!globalThis.confirm('Replace current authored piping model? Save a project copy first if needed.'))return;
+  if(!switchPiping())return;
+  client.fork(project.name);engine.replaceProject(project);client.sync(engine.getState());onRestore?.(warnings);
+ };
+ on(piping,'click',()=>{if(switchPiping())status('Piping 2.5D mode — plan input creates engineering pipes','ok');});
+ on(save,'click',async()=>{try{const text=await client.serialize(engine.getState());if(!closed)download(text,'piping-project.eng25d');client.retry();}catch(e){status(e.message,'error');}});
+ on(open,'click',()=>file.click());
+ on(file,'change',async()=>{const f=file.files?.[0],id=++epoch;file.value='';if(!f)return;try{const result=await client.parse(await f.text());if(!closed&&id===epoch)restore(result);}catch(e){status(e.message,'error');}});
+ on(recover,'click',async()=>{
+  try{
+   const rows=await client.list();if(closed)return;
+   if(!rows.length){status('No locally saved engineering recovery projects','idle');return;}
+   const dialog=document.createElement('dialog'),heading=document.createElement('h3');heading.textContent='Recover authored piping project';dialog.append(heading);
+   const select=document.createElement('select');
+   for(const r of rows){const o=document.createElement('option');o.value=r.id;o.textContent=r.name+' · '+new Date(r.updatedAt).toLocaleString()+' · r'+r.revision;select.append(o);}
+   const load=document.createElement('button'),cancel=document.createElement('button');load.textContent='Restore copy';cancel.textContent='Cancel';dialog.append(select,load,cancel);
+   document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});cancel.onclick=()=>dialog.close();
+   load.onclick=async()=>{try{const result=await client.load(select.value);dialog.close();if(!closed)restore(result);}catch(e){status(e.message,'error');}};
+   dialog.showModal();
+  }catch(e){status('Recovery unavailable: '+e.message,'error');}
+ });
+ const unsubscribe=engine.subscribe(state=>{if(state.model.routes?.length||active)client.sync(state);});
+ return {isPiping:()=>active&&!isCadActive(),dispose(){closed=true;epoch++;unsubscribe();listeners.forEach(fn=>fn());client.dispose();}};
+}

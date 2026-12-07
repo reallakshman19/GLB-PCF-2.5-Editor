@@ -1,4 +1,5 @@
 import { SceneRenderer } from '../renderer/scene-renderer.js';
+import { attachEngineeringWorkspace } from '../ui/engineering-workspace.js';
 import { renderPanel, clearPanel } from '../ui/component-panel.js';
 import { appendEngineeringPropertyEditor } from '../ui/engineering-property-editor.js';
 import { appendEngineeringAttachmentEditor } from '../ui/engineering-attachment-editor.js';
@@ -31,7 +32,7 @@ let _components = [];
 let _selectedComponentId = null, _selectedComponent = null;
 let _lastLoadMeta = null;
 let _resizeObserver = null;
-let _routeSpatial = null, _engineeringScheduler = null;
+let _routeSpatial = null, _engineeringScheduler = null, _engineeringWorkspace = null;
 let _viewerUiStore = null, _viewerUiBindings = null, _routeEngine = null, _hudApi = null, _cadHudBridge = null;
 let _masterDbStore = null, _masterDbResolver = null, _masterDbPopup = null, _macroTerminalApi = null;
 let _cegGraph = null, _knownRouteCompIds = new Set(), _routeRenderSnapshot = new RouteGroupReconciler(), _autoFitEnabled = false;
@@ -204,6 +205,7 @@ async function openGLBFile(file) {
 }
 function ensureCadWorkspace() {
   if (_cad.hasDocument()) return true;
+  if (_engineeringWorkspace?.isPiping()) return false;
   const mode = _viewerUiStore?.getState?.()?.activeMode;
   const hasRoutes = (_routeEngine?.getRoutes?.()?.length || 0) > 0;
   if (mode === VIEWER_UI_MODES.draft2d && !_components.length && !hasRoutes) {
@@ -352,7 +354,7 @@ function destroyViewerTab() {
   _masterDbResolver = null;
   _masterDbStore = null;
   _routeSpatial?.dispose(); _routeSpatial = null;
-  _routeEngine?.dispose?.(); _routeEngine = null; _engineeringScheduler?.dispose(); _engineeringScheduler=null;
+  _engineeringWorkspace?.dispose(); _engineeringWorkspace=null; _routeEngine?.dispose?.(); _routeEngine = null; _engineeringScheduler?.dispose(); _engineeringScheduler=null;
   _sceneRenderer?.dispose?.();
   _sceneRenderer = null;
   _cad.destroy();
@@ -501,6 +503,7 @@ export function initViewerTab() {
   });
   _engineeringScheduler=new EngineeringWorkScheduler();
   _routeEngine = createRouteEngine({preparation:{scheduler:_engineeringScheduler}});
+  _engineeringWorkspace=attachEngineeringWorkspace({engine:_routeEngine,isCadActive:()=>_cad.hasDocument(),status:setViewerStatus,activate:()=>{if(_cad.session?.isDirty?.()&&!globalThis.confirm('Switch from current CAD drawing? Save DXF first if needed.'))return false;_cad.session?.clear?.();refreshScene('piping-workspace');return !_cad.hasDocument();},onRestore:warnings=>{selectComponent(null);refreshScene('engineering-project');setViewerStatus(warnings.length?warnings.join('; '):'Engineering project restored',warnings.length?'active':'ok');}});
   _routeSpatial = new RouteSpatialClient({scheduler:_engineeringScheduler,onWarning: message => appLogger.warn('ROUTE_SPATIAL_WORKER', {message})});
   _masterDbStore = createMasterDbStore();
   _masterDbResolver = createMasterDbResolver(_masterDbStore);

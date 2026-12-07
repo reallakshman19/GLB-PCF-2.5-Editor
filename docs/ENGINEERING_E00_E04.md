@@ -76,3 +76,12 @@ property overrides (including tee branch and reducer outlet size). Solid support
 symbols compose rest, guide, axial stop and spring using the existing renderer.
 Limit-stop direction can be explicitly chosen as axial/lateral; unset direction
 is not guessed. Draft 2D support glyph remains the existing simplified cross.
+
+R05 increment 1: explicit Piping 2.5D mode prevents empty plan workspace from
+automatically becoming a native DXF document. Engineering project files preserve
+authored route records (not external imported reference documents). Explicit
+save/open and recovery copy UI use an independent worker. IndexedDB atomic
+changed-record checkpoints plus bounded revision journal metadata recover the
+latest acknowledged authored model; no persisted undo stack. Failed storage
+is advisory; explicit file export can fall back locally. Actual browser IDB
+roundtrip not yet verified; transport and project codec tests are added.

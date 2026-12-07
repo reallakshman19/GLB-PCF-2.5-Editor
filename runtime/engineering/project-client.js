@@ -1,0 +1,65 @@
+import {createProject,projectChangeSet,parseProject,validateProject} from '../../core/engineering/project-format.js';
+const uid=()=>globalThis.crypto?.randomUUID?.()||'project-'+Date.now()+'-'+Math.random();
+export class EngineeringProjectClient{
+ constructor({workerFactory=()=>new Worker(new URL('./project-worker.js',import.meta.url),{type:'module'}),onStatus=()=>{},timeoutMs=10000}={}){
+  this.factory=workerFactory;this.onStatus=onStatus;this.timeoutMs=timeoutMs;this.pending=new Map();this.seq=0;this.closed=false;this.worker=null;
+  this.projectId=uid();this.name='Piping project';this.ack=0;this.saved=null;this.latest=null;this.flight=false;this.failed=false;
+ }
+ status(s){try{this.onStatus(s);}catch{}}
+ request(type,payload={}){
+  if(this.closed)return Promise.reject(Error('Project client closed'));
+  try{
+   if(!this.worker){
+    const w=this.factory();this.worker=w;
+    w.onmessage=({data:m})=>{if(this.worker!==w)return;const p=this.pending.get(m.id);if(!p)return;clearTimeout(p.timer);this.pending.delete(m.id);m.error?p.reject(Error(m.error)):p.resolve(m.result);};
+    w.onerror=e=>this.transportFailure(e.message||'Project worker unavailable');
+    w.onmessageerror=()=>this.transportFailure('Project worker message failed');
+   }
+  }catch(e){return Promise.reject(e);}
+  const id=++this.seq;
+  return new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>this.transportFailure('Project storage worker timed out'),this.timeoutMs);
+   this.pending.set(id,{resolve,reject,timer});
+   try{this.worker.postMessage({...payload,type,id});}catch(e){this.transportFailure(e.message);}
+  });
+ }
+ transportFailure(reason){
+  this.worker?.terminate();this.worker=null;
+  for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(Error(reason));}
+  this.pending.clear();
+ }
+ sync(state){
+  if(this.closed||!state?.model)return;
+  if(this.latest?.model===state.model&&this.latest?.selection===state.selection)return;
+  this.latest=createProject(state,this.name);
+  this.failed=false;this.pump();
+ }
+ async pump(){
+  if(this.closed||this.flight||this.failed||!this.latest||this.saved===this.latest)return;
+  this.flight=true;
+  const target=this.latest,projectId=this.projectId,baseRevision=this.ack;
+  try{
+   const delta=projectChangeSet(this.saved?.model,target.model);
+   const result=await this.request('persist',{projectId,baseRevision,revision:baseRevision+1,name:target.name,selection:target.selection,...delta});
+   if(this.projectId===projectId){this.ack=result.revision;this.saved=target;this.status({state:'saved',revision:this.ack,updatedAt:result.updatedAt});}
+  }catch(e){
+   if(this.projectId===projectId){
+    // Unknown outcome: never replay to the same revision. New recovery copy
+    // includes all current records and cannot overwrite the previous project.
+    this.projectId=uid();this.ack=0;this.saved=null;this.failed=true;
+    this.status({state:'warning',message:e.message});
+   }
+  }finally{this.flight=false;if(!this.failed&&!this.closed)this.pump();}
+ }
+ retry(){this.failed=false;this.pump();}
+ list(){return this.request('list');}
+ load(projectId){return this.request('load',{projectId});}
+ async parse(text){try{return await this.request('parse',{text});}catch{return parseProject(text);}}
+ async serialize(state){
+  const project=createProject(state,this.name);
+  try{return await this.request('serialize',{project});}
+  catch{validateProject(project);return JSON.stringify(project);}
+ }
+ fork(name='Piping project'){this.projectId=uid();this.name=name;this.ack=0;this.saved=null;this.latest=null;this.failed=false;}
+ dispose(){this.closed=true;this.transportFailure('Project client closed');}
+}

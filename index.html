@@ -836,6 +836,12 @@
         <div id="hifi-viewer-toolbar">
           <div class="hifi-tool-group">
             <button class="hifi-btn" id="hifi-btn-new-dxf" title="Start blank 2D DXF drawing">New 2D</button>
+            <button class="hifi-btn" id="hifi-btn-piping" aria-pressed="false" title="Use plan-driven engineering pipe routing">Piping 2.5D</button>
+            <button class="hifi-btn" id="hifi-btn-project-save">Save project</button>
+            <button class="hifi-btn" id="hifi-btn-project-open">Open project</button>
+            <button class="hifi-btn" id="hifi-btn-project-recover">Recover project</button>
+            <input type="file" id="hifi-input-project" accept=".eng25d" hidden>
+            <span id="hifi-project-state" aria-live="polite"></span>
             <input type="file" id="hifi-input-pcf" accept=".pcf,.pcfx,.dxf,.uxml,.xml" style="display:none">
             <button class="hifi-btn" id="hifi-btn-open-pcf">Open PCF/DXF</button>
             <input type="file" id="hifi-input-glb" accept=".glb,.gltf" style="display:none">

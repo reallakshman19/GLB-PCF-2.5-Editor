@@ -1,0 +1,53 @@
+export const PROJECT_FORMAT='engineering-2.5d-project';
+export const PROJECT_VERSION=1;
+const kinds=['routes','components','guides'];
+const finitePoint=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
+function unique(items,label){
+ if(!Array.isArray(items))throw Error(label+' must be an array');
+ const seen=new Set();
+ for(const v of items){if(typeof v?.id!=='string'||!v.id||seen.has(v.id))throw Error('Invalid or duplicate '+label+' ID');seen.add(v.id);}
+ return seen;
+}
+export function validateProject(project){
+ if(project?.format!==PROJECT_FORMAT||project.version!==PROJECT_VERSION)throw Error('Unsupported engineering project format');
+ const model=project.model;
+ if(!model||typeof model!=='object')throw Error('Missing engineering model');
+ for(const k of kinds)unique(model[k]||[],k);
+ const warnings=[];
+ for(const route of model.routes||[]){
+  const nodes=unique(route.nodes,'node'),segments=unique(route.segments,'segment');
+  unique(route.engineering||[],'attachment');
+  for(const n of route.nodes)if(!finitePoint(n))throw Error('Invalid node coordinates: '+n.id);
+  for(const s of route.segments)if(!nodes.has(s.from)||!nodes.has(s.to))throw Error('Missing segment endpoint: '+s.id);
+  for(const e of route.engineering||[]){
+   if(e.ports&&Object.values(e.ports).some(id=>!nodes.has(id)))warnings.push('Unresolved fitting port: '+e.id);
+   if(e.anchor&&(!segments.has(e.anchor.segmentId)||!Number.isFinite(e.anchor.fraction)||e.anchor.fraction<0||e.anchor.fraction>1))warnings.push('Unresolved support station: '+e.id);
+  }
+ }
+ return {project,warnings};
+}
+export function createProject(state,name='Piping project'){
+ return {format:PROJECT_FORMAT,version:PROJECT_VERSION,name,model:state.model,selection:state.selection||{ids:[]}};
+}
+export function parseProject(text){return validateProject(JSON.parse(text));}
+export function projectChangeSet(previous,next){
+ const changes=[];
+ for(const kind of kinds){
+  const a=previous?.[kind]||[],b=next[kind]||[];
+  if(a===b)continue;
+  const prev=new Map(a.map(v=>[v.id,v])),current=new Map(b.map(v=>[v.id,v]));
+  for(const [id,v] of current)if(prev.get(id)!==v)changes.push({kind,id,value:v});
+  for(const id of prev.keys())if(!current.has(id))changes.push({kind,id,value:null});
+ }
+ const order=Object.fromEntries(kinds.map(k=>[k,(next[k]||[]).map(v=>v.id)]));
+ const extra=Object.fromEntries(Object.entries(next).filter(([k])=>!kinds.includes(k)));
+ return {changes,order,extra};
+}
+export function assembleProject(meta,records){
+ const model={...meta.extra},byKind=new Map(kinds.map(k=>[k,new Map()]));
+ for(const r of records)byKind.get(r.kind)?.set(r.id,r.value);
+ for(const k of kinds)model[k]=(meta.order[k]||[]).map(id=>{
+  const value=byKind.get(k).get(id);if(!value)throw Error('Missing stored '+k+' record: '+id);return value;
+ });
+ return validateProject({format:PROJECT_FORMAT,version:PROJECT_VERSION,name:meta.name,model,selection:meta.selection});
+}
