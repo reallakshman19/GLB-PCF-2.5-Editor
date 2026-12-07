@@ -77,7 +77,11 @@ export function insertPipeAttachment(route,payload){
     else if(d>=station+length/2){e.anchor={segmentId:s2.id,fraction:(d-station-length/2)/(f.length-station-length/2)};}
     else{e.lastPoint=add(f.a,f.axis,d);e.anchor=null;e.warning='Attachment lies within inserted fitting; reattach to pipe';}
   }
-  if(type==='REDUCER'&&payload.branchSize)s2.properties={...s2.properties,size:payload.branchSize};
+  if(type==='REDUCER'&&payload.branchSize){
+    // A smaller nominal size must never inherit the upstream physical wall.
+    const known=v=>Number.isFinite(Number(v))&&Number(v)>0?Number(v):null;
+    s2.properties={...s2.properties,size:payload.branchSize,odMm:known(payload.reducerSmallOdMm),wallThicknessMm:known(payload.reducerSmallWallThicknessMm)};
+  }
   route.engineering.push(record);return record;
 }
 export function extendTeeBranch(route,{id,dx,dy,dz,nodeId,segmentId}){
@@ -89,7 +93,7 @@ export function extendTeeBranch(route,{id,dx,dy,dz,nodeId,segmentId}){
   if(![delta.x,delta.y,delta.z].every(Number.isFinite)||mag(delta)<=EPS)throw Error('Enter a nonzero XYZ branch displacement');
   const p=add(a,delta,1),b=createRouteNode(nodeId||uid(),p.x,p.y,p.z);
   const segment=createRouteSegment(segmentId||uid(),a.id,b.id,'PIPE',classifySegmentOrientation(a,b));
-  if(record.payload.branchSize)segment.properties={size:record.payload.branchSize};
+  if(record.payload.branchSize)segment.properties={size:record.payload.branchSize,odMm:record.payload.branchOdMm??null,wallThicknessMm:record.payload.branchWallThicknessMm??null};
   route.nodes.push(b);route.segments.push(segment);
   return segment;
 }

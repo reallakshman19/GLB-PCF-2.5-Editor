@@ -184,6 +184,20 @@ try{
   await full.goto(address.replace('/__engineering-test','/index.html'),{waitUntil:'domcontentloaded',timeout:60000});
   await full.waitForFunction(()=>Boolean(window.__viewerShell?.renderer&&window.__viewerShell?.getRouteEngine?.()),{},{timeout:60000});
   const bootMs=Date.now()-start;await full.locator('#hifi-btn-piping').click();
+   // Exercise the actual modeless settings UI and durable browser storage.
+   await full.getByRole('button',{name:'Runtime settings',exact:true}).click();
+   const settingsDialog=full.getByRole('dialog').filter({hasText:'Engineering runtime settings'});
+   const capacity=settingsDialog.getByLabel('Maximum concurrent engineering jobs');
+   const original=await capacity.inputValue();
+   await capacity.fill('2');await settingsDialog.getByRole('button',{name:'Apply',exact:true}).click();
+   const saved=await full.evaluate(()=>JSON.parse(localStorage.getItem('engineering.runtime.settings.v1')));
+   if(saved.maxWorkers!==2)throw Error('Runtime UI setting not persisted');
+   await settingsDialog.getByRole('button',{name:'Close',exact:true}).click();
+   await full.getByRole('button',{name:'Runtime settings',exact:true}).click();
+   if(await capacity.inputValue()!=='2')throw Error('Runtime setting lost on reopening');
+   await capacity.fill(original);await settingsDialog.getByRole('button',{name:'Apply',exact:true}).click();
+   await settingsDialog.getByRole('button',{name:'Close',exact:true}).click();
+   console.log('F02_RUNTIME_SETTINGS_UI '+JSON.stringify({stored: saved.maxWorkers,restored: Number(original)}));
   const app=await full.evaluate(async()=>{
    const e=window.__viewerShell.getRouteEngine(),r=window.__viewerShell.renderer,debugStart=window.__debugRenderCount?.()||0;
    const points=Array.from({length:1001},(_,i)=>({x:i*100,y:0,z:0})),id='full-ui-route';

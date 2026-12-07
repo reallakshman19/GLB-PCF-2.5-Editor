@@ -22,7 +22,7 @@ export function copyRouteNodes(route,ids,transform){
 export function copyRouteForProperty(route,{id,segmentId}={}){
  if(id||segmentId){
   const key=id?'engineering':'segments',target=id||segmentId;
-  const entries=route[key]||[],i=entries.findIndex(v=>v.id===target);
+  const entries=route[key]||[],index=routeDependencies(route),i=(id?index.attachments:index.segments).get(target)??-1;
   if(i<0)throw Error('Engineering entity no longer exists');
   const next=entries.slice();next[i]=structuredClone(next[i]);
   return recordLocalRouteChange(route,{...route,[key]:next},id?{attachments:[id]}:{segments:[segmentId]});
@@ -30,7 +30,7 @@ export function copyRouteForProperty(route,{id,segmentId}={}){
  return {...route,spec:structuredClone(route.spec||{}),...(route.specTemplateId?{specOverrides:structuredClone(route.specOverrides||{})}:{})};
 }
 export function copyRouteForTopology(route,affectedSegments=[]){
- const affected=new Set(affectedSegments);
- return {...route,nodes:route.nodes.slice(),segments:route.segments.slice(),
-  engineering:(route.engineering||[]).map(e=>affected.has(e.anchor?.segmentId)?structuredClone(e):e)};
+ const index=routeDependencies(route),engineering=(route.engineering||[]).slice();
+ for(const segmentId of new Set(affectedSegments))for(const id of index.bySegment.get(segmentId)||[]){const i=index.attachments.get(id);engineering[i]=structuredClone(engineering[i]);}
+ return {...route,nodes:route.nodes.slice(),segments:route.segments.slice(),engineering};
 }

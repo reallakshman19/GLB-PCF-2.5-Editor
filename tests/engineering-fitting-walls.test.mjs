@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import * as FittingThree from 'three';
+import {buildReducerDraft,buildBendDraft} from '../js/vendor/buildDraftingScene.js';
+import {toThree as fittingPoint} from '../geometry/pipe-geometry.js';
+function wallVolume(geo){
+ const pos=geo.attributes.position,idx=geo.index.array,edges=new Map();let signed=0;
+ for(let k=0;k<idx.length;k+=3){
+  const ids=[idx[k],idx[k+1],idx[k+2]],p=ids.map(i=>new FittingThree.Vector3().fromBufferAttribute(pos,i));
+  signed+=p[0].dot(p[1].clone().cross(p[2]))/6;
+  for(let j=0;j<3;j++){const a=ids[j],b=ids[(j+1)%3],key=[Math.min(a,b),Math.max(a,b)].join(':');const edge=edges.get(key)||{count:0,orientation:0};edge.count++;edge.orientation+=a<b?1:-1;edges.set(key,edge);}
+ }
+ assert.ok([...edges.values()].every(v=>v.count===2&&v.orientation===0),'closed oriented shell');
+ return signed;
+}
+test('physical reducer wall follows explicit ends and rejects a filled bore, reversed dimensions and missing wall',()=>{
+ const g={ep1:{x:0,y:0,z:0},ep2:{x:1000,y:0,z:0},odMm:200,wallThicknessMm:10,reducerSmallOdMm:100,reducerSmallWallThicknessMm:5};
+ const c={id:'reducer',type:'REDUCER',geometry:g},mesh=buildReducerDraft(c,'NavisDark');
+ assert.equal(mesh.geometry.userData.physicalWall,true);
+ const length=fittingPoint(g.ep1).distanceTo(fittingPoint(g.ep2)),scale=length/1000;
+ const expected=Math.PI*length/3*((100**2+100*50+50**2)-(90**2+90*45+45**2))*scale**2;
+ assert.ok(Math.abs(wallVolume(mesh.geometry)-expected)/expected<.02);
+ const a=fittingPoint(g.ep1),b=fittingPoint(g.ep2),direction=b.clone().sub(a).normalize();
+ mesh.updateMatrixWorld(true);assert.equal(new FittingThree.Raycaster(a.clone().addScaledVector(direction,-length),direction).intersectObject(mesh).length,0);
+ const wrong=buildReducerDraft({...c,geometry:{...g,reducerSmallOdMm:250}},'NavisDark');assert.notEqual(wrong.geometry.userData.physicalWall,true);
+ const unknown=buildReducerDraft({...c,geometry:{...g,reducerSmallWallThicknessMm:undefined}},'NavisDark');assert.notEqual(unknown.geometry.userData.physicalWall,true);
+});
+test('circular elbow physical wall encloses analytic material volume, not filled envelope',()=>{
+ const g={ep1:{x:0,y:0,z:0},cp:{x:1000,y:0,z:0},ep2:{x:1000,y:0,z:1000},odMm:200,wallThicknessMm:10},c={id:'elbow',type:'ELBOW',geometry:g};
+ const mesh=buildBendDraft(c,'NavisDark'),scale=fittingPoint(g.ep1).distanceTo(fittingPoint(g.cp))/1000;
+ assert.equal(mesh.geometry.userData.physicalWall,true);
+ const expected=Math.PI*(100**2-90**2)*Math.PI/2*1000*scale**3;
+ assert.ok(Math.abs(wallVolume(mesh.geometry)-expected)/expected<.06);
+ const bad=buildBendDraft({...c,geometry:{...g,ep2:{x:1000,y:0,z:600}}},'NavisDark');assert.notEqual(bad.geometry.userData.physicalWall,true);
+});

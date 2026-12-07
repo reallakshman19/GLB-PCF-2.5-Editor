@@ -1,5 +1,7 @@
+const own=(o,k)=>Object.hasOwn(o||{},k);
 const positive=v=>{const n=Number(v);return Number.isFinite(n)&&n>0?n:null;};
 export function explicitOutsideDiameter(values={}){
+ if(own(values,'odMm')&&values.odMm===null)return null;
  return positive(values.odMm??values.OD_MM??values['OUTSIDE-DIAMETER']??values.custom?.odMm??values.custom?.OD_MM??values.custom?.['OUTSIDE-DIAMETER']);
 }
 export function componentOutsideDiameter(component){
@@ -10,7 +12,7 @@ export function physicalGeometryFields(values={}){
  const odMm=explicitOutsideDiameter(values),out={};
  if(odMm!==null)out.odMm=odMm;
  for(const key of ['flangeOdMm','flangeThicknessMm','faceToFaceMm','branchOdMm','wallThicknessMm','branchWallThicknessMm','reducerSmallOdMm','reducerSmallWallThicknessMm']){
-  const value=positive(values[key]??values.custom?.[key]);if(value!==null)out[key]=value;
+  const value=positive(own(values,key)&&values[key]===null?null:values[key]??values.custom?.[key]);if(value!==null)out[key]=value;
  }
  return out;
 }
