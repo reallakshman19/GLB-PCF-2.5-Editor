@@ -32,7 +32,7 @@ export function recordLocalRouteChange(before,after,{nodes=[],segments=[],attach
  if(typeof WeakRef==='function')changes.set(after,{before:new WeakRef(before),nodes:[...nodeIds],segments:[...segmentIds],attachments:[...attachmentIds],corners:[...cornerIndices]});
  return after;
 }
-export function localRouteChange(before,after){const c=changes.get(after);return c?.before.deref()===before?c:null;}
+export function localRouteChange(before,after){if(!before||!after)return null;const c=changes.get(after);return c?.before.deref()===before?c:null;}
 export function localRoutePredecessor(after){return changes.get(after)?.before.deref()||null;}
 export function routeNode(route,id,index=routeDependencies(route)){return route.nodes[index.nodes.get(id)];}
 export function routeSegment(route,id,index=routeDependencies(route)){return route.segments[index.segments.get(id)];}

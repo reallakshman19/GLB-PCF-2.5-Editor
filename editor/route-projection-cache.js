@@ -1,6 +1,6 @@
 import {projectImmutableRoute} from './immutable-route-projection.js';
 import {routeModelToComponents} from './route-engine-utils.js';
-import {routeMetrics} from './route-metrics.js';
+import {cachedRouteMetrics} from './incremental-route-metrics.js';
 import {boundsFromPoints} from './coordinate-normalizer.js';
 
 // Route handlers copy modified routes; unchanged route objects are immutable for
@@ -23,15 +23,10 @@ export function createRouteProjectionCache(){
 }
 
 export function createRouteMetricsCache(){
-  const byRoute=new WeakMap();
   let lastRoutes,summary;
   return function get(routes){
     if(routes===lastRoutes&&summary)return summary;
-    const perRoute=routes.map(route=>{
-      let metrics=byRoute.get(route);
-      if(!metrics){metrics=routeMetrics(route);byRoute.set(route,metrics);}
-      return metrics;
-    });
+    const perRoute=routes.map(cachedRouteMetrics);
     const totals={routeCount:perRoute.length,totalLength:0,verticalLength:0,horizontalLength:0,spatialLength:0,perRoute};
     const boundsPoints=[];
     for(const m of perRoute){

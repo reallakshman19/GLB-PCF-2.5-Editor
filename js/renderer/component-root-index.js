@@ -1,0 +1,35 @@
+// Direct ownership of authored component roots. Imported GLB/CAD objects may
+// not have this index and continue to use the existing tree lookup.
+export function treeHasComponent(root,id){
+ let found=false;
+ root?.traverse?.(node=>{if(node.userData?.compId===id||node.userData?.id===id)found=true;});
+ return found;
+}
+export class ComponentRootIndex{
+ constructor(){this.roots=new Map();}
+ add(id,root){if(!root)return;if(!this.roots.has(id))this.roots.set(id,new Set());this.roots.get(id).add(root);}
+ remove(id,renderer){
+  const roots=this.roots.get(id);
+  let removed=0;
+  if(roots){
+   for(const root of roots){
+    root.parent?.remove(root);renderer._disposeObjectTree(root);renderer._meshIndex.delete(root.uuid);removed++;
+   }
+   this.roots.delete(id);
+  }else{
+   // Preserve imported/nested component behavior.
+   for(const group of [renderer._meshGroup,renderer._symbolGroup,renderer._labelGroup]){
+    for(const child of [...(group?.children||[])]){
+     if(!treeHasComponent(child,id))continue;
+     group.remove(child);renderer._disposeObjectTree(child);removed++;
+    }
+   }
+   for(const [uuid,comp] of renderer._meshIndex)if(comp?.id===id)renderer._meshIndex.delete(uuid);
+  }
+  for(const child of [...(renderer._previewGroup?.children||[])])if(treeHasComponent(child,id)){renderer._previewGroup.remove(child);renderer._disposeObjectTree(child);removed++;}
+  renderer._compIndex.delete(id);
+  if(renderer._highlighter?.hasEntityId?.(id))renderer.highlight(null);
+  return removed;
+ }
+ clear(){this.roots.clear();}
+}

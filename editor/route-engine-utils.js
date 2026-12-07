@@ -1,3 +1,4 @@
+import {cachedRouteMetrics} from './incremental-route-metrics.js';
 import {resolvePipeAttachment,createAttachmentLookup} from '../core/engineering/pipe-attachments.js';
 import {engineeringAttributes} from '../core/engineering/engineering-properties.js';
 import { createRouteNode, createRouteSegment } from './route-contract.js';
@@ -18,14 +19,9 @@ export function getRouteOrThrow(state, routeId) {
   if (index < 0) throw new Error(`Route not found: ${routeId || state.selection?.activeRouteId || 'unknown'}`);
   return { index, route: state.model.routes[index] };
 }
-const diagnosticsMetricCache = new WeakMap();
 export function buildDiagnostics(state, routeId, commandType) {
   if(state.diagnostics?.deferMetrics)return {...state.diagnostics,metrics:{...state.diagnostics.metrics,lastRouteId:routeId||null,lastCommandType:commandType}};
-  const perRoute = (state.model.routes || []).map(route => {
-    let m = diagnosticsMetricCache.get(route);
-    if (!m) { m = routeMetrics(route); diagnosticsMetricCache.set(route,m); }
-    return m;
-  });
+  const perRoute = (state.model.routes || []).map(cachedRouteMetrics);
   const metrics = {routeCount:perRoute.length,totalLength:0,verticalLength:0,horizontalLength:0,spatialLength:0,perRoute};
   for(const m of perRoute) for(const k of ['totalLength','verticalLength','horizontalLength','spatialLength']) metrics[k]+=m[k];
   return { traces: [...(state.diagnostics?.traces || [])], metrics: { ...(state.diagnostics?.metrics || {}), routes: metrics, lastRouteId: routeId || null, lastCommandType: commandType } };

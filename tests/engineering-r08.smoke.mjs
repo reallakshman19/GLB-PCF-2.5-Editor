@@ -78,3 +78,24 @@ test('fixed topology delta drives localized projection and spatial updates',()=>
  const spatial=updateLocalSpatialSegments(old,applied,published);assert.equal(spatial.upserts.length,2);assert.deepEqual(published,routeSegmentRecords(next));
  }finally{e.dispose();}
 });
+
+import {cachedRouteMetrics} from '../editor/incremental-route-metrics.js';
+import {routeMetrics} from '../editor/route-metrics.js';
+import {ComponentRootIndex} from '../js/renderer/component-root-index.js';
+test('incremental metrics match full computation for growing and shrinking extrema',()=>{
+ const e=createRouteEngine();try{
+ const id=e.createPolyline([{x:0,y:0,z:0},{x:100,y:0,z:0},{x:200,y:0,z:0},{x:300,y:0,z:0}]);
+ for(const [idx,z] of [[1,100],[2,50],[1,0],[2,0],[0,50]]){
+ const prior=e.getActiveRoute();cachedRouteMetrics(prior);e.moveNode(id,prior.nodes[idx].id,{x:prior.nodes[idx].x,y:0,z});
+ const route=e.getActiveRoute(),a=cachedRouteMetrics(route),b=routeMetrics(route);
+ assert.deepEqual(a.bounds,b.bounds);assert.deepEqual(a.orientations,b.orientations);
+ for(const k of ['totalLength','verticalLength','horizontalLength','spatialLength'])assert.ok(Math.abs(a[k]-b[k])<1e-7);
+ }
+ }finally{e.dispose();}
+});
+test('authored scene removal does not scan unrelated object roots',()=>{
+ const index=new ComponentRootIndex(),removed=[],disposed=[];
+ const root={uuid:'target',parent:{remove:v=>removed.push(v)}},unrelated={traverse(){throw Error('Unrelated tree scanned');}};
+ const renderer={_meshGroup:{children:[unrelated]},_symbolGroup:{children:[unrelated]},_labelGroup:{children:[unrelated]},_previewGroup:{children:[]},_meshIndex:new Map([['target',{id:'A'}],['other',{id:'B'}]]),_compIndex:new Map([['A',{}],['B',{}]]),_disposeObjectTree:o=>disposed.push(o)};
+ index.add('A',root);assert.equal(index.remove('A',renderer),1);assert.deepEqual(removed,[root]);assert.deepEqual(disposed,[root]);assert.equal(renderer._meshIndex.size,1);assert.ok(renderer._compIndex.has('B'));
+});

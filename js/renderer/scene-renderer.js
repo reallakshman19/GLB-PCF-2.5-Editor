@@ -1,3 +1,4 @@
+import {ComponentRootIndex} from './component-root-index.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
@@ -58,7 +59,7 @@ export class SceneRenderer {
     this._grid = new CadGridBuilder(THREE);
     this._snapOverlay = new CadSnapOverlay(THREE);
     this._scene.add(this._meshGroup, this._labelGroup, this._symbolGroup, this._previewGroup, this._grid.group, this._snapOverlay.group);
-    this._compIndex = new Map();
+    this._compIndex = new Map(); this._componentRoots=new ComponentRootIndex();
     this._meshIndex = new Map();
     this._highlighter = new SceneSelectionHighlighter();
     this._hoverHighlighter = new SceneSelectionHighlighter(0x38bdf8, 0x164e63);
@@ -121,6 +122,7 @@ export class SceneRenderer {
       this._meshIndex.set(symbol.uuid, comp);
     }
     if (label) this._labelGroup.add(label);
+    for(const root of [mesh,symbol,label])this._componentRoots.add(comp.id,root);
   }
 
   addComponent(comp, domain, autoFit = true) {
@@ -142,30 +144,7 @@ export class SceneRenderer {
     if (autoFit) this.fitAll();
   }
 
-  _objectTreeHasComponent(root, compId) {
-    let found = false;
-    root?.traverse?.((node) => {
-      if (node.userData?.compId === compId || node.userData?.id === compId) found = true;
-    });
-    return found;
-  }
-
-  removeComponentById(compId) {
-    if (!compId) return 0;
-    let removed = 0;
-    for (const group of [this._meshGroup, this._symbolGroup, this._labelGroup, this._previewGroup]) {
-      for (const child of [...(group?.children || [])]) {
-        if (!this._objectTreeHasComponent(child, compId)) continue;
-        group.remove(child);
-        this._disposeObjectTree(child);
-        removed += 1;
-      }
-    }
-    this._compIndex.delete(compId);
-    for (const [uuid, comp] of [...this._meshIndex.entries()]) if (comp?.id === compId) this._meshIndex.delete(uuid);
-    if (this._highlighted && this._objectTreeHasComponent(this._highlighted, compId)) this.highlight(null);
-    return removed;
-  }
+  removeComponentById(compId) { return compId?this._componentRoots.remove(compId,this):0; }
 
   replaceComponent(comp, domain, autoFit = false) {
     if (!comp?.id || !domain) return false;
@@ -338,7 +317,7 @@ export class SceneRenderer {
       }
     });
     this._compIndex.clear();
-    this._meshIndex.clear();
+    this._meshIndex.clear();this._componentRoots.clear();
   }
 
   setHeatmap(field, components) {
