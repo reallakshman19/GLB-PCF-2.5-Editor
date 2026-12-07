@@ -4,7 +4,7 @@ const collections=['routes','components','guides'];
 function collectionDelta(before=[],after=[]){
   const prev=new Map(before.map((v,i)=>[v.id,{v,i}])),next=new Map(after.map((v,i)=>[v.id,{v,i}]));
   const changes=[];
-  for(const [id,a] of prev){const b=next.get(id);if(!b||a.v!==b.v)changes.push({id,before:a,after:b||null});}
+  for(const [id,a] of prev){const b=next.get(id);if(!b||a.v!==b.v||a.i!==b.i)changes.push({id,before:a,after:b||null});}
   for(const [id,b] of next)if(!prev.has(id))changes.push({id,before:null,after:b});
   return changes;
 }
@@ -28,6 +28,6 @@ function applyCollection(values,changes,side){
 export function applyHistoryDelta(state,delta,side){
   const model={...state.model};
   for(const [key,changes] of Object.entries(delta.model))model[key]=applyCollection(model[key],changes,side);
-  for(const [key,v] of Object.entries(delta.values))model[key]=v[side];
+  for(const [key,v] of Object.entries(delta.values)){if(v[side]===undefined)delete model[key];else model[key]=v[side];}
   return {...state,model,selection:delta.selection[side]};
 }

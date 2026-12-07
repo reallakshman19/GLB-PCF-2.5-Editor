@@ -1,3 +1,5 @@
+import {applyPublishedModelDelta} from '../../editor/published-model-delta.js';
+import {assembleStoredHistory} from '../../core/engineering/history-storage.js';
 import {AuthorityHydration} from './authority-hydration.js';
 import {createEditorStore} from '../../editor/editor-state-store.js';
 import {registerDefaultRouteHandlers} from '../../editor/route-engine-handlers.js';
@@ -54,10 +56,18 @@ self.onmessage=({data:m})=>{
    store.setState(m.seed);revision=0;
   }
   if(!store||owner!==m.owner||revision!==m.expected)throw Error('Authority revision changed');
-  if(!m.operation){self.postMessage({id:m.id,owner,revision,ready:true});return;}
+  const syncStart=performance.now();
+  if(m.sync){
+   const state=store.getState(),patch=applyPublishedModelDelta(state,m.sync.delta),records=new Map([...state.history.undoStack,...state.history.redoStack].map(value=>[value.id,{kind:'history',id:value.id,value}]));
+   for(const c of m.sync.history.changes){if(c.value===null)records.delete(c.id);else records.set(c.id,c);}
+   const history=assembleStoredHistory(m.sync.history.manifest,[...records.values()],patch.model);
+   store.setState({...state,...patch,history});
+  }
+  const syncMs=performance.now()-syncStart;
+  if(!m.operation){self.postMessage({id:m.id,owner,revision,ready:true,syncMs});return;}
   // The worker is the live commit owner for this epoch. It publishes a
   // revision receipt only after the production handler and history commit.
-  const result=execute(m.operation);revision++;
-  self.postMessage({id:m.id,owner,revision,result});
+  const start=performance.now(),result=execute(m.operation);revision++;
+  self.postMessage({id:m.id,owner,revision,result,workerMs:performance.now()-start,syncMs});
  }catch(e){self.postMessage({id:m.id,owner:m.owner,revision,error:String(e.message||e)});}
 };

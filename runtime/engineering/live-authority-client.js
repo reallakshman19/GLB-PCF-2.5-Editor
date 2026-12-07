@@ -1,3 +1,5 @@
+import {publishedModelDelta} from '../../editor/published-model-delta.js';
+import {historyChangeSet} from '../../core/engineering/history-storage.js';
 import {authorityRecordCount,authorityHydrationPackets} from './authority-hydration.js';
 // Exactly one live writer per epoch. The UI only publishes acknowledged
 // receipts. A synchronous compatibility mutation explicitly relinquishes
@@ -10,29 +12,39 @@ function seedFor(state){
 }
 export class LiveEngineeringAuthorityClient{
  constructor({workerFactory=()=>new Worker(new URL('./live-authority-worker.js',import.meta.url),{type:'module'}),scheduler=null,timeoutMs=15000,maxHistory=200,onWarning=()=>{},hydrationChunkSize=2048,streamThreshold=4096}={}){
-  this.hydrationChunkSize=hydrationChunkSize;this.streamThreshold=streamThreshold;this.factory=workerFactory;this.scheduler=scheduler;this.timeoutMs=timeoutMs;this.maxHistory=maxHistory;this.warn=onWarning;this.worker=null;this.owner=null;this.replica=null;this.revision=0;this.seq=0;this.pending=null;this.closed=false;
+  this.hydrationChunkSize=hydrationChunkSize;this.streamThreshold=streamThreshold;this.factory=workerFactory;this.scheduler=scheduler;this.timeoutMs=timeoutMs;this.maxHistory=maxHistory;this.warn=onWarning;this.worker=null;this.owner=null;this.replica=null;this.snapshot=null;this.revision=0;this.seq=0;this.pending=null;this.closed=false;
  }
  isOwner(state){return this.worker&&this.replica===state.model;}
- acknowledge(state){this.replica=state.model;}
+ acknowledge(state){this.replica=state.model;this.snapshot=state;}
+ // An idle worker can retain its last acknowledged snapshot during an
+ // explicit synchronous compatibility edit. No worker mutation is allowed
+ // until the changed records and history manifest are synchronized.
+ beforeCompatibilityMutation(){if(this.pending)this.relinquish();}
+ syncEnvelope(state){
+  if(!this.snapshot||this.snapshot===state)return null;
+  const strip=s=>{const {reference,...model}=s.model;return {...s,model};};
+  const delta=publishedModelDelta(strip(this.snapshot),strip(state));
+  return {delta,history:historyChangeSet(this.snapshot.history,state.history,{compact:true})};
+ }
  request(state,operation=null,{background=false}={}){
   if(this.closed)return Promise.reject(transportError('Engineering authority closed'));
   if(this.pending)return Promise.reject(transportError('Authority request already active'));
-  if(this.worker&&this.replica!==state.model)this.relinquish('Engineering source changed');
+  const queuedAt=performance.now();
   return new Promise((resolve,reject)=>{
    const id=++this.seq,job=this.pending={id,resolve,reject,release:null,cancel:null,timer:null};
    const dispatch=release=>{
-    job.release=release;job.operation=operation;
+    job.release=release;job.operation=operation;job.state=state;job.queueMs=performance.now()-queuedAt;job.dispatchedAt=performance.now();
     try{
      let seed;
      if(!this.worker){
-      const w=this.worker=this.factory();this.owner=ownerId();this.revision=0;seed=seedFor(state);this.replica=state.model;
+      const w=this.worker=this.factory();this.owner=ownerId();this.revision=0;seed=seedFor(state);this.replica=state.model;this.snapshot=state;
       if(authorityRecordCount(state)>this.streamThreshold){job.packets=authorityHydrationPackets(state,this.hydrationChunkSize);seed=undefined;}
       w.onmessage=({data:m})=>{
        if(this.worker!==w||this.pending?.id!==m.id||m.owner!==this.owner)return;
-       if(m.hydrationAck){clearTimeout(job.timer);job.nextPacket=setTimeout(()=>this.sendHydration(job),0);return;}
+       if(m.hydrationAck){const p=this.pending;clearTimeout(p.timer);p.nextPacket=setTimeout(()=>this.sendHydration(p),0);return;}
        if(m.error){const e=Error(m.error);this.relinquish(e);return;}
        if(m.revision!==this.revision+(operationFor(this.pending)?1:0)){this.relinquish(transportError('Authority receipt revision mismatch'));return;}
-       this.revision=m.revision;this.finish(null,m.result||{ready:true});
+       const p=this.pending;this.revision=m.revision;if(!p.operation)this.acknowledge(p.state);this.finish(null,{...(m.result||{ready:true}),timing:{queueMs:p.queueMs,transportMs:performance.now()-p.dispatchedAt,workerMs:m.workerMs??null,hydrationMs:p.hydrationMs??0,syncMs:m.syncMs??0}});
       };
       w.onerror=e=>{if(this.worker===w)this.relinquish(transportError(e.message||'Authority worker failed'));};
       w.onmessageerror=()=>{if(this.worker===w)this.relinquish(transportError('Authority message failed'));};
@@ -46,11 +58,12 @@ export class LiveEngineeringAuthorityClient{
  }
  sendOperation(job,seed){
   job.timer=setTimeout(()=>this.relinquish(transportError('Authority request timed out')),this.timeoutMs);
-  this.worker.postMessage({id:job.id,owner:this.owner,expected:this.revision,seed,maxHistory:this.maxHistory,operation:job.operation});
+  const sync=!seed?this.syncEnvelope(job.state):null;
+  this.worker.postMessage({id:job.id,owner:this.owner,expected:this.revision,seed,sync,maxHistory:this.maxHistory,operation:job.operation});
  }
  sendHydration(job){
   if(this.pending!==job)return;
-  try{const next=job.packets.next();if(next.done){job.packets=null;this.sendOperation(job);return;}
+  try{const next=job.packets.next();if(next.done){job.packets=null;job.hydrationMs=performance.now()-job.dispatchedAt;this.sendOperation(job);return;}
    job.timer=setTimeout(()=>this.relinquish(transportError('Authority hydration timed out')),this.timeoutMs);
    this.worker.postMessage({id:job.id,owner:this.owner,expected:0,hydrate:next.value,maxHistory:this.maxHistory});
   }catch(e){this.relinquish(transportError(e.message));}
@@ -59,7 +72,7 @@ export class LiveEngineeringAuthorityClient{
   const p=this.pending;if(!p)return;this.pending=null;clearTimeout(p.timer);clearTimeout(p.nextPacket);p.cancel?.();p.release?.();error?p.reject(error):p.resolve(result);
  }
  relinquish(reason='Pipe changed during preparation; repeat the requested edit'){
-  const e=reason instanceof Error?reason:Error(reason);this.worker?.terminate();this.worker=null;this.replica=null;this.owner=null;this.revision=0;this.finish(e);
+  const e=reason instanceof Error?reason:Error(reason);this.worker?.terminate();this.worker=null;this.replica=null;this.snapshot=null;this.owner=null;this.revision=0;this.finish(e);
  }
  async warm(state){
   if(this.closed||this.pending||this.isOwner(state))return false;

@@ -91,7 +91,7 @@ function liveWorker(){
  const a={postMessage:m=>w.postMessage(m),terminate:()=>w.terminate()};w.on('message',data=>a.onmessage?.({data}));w.on('error',e=>a.onerror?.(e));return a;
 }
 test('live worker authority publishes revision deltas, undo/redo and explicit synchronous ownership handoff',async()=>{
- const profiles=[],e=createRouteEngine({liveAuthority:{workerFactory:liveWorker},onProfile:p=>profiles.push(p)});
+ let starts=0;const profiles=[],e=createRouteEngine({liveAuthority:{workerFactory:()=>{starts++;return liveWorker();}},onProfile:p=>profiles.push(p)});
  try{
  const r=e.createPolyline([{x:0,y:0,z:0},{x:100,y:0,z:0},{x:200,y:0,z:0}]),other=e.startRoute({x:1000,y:0,z:0}),untouched=e.getActiveRoute();
  const n=e.getRoutes().find(v=>v.id===r).nodes[1].id,cmd=dz=>({type:'ROUTE_NODE_MOVE',payload:{routeId:r,nodeId:n,dz}});
@@ -99,7 +99,7 @@ test('live worker authority publishes revision deltas, undo/redo and explicit sy
  assert.equal(e.getRoutes().find(v=>v.id===r).nodes[1].z,75);assert.equal(e.getRoutes().find(v=>v.id===other),untouched);
  assert.equal(profiles.at(-1).authority,'worker');assert.equal(await e.undoAsync(),true);assert.equal(e.getRoutes().find(v=>v.id===r).nodes[1].z,50);
  assert.equal(await e.redoAsync(),true);assert.equal(e.getRoutes().find(v=>v.id===r).nodes[1].z,75);
- e.moveNode(r,n,{dz:10});await e.executePrepared([cmd(15)]);assert.equal(e.getRoutes().find(v=>v.id===r).nodes[1].z,100);
+ e.moveNode(r,n,{dz:10});await e.executePrepared([cmd(15)]);assert.equal(e.getRoutes().find(v=>v.id===r).nodes[1].z,100);assert.equal(starts,1);
  const pending=e.executePrepared([cmd(500)]);e.moveNode(r,n,{dz:1});await assert.rejects(pending,/Pipe changed/);
  assert.equal(e.getRoutes().find(v=>v.id===r).nodes[1].z,101);
  }finally{e.dispose();}

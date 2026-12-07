@@ -42,16 +42,17 @@ export function createRouteEngine(options = {}) {
     return trace;
   };
   store.subscribe((nextState, command) => {
-    nextState.diagnostics = nextState.diagnostics || { traces: [], metrics: {} };
+    const start=performance.now();nextState.diagnostics = nextState.diagnostics || { traces: [], metrics: {} };
     nextState.diagnostics.metrics = {
       ...(nextState.diagnostics.metrics || {}),
       ...metrics(nextState.model?.routes || []),
     };
-    listeners.forEach((fn) => fn(nextState, command));
+    const measured=performance.now();listeners.forEach((fn) => fn(nextState, command));
+    profile('route-publication',{metricsMs:measured-start,subscriberMs:performance.now()-measured});
   });
   const networkEdit=commands=>networkEditForCommands(getState(),commands);
   function execute(command) {
-    authority?.relinquish();const network=networkEdit([command]);
+    authority?.beforeCompatibilityMutation();const network=networkEdit([command]);
     let applied;
     if(network){const capture=captureNetworkTransaction(getState(),network),result=prepareNetworkTransaction(capture);applied=store.applyPatch(mergeNetworkTransaction(getState(),capture,result),command);}
     else applied = executeEditorCommand(store, command);
@@ -112,7 +113,7 @@ export function createRouteEngine(options = {}) {
       }
       const t=performance.now(),patch=applyPublishedModelDelta(before,receipt.delta);
       store.applyPatch(patch,receipt.command,receipt.header,{published:true});authority.acknowledge(getState());
-      profile('route-transaction',{captureMs:0,preparationMs:t-start,mergeMs:0,publicationMs:performance.now()-t,totalMs:performance.now()-start,authority:'worker'});
+      profile('route-transaction',{captureMs:0,preparationMs:t-start,mergeMs:0,publicationMs:performance.now()-t,totalMs:performance.now()-start,authority:'worker',...receipt.timing});
       if(receipt.result.kind==='route')return getRoutes().find(r=>r.id===receipt.result.routeId);
       if(receipt.result.kind==='network')return {kind:'network',warnings:receipt.result.warnings,routes:getRoutes().filter(r=>receipt.result.routeIds.includes(r.id)),components:getInlineComponents().filter(c=>receipt.result.componentIds.includes(c.id)),connections:getState().model.connections,specifications:getState().model.specifications};
       return getState();
@@ -174,9 +175,9 @@ export function createRouteEngine(options = {}) {
     executePrepared,executeNetwork,executeAsync,
     warmActiveRoute:()=>authority?authority.warm(getState()):preparation.warm(getActiveRoute()),
     scheduleWarmActiveRoute(){clearTimeout(warmTimer);const route=getActiveRoute();if(disposed||mutations.pending||!route||route.nodes.length+route.segments.length+(route.engineering?.length||0)>10000)return;warmTimer=setTimeout(()=>{warmTimer=null;if(!disposed&&getActiveRoute()===route&&!mutations.pending){const count=getRoutes().reduce((n,r)=>n+r.nodes.length+r.segments.length+(r.engineering?.length||0),0);if(authority){if(count<=250000)authority.warm(getState()).catch(()=>{});}else preparation.warm(route).catch(()=>{});}},300);},
-    setReference(reference){authority?.relinquish();const state=getState();if(state.model.reference===reference)return;const model={...state.model};if(reference)model.reference=reference;else delete model.reference;store.setState({...state,model});},
+    setReference(reference){authority?.beforeCompatibilityMutation();const state=getState();if(state.model.reference===reference)return;const model={...state.model};if(reference)model.reference=reference;else delete model.reference;store.setState({...state,model});},
     replaceProject(project){mutations.invalidate();authority?.relinquish();store.setState({...createInitialEditorState(),model:clone(project.model),selection:clone(project.selection||{ids:[]}),history:project.history?clone(project.history):createInitialHistoryState()});},
-    undo:()=>{authority?.relinquish();return store.undo();},redo:()=>{authority?.relinquish();return store.redo();},undoAsync:()=>historyAsync('undo'),redoAsync:()=>historyAsync('redo'),
+    undo:()=>{authority?.beforeCompatibilityMutation();return store.undo();},redo:()=>{authority?.beforeCompatibilityMutation();return store.redo();},undoAsync:()=>historyAsync('undo'),redoAsync:()=>historyAsync('redo'),
     dispose(){disposed=true;mutations.dispose();clearTimeout(warmTimer);authority?.dispose();preparation.dispose();listeners.clear();},
     createGuide,
     moveGuide,
