@@ -1,3 +1,4 @@
+import {EngineeringGeometryClient} from '../../runtime/engineering/geometry-client.js';
 import {configureFittingResolution} from '../vendor/buildDraftingScene.js';
 import {createRuntimeSettings} from '../../core/engineering/runtime-settings.js';
 import {createViewerEngineeringCommands} from './viewer-engineering-commands.js';
@@ -39,7 +40,7 @@ let _selectedComponentId = null, _selectedComponent = null;
 let _lastLoadMeta = null;
 let _resizeObserver = null;
 let _routeSpatial = null, _engineeringScheduler = null, _engineeringWorkspace = null;
-let _disposeFittingPolicy=null;
+let _disposeFittingPolicy=null,_engineeringGeometry=null;
 let _viewerUiStore = null, _viewerUiBindings = null, _routeEngine = null, _hudApi = null, _cadHudBridge = null;
 let _masterDbStore = null, _masterDbResolver = null, _masterDbPopup = null, _macroTerminalApi = null;
 let _cegGraph = null, _routeRenderSnapshot = new RouteGroupReconciler(), _autoFitEnabled = false;
@@ -360,7 +361,7 @@ function destroyViewerTab() {
   _masterDbResolver = null;
   _masterDbStore = null;
   _routeSpatial?.dispose(); _routeSpatial = null;
-  _disposeFittingPolicy?.();_disposeFittingPolicy=null;_engineeringWorkspace?.dispose(); _engineeringWorkspace=null; _routeEngine?.dispose?.(); _routeEngine = null; _engineeringScheduler?.dispose(); _engineeringScheduler=null;
+  _disposeFittingPolicy?.();_disposeFittingPolicy=null;_engineeringWorkspace?.dispose(); _engineeringWorkspace=null; _routeEngine?.dispose?.(); _routeEngine = null; _engineeringGeometry?.dispose();_engineeringGeometry=null;_engineeringScheduler?.dispose(); _engineeringScheduler=null;
   _sceneRenderer?.dispose?.();
   _sceneRenderer = null;
   _cad.destroy();
@@ -498,8 +499,9 @@ export function initViewerTab() {
   });
   _disposeFittingPolicy=()=>{closedFittingPolicy=true;fittingEpoch++;unsubscribeFittings();};
   _engineeringScheduler=new EngineeringWorkScheduler({settings:runtimeSettings});
+  _engineeringGeometry=new EngineeringGeometryClient({scheduler:_engineeringScheduler,settings:runtimeSettings});
   _routeEngine = createRouteEngine({preparation:{scheduler:_engineeringScheduler,settings:runtimeSettings},liveAuthority:{scheduler:_engineeringScheduler,settings:runtimeSettings}});
-  _engineeringWorkspace=attachEngineeringWorkspace({engine:_routeEngine,runtimeSettings,getSolidSnapshot:isCurrent=>captureSolidContactSnapshot(getSceneComponents(),getDomain(),_sceneRenderer._glbReference.root,{isCurrent}),restoreReference:async ref=>{_sceneRenderer.clearReferenceGLB();_components=ref?.components||[];_cegGraph=ref?.graph||null;if(typeof window!=='undefined')window.__cegGraph=_cegGraph;if(ref?.kind==='glb')await _sceneRenderer.loadReferenceGLB(ref);},getExportSnapshot:()=>({sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine.getState().model}),scheduler:_engineeringScheduler,isCadActive:()=>_cad.hasDocument(),status:setViewerStatus,activate:()=>{if(_cad.session?.isDirty?.()&&!globalThis.confirm('Switch from current CAD drawing? Save DXF first if needed.'))return false;_cad.session?.clear?.();refreshScene('piping-workspace');return !_cad.hasDocument();},onRestore:warnings=>{selectComponent(null);refreshScene('engineering-project');setViewerStatus(warnings.length?warnings.join('; '):'Engineering project restored',warnings.length?'active':'ok');}});
+  _engineeringWorkspace=attachEngineeringWorkspace({engine:_routeEngine,runtimeSettings,getSolidSnapshot:isCurrent=>captureSolidContactSnapshot(getSceneComponents(),getDomain(),_sceneRenderer._glbReference.root,{isCurrent,geometryClient:_engineeringGeometry}),restoreReference:async ref=>{_sceneRenderer.clearReferenceGLB();_components=ref?.components||[];_cegGraph=ref?.graph||null;if(typeof window!=='undefined')window.__cegGraph=_cegGraph;if(ref?.kind==='glb')await _sceneRenderer.loadReferenceGLB(ref);},getExportSnapshot:()=>({sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine.getState().model}),scheduler:_engineeringScheduler,isCadActive:()=>_cad.hasDocument(),status:setViewerStatus,activate:()=>{if(_cad.session?.isDirty?.()&&!globalThis.confirm('Switch from current CAD drawing? Save DXF first if needed.'))return false;_cad.session?.clear?.();refreshScene('piping-workspace');return !_cad.hasDocument();},onRestore:warnings=>{selectComponent(null);refreshScene('engineering-project');setViewerStatus(warnings.length?warnings.join('; '):'Engineering project restored',warnings.length?'active':'ok');}});
   _routeSpatial = new RouteSpatialClient({deferUpdates:true,scheduler:_engineeringScheduler,onWarning: message => appLogger.warn('ROUTE_SPATIAL_WORKER', {message})});
   _masterDbStore = createMasterDbStore();
   _masterDbResolver = createMasterDbResolver(_masterDbStore);

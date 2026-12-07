@@ -99,6 +99,18 @@ try{
   // A pipe crossing the exact reference box, plus a separated control pipe.
   const modelPoint=(x,y,z)=>({x:z*1000,y:x*1000,z:y*1000});
   const makePipe=(id,a,b)=>({id,type:'PIPE',attributes:{SOURCE:'route-engine'},geometry:{ep1:a,ep2:b,bore:150}});
+  const {EngineeringGeometryClient}=await import('/runtime/engineering/geometry-client.js');
+  const geometryClient=new EngineeringGeometryClient();
+  const fitting={id:'worker-reducer',type:'REDUCER',geometry:{ep1:{x:20000,y:0,z:0},ep2:{x:20500,y:0,z:0},odMm:200,wallThicknessMm:10,reducerSmallOdMm:100,reducerSmallWallThicknessMm:5},attributes:{},metadata:{}};
+  const actualDomain={...domain,name:'piping'};
+  try{
+   const direct=await captureSolidContactSnapshot([fitting],actualDomain,null),remote=await captureSolidContactSnapshot([fitting],actualDomain,null,{geometryClient});
+   require(remote.entities.length===1&&remote.geometries.length===1&&!remote.warnings.length,'Geometry worker did not generate fitting');
+   require(remote.geometries[0].positions instanceof Float64Array&&remote.geometries[0].indices instanceof Uint32Array,'Worker did not return typed geometry');
+   require(JSON.stringify(Array.from(remote.geometries[0].positions))===JSON.stringify(Array.from(direct.geometries[0].positions)),'Worker geometry differs from production renderer');
+   require(JSON.stringify(remote.entities[0].parts)===JSON.stringify(direct.entities[0].parts),'Worker transforms differ');
+   console.log('B3_GEOMETRY_WORKER_PARITY '+JSON.stringify({vertices:remote.geometries[0].positions.length/3,indices:remote.geometries[0].indices.length}));
+  }finally{geometryClient.dispose();}
   const snapshot=await captureSolidContactSnapshot([makePipe('crossing',modelPoint(8,2,3),modelPoint(12,2,3)),makePipe('clear',modelPoint(8,8,3),modelPoint(12,8,3))],domain,root);
   const solidWorker=new Worker('/runtime/engineering/solid-contact-worker.js',{type:'module'});
   let contactResult;
