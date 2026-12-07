@@ -1,3 +1,4 @@
+import {readEngineeringProject} from '../../formats/gltf/engineering-glb-project.js';
 import { SceneRenderer } from '../renderer/scene-renderer.js';
 import { attachEngineeringWorkspace } from '../ui/engineering-workspace.js';
 import { renderPanel, clearPanel } from '../ui/component-panel.js';
@@ -184,6 +185,8 @@ async function openGLBFile(file) {
   setViewerStatus(`Loading ${file.name}...`, 'active');
   appLogger.info('VIEWER_TAB_OPEN_GLB_START', { sourceName: file.name });
   try {
+    const embedded=await file.arrayBuffer().then(readEngineeringProject).catch(()=>null);
+    if(embedded&&globalThis.confirm('Open editable authored piping from GLB? Imported reference meshes are not part of the editable project.')){if(_engineeringWorkspace?.restoreProject?.(embedded))return;}
     await _sceneRenderer.loadGLB(url);
     _cad.session?.clear?.();
     _cegGraph = null;
@@ -254,7 +257,7 @@ function buildViewerUiBindingsConfig() {
     onThemeChange: (theme) => _sceneRenderer?.setTheme?.(theme || 'NavisDark'),
     onExportGlb: async () => {
       setViewerStatus('Preparing GLB export...', 'active');
-      const res = await _sceneRenderer?.exportGLB?.();
+      const res = await _sceneRenderer?.exportGLB?.(!_cad.hasDocument()&&_routeEngine?.getRoutes().length?_routeEngine.getState():null);
       if (res?.ok) setViewerStatus('GLB download requested (scene.glb)', 'ok');
       else setViewerStatus(`GLB export failed: ${res?.error || 'no 3D geometry'}`, 'error');
     },
@@ -503,7 +506,7 @@ export function initViewerTab() {
   });
   _engineeringScheduler=new EngineeringWorkScheduler();
   _routeEngine = createRouteEngine({preparation:{scheduler:_engineeringScheduler}});
-  _engineeringWorkspace=attachEngineeringWorkspace({engine:_routeEngine,scheduler:_engineeringScheduler,isCadActive:()=>_cad.hasDocument(),status:setViewerStatus,activate:()=>{if(_cad.session?.isDirty?.()&&!globalThis.confirm('Switch from current CAD drawing? Save DXF first if needed.'))return false;_cad.session?.clear?.();refreshScene('piping-workspace');return !_cad.hasDocument();},onRestore:warnings=>{selectComponent(null);refreshScene('engineering-project');setViewerStatus(warnings.length?warnings.join('; '):'Engineering project restored',warnings.length?'active':'ok');}});
+  _engineeringWorkspace=attachEngineeringWorkspace({engine:_routeEngine,getExportSnapshot:()=>({sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine.getState().model}),scheduler:_engineeringScheduler,isCadActive:()=>_cad.hasDocument(),status:setViewerStatus,activate:()=>{if(_cad.session?.isDirty?.()&&!globalThis.confirm('Switch from current CAD drawing? Save DXF first if needed.'))return false;_cad.session?.clear?.();refreshScene('piping-workspace');return !_cad.hasDocument();},onRestore:warnings=>{selectComponent(null);refreshScene('engineering-project');setViewerStatus(warnings.length?warnings.join('; '):'Engineering project restored',warnings.length?'active':'ok');}});
   _routeSpatial = new RouteSpatialClient({scheduler:_engineeringScheduler,onWarning: message => appLogger.warn('ROUTE_SPATIAL_WORKER', {message})});
   _masterDbStore = createMasterDbStore();
   _masterDbResolver = createMasterDbResolver(_masterDbStore);

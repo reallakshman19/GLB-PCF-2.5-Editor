@@ -35,3 +35,29 @@ test('reusable specifications propagate defaults while preserving explicit route
  assert.equal(e.getRoutes()[0].spec.schedule,'60');e.undo();assert.equal(e.getRoutes()[0].spec.schedule,'80');
  }finally{e.dispose();}
 });
+
+import {serializeEngineeringExport,buildEngineeringExportGraph} from '../formats/engineering/export-snapshot.js';
+import {parsePcfText} from '../js/vendor/parsePcfText.js';
+import {normalizePcfModel} from '../js/vendor/normalizePcfModel.js';
+import {graphToGenericComponents} from '../core/geometry/geometry-view.js';
+import {embedEngineeringProject,readEngineeringProject} from '../formats/gltf/engineering-glb-project.js';
+test('PCF component conversion retains actual valve ports and custom attributes',async()=>{
+ const e=createRouteEngine({preparation:{workerFactory:()=>{throw Error('unavailable');}}});try{
+ const routeId=e.startRoute({x:0,y:0,z:0},{size:'150',schedule:'40'});e.addToPoint(routeId,{x:0,y:0,z:3000});
+ await e.executePrepared([{type:'INSERT_PIPE_ATTACHMENT',payload:{routeId,segmentId:e.getActiveRoute().segments[0].id,id:'V',component:'VALVE',stationMm:1500,length:200,size:'150'}}]);
+ const snapshot={model:e.getState().model};
+ const v=graphToGenericComponents(buildEngineeringExportGraph(snapshot)).find(c=>c.id==='V');
+ assert.equal(v.geometry.ep1.z,1400);assert.equal(v.geometry.ep2.z,1600);
+ const result=serializeEngineeringExport('pcf',snapshot),parsed=normalizePcfModel(parsePcfText(result.text));
+ const valve=parsed.components.find(c=>c.type==='VALVE');assert.equal(valve.ep1.z,1400);assert.equal(valve.ep2.z,1600);assert.equal(valve.attributes['ENGINEERING-ID'],'V');
+ }finally{e.dispose();}
+});
+test('GLB embedding retains binary chunk and editable project',()=>{
+ const json=new TextEncoder().encode('{"asset":{"version":"2.0"}}'),size=Math.ceil(json.length/4)*4;
+ const bytes=new Uint8Array(20+size+12),v=new DataView(bytes.buffer);v.setUint32(0,0x46546c67,true);v.setUint32(4,2,true);v.setUint32(8,bytes.length,true);v.setUint32(12,size,true);v.setUint32(16,0x4e4f534a,true);bytes.fill(32,20,20+size);bytes.set(json,20);
+ v.setUint32(20+size,4,true);v.setUint32(24+size,0x004e4942,true);bytes.set([1,2,3,4],28+size);
+ const state={model:{routes:[],components:[],guides:[]},selection:{ids:[]}};
+ assert.equal(readEngineeringProject(bytes),null);
+ const out=embedEngineeringProject(bytes,state);assert.deepEqual([...new Uint8Array(out).slice(-12)],[...bytes.slice(-12)]);
+ assert.deepEqual(readEngineeringProject(out).project.model,state.model);
+});

@@ -117,6 +117,7 @@ function deriveGuidePoints(mappedAnchors) {
 function deriveGeometryByType(component, mappedAnchors) {
   const type = String(component?.type || '').toUpperCase();
   if (type === 'LINE' || type === 'PIPE') return deriveLinear(mappedAnchors);
+  if (['VALVE','FLANGE','REDUCER','REDUCER-CONCENTRIC','REDUCER-ECCENTRIC','GASKET','COUPLING','UNION','STRAINER','FILTER'].includes(type)&&mappedAnchors.some(a=>a.role===AnchorRoles.EP1)&&mappedAnchors.some(a=>a.role===AnchorRoles.EP2))return deriveLinear(mappedAnchors);
   if (type === 'ARC' || type === 'ELBOW' || type === 'BEND') return deriveCurve(mappedAnchors);
   if (type === 'TEE' || type === 'EQUAL-TEE' || type === 'REDUCING-TEE' || type === 'OLET') return deriveTee(mappedAnchors);
   if (type === 'GUIDE' || type === 'SPLINE') {

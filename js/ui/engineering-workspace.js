@@ -4,7 +4,7 @@ const download=(text,name,mime='application/json')=>{
  const url=URL.createObjectURL(new Blob([text],{type:mime})),a=document.createElement('a');
  a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
-export function attachEngineeringWorkspace({engine,activate,isCadActive,status,onRestore,scheduler}){
+export function attachEngineeringWorkspace({engine,activate,isCadActive,status,onRestore,scheduler,getExportSnapshot}){
  const nodes=['hifi-btn-piping','hifi-btn-project-save','hifi-btn-project-open','hifi-btn-project-recover','hifi-input-project','hifi-project-state'].map(id=>document.getElementById(id));
  const [piping,save,open,recover,file,label]=nodes;
  if(nodes.some(n=>!n))return {dispose(){},isPiping:()=>false};
@@ -20,10 +20,10 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
   active=true;piping.classList.add('active');piping.setAttribute('aria-pressed','true');return true;
  };
  const restore=({project,warnings=[]})=>{
-  if(closed)return;
-  if(engine.getRoutes().length&&!globalThis.confirm('Replace current authored piping model? Save a project copy first if needed.'))return;
-  if(!switchPiping())return;
-  client.fork(project.name);engine.replaceProject(project);client.sync(engine.getState());onRestore?.(warnings);
+  if(closed)return false;
+  if(engine.getRoutes().length&&!globalThis.confirm('Replace current authored piping model? Save a project copy first if needed.'))return false;
+  if(!switchPiping())return false;
+  client.fork(project.name);engine.replaceProject(project);client.sync(engine.getState());onRestore?.(warnings);return true;
  };
  on(piping,'click',()=>{if(switchPiping())status('Piping 2.5D mode — plan input creates engineering pipes','ok');});
  on(save,'click',async()=>{try{const text=await client.serialize(engine.getState());if(!closed)download(text,'piping-project.eng25d');client.retry();}catch(e){status(e.message,'error');}});
@@ -42,7 +42,8 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
    dialog.showModal();
   }catch(e){status('Recovery unavailable: '+e.message,'error');}
  });
+ const pcf=document.getElementById('hifi-btn-export-pcf');if(pcf)on(pcf,'click',async()=>{try{const result=await client.export('pcf',getExportSnapshot());if(!closed){download(result.text,result.filename,result.mime);status(result.warning+(result.warnings?.length?' · '+result.warnings.slice(0,3).join('; '):''),'active');}}catch(e){status(e.message,'error');}});
  const disposeInventory=attachInventoryPanel(document.getElementById('hifi-btn-engineering-inventory'),engine,scheduler,status);
  const unsubscribe=engine.subscribe(state=>{if(state.model.routes?.length||state.model.components?.length||state.model.guides?.length||active||client.latest)client.sync(state);});
- return {isPiping:()=>active&&!isCadActive(),async export(kind,snapshot){const result=await client.export(kind,snapshot);if(!closed){download(result.text,result.filename,result.mime);status(result.warning,'active');}},dispose(){closed=true;epoch++;unsubscribe();listeners.forEach(fn=>fn());disposeInventory();client.dispose();}};
+ return {restoreProject:restore,isPiping:()=>active&&!isCadActive(),async export(kind,snapshot){const result=await client.export(kind,snapshot);if(!closed){download(result.text,result.filename,result.mime);status(result.warning,'active');}},dispose(){closed=true;epoch++;unsubscribe();listeners.forEach(fn=>fn());disposeInventory();client.dispose();}};
 }

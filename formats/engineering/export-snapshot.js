@@ -1,3 +1,4 @@
+import {writeEngineeringPcf} from '../pcf/engineering-pcf-writer.js';
 import {pcfComponentsToCeg} from '../pcf/pcf-to-ceg.js';
 import {cegToUxmlXml} from '../uxml/ceg-uxml-bridge.js';
 import {cegToDxf} from '../dxf/ceg-to-dxf.js';
@@ -34,6 +35,7 @@ export function buildEngineeringExportGraph({sourceGraph=null,sourceComponents=[
 }
 export function serializeEngineeringExport(kind,snapshot){
  const graph=buildEngineeringExportGraph(snapshot);
+ if(kind==='pcf'){const result=writeEngineeringPcf(graph);return {...result,filename:'engineering.pcf',mime:'text/plain',warning:'PCF component conversion; '+result.warnings.length+' warnings. Use native project for full editable fidelity.'};}
  if(kind==='uxml')return {text:cegToUxmlXml(graph),filename:'engineering.uxml',mime:'application/xml',warning:'UXML conversion; use Save project for editable route and attachment fidelity'};
  if(kind==='dxf')return {text:cegToDxf(graph),filename:'engineering.dxf',mime:'application/dxf',warning:'DXF centerline conversion; use Save project for full engineering properties and attachment fidelity'};
  throw Error('Unsupported engineering export');

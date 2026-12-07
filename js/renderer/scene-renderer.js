@@ -521,10 +521,10 @@ export class SceneRenderer {
     return Number.isFinite(v.x) && Number.isFinite(v.y) ? { x: v.x, y: v.y } : null;
   }
 
-  async exportGLB() {
+  async exportGLB(engineeringState=null) {
     try {
       const targets = [this._meshGroup, this._symbolGroup].filter((g) => g?.children?.length > 0);
-      const blob = await exportSceneToGLB(targets.length ? targets : this._scene);
+      const blob = await exportSceneToGLB(targets.length ? targets : this._scene,engineeringState);
       triggerSafeBlobDownload(blob, 'scene.glb');
       return { ok: true, size: blob?.size || 0 };
     } catch (err) {
