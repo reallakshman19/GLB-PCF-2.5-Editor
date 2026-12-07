@@ -1,4 +1,4 @@
-import {projectImmutableRoute} from '../../editor/immutable-route-projection.js';
+import {projectImmutableRoute,localProjectionDiff} from '../../editor/immutable-route-projection.js';
 import {routeModelToComponents} from '../../editor/route-engine-utils.js';
 import {stableComponentFingerprint} from './route-render-reconciler.js';
 // One group per immutable route, plus legacy inline components/guides. Only
@@ -11,6 +11,18 @@ export class RouteGroupReconciler{
     const reconcile=(key,source,project)=>{
       const old=this.groups.get(key);
       if(old&&old.source===source){next.set(key,old);return;}
+      if(old&&key.startsWith('route:')){
+        const delta=localProjectionDiff(old.source,source);
+        if(delta){
+          for(const id of delta.removedIds){old.records.delete(id);removedIds.push(id);}
+          for(const c of delta.added){old.records.set(c.id,{comp:c,fp:stableComponentFingerprint(c)});added.push(c);}
+          for(const c of delta.updated){
+            const fp=stableComponentFingerprint(c),prior=old.records.get(c.id);old.records.set(c.id,{comp:c,fp});
+            if(!prior)added.push(c);else if(prior.fp!==fp)updated.push(c);
+          }
+          next.set(key,{source,records:old.records});return;
+        }
+      }
       const components=project(),records=new Map();
       for(const c of components){
         if(!c?.id)continue;

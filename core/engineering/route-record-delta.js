@@ -1,8 +1,11 @@
+import {localRouteChange,routeDependencies,recordLocalRouteChange} from './route-dependencies.js';
 const collections=['nodes','segments','engineering'];
 const same=(a,b)=>a===b||JSON.stringify(a)===JSON.stringify(b);
 export function routeRecordDelta(before,after){
  if(!before||before.id!==after.id)throw Error('Route delta identity mismatch');
  const fields={},unset=[],records={};
+ const local=localRouteChange(before,after);
+ if(local){const index=routeDependencies(after);for(const [k,ids,positions] of [['nodes',local.nodes,index.nodes],['segments',local.segments,index.segments],['engineering',local.attachments,index.attachments]]){const upserts=ids.map(id=>after[k]?.[positions.get(id)]).filter(v=>v&&v!==before[k]?.[positions.get(v.id)]);if(upserts.length)records[k]={upserts,removed:[]};}return {id:after.id,fields,unset,records,fixedTopology:true};}
  for(const k of Object.keys(before))if(!collections.includes(k)&&!Object.hasOwn(after,k))unset.push(k);
  for(const [k,v] of Object.entries(after))if(!collections.includes(k)&&!same(before[k],v))fields[k]=v;
  for(const k of collections){
@@ -21,6 +24,17 @@ export function routeRecordDelta(before,after){
 export function applyRouteRecordDelta(before,delta){
  if(!before||before.id!==delta.id)throw Error('Route delta identity mismatch');
  const route={...before,...delta.fields};
+ if(delta.fixedTopology&&Object.keys(delta.fields).length===0&&delta.unset.length===0){
+  const index=routeDependencies(before),changed={nodes:[],segments:[],attachments:[]};
+  for(const [k,d] of Object.entries(delta.records)){
+   const positions=k==='nodes'?index.nodes:k==='segments'?index.segments:k==='engineering'?index.attachments:null;
+   if(!positions||d.unset||d.order||d.append||d.removed.length)throw Error('Invalid fixed topology delta');
+   const values=before[k].slice();
+   for(const v of d.upserts){const i=positions.get(v.id),old=values[i];if(i===undefined||!old)throw Error('Unknown fixed topology record');if(k==='segments'&&(old.from!==v.from||old.to!==v.to)||k==='engineering'&&(JSON.stringify(old.ports)!==JSON.stringify(v.ports)||old.anchor?.segmentId!==v.anchor?.segmentId))throw Error('Fixed topology dependency changed');values[i]=v;changed[k==='engineering'?'attachments':k].push(v.id);}
+   route[k]=values;
+  }
+  return recordLocalRouteChange(before,route,changed);
+ }
  for(const k of delta.unset)delete route[k];
  for(const [k,d] of Object.entries(delta.records)){
   if(!collections.includes(k))throw Error('Unknown route collection');

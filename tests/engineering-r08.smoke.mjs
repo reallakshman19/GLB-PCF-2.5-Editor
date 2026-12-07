@@ -60,3 +60,21 @@ test('immutable projection reuses unaffected pipe and shares render projection',
  const diff=group.diff(e.getState().model);assert.ok(diff.updated.some(c=>c===second[0]));assert.ok(!diff.updated.some(c=>c.id===second[2].id));
  }finally{e.dispose();}
 });
+
+import {localProjectionDiff} from '../editor/immutable-route-projection.js';
+import {routeSegmentRecords,updateLocalSpatialSegments} from '../runtime/engineering/spatial-segment-delta.js';
+import {applyRouteRecordDelta} from '../core/engineering/route-record-delta.js';
+test('fixed topology delta drives localized projection and spatial updates',()=>{
+ const e=createRouteEngine();try{
+ const id=e.createPolyline(Array.from({length:21},(_,i)=>({x:i*100,y:0,z:0})),{size:'150'});
+ const old=e.getActiveRoute(),prior=projectImmutableRoute(old),published=routeSegmentRecords(old);
+ e.moveNode(id,old.nodes[10].id,{dx:0,dy:0,dz:100});
+ const next=e.getActiveRoute(),d=routeRecordDelta(old,next);
+ assert.equal(d.fixedTopology,true);assert.equal(d.records.nodes.upserts.length,1);
+ const applied=applyRouteRecordDelta(old,d);assert.deepEqual(applied,next);
+ assert.deepEqual(projectImmutableRoute(applied),routeModelToComponents([next]));
+ const diff=localProjectionDiff(old,applied);assert.equal(diff.updated.length,2);assert.equal(diff.added.length,3);
+ assert.equal(projectImmutableRoute(applied)[0],prior[0]);
+ const spatial=updateLocalSpatialSegments(old,applied,published);assert.equal(spatial.upserts.length,2);assert.deepEqual(published,routeSegmentRecords(next));
+ }finally{e.dispose();}
+});

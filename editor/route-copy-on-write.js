@@ -1,23 +1,23 @@
+import {routeDependencies,recordLocalRouteChange,routeNode} from '../core/engineering/route-dependencies.js';
 import {classifySegmentOrientation} from './route-metrics.js';
 // Model records are immutable after publication. Copy only changed records;
 // the route arrays are compatibility views, not a second mutation authority.
 export function copyRouteNodes(route,ids,transform){
- const selected=new Set(ids),changed=new Map();
- const nodes=route.nodes.map(n=>{
-  if(!selected.has(n.id))return n;
-  const next=transform({...n});changed.set(n.id,next);return next;
- });
+ const index=routeDependencies(route),nodes=route.nodes.slice(),changed=new Set(),affected=new Set();
+ for(const id of new Set(ids)){
+  const i=index.nodes.get(id);if(i===undefined)continue;
+  nodes[i]=transform({...nodes[i]});changed.add(id);
+  for(const sid of index.incident.get(id)||[])affected.add(sid);
+ }
  if(!changed.size)return null;
  const segments=route.segments.slice();
- const index=new Map(nodes.map(n=>[n.id,n]));
- for(let i=0;i<segments.length;i++){
-  const s=segments[i];if(!changed.has(s.from)&&!changed.has(s.to))continue;
-  const a=index.get(s.from),b=index.get(s.to);
+ for(const id of affected){
+  const i=index.segments.get(id),s=segments[i],a=nodes[index.nodes.get(s.from)],b=nodes[index.nodes.get(s.to)];
   if(!a||!b)continue;
   const orientation=classifySegmentOrientation(a,b);
   if(orientation!==s.orientation)segments[i]={...s,orientation};
  }
- return {...route,nodes,segments};
+ return recordLocalRouteChange(route,{...route,nodes,segments},{nodes:[...changed]});
 }
 export function copyRouteForProperty(route,{id,segmentId}={}){
  if(id||segmentId){
@@ -25,7 +25,7 @@ export function copyRouteForProperty(route,{id,segmentId}={}){
   const entries=route[key]||[],i=entries.findIndex(v=>v.id===target);
   if(i<0)throw Error('Engineering entity no longer exists');
   const next=entries.slice();next[i]=structuredClone(next[i]);
-  return {...route,[key]:next};
+  return recordLocalRouteChange(route,{...route,[key]:next},id?{attachments:[id]}:{segments:[segmentId]});
  }
  return {...route,spec:structuredClone(route.spec||{}),...(route.specTemplateId?{specOverrides:structuredClone(route.specOverrides||{})}:{})};
 }

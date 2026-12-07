@@ -71,7 +71,7 @@ function orthogonalElbowControl(prevNode, cornerNode, nextNode, length = null) {
 }
 export const ensureRouteFlags = (route) => { route.convertedBendNodes ||= []; route.convertedTeeNodes ||= []; return route; };
 export const isSamePoint = (a, b, eps = 0.001) => !!a && !!b && Math.abs(a.x - b.x) <= eps && Math.abs(a.y - b.y) <= eps && Math.abs(a.z - b.z) <= eps;
-function isTurnBetween(nodeIndex, prevSeg, nextSeg, eps = 0.001) {
+export function isTurnBetween(nodeIndex, prevSeg, nextSeg, eps = 0.001) {
   if (!prevSeg || !nextSeg) return false;
   const a = nodeIndex[prevSeg.from], b = nodeIndex[prevSeg.to], c = nodeIndex[nextSeg.to];
   if (!a || !b || !c) return false;
@@ -213,13 +213,26 @@ export function normalizeInlineComponent(payload = {}, state) {
     metadata: { source: payload, squareText: null, squarePos: null, circleText: null, circleCoord: null, warnings: [] },
   };
 }
-function routeSegmentToComponent(route, segment, nodeIndex) {
+export function routeSegmentToComponent(route, segment, nodeIndex) {
   const ep1 = clonePoint(nodeIndex[segment.from]), ep2 = clonePoint(nodeIndex[segment.to]), bore = parseBore({...route.spec,...segment.properties});
   return { id: `route:${route.id}:seg:${segment.id}`, type: segment.kind || 'PIPE', label: `${segment.kind || 'PIPE'} ${segment.id}`, geometry: { origin: midpoint(ep1, ep2), ep1, ep2, cp: null, bp: null, bore, size: null }, attributes: { ...engineeringAttributes(route.spec,segment.properties), SOURCE: 'route-engine', ROUTE_ID: route.id, SEGMENT_ID: segment.id, ORIENTATION: segment.orientation || classifySegmentOrientation(ep1, ep2), 'PIPELINE-REFERENCE': route.spec?.pipeline || route.spec?.pipelineRef || 'ROUTE-AUTHORED' }, metadata: { source: { routeId: route.id, segmentId: segment.id }, squareText: null, squarePos: null, circleText: null, circleCoord: null, warnings: [] } };
 }
-function routeCornerToElbow(route, prevSeg, nextSeg, nodeIndex) {
+export function routeCornerToElbow(route, prevSeg, nextSeg, nodeIndex) {
   const prevNode = clonePoint(nodeIndex[prevSeg.from]), cornerNode = clonePoint(nodeIndex[prevSeg.to]), nextNode = clonePoint(nodeIndex[nextSeg.to]), elbow = orthogonalElbowControl(prevNode, cornerNode, nextNode), bore = parseBore(route.spec);
   return { id: `route:${route.id}:elbow:${prevSeg.id}:${nextSeg.id}`, type: 'ELBOW', label: `ELBOW ${route.id}`, geometry: { origin: clonePoint(cornerNode), ep1: elbow.ep1, ep2: elbow.ep2, cp: elbow.cp, bp: null, bore, size: null }, attributes: { ...engineeringAttributes(route.spec), SOURCE: 'route-engine', ROUTE_ID: route.id, PREV_SEGMENT_ID: prevSeg.id, NEXT_SEGMENT_ID: nextSeg.id, 'PIPELINE-REFERENCE': route.spec?.pipeline || route.spec?.pipelineRef || 'ROUTE-AUTHORED' }, metadata: { source: { routeId: route.id, nodeId: prevSeg.to }, squareText: null, squarePos: null, circleText: null, circleCoord: null, warnings: [] } };
+}
+export function routeAttachmentToComponent(route,record,attachmentLookup){
+  const g=resolvePipeAttachment(route,record,attachmentLookup),p={...route.spec,...record.payload,...record.properties,point:g.origin,ep1:g.ep1,ep2:g.ep2,bp:g.bp,routeId:route.id};
+  const comp=normalizeInlineComponent(p,{model:{routes:[route]},selection:{activeRouteId:route.id}});
+  comp.attributes={...comp.attributes,...engineeringAttributes(route.spec,{...record.payload,...record.properties}),ENGINEERING_ATTACHMENT_ID:record.id};
+  comp.geometry.pipeAxis=g.axis||null;
+  comp.metadata.attachment=record.anchor;comp.metadata.ports=record.ports||null;comp.metadata.restraints=record.restraints||[];
+  if(record.type==='SUPPORT'){
+    comp.attributes['SUPPORT-KIND']=record.payload.supportType||record.payload.subtype||'REST';
+    comp.attributes['SUPPORT-NAME']=record.payload.supportName||record.payload.id;
+  }
+  if(g.warning){comp.metadata.warnings=[g.warning];comp.attributes['ENGINEERING-WARNING']=g.warning;}
+  return comp;
 }
 export function routeModelToComponents(routes = [], inlineComponents = [], guides = [], memo=null) {
   const components = [];
@@ -228,17 +241,7 @@ export function routeModelToComponents(routes = [], inlineComponents = [], guide
     for (const seg of route.segments || []) components.push(memo?memo.segment(seg,()=>routeSegmentToComponent(route,seg,nodeIndex)):routeSegmentToComponent(route,seg,nodeIndex));
     const attachmentLookup=route.engineering?.length?createAttachmentLookup(route):null;
     for(const record of route.engineering||[]){
-      const g=resolvePipeAttachment(route,record,attachmentLookup),p={...route.spec,...record.payload,...record.properties,point:g.origin,ep1:g.ep1,ep2:g.ep2,bp:g.bp,routeId:route.id};
-      const comp=normalizeInlineComponent(p,{model:{routes:[route]},selection:{activeRouteId:route.id}});
-      comp.attributes={...comp.attributes,...engineeringAttributes(route.spec,{...record.payload,...record.properties}),ENGINEERING_ATTACHMENT_ID:record.id};
-      comp.geometry.pipeAxis=g.axis||null;
-      comp.metadata.attachment=record.anchor;comp.metadata.ports=record.ports||null;comp.metadata.restraints=record.restraints||[];
-      if(record.type==='SUPPORT'){
-        comp.attributes['SUPPORT-KIND']=record.payload.supportType||record.payload.subtype||'REST';
-        comp.attributes['SUPPORT-NAME']=record.payload.supportName||record.payload.id;
-      }
-      if(g.warning){comp.metadata.warnings=[g.warning];comp.attributes['ENGINEERING-WARNING']=g.warning;}
-      components.push(comp);
+      components.push(routeAttachmentToComponent(route,record,attachmentLookup));
     }
     const converted=new Set(route.convertedBendNodes||[]);
     for (let i = 1; i < (route.segments || []).length; i++) {
