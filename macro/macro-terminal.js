@@ -1,4 +1,4 @@
-import { executeMacro, executeMacroScriptReport, lintMacroScript } from './macro-engine.js';
+import { executeMacro, executeMacroScriptReport, executeMacroAsync, executeMacroScriptReportAsync, lintMacroScript } from './macro-engine.js';
 import { formatMacroScriptSummary } from './macro-script-report.js';
 import { formatMacroScriptLintSummary } from './macro-script-lint.js';
 import { createMacroScriptRunBlockedReport, formatMacroScriptRunBlockedSummary, normalizeMacroScriptRunOptions, shouldRunMacroScriptAfterLint } from './macro-script-run-policy.js';
@@ -332,7 +332,29 @@ export function initMacroTerminal(options) {
   }
 
   el.scriptToggle.addEventListener('click', () => toggleScriptPanel());
-  el.runScriptBtn.addEventListener('click', () => runScript(getScript(), { stopOnError: Boolean(el.scriptStopOnError.checked), lintBeforeRun: Boolean(el.scriptLintBeforeRun.checked), sourceName: 'macro-terminal-panel' }));
+  let uiTail=Promise.resolve();
+  const enqueueUi=fn=>{const p=uiTail.then(fn,fn);uiTail=p.catch(()=>{});return p;};
+  const executeInputLineAsync=line=>enqueueUi(async()=>{
+    setStatus('active','Executing macro command…');log('> '+line,'#94a3b8');
+    try{const result=await executeMacroAsync(line,ctx);applyResult(result,line);setStatus('idle',result?.message||'Macro command executed');return {ok:true,result};}
+    catch(e){log('✗ '+e.message,'#ef4444');setStatus('error',e.message);updateBadges();return {ok:false,error:e.message};}
+  });
+  const runScriptAsync=(script,options={})=>enqueueUi(async()=>{
+    const opts=normalizeMacroScriptRunOptions({...options,sourceName:options.sourceName||'macro-terminal-script'});
+    const lintReport=opts.lintBeforeRun?lintScript(script,{sourceName:opts.sourceName+'-preflight',enforceKnownCommands:true}):null;
+    if(!shouldRunMacroScriptAfterLint(lintReport,opts).ok){
+      // Existing opt-in lint policy remains unchanged.
+      return runScript(script,options);
+    }
+    setStatus('active','Executing macro script…');
+    const report=await executeMacroScriptReportAsync(script,ctx,{...opts,onResult:entry=>{
+      log('> ['+entry.line+'] '+entry.command,'#94a3b8');
+      if(entry.ok)applyResult(entry.result,entry.command);else log('✗ ['+entry.line+'] '+entry.error?.message,'#ef4444');
+    }});
+    lastScriptReport=report;lastScriptRunBlockedReport=null;
+    const summary=formatMacroScriptSummary(report);log(summary,report.ok?'#4ade80':'#ef4444');setStatus(report.ok?'idle':'error',summary);updateBadges();return report;
+  });
+  el.runScriptBtn.addEventListener('click',()=>runScriptAsync(getScript(),{stopOnError:Boolean(el.scriptStopOnError.checked),lintBeforeRun:Boolean(el.scriptLintBeforeRun.checked),sourceName:'macro-terminal-panel'}));
   el.scriptExample.addEventListener('click', () => { setScript(buildMacroScriptExample()); toggleScriptPanel(true); });
   el.scriptLint.addEventListener('click', () => lintScript(getScript(), { sourceName: 'macro-terminal-panel-lint' }));
   el.scriptClear.addEventListener('click', () => setScript(''));
@@ -366,7 +388,7 @@ export function initMacroTerminal(options) {
       inputHistory.unshift(line);
       hIdx = -1;
       el.input.value = '';
-      executeInputLine(line);
+      executeInputLineAsync(line);
       return;
     }
     if (e.key === 'ArrowUp') { e.preventDefault(); hIdx = Math.min(hIdx + 1, inputHistory.length - 1); el.input.value = inputHistory[hIdx] || ''; return; }
@@ -421,7 +443,7 @@ export function initMacroTerminal(options) {
   };
 
   return {
-    host, ctx, executeInputLine, updateBadges, recordCadMacro, appendScriptLine, runScript, lintScript, setScript, getScript, toggleScriptPanel, exportLastReport, exportMacroReport,
+    host, ctx, executeInputLine, executeInputLineAsync, updateBadges, recordCadMacro, appendScriptLine, runScript, runScriptAsync, lintScript, setScript, getScript, toggleScriptPanel, exportLastReport, exportMacroReport,
     exportLastLintReport, exportLastRunBlockedReport, getLastScriptReport: () => lastScriptReport, getLastScriptLintReport: () => lastScriptLintReport,
     getLastScriptRunBlockedReport: () => lastScriptRunBlockedReport, getScriptLibrary, saveCurrentScriptToLibrary, loadScriptFromLibrary,
     deleteScriptFromLibrary, updateScriptLibraryEntryMetadata, exportScriptLibrary, importScriptLibraryFromJson, importScriptLibraryFromFile,

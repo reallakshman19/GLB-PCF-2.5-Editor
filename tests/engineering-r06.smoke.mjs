@@ -57,3 +57,22 @@ test('native project restores undo and redo delta history including network link
  assert.equal(f.undo(),true);assert.equal(f.getActiveRoute().nodes.length,1);
  }finally{e.dispose();f.dispose();}
 });
+
+import {executeMacro,executeMacroAsync,executeMacroScriptReportAsync} from '../macro/macro-engine.js';
+import {Worker} from 'node:worker_threads';
+function routeWorker(){
+ const w=new Worker(new URL('./engineering-worker-thread.mjs',import.meta.url),{workerData:{module:new URL('../runtime/engineering/route-preparation-worker.js',import.meta.url).href}});
+ const a={postMessage:m=>w.postMessage(m),terminate:()=>w.terminate()};w.on('message',data=>a.onmessage?.({data}));w.on('error',e=>a.onerror?.(e));return a;
+}
+test('async macro LINE and MOVE use real worker and preserve sequential context',async()=>{
+ const e=createRouteEngine({preparation:{workerFactory:routeWorker}}),ctx={getRouteEngine:()=>e};
+ try{
+ const result=await executeMacroAsync('LINE START=0,0,0 Z1000 SIZE=150',ctx);
+ const route=e.getRoutes().find(r=>r.id===result.routeId);
+ assert.equal(route.nodes[1].z,1000);
+ const report=await executeMacroScriptReportAsync('MOVE '+route.nodes[1].id+' 0,0,100 ROUTE='+route.id+'\nROUTE_INFO ROUTE='+route.id,ctx);
+ assert.equal(report.successCount,2);assert.equal(e.getRoutes()[0].nodes[1].z,1100);
+ const sync=executeMacro('LINE START=0,0,0 X100 SIZE=80',ctx);
+ assert.ok(sync.routeId);assert.equal(e.getRoutes().length,2);
+ }finally{e.dispose();}
+});

@@ -1,3 +1,4 @@
+import {ASYNC_ROUTE_CONTEXT} from './macro-prepared-route.js';
 import {
   registerBuiltinCommands,
   getCommandHandler,
@@ -133,4 +134,30 @@ export function executeMacroScript(script, context) {
 
 export function stripComments(line) {
   return stripMacroComments(line);
+}
+
+// Ordered async entry point used by the live terminal. Legacy callers retain
+// the synchronous API; only explicitly migrated route commands await workers.
+export async function executeMacroAsync(line,context={}){
+ const previous=context[ASYNC_ROUTE_CONTEXT];context[ASYNC_ROUTE_CONTEXT]=true;
+ try{return await executeMacro(line,context);}
+ finally{if(previous===undefined)delete context[ASYNC_ROUTE_CONTEXT];else context[ASYNC_ROUTE_CONTEXT]=previous;}
+}
+export async function executeMacroScriptReportAsync(script,context={},options={}){
+ const entries=splitMacroScript(script),report=createMacroScriptReport(options);
+ report.linesTotal=entries.length;
+ for(const entry of entries){
+  let item;
+  try{item={...entry,ok:true,result:await executeMacroAsync(entry.command,context)};}
+  catch(e){item={...entry,ok:false,error:normalizeMacroScriptError(e)};}
+  appendMacroScriptResult(report,item);
+  // Result application must precede subsequent commands that consume the
+  // component list or route context.
+  await options.onResult?.(item);
+  if(!item.ok&&report.stopOnError)break;
+  await new Promise(resolve=>setTimeout(resolve,0));
+ }
+ finalizeMacroScriptReport(report,{linesTotal:entries.length,finishedAt:options.finishedAt});
+ if(options.throwOnError&&!report.ok){const e=Error(report.results.find(r=>!r.ok)?.error?.message||'Macro script failed');e.report=report;throw e;}
+ return report;
 }

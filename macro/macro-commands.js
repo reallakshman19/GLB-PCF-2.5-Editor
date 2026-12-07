@@ -1,3 +1,4 @@
+import {afterRouteOperation,createMacroPolyline,dispatchMacroRouteEdit} from './macro-prepared-route.js';
 import { beginRoute, consumePendingElbow, requireActiveRoute, routeEnd, routeQueueElbow, routeRunDelta, routeStart } from './macro-route.js';
 import { parseDraftCommandOrThrow } from '../editor/draft-command-parser.js';
 import { validateMatrixInput } from './validate-matrix-input.js';
@@ -148,8 +149,7 @@ function routeEdit(name, usage, args, ctx, apply, data = () => ({})) {
   const routeEngine = routeEditEngineOrThrow(ctx);
   const routeId = routeIdFromOptsOrActive(routeEngine, opts, name, ctx);
   const payload = data(values, opts, routeEngine, routeId);
-  apply(routeEngine, routeId, payload, opts);
-  return routeEditResult(name, { ...payload, routeId, routeSnapshot: routeSnapshot(routeById(routeEngine, routeId)) });
+  return afterRouteOperation(dispatchMacroRouteEdit(routeEngine,ctx,name,routeId,payload,apply,opts),()=>routeEditResult(name,{...payload,routeId,routeSnapshot:routeSnapshot(routeById(routeEngine,routeId))}));
 }
 
 export function registerBuiltinCommands() {
@@ -158,11 +158,11 @@ export function registerBuiltinCommands() {
     const points = routePoints(args, ctx, 'POLYLINE', 'POLYLINE requires point arguments, START= + draft-tokens, or matrix input');
     if (points.length < 2) throw new Error('POLYLINE requires at least two valid points');
     const opts = parseKV(args), routeEngine = routeEngineOrThrow(ctx), spec = buildPipelineSpec(opts, ctx);
-    const routeId = routeEngine.createPolyline(points, spec, { source: 'macro-polyline' });
-    const route = routeEngine.getRoutes?.().find((r) => r.id === routeId) || null;
-    if (!route) throw new Error('Failed to create POLYLINE route');
-    updateRouteMacroContext(ctx, points, route);
-    return { message: `POLYLINE created route ${routeId} with ${(route.segments || []).length} segments`, routeId, points, segments: routeSegmentRefs(route) };
+    return afterRouteOperation(createMacroPolyline(routeEngine,ctx,points,spec,{source:'macro-polyline'}),routeId=>{
+      const route=routeEngine.getRoutes?.().find(r=>r.id===routeId)||null;
+      if(!route)throw Error('Failed to create POLYLINE route');updateRouteMacroContext(ctx,points,route);
+      return {message:`POLYLINE created route ${routeId} with ${(route.segments||[]).length} segments`,routeId,points,segments:routeSegmentRefs(route)};
+    });
   });
   register('SPLINE_GUIDE', (args, ctx) => {
     const points = routePoints(args, ctx, 'SPLINE_GUIDE', 'SPLINE_GUIDE requires point arguments or START= + draft-tokens');
@@ -333,11 +333,11 @@ export function registerBuiltinCommands() {
   register('START', (args, ctx) => { requireArgs(args, 1, 'START x,y,z'); const pt = parseXYZ(args[0], ctx); routeStart(ctx, pt); return { message: `ROUTE start set at ${pt.x},${pt.y},${pt.z}` }; });
   register('LINE', (args, ctx) => {
     const resolved = resolveMacroLine(args, ctx), routeEngine = routeEngineOrThrow(ctx), spec = buildPipelineSpec(resolved.opts, ctx);
-    const routeId = routeEngine.createPolyline(resolved.points, spec, { source: 'macro-line', token: resolved.token, mode: resolved.mode });
-    const route = routeEngine.getRoutes?.().find((r) => r.id === routeId) || null;
-    if (!route) throw new Error('Failed to create LINE route');
-    updateRouteMacroContext(ctx, resolved.points, route);
-    return { message: `LINE created route ${routeId} from ${summarizePoint(resolved.startPoint)} to ${summarizePoint(resolved.endPoint)}`, routeId, points: resolved.points, segments: routeSegmentRefs(route) };
+    return afterRouteOperation(createMacroPolyline(routeEngine,ctx,resolved.points,spec,{source:'macro-line',token:resolved.token,mode:resolved.mode}),routeId=>{
+      const route=routeEngine.getRoutes?.().find(r=>r.id===routeId)||null;
+      if(!route)throw Error('Failed to create LINE route');updateRouteMacroContext(ctx,resolved.points,route);
+      return {message:`LINE created route ${routeId} from ${summarizePoint(resolved.startPoint)} to ${summarizePoint(resolved.endPoint)}`,routeId,points:resolved.points,segments:routeSegmentRefs(route)};
+    });
   });
   register('RUN', (args, ctx) => {
     requireArgs(args, 1, 'RUN dx,dy,dz');
