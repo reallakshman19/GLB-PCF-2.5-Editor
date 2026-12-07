@@ -243,7 +243,7 @@ try{
   await network.locator('select').nth(0).selectOption(uiFixture.aEnd);
   await network.getByRole('button',{name:'Find nearby pipe ends',exact:true}).click();
   const target=network.locator('select').nth(1);
-  await target.locator('option').filter({hasText:'browser-join'}).first().waitFor();
+  await target.locator('option').filter({hasText:'browser-join'}).first().waitFor({state:'attached'});
   const match=await target.locator('option').evaluateAll(opts=>opts.find(o=>o.textContent.includes('browser-join'))?.value);
   if(match===undefined)throw Error('No actual indexed endpoint in join UI');
   await target.selectOption(match);await network.getByRole('button',{name:'Join selected routes',exact:true}).click();
