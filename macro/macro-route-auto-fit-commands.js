@@ -1,3 +1,5 @@
+import {ASYNC_ROUTE_CONTEXT,afterRouteOperation} from './macro-prepared-route.js';
+import {createCommand,CommandTypes} from '../editor/command-types.js';
 import {
   parseMacroRouteKv,
   routeById,
@@ -37,7 +39,8 @@ function autoFit(kind, args, ctx, apply) {
     provenance: opts.PROVENANCE || 'macro-route-auto-fit',
     matchKey: opts.MATCHKEY || opts.MATCH_KEY,
   });
-  const result = apply(routeEngine, payload);
+  const result=ctx[ASYNC_ROUTE_CONTEXT]&&routeEngine.executeAsync?routeEngine.executeAsync(createCommand(kind==='AUTO_BEND'?CommandTypes.AUTO_BEND:CommandTypes.AUTO_TEE,payload,{source:'macro-'+kind.toLowerCase()})):apply(routeEngine,payload);
+  return afterRouteOperation(result,()=>{
   const components = Array.isArray(result) ? result : (routeEngine.getInlineComponents?.() || routeEngine.getState?.()?.model?.components || []);
   return {
     ...routeEditResult(kind, {
@@ -48,7 +51,7 @@ function autoFit(kind, args, ctx, apply) {
     }),
     components,
     componentCount: components.length,
-  };
+  };});
 }
 
 function applyAutoBend(routeEngine, payload) {

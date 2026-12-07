@@ -1,3 +1,4 @@
+import {prepareAuxiliaryCommand} from '../../editor/auxiliary-engineering-command.js';
 import {applyRouteRecordDelta} from '../../core/engineering/route-record-delta.js';
 import {prepareRouteCommand} from '../../editor/scoped-route-command.js';
 import {prepareNetworkTransaction} from '../../core/engineering/network-transaction.js';
@@ -67,7 +68,7 @@ export class RoutePreparationClient{
     this.worker?.terminate();this.worker=null;this.cached=new WeakMap();
     try{this.warn(reason);}catch{}
     if(this.current.prime){this.finish(null,false);return;}
-    try{const capture=this.current.capture;this.finish(null,capture.kind==='network'?prepareNetworkTransaction(capture):prepareRouteCommand(capture));}catch(e){this.finish(e);}
+    try{const capture=this.current.capture;this.finish(null,capture.kind==='network'?prepareNetworkTransaction(capture):capture.kind==='auxiliary'?prepareAuxiliaryCommand(capture):prepareRouteCommand(capture));}catch(e){this.finish(e);}
   }
   dispose(){
     this.closed=true;clearTimeout(this.timer);this.worker?.terminate();this.worker=null;this.cached=new WeakMap();

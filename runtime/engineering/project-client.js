@@ -48,16 +48,16 @@ export class EngineeringProjectClient{
    const delta=projectChangeSet(this.saved?.model,target.model,{compact:true});
    const history=historyChangeSet(this.saved?.history,target.history,{compact:true});
    const persist=()=>this.request('persist',{projectId,baseRevision,revision:baseRevision+1,name:target.name,selection:target.selection,...delta,changes:[...delta.changes,...history.changes],historyManifest:history.manifest});
-   const result=this.scheduler?await new Promise((resolve,reject)=>{this.cancelLease=this.scheduler.acquire({priority:5,background:true,service:'project-recovery'},release=>{persist().then(resolve,reject).finally(release);});}):await persist();
+   const result=this.scheduler?await new Promise((resolve,reject)=>{this.rejectLease=reject;this.cancelLease=this.scheduler.acquire({priority:5,background:true,service:'project-recovery'},release=>{this.rejectLease=null;persist().then(resolve,reject).finally(release);});}):await persist();
    if(this.projectId===projectId){this.ack=result.revision;this.saved=target;this.status({state:this.latest===target?'saved':'pending',revision:this.ack,updatedAt:result.updatedAt});}
   }catch(e){
-   if(this.projectId===projectId){
+   if(!this.closed&&this.projectId===projectId){
     // Unknown outcome: never replay to the same revision. New recovery copy
     // includes all current records and cannot overwrite the previous project.
     this.projectId=uid();this.ack=0;this.saved=null;this.failed=true;
     this.status({state:'warning',message:e.message});
    }
-  }finally{this.flight=false;this.cancelLease=null;if(!this.failed&&!this.closed)this.schedule();}
+  }finally{this.flight=false;this.cancelLease=null;this.rejectLease=null;if(!this.failed&&!this.closed)this.schedule();}
  }
  retry(){this.failed=false;this.schedule();}
  async export(kind,snapshot){try{return await this.request('export',{kind,snapshot});}catch{const {serializeEngineeringExport}=await import('../../formats/engineering/export-snapshot.js');return serializeEngineeringExport(kind,snapshot);}}
@@ -70,5 +70,5 @@ export class EngineeringProjectClient{
   catch{validateProject(project);return JSON.stringify(project);}
  }
  fork(name='Piping project'){this.projectId=uid();this.name=name;this.ack=0;this.saved=null;this.latest=null;this.failed=false;}
- dispose(){this.closed=true;clearTimeout(this.timer);this.cancelLease?.();this.transportFailure('Project client closed');}
+ dispose(){this.closed=true;clearTimeout(this.timer);this.cancelLease?.();this.rejectLease?.(Error('Project client closed'));this.transportFailure('Project client closed');}
 }

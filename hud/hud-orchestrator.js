@@ -198,7 +198,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
         store.patch({ modifyDraft: { ...(state.modifyDraft || {}), [field]: value }, errors: [] });
       }
     },
-    commitModify: () => {
+    commitModify: async () => {
       const state = store.getState();
       if (state.mode !== 'modify-tool') return;
       const sel = shellApi.getSelectedComponent?.();
@@ -208,19 +208,21 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
       const routeId = sel.metadata?.routeId || attrs.ROUTE_ID;
       const segmentId = sel.metadata?.segmentId || attrs.SEGMENT_ID;
       const nodeId = sel.metadata?.source?.nodeId;
-      if (state.activeTool === 'ROTATE' && routeId) {
-        engine.execute({ type: 'ROUTE_ROTATE', payload: { routeId, compId: sel.id, angleDeg: Number(state.modifyDraft?.angle) || 90, axis: state.modifyDraft?.around || 'Z' }, meta: { source: 'hud-rotate' } });
+      const current=()=>shellApi.getRouteEngine?.()===engine&&!_isCadActive?.()&&store.getState().mode==='modify-tool'&&store.getState().activeTool===state.activeTool&&shellApi.getSelectedComponent?.()?.id===sel.id;
+      const run=command=>engine.executeAsync?engine.executeAsync(command,{isCurrent:current}):engine.execute(command);
+      try{if (state.activeTool === 'ROTATE' && routeId) {
+        const result=await run(createCommand(CommandTypes.ROUTE_ROTATE,{routeId,pivot:sel.geometry?.origin,angle:Number(state.modifyDraft?.angle)||90,axis:state.modifyDraft?.around||'Z'},{source:'hud-rotate'}));if(!result)return;
         store.patch({ activeTool: null, modifyDraft: null, mode: 'idle', errors: [] });
       } else if (state.activeTool === 'DELETE') {
         if (routeId) {
-          if(routeAttrs.ENGINEERING_ATTACHMENT_ID)engine.execute({type:CommandTypes.DELETE_PIPE_ATTACHMENT,payload:{routeId,id:routeAttrs.ENGINEERING_ATTACHMENT_ID},meta:{source:'hud-delete'}});
-        else engine.execute({ type: 'ROUTE_DELETE', payload: segmentId ? { routeId, segmentId } : (nodeId ? { routeId, nodeId } : { routeId }), meta: { source: 'hud-delete' } });
+          const command=attrs.ENGINEERING_ATTACHMENT_ID?createCommand(CommandTypes.DELETE_PIPE_ATTACHMENT,{routeId,id:attrs.ENGINEERING_ATTACHMENT_ID},{source:'hud-delete'}):createCommand(CommandTypes.ROUTE_DELETE,segmentId?{routeId,segmentId}:nodeId?{routeId,nodeId}:{routeId},{source:'hud-delete'});
+          if(!await run(command))return;
           shellApi.selectComponent?.(null, null, 'hud-delete');
         } else if (shellApi.deleteSelectedRouteComponent) {
           shellApi.deleteSelectedRouteComponent();
         }
         store.patch({ activeTool: null, modifyDraft: null, mode: 'idle', errors: [] });
-      }
+      }}catch(err){if(current())store.patch({errors:[String(err?.message||err)]});}
     },
     commitLine: () => { if (store.getState().mode === 'line-draw') commitCurrentLine(); },
     repeatLine: () => {
@@ -401,11 +403,11 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
       } else if (state.activeTool === 'BREAK' && segmentId) {
         const point=pickPlane(ev, hit.comp.geometry.origin.z) || hit.comp.geometry.origin;
         const placement=await resolveRouteBreakPlacement({shellApi,engine,routeId,segmentId,point});
-        if(clickEpoch!==breakEpoch||store.getState()!==state||shellApi.getRouteEngine?.()!==engine||_isCadActive?.())return;
+        if(clickEpoch!==breakEpoch||store.getState().mode!==state.mode||store.getState().activeTool!==state.activeTool||shellApi.getRouteEngine?.()!==engine||_isCadActive?.())return;
         if(!placement){store.patch({errors:['Pipe changed; select the segment again.']});return;}
         if(placement.endpoint){store.patch({errors:['Selected point is already a pipe endpoint.']});return;}
         if(engine.executePrepared){
-          const current=()=>clickEpoch===breakEpoch&&store.getState()===state&&shellApi.getRouteEngine?.()===engine&&!_isCadActive?.();
+          const current=()=>clickEpoch===breakEpoch&&store.getState().mode===state.mode&&store.getState().activeTool===state.activeTool&&shellApi.getRouteEngine?.()===engine&&!_isCadActive?.();
           if(!await commitPreparedBreak(engine,routeId,segmentId,placement.point,current))return;
         }else engine.breakSegment(routeId, segmentId, placement.point, { source: 'hud-break' });
         store.patch({ activeTool: null, mode: 'idle' });

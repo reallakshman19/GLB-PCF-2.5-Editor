@@ -32,3 +32,20 @@ test('compact recovery writes local route and history deltas and restores mixed 
  e.replaceProject(restored.project);assert.equal(e.redo(),true);assert.equal(e.getActiveRoute().nodes[501].z,75);e.undo();e.undo();assert.equal(e.getActiveRoute().nodes[500].z,0);
  }finally{e.dispose();}
 });
+
+import {executeMacroAsync} from '../macro/macro-engine.js';
+test('auxiliary commands execute through real worker and preserve unrelated route identity',async()=>{
+ const e=createRouteEngine({preparation:{workerFactory:realWorker}});
+ try{
+ const a=e.startRoute({x:0,y:0,z:0});e.addToPoint(a,{x:0,y:0,z:1000});
+ const b=e.startRoute({x:1000,y:0,z:0});e.addToPoint(b,{x:1000,y:0,z:1000});const other=e.getActiveRoute();
+ await e.executeAsync({type:'GUIDE_CREATE',payload:{id:'G',points:[{x:0,y:0,z:0},{x:100,y:0,z:0}]}});
+ await e.executeAsync({type:'GUIDE_MOVE',payload:{id:'G',dx:10}});
+ assert.equal(e.getState().model.guides[0].points[0].x,10);
+ await e.executeAsync({type:'INSERT_COMPONENT',payload:{id:'F',component:'FLANGE_PAIR',routeId:a,point:{x:0,y:0,z:0}}});
+ assert.equal(e.getInlineComponents()[0].id,'F');
+ await e.executeAsync({type:'ROUTE_DELETE',payload:{routeId:a}});assert.equal(e.getRoutes().length,1);assert.equal(e.getRoutes()[0],other);
+ assert.equal(e.undo(),true);assert.equal(e.getRoutes().length,2);
+ await e.executeAsync({type:'DELETE_COMPONENT',payload:{id:'F'}});assert.equal(e.getInlineComponents().length,0);
+ }finally{e.dispose();}
+});

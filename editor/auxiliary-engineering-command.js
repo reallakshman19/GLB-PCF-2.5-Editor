@@ -1,0 +1,52 @@
+import {CommandTypes} from './command-types.js';
+import {registerDefaultRouteHandlers} from './route-engine-handlers.js';
+import {getCommandHandler} from './command-handlers.js';
+import {routeRecordDelta,applyRouteRecordDelta} from '../core/engineering/route-record-delta.js';
+const guides=new Set([CommandTypes.GUIDE_CREATE,CommandTypes.GUIDE_MOVE,CommandTypes.GUIDE_DELETE]);
+const inline=new Set([CommandTypes.INSERT_COMPONENT,CommandTypes.DELETE_COMPONENT]);
+const fittings=new Set([CommandTypes.AUTO_BEND,CommandTypes.AUTO_TEE]);
+const kinds=['routes','components','guides'];
+export function isAuxiliaryCommand(type){return guides.has(type)||inline.has(type)||fittings.has(type)||type===CommandTypes.ROUTE_DELETE;}
+export function captureAuxiliaryCommand(state,command){
+ if(!isAuxiliaryCommand(command.type))throw Error('Unsupported auxiliary engineering command');
+ const {model,selection}=state,id=command.payload.routeId||selection?.activeRouteId,route=(model.routes||[]).find(r=>r.id===id);
+ const scoped={routes:[],components:[],guides:[]},full=[];
+ if(guides.has(command.type)){scoped.guides=model.guides||[];full.push('guides');}
+ else if(command.type===CommandTypes.DELETE_COMPONENT){scoped.components=(model.components||[]).filter(c=>c.id===command.payload.id);}
+ else if(command.type===CommandTypes.INSERT_COMPONENT){if(route)scoped.routes=[route];}
+ else if(command.type===CommandTypes.ROUTE_DELETE){if(route)scoped.routes=[route];}
+ else if(fittings.has(command.type)){
+  scoped.routes=command.type===CommandTypes.AUTO_TEE?model.routes||[]:route?[route]:[];
+  if(command.type===CommandTypes.AUTO_TEE)full.push('routes');
+  scoped.components=model.components||[];full.push('components');
+ }
+ return {model,request:{kind:'auxiliary',model:scoped,selection,command:structuredClone(command),full}};
+}
+export function prepareAuxiliaryCommand(capture){
+ registerDefaultRouteHandlers();
+ const {model,selection,command,full}=capture,state={model,selection,diagnostics:{metrics:{},deferMetrics:true}};
+ const patch=getCommandHandler(command.type)(state,command),next={...model,...patch.model},collections={};
+ for(const k of kinds){
+  if(next[k]===model[k])continue;
+  const before=new Map((model[k]||[]).map(v=>[v.id,v])),after=new Map((next[k]||[]).map(v=>[v.id,v])),upserts=[],removed=[];
+  for(const [id,v] of after)if(before.get(id)!==v){const old=before.get(id);upserts.push(k==='routes'&&old?{id,delta:routeRecordDelta(old,v)}:{id,value:v});}
+  for(const id of before.keys())if(!after.has(id))removed.push(id);
+  collections[k]={upserts,removed,...(full.includes(k)?{order:(next[k]||[]).map(v=>v.id)}:{})};
+ }
+ return {kind:'auxiliary',collections,selection:patch.selection,diagnostics:patch.diagnostics};
+}
+export function mergeAuxiliaryCommand(state,capture,result){
+ // The existing store is the only live commit point. A stale read set cannot
+ // silently overwrite a newer synchronous compatibility operation.
+ if(state.model!==capture.model)throw Error('Engineering model changed during operation; repeat the requested edit');
+ const model={...state.model};
+ for(const [k,d] of Object.entries(result.collections)){
+  const old=model[k]||[],index=new Map(old.map(v=>[v.id,v]));
+  for(const id of d.removed)index.delete(id);
+  for(const e of d.upserts)index.set(e.id,e.delta?applyRouteRecordDelta(index.get(e.id),e.delta):e.value);
+  const order=d.order||[...old.filter(v=>index.has(v.id)).map(v=>v.id),...d.upserts.filter(e=>!old.some(v=>v.id===e.id)).map(e=>e.id)];
+  model[k]=order.map(id=>index.get(id));
+ }
+ const diagnostics={...state.diagnostics,metrics:{...state.diagnostics?.metrics,lastRouteId:result.diagnostics?.metrics?.lastRouteId??state.selection?.activeRouteId,lastCommandType:capture.request.command.type}};
+ return {model,selection:result.selection||state.selection,diagnostics};
+}

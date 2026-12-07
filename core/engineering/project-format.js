@@ -1,3 +1,5 @@
+import {localRouteChange} from './route-dependencies.js';
+import {routeRecordDelta} from './route-record-delta.js';
 import {assembleStoredHistory} from './history-storage.js';
 export const PROJECT_FORMAT='engineering-2.5d-project';
 export const PROJECT_VERSION=1;
@@ -46,13 +48,13 @@ export function createProject(state,name='Piping project'){
  return {format:PROJECT_FORMAT,version:PROJECT_VERSION,name,model:state.model,selection:state.selection||{ids:[]},...(state.history?{history:state.history}:{})};
 }
 export function parseProject(text){return validateProject(JSON.parse(text));}
-export function projectChangeSet(previous,next){
+export function projectChangeSet(previous,next,{compact=false}={}){
  const changes=[];
  for(const kind of kinds){
   const a=previous?.[kind]||[],b=next[kind]||[];
   if(a===b)continue;
   const prev=new Map(a.map(v=>[v.id,v])),current=new Map(b.map(v=>[v.id,v]));
-  for(const [id,v] of current)if(prev.get(id)!==v)changes.push({kind,id,value:v});
+  for(const [id,v] of current)if(prev.get(id)!==v){const old=prev.get(id);if(compact&&kind==='routes'&&localRouteChange(old,v))changes.push({kind,id,routeDelta:routeRecordDelta(old,v)});else changes.push({kind,id,value:v});}
   for(const id of prev.keys())if(!current.has(id))changes.push({kind,id,value:null});
  }
  const order=Object.fromEntries(kinds.map(k=>[k,(next[k]||[]).map(v=>v.id)]));

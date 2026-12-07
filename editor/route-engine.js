@@ -1,3 +1,4 @@
+import {isAuxiliaryCommand,captureAuxiliaryCommand,mergeAuxiliaryCommand} from './auxiliary-engineering-command.js';
 import { createInitialEditorState } from '../core/state.js';
 import { emit } from '../core/event-bus.js';
 import { createHistoryRecord, createInitialHistoryState } from './history.js';
@@ -107,6 +108,12 @@ export function createRouteEngine(options = {}) {
     notifyTrace('ROUTE_PREPARED_COMMITTED',{routeId:capture.id,commandCount:commands.length},true);
     return prepared.route;
   }
+  async function executeAsync(command,{isCurrent=()=>true}={}){
+    if(!isAuxiliaryCommand(command.type))return executePrepared([command],{isCurrent});
+    const capture=captureAuxiliaryCommand(getState(),command),result=await preparation.prepare(capture.request);
+    if(disposed||!isCurrent())return null;
+    return store.applyPatch(mergeAuxiliaryCommand(getState(),capture,result),command);
+  }
   async function executeNetwork(command,{isCurrent=()=>true}={}){
     const capture=captureNetworkTransaction(getState(),command),prepared=await preparation.prepare(capture);
     if(disposed||!isCurrent())return null;
@@ -162,7 +169,7 @@ export function createRouteEngine(options = {}) {
     version: ROUTE_ENGINE_VERSION,
     store,
     execute,
-    executePrepared,executeNetwork,
+    executePrepared,executeNetwork,executeAsync,
     warmActiveRoute:()=>preparation.warm(getActiveRoute()),
     scheduleWarmActiveRoute(){clearTimeout(warmTimer);const route=getActiveRoute();if(disposed||!route||route.nodes.length+route.segments.length+(route.engineering?.length||0)>10000)return;warmTimer=setTimeout(()=>{warmTimer=null;if(!disposed&&getActiveRoute()===route)preparation.warm(route).catch(()=>{});},300);},
     replaceProject(project){store.setState({...createInitialEditorState(),model:clone(project.model),selection:clone(project.selection||{ids:[]}),history:project.history?clone(project.history):createInitialHistoryState()});},
