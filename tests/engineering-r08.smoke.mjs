@@ -20,3 +20,29 @@ test('prepared append avoids copying prior node/segment records',()=>{
  assert.equal(route.nodes[0],original.nodes[0]);assert.equal(route.segments[0],original.segments[0]);assert.equal(original.nodes.length,2);
  const d=routeRecordDelta(original,route);assert.equal(d.records.nodes.upserts.length,1);assert.equal(d.records.segments.upserts.length,1);
 });
+
+import {EngineeringDiagnostics,segmentDistance} from '../core/engineering/network-diagnostics.js';
+import {EngineeringInventoryClient} from '../runtime/engineering/inventory-client.js';
+import {Worker} from 'node:worker_threads';
+test('diagnostics distinguishes real 3D clearance, connected ends, and unknown OD',async()=>{
+ const mk=(id,a,b,od)=>({id,nodes:[{id:'a',...a},{id:'b',...b}],segments:[{id:'s',from:'a',to:'b',kind:'PIPE'}],spec:{custom:od?{OD_MM:od}:{}}});
+ const p=(x,y,z)=>({x,y,z});
+ const a=mk('a',p(0,0,0),p(1000,0,0),100),b=mk('b',p(500,-500,50),p(500,500,50),100),c=mk('c',p(500,-500,300),p(500,500,300),100);
+ const d=mk('d',p(750,-100,0),p(750,100,0),null);
+ assert.equal(segmentDistance(a.nodes[0],a.nodes[1],b.nodes[0],b.nodes[1]),50);
+ const inv=new EngineeringDiagnostics();for(const r of [a,b,c,d])inv.updateRoute(r);
+ const result=await inv.result();assert.equal(result.counts.PIPE_OVERLAP,1);assert.equal(result.counts.CENTERLINE_INTERSECTION,1);assert.equal(result.missingOD,1);assert.equal(result.counts.OPEN_END,8);
+ const limited=await inv.result({maxComparisons:0});assert.equal(limited.partial,true);
+});
+test('real diagnostics worker updates changed routes and connections',async()=>{
+ const c=new EngineeringInventoryClient({service:'diagnostics',createLocal:()=>new EngineeringDiagnostics(),workerFactory:()=>{
+ const w=new Worker(new URL('./engineering-worker-thread.mjs',import.meta.url),{workerData:{module:new URL('../runtime/engineering/diagnostics-worker.js',import.meta.url).href}});
+ const a={postMessage:m=>w.postMessage(m),terminate:()=>w.terminate()};w.on('message',data=>a.onmessage?.({data}));w.on('error',e=>a.onerror?.(e));return a;
+ }});
+ const mk=(id,x)=>({id,nodes:[{id:'a',x,y:0,z:0},{id:'b',x:x+100,y:0,z:0}],segments:[{id:'s',from:'a',to:'b'}]});
+ const a=mk('a',0),b=mk('b',100),components=[];
+ try{
+ const first=await c.report({routes:[a,b],components,connections:[]});assert.equal(first.source,'worker');assert.equal(first.networkCount,2);
+ const second=await c.report({routes:[a,b],components,connections:[{id:'L',a:{routeId:'a',nodeId:'b'},b:{routeId:'b',nodeId:'a'}}]});assert.equal(second.networkCount,1);assert.equal(second.counts.OPEN_END,2);
+ }finally{c.dispose();}
+});

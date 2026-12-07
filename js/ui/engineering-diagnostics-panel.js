@@ -1,0 +1,26 @@
+import {EngineeringInventoryClient} from '../../runtime/engineering/inventory-client.js';
+import {EngineeringDiagnostics} from '../../core/engineering/network-diagnostics.js';
+const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
+export function attachDiagnosticsPanel(button,engine,scheduler){
+ if(!button)return ()=>{};
+ const client=new EngineeringInventoryClient({scheduler,service:'diagnostics',workerFactory:()=>new Worker(new URL('../../runtime/engineering/diagnostics-worker.js',import.meta.url),{type:'module'}),createLocal:()=>new EngineeringDiagnostics()});
+ let dialog=null,epoch=0,closed=false;
+ async function open(){
+  if(dialog?.open)return;
+  const id=++epoch,snapshot=engine.getState().model;
+  dialog=el('dialog');dialog.style.maxWidth='90vw';dialog.style.maxHeight='85vh';
+  const title=el('h3','Engineering connectivity and pipe clearance'),summary=el('p','Analyzing snapshot…'),body=el('div'),close=el('button','Close');
+  body.style.maxHeight='55vh';body.style.overflow='auto';close.onclick=()=>dialog.close();
+  dialog.append(title,summary,body,close);document.body.append(dialog);dialog.addEventListener('close',()=>{epoch++;dialog?.remove();dialog=null;},{once:true});dialog.show();
+  try{
+   const result=await client.report(snapshot);if(closed||id!==epoch)return;
+   summary.textContent=result.networkCount+' connected groups · '+result.pipeCount+' pipe segments · '+result.missingOD+' missing OD · '+result.source+(result.partial?' · Partial clearance scan (comparison budget reached)':'')+(result.legacyInlineCount?' · '+result.legacyInlineCount+' legacy inline components not checked':'')+(engine.getState().model!==snapshot?' · Snapshot is older than current model':'')+(result.warning?' · '+result.warning:'');
+   const counts=el('p',Object.entries(result.counts).map(([k,v])=>k+': '+v).join(' · ')||'No listed findings in checked geometry');
+   body.append(counts,el('p','Pipe envelope screening only; excludes fittings, legacy/imported geometry and detailed solid clash checks. Open ends can be intentional.'));
+   const table=el('table'),head=el('tr');for(const key of ['Finding','Route','Entity','Detail'])head.append(el('th',key));table.append(head);body.append(table);
+   let offset=0;const more=el('button','Show next 100');function add(){for(const row of result.rows.slice(offset,offset+100)){const tr=el('tr');for(const k of ['code','routeId','entityId','detail'])tr.append(el('td',String(row[k]??'')));table.append(tr);}offset+=100;more.hidden=offset>=result.rows.length;}
+   more.onclick=add;add();body.append(more);if(result.omittedRows)body.append(el('p',result.omittedRows+' additional findings not listed'));
+  }catch(e){if(!closed&&id===epoch)summary.textContent=e.message;}
+ }
+ button.addEventListener('click',open);return ()=>{closed=true;epoch++;button.removeEventListener('click',open);dialog?.remove();client.dispose();};
+}

@@ -3,11 +3,11 @@ import {EngineeringInventory} from '../../core/engineering/inventory.js';
 // Route contributions persist between report requests; only changed routes
 // are transferred. A failed report never changes the editing authority.
 export class EngineeringInventoryClient{
- constructor({scheduler=null,workerFactory=()=>new Worker(new URL('./inventory-worker.js',import.meta.url),{type:'module'}),timeoutMs=30000}={}){
-  this.scheduler=scheduler;this.factory=workerFactory;this.timeoutMs=timeoutMs;this.worker=null;this.routes=new Map();this.inline=null;this.revision=0;this.seq=0;this.closed=false;this.tail=Promise.resolve();this.pending=null;
+ constructor({scheduler=null,workerFactory=()=>new Worker(new URL('./inventory-worker.js',import.meta.url),{type:'module'}),timeoutMs=30000,service='inventory',createLocal=()=>new EngineeringInventory()}={}){
+  this.scheduler=scheduler;this.factory=workerFactory;this.service=service;this.createLocal=createLocal;this.connections=null;this.timeoutMs=timeoutMs;this.worker=null;this.routes=new Map();this.inline=null;this.revision=0;this.seq=0;this.closed=false;this.tail=Promise.resolve();this.pending=null;
  }
  report(model){
-  const snapshot={routes:model.routes||[],components:model.components||[]};
+  const snapshot={routes:model.routes||[],components:model.components||[],connections:model.connections||[]};
   const run=()=>this.run(snapshot);
   const p=this.tail.then(run,run);this.tail=p.catch(()=>{});return p;
  }
@@ -15,19 +15,19 @@ export class EngineeringInventoryClient{
   if(this.closed)throw Error('Inventory closed');
   const next=new Map(snapshot.routes.map(r=>[r.id,r]));
   const routes=[...next.values()].filter(r=>this.routes.get(r.id)!==r),removed=[...this.routes.keys()].filter(id=>!next.has(id));
-  const message={id:++this.seq,baseRevision:this.revision,revision:this.revision+1,routes,removed,inline:this.inline===snapshot.components?undefined:snapshot.components};
+  const message={id:++this.seq,baseRevision:this.revision,revision:this.revision+1,routes,removed,inline:this.inline===snapshot.components?undefined:snapshot.components,connections:this.connections===snapshot.connections?undefined:snapshot.connections};
   try{
    const result=await this.dispatch(message);
-   this.routes=next;this.inline=snapshot.components;this.revision=message.revision;
+   this.routes=next;this.inline=snapshot.components;this.connections=snapshot.connections;this.revision=message.revision;
    return {...result,source:'worker',revision:this.revision};
   }catch(e){
    this.reset();
    if(this.closed)throw e;
    // Cooperative fallback only for explicit report request; never on pointer
    // interaction. Slice by routes so editing can continue.
-   const inv=new EngineeringInventory();
+   const inv=this.createLocal();
    for(let i=0;i<snapshot.routes.length;i++){if(this.closed)throw Error('Inventory closed');inv.updateRoute(snapshot.routes[i]);if(i%16===15)await new Promise(r=>setTimeout(r,0));}
-   inv.updateInline(snapshot.components);return {...inv.result(),source:'local fallback',warning:e.message};
+   inv.updateInline(snapshot.components);inv.updateConnections?.(snapshot.connections);const result=await inv.result({yieldControl:()=>new Promise(r=>setTimeout(r,0))});return {...result,source:'local fallback',warning:e.message};
   }
  }
  dispatch(message){
@@ -47,10 +47,10 @@ export class EngineeringInventoryClient{
      this.worker.postMessage(message);
     }catch(e){this.finish(e);}
    };
-   try{job.cancel=this.scheduler?this.scheduler.acquire({priority:5,background:true,service:'inventory'},start):(start(()=>{}),null);}catch(e){this.finish(e);}
+   try{job.cancel=this.scheduler?this.scheduler.acquire({priority:5,background:true,service:this.service},start):(start(()=>{}),null);}catch(e){this.finish(e);}
   });
  }
  finish(error,result){const p=this.pending;if(!p)return;this.pending=null;clearTimeout(p.timer);p.release?.();error?p.reject(error):p.resolve(result);}
- reset(){this.worker?.terminate();this.worker=null;this.routes.clear();this.inline=null;this.revision=0;}
+ reset(){this.worker?.terminate();this.worker=null;this.routes.clear();this.inline=null;this.connections=null;this.revision=0;}
  dispose(){this.closed=true;const p=this.pending;this.pending=null;if(p){clearTimeout(p.timer);p.cancel?.();p.release?.();p.reject(Error('Inventory closed'));}this.reset();}
 }
