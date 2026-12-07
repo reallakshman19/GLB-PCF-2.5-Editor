@@ -1,3 +1,4 @@
+import {captureGlbReference} from '../../core/engineering/glb-reference.js';
 import {restoreEngineeringGLB} from '../glb/restoreEngineeringGLB.js';
 import { SceneRenderer } from '../renderer/scene-renderer.js';
 import { attachEngineeringWorkspace } from '../ui/engineering-workspace.js';
@@ -165,7 +166,7 @@ async function openTextModel(textOrBytes, sourceName = 'text-model') {
       _cegGraph = pcfToUxmlCeg(components, sourceName);
       if (typeof window !== 'undefined') window.__cegGraph = _cegGraph;
     }
-    setComponents(components);_routeEngine?.setReference({kind:isUxml?'uxml':'pcf',name:sourceName,components,graph:_cegGraph});
+    _sceneRenderer?.clearReferenceGLB();setComponents(components);_routeEngine?.setReference({kind:isUxml?'uxml':'pcf',name:sourceName,components,graph:_cegGraph});
     setViewerMode(VIEWER_UI_MODES.draft2d);
     refreshScene('file-import', { sourceName, sourceType: isUxml ? 'uxml' : 'text' });
     selectComponent(null, null, 'file-import');
@@ -186,12 +187,11 @@ async function openGLBFile(file) {
   appLogger.info('VIEWER_TAB_OPEN_GLB_START', { sourceName: file.name });
   try {
     if(await restoreEngineeringGLB(file,_engineeringWorkspace))return;
-    await _sceneRenderer.loadGLB(url);
+    const reference=await captureGlbReference(file);
     _cad.session?.clear?.();
     _cegGraph = null;
     if (typeof window !== 'undefined') window.__cegGraph = null;
-    setViewerMode(VIEWER_UI_MODES.mode3d);
-    setComponents([]);_routeEngine?.setReference(null);
+    setComponents([]);await _sceneRenderer.loadReferenceGLB(reference);_routeEngine?.setReference(reference);setViewerMode(VIEWER_UI_MODES.mode3d);refreshScene('glb-reference',{sourceName:file.name,sourceType:'glb'});
     selectComponent(null, null, 'glb-import');
     _lastLoadMeta = buildLoadMeta('glb-import', { sourceName: file.name, sourceType: 'glb' });
     emit('model-loaded', _lastLoadMeta);
@@ -256,7 +256,7 @@ function buildViewerUiBindingsConfig() {
     onThemeChange: (theme) => _sceneRenderer?.setTheme?.(theme || 'NavisDark'),
     onExportGlb: async () => {
       setViewerStatus('Preparing GLB export...', 'active');
-      const res = await _sceneRenderer?.exportGLB?.(!_cad.hasDocument()&&_routeEngine?.getRoutes().length?_routeEngine.getState():null);
+      const res = await _sceneRenderer?.exportGLB?.(!_cad.hasDocument()&&(_routeEngine?.getRoutes().length||_routeEngine?.getState().model.reference)?_routeEngine.getState():null);
       if (res?.ok) setViewerStatus('GLB download requested (scene.glb)', 'ok');
       else setViewerStatus(`GLB export failed: ${res?.error || 'no 3D geometry'}`, 'error');
     },
@@ -505,7 +505,7 @@ export function initViewerTab() {
   });
   _engineeringScheduler=new EngineeringWorkScheduler();
   _routeEngine = createRouteEngine({preparation:{scheduler:_engineeringScheduler}});
-  _engineeringWorkspace=attachEngineeringWorkspace({engine:_routeEngine,restoreReference:ref=>{_components=ref?.components||[];_cegGraph=ref?.graph||null;if(typeof window!=='undefined')window.__cegGraph=_cegGraph;},getExportSnapshot:()=>({sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine.getState().model}),scheduler:_engineeringScheduler,isCadActive:()=>_cad.hasDocument(),status:setViewerStatus,activate:()=>{if(_cad.session?.isDirty?.()&&!globalThis.confirm('Switch from current CAD drawing? Save DXF first if needed.'))return false;_cad.session?.clear?.();refreshScene('piping-workspace');return !_cad.hasDocument();},onRestore:warnings=>{selectComponent(null);refreshScene('engineering-project');setViewerStatus(warnings.length?warnings.join('; '):'Engineering project restored',warnings.length?'active':'ok');}});
+  _engineeringWorkspace=attachEngineeringWorkspace({engine:_routeEngine,restoreReference:async ref=>{_sceneRenderer.clearReferenceGLB();_components=ref?.components||[];_cegGraph=ref?.graph||null;if(typeof window!=='undefined')window.__cegGraph=_cegGraph;if(ref?.kind==='glb')await _sceneRenderer.loadReferenceGLB(ref);},getExportSnapshot:()=>({sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine.getState().model}),scheduler:_engineeringScheduler,isCadActive:()=>_cad.hasDocument(),status:setViewerStatus,activate:()=>{if(_cad.session?.isDirty?.()&&!globalThis.confirm('Switch from current CAD drawing? Save DXF first if needed.'))return false;_cad.session?.clear?.();refreshScene('piping-workspace');return !_cad.hasDocument();},onRestore:warnings=>{selectComponent(null);refreshScene('engineering-project');setViewerStatus(warnings.length?warnings.join('; '):'Engineering project restored',warnings.length?'active':'ok');}});
   _routeSpatial = new RouteSpatialClient({scheduler:_engineeringScheduler,onWarning: message => appLogger.warn('ROUTE_SPATIAL_WORKER', {message})});
   _masterDbStore = createMasterDbStore();
   _masterDbResolver = createMasterDbResolver(_masterDbStore);

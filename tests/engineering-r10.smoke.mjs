@@ -71,3 +71,17 @@ test('overlapping asynchronous edits capture in FIFO order and publish both delt
  assert.equal(await stale,null);assert.equal(e.getRoutes().length,0);
  }finally{e.dispose();}
 });
+
+import {validGlbReference,glbReferenceBytes} from '../core/engineering/glb-reference.js';
+import {createProject,parseProject} from '../core/engineering/project-format.js';
+test('raw GLB source is a separate exact-byte recovery record and round trips through project JSON',()=>{
+ const bytes=new Uint8Array(32),view=new DataView(bytes.buffer);view.setUint32(0,0x46546c67,true);view.setUint32(4,2,true);view.setUint32(8,32,true);
+ const ref={kind:'glb',name:'equipment.glb',base64:Buffer.from(bytes).toString('base64')};
+ assert.ok(validGlbReference(ref));assert.deepEqual(glbReferenceBytes(ref),bytes);
+ const model={routes:[],components:[],guides:[],reference:ref},project=createProject({model});
+ const parsed=parseProject(JSON.stringify(project));assert.deepEqual(parsed.warnings,[]);assert.deepEqual(parsed.project.model.reference,ref);
+ const first=projectChangeSet(null,model,{compact:true}),second=projectChangeSet(model,{...model,routes:[]},{compact:true});
+ assert.equal(first.changes.filter(v=>v.kind==='reference').length,1);assert.equal(second.changes.filter(v=>v.kind==='reference').length,0);
+ assert.deepEqual(assembleProject({...first,name:'Recovery',selection:{ids:[]}},first.changes).project.model.reference,ref);
+ assert.equal(projectChangeSet(model,{routes:[],components:[],guides:[]}).changes.find(v=>v.kind==='reference').value,null);
+});

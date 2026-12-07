@@ -1,3 +1,4 @@
+import {GlbReferenceScene} from './glb-reference-scene.js';
 import {EngineeringCameraRevision} from './engineering-camera-revision.js';
 import {rankEngineeringLineHit} from './engineering-line-pick.js';
 import {EngineeringLineBatches} from './engineering-line-batches.js';
@@ -63,7 +64,7 @@ export class SceneRenderer {
     this._grid = new CadGridBuilder(THREE);
     this._snapOverlay = new CadSnapOverlay(THREE);
     this._scene.add(this._meshGroup, this._labelGroup, this._symbolGroup, this._previewGroup, this._grid.group, this._snapOverlay.group);
-    this._compIndex = new Map(); this._componentRoots=new ComponentRootIndex(); this._pipeBatches=new EngineeringLineBatches(this._meshGroup,'draft2d');
+    this._compIndex = new Map(); this._componentRoots=new ComponentRootIndex();this._glbReference=new GlbReferenceScene(this); this._pipeBatches=new EngineeringLineBatches(this._meshGroup,'draft2d');
     this._meshIndex = new Map();
     this._highlighter = new SceneSelectionHighlighter();
     this._hoverHighlighter = new SceneSelectionHighlighter(0x38bdf8, 0x164e63);
@@ -184,9 +185,9 @@ export class SceneRenderer {
     this._lastCadModel = null;
     this._lastComponents = components;
     this._lastDomain = domain;
-    this.clear();this._pipeBatches=this._visualProfile==='3d'?new EngineeringPipeBatches(this._meshGroup,{theme:this._theme}):new EngineeringLineBatches(this._meshGroup,this._visualProfile,{theme:this._theme});
+    this.clear({keepReference:true});this._pipeBatches=this._visualProfile==='3d'?new EngineeringPipeBatches(this._meshGroup,{theme:this._theme}):new EngineeringLineBatches(this._meshGroup,this._visualProfile,{theme:this._theme});
     this._applyControlsForProfile(this._visualProfile);
-    this.addComponents(components, domain, autoFit);if(this._activeHeatmapField!=='none')this._pipeBatches.setHeatmap(this._activeHeatmapField,components);
+    this._glbReference.attach();this.addComponents(components, domain, autoFit);if(this._activeHeatmapField!=='none')this._pipeBatches.setHeatmap(this._activeHeatmapField,components);
   }
 
   _setActiveCamera(camera) {
@@ -281,7 +282,7 @@ export class SceneRenderer {
   }
 
   renderCadModel(renderModel, options = {}) {
-    this.clear();
+    this.clear({keepReference:true});
     this._isCadMode = true;
     this._lastCadModel = renderModel;
     this._lastComponents = null;
@@ -314,7 +315,10 @@ export class SceneRenderer {
     return cadGroup;
   }
 
-  clear() {
+  async loadReferenceGLB(reference){const ok=await this._glbReference.load(reference);if(ok){this._isCadMode=false;this.fitAll();}return ok;}
+  clearReferenceGLB(){this._glbReference.clear();}
+  clear({keepReference=false}={}) {
+    if(keepReference)this._glbReference.detach();else this._glbReference.clear();
     this._renderDirty=true;this._lastHudPreviewState=null;this._pipeBatches.clear();this._hoverHighlighter?.clear();
     this._highlighter?.clear();
     [this._meshGroup, this._labelGroup, this._symbolGroup, this._previewGroup].forEach((group) => {

@@ -20,16 +20,16 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
   if(isCadActive()&&!activate())return false;
   active=true;piping.classList.add('active');piping.setAttribute('aria-pressed','true');return true;
  };
- const restore=({project,warnings=[]})=>{
+ const restore=async({project,warnings=[]})=>{
   if(closed)return false;
   if(engine.getRoutes().length&&!globalThis.confirm('Replace current authored piping model? Save a project copy first if needed.'))return false;
   if(!switchPiping())return false;
-  client.fork(project.name);restoreReference?.(project.model.reference||null);engine.replaceProject(project);client.sync(engine.getState());onRestore?.(warnings);return true;
+  const restoring=++epoch;client.fork(project.name);engine.replaceProject(project);client.sync(engine.getState());let notes=[...warnings];try{await restoreReference?.(project.model.reference||null);}catch(e){notes.push('Reference rendering unavailable; source retained: '+e.message);}if(!closed&&restoring===epoch)onRestore?.(notes);return true;
  };
  on(piping,'click',()=>{if(switchPiping())status('Piping 2.5D mode — plan input creates engineering pipes','ok');});
  on(save,'click',async()=>{try{const text=await client.serialize(engine.getState());if(!closed)download(text,'piping-project.eng25d');client.retry();}catch(e){status(e.message,'error');}});
  on(open,'click',()=>file.click());
- on(file,'change',async()=>{const f=file.files?.[0],id=++epoch;file.value='';if(!f)return;try{const result=await client.parse(await f.text());if(!closed&&id===epoch)restore(result);}catch(e){status(e.message,'error');}});
+ on(file,'change',async()=>{const f=file.files?.[0],id=++epoch;file.value='';if(!f)return;try{const result=await client.parse(await f.text());if(!closed&&id===epoch)await restore(result);}catch(e){status(e.message,'error');}});
  on(recover,'click',async()=>{
   try{
    const rows=await client.list();if(closed)return;
@@ -39,7 +39,7 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
    for(const r of rows){const o=document.createElement('option');o.value=r.id;o.textContent=r.name+' · '+new Date(r.updatedAt).toLocaleString()+' · r'+r.revision;select.append(o);}
    const load=document.createElement('button'),cancel=document.createElement('button');load.textContent='Restore copy';cancel.textContent='Cancel';dialog.append(select,load,cancel);
    document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});cancel.onclick=()=>dialog.close();
-   load.onclick=async()=>{try{const result=await client.load(select.value);dialog.close();if(!closed)restore(result);}catch(e){status(e.message,'error');}};
+   load.onclick=async()=>{try{const result=await client.load(select.value);dialog.close();if(!closed)await restore(result);}catch(e){status(e.message,'error');}};
    dialog.showModal();
   }catch(e){status('Recovery unavailable: '+e.message,'error');}
  });

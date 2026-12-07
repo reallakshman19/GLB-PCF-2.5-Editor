@@ -10,8 +10,7 @@ function read(buffer){
 }
 export function embedEngineeringProject(buffer,state){
  const {bytes,end,json}=read(buffer),project=createProject(state);
- // Export authored project only; external reference meshes remain visible
- // in the GLB geometry but are not part of the editable project.
+ // Persist the authored project and its independent source reference record.
  json.asset||={version:'2.0'};json.asset.extras={...json.asset.extras,engineeringProject:project};
  const raw=encoder.encode(JSON.stringify(json)),size=Math.ceil(raw.length/4)*4;
  const out=new Uint8Array(20+size+bytes.length-end),view=new DataView(out.buffer);

@@ -1,3 +1,4 @@
+import {validGlbReference} from './glb-reference.js';
 import {localRouteChange} from './route-dependencies.js';
 import {routeRecordDelta} from './route-record-delta.js';
 import {assembleStoredHistory} from './history-storage.js';
@@ -17,7 +18,7 @@ export function validateProject(project){
  if(!model||typeof model!=='object')throw Error('Missing engineering model');
  for(const k of kinds)unique(model[k]||[],k);
  const warnings=[];
- if(model.reference&&(!Array.isArray(model.reference.components)||!['pcf','uxml'].includes(model.reference.kind))){warnings.push('Unsupported imported reference record; authored model retained');project={...project,model:{...model}};delete project.model.reference;}
+ if(model.reference&&!(validGlbReference(model.reference)||(Array.isArray(model.reference.components)&&['pcf','uxml'].includes(model.reference.kind)))){warnings.push('Unsupported imported reference record; authored model retained');project={...project,model:{...model}};delete project.model.reference;}
  const nodeIndex=new Map();
  const specs=unique(model.specifications||[],'specification');
  for(const r of model.routes||[])if(r.specTemplateId&&!specs.has(r.specTemplateId))warnings.push('Missing specification '+r.specTemplateId+'; effective route values retained');

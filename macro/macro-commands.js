@@ -176,7 +176,7 @@ export function registerBuiltinCommands() {
     ctx.lastPoint = points[points.length - 1];
     ctx.lastEntities = [];
     return afterRouteOperation(result,createdId=>{
-    return { message: `SPLINE_GUIDE created: ${createdId} (${points.length} control points)`, createdId, points };
+    return { message: `SPLINE_GUIDE created: ${createdId} (${points.length} control points)`, guideId:createdId, points };
     });
   });
   register('SPLINE', (args, ctx) => getCommandHandler('SPLINE_GUIDE')(args, ctx));
