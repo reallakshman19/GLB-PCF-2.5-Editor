@@ -221,11 +221,11 @@ function routeCornerToElbow(route, prevSeg, nextSeg, nodeIndex) {
   const prevNode = clonePoint(nodeIndex[prevSeg.from]), cornerNode = clonePoint(nodeIndex[prevSeg.to]), nextNode = clonePoint(nodeIndex[nextSeg.to]), elbow = orthogonalElbowControl(prevNode, cornerNode, nextNode), bore = parseBore(route.spec);
   return { id: `route:${route.id}:elbow:${prevSeg.id}:${nextSeg.id}`, type: 'ELBOW', label: `ELBOW ${route.id}`, geometry: { origin: clonePoint(cornerNode), ep1: elbow.ep1, ep2: elbow.ep2, cp: elbow.cp, bp: null, bore, size: null }, attributes: { ...engineeringAttributes(route.spec), SOURCE: 'route-engine', ROUTE_ID: route.id, PREV_SEGMENT_ID: prevSeg.id, NEXT_SEGMENT_ID: nextSeg.id, 'PIPELINE-REFERENCE': route.spec?.pipeline || route.spec?.pipelineRef || 'ROUTE-AUTHORED' }, metadata: { source: { routeId: route.id, nodeId: prevSeg.to }, squareText: null, squarePos: null, circleText: null, circleCoord: null, warnings: [] } };
 }
-export function routeModelToComponents(routes = [], inlineComponents = [], guides = []) {
+export function routeModelToComponents(routes = [], inlineComponents = [], guides = [], memo=null) {
   const components = [];
   for (const route of routes || []) {
     const nodeIndex = routeNodeIndex(route);
-    for (const seg of route.segments || []) components.push(routeSegmentToComponent(route, seg, nodeIndex));
+    for (const seg of route.segments || []) components.push(memo?memo.segment(seg,()=>routeSegmentToComponent(route,seg,nodeIndex)):routeSegmentToComponent(route,seg,nodeIndex));
     const attachmentLookup=route.engineering?.length?createAttachmentLookup(route):null;
     for(const record of route.engineering||[]){
       const g=resolvePipeAttachment(route,record,attachmentLookup),p={...route.spec,...record.payload,...record.properties,point:g.origin,ep1:g.ep1,ep2:g.ep2,bp:g.bp,routeId:route.id};
@@ -240,9 +240,10 @@ export function routeModelToComponents(routes = [], inlineComponents = [], guide
       if(g.warning){comp.metadata.warnings=[g.warning];comp.attributes['ENGINEERING-WARNING']=g.warning;}
       components.push(comp);
     }
+    const converted=new Set(route.convertedBendNodes||[]);
     for (let i = 1; i < (route.segments || []).length; i++) {
       const prevSeg = route.segments[i - 1], nextSeg = route.segments[i];
-      if (prevSeg.to === nextSeg.from && !(route.convertedBendNodes || []).includes(prevSeg.to) && isTurnBetween(nodeIndex, prevSeg, nextSeg)) components.push(routeCornerToElbow(route, prevSeg, nextSeg, nodeIndex));
+      if (prevSeg.to === nextSeg.from && !converted.has(prevSeg.to) && isTurnBetween(nodeIndex, prevSeg, nextSeg)) components.push(memo?memo.corner(prevSeg,nextSeg,()=>routeCornerToElbow(route,prevSeg,nextSeg,nodeIndex)):routeCornerToElbow(route,prevSeg,nextSeg,nodeIndex));
     }
   }
   for (const g of guides || []) components.push({ id: g.id, type: 'GUIDE', label: `${g.type || 'LINE'} GUIDE`, geometry: { points: g.points, origin: g.points?.[0] || { x: 0, y: 0, z: 0 } }, attributes: g.attributes || {}, metadata: { source: { guideId: g.id }, squareText: null, squarePos: null, circleText: null, circleCoord: null, warnings: [] } });

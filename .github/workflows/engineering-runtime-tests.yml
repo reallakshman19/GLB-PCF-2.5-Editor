@@ -18,3 +18,7 @@ jobs:
         with:
           node-version: 24
       - run: node --test tests/engineering-runtime.smoke.mjs tests/engineering-attachments.smoke.mjs tests/engineering-r04.smoke.mjs tests/engineering-project.smoke.mjs tests/engineering-r06.smoke.mjs tests/engineering-r07.smoke.mjs tests/engineering-r08.smoke.mjs
+
+      - name: Advisory engineering processing measurements
+        continue-on-error: true
+        run: node tests/engineering-r08-benchmark.mjs

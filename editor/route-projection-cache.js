@@ -1,3 +1,4 @@
+import {projectImmutableRoute} from './immutable-route-projection.js';
 import {routeModelToComponents} from './route-engine-utils.js';
 import {routeMetrics} from './route-metrics.js';
 import {boundsFromPoints} from './coordinate-normalizer.js';
@@ -5,15 +6,13 @@ import {boundsFromPoints} from './coordinate-normalizer.js';
 // Route handlers copy modified routes; unchanged route objects are immutable for
 // this cache. Never cache externally supplied mutable route arrays.
 export function createRouteProjectionCache(){
-  const byRoute=new WeakMap();
   let lastRoutes,lastInline,lastGuides,derived;
   const empty=[];
   function get(routes,inline=empty,guides=empty){
     if(routes===lastRoutes&&inline===lastInline&&guides===lastGuides&&derived)return derived;
     const out=[];
     for(const route of routes){
-      let values=byRoute.get(route);
-      if(!values){values=routeModelToComponents([route],[],[]);byRoute.set(route,values);}
+      const values=projectImmutableRoute(route);
       for(const v of values)out.push(v);
     }
     for(const v of routeModelToComponents([],inline,guides))out.push(v);

@@ -8,10 +8,7 @@ export function copyRouteNodes(route,ids,transform){
   const next=transform({...n});changed.set(n.id,next);return next;
  });
  if(!changed.size)return null;
- const segments=route.segments.map(s=>{
-  if(!changed.has(s.from)&&!changed.has(s.to))return s;
-  return s;
- });
+ const segments=route.segments.slice();
  const index=new Map(nodes.map(n=>[n.id,n]));
  for(let i=0;i<segments.length;i++){
   const s=segments[i];if(!changed.has(s.from)&&!changed.has(s.to))continue;

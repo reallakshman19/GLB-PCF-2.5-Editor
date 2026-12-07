@@ -46,3 +46,17 @@ test('real diagnostics worker updates changed routes and connections',async()=>{
  const second=await c.report({routes:[a,b],components,connections:[{id:'L',a:{routeId:'a',nodeId:'b'},b:{routeId:'b',nodeId:'a'}}]});assert.equal(second.networkCount,1);assert.equal(second.counts.OPEN_END,2);
  }finally{c.dispose();}
 });
+
+import {projectImmutableRoute} from '../editor/immutable-route-projection.js';
+import {routeModelToComponents} from '../editor/route-engine-utils.js';
+import {RouteGroupReconciler} from '../js/renderer/route-group-reconciler.js';
+test('immutable projection reuses unaffected pipe and shares render projection',()=>{
+ const e=createRouteEngine();try{
+ const id=e.createPolyline([{x:0,y:0,z:0},{x:100,y:0,z:0},{x:200,y:0,z:0},{x:300,y:0,z:0}],{size:'150'});
+ const before=e.getActiveRoute(),first=projectImmutableRoute(before),group=new RouteGroupReconciler();group.reset(e.getState().model);
+ e.moveNode(id,before.nodes[1].id,{dx:0,dy:0,dz:30});
+ const next=e.getActiveRoute(),second=projectImmutableRoute(next);
+ assert.equal(second[2],first[2]);assert.notEqual(second[0],first[0]);assert.deepEqual(second,routeModelToComponents([next]));
+ const diff=group.diff(e.getState().model);assert.ok(diff.updated.some(c=>c===second[0]));assert.ok(!diff.updated.some(c=>c.id===second[2].id));
+ }finally{e.dispose();}
+});
