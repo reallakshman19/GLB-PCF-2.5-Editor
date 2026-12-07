@@ -1,3 +1,4 @@
+import {explicitOutsideDiameter} from './physical-dimensions.js';
 const axes=['x','y','z'],key=(r,n)=>JSON.stringify([r,n]),finite=p=>p&&axes.every(k=>Number.isFinite(p[k]));
 const sub=(a,b)=>axes.map(k=>a[k]-b[k]),dot=(a,b)=>a.reduce((v,n,i)=>v+n*b[i],0);
 const clamp=t=>Math.max(0,Math.min(1,t));
@@ -12,7 +13,7 @@ export function segmentDistance(a,b,c,d){
 const pair=(a,b)=>a<b?JSON.stringify([a,b]):JSON.stringify([b,a]);
 const radiusOf=(route,segment)=>{
  const values={...route.spec,...route.spec?.custom,...segment.properties,...segment.properties?.custom};
- const od=Number(values.odMm??values.OD_MM??values['OUTSIDE-DIAMETER']);
+ const od=explicitOutsideDiameter(values);
  const insulation=Number(values.insulationThickness??0);
  return Number.isFinite(od)&&od>0&&Number.isFinite(insulation)&&insulation>=0?od/2+insulation:null;
 };

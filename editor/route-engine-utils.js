@@ -1,3 +1,4 @@
+import {physicalGeometryFields} from '../core/engineering/physical-dimensions.js';
 import {cachedRouteMetrics} from './incremental-route-metrics.js';
 import {resolvePipeAttachment,createAttachmentLookup} from '../core/engineering/pipe-attachments.js';
 import {engineeringAttributes} from '../core/engineering/engineering-properties.js';
@@ -203,7 +204,7 @@ export function normalizeInlineComponent(payload = {}, state) {
       ep2: payload.ep2 ? normalizePoint(payload.ep2) : null,
       cp: payload.cp ? normalizePoint(payload.cp) : null,
       bp: payload.bp ? normalizePoint(payload.bp) : null,
-      bore: parseBore(payload),
+      bore: parseBore(payload),...physicalGeometryFields({...route?.spec,...payload,custom:{...route?.spec?.custom,...payload.custom}}),
       size: null,
     },
     attributes: {...normalizeInlineAttributes(payload, routeId),...engineeringAttributes({},payload)},
@@ -212,14 +213,14 @@ export function normalizeInlineComponent(payload = {}, state) {
 }
 export function routeSegmentToComponent(route, segment, nodeIndex) {
   const ep1 = clonePoint(nodeIndex[segment.from]), ep2 = clonePoint(nodeIndex[segment.to]), bore = parseBore({...route.spec,...segment.properties});
-  return { id: `route:${route.id}:seg:${segment.id}`, type: segment.kind || 'PIPE', label: `${segment.kind || 'PIPE'} ${segment.id}`, geometry: { origin: midpoint(ep1, ep2), ep1, ep2, cp: null, bp: null, bore, size: null }, attributes: { ...engineeringAttributes(route.spec,segment.properties), SOURCE: 'route-engine', ROUTE_ID: route.id, SEGMENT_ID: segment.id, ORIENTATION: segment.orientation || classifySegmentOrientation(ep1, ep2), 'PIPELINE-REFERENCE': route.spec?.pipeline || route.spec?.pipelineRef || 'ROUTE-AUTHORED' }, metadata: { source: { routeId: route.id, segmentId: segment.id }, squareText: null, squarePos: null, circleText: null, circleCoord: null, warnings: [] } };
+  return { id: `route:${route.id}:seg:${segment.id}`, type: segment.kind || 'PIPE', label: `${segment.kind || 'PIPE'} ${segment.id}`, geometry: { origin: midpoint(ep1, ep2), ep1, ep2, cp: null, bp: null, bore, ...physicalGeometryFields({...route.spec,...segment.properties,custom:{...route.spec?.custom,...segment.properties?.custom}}),size: null }, attributes: { ...engineeringAttributes(route.spec,segment.properties), SOURCE: 'route-engine', ROUTE_ID: route.id, SEGMENT_ID: segment.id, ORIENTATION: segment.orientation || classifySegmentOrientation(ep1, ep2), 'PIPELINE-REFERENCE': route.spec?.pipeline || route.spec?.pipelineRef || 'ROUTE-AUTHORED' }, metadata: { source: { routeId: route.id, segmentId: segment.id }, squareText: null, squarePos: null, circleText: null, circleCoord: null, warnings: [] } };
 }
 export function routeCornerToElbow(route, prevSeg, nextSeg, nodeIndex) {
   const prevNode = clonePoint(nodeIndex[prevSeg.from]), cornerNode = clonePoint(nodeIndex[prevSeg.to]), nextNode = clonePoint(nodeIndex[nextSeg.to]), elbow = orthogonalElbowControl(prevNode, cornerNode, nextNode), bore = parseBore(route.spec);
   return { id: `route:${route.id}:elbow:${prevSeg.id}:${nextSeg.id}`, type: 'ELBOW', label: `ELBOW ${route.id}`, geometry: { origin: clonePoint(cornerNode), ep1: elbow.ep1, ep2: elbow.ep2, cp: elbow.cp, bp: null, bore, size: null }, attributes: { ...engineeringAttributes(route.spec), SOURCE: 'route-engine', ROUTE_ID: route.id, PREV_SEGMENT_ID: prevSeg.id, NEXT_SEGMENT_ID: nextSeg.id, 'PIPELINE-REFERENCE': route.spec?.pipeline || route.spec?.pipelineRef || 'ROUTE-AUTHORED' }, metadata: { source: { routeId: route.id, nodeId: prevSeg.to }, squareText: null, squarePos: null, circleText: null, circleCoord: null, warnings: [] } };
 }
 export function routeAttachmentToComponent(route,record,attachmentLookup){
-  const g=resolvePipeAttachment(route,record,attachmentLookup),p={...route.spec,...record.payload,...record.properties,point:g.origin,ep1:g.ep1,ep2:g.ep2,bp:g.bp,routeId:route.id};
+  const g=resolvePipeAttachment(route,record,attachmentLookup),p={...route.spec,...record.payload,...record.properties,custom:{...route.spec?.custom,...record.payload?.custom,...record.properties?.custom},point:g.origin,ep1:g.ep1,ep2:g.ep2,bp:g.bp,routeId:route.id};
   const comp=normalizeInlineComponent(p,{model:{routes:[route]},selection:{activeRouteId:route.id}});
   comp.attributes={...comp.attributes,...engineeringAttributes(route.spec,{...record.payload,...record.properties}),ENGINEERING_ATTACHMENT_ID:record.id};
   comp.geometry.pipeAxis=g.axis||null;

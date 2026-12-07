@@ -1,9 +1,10 @@
+import {componentOutsideDiameter} from '../../core/engineering/physical-dimensions.js';
 import * as THREE from 'three';
 import {toThree,SCALE} from '../../geometry/pipe-geometry.js';
 import {setUserData,themeColor,minBore} from '../vendor/buildDraftingScene.js';
 import {buildHeatmapRange,componentHeatmapColor} from '../../geometry/component-heatmap.js';
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
-const radius=c=>minBore(c.geometry.bore)*SCALE/2;
+const radius=c=>(componentOutsideDiameter(c)??minBore(c.geometry.bore))*SCALE/2;
 export function canBatchPipe(c){
  return c?.type==='PIPE'&&c.attributes?.SOURCE==='route-engine'&&finite(c.geometry?.ep1)&&finite(c.geometry?.ep2)&&Math.hypot(c.geometry.ep2.x-c.geometry.ep1.x,c.geometry.ep2.y-c.geometry.ep1.y,c.geometry.ep2.z-c.geometry.ep1.z)>=1;
 }

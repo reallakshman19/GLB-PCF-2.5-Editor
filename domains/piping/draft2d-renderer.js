@@ -1,3 +1,4 @@
+import {componentOutsideDiameter} from '../../core/engineering/physical-dimensions.js';
 import * as THREE from 'three';
 import { toThree, SCALE } from '../../geometry/pipe-geometry.js';
 import { setUserData } from '../../js/vendor/buildDraftingScene.js';
@@ -131,6 +132,7 @@ function endpoints(g = {}) {
 }
 function pipeHalfWidth(comp) {
   const g = comp.geometry || {};
+  const od=componentOutsideDiameter(comp);if(od!==null)return od/2*SCALE;
   const bore = finiteNumber(
     g.bore ?? g.od ?? comp.attributes?.OD ?? comp.attributes?.NPS,
     100

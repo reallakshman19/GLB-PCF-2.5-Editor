@@ -45,3 +45,16 @@ test('camera revision tracks actual camera and projection, not controls change f
  cam.position.x+=1;assert.equal(r.changed(cam),true);r.capture(cam);cam.zoom=2;cam.updateProjectionMatrix();assert.equal(r.changed(cam),true);
  r.capture(cam);assert.equal(r.changed(cam),false);assert.equal(r.changed(cam.clone()),true);
 });
+
+import {tangentBendCurve} from '../geometry/tangent-bend-curve.js';
+import {pipeInstanceMatrix} from '../js/renderer/engineering-pipe-batches.js';
+import {buildPipeDraft} from '../js/vendor/buildDraftingScene.js';
+test('explicit OD controls individual and instanced pipe envelope; converted bend tangent arc is circular',()=>{
+ const c=pipe('od',0);c.geometry.odMm=323.9;
+ const mesh=buildPipeDraft(c,'NavisDark'),matrix=pipeInstanceMatrix(c),scale=new THREE.Vector3().setFromMatrixScale(matrix);
+ assert.ok(Math.abs(mesh.geometry.parameters.radiusTop-.16195)<1e-10);assert.ok(Math.abs(scale.x-.16195)<1e-10);
+ const a=new THREE.Vector3(-1,0,0),cp=new THREE.Vector3(),b=new THREE.Vector3(0,1,0),arc=tangentBendCurve(a,cp,b);
+ assert.ok(arc);assert.ok(Math.abs(arc.radius-1)<1e-10);assert.ok(arc.getPoint(0).distanceTo(a)<1e-10);assert.ok(arc.getPoint(1).distanceTo(b)<1e-10);
+ assert.ok(arc.getTangent(0).distanceTo(new THREE.Vector3(1,0,0))<1e-10);assert.ok(arc.getTangent(1).distanceTo(new THREE.Vector3(0,1,0))<1e-10);
+ assert.equal(tangentBendCurve(a,cp,new THREE.Vector3(0,2,0)),null);mesh.geometry.dispose();mesh.material.dispose();
+});

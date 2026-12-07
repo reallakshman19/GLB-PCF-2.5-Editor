@@ -1,3 +1,5 @@
+import {componentOutsideDiameter} from '../../core/engineering/physical-dimensions.js';
+import {tangentBendCurve} from '../../geometry/tangent-bend-curve.js';
 import * as THREE from 'three';
 import { toThree, SCALE as MM_TO_SCENE } from '../../geometry/pipe-geometry.js';
 
@@ -70,7 +72,7 @@ export function buildPipeDraft(comp, theme) {
 
   if (len < 0.001) return null;
 
-  const radius = mmToScene(minBore(comp.geometry.bore) / 2);
+  const radius = mmToScene((componentOutsideDiameter(comp)??minBore(comp.geometry.bore)) / 2);
   const geo = new THREE.CylinderGeometry(radius, radius, len, 16, 1);
   const mat = new THREE.MeshStandardMaterial({ color: themeColor(theme, 'pipe') });
   const mesh = new THREE.Mesh(geo, mat);
@@ -91,10 +93,12 @@ export function buildBendDraft(comp, theme) {
   const ep2V = toVec3(comp.geometry.ep2);
   const cpV  = toVec3(comp.geometry.cp);
 
-  const curve = new THREE.QuadraticBezierCurve3(ep1V, cpV, ep2V);
+  const source=comp.metadata?.source;
+  const converted=typeof source?.id==='string'&&source.id===comp.id&&source.id.includes(':auto-bend:');
+  const curve = (converted?tangentBendCurve(ep1V,cpV,ep2V):null)||new THREE.QuadraticBezierCurve3(ep1V, cpV, ep2V);
   const tubeSegments = 24;
   const radialSegments = 12;
-  const radius = mmToScene(minBore(comp.geometry.bore) / 2);
+  const radius = mmToScene((componentOutsideDiameter(comp)??minBore(comp.geometry.bore)) / 2);
 
   const geo = new THREE.TubeGeometry(curve, tubeSegments, radius, radialSegments, false);
   const mat = new THREE.MeshStandardMaterial({ color: themeColor(theme, 'pipe') });
@@ -121,7 +125,7 @@ export function buildTeeDraft(comp, theme) {
 
     if (len >= 0.001) {
       const branchBore = comp.geometry.bp.bore || comp.geometry.bore;
-      const radius = mmToScene(minBore(branchBore) / 2);
+      const radius = mmToScene((Number(comp.geometry.branchOdMm)>0?Number(comp.geometry.branchOdMm):minBore(branchBore)) / 2);
       const geo = new THREE.CylinderGeometry(radius, radius, len, 16, 1);
       const mat = new THREE.MeshStandardMaterial({ color: themeColor(theme, 'pipe') });
       const branch = new THREE.Mesh(geo, mat);

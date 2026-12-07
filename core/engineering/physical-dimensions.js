@@ -1,0 +1,16 @@
+const positive=v=>{const n=Number(v);return Number.isFinite(n)&&n>0?n:null;};
+export function explicitOutsideDiameter(values={}){
+ return positive(values.odMm??values.OD_MM??values['OUTSIDE-DIAMETER']??values.custom?.odMm??values.custom?.OD_MM??values.custom?.['OUTSIDE-DIAMETER']);
+}
+export function componentOutsideDiameter(component){
+ const g=component.geometry||{},a=component.attributes||{};
+ return explicitOutsideDiameter(g)??explicitOutsideDiameter(a);
+}
+export function physicalGeometryFields(values={}){
+ const odMm=explicitOutsideDiameter(values),out={};
+ if(odMm!==null)out.odMm=odMm;
+ for(const key of ['flangeOdMm','flangeThicknessMm','faceToFaceMm','branchOdMm','wallThicknessMm']){
+  const value=positive(values[key]??values.custom?.[key]);if(value!==null)out[key]=value;
+ }
+ return out;
+}
