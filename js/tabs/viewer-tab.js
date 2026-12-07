@@ -69,7 +69,7 @@ function getMasterDbSummary() {
 function buildLoadMeta(reason = 'refresh-scene', meta = {}) {
   const routeMetrics = _routeEngine?.getMetrics?.() || { routeCount: 0, totalLength: 0, perRoute: [] };
   return {
-    components: getSceneComponents(), domain: getDomain(), reason,
+    components: meta.components||getSceneComponents(), domain: getDomain(), reason,
     sourceName: meta.sourceName || reason, sourceType: meta.sourceType || null,
     selectedId: _selectedComponentId, loadedAt: Date.now(), routeMetrics, routeCount: routeMetrics.routeCount || 0,
     editorState: _routeEngine?.getState?.() || null, hudState: _hudApi?.getState?.() || null, masterDb: getMasterDbSummary(),
@@ -517,14 +517,14 @@ export function initViewerTab() {
     _routeSpatial?.sync(_routeEngine.getRoutes());
     const domain = getDomain();
     if (!_sceneRenderer || !domain) return;
-    const diff = _routeRenderSnapshot.diff(_routeEngine.getState().model);
+    const diff = _routeRenderSnapshot.diff(_routeEngine.getState().model),components=getSceneComponents();
     _routeEngine.scheduleWarmActiveRoute();
     if (diff.changed) {
-      const result = _sceneRenderer.reconcileComponents?.(diff, domain, { allComponents: getSceneComponents(), autoFit: _autoFitEnabled });
+      const result = _sceneRenderer.reconcileComponents?.(diff, domain, { allComponents: components, autoFit: _autoFitEnabled });
       if (!result) { refreshScene('route-engine-reconcile-fallback', { sourceName: 'route-engine', sourceType: 'route' }); return; }
       emit('debug:trace', { scope: 'viewer', event: 'ROUTE_RENDER_RECONCILE', ok: true, timestamp: Date.now(), details: { diff: summarizeRouteRenderDiff(diff), result } });
     }
-    _lastLoadMeta = buildLoadMeta('route-engine-reconcile', { sourceName: 'route-engine', sourceType: 'route', reconcile: summarizeRouteRenderDiff(diff) });
+    _lastLoadMeta = buildLoadMeta('route-engine-reconcile', { sourceName: 'route-engine', sourceType: 'route', components,reconcile: summarizeRouteRenderDiff(diff) });
     emit('model-loaded', _lastLoadMeta);
   });
   _exposeSceneRenderer(_sceneRenderer);

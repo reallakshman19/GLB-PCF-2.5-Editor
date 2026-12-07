@@ -85,7 +85,7 @@ export function createRouteEngine(options = {}) {
   }
   async function authoritative(operation,current,fallback){
     if(!authority)return fallback();
-    const before=getState(),start=performance.now();
+    clearTimeout(warmTimer);warmTimer=null;const before=getState(),start=performance.now();
     // Cancel a queued background hydration when a real edit is requested.
     if(authority.pending&&!authority.pending.operation)authority.relinquish();
     let receipt;
@@ -100,6 +100,8 @@ export function createRouteEngine(options = {}) {
     if(getState().model!==before.model){authority.relinquish();throw Error('Pipe changed during preparation; repeat the requested edit');}
     try{
       if(receipt.action){
+        const stack=receipt.action==='undo'?before.history.undoStack:before.history.redoStack;
+        if(receipt.recordId!==(stack.at(-1)?.id||null))throw Error('Authority history record identity mismatch');
         const ok=store[receipt.action]();if(ok!==receipt.ok)throw Error('Authority history replica mismatch');
         authority.acknowledge(getState());return ok;
       }

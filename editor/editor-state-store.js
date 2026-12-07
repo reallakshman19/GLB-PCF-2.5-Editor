@@ -3,8 +3,8 @@ import {createHistoryRecord,createInitialHistoryState} from './history.js';
 import {makeHistoryDelta,applyHistoryDelta} from './route-history-delta.js';
 import {clone} from './route-engine-utils.js';
 export const ROUTE_ENGINE_VERSION='1.0.0-ai2';
-export function createEditorStore(seedState, maxHistory=200) {
-  let state = { ...clone(seedState || createInitialEditorState()), history: createInitialHistoryState() };
+export function createEditorStore(seedState, maxHistory=200,{adoptSeed=false}={}) {
+  let state = adoptSeed?seedState:{ ...clone(seedState || createInitialEditorState()), history: createInitialHistoryState() };
   const listeners = new Set();
   return {
     getState: () => state,

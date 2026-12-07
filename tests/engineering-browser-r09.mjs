@@ -9,10 +9,12 @@ const {chromium}=await import(pathToFileURL(join(deps,'node_modules','playwright
 const three=join(deps,'node_modules','three');
 const productionHtml=await readFile(join(root,'index.html'),'utf8'),map=JSON.parse(productionHtml.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
 map.imports.three='/__three/build/three.module.js';map.imports['three/addons/']='/__three/examples/jsm/';
+const fullAppHtml=productionHtml.replace(/<script type="importmap">[\s\S]*?<\/script>/,'<script type="importmap">'+JSON.stringify(map)+'</script>');
 const pageHtml='<!doctype html><html><head><meta charset="utf-8"><script type="importmap">'+JSON.stringify(map)+'</script></head><body><div id="canvas" style="position:relative;width:1000px;height:700px"></div></body></html>';
 const server=createServer(async(req,res)=>{
  try{
   const url=new URL(req.url,'http://localhost');
+  if(url.pathname==='/'||url.pathname==='/index.html'){res.setHeader('content-type','text/html');res.end(fullAppHtml);return;}
   if(url.pathname==='/__engineering-test'){res.setHeader('content-type','text/html');res.end(pageHtml);return;}
   const dep=url.pathname.startsWith('/__three/'),base=dep?three:root,name=decodeURIComponent(url.pathname.slice(dep?9:1)),file=resolve(base,name),rel=relative(base,file);
   if(rel.startsWith('..')||isAbsolute(rel))throw Error('Invalid path');
@@ -41,7 +43,7 @@ try{
   const {RouteGroupReconciler}=await import('/js/renderer/route-group-reconciler.js');
   const {toThree}=await import('/geometry/pipe-geometry.js');
   const {EngineeringProjectClient}=await import('/runtime/engineering/project-client.js');
-  const profiles=[],renderer=new SceneRenderer(document.getElementById('canvas')),engine=createRouteEngine({onProfile:p=>profiles.push(p)}),reconcile=new RouteGroupReconciler();
+  const profiles=[],renderer=new SceneRenderer(document.getElementById('canvas')),engine=createRouteEngine({liveAuthority:{},onProfile:p=>profiles.push(p)}),reconcile=new RouteGroupReconciler();
   function require(v,m){if(!v)throw Error(m);}
   const points=Array.from({length:1001},(_,i)=>({x:(i%100)*1000,y:Math.floor(i/100)*2000,z:0}));
   const rid=engine.createPolyline(points,{size:'150',schedule:'40'});
@@ -63,7 +65,7 @@ try{
    renderer.reconcileComponents(diff,domain,{allComponents:engine.getDerivedComponents()});const reconciled=performance.now();renderer.renderNow();
    return {ms:performance.now()-start,transaction:profiles.at(-1),projectionMs:projected-committed,reconciliationMs:reconciled-projected,renderMs:performance.now()-reconciled,updated:diff.updated.length,added:diff.added.length,removed:diff.removedIds.length};
   }
-  const edit=await editOnce(node.id,250);require(edit.updated>0,'Local pipe update missing');
+  const edit=await editOnce(node.id,250);require(edit.updated>0&&edit.transaction.authority==='worker','Live worker pipe update missing');
   const warm=[];for(let i=0;i<7;i++)warm.push(await editOnce(node.id,i%2?250:-250));
   const views=[];
   for(const profile of ['draft2d','stick']){
@@ -124,23 +126,51 @@ try{
    const {createRouteEngine}=await import('/editor/route-engine.js');
    const {RouteGroupReconciler}=await import('/js/renderer/route-group-reconciler.js');
    const domain={name:'piping',buildMesh,buildLabel,buildSymbol:()=>null};
-   const profiles=[],engine=createRouteEngine({onProfile:p=>profiles.push(p)}),renderer=new SceneRenderer(document.getElementById('canvas')),reconcile=new RouteGroupReconciler();
+   const profiles=[],engine=createRouteEngine({liveAuthority:{},onProfile:p=>profiles.push(p)}),renderer=new SceneRenderer(document.getElementById('canvas')),reconcile=new RouteGroupReconciler();
    try{
     const routes=Array.from({length:size/1000},(_,r)=>({id:'r'+r,spec:{size:'150'},nodes:Array.from({length:1001},(_,i)=>({id:'n'+i,x:i*100,y:r*1000,z:0})),segments:Array.from({length:1000},(_,i)=>({id:'s'+i,from:'n'+i,to:'n'+(i+1),kind:'PIPE',orientation:'HORIZONTAL'})),engineering:[]}));
     const active=routes.at(-1).id,t=performance.now();engine.replaceProject({model:{routes,components:[],guides:[]},selection:{activeRouteId:active,ids:[active]}});
     renderer.applyVisualProfile('stick');const comps=engine.getDerivedComponents(),projectionMs=performance.now()-t,t1=performance.now();renderer.loadComponents(comps,domain,true);renderer.renderNow();
     const loadMs=performance.now()-t1,calls=renderer._renderer.info.render.calls,pages=renderer._pipeBatches.pages.size;
     if(renderer._pipeBatches.size!==size)throw Error('Scale fixture lost pipes');
-    reconcile.reset(engine.getState().model);await engine.warmActiveRoute();
+    reconcile.reset(engine.getState().model);const ht=performance.now();await engine.warmActiveRoute();const hydrationMs=performance.now()-ht;
     const timings=[];for(let i=0;i<5;i++){
      const t=performance.now();await engine.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:active,nodeId:'n500',dz:i%2?-50:50}}]);const p=performance.now();
      const diff=reconcile.diff(engine.getState().model);renderer.reconcileComponents(diff,domain,{allComponents:engine.getDerivedComponents()});const d=performance.now();renderer.renderNow();timings.push({ms:performance.now()-t,transactionMs:p-t,reconcileMs:d-p,updated:diff.updated.length,profile:profiles.at(-1)});
      if(!diff.updated.length)throw Error('Scale edit not reconciled');
     }
-    return {size,projectionMs,loadMs,calls,pages,timings,heapBytes:performance.memory?.usedJSHeapSize??null};
+    return {size,projectionMs,loadMs,calls,pages,hydrationMs,timings,heapBytes:performance.memory?.usedJSHeapSize??null};
    }finally{renderer.dispose();engine.dispose();}
   },size);
   console.log('R10_SCALE '+JSON.stringify(metrics));
  }
+ // Real production app shell (not the renderer-only fixture).
+ const full=await context.newPage(),appErrors=[],failedRequests=[];
+ full.on('pageerror',e=>appErrors.push(e.message));
+ full.on('requestfailed',req=>failedRequests.push({url:req.url(),reason:req.failure()?.errorText}));
+ const start=Date.now();
+ try{
+  await full.goto(address.replace('/__engineering-test','/index.html'),{waitUntil:'domcontentloaded',timeout:60000});
+  await full.waitForFunction(()=>Boolean(window.__viewerShell?.renderer&&window.__viewerShell?.getRouteEngine?.()),{},{timeout:60000});
+  const bootMs=Date.now()-start;await full.locator('#hifi-btn-piping').click();
+  const app=await full.evaluate(async()=>{
+   const e=window.__viewerShell.getRouteEngine(),r=window.__viewerShell.renderer,debugStart=window.__debugRenderCount?.()||0;
+   const points=Array.from({length:1001},(_,i)=>({x:i*100,y:0,z:0})),id='full-ui-route';
+   await e.executePrepared([{type:'ROUTE_POLYLINE_CREATE',payload:{routeId:id,points,spec:{size:'150'}}}]);
+   const node=e.getRoutes().find(v=>v.id===id).nodes[500].id,times=[];
+   for(let i=0;i<5;i++){const t=performance.now();await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:id,nodeId:node,dz:i%2?-50:50}}]);const commitMs=performance.now()-t;await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);times.push({commitMs,publishedFrameMs:performance.now()-t});}
+   const debugHiddenRenders=(window.__debugRenderCount?.()||0)-debugStart;
+   if(debugHiddenRenders)throw Error('Hidden Debug view rendered '+debugHiddenRenders+' times');
+   if(r._pipeBatches.size!==1000)throw Error('Full app did not render authored pipes');
+   const before=e.getRoutes().find(v=>v.id===id).nodes[500].z;
+   if(!await e.undoAsync()||!await e.redoAsync()||e.getRoutes().find(v=>v.id===id).nodes[500].z!==before)throw Error('Full app history failed');
+   return {times,debugHiddenRenders,pipeCount:r._pipeBatches.size,before};
+  });
+  await full.locator('#hifi-btn-toggle-stick').click();await full.locator('#hifi-btn-mode-3d').click();
+  await full.locator('#hifi-tab-debug').click();await full.waitForFunction(()=>window.__debugRenderCount?.()>0);
+  await full.locator('#hifi-tab-viewer').click();
+  assert.deepEqual(appErrors,[]);console.log('R11_FULL_APP '+JSON.stringify({bootMs,...app,failedRequests}));
+ }catch(e){console.log('R11_FULL_APP_FAILURE '+JSON.stringify({error:e.message,appErrors,failedRequests:failedRequests.slice(0,12)}));throw e;}
+ finally{await full.close();}
  await context.close();
 }finally{await browser?.close();await new Promise(r=>server.close(r));}

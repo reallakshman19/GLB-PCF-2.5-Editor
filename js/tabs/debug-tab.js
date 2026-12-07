@@ -48,8 +48,10 @@ function countsByType(components) {
   return [...map.entries()].sort((a, b) => b[1] - a[1]);
 }
 
+let validatedComponents=null,validatedDomain=null,validationCache=[];
 function getValidation() {
-  return debugState.domain?.validate?.(debugState.components) || [];
+  if(validatedComponents!==debugState.components||validatedDomain!==debugState.domain){validatedComponents=debugState.components;validatedDomain=debugState.domain;validationCache=debugState.domain?.validate?.(debugState.components)||[];}
+  return validationCache;
 }
 
 function getLogs() {
@@ -168,12 +170,12 @@ function renderLog(container) {
 }
 
 function renderComponents(container) {
-  const rows = componentRows(debugState.components);
+  const rows = componentRows(debugState.components);let page=0;const pageSize=100;
   container.innerHTML = `
     <input id="debug-search" class="debug-search" placeholder="Search id, type, origin, pipeline...">
-    <div id="debug-components-table-wrap"></div>`;
+    <div id="debug-components-table-wrap"></div><div><button id="debug-prev" type="button">Previous</button> <span id="debug-page"></span> <button id="debug-next" type="button">Next</button></div>`;
   const input = container.querySelector('#debug-search');
-  const wrap = container.querySelector('#debug-components-table-wrap');
+  const wrap=container.querySelector('#debug-components-table-wrap'),prev=container.querySelector('#debug-prev'),next=container.querySelector('#debug-next'),pageLabel=container.querySelector('#debug-page');
 
   const draw = () => {
     const q = String(input.value || '').trim().toLowerCase();
@@ -181,6 +183,7 @@ function renderComponents(container) {
       [row.id, row.type, row.origin, row.pipelineRef].some((v) => String(v).toLowerCase().includes(q))
     );
 
+    const pages=Math.max(1,Math.ceil(filtered.length/pageSize));page=Math.min(page,pages-1);prev.disabled=page===0;next.disabled=page>=pages-1;pageLabel.textContent=(page+1)+' / '+pages+' · '+filtered.length+' components';
     wrap.innerHTML = `
       <table class="panel-table">
         <thead>
@@ -194,13 +197,12 @@ function renderComponents(container) {
           </tr>
         </thead>
         <tbody>
-          ${filtered.map((row) => `<tr class="${row.id === debugState.selectedId ? 'row-highlight' : ''}"><td class="panel-value">${esc(row.id)}</td><td class="panel-value">${esc(row.type)}</td><td class="panel-value">${esc(row.origin)}</td><td class="panel-value">${esc(row.bore)}</td><td class="panel-value">${esc(row.pipelineRef)}</td><td class="panel-value">${row.attrCount}</td></tr>`).join('') || '<tr><td colspan="6" class="panel-value">No components found</td></tr>'}
+          ${filtered.slice(page*pageSize,(page+1)*pageSize).map((row) => `<tr class="${row.id === debugState.selectedId ? 'row-highlight' : ''}"><td class="panel-value">${esc(row.id)}</td><td class="panel-value">${esc(row.type)}</td><td class="panel-value">${esc(row.origin)}</td><td class="panel-value">${esc(row.bore)}</td><td class="panel-value">${esc(row.pipelineRef)}</td><td class="panel-value">${row.attrCount}</td></tr>`).join('') || '<tr><td colspan="6" class="panel-value">No components found</td></tr>'}
         </tbody>
       </table>`;
   };
 
-  input.addEventListener('input', draw);
-  draw();
+  input.addEventListener('input',()=>{page=0;draw();});prev.onclick=()=>{page--;draw();};next.onclick=()=>{page++;draw();};draw();
 }
 
 function renderValidation(container) {
@@ -212,8 +214,12 @@ function renderValidation(container) {
     </div>`;
 }
 
+let scheduledFrame=null,debugRenderCount=0;
+function debugVisible(){return document.getElementById('hifi-panel-debug')?.classList.contains('active')===true;}
+function scheduleDebugRender(){if(!debugVisible()||scheduledFrame!==null)return;scheduledFrame=requestAnimationFrame(()=>{scheduledFrame=null;if(debugVisible())renderActiveSection();});}
 function renderActiveSection() {
-  const container = byId(DEBUG_UI_IDS.content);
+  if(!debugVisible())return;
+  debugRenderCount++;const container = byId(DEBUG_UI_IDS.content);
   if (!container) return;
   if (debugState.activeSection === 'summary') return renderSummary(container);
   if (debugState.activeSection === 'log') return renderLog(container);
@@ -274,13 +280,13 @@ export function initDebugTab() {
     debugState.hudState = hudState || getHudState();
     debugState.masterDb = masterDb || getMasterDbState();
     if (domainLabel) domainLabel.textContent = `domain: ${domain?.label || domain?.name || '—'}`;
-    renderActiveSection();
+    scheduleDebugRender();
   });
 
   on('component-selected', ({ id }) => {
     debugState.selectedId = id || null;
     if (debugState.activeSection === 'summary' || debugState.activeSection === 'components') {
-      renderActiveSection();
+      scheduleDebugRender();
     }
   });
 
@@ -288,22 +294,23 @@ export function initDebugTab() {
     debugState.traces.push(entry);
     if (debugState.traces.length > 200) debugState.traces.shift();
     if (debugState.activeSection === 'log' || debugState.activeSection === 'summary') {
-      renderActiveSection();
+      scheduleDebugRender();
     }
   });
 
   appLogger.subscribe(() => {
     if (debugState.activeSection === 'log' || debugState.activeSection === 'summary' || debugState.activeSection === 'validation') {
-      renderActiveSection();
+      scheduleDebugRender();
     }
   });
 
+  document.getElementById('hifi-tab-debug')?.addEventListener('click',scheduleDebugRender);
   syncSectionButtons();
-  renderActiveSection();
+  scheduleDebugRender();
 
   if (typeof window !== 'undefined') {
     window.__debugTabState = debugState;
-    window.__debugSnapshot = getDebugSnapshot;
+    window.__debugSnapshot = getDebugSnapshot;window.__debugRenderCount=()=>debugRenderCount;
   }
 
   capabilities.ready('debug-tab');

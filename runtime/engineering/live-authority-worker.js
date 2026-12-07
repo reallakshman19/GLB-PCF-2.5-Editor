@@ -15,8 +15,9 @@ function network(state,command){
 function execute(operation){
  const before=store.getState();
  if(operation.kind==='undo'||operation.kind==='redo'){
+  const stack=operation.kind==='undo'?before.history.undoStack:before.history.redoStack,recordId=stack.at(-1)?.id||null;
   const ok=store[operation.kind]();
-  return {action:operation.kind,ok};
+  return {action:operation.kind,ok,recordId};
  }
  let patch,command,result;
  if(operation.kind==='route'){
