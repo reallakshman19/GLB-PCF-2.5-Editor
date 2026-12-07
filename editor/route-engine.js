@@ -56,7 +56,8 @@ export function createRouteEngine(options = {}) {
   const store = createEditorStore(options.initialState || createInitialEditorState(),options.maxHistory||200);
   const projection = createRouteProjectionCache(), metrics = createRouteMetricsCache();
   const preparation = new RoutePreparationClient(options.preparation || {});
-  let disposed=false;
+  let disposed=false,warmTimer=null;
+  const profile=(phase,details)=>{try{options.onProfile?.({phase,...details});}catch{}};
   const listeners = new Set();
   const getState = () => store.getState();
   const getRoutes = () => getState().model?.routes || [];
@@ -94,13 +95,15 @@ export function createRouteEngine(options = {}) {
     return applied;
   }
   async function executePrepared(commands,{isCurrent=()=>true}={}){
+    const started=performance.now();clearTimeout(warmTimer);warmTimer=null;
     const network=networkEdit(commands);if(network){const result=await executeNetwork(network,{isCurrent});return result?getRoutes().find(r=>r.id===network.routeId):null;}
-    const capture=captureRouteCommand(getState(),commands);
-    const prepared=await preparation.prepare(capture);
+    const capture=captureRouteCommand(getState(),commands),captured=performance.now();
+    const prepared=await preparation.prepare(capture),preparedAt=performance.now();
     if(disposed||!isCurrent())return null;
-    const patch=mergePreparedRoute(getState(),capture,prepared);
+    const patch=mergePreparedRoute(getState(),capture,prepared),merged=performance.now();
     const command=createCommand('ROUTE_PREPARED_TRANSACTION',{commands:capture.commands},{source:capture.commands[0].meta?.source||'worker'});
     store.applyPatch(patch,command);
+    profile('route-transaction',{captureMs:captured-started,preparationMs:preparedAt-captured,mergeMs:merged-preparedAt,publicationMs:performance.now()-merged,totalMs:performance.now()-started});
     notifyTrace('ROUTE_PREPARED_COMMITTED',{routeId:capture.id,commandCount:commands.length},true);
     return prepared.route;
   }
@@ -160,9 +163,11 @@ export function createRouteEngine(options = {}) {
     store,
     execute,
     executePrepared,executeNetwork,
+    warmActiveRoute:()=>preparation.warm(getActiveRoute()),
+    scheduleWarmActiveRoute(){clearTimeout(warmTimer);const route=getActiveRoute();if(disposed||!route||route.nodes.length+route.segments.length+(route.engineering?.length||0)>10000)return;warmTimer=setTimeout(()=>{warmTimer=null;if(!disposed&&getActiveRoute()===route)preparation.warm(route).catch(()=>{});},300);},
     replaceProject(project){store.setState({...createInitialEditorState(),model:clone(project.model),selection:clone(project.selection||{ids:[]}),history:project.history?clone(project.history):createInitialHistoryState()});},
     undo:()=>store.undo(),redo:()=>store.redo(),
-    dispose(){disposed=true;preparation.dispose();listeners.clear();},
+    dispose(){disposed=true;clearTimeout(warmTimer);preparation.dispose();listeners.clear();},
     createGuide,
     moveGuide,
     deleteGuide,

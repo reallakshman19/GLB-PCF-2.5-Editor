@@ -1,15 +1,16 @@
+import {encodeRecoveryRecord,decodeRecoveryStack} from './compact-recovery-history.js';
 // History records are immutable for their lifetime. Undo/redo changes only
 // stack membership, not record content. Keep both stacks in one atomic manifest.
 const kind='history';
 function entries(h){return new Map([...(h?.undoStack||[]),...(h?.redoStack||[])].map(r=>[r.id,r]));}
-export function historyChangeSet(previous,next){
+export function historyChangeSet(previous,next,{compact=false}={}){
  const old=entries(previous),current=entries(next),changes=[];
- for(const [id,value] of current)if(old.get(id)!==value)changes.push({kind,id,value});
+ for(const [id,value] of current)if(old.get(id)!==value)changes.push({kind,id,value:compact?encodeRecoveryRecord(value):value});
  for(const id of old.keys())if(!current.has(id))changes.push({kind,id,value:null});
  const manifest=next?{contractVersion:next.contractVersion,undo:(next.undoStack||[]).map(r=>r.id),redo:(next.redoStack||[]).map(r=>r.id)}:null;
  return {changes,manifest};
 }
-export function assembleStoredHistory(manifest,records){
+export function assembleStoredHistory(manifest,records,model=null){
  if(!manifest)return undefined;
  const index=new Map(records.filter(r=>r.kind===kind).map(r=>[r.id,r.value]));
  const seen=new Set();
@@ -17,5 +18,7 @@ export function assembleStoredHistory(manifest,records){
   if(!Array.isArray(ids)||ids.length>200)throw Error('Invalid history stack manifest');
   return ids.map(id=>{const v=index.get(id);if(!v||v.id!==id||seen.has(id))throw Error('Missing or duplicate history record');seen.add(id);return v;});
  }
- return {contractVersion:manifest.contractVersion,undoStack:stack(manifest.undo),redoStack:stack(manifest.redo),currentTransaction:null};
+ const undo=stack(manifest.undo),redo=stack(manifest.redo),compact=[...undo,...redo].some(r=>r.storageEncoding==='route-local-v1');
+ if(compact&&!model)throw Error('Missing recovery model for compact history');
+ return {contractVersion:manifest.contractVersion,undoStack:compact?decodeRecoveryStack(undo,model,'before'):undo,redoStack:compact?decodeRecoveryStack(redo,model,'after'):redo,currentTransaction:null};
 }

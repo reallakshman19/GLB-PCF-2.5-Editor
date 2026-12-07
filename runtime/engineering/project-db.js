@@ -1,3 +1,4 @@
+import {applyRouteRecordDelta} from '../../core/engineering/route-record-delta.js';
 import {assembleProject} from '../../core/engineering/project-format.js';
 const DB='engineering-2.5d-projects-v1';
 const req=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
@@ -25,7 +26,12 @@ export async function persistProjectDelta(db,message){
   if((previous?.revision||0)!==message.baseRevision)throw Error('Project revision changed in another session');
   if(message.revision<=message.baseRevision)throw Error('Invalid project revision');
   for(const c of message.changes){
-   if(c.value===null)recordStore.delete([message.projectId,c.kind,c.id]);
+   if(c.routeDelta){
+    if(c.kind!=='routes')throw Error('Invalid recovery route delta');
+    const old=await req(recordStore.get([message.projectId,c.kind,c.id]));
+    if(!old?.value)throw Error('Missing recovery base route');
+    recordStore.put({projectId:message.projectId,kind:c.kind,id:c.id,value:applyRouteRecordDelta(old.value,c.routeDelta)});
+   }else if(c.value===null)recordStore.delete([message.projectId,c.kind,c.id]);
    else recordStore.put({projectId:message.projectId,...c});
   }
   const meta={id:message.projectId,revision:message.revision,name:message.name,order:message.order,extra:message.extra,selection:message.selection,historyManifest:message.historyManifest,updatedAt:Date.now()};

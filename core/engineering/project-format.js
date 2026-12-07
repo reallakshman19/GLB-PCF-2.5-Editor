@@ -66,7 +66,7 @@ export function assembleProject(meta,records){
   const value=byKind.get(k).get(id);if(!value)throw Error('Missing stored '+k+' record: '+id);return value;
  });
  let history=meta.history,warning;
- if(Object.hasOwn(meta,'historyManifest'))try{history=assembleStoredHistory(meta.historyManifest,records);}catch(e){history=undefined;warning='Recovery history incomplete; model retained: '+e.message;}
+ if(Object.hasOwn(meta,'historyManifest'))try{history=assembleStoredHistory(meta.historyManifest,records,model);}catch(e){history=undefined;warning='Recovery history incomplete; model retained: '+e.message;}
  const result=validateProject({format:PROJECT_FORMAT,version:PROJECT_VERSION,name:meta.name,model,selection:meta.selection,...(history?{history}:{})});
  if(warning)result.warnings.push(warning);return result;
 }

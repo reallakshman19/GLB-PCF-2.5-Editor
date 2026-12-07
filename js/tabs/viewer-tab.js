@@ -517,9 +517,8 @@ export function initViewerTab() {
     _routeSpatial?.sync(_routeEngine.getRoutes());
     const domain = getDomain();
     if (!_sceneRenderer || !domain) return;
-    const allDerived = _routeEngine?.getDerivedComponents?.() || [];
     const diff = _routeRenderSnapshot.diff(_routeEngine.getState().model);
-    _knownRouteCompIds = new Set(allDerived.map((comp) => comp.id));
+    _routeEngine.scheduleWarmActiveRoute();
     if (diff.changed) {
       const result = _sceneRenderer.reconcileComponents?.(diff, domain, { allComponents: getSceneComponents(), autoFit: _autoFitEnabled });
       if (!result) { refreshScene('route-engine-reconcile-fallback', { sourceName: 'route-engine', sourceType: 'route' }); return; }

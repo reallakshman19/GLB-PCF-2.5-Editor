@@ -1,3 +1,4 @@
+import {routeDependencies} from '../../core/engineering/route-dependencies.js';
 import {prepareRouteCommand} from '../../editor/scoped-route-command.js';
 import {prepareNetworkTransaction} from '../../core/engineering/network-transaction.js';
 import {RouteWorkingSetCache,routeRecordDelta} from '../../core/engineering/route-record-delta.js';
@@ -5,6 +6,7 @@ const cache=new RouteWorkingSetCache();
 self.onmessage=({data:m})=>{
  try{
   const capture={...m.capture};
+  if(m.prime){const route=capture.original;if(!route)throw Error('Missing warm route');const cacheToken=cache.put(route,m.id);if(cacheToken!=null)routeDependencies(route);self.postMessage({id:m.id,cacheToken});return;}
   if(capture.kind==='network'){
    const result=prepareNetworkTransaction(capture);
    // Network results may have changed any cached route. Exact client object
