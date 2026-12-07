@@ -41,6 +41,6 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
    dialog.showModal();
   }catch(e){status('Recovery unavailable: '+e.message,'error');}
  });
- const unsubscribe=engine.subscribe(state=>{if(state.model.routes?.length||active)client.sync(state);});
+ const unsubscribe=engine.subscribe(state=>{if(state.model.routes?.length||state.model.components?.length||state.model.guides?.length||active||client.latest)client.sync(state);});
  return {isPiping:()=>active&&!isCadActive(),async export(kind,snapshot){const result=await client.export(kind,snapshot);if(!closed){download(result.text,result.filename,result.mime);status(result.warning,'active');}},dispose(){closed=true;epoch++;unsubscribe();listeners.forEach(fn=>fn());client.dispose();}};
 }

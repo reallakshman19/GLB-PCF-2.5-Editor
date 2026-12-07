@@ -14,14 +14,22 @@ export function validateProject(project){
  if(!model||typeof model!=='object')throw Error('Missing engineering model');
  for(const k of kinds)unique(model[k]||[],k);
  const warnings=[];
+ const nodeIndex=new Map();
  for(const route of model.routes||[]){
-  const nodes=unique(route.nodes,'node'),segments=unique(route.segments,'segment');
+  const nodes=unique(route.nodes,'node'),segments=unique(route.segments,'segment');nodeIndex.set(route.id,nodes);
   unique(route.engineering||[],'attachment');
   for(const n of route.nodes)if(!finitePoint(n))throw Error('Invalid node coordinates: '+n.id);
   for(const s of route.segments)if(!nodes.has(s.from)||!nodes.has(s.to))throw Error('Missing segment endpoint: '+s.id);
   for(const e of route.engineering||[]){
    if(e.ports&&Object.values(e.ports).some(id=>!nodes.has(id)))warnings.push('Unresolved fitting port: '+e.id);
    if(e.anchor&&(!segments.has(e.anchor.segmentId)||!Number.isFinite(e.anchor.fraction)||e.anchor.fraction<0||e.anchor.fraction>1))warnings.push('Unresolved support station: '+e.id);
+  }
+ }
+ if(model.connections!==undefined){
+  unique(model.connections,'connection');
+  for(const link of model.connections){
+   if(!link.a||!link.b||typeof link.a.routeId!=='string'||typeof link.a.nodeId!=='string'||typeof link.b.routeId!=='string'||typeof link.b.nodeId!=='string')throw Error('Malformed network connection');
+   if(!nodeIndex.get(link.a.routeId)?.has(link.a.nodeId)||!nodeIndex.get(link.b.routeId)?.has(link.b.nodeId))warnings.push('Unresolved network connection: '+link.id);
   }
  }
  return {project,warnings};

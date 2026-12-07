@@ -1,9 +1,11 @@
 import {createCommand,CommandTypes} from '../../editor/command-types.js';
+import {appendEngineeringNetworkEditor} from './engineering-network-editor.js';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 function input(label,type='number',value=''){
  const wrap=el('label',label+' '),control=el('input');control.type=type;control.value=String(value??'');control.style.width='100%';wrap.append(control);return {wrap,control};
 }
-export function appendEngineeringAttachmentEditor(container,component,engine,{onChange=()=>{},isCurrent=()=>true}={}){
+export function appendEngineeringAttachmentEditor(container,component,engine,{onChange=()=>{},isCurrent=()=>true,querySpatial}={}){
+ appendEngineeringNetworkEditor(container,component,engine,{onChange,isCurrent,querySpatial});
  const routeId=component?.attributes?.ROUTE_ID,id=component?.attributes?.ENGINEERING_ATTACHMENT_ID;
  if(!id||!engine?.executePrepared)return;
  const record=engine.getRoutes().find(r=>r.id===routeId)?.engineering?.find(e=>e.id===id);

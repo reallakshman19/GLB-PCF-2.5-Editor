@@ -71,3 +71,21 @@ test('engineering conversion retains imported graph and authored vertical geomet
  const u=serializeEngineeringExport('uxml',snap);assert.match(u.text,/ENGINEERING-RESTRAINTS/);assert.match(u.text,/existing/);
  const d=serializeEngineeringExport('dxf',snap);assert.match(d.text,/POINT/);assert.match(d.text,/S101/);assert.match(d.text,/31\n3000/);
 });
+
+import {inspectConnections} from '../core/engineering/network-transaction.js';
+test('separate route endpoints link and move together in an atomic undoable network transaction',async()=>{
+ const e=createRouteEngine({preparation:{workerFactory:()=>{throw Error('unavailable');}}});try{
+ const a=e.startRoute({x:0,y:0,z:0});e.addToPoint(a,{x:0,y:0,z:100});
+ const b=e.startRoute({x:0,y:0,z:100});e.addToPoint(b,{x:100,y:0,z:100});
+ const unrelated=e.startRoute({x:1000,y:0,z:0});const old=e.getActiveRoute();
+ const ra=e.getRoutes()[0],rb=e.getRoutes()[1];
+ await e.executeNetwork({type:'link',a:{routeId:a,nodeId:ra.nodes[1].id},b:{routeId:b,nodeId:rb.nodes[0].id}});
+ assert.equal(e.getState().model.connections.length,1);
+ await e.executeNetwork({type:'translate',routeId:a,dx:10,dy:20,dz:30});
+ assert.equal(e.getRoutes()[0].nodes[1].z,130);assert.equal(e.getRoutes()[1].nodes[0].z,130);
+ assert.equal(e.getRoutes().find(r=>r.id===unrelated),old);
+ assert.equal(inspectConnections(e.getRoutes(),e.getState().model.connections)[0].gap,0);
+ assert.equal(e.undo(),true);assert.equal(e.getRoutes()[0],ra);
+ const restored=parseProject(JSON.stringify(createProject(e.getState())));assert.equal(restored.project.model.connections.length,1);
+ }finally{e.dispose();}
+});

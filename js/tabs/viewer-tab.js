@@ -101,7 +101,7 @@ function openComponentPanel(component, mesh = null) {
   const domain = getDomain();
   renderPanel(domain?.getInfoPanelSections?.(component) || [], sidePanel);
   const engine=_routeEngine,id=component.id;
-  const editOptions={
+  const editOptions={querySpatial:(point,opts)=>_routeSpatial?.query(point,opts),
     isCurrent:()=>_routeEngine===engine&&_selectedComponent?.id===id&&!_cad.hasDocument(),
     onChange:()=>{const current=engine.getDerivedComponents().find(c=>c.id===id);if(current){_selectedComponent=current;openComponentPanel(current);}else selectComponent(null);}
   };

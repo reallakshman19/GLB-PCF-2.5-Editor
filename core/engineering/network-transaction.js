@@ -1,0 +1,90 @@
+const uid=()=>globalThis.crypto?.randomUUID?.()||'connection-'+Date.now()+'-'+Math.random();
+const empty=[];
+const pointDistance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+const refKey=r=>JSON.stringify([r.routeId,r.nodeId]);
+const routeOf=(routes,id)=>routes.find(r=>r.id===id);
+function nodeOf(routes,ref){return routeOf(routes,ref.routeId)?.nodes.find(n=>n.id===ref.nodeId);}
+export function networkRouteIds(links,root){
+ const adjacency=new Map();
+ for(const link of links){
+  const a=link.a?.routeId,b=link.b?.routeId;if(!a||!b)continue;
+  if(!adjacency.has(a))adjacency.set(a,new Set());if(!adjacency.has(b))adjacency.set(b,new Set());
+  adjacency.get(a).add(b);adjacency.get(b).add(a);
+ }
+ const seen=new Set([root]),queue=[root];
+ for(let i=0;i<queue.length;i++)for(const id of adjacency.get(queue[i])||[])if(!seen.has(id)){seen.add(id);queue.push(id);}
+ return seen;
+}
+export function inspectConnections(routes,connections=[]){
+ const byRoute=new Map(routes.map(r=>[r.id,new Map(r.nodes.map(n=>[n.id,n]))]));
+ return connections.map(link=>{
+  const a=byRoute.get(link.a.routeId)?.get(link.a.nodeId),b=byRoute.get(link.b.routeId)?.get(link.b.nodeId);
+  return {...link,gap:a&&b?pointDistance(a,b):null,unresolved:!a||!b};
+ });
+}
+export function captureNetworkTransaction(state,command){
+ const {model}=state,connections=model.connections||empty,root=command.routeId;
+ let ids;
+ if(command.type==='link'){
+  if(command.a?.routeId===command.b?.routeId)throw Error('Choose endpoints on different routes');
+  ids=new Set([command.a?.routeId,command.b?.routeId]);
+ }else if(command.type==='translate')ids=networkRouteIds(connections,root);
+ else if(command.type==='unlink')ids=new Set();
+ else throw Error('Unknown network operation');
+ const originals=model.routes.filter(r=>ids.has(r.id));
+ if(originals.length!==ids.size)throw Error('A connected route no longer exists; resolve the connection or unlink it');
+ const components=(model.components||[]).filter(c=>ids.has(c.attributes?.ROUTE_ID||c.metadata?.source?.routeId));
+ return {kind:'network',command:structuredClone(command),connections,originals,components};
+}
+const shifted=(p,d)=>p&&[p.x,p.y,p.z].every(Number.isFinite)?{...p,x:p.x+d.x,y:p.y+d.y,z:p.z+d.z}:p;
+function moveLegacyComponent(c,d){
+ const next=structuredClone(c),g=next.geometry||{};
+ for(const k of ['origin','ep1','ep2','cp','bp','supportCoord','center'])if(g[k])g[k]=shifted(g[k],d);
+ if(Array.isArray(g.points))g.points=g.points.map(p=>shifted(p,d));
+ const source=next.metadata?.source;
+ if(source&&typeof source==='object')for(const k of ['point','origin','ep1','ep2','cp','bp'])if(source[k])source[k]=shifted(source[k],d);
+ for(const k of ['squarePos','circleCoord'])if(next.metadata?.[k])next.metadata[k]=shifted(next.metadata[k],d);
+ return next;
+}
+export function prepareNetworkTransaction(capture){
+ const {command,connections,originals,components}=capture;
+ if(command.type==='link'){
+  const a=nodeOf(originals,command.a),b=nodeOf(originals,command.b);
+  if(!a||!b)throw Error('Selected endpoint no longer exists');
+  const gap=pointDistance(a,b),limit=Number(command.toleranceMm??0.001);
+  if(!Number.isFinite(limit)||limit<0||limit>25)throw Error('Connection tolerance must be 0–25 mm');
+  if(gap>limit)throw Error('Endpoint gap exceeds requested tolerance; position the pipes first');
+  const keys=[refKey(command.a),refKey(command.b)];
+  if(connections.some(l=>[refKey(l.a),refKey(l.b)].every(k=>keys.includes(k))))throw Error('Endpoints are already linked');
+  return {kind:'network',routes:[],components:[],connections:[...connections,{id:command.id||uid(),a:command.a,b:command.b,gapAtLink:gap}],warnings:gap>0.001?['Linked endpoints have an existing '+gap.toFixed(3)+' mm gap; geometry retained']:[]};
+ }
+ if(command.type==='unlink'){
+  return {kind:'network',routes:[],components:[],connections:connections.filter(l=>l.id!==command.id),warnings:[]};
+ }
+ const d={x:Number(command.dx),y:Number(command.dy),z:Number(command.dz)};
+ if(![d.x,d.y,d.z].every(Number.isFinite)||Math.hypot(d.x,d.y,d.z)===0)throw Error('Enter a nonzero XYZ translation');
+ const routes=originals.map(r=>{
+  const next=structuredClone(r);
+  next.nodes=next.nodes.map(p=>shifted(p,d));
+  for(const e of next.engineering||[]){e.lastPoint=shifted(e.lastPoint,d);if(e.payload?.point)e.payload.point=shifted(e.payload.point,d);}
+  return next;
+ });
+ return {kind:'network',routes,components:components.map(c=>moveLegacyComponent(c,d)),connections,warnings:[]};
+}
+export function mergeNetworkTransaction(state,capture,result){
+ const model=state.model;
+ if((model.connections||empty)!==capture.connections)throw Error('Connection graph changed; repeat operation');
+ const routes=new Map(model.routes.map(r=>[r.id,r]));
+ for(const original of capture.originals)if(routes.get(original.id)!==original)throw Error('Connected route changed; repeat operation');
+ const components=new Map((model.components||[]).map(c=>[c.id,c]));
+ for(const original of capture.components)if(components.get(original.id)!==original)throw Error('Connected component changed; repeat operation');
+ // Detect inline components inserted while a network transform was preparing.
+ if(capture.command.type==='translate'){
+  const ids=new Set(capture.originals.map(r=>r.id));
+  if((model.components||[]).filter(c=>ids.has(c.attributes?.ROUTE_ID||c.metadata?.source?.routeId)).length!==capture.components.length)throw Error('Connected component list changed; repeat operation');
+ }
+ const nextRoutes=new Map(result.routes.map(r=>[r.id,r])),nextComponents=new Map(result.components.map(c=>[c.id,c]));
+ return {model:{...model,routes:result.routes.length?model.routes.map(r=>nextRoutes.get(r.id)||r):model.routes,
+  components:result.components.length?model.components.map(c=>nextComponents.get(c.id)||c):model.components,connections:result.connections},
+  diagnostics:{...state.diagnostics,networkWarnings:result.warnings}};
+}

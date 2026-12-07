@@ -1,0 +1,52 @@
+import {segmentFrame} from '../../core/engineering/pipe-attachments.js';
+const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
+const pointLabel=p=>'X '+Math.round(p.x)+' Y '+Math.round(p.y)+' EL '+Math.round(p.z);
+export function appendEngineeringNetworkEditor(container,component,engine,{onChange=()=>{},isCurrent=()=>true,querySpatial}={}){
+ const routeId=component?.attributes?.ROUTE_ID,segmentId=component?.attributes?.SEGMENT_ID;
+ if(!routeId||!segmentId||!engine?.executeNetwork)return;
+ const route=engine.getRoutes().find(r=>r.id===routeId),f=route&&segmentFrame(route,segmentId);
+ if(!f)return;
+ const root=el('div');root.className='panel-section';root.append(el('div','Connected network'));
+ const status=el('div');status.setAttribute('aria-live','polite');
+ const button=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=fn;return b;};
+ const source=el('select'),target=el('select');let hits=[],generation=0;
+ const option=(value,label)=>{const n=el('option',label);n.value=value;return n;};
+ source.append(option(f.a.id,'Start · '+pointLabel(f.a)),option(f.b.id,'End · '+pointLabel(f.b)));
+ const sourceNode=()=>source.value===f.a.id?f.a:f.b;
+ source.onchange=()=>{generation++;hits=[];target.replaceChildren();};
+ async function find(){
+  const g=++generation,point=sourceNode();
+  try{
+   const result=await querySpatial?.(point,{mode:'3d',tolerance:25,limit:60});
+   if(!isCurrent()||g!==generation)return;
+   hits=[];const seen=new Set();
+   for(const hit of result?.hits||[]){
+    if(hit.routeId===routeId)continue;
+    const r=engine.getRoutes().find(r=>r.id===hit.routeId),frame=r&&segmentFrame(r,hit.segmentId);
+    if(!frame)continue;
+    for(const p of [frame.a,frame.b]){
+     const gap=Math.hypot(p.x-point.x,p.y-point.y,p.z-point.z),k=JSON.stringify([r.id,p.id]);
+     if(gap>25||seen.has(k))continue;seen.add(k);
+     hits.push({routeId:r.id,nodeId:p.id,gap,label:(r.spec?.pipelineRef||r.id.slice(0,12))+' · '+pointLabel(p)+' · gap '+gap.toFixed(2)+' mm'});
+    }
+   }
+   hits.sort((a,b)=>a.gap-b.gap);target.replaceChildren(...hits.map((h,i)=>option(String(i),h.label)));
+   status.textContent=hits.length?'Choose target endpoint; existing gap will be retained':'No nearby endpoint found (25 mm)';
+  }catch(e){status.textContent=e.message;}
+ }
+ async function run(command){
+  try{const result=await engine.executeNetwork(command,{isCurrent});if(result&&isCurrent()){status.textContent=result.warnings.join('; ')||'Applied';onChange();}}
+  catch(e){status.textContent=e.message;}
+ }
+ root.append(source,button('Find nearby pipe ends',find),target,button('Link selected ends',()=>{
+  const h=hits[Number(target.value)];if(!h){status.textContent='Choose a target first';return;}
+  run({type:'link',a:{routeId,nodeId:sourceNode().id},b:{routeId:h.routeId,nodeId:h.nodeId},toleranceMm:25});
+ }));
+ for(const link of engine.getState().model.connections||[]){
+  if(link.a.routeId!==routeId&&link.b.routeId!==routeId)continue;
+  root.append(el('div','Connection to '+(link.a.routeId===routeId?link.b.routeId:link.a.routeId)),button('Unlink',()=>run({type:'unlink',id:link.id})));
+ }
+ const controls=['X','Y','Z'].map(k=>{const label=el('label',k+' mm '),input=el('input');input.type='number';input.value='0';input.style.width='100%';label.append(input);root.append(label);return input;});
+ root.append(button('Move connected routes',()=>run({type:'translate',routeId,dx:controls[0].value,dy:controls[1].value,dz:controls[2].value})),status);
+ container.append(root);
+}

@@ -1,4 +1,5 @@
 import {prepareRouteCommand} from '../../editor/scoped-route-command.js';
+import {prepareNetworkTransaction} from '../../core/engineering/network-transaction.js';
 
 /** Pure preparation tasks, never mutations. A failed or slow worker may safely
  * be replaced by the same local function. One in-flight request and FIFO edits.
@@ -20,7 +21,7 @@ export class RoutePreparationClient{
     try{
       if(!this.worker){
         const w=this.factory();this.worker=w;
-        w.onmessage=({data:m})=>{if(this.worker!==w||this.current?.id!==m.id)return;if(m.error==='Preparation cache miss'){this.fallback(m.error);return;}if(m.result?.route&&m.cacheToken!=null)this.cached={route:m.result.route,token:m.cacheToken};this.finish(m.error?Error(m.error):null,m.result);};
+        w.onmessage=({data:m})=>{if(this.worker!==w||this.current?.id!==m.id)return;if(m.error==='Preparation cache miss'){this.fallback(m.error);return;}if(m.result?.route&&m.cacheToken!=null)this.cached={route:m.result.route,token:m.cacheToken};else if(m.result?.kind==='network')this.cached=null;this.finish(m.error?Error(m.error):null,m.result);};
         w.onerror=e=>{if(this.worker===w)this.fallback(e.message||'Worker failed');};
         w.onmessageerror=()=>{if(this.worker===w)this.fallback('Worker message failed');};
       }
@@ -42,7 +43,7 @@ export class RoutePreparationClient{
     if(!this.current)return;
     this.worker?.terminate();this.worker=null;this.cached=null;
     try{this.warn(reason);}catch{}
-    try{this.finish(null,prepareRouteCommand(this.current.capture));}catch(e){this.finish(e);}
+    try{const capture=this.current.capture;this.finish(null,capture.kind==='network'?prepareNetworkTransaction(capture):prepareRouteCommand(capture));}catch(e){this.finish(e);}
   }
   dispose(){
     this.closed=true;clearTimeout(this.timer);this.worker?.terminate();this.worker=null;this.cached=null;

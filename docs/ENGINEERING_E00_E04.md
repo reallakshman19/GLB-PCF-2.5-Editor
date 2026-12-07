@@ -102,3 +102,11 @@ restraint metadata; DXF uses real XYZ centerlines/point labels for fittings.
 External format conversion is explicitly lossy relative to editable project
 save. Native CAD same-format Save is unchanged. Full external round-trip
 reconstruction, PCF writer and GLB engineering extras remain pending.
+
+R05 increment 4: selected pipe endpoints can be explicitly linked to nearby
+endpoints on another route via spatial worker lookup. The shared preparation
+worker computes connected route translations atomically; read-set validation
+prevents overwriting intervening edits. Existing gaps are retained and reported.
+Connections survive native project save/recovery and undo. Automatic propagation
+for arbitrary individual-node edits, normalized port graph ownership and
+multi-route fitting insertion are still pending.

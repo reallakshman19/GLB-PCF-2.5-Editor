@@ -2,6 +2,7 @@ import { createInitialEditorState } from '../core/state.js';
 import { emit } from '../core/event-bus.js';
 import { createHistoryRecord, createInitialHistoryState } from './history.js';
 import { makeHistoryDelta, applyHistoryDelta } from './route-history-delta.js';
+import {captureNetworkTransaction,mergeNetworkTransaction} from '../core/engineering/network-transaction.js';
 import { createCommand, CommandTypes } from './command-types.js';
 import { executeEditorCommand } from './command-executor.js';
 import { createRouteProjectionCache, createRouteMetricsCache } from './route-projection-cache.js';
@@ -90,6 +91,12 @@ export function createRouteEngine(options = {}) {
     notifyTrace('ROUTE_PREPARED_COMMITTED',{routeId:capture.id,commandCount:commands.length},true);
     return prepared.route;
   }
+  async function executeNetwork(command,{isCurrent=()=>true}={}){
+    const capture=captureNetworkTransaction(getState(),command),prepared=await preparation.prepare(capture);
+    if(disposed||!isCurrent())return null;
+    const patch=mergeNetworkTransaction(getState(),capture,prepared);
+    store.applyPatch(patch,createCommand('NETWORK_TRANSACTION',command,{source:'engineering-network'}));return prepared;
+  }
   const run = (type, payload, meta = {}, ret = () => getActiveRoute()) => { execute(createCommand(type, payload, meta)); return ret(); };
   const startRoute = (point, spec = {}, meta = {}) => {
     const p = normalizePoint(point);
@@ -139,7 +146,7 @@ export function createRouteEngine(options = {}) {
     version: ROUTE_ENGINE_VERSION,
     store,
     execute,
-    executePrepared,
+    executePrepared,executeNetwork,
     replaceProject(project){store.setState({...createInitialEditorState(),model:clone(project.model),selection:clone(project.selection||{ids:[]}),history:createInitialHistoryState()});},
     undo:()=>store.undo(),redo:()=>store.redo(),
     dispose(){disposed=true;preparation.dispose();listeners.clear();},
