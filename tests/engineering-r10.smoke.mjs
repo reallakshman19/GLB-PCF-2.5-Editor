@@ -495,3 +495,15 @@ test('mid-segment tee conversion uses canonical split, and copied network has in
  assert.equal(await e.redoAsync(),true);assert.equal(e.getRoutes().length,4);
  }finally{e.dispose();}
 });
+
+test('auto bend trim preserves pre-existing support station and retains support in removed interval',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:liveWorker}});
+ try{
+ const id=e.createPolyline([{x:0,y:0,z:0},{x:1000,y:0,z:0},{x:1000,y:1000,z:0}],{size:'150'}),r=e.getActiveRoute();
+ for(const [support,station] of [['keep',250],['inside',950]])await e.executePrepared([{type:'INSERT_PIPE_ATTACHMENT',payload:{routeId:id,segmentId:r.segments[0].id,id:support,component:'SUPPORT',stationMm:station,supportType:'REST'}}]);
+ await e.executeAsync({type:'AUTO_BEND',payload:{routeId:id,nodeId:r.nodes[1].id,resolved:{length:100}}});
+ const next=e.getActiveRoute(),keep=e.getDerivedComponents().find(c=>c.id==='keep'),inside=next.engineering.find(c=>c.id==='inside');
+ assert.equal(keep.geometry.origin.x,250);assert.equal(inside.anchor,null);assert.deepEqual(inside.lastPoint,{x:950,y:0,z:0});assert.match(inside.warning,/outside trimmed/);
+ assert.equal(await e.undoAsync(),true);assert.equal(e.getActiveRoute().engineering.find(c=>c.id==='inside').anchor.fraction,.95);
+ }finally{e.dispose();}
+});

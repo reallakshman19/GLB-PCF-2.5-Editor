@@ -161,3 +161,20 @@ export function resolvePipeAttachment(route,record,lookup=createAttachmentLookup
   }
   return {origin:record.lastPoint,warning:record.warning||'Pipe attachment unresolved'};
 }
+
+// Trimming a pipe to a fitting face is not a general stretch operation.
+// Existing support stations stay at their original XYZ position, or become
+// unresolved if the new span no longer includes that point.
+export function trimSegmentEndpoint(route,index,node,role){
+ const segment=route.segments[index],old=segmentFrame(route,segment.id);
+ if(!old)throw Error('Missing pipe span during fitting trim');
+ const next={...segment,[role]:node.id},from=role==='from'?node:old.a,to=role==='to'?node:old.b,d=sub(to,from),length=mag(d),axis=unit(d);
+ next.orientation=classifySegmentOrientation(from,to);
+ route.nodes.push(node);route.segments[index]=next;
+ for(const [i,e] of (route.engineering||[]).entries()){
+  if(e.anchor?.segmentId!==segment.id)continue;
+  const point=add(old.a,old.axis,e.anchor.fraction*old.length),delta=sub(point,from),station=axis?dot(delta,axis):NaN,off=axis?mag(add(delta,axis,-station)):Infinity;
+  const valid=length>EPS&&station>=-EPS&&station<=length+EPS&&off<=EPS;
+  route.engineering[i]={...e,lastPoint:point,anchor:valid?{segmentId:segment.id,fraction:Math.max(0,Math.min(1,station/length))}:null,...(!valid?{warning:'Attachment lies outside trimmed pipe; reattach to pipe'}:{})};
+ }
+}
