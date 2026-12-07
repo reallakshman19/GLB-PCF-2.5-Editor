@@ -442,3 +442,20 @@ test('canonical attachment edits preserve untouched records and refuse destructi
  await e.executeAsync({type:'ROUTE_DELETE',payload:{routeId:id,segmentId:'t'}});const support=e.getRoutes()[0].engineering.find(x=>x.id==='S');assert.equal(support.anchor,null);assert.deepEqual(support.lastPoint,{x:1250,y:0,z:0});
  }finally{e.dispose();}
 });
+
+import {createProject as defaultsProject,serializeProject as defaultsSerialize,parseProject as defaultsParse} from '../core/engineering/project-format.js';
+test('project defaults are undoable, portable and apply only to new compatible routes',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:liveWorker}});
+ try{
+ const existing=e.startRoute({x:0,y:0,z:0},{size:'80'}),original=e.getRoutes()[0];
+ await e.executeNetwork({type:'setProjectDefaults',values:{size:'150',schedule:'40',odMm:168.3,wallThicknessMm:7.11,material:'CS',rating:'300',lineLengthMm:1200}});
+ assert.equal(e.getRoutes()[0],original);
+ const create=(id,spec)=>e.executePrepared([{type:'ROUTE_START',payload:{routeId:id,x:0,y:0,z:0,spec}}]);
+ const inherited=await create('defaulted',{});assert.equal(inherited.spec.odMm,168.3);assert.equal(inherited.spec.rating,'300');
+ const mismatch=await create('different',{size:'80'});assert.equal(mismatch.spec.size,'80');assert.equal(mismatch.spec.odMm,undefined);assert.equal(mismatch.spec.wallThicknessMm,undefined);
+ const cleared=await create('explicit-unknown',{odMm:null});assert.equal(cleared.spec.odMm,null);
+ const roundtrip=defaultsParse(defaultsSerialize(defaultsProject(e.getState()))).project;assert.equal(roundtrip.model.projectDefaults.lineLengthMm,1200);
+ await e.executeNetwork({type:'setProjectDefaults',values:{}});assert.deepEqual(e.getProjectDefaults(),{});assert.equal(e.getRoutes().find(r=>r.id==='defaulted').spec.odMm,168.3);
+ assert.equal(await e.undoAsync(),true);assert.equal(e.getProjectDefaults().size,'150');
+ }finally{e.dispose();}
+});

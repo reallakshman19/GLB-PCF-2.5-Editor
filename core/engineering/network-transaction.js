@@ -1,3 +1,4 @@
+import {normalizeProjectDefaults} from './project-defaults.js';
 import {routeRecords,connectionRecords,componentRecords} from './network-record-index.js';
 import {routeNode} from './route-dependencies.js';
 import {fittingRefs,translateBoundFittings} from './legacy-fitting-ports.js';
@@ -46,12 +47,12 @@ export function captureNetworkTransaction(state,command){
   if(command.a?.routeId===command.b?.routeId)throw Error('Choose endpoints on different routes');
   ids=new Set([command.a?.routeId,command.b?.routeId]);
  }else if(command.type==='translate'||command.type==='rotateNetwork'||command.type==='rotateNodes'||command.type==='bulkProperty'||command.type==='nodeEdit')ids=indexedNetworkRouteIds(connections,model.components,root);
- else if(command.type==='unlink')ids=new Set();
+ else if(command.type==='unlink'||command.type==='setProjectDefaults')ids=new Set();
  else throw Error('Unknown network operation');
  const originals=model.routes.filter(r=>ids.has(r.id));
  if(!originals.some(r=>r.id===root)&&['translate','rotateNetwork','rotateNodes','bulkProperty','nodeEdit'].includes(command.type))throw Error('Selected route no longer exists');
  const components=(model.components||[]).filter(c=>ids.has(c.attributes?.ROUTE_ID||c.metadata?.source?.routeId)||fittingRefs(c).some(r=>ids.has(r.routeId)));
- return {kind:'network',command:structuredClone(command),connections,originals,components,specifications};
+ return {kind:'network',command:structuredClone(command),connections,originals,components,specifications,projectDefaults:model.projectDefaults};
 }
 const shifted=(p,d)=>p&&[p.x,p.y,p.z].every(Number.isFinite)?{...p,x:p.x+d.x,y:p.y+d.y,z:p.z+d.z}:p;
 function moveLegacyComponent(c,d){
@@ -66,6 +67,7 @@ function moveLegacyComponent(c,d){
 export function prepareNetworkTransaction(capture){
  const {command,connections,originals,components}=capture;
  if(['saveSpecification','assignSpecification','detachSpecification'].includes(command.type))return prepareSpecificationTransaction(capture);
+ if(command.type==='setProjectDefaults')return {kind:'network',routes:[],components:[],connections,warnings:[],projectDefaults:normalizeProjectDefaults(command.values)};
  if(command.type==='link'){
   const a=nodeOf(originals,command.a),b=nodeOf(originals,command.b);
   if(!a||!b)throw Error('Selected endpoint no longer exists');
@@ -114,6 +116,7 @@ export function prepareNetworkTransaction(capture){
 }
 export function mergeNetworkTransaction(state,capture,result){
  const model=state.model;
+ if(capture.command.type==='setProjectDefaults'&&model.projectDefaults!==capture.projectDefaults)throw Error('Project defaults changed; reopen settings');
  if((model.connections||empty)!==capture.connections)throw Error('Connection graph changed; repeat operation');
  const routes=new Map(model.routes.map(r=>[r.id,r]));
  for(const original of capture.originals)if(routes.get(original.id)!==original)throw Error('Connected route changed; repeat operation');
@@ -130,6 +133,6 @@ export function mergeNetworkTransaction(state,capture,result){
  }
  const nextRoutes=new Map(result.routes.map(r=>[r.id,r])),nextComponents=new Map(result.components.map(c=>[c.id,c]));
  return {model:{...model,routes:result.routes.length?model.routes.map(r=>nextRoutes.get(r.id)||r):model.routes,
-  components:result.components.length?model.components.map(c=>nextComponents.get(c.id)||c):model.components,connections:['link','unlink'].includes(capture.command.type)?result.connections:model.connections,...(result.specifications?{specifications:result.specifications}:{})},
+  components:result.components.length?model.components.map(c=>nextComponents.get(c.id)||c):model.components,connections:['link','unlink'].includes(capture.command.type)?result.connections:model.connections,...(result.specifications?{specifications:result.specifications}:{}),...(result.projectDefaults?{projectDefaults:result.projectDefaults}:{})},
   diagnostics:{...state.diagnostics,networkWarnings:result.warnings}};
 }

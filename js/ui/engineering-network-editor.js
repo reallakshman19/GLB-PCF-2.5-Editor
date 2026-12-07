@@ -10,6 +10,8 @@ export function appendEngineeringNetworkEditor(container,component,engine,{onCha
  const status=el('div');status.setAttribute('aria-live','polite');
  const button=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=fn;return b;};
  const source=el('select'),target=el('select');let hits=[],generation=0;
+ const tolerance=el('input');tolerance.type='number';tolerance.min='0';tolerance.max='25';tolerance.step='any';tolerance.value=engine.getProjectDefaults?.().connectionToleranceMm??25;
+ const toleranceLabel=el('label','Connection tolerance (mm) ');toleranceLabel.append(tolerance);root.append(toleranceLabel);tolerance.onchange=()=>{generation++;hits=[];target.replaceChildren();};
  const option=(value,label)=>{const n=el('option',label);n.value=value;return n;};
  source.append(option(f.a.id,'Start · '+pointLabel(f.a)),option(f.b.id,'End · '+pointLabel(f.b)));
  const sourceNode=()=>source.value===f.a.id?f.a:f.b;
@@ -17,7 +19,7 @@ export function appendEngineeringNetworkEditor(container,component,engine,{onCha
  async function find(){
   const g=++generation,point=sourceNode();
   try{
-   const result=await querySpatial?.(point,{mode:'3d',tolerance:25,limit:60});
+   const result=await querySpatial?.(point,{mode:'3d',tolerance:Number(tolerance.value),limit:60});
    if(!isCurrent()||g!==generation)return;
    hits=[];const seen=new Set();
    for(const hit of result?.hits||[]){
@@ -26,12 +28,12 @@ export function appendEngineeringNetworkEditor(container,component,engine,{onCha
     if(!frame)continue;
     for(const p of [frame.a,frame.b]){
      const gap=Math.hypot(p.x-point.x,p.y-point.y,p.z-point.z),k=JSON.stringify([r.id,p.id]);
-     if(gap>25||seen.has(k))continue;seen.add(k);
+     if(gap>Number(tolerance.value)||seen.has(k))continue;seen.add(k);
      hits.push({routeId:r.id,nodeId:p.id,gap,label:(r.spec?.pipelineRef||r.id.slice(0,12))+' · '+pointLabel(p)+' · gap '+gap.toFixed(2)+' mm'});
     }
    }
    hits.sort((a,b)=>a.gap-b.gap);target.replaceChildren(...hits.map((h,i)=>option(String(i),h.label)));
-   status.textContent=hits.length?'Choose target endpoint; existing gap will be retained':'No nearby endpoint found (25 mm)';
+   status.textContent=hits.length?'Choose target endpoint; existing gap will be retained':'No nearby endpoint found within '+tolerance.value+' mm';
   }catch(e){status.textContent=e.message;}
  }
  async function run(command){
@@ -40,7 +42,7 @@ export function appendEngineeringNetworkEditor(container,component,engine,{onCha
  }
  root.append(source,button('Find nearby pipe ends',find),target,button('Link selected ends',()=>{
   const h=target.value===''?null:hits[Number(target.value)];if(!h){status.textContent='Choose a target first';return;}
-  run({type:'link',a:{routeId,nodeId:sourceNode().id},b:{routeId:h.routeId,nodeId:h.nodeId},toleranceMm:25});
+  run({type:'link',a:{routeId,nodeId:sourceNode().id},b:{routeId:h.routeId,nodeId:h.nodeId},toleranceMm:Number(tolerance.value)});
  }));
  for(const link of engine.getState().model.connections||[]){
   if(link.a.routeId!==routeId&&link.b.routeId!==routeId)continue;

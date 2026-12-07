@@ -41,7 +41,7 @@ export class RoutePreparationClient{
           if(m.error==='Preparation cache miss'){this.fallback(m.error);return;}
           if(m.error){this.finish(Error(m.error));return;}
           try{
-            const result=m.result?.routeDelta?{id:m.result.id,route:applyRouteRecordDelta(job.capture.original,m.result.routeDelta)}:m.result;
+            const result=m.result?.routeDelta?{id:m.result.id,warnings:m.result.warnings,route:applyRouteRecordDelta(job.capture.original,m.result.routeDelta)}:m.result;
             if(result?.route&&m.cacheToken!=null)this.cached.set(result.route,m.cacheToken);
             this.finish(null,result);
           }catch(e){this.fallback(e.message);}

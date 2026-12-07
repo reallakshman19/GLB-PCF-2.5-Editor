@@ -13,7 +13,7 @@ export async function commitPreparedLine(state,shellApi,isCurrent){
   const parsed=parseHudLineCommand(text,anchor,axis),meta={source:'hud-enter'};
   const active=draft.routeId||engine.getActiveRoute()?.id;
   const routeId=active||uid('route'),commands=[];
-  if(!active)commands.push(createCommand(CommandTypes.ROUTE_START,{...parsed.fromPoint,routeId,spec:{size:draft.size||draft.bore||'100',rating:draft.rating||'',pipelineRef:draft.pipelineRef||''}},{source:'hud-start-route'}));
+  if(!active)commands.push(createCommand(CommandTypes.ROUTE_START,{...parsed.fromPoint,routeId,spec:{size:draft.size||draft.bore||'',rating:draft.rating||'',pipelineRef:draft.pipelineRef||''}},{source:'hud-start-route'}));
   else{
     const current=engine.getRoutes().find(r=>r.id===routeId)?.nodes?.at(-1);
     if(!current||Math.hypot(current.x-anchor.x,current.y-anchor.y,current.z-anchor.z)>1e-5)throw Error('Route endpoint changed; refresh the route anchor');

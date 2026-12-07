@@ -26,14 +26,14 @@ function hasRealRouteAnchor(shellApi) {
   return route?.nodes?.length > 0 || Boolean(selected?.geometry?.origin || selected?.geometry?.ep2 || selected?.geometry?.ep1);
 }
 function buildInitialLineDraft(shellApi, prev = {}) {
-  const axis = String(prev.axis || 'X').toUpperCase();
+  const axis = String(prev.axis || 'X').toUpperCase(),defaults=shellApi?.getRouteEngine?.()?.getProjectDefaults?.()||{};
   const routeId = shellApi?.getRouteEngine?.()?.getActiveRoute?.()?.id || prev.routeId || null;
   const anchorPoint = prev.anchorPoint || (hasRealRouteAnchor(shellApi) ? getActiveRouteAnchor(shellApi) : null);
   return safeResolveLineDraftPreview({
-    axis, sign: prev.sign < 0 ? -1 : 1, lengthMm: Number(prev.lengthMm) > 0 ? Number(prev.lengthMm) : 1000,
+    axis, sign: prev.sign < 0 ? -1 : 1, lengthMm: Number(prev.lengthMm) > 0 ? Number(prev.lengthMm) : (defaults.lineLengthMm??1000),
     routeId, inputMode: prev.inputMode || 'Length', angleDeg: Number(prev.angleDeg) || 0, dx: Number(prev.dx) || 0,
     dy: Number(prev.dy) || 0, dz: Number(prev.dz) || 0, commandText: String(prev.commandText || ''), anchorPoint,
-    previewPoint: prev.previewPoint || null, size: prev.size || '', rating: prev.rating || '', pipelineRef: prev.pipelineRef || '', startElevationMm:prev.startElevationMm??0,
+    previewPoint: prev.previewPoint || null, size: prev.size || defaults.size || '', rating: prev.rating || defaults.rating || '', pipelineRef: prev.pipelineRef || '', startElevationMm:prev.startElevationMm??defaults.startElevationMm??0,
   });
 }
 const resolveInsertDefaults = (component, shellApi) => {

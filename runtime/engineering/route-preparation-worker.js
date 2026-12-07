@@ -21,7 +21,7 @@ self.onmessage=({data:m})=>{
    if(!capture.original){self.postMessage({id:m.id,error:'Preparation cache miss'});return;}
   }
   const result=prepareRouteCommand(capture),cacheToken=cache.put(result.route,m.id);
-  if(capture.original)self.postMessage({id:m.id,result:{id:result.id,routeDelta:routeRecordDelta(capture.original,result.route)},cacheToken});
+  if(capture.original)self.postMessage({id:m.id,result:{id:result.id,warnings:result.warnings,routeDelta:routeRecordDelta(capture.original,result.route)},cacheToken});
   else self.postMessage({id:m.id,result,cacheToken});
  }catch(e){self.postMessage({id:m.id,error:String(e.message||e)});}
 };

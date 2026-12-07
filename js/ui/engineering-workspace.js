@@ -1,3 +1,4 @@
+import {attachProjectDefaults} from './engineering-project-defaults.js';
 import {attachRuntimeSettings} from './engineering-runtime-settings.js';
 import {attachDiagnosticsPanel} from './engineering-diagnostics-panel.js';
 import {EngineeringProjectClient} from '../../runtime/engineering/project-client.js';
@@ -11,6 +12,7 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
  const [piping,save,open,recover,file,label]=nodes;
  if(nodes.some(n=>!n))return {dispose(){},isPiping:()=>false};
  const disposeSettings=runtimeSettings?attachRuntimeSettings(piping,runtimeSettings,status):()=>{};
+ const disposeProjectDefaults=attachProjectDefaults(piping,engine,status);
  let active=false,closed=false,epoch=0;
  const client=new EngineeringProjectClient({deferWrites:true,scheduler,onStatus:s=>{
   label.textContent=s.state==='saved'?'Recovery saved r'+s.revision:s.state==='pending'?'Recovery saving…':'Recovery unavailable — use Save project';
@@ -48,6 +50,6 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
  const pcf=document.getElementById('hifi-btn-export-pcf');if(pcf)on(pcf,'click',async()=>{try{const result=await client.export('pcf',getExportSnapshot());if(!closed){download(result.text,result.filename,result.mime);status(result.warning+(result.warnings?.length?' · '+result.warnings.slice(0,3).join('; '):''),'active');}}catch(e){status(e.message,'error');}});
  const disposeDiagnostics=attachDiagnosticsPanel(document.getElementById('hifi-btn-engineering-diagnostics'),engine,scheduler,getSolidSnapshot);
  const disposeInventory=attachInventoryPanel(document.getElementById('hifi-btn-engineering-inventory'),engine,scheduler,status);
- const unsubscribe=engine.subscribe(state=>{if(state.model.routes?.length||state.model.components?.length||state.model.guides?.length||state.model.reference||active||client.latest)client.sync(state);});
- return {restoreProject:restore,isPiping:()=>active&&!isCadActive(),async export(kind,snapshot){const result=await client.export(kind,snapshot);if(!closed){download(result.text,result.filename,result.mime);status(result.warning,'active');}},dispose(){closed=true;epoch++;unsubscribe();listeners.forEach(fn=>fn());disposeSettings();disposeInventory();disposeDiagnostics();client.dispose();}};
+ const unsubscribe=engine.subscribe(state=>{if(state.model.routes?.length||state.model.components?.length||state.model.guides?.length||state.model.reference||state.model.projectDefaults||active||client.latest)client.sync(state);});
+ return {restoreProject:restore,isPiping:()=>active&&!isCadActive(),async export(kind,snapshot){const result=await client.export(kind,snapshot);if(!closed){download(result.text,result.filename,result.mime);status(result.warning,'active');}},dispose(){closed=true;epoch++;unsubscribe();listeners.forEach(fn=>fn());disposeProjectDefaults();disposeSettings();disposeInventory();disposeDiagnostics();client.dispose();}};
 }

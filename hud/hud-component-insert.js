@@ -4,22 +4,22 @@ import {segmentFrame} from '../core/engineering/pipe-attachments.js';
 export function getInsertDefaults(component = 'VALVE', shellApi) {
   const selected = shellApi?.getSelectedComponent?.();
   const activeRoute = shellApi?.getRouteEngine?.()?.getActiveRoute?.();
-  const routeSpec = activeRoute?.spec || {};
+  const routeSpec = activeRoute?.spec || {},project=shellApi?.getRouteEngine?.()?.getProjectDefaults?.()||{};
   const point = activeRoute?.nodes?.length
     ? { ...activeRoute.nodes[activeRoute.nodes.length - 1] }
     : { ...(selected?.geometry?.origin || { x: 0, y: 0, z: 0 }) };
 
-  const size = selected?.attributes?.SIZE || selected?.attributes?.BORE || routeSpec.size || '100';
-  const rating = selected?.attributes?.RATING || routeSpec.rating || '150';
+  const size = selected?.attributes?.SIZE || selected?.attributes?.BORE || routeSpec.size || project.size || '';
+  const rating = selected?.attributes?.RATING || routeSpec.rating || project.rating || '';
   const pipelineRef = selected?.attributes?.['PIPELINE-REFERENCE'] || routeSpec.pipelineRef || 'ROUTE-AUTHORED';
 
   const upper = String(component || 'VALVE').toUpperCase();
   const defaults = {
     component: upper,
-    subtype: upper === 'VALVE' ? 'GATE' : upper === 'FLANGE' ? 'WN' : upper === 'ELBOW' ? 'LR' : upper === 'TEE' ? 'EQUAL' : upper === 'REDUCER' ? 'CONCENTRIC' : '',
+    subtype: project[upper.toLowerCase()+'Subtype'] || '',
     size,
     rating,
-    angle: upper === 'ELBOW' ? 90 : '',
+    angle: upper === 'ELBOW' ? (project.elbowAngle??'') : '',
     branchSize: upper === 'TEE' ? size : '',
     length: '',
     branchLength: '',
@@ -28,14 +28,14 @@ export function getInsertDefaults(component = 'VALVE', shellApi) {
     alternatives: [],
     pipelineRef,
     point,
-    facing: upper === 'FLANGE' ? 'RF' : '',
-    endType: upper === 'VALVE' || upper === 'FLANGE' ? 'FLANGED' : '',
+    facing: upper === 'FLANGE' ? (project.flangeFacing||'') : '',
+    endType: project[upper.toLowerCase()+'EndType'] || '',
     warnings: [],
   };
 
-  if (upper === 'SUPPORT') defaults.subtype = 'REST';
-  defaults.schedule=routeSpec.schedule||'';defaults.pipingClass=routeSpec.pipingClass||'';defaults.insulation=routeSpec.insulation||'';
-  defaults.facing=upper==='TEE'?'AUTO':defaults.facing;
+  
+  defaults.schedule=routeSpec.schedule||project.schedule||'';defaults.pipingClass=routeSpec.pipingClass||project.pipingClass||'';defaults.insulation=routeSpec.insulation||project.insulation||'';
+  defaults.facing=upper==='TEE'?(project.teeFacing||''):defaults.facing;
   const routeId=selected?.attributes?.ROUTE_ID,segmentId=selected?.attributes?.SEGMENT_ID;
   const selectedRoute=shellApi?.getRouteEngine?.()?.getRoutes?.().find(r=>r.id===routeId);
   const frame=selectedRoute&&segmentFrame(selectedRoute,segmentId);
@@ -55,7 +55,7 @@ export function getInsertDefaults(component = 'VALVE', shellApi) {
     angle: defaults.angle,
     branchSize: defaults.branchSize,
   };
-  const result = shellApi?.resolveComponent?.(query);
+  const result = shellApi?.getRouteEngine?.()?.getProjectDefaults&&!query.size&&upper!=='SUPPORT'?null:shellApi?.resolveComponent?.(query);
   if(result?.ok&&incompatibleDimension(result)){defaults.warnings=[...result.warnings,'Catalog dimensions incompatible; enter actual dimensions'];defaults.alternatives=result.alternatives||[];defaults.provenance='manual';}
   else if (result && result.ok && result.resolved) {
     defaults.length = result.resolved.length || '';

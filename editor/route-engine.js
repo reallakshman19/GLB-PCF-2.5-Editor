@@ -1,3 +1,4 @@
+import {applyRouteDefaults} from '../core/engineering/project-defaults.js';
 import {useBinaryProjectReference} from '../core/engineering/project-format.js';
 import {createEditorStore,ROUTE_ENGINE_VERSION} from './editor-state-store.js';
 import {networkEditForCommands} from './engineering-network-dispatch.js';
@@ -53,6 +54,7 @@ export function createRouteEngine(options = {}) {
   });
   const networkEdit=commands=>networkEditForCommands(getState(),commands);
   function execute(command) {
+    command=applyRouteDefaults(command,getState().model.projectDefaults);
     authority?.beforeCompatibilityMutation();const network=networkEdit([command]);
     let applied;
     if(network){const capture=captureNetworkTransaction(getState(),network),result=prepareNetworkTransaction(capture);applied=store.applyPatch(mergeNetworkTransaction(getState(),capture,result),command);}
@@ -201,6 +203,7 @@ export function createRouteEngine(options = {}) {
     autoBend,
     getAutoTeeCandidate,
     autoTee,
+    getProjectDefaults:()=>getState().model.projectDefaults||{},
     getState,
     getLastProfile:()=>lastProfile,
     getRoutes,

@@ -60,6 +60,6 @@ export function commitLineDraft(hudState, shellApi) {
   };
   const active=draft.routeId||shellApi?.getRouteEngine?.()?.getActiveRoute?.()?.id||null;
   if(active)return finish(active);
-  const started=shellApi?.startRouteAt?.(parsed.fromPoint,{size:draft.size||draft.bore||'100',rating:draft.rating||'',pipelineRef:draft.pipelineRef||''},{source:'hud-start-route'});
+  const started=shellApi?.startRouteAt?.(parsed.fromPoint,{size:draft.size||draft.bore||'',rating:draft.rating||'',pipelineRef:draft.pipelineRef||''},{source:'hud-start-route'});
   return started&&typeof started.then==='function'?started.then(id=>id?finish(id):null):finish(started);
 }
