@@ -1,3 +1,4 @@
+import {applyRouteRecordDelta} from '../../core/engineering/route-record-delta.js';
 import {prepareRouteCommand} from '../../editor/scoped-route-command.js';
 import {prepareNetworkTransaction} from '../../core/engineering/network-transaction.js';
 
@@ -7,7 +8,7 @@ import {prepareNetworkTransaction} from '../../core/engineering/network-transact
 export class RoutePreparationClient{
   constructor({workerFactory=()=>new Worker(new URL('./route-preparation-worker.js',import.meta.url),{type:'module'}),timeoutMs=5000,onWarning=()=>{},scheduler=null}={}){
     this.factory=workerFactory;this.timeoutMs=timeoutMs;this.warn=onWarning;this.scheduler=scheduler;
-    this.queue=[];this.current=null;this.seq=0;this.closed=false;this.worker=null;this.cached=null;
+    this.queue=[];this.current=null;this.seq=0;this.closed=false;this.worker=null;this.cached=new WeakMap();
   }
   prepare(capture){
     if(this.closed)return Promise.reject(Error('Route preparation closed'));
@@ -21,13 +22,27 @@ export class RoutePreparationClient{
     try{
       if(!this.worker){
         const w=this.factory();this.worker=w;
-        w.onmessage=({data:m})=>{if(this.worker!==w||this.current?.id!==m.id)return;if(m.error==='Preparation cache miss'){this.fallback(m.error);return;}if(m.result?.route&&m.cacheToken!=null)this.cached={route:m.result.route,token:m.cacheToken};else if(m.result?.kind==='network')this.cached=null;this.finish(m.error?Error(m.error):null,m.result);};
+        w.onmessage=({data:m})=>{
+          if(this.worker!==w||this.current?.id!==m.id)return;
+          const job=this.current;
+          if(m.error==='Preparation cache miss'&&!job.retried){
+            // Eviction is normal, not a worker failure. Re-send exact source.
+            job.retried=true;try{w.postMessage({id:job.id,capture:job.capture,reuseToken:null});}catch(e){this.fallback(e.message);}return;
+          }
+          if(m.error==='Preparation cache miss'){this.fallback(m.error);return;}
+          if(m.error){this.finish(Error(m.error));return;}
+          try{
+            const result=m.result?.routeDelta?{id:m.result.id,route:applyRouteRecordDelta(job.capture.original,m.result.routeDelta)}:m.result;
+            if(result?.route&&m.cacheToken!=null)this.cached.set(result.route,m.cacheToken);
+            this.finish(null,result);
+          }catch(e){this.fallback(e.message);}
+        };
         w.onerror=e=>{if(this.worker===w)this.fallback(e.message||'Worker failed');};
         w.onmessageerror=()=>{if(this.worker===w)this.fallback('Worker message failed');};
       }
       this.timer=setTimeout(()=>this.fallback('Route preparation timed out'),this.timeoutMs);
-      const reuse=this.cached&&this.cached.route===job.capture.original;
-      this.worker.postMessage({id:job.id,capture:reuse?{...job.capture,original:null}:job.capture,reuseToken:reuse?this.cached.token:null});
+      const token=job.capture.original?this.cached.get(job.capture.original):null;
+      this.worker.postMessage({id:job.id,capture:token!=null?{...job.capture,original:null}:job.capture,reuseToken:token??null});
     }catch(e){this.fallback(e.message);}
     };
     try{if(this.scheduler){this.scheduler.markInteractive();job.cancelLease=this.scheduler.acquire({priority:0,service:'route-preparation'},dispatch);}else dispatch(()=>{});}catch(e){this.fallback(e.message);}
@@ -41,12 +56,12 @@ export class RoutePreparationClient{
   }
   fallback(reason){
     if(!this.current)return;
-    this.worker?.terminate();this.worker=null;this.cached=null;
+    this.worker?.terminate();this.worker=null;this.cached=new WeakMap();
     try{this.warn(reason);}catch{}
     try{const capture=this.current.capture;this.finish(null,capture.kind==='network'?prepareNetworkTransaction(capture):prepareRouteCommand(capture));}catch(e){this.finish(e);}
   }
   dispose(){
-    this.closed=true;clearTimeout(this.timer);this.worker?.terminate();this.worker=null;this.cached=null;
+    this.closed=true;clearTimeout(this.timer);this.worker?.terminate();this.worker=null;this.cached=new WeakMap();
     const jobs=[this.current,...this.queue].filter(Boolean);this.current=null;this.queue=[];
     for(const job of jobs){job.cancelLease?.();job.release?.();job.reject(Error('Route preparation closed'));}
   }

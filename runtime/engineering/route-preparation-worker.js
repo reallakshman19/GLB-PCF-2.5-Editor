@@ -1,18 +1,23 @@
 import {prepareRouteCommand} from '../../editor/scoped-route-command.js';
 import {prepareNetworkTransaction} from '../../core/engineering/network-transaction.js';
-// Single cached route result, not a second mutation authority. The client
-// supplies a token only if that exact returned object was published locally.
-let cached=null;
+import {RouteWorkingSetCache,routeRecordDelta} from '../../core/engineering/route-record-delta.js';
+const cache=new RouteWorkingSetCache();
 self.onmessage=({data:m})=>{
-  try{
-    const capture={...m.capture};
-    if(capture.kind==='network'){cached=null;self.postMessage({id:m.id,result:prepareNetworkTransaction(capture)});return;}
-    if(m.reuseToken!=null){
-      if(cached?.token!==m.reuseToken||cached.route.id!==capture.id)throw Error('Preparation cache miss');
-      capture.original=cached.route;
-    }
-    const result=prepareRouteCommand(capture);
-    cached={token:m.id,route:result.route};
-    self.postMessage({id:m.id,result,cacheToken:m.id});
-  }catch(e){self.postMessage({id:m.id,error:String(e.message||e)});}
+ try{
+  const capture={...m.capture};
+  if(capture.kind==='network'){
+   const result=prepareNetworkTransaction(capture);
+   // Network results may have changed any cached route. Exact client object
+   // tokens still protect correctness; discard changed working sets here.
+   for(const route of result.routes||[])cache.remove(route.id);
+   self.postMessage({id:m.id,result});return;
+  }
+  if(m.reuseToken!=null){
+   capture.original=cache.get(capture.id,m.reuseToken);
+   if(!capture.original){self.postMessage({id:m.id,error:'Preparation cache miss'});return;}
+  }
+  const result=prepareRouteCommand(capture),cacheToken=cache.put(result.route,m.id);
+  if(capture.original)self.postMessage({id:m.id,result:{id:result.id,routeDelta:routeRecordDelta(capture.original,result.route)},cacheToken});
+  else self.postMessage({id:m.id,result,cacheToken});
+ }catch(e){self.postMessage({id:m.id,error:String(e.message||e)});}
 };

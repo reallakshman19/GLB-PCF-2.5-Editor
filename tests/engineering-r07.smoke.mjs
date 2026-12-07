@@ -74,3 +74,29 @@ test('catalog selection respects schedule and incompatible dimensions remain unr
  const ctx=applyResolverResult({component:'VALVE',size:'150',length:200,provenance:'master-db'},mismatch);
  assert.equal(ctx.length,'');assert.ok(ctx.warnings.length);
 });
+
+import {routeRecordDelta,applyRouteRecordDelta,RouteWorkingSetCache} from '../core/engineering/route-record-delta.js';
+import {RoutePreparationClient} from '../runtime/engineering/route-preparation-client.js';
+import {Worker} from 'node:worker_threads';
+test('record delta preserves unaffected node identity and sends only changed entries',()=>{
+ const a={id:'r',nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:0,y:0,z:100}],segments:[{id:'s',from:'a',to:'b'}]};
+ const b=structuredClone(a);b.nodes[1].z=200;
+ const d=routeRecordDelta(a,b);assert.equal(d.records.nodes.upserts.length,1);assert.ok(!d.records.segments);
+ const next=applyRouteRecordDelta(a,d);assert.deepEqual(next,b);assert.equal(next.nodes[0],a.nodes[0]);assert.equal(next.segments,a.segments);
+ const c=new RouteWorkingSetCache({maxRoutes:1,maxRecords:100});c.put(a,1);c.put({...b,id:'other'},2);assert.equal(c.get('r',1),null);
+});
+test('real preparation worker reuses multiple route working sets and returns local record deltas',async()=>{
+ const messages=[];
+ const c=new RoutePreparationClient({workerFactory:()=>{
+  const w=new Worker(new URL('./engineering-worker-thread.mjs',import.meta.url),{workerData:{module:new URL('../runtime/engineering/route-preparation-worker.js',import.meta.url).href}});
+  const a={postMessage:m=>{messages.push(m);w.postMessage(m);},terminate:()=>w.terminate()};w.on('message',data=>a.onmessage?.({data}));w.on('error',e=>a.onerror?.(e));return a;
+ }});
+ try{
+ const make=async id=>(await c.prepare({id,original:null,commands:[{type:'ROUTE_START',payload:{routeId:id,x:0,y:0,z:0}}]})).route;
+ const a=await make('a'),b=await make('b');
+ const changed=await c.prepare({id:'a',original:a,commands:[{type:'ROUTE_SEGMENT_ADD',payload:{routeId:'a',dx:0,dy:0,dz:100}}]});
+ assert.equal(messages.at(-1).capture.original,null);assert.equal(changed.route.nodes[0],a.nodes[0]);assert.equal(changed.route.nodes[1].z,100);
+ await c.prepare({id:'b',original:b,commands:[{type:'ROUTE_SEGMENT_ADD',payload:{routeId:'b',dx:100,dy:0,dz:0}}]});
+ assert.equal(messages.at(-1).capture.original,null);
+ }finally{c.dispose();}
+});
