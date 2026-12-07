@@ -47,3 +47,17 @@ test('real inventory worker transfers a local node delta and projects only affec
   const encoded=routeRecordDelta(r,next);assert.equal(encoded.records.nodes.upserts.length,1);
  }finally{client.dispose();}
 });
+
+import {normalizePropertySchema,applicableProperties,propertySchemaWarning} from '../core/engineering/property-schema.js';
+import {createRouteEngine} from '../editor/route-engine.js';
+import {createProject,serializeProject,parseProject} from '../core/engineering/project-format.js';
+test('project property schema is undoable and portable and does not rewrite existing out-of-schema values',async()=>{
+ const e=createRouteEngine();try{
+ const id=e.createPolyline([{x:0,y:0,z:0},{x:1000,y:0,z:0}],{custom:{service:'OLD'}});
+ const rows=[{key:'service',label:'Service',type:'enum',choices:['WATER','GAS'],appliesTo:'PIPE'},{key:'pDesign',type:'number',unit:'kPa',appliesTo:'ANY'}];
+ await e.executeNetwork({type:'setPropertySchema',rows});const schema=e.getState().model.propertySchema;assert.deepEqual(schema,normalizePropertySchema(rows));
+ assert.equal(applicableProperties(schema,'VALVE').length,1);assert.match(propertySchemaWarning(schema[0],'OLD'),/retained/);assert.equal(e.getActiveRoute().spec.custom.service,'OLD');
+ assert.deepEqual(parseProject(serializeProject(createProject(e.getState()))).project.model.propertySchema,schema);
+ assert.equal(await e.undoAsync(),true);assert.equal(e.getState().model.propertySchema,undefined);assert.equal(e.getActiveRoute().id,id);assert.equal(await e.redoAsync(),true);assert.deepEqual(e.getState().model.propertySchema,schema);
+ }finally{e.dispose();}
+});
