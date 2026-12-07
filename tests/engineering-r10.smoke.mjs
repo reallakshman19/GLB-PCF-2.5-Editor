@@ -584,3 +584,17 @@ test('eccentric reducer translates only the downstream closure, preserves parall
  await e.executePrepared([{type:'INSERT_PIPE_ATTACHMENT',payload}]);next=e.getRoutes().find(x=>x.id===id);assert.equal(next.segments.length,2);assert.equal(next.engineering.find(x=>x.id==='ER').ports,undefined);assert.match(next.engineering.find(x=>x.id==='ER').warning,/external attachment/);
  }finally{e.dispose();}
 });
+
+test('reducer outlet propagates only along matching inherited pipe records and retains explicit size boundary',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:liveWorker}});try{
+ const id=e.createPolyline([{x:0,y:0,z:0},{x:1000,y:0,z:0},{x:2000,y:0,z:0},{x:3000,y:0,z:0},{x:4000,y:0,z:0}],{size:'150',odMm:200,wallThicknessMm:10}),r=e.getActiveRoute();
+ const segments=r.segments.map((s,i)=>i===2?{...s,properties:{size:'100',odMm:125,wallThicknessMm:6}}:s);
+ const model=e.getState().model;e.replaceProject({model:{...model,routes:[{...r,segments}]},selection:{activeRouteId:id,ids:[id]}});
+ const before=e.getActiveRoute();
+ await e.executePrepared([{type:'INSERT_PIPE_ATTACHMENT',payload:{routeId:id,segmentId:segments[0].id,id:'R-out',component:'REDUCER',subtype:'CONCENTRIC',stationMm:500,length:200,branchSize:'80',reducerSmallOdMm:100,reducerSmallWallThicknessMm:5}}]);
+ const next=e.getActiveRoute(),pipe=next.segments.find(s=>s.id===segments[1].id);assert.deepEqual(pipe.properties,{size:'80',odMm:100,wallThicknessMm:5});
+ assert.equal(next.segments.find(s=>s.id===segments[2].id),before.segments[2]);assert.equal(next.segments.find(s=>s.id===segments[3].id),before.segments[3]);
+ assert.match(next.engineering.find(x=>x.id==='R-out').warning,/Explicit downstream pipe specification retained/);
+ assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getActiveRoute(),before);
+ }finally{e.dispose();}
+});

@@ -60,6 +60,28 @@ function shiftEccentricSuffix(route,plan,hostId,access){
   const next={...e,lastPoint:point(e.lastPoint),payload:{...e.payload}};for(const k of ['point','origin','ep1','ep2','cp','bp'])if(next.payload[k])next.payload[k]=point(next.payload[k]);return next;
  });
 }
+// Propagate the authored outlet size along matching directed pipe records only.
+ // An explicit local specification is a boundary, not a value to overwrite.
+function reducerOutletPlan(route,frame,payload,access){
+ const known=v=>Number.isFinite(Number(v))&&Number(v)>0?Number(v):null;
+ const values={size:payload.branchSize,odMm:known(payload.reducerSmallOdMm),wallThicknessMm:known(payload.reducerSmallWallThicknessMm)};
+ const index=access?.index||routeDependencies(route),get=access?.get||((kind,id)=>route[kind]?.[(kind==='nodes'?index.nodes:kind==='segments'?index.segments:index.attachments).get(id)]);
+ const pending=[frame.b.id],seen=new Set([frame.b.id]),ids=new Set(),warnings=[];
+ for(let i=0;i<pending.length;i++){
+  const node=pending[i];
+  for(const sid of index.incident.get(node)||[]){
+   if(sid===frame.segment.id)continue;
+   const s=get('segments',sid);if(!s||s.from!==node||s.kind&&s.kind!=='PIPE')continue;
+   const p=s.properties||{},custom=p.custom||{},actual=physicalGeometryFields(p);
+   const explicit=Object.hasOwn(p,'size')||['odMm','wallThicknessMm','OD_MM','OUTSIDE-DIAMETER'].some(k=>Object.hasOwn(p,k)||Object.hasOwn(custom,k));
+   const matches=(!Object.hasOwn(p,'size')||String(p.size)===String(values.size))&&(!['odMm','OD_MM','OUTSIDE-DIAMETER'].some(k=>Object.hasOwn(p,k)||Object.hasOwn(custom,k))||(actual.odMm??null)===values.odMm)&&(!Object.hasOwn(p,'wallThicknessMm')&&!Object.hasOwn(custom,'wallThicknessMm')||(actual.wallThicknessMm??null)===values.wallThicknessMm);
+   if(explicit&&!matches){warnings.push('Explicit downstream pipe specification retained: '+s.id+'; verify reducer outlet transition');continue;}
+   if(seen.has(s.to)){warnings.push('Cyclic downstream pipe retained; verify reducer outlet transition');continue;}
+   ids.add(s.id);seen.add(s.to);pending.push(s.to);
+  }
+ }
+ return {values,ids,warnings};
+}
 export function insertPipeAttachment(route,payload,access=null){
   const f=segmentFrame(route,payload.segmentId,access?.frame);
   if(!f)throw Error('Selected pipe segment no longer exists');
@@ -83,6 +105,7 @@ export function insertPipeAttachment(route,payload,access=null){
     record.warning='Unresolved fitting dimensions, branch direction or available pipe length; pipe not cut';
     route.engineering.push(record);return record;
   }
+  const outlet=type==='REDUCER'&&payload.branchSize?reducerOutletPlan(route,f,payload,access):null;
   const eccentric=type==='REDUCER'&&String(payload.subtype||'').toUpperCase().includes('ECC'),plan=eccentric?eccentricPlan(route,f,payload,access):null;
   if(plan?.warning){record.warning=plan.warning;route.engineering.push(record);return record;}
   if(plan){Object.assign(record.payload,plan.dims,{reducerAxis:plan.axis});shiftEccentricSuffix(route,plan,f.segment.id,access);}
@@ -109,10 +132,11 @@ export function insertPipeAttachment(route,payload,access=null){
     else if(d>=station+length/2){e.anchor={segmentId:s2.id,fraction:(d-station-length/2)/(f.length-station-length/2)};if(plan){e.lastPoint=add(add(f.a,f.axis,d),plan.offset,1);if(e.payload?.point)e.payload={...e.payload,point:e.lastPoint};}}
     else{e.lastPoint=add(f.a,f.axis,d);e.anchor=null;e.warning='Attachment lies within inserted fitting; reattach to pipe';}
   }
-  if(type==='REDUCER'&&payload.branchSize){
-    // A smaller nominal size must never inherit the upstream physical wall.
-    const known=v=>Number.isFinite(Number(v))&&Number(v)>0?Number(v):null;
-    s2.properties={...s2.properties,size:payload.branchSize,odMm:known(payload.reducerSmallOdMm),wallThicknessMm:known(payload.reducerSmallWallThicknessMm)};
+  if(outlet){
+    s2.properties={...s2.properties,...outlet.values};
+    // Existing downstream overrides unrelated to size/wall remain intact.
+    route.segments=route.segments.map(s=>outlet.ids.has(s.id)?{...s,properties:{...s.properties,...outlet.values}}:s);
+    if(outlet.warnings.length)record.warning=outlet.warnings.join('; ');
   }
   route.engineering.push(record);return record;
 }
@@ -182,7 +206,7 @@ export function resolvePipeAttachment(route,record,lookup=createAttachmentLookup
     const a=nodes.get(record.ports.runIn),b=nodes.get(record.ports.runOut),branch=nodes.get(record.ports.branch);
     if(a&&b){
       const origin=add(a,sub(b,a),0.5),axis=record.payload.reducerAxis?unit(record.payload.reducerAxis):null,actual=axis?dot(sub(b,a),axis):mag(sub(b,a)),nominal=Number(record.payload.length);
-      const warning=Math.abs(actual-nominal)>1e-4?'Fitting port separation differs from nominal length':undefined;
+      const warning=[record.warning,Math.abs(actual-nominal)>1e-4?'Fitting port separation differs from nominal length':null].filter(Boolean).join('; ')||undefined;
       return {origin,ep1:xyz(a),ep2:xyz(b),bp:branch?xyz(branch):null,warning};
     }
     return {origin:record.lastPoint,warning:'Fitting port reference missing'};
