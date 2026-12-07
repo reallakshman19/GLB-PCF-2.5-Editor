@@ -232,6 +232,32 @@ try{
   await full.locator('#hifi-tab-debug').click();await full.waitForFunction(()=>window.__debugRenderCount?.()>0);
   await full.locator('#hifi-tab-viewer').click();
   assert.deepEqual(appErrors,[]);console.log('R11_FULL_APP '+JSON.stringify({bootMs,...app,failedRequests}));
+  // Exercise the real viewer inspector controls, after the timed workload.
+  const uiFixture=await full.evaluate(async()=>{
+   const shell=window.__viewerShell,e=shell.getRouteEngine(),a='browser-join-A',b='browser-join-B';
+   for(const [id,points] of [[a,[{x:0,y:10000,z:0},{x:1000,y:10000,z:0}]],[b,[{x:1000,y:10000,z:0},{x:2000,y:10000,z:0}]]])await e.executePrepared([{type:'ROUTE_POLYLINE_CREATE',payload:{routeId:id,points,spec:{size:'100'}}}]);
+   const ra=e.getRoutes().find(r=>r.id===a),rb=e.getRoutes().find(r=>r.id===b),pipe=e.getDerivedComponents().find(c=>c.attributes?.ROUTE_ID===a&&c.attributes?.SEGMENT_ID===ra.segments[0].id);
+   shell.selectComponent(pipe,null,'browser-engineering-inspector');return {a,b,aEnd:ra.nodes.at(-1).id,bStart:rb.nodes[0].id};
+  });
+  const network=full.getByText('Connected network',{exact:true}).locator('..');
+  await network.locator('select').nth(0).selectOption(uiFixture.aEnd);
+  await network.getByRole('button',{name:'Find nearby pipe ends',exact:true}).click();
+  const target=network.locator('select').nth(1);
+  await target.locator('option').filter({hasText:'browser-join'}).first().waitFor();
+  const match=await target.locator('option').evaluateAll(opts=>opts.find(o=>o.textContent.includes('browser-join'))?.value);
+  if(match===undefined)throw Error('No actual indexed endpoint in join UI');
+  await target.selectOption(match);await network.getByRole('button',{name:'Join selected routes',exact:true}).click();
+  await full.waitForFunction(({a,b})=>{const routes=window.__viewerShell.getRouteEngine().getRoutes();return !routes.some(r=>r.id===b)&&routes.find(r=>r.id===a)?.segments.length===2;},uiFixture);
+  await network.getByRole('button',{name:'Add waypoint',exact:true}).click();
+  const waypoint=network.getByRole('button',{name:'Remove waypoint',exact:true}).locator('..');
+  await waypoint.getByLabel('X',{exact:true}).fill('500');
+  await waypoint.getByLabel('Y',{exact:true}).fill('10100');
+  await waypoint.getByLabel('Z',{exact:true}).fill('0');
+  await network.getByRole('button',{name:'Replace pipe span',exact:true}).click();
+  await full.waitForFunction(({a})=>{const r=window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id===a);return r.segments.length===3&&r.nodes.some(n=>n.x===500&&n.y===10100&&n.z===0);},uiFixture);
+  const verified=await full.evaluate(async({a,b})=>{const e=window.__viewerShell.getRouteEngine();const undoSpan=await e.undoAsync(),undoJoin=await e.undoAsync();return {undoSpan,undoJoin,restored:e.getRoutes().filter(r=>[a,b].includes(r.id)).length};},uiFixture);
+  assert.deepEqual(verified,{undoSpan:true,undoJoin:true,restored:2});assert.deepEqual(appErrors,[]);
+  console.log('F01_JOIN_SPAN_UI '+JSON.stringify({joined:true,replaced:true,...verified}));
  }catch(e){console.log('R11_FULL_APP_FAILURE '+JSON.stringify({error:e.message,appErrors,failedRequests:failedRequests.slice(0,12)}));throw e;}
  finally{await full.close();}
  await context.close();
