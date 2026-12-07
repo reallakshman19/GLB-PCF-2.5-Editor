@@ -1,3 +1,4 @@
+export const PHYSICAL_DIMENSION_FIELDS=Object.freeze(['flangeOdMm','flangeThicknessMm','flangeBoreMm','faceToFaceMm','branchOdMm','wallThicknessMm','branchWallThicknessMm','reducerSmallOdMm','reducerSmallWallThicknessMm','flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm','flangeBoltCircleMm','flangeBoltHoleMm','flangeBoltCount','valveBodyOdMm','valveBoreMm','valveEndOdMm','valveBodyLengthMm','valveEndLengthMm']);
 const own=(o,k)=>Object.hasOwn(o||{},k);
 const positive=v=>{const n=Number(v);return Number.isFinite(n)&&n>0?n:null;};
 export function explicitOutsideDiameter(values={}){
@@ -11,11 +12,12 @@ export function componentOutsideDiameter(component){
 export function physicalGeometryFields(values={}){
  const odMm=explicitOutsideDiameter(values),out={};
  if(odMm!==null)out.odMm=odMm;
- for(const key of ['flangeOdMm','flangeThicknessMm','flangeBoreMm','faceToFaceMm','branchOdMm','wallThicknessMm','branchWallThicknessMm','reducerSmallOdMm','reducerSmallWallThicknessMm','flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm','flangeBoltCircleMm','flangeBoltHoleMm','flangeBoltCount','valveBodyOdMm','valveBoreMm','valveEndOdMm','valveBodyLengthMm','valveEndLengthMm']){
+ for(const key of PHYSICAL_DIMENSION_FIELDS){
   const value=positive(own(values,key)&&values[key]===null?null:values[key]??values.custom?.[key]);if(value!==null)out[key]=value;
  }
  const clock=values.flangeBoltClockDeg??values.custom?.flangeBoltClockDeg;if(clock!==null&&clock!==undefined&&clock!==''&&Number.isFinite(Number(clock)))out.flangeBoltClockDeg=Number(clock);
  if(values.valveProfile==='AXISYMMETRIC')out.valveProfile=values.valveProfile;
+ const axis=values.reducerAxis;if(axis&&[axis.x,axis.y,axis.z].every(Number.isFinite)&&Math.hypot(axis.x,axis.y,axis.z)>0)out.reducerAxis={x:axis.x,y:axis.y,z:axis.z};
  return out;
 }
 

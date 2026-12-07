@@ -13,6 +13,7 @@ export const PROJECT_DEFAULT_FIELDS=Object.freeze({
  elbowAngle:{label:'Elbow angle (degrees)',kind:'positive'},flangeFacing:{label:'Flange facing',kind:'text'},
  valveEndType:{label:'Valve end type',kind:'text'},flangeEndType:{label:'Flange end type',kind:'text'},
  teeFacing:{label:'Tee direction',kind:'choice',choices:['AUTO','X+','X-','Y+','Y-','Z+','Z-']},
+ eccentricFacing:{label:'Eccentric reducer flat side (shift downstream)',kind:'choice',choices:['X+','X-','Y+','Y-','Z+','Z-']},
  connectionToleranceMm:{label:'Connection search tolerance (mm)',kind:'nonnegative'}
 });
 const own=(o,k)=>Object.hasOwn(o||{},k);

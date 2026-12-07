@@ -544,7 +544,7 @@ test('order-only publication reuses original routes, guides and component record
 import {StatelessEngineeringPool} from '../runtime/engineering/stateless-engineering-pool.js';
 test('real stateless I/O worker pool bounds physical workers, reuses them and releases scheduler leases',async()=>{
  const settings=createRuntimeSettings({storage:{getItem:()=>null,setItem(){}}});settings.update({maxIoWorkers:2});
- const scheduler=new EngineeringWorkScheduler({cores:8,memoryGB:8,settings});let starts=0;
+ const scheduler=new ConfigurableScheduler({cores:8,memoryGB:8,settings});let starts=0;
  const factory=()=>{starts++;const w=new Worker(new URL('./engineering-worker-thread.mjs',import.meta.url),{workerData:{module:new URL('../runtime/engineering/project-io-worker.js',import.meta.url).href}});const a={postMessage:(m,transfer)=>w.postMessage(m,transfer),terminate:()=>w.terminate()};w.on('message',data=>a.onmessage?.({data}));w.on('error',e=>a.onerror?.(e));return a;};
  const pool=new StatelessEngineeringPool({factory,scheduler,settings});try{
  const project={format:'engineering-2.5d-project',version:1,name:'Pool test',model:{routes:[],components:[],guides:[]},selection:{ids:[]}};
@@ -557,4 +557,15 @@ test('real stateless I/O worker pool bounds physical workers, reuses them and re
  await assert.rejects(pool.run('unknown'),/Unsupported engineering I\/O operation/);
  assert.equal(scheduler.snapshot().active,0);
  }finally{pool.dispose();scheduler.dispose();}
+});
+
+import {editInsertionField} from '../hud/hud-component-insert.js';
+test('manual fitting dimensions are field-specific; changing nominal identity removes stale catalog and manual dimensions',()=>{
+ const result={ok:true,source:'master-db',resolved:{odMm:168.3,wallThicknessMm:7.11,length:100},warnings:[]};
+ const ctx=applyResolverResult({component:'REDUCER',size:'150',manualFields:{}},result);
+ const shell={resolveComponent:()=>({...result,warnings:['SIZE_FALLBACK']})};
+ const manual=editInsertionField(ctx,'length','125',shell);
+ assert.equal(manual.manualFields.length,'125');assert.equal(manual.manualFields.odMm,undefined);
+ const next=editInsertionField(manual,'size','80',shell);assert.equal(buildInsertPayload(next,{}).odMm,undefined);assert.equal(next.length,'');assert.deepEqual(next.manualFields,{});
+ const zero=editInsertionField({component:'FLANGE',manualFields:{}},'flangeBoltClockDeg','0',shell);assert.equal(buildInsertPayload(zero,{}).flangeBoltClockDeg,0);
 });

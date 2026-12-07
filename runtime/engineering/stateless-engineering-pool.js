@@ -35,7 +35,7 @@ export class StatelessEngineeringPool{
     try{
      s=[...this.slots].find(x=>!x.job)||this.createSlot();clearTimeout(s.idleTimer);s.job=job;job.release=release;
      job.timer=setTimeout(()=>this.finish(s,Error('Engineering I/O worker timed out'),null,true),this.settings?.get().ioTimeoutMs??this.timeoutMs);
-     s.worker.postMessage({type:job.type,id:job.id,...job.payload},job.transfer);
+     s.worker.postMessage({...job.payload,type:job.type,id:job.id},job.transfer);
     }catch(e){if(s?.job===job)this.finish(s,e,null,true);else{release();job.reject(e);this.pump();}}
    };
    try{if(this.scheduler){this.scheduler.markInteractive();job.cancel=this.scheduler.acquire({priority:1,service:this.service},dispatch);}else dispatch(()=>{});}

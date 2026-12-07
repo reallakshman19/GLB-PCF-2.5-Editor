@@ -12,7 +12,7 @@ import { computePreviewPoint, getActiveRouteAnchor, commitLineDraft } from './hu
 import { buildRepeatLineDraft, safeResolveLineDraftPreview, updateLineDraftField } from './hud-line-professional.js';
 import { addPolylineAbsolutePoint, addPolylineSegment, closePolylineDraft, createPolylineDraft, finishPolylineDraftPayload, setPolylinePreviewPoint, undoPolylineSegment, updatePolylineDraftField } from './hud-polyline-professional.js';
 import { addSplineAbsolutePoint, addSplinePoint, clearSplineDraft, createSplineDraft, finishSplineDraftPayload, setSplinePreviewPoint, undoSplinePoint, updateSplineDraftField } from './hud-spline-professional.js';
-import { getInsertDefaults, resolveInsertContext, commitInsertDraft, buildInsertPayload } from './hud-component-insert.js';
+import { getInsertDefaults, resolveInsertContext, commitInsertDraft, buildInsertPayload, editInsertionField } from './hud-component-insert.js';
 import { CadSnapController } from '../js/renderer/cad-snap-controller.js';
 import { resolveRouteBreakPlacement } from './route-break-placement.js';
 import { commitPreparedLine, commitPreparedPolyline, commitPreparedBreak } from './prepared-route-actions.js';
@@ -42,10 +42,7 @@ const resolveInsertDefaults = (component, shellApi) => {
 };
 function updateInsertContextField(state, field, value, shellApi) {
   const resolvedField=selectInsertionField(state.insertContext||{},field,value,shellApi);if(resolvedField)return resolvedField;
-  const insertContext = { ...(state.insertContext || {}), [field]: value };
-  if (['stationMm','pipingClass','insulation','isonote','supportName'].includes(field))return insertContext;
-  if (['length','branchLength','weight'].includes(field)) return { ...insertContext, provenance: 'manual', warnings: [] };
-  return resolveInsertContext(insertContext, shellApi, { preserveManual: true })?.insertContext || insertContext;
+  return editInsertionField(state.insertContext||{},field,value,shellApi);
 }
 const shapeComp = (kind, center, radius, extra = {}) => ({
   id: `${kind}-${Date.now()}`, type: `${kind}_SHAPE`, label: `${kind[0] + kind.slice(1).toLowerCase()} r=${Math.round(radius)}mm`,

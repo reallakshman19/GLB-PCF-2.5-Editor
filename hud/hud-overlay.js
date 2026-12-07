@@ -92,22 +92,22 @@ function insertDraftHtml(state) {
 
   let rows = '';
   if (comp === 'VALVE') {
-    rows = fieldRow([{ id:'subtype', label:'Type', type:'select', opts:[{ value:'GATE', label:'Gate' }, { value:'BALL', label:'Ball' }, { value:'CHECK', label:'Check' }, { value:'BUTTERFLY', label:'Butterfly' }, { value:'GLOBE', label:'Globe' }], val: ctx.subtype || 'GATE', flex:2 }, { id:'rating', label:'Rating', type:'text', val: ctx.rating || '150', flex:1 }])
-      + fieldRow([{ id:'size', label:'OD', type:'text', val: ctx.size || '', flex:1 }, { id:'facing', label:'Facing', type:'select', opts:['FW','RTJ','RF'], val: ctx.facing || 'FW', flex:1 }]);
+    rows = fieldRow([{ id:'subtype', label:'Type', type:'select', opts:[{value:'',label:'Not specified'},{ value:'GATE', label:'Gate' }, { value:'BALL', label:'Ball' }, { value:'CHECK', label:'Check' }, { value:'BUTTERFLY', label:'Butterfly' }, { value:'GLOBE', label:'Globe' }], val: ctx.subtype || '', flex:2 }, { id:'rating', label:'Rating', type:'text', val: ctx.rating || '', flex:1 }])
+      + fieldRow([{ id:'size', label:'OD', type:'text', val: ctx.size || '', flex:1 }, { id:'facing', label:'Facing', type:'select', opts:[{value:'',label:'Not specified'},'FW','RTJ','RF'], val: ctx.facing || '', flex:1 }]);
   } else if (comp === 'FLANGE') {
-    rows = fieldRow([{ id:'subtype', label:'Type', type:'select', opts:[{ value:'WN', label:'Weld Neck' }, { value:'SO', label:'Slip-on' }, { value:'BLIND', label:'Blind' }, { value:'SW', label:'SW' }], val: ctx.subtype || 'WN', flex:2 }, { id:'rating', label:'Rating', type:'text', val: ctx.rating || '150', flex:1 }])
-      + fieldRow([{ id:'size', label:'OD', type:'text', val: ctx.size || '', flex:1 }, { id:'endType', label:'Std', type:'text', val: ctx.endType || 'FLANGED', flex:1 }]);
+    rows = fieldRow([{ id:'subtype', label:'Type', type:'select', opts:[{value:'',label:'Not specified'},{ value:'WN', label:'Weld Neck' }, { value:'SO', label:'Slip-on' }, { value:'BLIND', label:'Blind' }, { value:'SW', label:'SW' }], val: ctx.subtype || '', flex:2 }, { id:'rating', label:'Rating', type:'text', val: ctx.rating || '', flex:1 }])
+      + fieldRow([{ id:'size', label:'OD', type:'text', val: ctx.size || '', flex:1 }, { id:'endType', label:'Std', type:'text', val: ctx.endType || '', flex:1 }]);
   } else if (comp === 'TEE') {
     rows = fieldRow([{ id:'size', label:'Header OD', type:'text', val: ctx.size || '', flex:1 }, { id:'branchSize', label:'Branch OD', type:'text', val: ctx.branchSize || ctx.size || '', flex:1 }])
-      + fieldRow([{ id:'rating', label:'Rating', type:'text', val: ctx.rating || '150', flex:1 }, { id:'facing', label:'Branch', type:'seg', opts:['AUTO','X+','X−','Y+','Y−','Z+','Z−'], val: ctx.facing || 'AUTO', flex:2 }]);
+      + fieldRow([{ id:'rating', label:'Rating', type:'text', val: ctx.rating || '', flex:1 }, { id:'facing', label:'Branch', type:'select', opts:[{value:'',label:'Not specified'},'AUTO','X+','X-','Y+','Y-','Z+','Z-'], val: ctx.facing || '', flex:2 }]);
   } else if (comp === 'ELBOW') {
-    rows = fieldRow([{ id:'angle', label:'Angle', type:'select', opts:[{ value:'90', label:'90°' }, { value:'45', label:'45°' }, { value:'22.5', label:'22.5°' }], val: String(ctx.angle || '90'), flex:1 }, { id:'facing', label:'Radius', type:'select', opts:['LR','SR'], val: ctx.facing || 'LR', flex:1 }])
+    rows = fieldRow([{ id:'angle', label:'Angle', type:'select', opts:[{value:'',label:'Not specified'},{ value:'90', label:'90°' }, { value:'45', label:'45°' }, { value:'22.5', label:'22.5°' }], val: String(ctx.angle || ''), flex:1 }, { id:'facing', label:'Radius', type:'select', opts:[{value:'',label:'Not specified'},'LR','SR'], val: ctx.facing || '', flex:1 }])
       + fieldRow([{ id:'size', label:'OD', type:'text', val: ctx.size || '', flex:1 }]);
   } else if (comp === 'SUPPORT') {
-    rows = fieldRow([{ id:'subtype', label:'Type', type:'select', opts:[{ value:'REST', label:'Rest' }, { value:'REST+GUIDE', label:'Rest + guide' }, { value:'REST+GUIDE+LINESTOP', label:'Rest + guide + line stop' }, { value:'REST+LIMITSTOP', label:'Rest + limit stop' }, { value:'GUIDE', label:'Guide' }, { value:'ANCHOR', label:'Anchor' }, { value:'SPRING', label:'Spring' }, { value:'HANGER', label:'Hanger' }], val: ctx.subtype || 'REST', flex:2 }, { id:'size', label:'OD', type:'text', val: ctx.size || '', flex:1 }]);
+    rows = fieldRow([{ id:'subtype', label:'Type', type:'select', opts:[{value:'',label:'Not specified'},{ value:'REST', label:'Rest' }, { value:'REST+GUIDE', label:'Rest + guide' }, { value:'REST+GUIDE+LINESTOP', label:'Rest + guide + line stop' }, { value:'REST+LIMITSTOP', label:'Rest + limit stop' }, { value:'GUIDE', label:'Guide' }, { value:'ANCHOR', label:'Anchor' }, { value:'SPRING', label:'Spring' }, { value:'HANGER', label:'Hanger' }], val: ctx.subtype || '', flex:2 }, { id:'size', label:'OD', type:'text', val: ctx.size || '', flex:1 }]);
   } else if (comp === 'REDUCER') {
     rows = fieldRow([{ id:'size', label:'From OD', type:'text', val: ctx.size || '', flex:1 }, { id:'branchSize', label:'To OD', type:'text', val: ctx.branchSize || '', flex:1 }])
-      + fieldRow([{ id:'subtype', label:'Type', type:'select', opts:[{ value:'CONCENTRIC', label:'Concentric' }, { value:'ECCENTRIC', label:'Eccentric' }], val: ctx.subtype || 'CONCENTRIC', flex:1 }]);
+      + fieldRow([{ id:'subtype', label:'Type', type:'select', opts:[{value:'',label:'Not specified'},{ value:'CONCENTRIC', label:'Concentric' }, { value:'ECCENTRIC', label:'Eccentric' }], val: ctx.subtype || '', flex:1 }]);
   } else {
     rows = fieldRow([{ id:'size', label:'OD', type:'text', val: ctx.size || '', flex:1 }, { id:'rating', label:'Rating', type:'text', val: ctx.rating || '', flex:1 }]);
   }
@@ -120,6 +120,11 @@ function insertDraftHtml(state) {
   if(comp==='SUPPORT')rows+=fieldRow([{id:'supportName',label:'Support tag',type:'text',val:ctx.supportName||'',flex:2}]);
   rows+=fieldRow([{id:'schedule',label:'Schedule',type:'text',val:ctx.schedule||'',flex:1},{id:'pipingClass',label:'Piping class',type:'text',val:ctx.pipingClass||'',flex:1}])
     +fieldRow([{id:'insulation',label:'Insulation',type:'text',val:ctx.insulation||'',flex:1},{id:'isonote',label:'ISONOTE',type:'text',val:ctx.isonote||'',flex:2}]);
+  const numericFields={odMm:'Outside diameter mm',wallThicknessMm:'Wall mm',branchOdMm:'Branch OD mm',branchWallThicknessMm:'Branch wall mm',reducerSmallOdMm:'Small OD mm',reducerSmallWallThicknessMm:'Small wall mm',flangeOdMm:'Flange OD mm',flangeBoreMm:'Flange bore mm',flangeThicknessMm:'Plate thickness mm',flangeHubBaseOdMm:'Hub base OD mm',flangeHubEndOdMm:'Hub end OD mm',flangeHubLengthMm:'Hub length mm',flangeBoltCircleMm:'Bolt circle mm',flangeBoltHoleMm:'Bolt hole mm',flangeBoltCount:'Bolt count',flangeBoltClockDeg:'Bolt clock deg',faceToFaceMm:'Face length mm',valveBodyOdMm:'Body OD mm',valveEndOdMm:'End OD mm',valveBoreMm:'Valve bore mm',valveBodyLengthMm:'Body length mm',valveEndLengthMm:'End length mm'};
+  const ids=comp==='FLANGE'?['flangeOdMm','flangeBoreMm','flangeThicknessMm','flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm','flangeBoltCircleMm','flangeBoltHoleMm','flangeBoltCount','flangeBoltClockDeg']:comp==='VALVE'?['faceToFaceMm','valveBodyOdMm','valveEndOdMm','valveBoreMm','valveBodyLengthMm','valveEndLengthMm']:comp==='TEE'?['odMm','wallThicknessMm','branchOdMm','branchWallThicknessMm']:comp==='REDUCER'?['odMm','wallThicknessMm','reducerSmallOdMm','reducerSmallWallThicknessMm']:comp==='ELBOW'?['odMm','wallThicknessMm']:[];
+  if(comp==='VALVE')rows+=fieldRow([{id:'valveProfile',label:'Physical profile',type:'select',opts:[{value:'',label:'Unspecified / schematic'},{value:'AXISYMMETRIC',label:'Axisymmetric body'}],val:ctx.valveProfile||'',flex:2}]);
+  if(comp==='REDUCER'&&ctx.subtype==='ECCENTRIC')rows+=fieldRow([{id:'eccentricFacing',label:'Flat side (shift downstream)',type:'select',opts:[{value:'',label:'Not specified'},'X+','X-','Y+','Y-','Z+','Z-'],val:ctx.eccentricFacing||'',flex:2}]);
+  for(let i=0;i<ids.length;i+=2)rows+=fieldRow(ids.slice(i,i+2).map(id=>({id,label:numericFields[id],type:'number',val:String(ctx[id]??''),step:'any',flex:1})));
   const warnHtml = (ctx.warnings || []).length ? `<div class="hud-warn-row">${esc((ctx.warnings || []).join(', '))}</div>` : '';
   return `<div class="hud-fields-section">${rows}</div>`
     + infoStrip(['At', formatPt(ctx.point), 'Match', ctx.resolvedMatchKey || '—', 'Prov.', formatProvenanceLabel(ctx.provenance)])
