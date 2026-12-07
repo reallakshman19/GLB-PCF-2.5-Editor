@@ -345,26 +345,16 @@ export class SpatialIndex2D {
    * @returns {Array<Object>}
    */
   searchWindow(windowBox) {
-    const win = normalizeBox(windowBox);
-    const results = [];
-
-    function traverse(node) {
-      if (!intersects(node, win)) return;
-
-      if (node.leaf) {
-        for (const item of node.children) {
-          if (contains(win, item)) {
-            results.push(item);
-          }
-        }
-      } else {
-        for (const child of node.children) {
-          traverse(child);
-        }
-      }
+    const win=normalizeBox(windowBox),results=[],stack=[this.root];
+    // Fully contained subtrees need no individual bounding-box predicates.
+    while(stack.length){
+      const node=stack.pop();
+      if(!intersects(node,win))continue;
+      if(contains(win,node)){
+        const pending=[node];while(pending.length){const n=pending.pop();if(n.leaf){for(const item of n.children)results.push(item);}else for(let i=n.children.length-1;i>=0;i--)pending.push(n.children[i]);}
+      }else if(node.leaf){for(const item of node.children)if(contains(win,item))results.push(item);}
+      else for(let i=node.children.length-1;i>=0;i--)stack.push(node.children[i]);
     }
-
-    traverse(this.root);
     return results;
   }
 

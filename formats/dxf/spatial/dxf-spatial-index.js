@@ -58,9 +58,9 @@ function sortProjectedRows(rows, preferSmallest, tieTol) {
 }
 export class DxfSpatialIndex {
   constructor(spatialIndex) {
-    this.tree=spatialIndex || new SpatialIndex2D();this.entityBoundsMap=new Map();this.entityMetaMap=new Map();this.itemMap=new Map();this.unboundedItems=new Map();this.diagnostics=[];
+    this.tree=spatialIndex || new SpatialIndex2D();this.entityBoundsMap=new Map();this.entityMetaMap=new Map();this.itemMap=new Map();this.unboundedItems=new Map();this.renderWindowTrees=null;this.diagnostics=[];
   }
-  clear() {this.tree.clear();this.entityBoundsMap.clear();this.entityMetaMap.clear();this.itemMap.clear();this.unboundedItems.clear();this.diagnostics=[];this.document=null;}
+  clear() {this.tree.clear();this.entityBoundsMap.clear();this.entityMetaMap.clear();this.itemMap.clear();this.unboundedItems.clear();this.diagnostics=[];this.document=null;this.renderWindowTrees=null;}
   get size() {return this.entityBoundsMap.size;}
   loadFromDocument(doc,options={}) {
     this.clear();this.document=doc;this.options={...options};if(!doc)return;
@@ -89,8 +89,25 @@ export class DxfSpatialIndex {
       this.itemMap.set(id,item);this.entityBoundsMap.set(id,bounds);this.entityMetaMap.set(id,{layer:item.layer,type:item.type,handle:null});if(paths.some(p=>p.kind==='unbounded'))this.unboundedItems.set(id,item);else items.push(item);
     }
     this.tree.load(items);
+    // Native document visibility remains live; only the render-snapshot
+    // compatibility path uses these immutable eligible extent indexes.
+    const visible=[],all=[];
+    let shared=true;
+    for(const item of this.itemMap.values()){
+      const paths=item.paths,active=paths.filter(p=>p.visible!==false);
+      if(paths.length!==active.length)shared=false;
+      for(const [set,target] of [[active,visible],[paths,all]]){
+        if(!set.length||set.some(p=>p.kind==='unbounded'))continue;
+        const bounds=set.length===paths.length?item.bounds:computePointsBounds(set.flatMap(pathBoundsPoints));
+        if(bounds.valid)target.push({id:item.id,...box(bounds)});
+      }
+    }
+    const normal=new SpatialIndex2D();normal.load(visible);
+    const hidden=shared?normal:new SpatialIndex2D();if(!shared)hidden.load(all);
+    this.renderWindowTrees={normal,hidden};
   }
   remove(id) {
+    this.renderWindowTrees=null;
     this.tree.remove(item=>item.id===id);this.itemMap.delete(id);this.unboundedItems.delete(id);this.entityBoundsMap.delete(id);this.entityMetaMap.delete(id);
     this.diagnostics=this.diagnostics.filter(d=>d.entityId!==id);
   }
@@ -176,6 +193,7 @@ export class DxfSpatialIndex {
   }
   searchWindow(window,options={}) {
     const q=box(window),policy={...this.options,...options},out=[];
+    if(this.renderWindowTrees){const tree=policy.includeHidden?this.renderWindowTrees.hidden:this.renderWindowTrees.normal;return tree.searchWindow(q).map(item=>item.id);}
     const visible=p=>(policy.includeHidden||p.visible!==false)&&(!p.meta||pathVisible(p,this.document,policy));
     const visit=item=>{
       let eligible=0;
