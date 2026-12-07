@@ -1,3 +1,4 @@
+import {fittingRouteLinks,fittingRefs,translateBoundFittings} from './legacy-fitting-ports.js';
 import {rotateConnectedNodes} from './connected-rotation.js';
 import {rotateNetwork} from './network-rigid-transform.js';
 import {prepareSpecificationTransaction,setRouteSpecificationProperty} from './specification-registry.js';
@@ -36,12 +37,12 @@ export function captureNetworkTransaction(state,command){
  else if(command.type==='link'){
   if(command.a?.routeId===command.b?.routeId)throw Error('Choose endpoints on different routes');
   ids=new Set([command.a?.routeId,command.b?.routeId]);
- }else if(command.type==='translate'||command.type==='rotateNetwork'||command.type==='rotateNodes'||command.type==='bulkProperty'||command.type==='nodeEdit')ids=networkRouteIds(connections,root);
+ }else if(command.type==='translate'||command.type==='rotateNetwork'||command.type==='rotateNodes'||command.type==='bulkProperty'||command.type==='nodeEdit')ids=networkRouteIds([...connections,...fittingRouteLinks(model.components)],root);
  else if(command.type==='unlink')ids=new Set();
  else throw Error('Unknown network operation');
  const originals=model.routes.filter(r=>ids.has(r.id));
- if(originals.length!==ids.size)throw Error('A connected route no longer exists; resolve the connection or unlink it');
- const components=(model.components||[]).filter(c=>ids.has(c.attributes?.ROUTE_ID||c.metadata?.source?.routeId));
+ if(!originals.some(r=>r.id===root)&&['translate','rotateNetwork','rotateNodes','bulkProperty','nodeEdit'].includes(command.type))throw Error('Selected route no longer exists');
+ const components=(model.components||[]).filter(c=>ids.has(c.attributes?.ROUTE_ID||c.metadata?.source?.routeId)||fittingRefs(c).some(r=>ids.has(r.routeId)));
  return {kind:'network',command:structuredClone(command),connections,originals,components,specifications};
 }
 const shifted=(p,d)=>p&&[p.x,p.y,p.z].every(Number.isFinite)?{...p,x:p.x+d.x,y:p.y+d.y,z:p.z+d.z}:p;
@@ -76,8 +77,8 @@ export function prepareNetworkTransaction(capture){
   const original=routeOf(originals,command.routeId);
   const prepared=prepareRouteCommand({id:command.routeId,original,commands:command.commands});
   const edited=originals.map(r=>r.id===prepared.id?prepared.route:r);
-  const result=propagateConnectedNodes(originals,edited,connections);
-  return {kind:'network',routes:result.routes.filter((r,i)=>r!==originals[i]),components:[],connections,warnings:result.warnings};
+  const result=propagateConnectedNodes(originals,edited,connections,components),fittings=translateBoundFittings(components,originals,result.routes);
+  return {kind:'network',routes:result.routes.filter((r,i)=>r!==originals[i]),components:fittings.updated,connections,warnings:[...result.warnings,...fittings.warnings]};
  }
  if(command.type==='bulkProperty'){
   const routes=originals.map(r=>{
@@ -113,7 +114,7 @@ export function mergeNetworkTransaction(state,capture,result){
  // Detect inline components inserted while a network transform was preparing.
  if(['translate','rotateNetwork','rotateNodes'].includes(capture.command.type)){
   const ids=new Set(capture.originals.map(r=>r.id));
-  if((model.components||[]).filter(c=>ids.has(c.attributes?.ROUTE_ID||c.metadata?.source?.routeId)).length!==capture.components.length)throw Error('Connected component list changed; repeat operation');
+  if((model.components||[]).filter(c=>ids.has(c.attributes?.ROUTE_ID||c.metadata?.source?.routeId)||fittingRefs(c).some(r=>ids.has(r.routeId))).length!==capture.components.length)throw Error('Connected component list changed; repeat operation');
  }
  if(result.specifications){
   if((model.specifications||empty)!==capture.specifications)throw Error('Specification registry changed; repeat operation');

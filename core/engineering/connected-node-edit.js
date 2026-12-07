@@ -1,10 +1,11 @@
+import {fittingClosureLinks} from './legacy-fitting-ports.js';
 import {classifySegmentOrientation} from '../../editor/route-metrics.js';
 const key=(r,n)=>JSON.stringify([r,n]);
 const coords=p=>[p.x,p.y,p.z];
 const EPS=1e-7;
 // Propagate a requested displacement across explicit endpoint links and rigid
 // fitting ports. Unrelated segments/routes are not translated wholesale.
-export function propagateConnectedNodes(before,after,connections=[]){
+export function propagateConnectedNodes(before,after,connections=[],components=[]){
  const old=new Map(),current=new Map(),routes=new Map(),adj=new Map();
  for(const r of before)for(const n of r.nodes)old.set(key(r.id,n.id),n);
  for(const r of after){
@@ -20,6 +21,7 @@ export function propagateConnectedNodes(before,after,connections=[]){
  for(const r of after)for(const e of r.engineering||[]){
   const ports=Object.values(e.ports||{});for(let i=1;i<ports.length;i++)link(key(r.id,ports[0]),key(r.id,ports[i]));
  }
+ fittingClosureLinks(components,link);
  const moved=new Map(),seen=new Set(),warnings=[];
  for(const [k,n] of current){
   const o=old.get(k);if(!o)continue;

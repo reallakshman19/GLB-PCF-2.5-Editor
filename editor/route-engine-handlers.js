@@ -1,3 +1,4 @@
+import {bindFittingPort} from '../core/engineering/legacy-fitting-ports.js';
 import {copyRouteNodes,copyRouteForProperty,copyRouteForTopology} from './route-copy-on-write.js';
 import {setRouteSpecificationProperty} from '../core/engineering/specification-registry.js';
 import {insertPipeAttachment,remapSplitAttachments,segmentFrame,resolvePipeAttachment,createAttachmentLookup,extendTeeBranch,removePipeAttachment,setSupportRestraint} from '../core/engineering/pipe-attachments.js';
@@ -172,6 +173,7 @@ export function registerDefaultRouteHandlers() {
     if (prevSegIndex >= 0 && nextSegIndex >= 0) {
       const nodeEp1 = createRouteNode(uid('node'), payload.ep1.x, payload.ep1.y, payload.ep1.z), nodeEp2 = createRouteNode(uid('node'), payload.ep2.x, payload.ep2.y, payload.ep2.z);
       nextRoute.nodes.push(nodeEp1, nodeEp2); nextRoute.segments[prevSegIndex].to = nodeEp1.id; nextRoute.segments[nextSegIndex].from = nodeEp2.id;
+      bindFittingPort(component,'ep1',route.id,nodeEp1.id);bindFittingPort(component,'ep2',route.id,nodeEp2.id);bindFittingPort(component,'center',route.id,candidate.nodeId);
     }
     nextRoutes[index] = nextRoute;
     return modelPatch(state, nextRoutes, (state.model?.components || []).filter((item) => item.id !== component.id).concat(component), nextRoute.id, command.type);
@@ -182,22 +184,20 @@ export function registerDefaultRouteHandlers() {
     if (!candidate) throw new Error('No eligible tee conversion candidate found');
     let targetNodeId = candidate.nodeId;
     if (candidate.isMidSegmentSplit) {
-      const splitNodeId = uid('node'), middleNode = createRouteNode(splitNodeId, candidate.point.x, candidate.point.y, candidate.point.z), segIndex = nextRoute.segments.findIndex((seg) => seg.id === candidate.intersectedSegment?.id), segment = nextRoute.segments[segIndex];
-      if (segment) {
-        const nodeIndexCurrent = routeNodeIndex(nextRoute), first = createRouteSegment(uid('segment'), segment.from, middleNode.id, segment.kind || 'PIPE', classifySegmentOrientation(nodeIndexCurrent[segment.from], middleNode)), second = createRouteSegment(uid('segment'), middleNode.id, segment.to, segment.kind || 'PIPE', classifySegmentOrientation(middleNode, nodeIndexCurrent[segment.to]));
-        nextRoute.nodes.push(middleNode); nextRoute.segments.splice(segIndex, 1, first, second); targetNodeId = splitNodeId; Object.assign(candidate, { nodeId: splitNodeId, prevSeg: first, nextSeg: second, nodeIndex: routeNodeIndex(nextRoute) });
-      }
+      const segIndex=nextRoute.segments.findIndex(seg=>seg.id===candidate.intersectedSegment?.id);
+      if(segIndex>=0){const {middleNode,first,second}=splitSegmentInRoute(nextRoute,segIndex,candidate.point);targetNodeId=middleNode.id;Object.assign(candidate,{nodeId:targetNodeId,prevSeg:first,nextSeg:second,nodeIndex:routeNodeIndex(nextRoute)});}
     }
     if (!nextRoute.convertedTeeNodes.includes(targetNodeId)) nextRoute.convertedTeeNodes.push(targetNodeId);
     const payload = buildAutoTeePayload(state.model?.routes || [], nextRoute, candidate, command.payload.resolved || {}, command.payload), component = normalizeInlineComponent(payload, { model: state.model, selection: state.selection });
     const prevSegIndex = candidate.prevSeg ? nextRoute.segments.findIndex((seg) => seg.id === candidate.prevSeg.id) : -1, nextSegIndex = candidate.nextSeg ? nextRoute.segments.findIndex((seg) => seg.id === candidate.nextSeg.id) : -1;
-    if (prevSegIndex >= 0) { const nodeEp1 = createRouteNode(uid('node'), payload.ep1.x, payload.ep1.y, payload.ep1.z); nextRoute.nodes.push(nodeEp1); nextRoute.segments[prevSegIndex].to = nodeEp1.id; }
-    if (nextSegIndex >= 0) { const nodeEp2 = createRouteNode(uid('node'), payload.ep2.x, payload.ep2.y, payload.ep2.z); nextRoute.nodes.push(nodeEp2); nextRoute.segments[nextSegIndex].from = nodeEp2.id; }
+    if (prevSegIndex >= 0) { const nodeEp1 = createRouteNode(uid('node'), payload.ep1.x, payload.ep1.y, payload.ep1.z); nextRoute.nodes.push(nodeEp1); nextRoute.segments[prevSegIndex].to = nodeEp1.id;bindFittingPort(component,'ep1',route.id,nodeEp1.id); }
+    if (nextSegIndex >= 0) { const nodeEp2 = createRouteNode(uid('node'), payload.ep2.x, payload.ep2.y, payload.ep2.z); nextRoute.nodes.push(nodeEp2); nextRoute.segments[nextSegIndex].from = nodeEp2.id;bindFittingPort(component,'ep2',route.id,nodeEp2.id); }
+    bindFittingPort(component,'center',route.id,targetNodeId);
     if (candidate.branchRouteId) {
       const branchRouteIndex = nextRoutes.findIndex((r) => r.id === candidate.branchRouteId);
       if (branchRouteIndex >= 0) {
         const branchRoute = clone(nextRoutes[branchRouteIndex]), otherNode = branchRoute.nodes.find((item) => isSamePoint(item, payload.point)), otherSegIndex = branchRoute.segments.findIndex((seg) => seg.id === candidate.branchSeg?.id);
-        if (otherNode && otherSegIndex >= 0) { const nodeBp = createRouteNode(uid('node'), payload.bp.x, payload.bp.y, payload.bp.z); branchRoute.nodes.push(nodeBp); if (branchRoute.segments[otherSegIndex].from === otherNode.id) branchRoute.segments[otherSegIndex].from = nodeBp.id; else branchRoute.segments[otherSegIndex].to = nodeBp.id; nextRoutes[branchRouteIndex] = branchRoute; }
+        if (otherNode && otherSegIndex >= 0) { const nodeBp = createRouteNode(uid('node'), payload.bp.x, payload.bp.y, payload.bp.z); branchRoute.nodes.push(nodeBp); if (branchRoute.segments[otherSegIndex].from === otherNode.id) branchRoute.segments[otherSegIndex].from = nodeBp.id; else branchRoute.segments[otherSegIndex].to = nodeBp.id; nextRoutes[branchRouteIndex] = branchRoute;bindFittingPort(component,'bp',branchRoute.id,nodeBp.id);bindFittingPort(component,'branchCenter',branchRoute.id,otherNode.id); }
       }
     }
     nextRoutes[index] = nextRoute;

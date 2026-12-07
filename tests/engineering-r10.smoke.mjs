@@ -154,3 +154,31 @@ test('active streamed hydration is reused by an arriving durable edit',async()=>
  assert.equal(await warm,true);await edit;assert.equal(starts,1);assert.equal(e.getActiveRoute().nodes[50].z,40);
  }finally{e.dispose();}
 });
+
+test('converted bend binds exact node ports and moves rigidly with a port edit',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:liveWorker}});
+ try{
+  const id=e.createPolyline([{x:0,y:0,z:0},{x:1000,y:0,z:0},{x:1000,y:1000,z:0}],{size:'150'});
+  const center=e.getActiveRoute().nodes[1].id;
+  await e.executeAsync({type:'AUTO_BEND',payload:{routeId:id,nodeId:center,resolved:{length:100}}});
+  const fit=e.getInlineComponents()[0],refs=fit.metadata.portRefs;assert.ok(refs.ep1&&refs.ep2&&refs.center);
+  const a=e.getActiveRoute().nodes.find(n=>n.id===refs.ep1.nodeId);
+  await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:id,nodeId:a.id,dz:125}}]);
+  const moved=e.getInlineComponents()[0];assert.equal(moved.geometry.ep1.z,fit.geometry.ep1.z+125);assert.equal(moved.geometry.ep2.z,fit.geometry.ep2.z+125);
+  assert.equal(e.getActiveRoute().nodes.find(n=>n.id===refs.ep2.nodeId).z,125);
+  assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getInlineComponents()[0].geometry,fit.geometry);
+ }finally{e.dispose();}
+});
+test('converted tee links branch port to run closure with no proximity inference during edit',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:liveWorker}});
+ try{
+  const run=e.createPolyline([{x:0,y:0,z:0},{x:1000,y:0,z:0},{x:2000,y:0,z:0}],{size:'150'}),branch=e.createPolyline([{x:1000,y:0,z:0},{x:1000,y:1000,z:0}],{size:'100'});
+  const center=e.getRoutes().find(r=>r.id===run).nodes[1].id;
+  await e.executeAsync({type:'AUTO_TEE',payload:{routeId:run,nodeId:center,resolved:{length:100,branchLength:80}}});
+  const fit=e.getInlineComponents()[0],refs=fit.metadata.portRefs;assert.equal(refs.bp.routeId,branch);
+  await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:branch,nodeId:refs.bp.nodeId,dz:50}}]);
+  assert.equal(e.getRoutes().find(r=>r.id===run).nodes.find(n=>n.id===refs.ep1.nodeId).z,50);
+  assert.equal(e.getInlineComponents()[0].geometry.bp.z,50);
+  assert.equal(e.getRoutes().find(r=>r.id===branch).nodes[1].z,0);
+ }finally{e.dispose();}
+});

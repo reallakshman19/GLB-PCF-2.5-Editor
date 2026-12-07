@@ -1,0 +1,42 @@
+// Explicit cross-route port identities for converted inline fittings. Existing
+// unbound records are not guessed from nearest geometry.
+export const nodeKey=(r,n)=>JSON.stringify([r,n]);
+export function fittingRefs(component){return Object.values(component.metadata?.portRefs||{}).filter(r=>r&&typeof r.routeId==='string'&&typeof r.nodeId==='string');}
+export function bindFittingPort(component,role,routeId,nodeId){
+ (component.metadata.portRefs||={})[role]={routeId,nodeId};
+}
+export function fittingRouteLinks(components){
+ const links=[];
+ for(const c of components||[]){
+  const refs=fittingRefs(c);for(let i=1;i<refs.length;i++)links.push({a:refs[0],b:refs[i]});
+ }
+ return links;
+}
+export function fittingClosureLinks(components,link){
+ for(const c of components||[]){const refs=fittingRefs(c);for(let i=1;i<refs.length;i++)link(nodeKey(refs[0].routeId,refs[0].nodeId),nodeKey(refs[i].routeId,refs[i].nodeId));}
+}
+const pointKeys=['origin','point','ep1','ep2','cp','bp','supportCoord','center'];
+const vectorKeys=['pipeAxis','branchDirection','direction','normal','axisX','axisY'];
+export function transformLegacyFitting(c,point,vector=p=>p){
+ const out=structuredClone(c);
+ for(const target of [out.geometry,out.metadata?.source]){
+  if(!target)continue;
+  for(const k of pointKeys)if(target[k])target[k]=point(target[k]);
+  for(const k of vectorKeys)if(target[k])target[k]=vector(target[k]);
+  if(Array.isArray(target.points))target.points=target.points.map(point);
+ }
+ for(const k of ['squarePos','circleCoord'])if(out.metadata?.[k])out.metadata[k]=point(out.metadata[k]);
+ return out;
+}
+export function translateBoundFittings(components,before,after){
+ const index=routes=>new Map(routes.flatMap(r=>r.nodes.map(n=>[nodeKey(r.id,n.id),n]))),old=index(before),next=index(after),updated=[],warnings=[];
+ for(const c of components||[]){
+  const refs=fittingRefs(c);if(!refs.length)continue;
+  const deltas=refs.map(r=>{const k=nodeKey(r.routeId,r.nodeId),a=old.get(k),b=next.get(k);return a&&b?[b.x-a.x,b.y-a.y,b.z-a.z]:null;});
+  if(deltas.some(d=>!d)){warnings.push('Unresolved fitting port: '+c.id);continue;}
+  const d=deltas[0];if(!deltas.some(x=>Math.hypot(...x)>1e-7))continue;
+  if(deltas.some(x=>Math.hypot(...x.map((v,i)=>v-d[i]))>1e-7)){warnings.push('Incompatible fitting displacement: '+c.id);continue;}
+  updated.push(transformLegacyFitting(c,p=>p&&[p.x,p.y,p.z].every(Number.isFinite)?{...p,x:p.x+d[0],y:p.y+d[1],z:p.z+d[2]}:p));
+ }
+ return {updated,warnings};
+}
