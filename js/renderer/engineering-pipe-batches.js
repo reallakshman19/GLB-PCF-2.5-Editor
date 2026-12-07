@@ -96,8 +96,8 @@ export class EngineeringPipeBatches{
  setHover(id){const old=this.hover;this.hover=this.entries.has(id)?id:null;for(const key of new Set([old,this.hover])){const e=this.entries.get(key);if(e)this.color(e);}return this.hover?1:0;}
  setHeatmap(field,components){this.field=field||'none';this.range=this.field==='none'?null:buildHeatmapRange(components||[],this.field);for(const e of this.entries.values())this.color(e);}
  flushBounds(){for(const page of this.dirty){page.mesh.computeBoundingSphere();page.mesh.computeBoundingBox();}this.dirty.clear();}
- updateLod(camera,height,now=performance.now()){
-  this.flushBounds();if(!camera||now-this.lastLod<150)return;this.lastLod=now;
+ updateLod(camera,height,now=performance.now(),force=false){
+  this.flushBounds();if(!camera||(!force&&now-this.lastLod<150))return;this.lastLod=now;
   for(const page of this.pages){
    const sphere=page.mesh.boundingSphere,center=sphere.center.clone().add(page.mesh.position);
    const span=camera.isOrthographicCamera?(camera.top-camera.bottom)/Math.max(camera.zoom,1e-6):2*Math.max(0.001,camera.position.distanceTo(center)-sphere.radius)*Math.tan(camera.fov*Math.PI/360);

@@ -78,12 +78,12 @@ export class SceneRenderer {
     this._lastCadModel = null;
     this._activeHeatmapField = 'none';
     this._selectedEntityIds = [];
-    this._previewOwner = 'hud';
+    this._previewOwner = 'hud';this._renderDirty=true;this._lastHudPreviewState=null;this._externalOverlays=new Set();this._engineeringFrames=0;
     this._contextLost = false; this._lastViewportW = 0; this._lastViewportH = 0;
     this._cadTextAtlas = new CadTextAtlas(THREE, { maxTextureSize: this._renderer?.capabilities?.maxTextureSize || 4096 });
     this._detachContextRecovery = attachWebGLContextRecovery(this._renderer.domElement, {
       onLost: () => { this._contextLost = true; if (this._animId) { cancelAnimationFrame(this._animId); this._animId = null; } },
-      onRestored: () => { this._contextLost = false; this._cadTextAtlas?.invalidateGpuTextures?.(); if (this._isCadMode && this._lastCadModel) this.renderCadModel(this._lastCadModel, { autoFit: false }); this._animate(); },
+      onRestored: () => { this._renderDirty=true;this._contextLost = false; this._cadTextAtlas?.invalidateGpuTextures?.(); if (this._isCadMode && this._lastCadModel) this.renderCadModel(this._lastCadModel, { autoFit: false }); this._animate(); },
     });
     this._applyControlsForProfile('draft2d');
     this.onResize();
@@ -111,7 +111,7 @@ export class SceneRenderer {
   }
 
   _addComponentToScene(comp, domain) {
-    if(domain.name==='piping'&&this._pipeBatches.add(comp)){this._compIndex.set(comp.id,comp);return;}
+    this._renderDirty=true;if(domain.name==='piping'&&this._pipeBatches.add(comp)){this._compIndex.set(comp.id,comp);return;}
     const mesh = domain.buildMesh(comp, this._theme, { lineDiagram: this._lineDiagram, visualProfile: this._visualProfile });
     const symbol = domain.buildSymbol(comp);
     const label = domain.buildLabel(comp);
@@ -147,11 +147,11 @@ export class SceneRenderer {
     if (autoFit) this.fitAll();
   }
 
-  removeComponentById(compId) { if(this._pipeBatches.remove(compId)){this._compIndex.delete(compId);return 1;}return compId?this._componentRoots.remove(compId,this):0; }
+  removeComponentById(compId) { this._renderDirty=true;if(this._pipeBatches.remove(compId)){this._compIndex.delete(compId);return 1;}return compId?this._componentRoots.remove(compId,this):0; }
 
   replaceComponent(comp, domain, autoFit = false) {
     if (!comp?.id || !domain) return false;
-    if(this._pipeBatches.update(comp)){this._compIndex.set(comp.id,comp);if(autoFit)this.fitAll();return true;}
+    if(this._pipeBatches.update(comp)){this._renderDirty=true;this._compIndex.set(comp.id,comp);if(autoFit)this.fitAll();return true;}
     this.removeComponentById(comp.id);
     this.addComponent(comp, domain, false);
     if (autoFit) this.fitAll();
@@ -223,7 +223,7 @@ export class SceneRenderer {
 
   renderNow() {
     if (this._contextLost) return;
-    this._pipeBatches.flushBounds();this._renderer?.render?.(this._scene, this._camera);
+    this._pipeBatches.updateLod(this._camera,this._container.clientHeight,performance.now(),true);this._renderer?.render?.(this._scene, this._camera);this._renderDirty=false;this._engineeringFrames++;
     this._css2dRenderer?.render?.(this._scene, this._camera);
   }
 
@@ -247,6 +247,7 @@ export class SceneRenderer {
       if (next !== '3d') this.setView(this._isCadMode ? 'plan' : 'front');
       return;
     }
+    if(!this._pipeBatches.size){this._pipeBatches.clear();this._pipeBatches=next==='3d'?new EngineeringPipeBatches(this._meshGroup,{theme:this._theme}):new EngineeringLineBatches(this._meshGroup,next,{theme:this._theme});}
     this.fitAll();
     if (next !== '3d') this.setView(this._isCadMode ? 'plan' : 'front');
   }
@@ -312,7 +313,7 @@ export class SceneRenderer {
   }
 
   clear() {
-    this._pipeBatches.clear();this._hoverHighlighter?.clear();
+    this._renderDirty=true;this._lastHudPreviewState=null;this._pipeBatches.clear();this._hoverHighlighter?.clear();
     this._highlighter?.clear();
     [this._meshGroup, this._labelGroup, this._symbolGroup, this._previewGroup].forEach((group) => {
       while (group.children.length > 0) {
@@ -326,7 +327,7 @@ export class SceneRenderer {
   }
 
   setHeatmap(field, components) {
-    this._activeHeatmapField = field || 'none';this._pipeBatches.setHeatmap(this._activeHeatmapField,components||this._lastComponents||[]);
+    this._renderDirty=true;this._activeHeatmapField = field || 'none';this._pipeBatches.setHeatmap(this._activeHeatmapField,components||this._lastComponents||[]);
     if (this._activeHeatmapField === 'none') {
       clearHeatmap(this._scene);
       this.renderNow();
@@ -343,7 +344,7 @@ export class SceneRenderer {
   }
 
   setTheme(theme) {
-    const normalizedTheme = theme === 'DrawLight' ? 'DraftLight' : (theme === 'DrawDark' ? 'DraftDark' : theme);
+    this._renderDirty=true;const normalizedTheme = theme === 'DrawLight' ? 'DraftLight' : (theme === 'DrawDark' ? 'DraftDark' : theme);
     this._theme = normalizedTheme;
     const clearColors = { DraftLight: 0xe2e8f0, Blueprint: 0x1e3a8a, MonochromeTechnical: 0x171717, HighContrastReview: 0x000000 };
     this._renderer.setClearColor(clearColors[normalizedTheme] || 0x0f172a);
@@ -482,18 +483,18 @@ export class SceneRenderer {
   }
 
   highlight(mesh) {
-    this._hoverHighlighter?.clear();this._pipeBatches.setHover(null);this._pipeBatches.select(mesh?.engineeringInstanceId?[mesh.engineeringInstanceId]:[]);
+    this._renderDirty=true;this._hoverHighlighter?.clear();this._pipeBatches.setHover(null);this._pipeBatches.select(mesh?.engineeringInstanceId?[mesh.engineeringInstanceId]:[]);
     this._highlighter?.highlight(mesh?.engineeringInstanceId?null:mesh);
   }
 
   highlightEntityIds(entityIds = []) {
-    this._hoverHighlighter?.clear();
+    this._renderDirty=true;this._hoverHighlighter?.clear();
     this._selectedEntityIds = Array.isArray(entityIds) ? [...entityIds] : [];
     return (this._highlighter?.highlightEntityIds(this._meshGroup,this._selectedEntityIds)||0)+this._pipeBatches.select(this._selectedEntityIds);
   }
 
   highlightHoverEntityId(entityId = null) {
-    if (!entityId || this._highlighter?.hasEntityId?.(entityId)) {
+    this._renderDirty=true;if (!entityId || this._highlighter?.hasEntityId?.(entityId)) {
       this._hoverHighlighter?.clear();this._pipeBatches.setHover(null);
       return 0;
     }
@@ -524,7 +525,7 @@ export class SceneRenderer {
     if (cw <= 0 || ch <= 0) return;
     const w = Math.min(cw, 4096), h = Math.min(ch, 4096);
     if (w === this._lastViewportW && h === this._lastViewportH) return;
-    this._lastViewportW = w; this._lastViewportH = h;
+    this._lastViewportW = w; this._lastViewportH = h;this._renderDirty=true;
     this._renderer.setSize(w, h); this._css2dRenderer.setSize(w, h);
     const aspect = w / h;
     this._perspectiveCamera.aspect = aspect; this._perspectiveCamera.updateProjectionMatrix();
@@ -543,17 +544,18 @@ export class SceneRenderer {
     this._grid?.destroy?.(); this._snapOverlay?.destroy?.(); this.clear();
   }
 
-  setSnapGlyph(candidate) { this._snapOverlay.setSnapGlyph(candidate, this._camera, this._container.clientHeight, this._isCadMode); }
-  clearSnapGlyph() { this._snapOverlay.clear(); }
-  updateGrid() { const box = this._sceneBoundsBox(); if (box) this._grid.update(box, this._theme, this._isCadMode); }
-  setGridVisible(visible) { this._grid.setVisible(visible); }
+  setSnapGlyph(candidate) { this._renderDirty=true;this._snapOverlay.setSnapGlyph(candidate, this._camera, this._container.clientHeight, this._isCadMode); }
+  clearSnapGlyph() { this._renderDirty=true;this._snapOverlay.clear(); }
+  updateGrid() { this._renderDirty=true;this._pipeBatches.flushBounds();const box = this._sceneBoundsBox(); if (box) this._grid.update(box, this._theme, this._isCadMode); }
+  setGridVisible(visible) { this._renderDirty=true;this._grid.setVisible(visible); }
   getLastCadModel() { return this._lastCadModel; }
   getThree() { return THREE; }
-  addOverlayGroup(group) { if (group && group.isObject3D) this._scene.add(group); }
-  removeOverlayGroup(group) { if (group && group.isObject3D) this._scene.remove(group); }
+  addOverlayGroup(group) { if(group?.isObject3D){this._externalOverlays.add(group);this._scene.add(group);this._renderDirty=true;} }
+  removeOverlayGroup(group) { if(group?.isObject3D){this._externalOverlays.delete(group);this._scene.remove(group);this._renderDirty=true;} }
 
   updateHudPreview(hudState) {
-    const active = Boolean(hudState?.visible && hudState?.mode && hudState.mode !== 'idle');
+    if(this._lastHudPreviewState===hudState&&this._previewOwner!=='cad-draft')return;
+    this._lastHudPreviewState=hudState;this._renderDirty=true;const active = Boolean(hudState?.visible && hudState?.mode && hudState.mode !== 'idle');
     this._previewOwner = active ? (hudState?.owner || 'hud') : 'hud';
     while (this._previewGroup.children.length > 0) {
       const child = this._previewGroup.children[0];
@@ -568,13 +570,14 @@ export class SceneRenderer {
   _animate() {
     if (this._contextLost) return;
     this._animId = requestAnimationFrame(() => this._animate());
-    this._controls.update();
+    const cameraChanged=this._controls.update();
     const hudState = typeof window !== 'undefined' ? window.__hudApi?.getState?.() : null;
     if (this._previewOwner !== 'cad-draft' && !(this._isCadMode && hudState?.mode === 'cad-tool') && hudState && ((hudState.visible && hudState.mode && hudState.mode !== 'idle') || this._previewGroup.children.length > 0)) {
       this.updateHudPreview(hudState);
     }
-    this._pipeBatches.updateLod(this._camera,this._container.clientHeight);this._renderer.render(this._scene, this._camera);
-    this._css2dRenderer.render(this._scene, this._camera);
+    // Preserve continuous rendering for native CAD, imported-only scenes and external overlays.
+    const demandDriven=!this._isCadMode&&this._pipeBatches.size>0&&!this._externalOverlays.size&&this._previewOwner!=='cad-draft';
+    if(!demandDriven||this._renderDirty||cameraChanged)this.renderNow();
   }
 }
 

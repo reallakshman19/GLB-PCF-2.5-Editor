@@ -49,3 +49,13 @@ test('auxiliary commands execute through real worker and preserve unrelated rout
  await e.executeAsync({type:'DELETE_COMPONENT',payload:{id:'F'}});assert.equal(e.getInlineComponents().length,0);
  }finally{e.dispose();}
 });
+
+test('PCF/UXML reference is stored once and restored independently of pipe edits',()=>{
+ const e=createRouteEngine();try{
+ const id=e.startRoute({x:0,y:0,z:0});e.addToPoint(id,{x:0,y:0,z:1000});
+ const ref={kind:'pcf',name:'Source.pcf',components:[{id:'ref',type:'PIPE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:0,y:0,z:200}}}],graph:{components:{ref:{id:'ref'}}}};
+ e.setReference(ref);const first=e.getState(),initial=projectChangeSet(null,first.model,{compact:true});assert.equal(initial.changes.filter(c=>c.kind==='reference').length,1);assert.ok(!initial.extra.reference);
+ e.moveNode(id,e.getActiveRoute().nodes[1].id,{dz:100});const delta=projectChangeSet(first.model,e.getState().model,{compact:true});assert.ok(!delta.changes.some(c=>c.kind==='reference'));
+ const result=assembleProject({...initial,name:'Reference',selection:first.selection},initial.changes);assert.deepEqual(result.project.model.reference,ref);
+ }finally{e.dispose();}
+});

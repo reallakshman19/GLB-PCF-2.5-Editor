@@ -17,6 +17,7 @@ export function validateProject(project){
  if(!model||typeof model!=='object')throw Error('Missing engineering model');
  for(const k of kinds)unique(model[k]||[],k);
  const warnings=[];
+ if(model.reference&&(!Array.isArray(model.reference.components)||!['pcf','uxml'].includes(model.reference.kind))){warnings.push('Unsupported imported reference record; authored model retained');project={...project,model:{...model}};delete project.model.reference;}
  const nodeIndex=new Map();
  const specs=unique(model.specifications||[],'specification');
  for(const r of model.routes||[])if(r.specTemplateId&&!specs.has(r.specTemplateId))warnings.push('Missing specification '+r.specTemplateId+'; effective route values retained');
@@ -58,11 +59,13 @@ export function projectChangeSet(previous,next,{compact=false}={}){
   for(const id of prev.keys())if(!current.has(id))changes.push({kind,id,value:null});
  }
  const order=Object.fromEntries(kinds.map(k=>[k,(next[k]||[]).map(v=>v.id)]));
- const extra=Object.fromEntries(Object.entries(next).filter(([k])=>!kinds.includes(k)));
+ if(previous?.reference!==next.reference)changes.push({kind:'reference',id:'source',value:next.reference??null});
+ const extra=Object.fromEntries(Object.entries(next).filter(([k])=>!kinds.includes(k)&&k!=='reference'));
  return {changes,order,extra};
 }
 export function assembleProject(meta,records){
  const model={...meta.extra},byKind=new Map(kinds.map(k=>[k,new Map()]));
+ const reference=records.find(r=>r.kind==='reference'&&r.id==='source');if(reference?.value)model.reference=reference.value;
  for(const r of records)byKind.get(r.kind)?.set(r.id,r.value);
  for(const k of kinds)model[k]=(meta.order[k]||[]).map(id=>{
   const value=byKind.get(k).get(id);if(!value)throw Error('Missing stored '+k+' record: '+id);return value;

@@ -172,6 +172,7 @@ export function createRouteEngine(options = {}) {
     executePrepared,executeNetwork,executeAsync,
     warmActiveRoute:()=>preparation.warm(getActiveRoute()),
     scheduleWarmActiveRoute(){clearTimeout(warmTimer);const route=getActiveRoute();if(disposed||!route||route.nodes.length+route.segments.length+(route.engineering?.length||0)>10000)return;warmTimer=setTimeout(()=>{warmTimer=null;if(!disposed&&getActiveRoute()===route)preparation.warm(route).catch(()=>{});},300);},
+    setReference(reference){const state=getState();if(state.model.reference===reference)return;const model={...state.model};if(reference)model.reference=reference;else delete model.reference;store.setState({...state,model});},
     replaceProject(project){store.setState({...createInitialEditorState(),model:clone(project.model),selection:clone(project.selection||{ids:[]}),history:project.history?clone(project.history):createInitialHistoryState()});},
     undo:()=>store.undo(),redo:()=>store.redo(),
     dispose(){disposed=true;clearTimeout(warmTimer);preparation.dispose();listeners.clear();},
