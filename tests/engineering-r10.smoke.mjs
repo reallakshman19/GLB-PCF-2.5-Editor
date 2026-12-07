@@ -459,3 +459,16 @@ test('project defaults are undoable, portable and apply only to new compatible r
  assert.equal(await e.undoAsync(),true);assert.equal(e.getProjectDefaults().size,'150');
  }finally{e.dispose();}
 });
+
+import {LiveEngineeringAuthorityClient as StageAuthority} from '../runtime/engineering/live-authority-client.js';
+test('authority selection-only sync does not re-encode history and retains undo through real worker',async()=>{
+ const engine=createRouteEngine(),client=new StageAuthority({workerFactory:liveWorker});
+ try{
+ const id=engine.startRoute({x:0,y:0,z:0});engine.addToPoint(id,{x:0,y:0,z:100});
+ const state=engine.getState();await client.request(state);const selection={...state,selection:{...state.selection,ids:[]}};
+ const delta=client.syncEnvelope(selection);assert.equal(delta.history,null);assert.deepEqual(delta.delta.collections,{});
+ const receipt=await client.request(selection,{kind:'undo'});
+ assert.equal(receipt.ok,true);assert.equal(receipt.recordId,state.history.undoStack.at(-1).id);
+ for(const key of ['workerReceiveDelayMs','workerReplyDelayMs','workerInitMs','operationPostMs','syncBuildMs'])assert.ok(Number.isFinite(receipt.timing[key]),key);
+ }finally{client.dispose();engine.dispose();}
+});

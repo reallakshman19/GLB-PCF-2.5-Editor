@@ -23,8 +23,9 @@ export class LiveEngineeringAuthorityClient{
  syncEnvelope(state){
   if(!this.snapshot||this.snapshot===state)return null;
   const strip=s=>{const {reference,...model}=s.model;return {...s,model};};
-  const delta=publishedModelDelta(strip(this.snapshot),strip(state));
-  return {delta,history:historyChangeSet(this.snapshot.history,state.history,{compact:true})};
+  const delta=publishedModelDelta(strip(this.snapshot),strip(state)),history=this.snapshot.history===state.history?null:historyChangeSet(this.snapshot.history,state.history,{compact:true});
+  if(!history&&this.snapshot.selection===state.selection&&!Object.keys(delta.collections).length&&!Object.keys(delta.fields).length&&!delta.unset.length)return null;
+  return {delta,history};
  }
  request(state,operation=null,{background=false}={}){
   if(this.closed)return Promise.reject(transportError('Engineering authority closed'));
@@ -48,7 +49,7 @@ export class LiveEngineeringAuthorityClient{
         if(this.hydrationPacing==='timer')p.nextPacket=setTimeout(()=>this.sendHydration(p),0);else this.sendHydration(p);return;}
        if(m.error){const e=Error(m.error);this.relinquish(e);return;}
        if(m.revision!==this.revision+(operationFor(this.pending)?1:0)){this.relinquish(transportError('Authority receipt revision mismatch'));return;}
-       const p=this.pending;this.revision=m.revision;if(!p.operation)this.acknowledge(p.state);this.finish(null,{...(m.result||{ready:true}),timing:{queueMs:p.queueMs,transportMs:performance.now()-p.dispatchedAt,workerMs:m.workerMs??null,hydrationMs:p.hydrationMs??0,hydrationBatchCount:p.hydrationBatchCount??0,hydrationWorkerMs:p.hydrationWorkerMs??0,hydrationPostMs:p.hydrationPostMs??0,syncMs:m.syncMs??0}});
+       const p=this.pending;this.revision=m.revision;if(!p.operation)this.acknowledge(p.state);this.finish(null,{...(m.result||{ready:true}),timing:{queueMs:p.queueMs,transportMs:performance.now()-p.dispatchedAt,workerMs:m.workerMs??null,hydrationMs:p.hydrationMs??0,hydrationBatchCount:p.hydrationBatchCount??0,hydrationWorkerMs:p.hydrationWorkerMs??0,hydrationPostMs:p.hydrationPostMs??0,syncMs:m.syncMs??0,syncBuildMs:p.syncBuildMs??0,operationPostMs:p.operationPostMs??0,workerReceiveDelayMs:Number.isFinite(m.receivedAt)?m.receivedAt-p.operationSentAt:null,workerReplyDelayMs:Number.isFinite(m.replyAt)?performance.timeOrigin+performance.now()-m.replyAt:null,workerInitMs:m.initMs??null}});
       };
       w.onerror=e=>{if(this.worker===w)this.relinquish(transportError(e.message||'Authority worker failed'));};
       w.onmessageerror=()=>{if(this.worker===w)this.relinquish(transportError('Authority message failed'));};
@@ -62,8 +63,9 @@ export class LiveEngineeringAuthorityClient{
  }
  sendOperation(job,seed){
   job.timer=setTimeout(()=>this.relinquish(transportError('Authority request timed out')),job.timeoutMs);
-  const sync=!seed?this.syncEnvelope(job.state):null;
-  this.worker.postMessage({id:job.id,owner:this.owner,expected:this.revision,seed,sync,maxHistory:this.maxHistory,operation:job.operation});
+  const syncStart=performance.now(),sync=!seed?this.syncEnvelope(job.state):null;job.syncBuildMs=performance.now()-syncStart;
+  job.operationSentAt=performance.timeOrigin+performance.now();
+  const posted=performance.now();this.worker.postMessage({id:job.id,owner:this.owner,expected:this.revision,seed,sync,maxHistory:this.maxHistory,operation:job.operation,sentAt:job.operationSentAt});job.operationPostMs=performance.now()-posted;
  }
  sendHydration(job){
   if(this.pending!==job)return;

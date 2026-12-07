@@ -115,7 +115,7 @@ try{
   client.sync(small.getState());const status=await Promise.race([ready,new Promise(r=>setTimeout(()=>r({state:'timeout'}),15000))]);
   require(status.state==='saved','Recovery write failed: '+JSON.stringify(status));
   small.moveNode(id,small.getActiveRoute().nodes[1].id,{dz:1000});
-  const second=new Promise(r=>saved=r);client.sync(small.getState());const secondStatus=await second;require(secondStatus.state==='saved','Compact recovery write failed');
+  const second=new Promise(r=>saved=r);client.sync(small.getState());const portable=await client.serialize(small.getState());require(client.ioWorker&&client.ioWorker!==client.worker,'File I/O shares recovery worker');require(JSON.parse(portable).model.routes[0].nodes.at(-1).z===2000,'Independent save snapshot differs');const secondStatus=await second;require(secondStatus.state==='saved','Compact recovery write failed');
   small.undo();const third=new Promise(r=>saved=r);client.sync(small.getState());require((await third).state==='saved','Undo recovery write failed');
   const projectId=client.projectId;client.dispose();small.dispose();
   return {unbatched,batched,edit,warm,views,idleFrames,contactResult,projectId,referenceBytes:binary.byteLength};

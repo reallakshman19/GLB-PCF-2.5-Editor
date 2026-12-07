@@ -7,8 +7,8 @@ import {prepareNetworkTransaction} from '../../core/engineering/network-transact
  * be replaced by the same local function. One in-flight request and FIFO edits.
  */
 export class RoutePreparationClient{
-  constructor({workerFactory=()=>new Worker(new URL('./route-preparation-worker.js',import.meta.url),{type:'module'}),timeoutMs=5000,onWarning=()=>{},scheduler=null}={}){
-    this.factory=workerFactory;this.timeoutMs=timeoutMs;this.warn=onWarning;this.scheduler=scheduler;
+  constructor({workerFactory=()=>new Worker(new URL('./route-preparation-worker.js',import.meta.url),{type:'module'}),timeoutMs=5000,onWarning=()=>{},scheduler=null,settings=null}={}){
+    this.settings=settings;this.factory=workerFactory;this.timeoutMs=timeoutMs;this.warn=onWarning;this.scheduler=scheduler;
     this.queue=[];this.current=null;this.seq=0;this.closed=false;this.worker=null;this.cached=new WeakMap();
   }
   warm(route){
@@ -49,7 +49,7 @@ export class RoutePreparationClient{
         w.onerror=e=>{if(this.worker===w)this.fallback(e.message||'Worker failed');};
         w.onmessageerror=()=>{if(this.worker===w)this.fallback('Worker message failed');};
       }
-      this.timer=setTimeout(()=>this.fallback('Route preparation timed out'),this.timeoutMs);
+      this.timer=setTimeout(()=>this.fallback('Route preparation timed out'),this.settings?.get().preparationTimeoutMs??this.timeoutMs);
       const token=job.capture.original?this.cached.get(job.capture.original):null;
       this.worker.postMessage({id:job.id,prime:job.prime===true,capture:token!=null?{...job.capture,original:null}:job.capture,reuseToken:token??null});
     }catch(e){this.fallback(e.message);}

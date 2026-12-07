@@ -14,7 +14,7 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
  const disposeSettings=runtimeSettings?attachRuntimeSettings(piping,runtimeSettings,status):()=>{};
  const disposeProjectDefaults=attachProjectDefaults(piping,engine,status);
  let active=false,closed=false,epoch=0;
- const client=new EngineeringProjectClient({deferWrites:true,scheduler,onStatus:s=>{
+ const client=new EngineeringProjectClient({deferWrites:true,scheduler,settings:runtimeSettings,onStatus:s=>{
   label.textContent=s.state==='saved'?'Recovery saved r'+s.revision:s.state==='pending'?'Recovery saving…':'Recovery unavailable — use Save project';
   label.title=s.message||'Local recovery contains authored engineering routes, fittings and supports';
  }});

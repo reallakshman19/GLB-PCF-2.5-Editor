@@ -2,32 +2,34 @@ import {historyChangeSet} from '../../core/engineering/history-storage.js';
 import {createProject,projectChangeSet,parseProject,serializeProject} from '../../core/engineering/project-format.js';
 const uid=()=>globalThis.crypto?.randomUUID?.()||'project-'+Date.now()+'-'+Math.random();
 export class EngineeringProjectClient{
- constructor({workerFactory=()=>new Worker(new URL('./project-worker.js',import.meta.url),{type:'module'}),onStatus=()=>{},timeoutMs=10000,deferWrites=false,scheduler=null}={}){
-  this.factory=workerFactory;this.onStatus=onStatus;this.deferWrites=deferWrites;this.scheduler=scheduler;this.timer=null;this.timeoutMs=timeoutMs;this.pending=new Map();this.seq=0;this.closed=false;this.worker=null;
+ constructor({workerFactory=null,ioWorkerFactory=null,onStatus=()=>{},timeoutMs=10000,deferWrites=false,scheduler=null,settings=null}={}){
+  this.factory=workerFactory||(()=>new Worker(new URL('./project-worker.js',import.meta.url),{type:'module'}));this.ioFactory=ioWorkerFactory||workerFactory||(()=>new Worker(new URL('./project-io-worker.js',import.meta.url),{type:'module'}));this.ioWorker=null;this.ioPending=new Map();this.settings=settings;this.onStatus=onStatus;this.deferWrites=deferWrites;this.scheduler=scheduler;this.timer=null;this.timeoutMs=timeoutMs;this.pending=new Map();this.seq=0;this.closed=false;this.worker=null;
   this.projectId=uid();this.name='Piping project';this.ack=0;this.saved=null;this.latest=null;this.flight=false;this.failed=false;
  }
  status(s){try{this.onStatus(s);}catch{}}
  request(type,payload={}){
   if(this.closed)return Promise.reject(Error('Project client closed'));
+  const io=['parse','serialize','export'].includes(type),slot=io?'ioWorker':'worker',pending=io?this.ioPending:this.pending,policy=this.settings?.get();
   try{
-   if(!this.worker){
-    const w=this.factory();this.worker=w;
-    w.onmessage=({data:m})=>{if(this.worker!==w)return;const p=this.pending.get(m.id);if(!p)return;clearTimeout(p.timer);this.pending.delete(m.id);m.error?p.reject(Error(m.error)):p.resolve(m.result);};
-    w.onerror=e=>this.transportFailure(e.message||'Project worker unavailable');
-    w.onmessageerror=()=>this.transportFailure('Project worker message failed');
+   if(!this[slot]){
+    const w=(io?this.ioFactory:this.factory)();this[slot]=w;
+    w.onmessage=({data:m})=>{if(this[slot]!==w)return;const p=pending.get(m.id);if(!p)return;clearTimeout(p.timer);pending.delete(m.id);m.error?p.reject(Error(m.error)):p.resolve(m.result);};
+    w.onerror=e=>this.transportFailure(e.message||'Project worker unavailable',io);
+    w.onmessageerror=()=>this.transportFailure('Project worker message failed',io);
    }
   }catch(e){return Promise.reject(e);}
   const id=++this.seq;
   return new Promise((resolve,reject)=>{
-   const timer=setTimeout(()=>this.transportFailure('Project storage worker timed out'),this.timeoutMs);
-   this.pending.set(id,{resolve,reject,timer});
-   try{this.worker.postMessage({...payload,type,id});}catch(e){this.transportFailure(e.message);}
+   const timer=setTimeout(()=>this.transportFailure(io?'Project I/O worker timed out':'Project storage worker timed out',io),(io?policy?.ioTimeoutMs:policy?.projectTimeoutMs)??this.timeoutMs);
+   pending.set(id,{resolve,reject,timer});
+   try{this[slot].postMessage({...payload,type,id});}catch(e){this.transportFailure(e.message,io);}
   });
  }
- transportFailure(reason){
-  this.worker?.terminate();this.worker=null;
-  for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(Error(reason));}
-  this.pending.clear();
+ transportFailure(reason,io=false){
+  const slot=io?'ioWorker':'worker',pending=io?this.ioPending:this.pending;
+  this[slot]?.terminate();this[slot]=null;
+  for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error(reason));}
+  pending.clear();
  }
  sync(state){
   if(this.closed||!state?.model)return;
@@ -38,7 +40,7 @@ export class EngineeringProjectClient{
  schedule(){
   if(this.closed||this.flight||this.timer!==null||this.saved===this.latest)return;
   if(!this.deferWrites){this.pump();return;}
-  this.timer=setTimeout(()=>{this.timer=null;this.pump();},50);
+  this.timer=setTimeout(()=>{this.timer=null;this.pump();},this.settings?.get().recoveryDelayMs??50);
  }
  async pump(){
   if(this.closed||this.flight||this.failed||!this.latest||this.saved===this.latest)return;
@@ -75,5 +77,5 @@ export class EngineeringProjectClient{
   catch{return serializeProject(project);}
  }
  fork(name='Piping project'){this.projectId=uid();this.name=name;this.ack=0;this.saved=null;this.latest=null;this.failed=false;}
- dispose(){this.closed=true;clearTimeout(this.timer);this.cancelLease?.();this.rejectLease?.(Error('Project client closed'));this.transportFailure('Project client closed');}
+ dispose(){this.closed=true;clearTimeout(this.timer);this.cancelLease?.();this.rejectLease?.(Error('Project client closed'));this.transportFailure('Project client closed');this.transportFailure('Project client closed',true);}
 }

@@ -49,6 +49,7 @@ function execute(operation){
  return {delta:publishedModelDelta(before,next),command,header,result};
 }
 self.onmessage=({data:m})=>{
+ const receivedAt=performance.timeOrigin+performance.now(),initStart=performance.now();
  try{
   if(m.hydrate||m.hydrateBatch){
    const hydrationStart=performance.now();if(store)throw Error('Authority already initialized');
@@ -63,18 +64,20 @@ self.onmessage=({data:m})=>{
    owner=m.owner;store=createEditorStore(m.seed,m.maxHistory,{adoptSeed:true,normalizeModel:true});revision=0;
   }
   if(!store||owner!==m.owner||revision!==m.expected)throw Error('Authority revision changed');
-  const syncStart=performance.now();
+  const initMs=performance.now()-initStart,syncStart=performance.now();
   if(m.sync){
-   const state=store.getState(),patch=applyPublishedModelDelta(state,m.sync.delta),records=new Map([...state.history.undoStack,...state.history.redoStack].map(value=>[value.id,{kind:'history',id:value.id,value}]));
-   for(const c of m.sync.history.changes){if(c.value===null)records.delete(c.id);else records.set(c.id,c);}
-   const history=assembleStoredHistory(m.sync.history.manifest,[...records.values()],patch.model);
+   const state=store.getState(),patch=applyPublishedModelDelta(state,m.sync.delta);let history=state.history;
+   if(m.sync.history){const records=new Map([...state.history.undoStack,...state.history.redoStack].map(value=>[value.id,{kind:'history',id:value.id,value}]));
+    for(const c of m.sync.history.changes){if(c.value===null)records.delete(c.id);else records.set(c.id,c);}
+    history=assembleStoredHistory(m.sync.history.manifest,[...records.values()],patch.model);
+   }
    store.setState({...state,...patch,history});
   }
   const syncMs=performance.now()-syncStart;
-  if(!m.operation){self.postMessage({id:m.id,owner,revision,ready:true,syncMs});return;}
+  if(!m.operation){self.postMessage({id:m.id,owner,revision,ready:true,syncMs,initMs,receivedAt,replyAt:performance.timeOrigin+performance.now()});return;}
   // The worker is the live commit owner for this epoch. It publishes a
   // revision receipt only after the production handler and history commit.
   const start=performance.now(),result=execute(m.operation);revision++;
-  self.postMessage({id:m.id,owner,revision,result,workerMs:performance.now()-start,syncMs});
+  self.postMessage({id:m.id,owner,revision,result,workerMs:performance.now()-start,syncMs,initMs,receivedAt,replyAt:performance.timeOrigin+performance.now()});
  }catch(e){self.postMessage({id:m.id,owner:m.owner,revision,error:String(e.message||e)});}
 };
