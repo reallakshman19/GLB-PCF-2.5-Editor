@@ -95,6 +95,16 @@ try{
   renderer.applyVisualProfile('3d');require(renderer._glbReference.root===root&&root.parent===renderer._meshGroup,'Reference lost during profile change');
   renderer.setTheme('DraftLight');require(root.parent===renderer._meshGroup,'Reference lost during theme change');
   const refIds=[...renderer._compIndex.keys()].filter(id=>id.startsWith('glb-ref:'));require(refIds.length===1,'Reference selection identity not namespaced');
+  const {captureSolidContactSnapshot,solidSnapshotTransfers}=await import('/js/renderer/engineering-solid-snapshot.js');
+  // A pipe crossing the exact reference box, plus a separated control pipe.
+  const modelPoint=(x,y,z)=>({x:z*1000,y:x*1000,z:y*1000});
+  const makePipe=(id,a,b)=>({id,type:'PIPE',attributes:{SOURCE:'route-engine'},geometry:{ep1:a,ep2:b,bore:150}});
+  const snapshot=await captureSolidContactSnapshot([makePipe('crossing',modelPoint(8,2,3),modelPoint(12,2,3)),makePipe('clear',modelPoint(8,8,3),modelPoint(12,8,3))],domain,root);
+  const solidWorker=new Worker('/runtime/engineering/solid-contact-worker.js',{type:'module'});
+  let contactResult;
+  try{contactResult=await new Promise((resolve,reject)=>{solidWorker.onmessage=({data:m})=>m.error?reject(Error(m.error)):resolve(m.result);solidWorker.onerror=e=>reject(Error(e.message));solidWorker.postMessage({id:1,snapshot},solidSnapshotTransfers(snapshot));});}finally{solidWorker.terminate();}
+  require(contactResult.rows.some(x=>x.otherId==='crossing'||x.entityId==='crossing'),'Actual pipe/equipment surface contact missing');
+  require(!contactResult.rows.some(x=>x.otherId==='clear'||x.entityId==='clear'),'Separated equipment contact false positive');
   renderer.clearReferenceGLB();require(!root.parent,'Reference not detached');require(renderer._pipeBatches.size===pipes,'Reference removal destroyed authored pipes');
   box.geometry.dispose();box.material.dispose();renderer.dispose();engine.dispose();
   // Independent actual IndexedDB project worker; restore after browser reload.
@@ -107,7 +117,7 @@ try{
   const second=new Promise(r=>saved=r);client.sync(small.getState());const secondStatus=await second;require(secondStatus.state==='saved','Compact recovery write failed');
   small.undo();const third=new Promise(r=>saved=r);client.sync(small.getState());require((await third).state==='saved','Undo recovery write failed');
   const projectId=client.projectId;client.dispose();small.dispose();
-  return {unbatched,batched,edit,warm,views,idleFrames,projectId};
+  return {unbatched,batched,edit,warm,views,idleFrames,contactResult,projectId};
  });
  await page.reload();
  const recovery=await page.evaluate(async projectId=>{

@@ -3,8 +3,8 @@ const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.
 export function attachSolidContactAction(container,{getSnapshot,scheduler,isCurrent}){
  if(!getSnapshot)return ()=>{};
  const button=el('button','Detailed fitting / equipment contacts'),summary=el('p',''),body=el('div');
- container.append(button,summary,body);let worker=null,cancel=null,release=null,closed=false,epoch=0;
- const dispose=()=>{closed=true;epoch++;worker?.terminate();worker=null;cancel?.();release?.();};
+ container.append(button,summary,body);let worker=null,cancel=null,release=null,closed=false,epoch=0,timer=null;
+ const dispose=()=>{closed=true;epoch++;clearTimeout(timer);worker?.terminate();worker=null;cancel?.();release?.();};
  button.onclick=async()=>{
   if(worker||closed)return;
   const id=++epoch,current=()=>!closed&&id===epoch&&isCurrent();
@@ -18,13 +18,14 @@ export function attachSolidContactAction(container,{getSnapshot,scheduler,isCurr
      worker=new Worker(new URL('../../runtime/engineering/solid-contact-worker.js',import.meta.url),{type:'module'});
      worker.onmessage=({data:m})=>{if(!current()||m.id!==id)return;finish();if(m.error){summary.textContent=m.error;return;}render(m.result);};
      worker.onerror=e=>{finish();if(current())summary.textContent=e.message||'Solid analysis worker unavailable';};
+     timer=setTimeout(()=>{finish();if(current())summary.textContent='Solid contact analysis timed out; no complete result available';},60000);
      worker.postMessage({id,snapshot},solidSnapshotTransfers(snapshot));
     }catch(e){finish();if(current())summary.textContent=e.message;}
    };
    if(scheduler)cancel=scheduler.acquire({priority:6,background:true,service:'solid-contact'},dispatch);else dispatch(()=>{});
   }catch(e){if(current()){summary.textContent=e.message;button.disabled=false;}}
  };
- function finish(){worker?.terminate();worker=null;release?.();release=null;cancel=null;button.disabled=false;}
+ function finish(){clearTimeout(timer);timer=null;worker?.terminate();worker=null;release?.();release=null;cancel=null;button.disabled=false;}
  function render(result){
   summary.textContent=result.objects+' solids · '+result.pairs+' candidate pairs · '+result.triangleTests+' triangle tests'+(result.partial?' · Partial scan: analysis budget reached':'')+' · '+result.excluded.length+' excluded entries';
   body.append(el('p','Surface-contact screening of actual rendered tessellation. Connected contacts may be intentional. Does not certify clearance, penetration volume, enclosed containment, or physical accuracy of simplified fitting models.'));
@@ -32,6 +33,7 @@ export function attachSolidContactAction(container,{getSnapshot,scheduler,isCurr
   const table=el('table'),header=el('tr');for(const h of ['Finding','Component','Other component'])header.append(el('th',h));table.append(header);body.append(table);
   let offset=0;const more=el('button','Show next 100');const add=()=>{for(const row of result.rows.slice(offset,offset+100)){const tr=el('tr');for(const k of ['code','entityId','otherId'])tr.append(el('td',String(row[k])));table.append(tr);}offset+=100;more.hidden=offset>=result.rows.length;};more.onclick=add;add();body.append(more);
   if(result.omittedRows)body.append(el('p',result.omittedRows+' additional contact pairs not listed'));
+  if(result.excluded.length){const details=el('details'),heading=el('summary','Excluded geometry examples');details.append(heading);for(const x of result.excluded.slice(0,100))details.append(el('p',String(x.id)+' — '+x.reason));if(result.excluded.length>100)details.append(el('p',(result.excluded.length-100)+' more exclusions'));body.append(details);}
  }
  return dispose;
 }

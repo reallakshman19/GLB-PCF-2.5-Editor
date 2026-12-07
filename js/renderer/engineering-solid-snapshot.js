@@ -4,6 +4,9 @@ import {canBatchPipe,pipeInstanceMatrix} from './engineering-pipe-batches.js';
 // explicitly requested. Copy live GLB attributes; never transfer live buffers.
 export async function captureSolidContactSnapshot(components,domain,referenceRoot,{isCurrent=()=>true}={}){
  const geometries=[],entities=[],excluded=[],geometryIds=new WeakMap();
+ const referenceParts=[];
+ // Capture reference transforms before yielding to edits or profile changes.
+ if(referenceRoot){referenceRoot.updateMatrixWorld(true);referenceRoot.traverse(node=>{if(node.isMesh)referenceParts.push({node,matrix:node.matrixWorld.elements.slice()});});}
  const recordGeometry=g=>{
   if(geometryIds.has(g))return geometryIds.get(g);
   const a=g.getAttribute('position');if(!a||a.count<3)return null;
@@ -37,13 +40,11 @@ export async function captureSolidContactSnapshot(components,domain,referenceRoo
    if(i%32===0)await new Promise(r=>setTimeout(r,0));
   }
   if(referenceRoot){
-   referenceRoot.updateMatrixWorld(true);
-   const meshes=[];referenceRoot.traverse(n=>{if(n.isMesh)meshes.push(n);});
-   for(const node of meshes){
+   for(const {node,matrix} of referenceParts){
     if(!isCurrent())throw Error('Solid contact analysis cancelled');
     if(node.isSkinnedMesh||node.isInstancedMesh||node.morphTargetInfluences?.some(v=>v!==0)){excluded.push({id:node.name,reason:'Animated or instanced reference mesh not evaluated'});continue;}
     const geometry=recordGeometry(node.geometry);
-    if(geometry!==null)entities.push({id:node.userData?.compId||node.uuid,type:'EQUIPMENT',parts:[{geometry,matrix:node.matrixWorld.elements.slice()}]});
+    if(geometry!==null)entities.push({id:node.userData?.compId||node.uuid,type:'EQUIPMENT',parts:[{geometry,matrix}]});
    }
   }
  }finally{pipeGeometry.dispose();}
