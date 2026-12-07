@@ -1,3 +1,4 @@
+import {protectFittingCommand} from './scoped-route-command.js';
 import {splitRouteRecord,editTopologyRecord,deleteRouteRecords} from './local-topology-command.js';
 import {editLocalNodes} from './local-node-command.js';
 import {recoverFittingIdentities} from '../core/engineering/recover-fitting-identities.js';
@@ -103,20 +104,20 @@ export function registerDefaultRouteHandlers() {
     return patchStateWithRoute(state, (state.model?.routes || []).filter((route) => route.id !== command.payload.routeId), null, command.type);
   });
   registerCommandHandler(CommandTypes.ROUTE_REPLACE_SPAN,(state,command)=>{
-    const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice(),result=editTopologyRecord(route,command);routes[index]=result.route;const patch=patchStateWithRoute(state,routes,route.id,command.type);patch.diagnostics.networkWarnings=result.warnings;return patch;
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice(),result=editTopologyRecord(route,protectFittingCommand(state,{...command,payload:{...command.payload}}));routes[index]=result.route;const patch=patchStateWithRoute(state,routes,route.id,command.type);patch.diagnostics.networkWarnings=result.warnings;return patch;
   });
   registerCommandHandler(CommandTypes.INSERT_PIPE_ATTACHMENT,(state,command)=>{
-    const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice(),result=editTopologyRecord(route,command);
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice(),result=editTopologyRecord(route,protectFittingCommand(state,{...command,payload:{...command.payload}}));
     routes[index]=result.route;const patch=patchStateWithRoute(state,routes,route.id,command.type);
     if(result.warnings?.length)patch.diagnostics.networkWarnings=result.warnings;return patch;
   });
   registerCommandHandler(CommandTypes.DELETE_PIPE_ATTACHMENT,(state,command)=>{
-    const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice(),result=editTopologyRecord(route,command);
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice(),result=editTopologyRecord(route,protectFittingCommand(state,{...command,payload:{...command.payload}}));
     routes[index]=result.route;const patch=patchStateWithRoute(state,routes,route.id,command.type);
     if(result.warnings?.length)patch.diagnostics.networkWarnings=result.warnings;return patch;
   });
   registerCommandHandler(CommandTypes.EXTEND_TEE_BRANCH,(state,command)=>{
-    const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice(),result=editTopologyRecord(route,command);
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice(),result=editTopologyRecord(route,protectFittingCommand(state,{...command,payload:{...command.payload}}));
     routes[index]=result.route;const patch=patchStateWithRoute(state,routes,route.id,command.type);
     if(result.warnings?.length)patch.diagnostics.networkWarnings=result.warnings;return patch;
   });

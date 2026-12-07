@@ -103,3 +103,11 @@ test('explicit axisymmetric valve body profile has open bore and true face lengt
  assert.notEqual(buildValveDraft({...c,geometry:{...g,valveProfile:undefined}},'NavisDark').geometry?.userData.physicalWall,true);
  assert.notEqual(buildValveDraft({...c,geometry:{...g,faceToFaceMm:400}},'NavisDark').geometry?.userData.physicalWall,true);
 });
+
+test('eccentric reducer requires real perpendicular center offset and explicit parallel face axis',()=>{
+ const g={ep1:{x:0,y:0,z:0},ep2:{x:200,y:0,z:50},odMm:200,wallThicknessMm:10,reducerSmallOdMm:100,reducerSmallWallThicknessMm:5,reducerAxis:{x:1,y:0,z:0}};
+ const c={id:'eccentric',type:'ECCENTRIC-REDUCER',geometry:g},mesh=buildReducerDraft(c,'NavisDark');assert.equal(mesh.geometry?.userData.physicalWall,true);
+ const expected=Math.PI*200/3*((100**2+100*50+50**2)-(90**2+90*45+45**2))*1e-9;
+ assert.ok(Math.abs(wallVolume(mesh.geometry)-expected)/expected<.02);
+ assert.notEqual(buildReducerDraft({...c,geometry:{...g,ep2:{x:200,y:0,z:0}}},'NavisDark').geometry?.userData.physicalWall,true);
+});

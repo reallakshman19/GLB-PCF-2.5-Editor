@@ -569,3 +569,18 @@ test('manual fitting dimensions are field-specific; changing nominal identity re
  const next=editInsertionField(manual,'size','80',shell);assert.equal(buildInsertPayload(next,{}).odMm,undefined);assert.equal(next.length,'');assert.deepEqual(next.manualFields,{});
  const zero=editInsertionField({component:'FLANGE',manualFields:{}},'flangeBoltClockDeg','0',shell);assert.equal(buildInsertPayload(zero,{}).flangeBoltClockDeg,0);
 });
+
+test('eccentric reducer translates only the downstream closure, preserves parallel pipe and undo, and retains linked cases unresolved',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:liveWorker}});try{
+ const id=e.createPolyline([{x:0,y:0,z:0},{x:1000,y:0,z:0},{x:2000,y:0,z:0}],{size:'150',odMm:200,wallThicknessMm:10}),r=e.getActiveRoute(),s=r.segments[0];
+ await e.executePrepared([{type:'INSERT_PIPE_ATTACHMENT',payload:{routeId:id,segmentId:s.id,id:'support',component:'SUPPORT',stationMm:800,supportType:'REST'}}]);
+ const before=e.getActiveRoute(),payload={routeId:id,segmentId:s.id,id:'ER',component:'REDUCER',subtype:'ECCENTRIC',stationMm:500,length:200,branchSize:'80',reducerSmallOdMm:100,reducerSmallWallThicknessMm:5,eccentricFacing:'Z+'};
+ await e.executePrepared([{type:'INSERT_PIPE_ATTACHMENT',payload}]);let next=e.getActiveRoute(),fit=e.getDerivedComponents().find(c=>c.id==='ER');
+ assert.equal(next.nodes.find(n=>n.id===r.nodes[0].id).z,0);assert.equal(next.nodes.find(n=>n.id===r.nodes[1].id).z,50);assert.equal(next.nodes.find(n=>n.id===r.nodes[2].id).z,50);assert.deepEqual(fit.geometry.reducerAxis,{x:1,y:0,z:0});
+ assert.equal(fit.geometry.ep2.x-fit.geometry.ep1.x,200);assert.equal(fit.geometry.ep2.z-fit.geometry.ep1.z,50);assert.equal(e.getDerivedComponents().find(c=>c.id==='support').geometry.origin.z,50);
+ assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getActiveRoute(),before);
+ const other=e.createPolyline([{x:2000,y:0,z:0},{x:3000,y:0,z:0}],{size:'80'}),rr=e.getRoutes().find(x=>x.id===other);
+ await e.executeNetwork({type:'link',a:{routeId:id,nodeId:r.nodes[2].id},b:{routeId:other,nodeId:rr.nodes[0].id}});
+ await e.executePrepared([{type:'INSERT_PIPE_ATTACHMENT',payload}]);next=e.getRoutes().find(x=>x.id===id);assert.equal(next.segments.length,2);assert.equal(next.engineering.find(x=>x.id==='ER').ports,undefined);assert.match(next.engineering.find(x=>x.id==='ER').warning,/external attachment/);
+ }finally{e.dispose();}
+});

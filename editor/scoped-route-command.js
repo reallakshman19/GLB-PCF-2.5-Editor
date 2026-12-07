@@ -17,7 +17,8 @@ export function captureRouteCommand(state,commands,{getRoute}={}){
   const original=getRoute?getRoute(id):state.model.routes.find(r=>r.id===id)||null;
   if(creating.has(first.type)?original:!original)throw Error(creating.has(first.type)?'Route already exists':'Route not found');
   const prepared=structuredClone(commands.map(c=>applyRouteDefaults(c,state.model.projectDefaults)));
-  for(const c of prepared)if(c.type===CommandTypes.DELETE_PIPE_ATTACHMENT&&c.payload.heal){const protectedPorts=new Set();for(const l of state.model.connections||[])for(const r of [l.a,l.b])if(r?.routeId===id)protectedPorts.add(r.nodeId);for(const comp of state.model.components||[])for(const r of fittingRefs(comp))if(r.routeId===id)protectedPorts.add(r.nodeId);c.payload.protectedPorts=[...protectedPorts];}
+  for(const c of prepared)protectFittingCommand(state,c,id);
+
   return {id,original,commands:prepared};
 }
 
@@ -43,4 +44,13 @@ export function mergePreparedRoute(state,capture,prepared){
   if(idx<0)next.push(prepared.route);else next[idx]=prepared.route;
   return {model:{...state.model,routes:next},selection:{...state.selection,activeRouteId:capture.id,ids:[capture.id]},
     diagnostics:{...state.diagnostics,...(prepared.warnings?{networkWarnings:prepared.warnings}:{}),metrics:{...state.diagnostics?.metrics,lastRouteId:capture.id,lastCommandType:capture.commands.at(-1).type}}};
+}
+
+export function protectFittingCommand(state,c,id=c.payload.routeId){
+ const eccentric=c.type===CommandTypes.INSERT_PIPE_ATTACHMENT&&String(c.payload.subtype||'').toUpperCase().includes('ECC');
+ if(!(eccentric||c.type===CommandTypes.DELETE_PIPE_ATTACHMENT&&c.payload.heal))return c;
+ const protectedPorts=new Set(c.payload.protectedPorts||[]);let hasUnboundRouteComponents=!!c.payload.hasUnboundRouteComponents;
+ for(const l of state.model.connections||[])for(const r of [l.a,l.b])if(r?.routeId===id)protectedPorts.add(r.nodeId);
+ for(const comp of state.model.components||[]){const refs=fittingRefs(comp);for(const r of refs)if(r.routeId===id)protectedPorts.add(r.nodeId);if(!refs.length&&(comp.attributes?.ROUTE_ID===id||comp.metadata?.source?.routeId===id))hasUnboundRouteComponents=true;}
+ c.payload={...c.payload,protectedPorts:[...protectedPorts],hasUnboundRouteComponents};return c;
 }

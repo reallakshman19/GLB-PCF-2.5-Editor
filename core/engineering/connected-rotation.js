@@ -11,7 +11,7 @@ export function rotateConnectedNodes({command,originals,components,connections})
  for(let i=0;i<queue.length;i++)for(const n of adj.get(queue[i])||[])if(!moved.has(n)){moved.add(n);queue.push(n);}
  const byRoute=new Map();for(const k of moved){const [rid,nid]=JSON.parse(k);if(!byRoute.has(rid))byRoute.set(rid,new Set());byRoute.get(rid).add(nid);}
  const routes=[],full=new Set(),nodeSets=new Map();
- const points=['point','origin','ep1','ep2','cp','bp','supportCoord','center'],vectors=['branchDirection','pipeAxis','direction','normal','axisX','axisY'];
+ const points=['point','origin','ep1','ep2','cp','bp','supportCoord','center'],vectors=['branchDirection','pipeAxis','direction','normal','axisX','axisY','reducerAxis'];
  function transformFields(target){if(!target)return;for(const k of points)if(target[k])target[k]=point(target[k]);for(const k of vectors)if(target[k])target[k]=vector(target[k]);if(Array.isArray(target.points))target.points=target.points.map(point);}
  for(const r of originals){
   const ids=byRoute.get(r.id);if(!ids?.size)continue;nodeSets.set(r.id,ids);

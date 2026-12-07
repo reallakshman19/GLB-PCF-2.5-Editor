@@ -1,3 +1,5 @@
+import {routeDependencies} from './route-dependencies.js';
+import {physicalGeometryFields} from './physical-dimensions.js';
 import {createRouteNode,createRouteSegment} from '../../editor/route-contract.js';
 import {classifySegmentOrientation} from '../../editor/route-metrics.js';
 const EPS=1e-6;
@@ -31,6 +33,33 @@ function branchAxis(axis,direction){
   const ref=Math.abs(axis.z)<0.9?{x:0,y:0,z:1}:{x:1,y:0,z:0};
   return unit(add(ref,axis,-dot(ref,axis)));
 }
+// The selected flat side defines the actual radial center offset. Walk the
+// downstream connected subgraph, excluding the selected span, before making
+// any mutation. External constraints and cycles retain the fitting unresolved.
+function eccentricPlan(route,f,payload,access){
+ const dims=physicalGeometryFields({...route.spec,...f.segment.properties,...payload,custom:{...route.spec?.custom,...f.segment.properties?.custom,...payload.custom}}),large=dims.odMm,small=dims.reducerSmallOdMm;
+ const explicit=/^[XYZ][+-]$/.test(String(payload.eccentricFacing||'').toUpperCase()),direction=explicit?branchAxis(f.axis,payload.eccentricFacing):null;
+ if(!direction||!(large>small&&small>0&&dims.wallThicknessMm>0&&dims.wallThicknessMm<large/2&&dims.reducerSmallWallThicknessMm>0&&dims.reducerSmallWallThicknessMm<small/2))return {warning:'Eccentric reducer retained unresolved: specify flat side, actual ODs and wall thicknesses'};
+ if(!payload.branchSize)return {warning:'Eccentric reducer retained unresolved: specify downstream nominal size'};
+ const index=access?.index||routeDependencies(route),get=access?.get||((kind,id)=>route[kind]?.[(kind==='nodes'?index.nodes:kind==='segments'?index.segments:index.attachments).get(id)]);
+ const moved=new Set([f.b.id]),queue=[f.b.id];
+ function visit(id){if(!moved.has(id)){moved.add(id);queue.push(id);}}
+ for(let i=0;i<queue.length;i++){const id=queue[i];
+  for(const sid of index.incident.get(id)||[]){if(sid===f.segment.id)continue;const s=get('segments',sid);visit(s.from===id?s.to:s.from);}
+  for(const eid of index.byNode.get(id)||[]){const e=get('engineering',eid);for(const n of Object.values(e?.ports||{}))visit(n);}
+ }
+ if(moved.has(f.a.id)||payload.hasUnboundRouteComponents||queue.some(id=>(payload.protectedPorts||[]).includes(id)))return {warning:'Eccentric reducer retained unresolved: downstream loop or external attachment requires an explicit network relocation'};
+ return {moved,offset:add({x:0,y:0,z:0},direction,(large-small)/2),axis:f.axis,dims};
+}
+function shiftEccentricSuffix(route,plan,hostId,access){
+ const index=access?.index||routeDependencies(route),point=p=>p&&[p.x,p.y,p.z].every(Number.isFinite)?{...p,...add(p,plan.offset,1)}:p;
+ route.nodes=route.nodes.map(n=>plan.moved.has(n.id)?point(n):n);
+ route.engineering=route.engineering.map(e=>{
+  const s=route.segments[index.segments.get(e.anchor?.segmentId)],ports=Object.values(e.ports||{});
+  if(!(ports.length?ports.every(id=>plan.moved.has(id)):s&&s.id!==hostId&&plan.moved.has(s.from)&&plan.moved.has(s.to)))return e;
+  const next={...e,lastPoint:point(e.lastPoint),payload:{...e.payload}};for(const k of ['point','origin','ep1','ep2','cp','bp'])if(next.payload[k])next.payload[k]=point(next.payload[k]);return next;
+ });
+}
 export function insertPipeAttachment(route,payload,access=null){
   const f=segmentFrame(route,payload.segmentId,access?.frame);
   if(!f)throw Error('Selected pipe segment no longer exists');
@@ -54,10 +83,13 @@ export function insertPipeAttachment(route,payload,access=null){
     record.warning='Unresolved fitting dimensions, branch direction or available pipe length; pipe not cut';
     route.engineering.push(record);return record;
   }
-  const a=add(point,f.axis,-length/2),b=add(point,f.axis,length/2);
+  const eccentric=type==='REDUCER'&&String(payload.subtype||'').toUpperCase().includes('ECC'),plan=eccentric?eccentricPlan(route,f,payload,access):null;
+  if(plan?.warning){record.warning=plan.warning;route.engineering.push(record);return record;}
+  if(plan){Object.assign(record.payload,plan.dims,{reducerAxis:plan.axis});shiftEccentricSuffix(route,plan,f.segment.id,access);}
+  const a=add(point,f.axis,-length/2),b0=add(point,f.axis,length/2),b=plan?add(b0,plan.offset,1):b0;
   const n1=createRouteNode(uid(),a.x,a.y,a.z),n2=createRouteNode(uid(),b.x,b.y,b.z);
   const s1={...f.segment,id:uid(),to:n1.id,orientation:classifySegmentOrientation(f.a,n1)};
-  const s2={...f.segment,id:uid(),from:n2.id,orientation:classifySegmentOrientation(n2,f.b)};
+  const s2={...f.segment,id:uid(),from:n2.id,orientation:classifySegmentOrientation(n2,plan?add(f.b,plan.offset,1):f.b)};
   // Keep the existing route end as the last node for LINE continuation.
   route.nodes.splice(Math.max(0,route.nodes.length-1),0,n1,n2);
   route.segments.splice(access?access.index.segments.get(f.segment.id):route.segments.indexOf(f.segment),1,s1,s2);
@@ -74,7 +106,7 @@ export function insertPipeAttachment(route,payload,access=null){
     if(e.anchor?.segmentId!==f.segment.id)continue;
     const d=e.anchor.fraction*f.length;
     if(d<=station-length/2){e.anchor={segmentId:s1.id,fraction:d/(station-length/2)};}
-    else if(d>=station+length/2){e.anchor={segmentId:s2.id,fraction:(d-station-length/2)/(f.length-station-length/2)};}
+    else if(d>=station+length/2){e.anchor={segmentId:s2.id,fraction:(d-station-length/2)/(f.length-station-length/2)};if(plan){e.lastPoint=add(add(f.a,f.axis,d),plan.offset,1);if(e.payload?.point)e.payload={...e.payload,point:e.lastPoint};}}
     else{e.lastPoint=add(f.a,f.axis,d);e.anchor=null;e.warning='Attachment lies within inserted fitting; reattach to pipe';}
   }
   if(type==='REDUCER'&&payload.branchSize){
@@ -149,7 +181,7 @@ export function resolvePipeAttachment(route,record,lookup=createAttachmentLookup
   if(record.ports){
     const a=nodes.get(record.ports.runIn),b=nodes.get(record.ports.runOut),branch=nodes.get(record.ports.branch);
     if(a&&b){
-      const origin=add(a,sub(b,a),0.5),actual=mag(sub(b,a)),nominal=Number(record.payload.length);
+      const origin=add(a,sub(b,a),0.5),axis=record.payload.reducerAxis?unit(record.payload.reducerAxis):null,actual=axis?dot(sub(b,a),axis):mag(sub(b,a)),nominal=Number(record.payload.length);
       const warning=Math.abs(actual-nominal)>1e-4?'Fitting port separation differs from nominal length':undefined;
       return {origin,ep1:xyz(a),ep2:xyz(b),bp:branch?xyz(branch):null,warning};
     }

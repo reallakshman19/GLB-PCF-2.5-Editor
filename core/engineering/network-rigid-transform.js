@@ -17,7 +17,7 @@ export function rotationTransform(pivot,axis,angle){
 }
 function transformFields(target,keys,fn){if(target)for(const k of keys)if(target[k])target[k]=fn(target[k]);}
 const points=['origin','point','ep1','ep2','cp','bp','supportCoord','center'];
-const directions=['pipeAxis','branchDirection','direction','normal','axisX','axisY'];
+const directions=['pipeAxis','branchDirection','direction','normal','axisX','axisY','reducerAxis'];
 export function rotateNetwork(capture){
  const {command,originals,components,connections}=capture;
  const {point,vector}=rotationTransform(command.pivot,String(command.axis).toUpperCase(),Number(command.angle));

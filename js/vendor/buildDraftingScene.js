@@ -269,7 +269,9 @@ export function buildReducerDraft(comp,theme){
  const eccentric=comp.type==='ECCENTRIC-REDUCER'||String(comp.attributes?.SUBTYPE||'').toUpperCase().includes('ECC');
  const axis=eccentric&&g.reducerAxis?toVec3(g.reducerAxis):null;
  if(!g.ep1||!g.ep2||od===null||ratio===null||!(small>0&&small<=od&&wall>0&&wall<small/2)||(eccentric&&!axis))return buildGenericDraft(comp,theme);
- const a=toVec3(g.ep1),b=toVec3(g.ep2),geo=taperedWall(a,b,mmToScene(od/2),mmToScene(od/2)*ratio,mmToScene(small/2),mmToScene(small/2-wall),fittingPolicy.reducerRadialSegments,axis);
+ const a=toVec3(g.ep1),b=toVec3(g.ep2);
+ if(eccentric){const direction=axis.clone().normalize(),d=b.clone().sub(a),radial=d.clone().addScaledVector(direction,-d.dot(direction));if(Math.abs(radial.length()-mmToScene((od-small)/2))>1e-6)return buildGenericDraft(comp,theme);}
+ const geo=taperedWall(a,b,mmToScene(od/2),mmToScene(od/2)*ratio,mmToScene(small/2),mmToScene(small/2-wall),fittingPolicy.reducerRadialSegments,axis);
  if(!geo)return buildGenericDraft(comp,theme);
  const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'pipe')}));setUserData(mesh,comp);return mesh;
 }

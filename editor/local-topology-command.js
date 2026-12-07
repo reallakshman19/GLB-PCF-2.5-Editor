@@ -53,7 +53,7 @@ export function editTopologyRecord(route,command,lookup=null){
  if(type===CommandTypes.ROUTE_BREAK||type===CommandTypes.ROUTE_SPLIT_SEGMENT)return {route:splitRouteRecord(route,command,lookup)};
  if(type===CommandTypes.ROUTE_REPLACE_SPAN)return replaceSpan(route,command,access);
  if(type===CommandTypes.INSERT_PIPE_ATTACHMENT){
-  const next=cloneAffected(route,access,[p.segmentId]);insertPipeAttachment(next,p,access);return {route:next};
+  const next=cloneAffected(route,access,[p.segmentId]),record=insertPipeAttachment(next,p,access);return {route:next,warnings:record.warning?[record.warning]:[]};
  }
  if(type===CommandTypes.EXTEND_TEE_BRANCH){
   const next=cloneAffected(route,access,[]);extendTeeBranch(next,p,access);return {route:next};

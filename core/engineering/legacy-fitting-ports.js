@@ -17,7 +17,7 @@ export function fittingClosureLinks(components,link){
  for(const c of components||[]){const refs=fittingRefs(c);for(let i=1;i<refs.length;i++)link(nodeKey(refs[0].routeId,refs[0].nodeId),nodeKey(refs[i].routeId,refs[i].nodeId));}
 }
 const pointKeys=['origin','point','ep1','ep2','cp','bp','supportCoord','center'];
-const vectorKeys=['pipeAxis','branchDirection','direction','normal','axisX','axisY'];
+const vectorKeys=['pipeAxis','branchDirection','direction','normal','axisX','axisY','reducerAxis'];
 export function transformLegacyFitting(c,point,vector=p=>p){
  const out=structuredClone(c);
  for(const target of [out.geometry,out.metadata?.source]){

@@ -9,6 +9,7 @@ export function selectInsertionCandidate(ctx,hit,shellApi){
  const spec={...route.spec,...f.segment.properties};
  const next={...ctx,routeId:route.id,segmentId:f.segment.id,stationMm:station,pipeLength:f.length,point,selectedCandidate:key(route.id,f.segment.id),
   size:spec.size||ctx.size,rating:spec.rating||ctx.rating,schedule:spec.schedule||'',pipingClass:spec.pipingClass||'',insulation:spec.insulation||''};
+ if(['size','rating','schedule'].some(k=>next[k]!==ctx[k])){next.manualFields={};next.provenance='default';}
  const resolved=resolveInsertContext(next,shellApi,{preserveManual:true}).insertContext;
  if(hit.elevationAmbiguous)resolved.warnings=[...(resolved.warnings||[]),'Riser: choose station or elevation'];
  return resolved;
