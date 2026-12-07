@@ -147,7 +147,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
       const engine=shellApi.getRouteEngine?.();
       const current=()=>generation===lineGeneration&&store.getState().mode==='line-draw'&&!_isCadActive?.()&&shellApi.getRouteEngine?.()===engine;
       const input={...requested,draft:{...requested.draft,routeId:state.draft?.routeId||requested.draft?.routeId,anchorPoint:state.draft?.anchorPoint||requested.draft?.anchorPoint}};
-      const result = engine?.executePrepared?await commitPreparedLine(input,shellApi,current):commitLineDraft(input,shellApi);
+      const result = engine?.executePrepared?await commitPreparedLine(input,shellApi,current):await commitLineDraft(input,shellApi);
       if(!result||!current())return;
       const latest=store.getState().draft||state.draft||{};
       const nextDraft = buildInitialLineDraft(shellApi, { ...latest, routeId: result.routeId, anchorPoint: result.anchorPoint, lengthMm: latest.lengthMm });
@@ -285,7 +285,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
           const current=()=>store.getState().insertContext===ctx&&store.getState().mode==='insert-component'&&shellApi.getRouteEngine?.()===engine&&!_isCadActive?.();
           if(!await engine.executeAsync(createCommand(CommandTypes.INSERT_COMPONENT,payload,{source:'hud-insert'}),{isCurrent:current}))return;
           inserted=engine.getInlineComponents().find(c=>c.id===payload.id);
-        }else ({payload,inserted}=commitInsertDraft(ctx,shellApi));
+        }else ({payload,inserted}=await commitInsertDraft(ctx,shellApi));
         selectLater(inserted, 'hud-insert');
         const nextCtx = resolveInsertDefaults(payload.component, shellApi);
         store.patch({ visible: true, mode: 'insert-component', insertContext: nextCtx, provenance: payload.provenance || 'manual', errors: [] });

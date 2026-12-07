@@ -1,3 +1,4 @@
+import {createViewerEngineeringCommands} from './viewer-engineering-commands.js';
 import {captureSolidContactSnapshot} from '../renderer/engineering-solid-snapshot.js';
 import {captureGlbReference} from '../../core/engineering/glb-reference.js';
 import {restoreEngineeringGLB} from '../glb/restoreEngineeringGLB.js';
@@ -403,34 +404,7 @@ export function getViewerShellApi() {
     openTextModel,
     openGLBFile,
     setViewerStatus,
-    executeEditorCommand: (command) => {
-      if (!_routeEngine) throw new Error('Route engine not initialized');
-      return _routeEngine.execute(command);
-    },
-    startRouteAt: (point, spec = {}, meta = {}) => {
-      if (!_routeEngine) throw new Error('Route engine not initialized');
-      return _routeEngine.startRoute(point, spec, meta);
-    },
-    addRouteDelta: (payload, meta = {}) => {
-      if (!_routeEngine) throw new Error('Route engine not initialized');
-      return _routeEngine.addSegment(payload, meta);
-    },
-    addRouteToPoint: (routeId, point, meta = {}) => {
-      if (!_routeEngine) throw new Error('Route engine not initialized');
-      return _routeEngine.addToPoint(routeId, point, meta);
-    },
-    riseRoute: (lengthMm, routeId = null, meta = {}) => {
-      if (!_routeEngine) throw new Error('Route engine not initialized');
-      return _routeEngine.rise(lengthMm, routeId, meta);
-    },
-    dropRoute: (lengthMm, routeId = null, meta = {}) => {
-      if (!_routeEngine) throw new Error('Route engine not initialized');
-      return _routeEngine.drop(lengthMm, routeId, meta);
-    },
-    insertRouteComponent: (payload, meta = {}) => {
-      if (!_routeEngine) throw new Error('Route engine not initialized');
-      return _routeEngine.insertComponent(payload, meta);
-    },
+    ...createViewerEngineeringCommands(getRouteEngine),
     autoBendRoute,
     autoTeeRoute,
     deleteSelectedRouteComponent,

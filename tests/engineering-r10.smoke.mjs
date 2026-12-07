@@ -354,3 +354,18 @@ test('catalog dimensional columns are editable, exported and propagated without 
  assert.ok(MASTERDB_VISIBLE_COLUMNS.includes('WallThicknessMm'));
  const csv=exportMasterDbCsv([{component:'PIPE',odMm:168.3,wallThicknessMm:7.11}]);assert.ok(csv.includes('WallThicknessMm'));assert.ok(csv.includes('168.3,7.11'));
 });
+
+import {createViewerEngineeringCommands} from '../js/tabs/viewer-engineering-commands.js';
+test('viewer command surface commits through live authority and retains undo semantics',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:liveWorker}}),api=createViewerEngineeringCommands(()=>e);
+ try{
+  const id=await api.startRouteAt({x:0,y:0,z:0},{size:'150'});assert.ok(id);
+  await api.addRouteToPoint(id,{x:1000,y:0,z:0});assert.equal(e.getActiveRoute().nodes.length,2);
+  assert.equal(e.getLastProfile().authority,'worker');
+  await api.riseRoute(250,id);await api.dropRoute(50,id);assert.equal(e.getActiveRoute().nodes.at(-1).z,200);
+  assert.equal(await e.undoAsync(),true);assert.equal(e.getActiveRoute().nodes.at(-1).z,250);
+  const n=e.getActiveRoute().nodes.at(-1);
+  await api.executeEditorCommand({type:'ROUTE_NODE_MOVE',payload:{nodeId:n.id,dz:50}});assert.equal(e.getActiveRoute().nodes.at(-1).z,300);
+  const list=await api.insertRouteComponent({id:'viewer-test',component:'VALVE',routeId:id});assert.ok(list.some(c=>c.id==='viewer-test'));
+ }finally{e.dispose();}
+});

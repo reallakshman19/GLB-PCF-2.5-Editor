@@ -189,6 +189,6 @@ export function buildInsertPayload(insertContext = {}, shellApi) {
 export function commitInsertDraft(insertContext, shellApi) {
   const payload = buildInsertPayload(insertContext, shellApi);
   const list = shellApi?.insertRouteComponent?.(payload, { source: 'hud-insert' }) || [];
-  const inserted = Array.isArray(list) ? list[list.length - 1] : null;
-  return { payload, inserted };
+  const finish=rows=>({payload,inserted:Array.isArray(rows)?rows.at(-1)||null:null});
+  return list&&typeof list.then==='function'?list.then(finish):finish(list);
 }
