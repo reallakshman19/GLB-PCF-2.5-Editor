@@ -49,13 +49,16 @@ export function axialValveBuffers(a,b,p,n){
  const stations=[0,endLength,endLength+transition,endLength+transition+bodyLength,f.length-endLength,f.length],radii=[end,end,body,body,end,end].map(v=>v/2);
  return annularSweepBuffers(stations.map((z,i)=>({center:add(a,f.dir,z),u:f.u,v:f.v,outer:radii[i],inner:bore/2})),n);
 }
-export function reducerBuffers(comp,n){
+export function reducerProfile(comp){
  const g=comp.geometry||{},od=componentOutsideDiameter(comp),ratio=pipeInnerRatio(comp),small=Number(g.reducerSmallOdMm),wall=Number(g.reducerSmallWallThicknessMm),eccentric=comp.type==='ECCENTRIC-REDUCER'||String(comp.attributes?.SUBTYPE||'').toUpperCase().includes('ECC');
  const axis=eccentric&&finite(g.reducerAxis)?scene(g.reducerAxis):null;
  if(!finite(g.ep1)||!finite(g.ep2)||od===null||ratio===null||!(small>0&&small<=od&&wall>0&&wall<small/2)||(eccentric&&!axis))return null;
  const a=scene(g.ep1),b=scene(g.ep2);
  if(eccentric){const direction=unit(axis);if(!direction)return null;const d=sub(b,a),radial=add(d,direction,-dot(d,direction));if(Math.abs(length(radial)-(od-small)/2*.001)>1e-6)return null;}
- return taperedWallBuffers(a,b,od/2*.001,od/2*.001*ratio,small/2*.001,(small/2-wall)*.001,n,axis);
+ const basis=frame(a,b,axis);if(!basis)return null;
+ return {a,b,axis,outerA:od/2*.001,innerA:od/2*.001*ratio,outerB:small/2*.001,innerB:(small/2-wall)*.001,axialLength:dot(sub(b,a),basis.dir),eccentric};
+}
+export function reducerBuffers(comp,n){const r=reducerProfile(comp);return r?taperedWallBuffers(r.a,r.b,r.outerA,r.innerA,r.outerB,r.innerB,n,r.axis):null;
 }
 export function valveBuffers(comp,n){
  const g=comp.geometry||{};if(g.valveProfile!=='AXISYMMETRIC'||!finite(g.ep1)||!finite(g.ep2))return null;

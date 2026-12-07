@@ -30,7 +30,7 @@ export function appendEngineeringPropertyEditor(container,component,engine,{onCh
   function populate(){
     const old=key.value,{spec,local}=getSource();
     const declared=definitions(),known=new Set([...standard.map(([k])=>k),...declared.map(d=>d.key)]);
-    key.replaceChildren(...standard.map(([k,l])=>option(k,l)),...declared.filter(d=>!standard.some(([s])=>s===d.key)).map(d=>option(d.key,d.label+(d.unit?' ('+d.unit+')':''))),...Object.keys({...spec.custom,...local.custom}).filter(k=>!known.has(k)).map(k=>option(k,k)),option('__custom_field__','+ New custom field'));
+    key.replaceChildren(...standard.filter(([k])=>scope.value!=='route'||k!=='dryMassKg').map(([k,l])=>option(k,l)),...declared.filter(d=>!standard.some(([s])=>s===d.key)).map(d=>option(d.key,d.label+(d.unit?' ('+d.unit+')':''))),...Object.keys({...spec.custom,...local.custom}).filter(k=>!known.has(k)).map(k=>option(k,k)),option('__custom_field__','+ New custom field'));
     if([...key.options].some(o=>o.value===old))key.value=old;
     refresh();
   }

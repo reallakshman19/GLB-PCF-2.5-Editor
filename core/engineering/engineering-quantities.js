@@ -1,3 +1,4 @@
+import {reducerProfile} from '../../geometry/annular-wall-kernel.js';
 // Engineering quantities in explicit SI units. Unknown is null, never zero.
 // Pipe centerline length is actual XYZ distance; nominal bore is not OD or ID.
 const positive=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))&&Number(v)>0?Number(v):null;
@@ -17,11 +18,34 @@ export function componentQuantities(c){
    if(thickness!==null){const t=thickness/1000;q.insulationVolumeM3=Math.PI/4*((d+2*t)**2-d*d)*l;}
    if(wall!==null&&wall<od/2){const id=(od-2*wall)/1000;q.metalVolumeM3=Math.PI/4*(d*d-id*id)*l;q.capacityM3=Math.PI/4*id*id*l;}
   }
-  if(density!==null&&q.metalVolumeM3!==null)q.dryMassKg=q.metalVolumeM3*density;
-  if(fluid!==null&&q.capacityM3!==null)q.contentsMassKg=q.capacityM3*fluid;
-  if(q.insulationVolumeM3===0)q.insulationMassKg=0;
-  else if(insDensity!==null&&q.insulationVolumeM3!==null)q.insulationMassKg=q.insulationVolumeM3*insDensity;
+
+ }else if(String(c.type).includes('REDUCER')){
+  const r=reducerProfile(c);
+  if(r){
+   const cone=(a,b)=>Math.PI*r.axialLength*(a*a+a*b+b*b)/3;
+   q.metalVolumeM3=cone(r.outerA,r.outerB)-cone(r.innerA,r.innerB);q.capacityM3=cone(r.innerA,r.innerB);
+   if(!r.eccentric){
+    const area=(a,b)=>Math.PI*(a+b)*Math.hypot(r.axialLength,a-b);q.externalAreaM2=area(r.outerA,r.outerB);
+    if(thickness===0)q.insulationVolumeM3=0;
+   }else if(thickness===0)q.insulationVolumeM3=0;
+  }
+ }else if(['ELBOW','BEND'].includes(c.type)){
+  const od=positive(g.odMm),wall=positive(g.wallThicknessMm),l1=distance(g.ep1,g.cp),l2=distance(g.cp,g.ep2);
+  // CP is the intersection of equal tangent axes, matching the circular
+  // production bend. Schematic corners have no authored physical diameter.
+  if(od!==null&&l1>0&&l2>0&&Math.abs(l1-l2)<=1e-6*Math.max(l1,l2)){
+   const u=['x','y','z'].map(k=>(g.cp[k]-g.ep1[k])/l1),v=['x','y','z'].map(k=>(g.ep2[k]-g.cp[k])/l2),angle=Math.acos(Math.max(-1,Math.min(1,u.reduce((n,x,i)=>n+x*v[i],0)))),radius=l1/Math.tan(angle/2);
+   if(angle>1e-6&&angle<Math.PI-1e-6&&radius>od/2){
+    const d=od/1000,l=radius*angle/1000;q.externalAreaM2=Math.PI*d*l;
+    if(wall!==null&&wall<od/2){const id=(od-2*wall)/1000;q.metalVolumeM3=Math.PI/4*(d*d-id*id)*l;q.capacityM3=Math.PI/4*id*id*l;}
+    if(thickness!==null&&radius>od/2+thickness){const t=thickness/1000;q.insulationVolumeM3=Math.PI/4*((d+2*t)**2-d*d)*l;}
+   }
+  }
  }
+ if(density!==null&&q.metalVolumeM3!==null)q.dryMassKg=q.metalVolumeM3*density;
+ if(fluid!==null&&q.capacityM3!==null)q.contentsMassKg=q.capacityM3*fluid;
+ if(q.insulationVolumeM3===0)q.insulationMassKg=0;
+ else if(insDensity!==null&&q.insulationVolumeM3!==null)q.insulationMassKg=q.insulationVolumeM3*insDensity;
  // Explicit engineering mass is independent of visual envelope and catalog
  // legacy WEIGHT fields whose unit/basis may not be known.
  if(explicitMass!==null)q.dryMassKg=explicitMass;

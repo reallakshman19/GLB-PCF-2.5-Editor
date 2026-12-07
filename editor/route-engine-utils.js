@@ -221,6 +221,7 @@ export function routeCornerToElbow(route, prevSeg, nextSeg, nodeIndex) {
 }
 export function routeAttachmentToComponent(route,record,attachmentLookup){
   const g=resolvePipeAttachment(route,record,attachmentLookup),p={...route.spec,...record.payload,...record.properties,custom:{...route.spec?.custom,...record.payload?.custom,...record.properties?.custom},point:g.origin,ep1:g.ep1,ep2:g.ep2,bp:g.bp,routeId:route.id};
+  if(!Object.hasOwn(record.payload||{},'dryMassKg')&&!Object.hasOwn(record.properties||{},'dryMassKg'))delete p.dryMassKg;
   const comp=normalizeInlineComponent(p,{model:{routes:[route]},selection:{activeRouteId:route.id}});
   comp.attributes={...comp.attributes,...engineeringAttributes(route.spec,{...record.payload,...record.properties}),ENGINEERING_ATTACHMENT_ID:record.id};
   comp.geometry.pipeAxis=g.axis||null;
