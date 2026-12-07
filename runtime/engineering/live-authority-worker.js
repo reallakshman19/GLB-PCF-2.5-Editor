@@ -48,12 +48,12 @@ function execute(operation){
 self.onmessage=({data:m})=>{
  try{
   if(m.hydrate||m.hydrateBatch){
-   if(store)throw Error('Authority already initialized');
+   const hydrationStart=performance.now();if(store)throw Error('Authority already initialized');
    if(!hydration){hydration=new AuthorityHydration();owner=m.owner;}
    if(owner!==m.owner)throw Error('Authority hydration owner mismatch');
    let seed=null;for(const packet of m.hydrateBatch||[m.hydrate])seed=hydration.accept(packet)||seed;
    if(seed){store=createEditorStore(seed,m.maxHistory,{adoptSeed:true,normalizeModel:true});hydration=null;revision=0;}
-   self.postMessage({id:m.id,owner,revision:0,hydrationAck:true});return;
+   self.postMessage({id:m.id,owner,revision:0,hydrationAck:true,hydrationWorkerMs:performance.now()-hydrationStart});return;
   }
   if(m.seed){
    if(store)throw Error('Authority already initialized');

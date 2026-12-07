@@ -11,8 +11,8 @@ function seedFor(state){
  return {...state,model,diagnostics:{metrics:{},deferMetrics:true,traces:[]}};
 }
 export class LiveEngineeringAuthorityClient{
- constructor({workerFactory=()=>new Worker(new URL('./live-authority-worker.js',import.meta.url),{type:'module'}),scheduler=null,timeoutMs=15000,maxHistory=200,onWarning=()=>{},hydrationChunkSize=2048,streamThreshold=4096}={}){
-  this.hydrationChunkSize=hydrationChunkSize;this.streamThreshold=streamThreshold;this.factory=workerFactory;this.scheduler=scheduler;this.timeoutMs=timeoutMs;this.maxHistory=maxHistory;this.warn=onWarning;this.worker=null;this.owner=null;this.replica=null;this.snapshot=null;this.revision=0;this.seq=0;this.pending=null;this.closed=false;
+ constructor({workerFactory=()=>new Worker(new URL('./live-authority-worker.js',import.meta.url),{type:'module'}),scheduler=null,timeoutMs=15000,maxHistory=200,onWarning=()=>{},hydrationChunkSize=2048,streamThreshold=4096,hydrationPacing='ack'}={}){
+  this.hydrationChunkSize=hydrationChunkSize;this.streamThreshold=streamThreshold;this.hydrationPacing=hydrationPacing;this.factory=workerFactory;this.scheduler=scheduler;this.timeoutMs=timeoutMs;this.maxHistory=maxHistory;this.warn=onWarning;this.worker=null;this.owner=null;this.replica=null;this.snapshot=null;this.revision=0;this.seq=0;this.pending=null;this.closed=false;
  }
  isOwner(state){return this.worker&&this.replica===state.model;}
  acknowledge(state){this.replica=state.model;this.snapshot=state;}
@@ -38,13 +38,16 @@ export class LiveEngineeringAuthorityClient{
      let seed;
      if(!this.worker){
       const w=this.worker=this.factory();this.owner=ownerId();this.revision=0;seed=seedFor(state);this.replica=state.model;this.snapshot=state;
-      if(authorityRecordCount(state)>this.streamThreshold){job.packets=authorityHydrationBatches(state,this.hydrationChunkSize);seed=undefined;}
+      if(authorityRecordCount(state)>this.streamThreshold){job.packets=authorityHydrationBatches(state,this.hydrationChunkSize);job.hydrationBatchCount=0;job.hydrationWorkerMs=0;job.hydrationPostMs=0;seed=undefined;}
       w.onmessage=({data:m})=>{
        if(this.worker!==w||this.pending?.id!==m.id||m.owner!==this.owner)return;
-       if(m.hydrationAck){const p=this.pending;clearTimeout(p.timer);p.nextPacket=setTimeout(()=>this.sendHydration(p),0);return;}
+       if(m.hydrationAck){const p=this.pending;clearTimeout(p.timer);p.hydrationWorkerMs+=m.hydrationWorkerMs??0;
+        // A worker acknowledgment already yields to the browser task queue.
+        // Avoid another timer-clamped task for every bounded batch.
+        if(this.hydrationPacing==='timer')p.nextPacket=setTimeout(()=>this.sendHydration(p),0);else this.sendHydration(p);return;}
        if(m.error){const e=Error(m.error);this.relinquish(e);return;}
        if(m.revision!==this.revision+(operationFor(this.pending)?1:0)){this.relinquish(transportError('Authority receipt revision mismatch'));return;}
-       const p=this.pending;this.revision=m.revision;if(!p.operation)this.acknowledge(p.state);this.finish(null,{...(m.result||{ready:true}),timing:{queueMs:p.queueMs,transportMs:performance.now()-p.dispatchedAt,workerMs:m.workerMs??null,hydrationMs:p.hydrationMs??0,syncMs:m.syncMs??0}});
+       const p=this.pending;this.revision=m.revision;if(!p.operation)this.acknowledge(p.state);this.finish(null,{...(m.result||{ready:true}),timing:{queueMs:p.queueMs,transportMs:performance.now()-p.dispatchedAt,workerMs:m.workerMs??null,hydrationMs:p.hydrationMs??0,hydrationBatchCount:p.hydrationBatchCount??0,hydrationWorkerMs:p.hydrationWorkerMs??0,hydrationPostMs:p.hydrationPostMs??0,syncMs:m.syncMs??0}});
       };
       w.onerror=e=>{if(this.worker===w)this.relinquish(transportError(e.message||'Authority worker failed'));};
       w.onmessageerror=()=>{if(this.worker===w)this.relinquish(transportError('Authority message failed'));};
@@ -65,7 +68,7 @@ export class LiveEngineeringAuthorityClient{
   if(this.pending!==job)return;
   try{const next=job.packets.next();if(next.done){job.packets=null;job.hydrationMs=performance.now()-job.dispatchedAt;this.sendOperation(job);return;}
    job.timer=setTimeout(()=>this.relinquish(transportError('Authority hydration timed out')),this.timeoutMs);
-   this.worker.postMessage({id:job.id,owner:this.owner,expected:0,hydrateBatch:next.value,maxHistory:this.maxHistory});
+   const postedAt=performance.now();this.worker.postMessage({id:job.id,owner:this.owner,expected:0,hydrateBatch:next.value,maxHistory:this.maxHistory});job.hydrationPostMs+=performance.now()-postedAt;job.hydrationBatchCount++;
   }catch(e){this.relinquish(transportError(e.message));}
  }
  finish(error,result){

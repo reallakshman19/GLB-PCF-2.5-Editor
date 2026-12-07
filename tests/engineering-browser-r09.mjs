@@ -162,6 +162,19 @@ try{
   },size);
   console.log('R10_SCALE '+JSON.stringify(metrics));
  }
+ // Same-process matched cold-authority comparison. Alternating order reduces
+ // run-order bias; no new timing threshold and no change to the normal fixture.
+ const hydrationComparison=await page.evaluate(async()=>{
+  const {LiveEngineeringAuthorityClient}=await import('/runtime/engineering/live-authority-client.js');
+  const size=50000,routes=Array.from({length:50},(_,r)=>({id:'m'+r,nodes:Array.from({length:1001},(_,i)=>({id:'n'+i,x:i*100,y:r*1000,z:0})),segments:Array.from({length:1000},(_,i)=>({id:'s'+i,from:'n'+i,to:'n'+(i+1),kind:'PIPE'})),engineering:[]}));
+  const state={model:{routes,components:[],guides:[]},selection:{ids:[]},history:{contractVersion:'1',undoStack:[],redoStack:[]}},samples=[];
+  for(let i=0;i<3;i++)for(const pacing of i%2?['ack','timer']:['timer','ack']){
+   const client=new LiveEngineeringAuthorityClient({hydrationPacing:pacing});const start=performance.now();
+   try{const result=await client.request(state);if(!result.ready||!result.timing.hydrationBatchCount)throw Error('Matched hydration comparison incomplete');samples.push({pacing,totalMs:performance.now()-start,...result.timing});}finally{client.dispose();}
+  }
+  return {size,samples};
+ });
+ console.log('R16_MATCHED_HYDRATION '+JSON.stringify(hydrationComparison));
  // Real production app shell (not the renderer-only fixture).
  const full=await context.newPage(),appErrors=[],failedRequests=[];
  full.on('pageerror',e=>appErrors.push(e.message));
