@@ -30,3 +30,30 @@ test('recovery client coalesces edits while write pending; failed storage preser
  const p=c.serialize(make(2));worker.onmessage({data:{id:messages[2].id,error:'worker unavailable'}});
  assert.equal(JSON.parse(await p).model.routes[0].nodes[0].z,2);c.dispose();
 });
+
+import {selectInsertionCandidate,selectInsertionField,candidateOptions} from '../hud/engineering-elevation-selection.js';
+import {RoutePreparationClient} from '../runtime/engineering/route-preparation-client.js';
+test('elevation stack chooses actual riser and exact station',()=>{
+ const route={id:'r',nodes:[{id:'a',x:1,y:2,z:3000},{id:'b',x:1,y:2,z:0}],segments:[{id:'s',from:'a',to:'b'}],spec:{size:'150',schedule:'40'}};
+ const shell={getRouteEngine:()=>({getRoutes:()=>[route]})};
+ const hit={routeId:'r',segmentId:'s',station:1500,elevationMin:0,elevationMax:3000,elevationAmbiguous:true};
+ const ctx=selectInsertionCandidate({component:'VALVE',candidates:[hit]},hit,shell);
+ assert.equal(ctx.point.z,1500);assert.equal(ctx.schedule,'40');
+ const exact=selectInsertionField(ctx,'elevationMm',2200,shell);
+ assert.equal(exact.stationMm,800);assert.equal(exact.point.z,2200);
+ assert.equal(candidateOptions([hit]).length,1);
+});
+test('preparation transport reuses only acknowledged exact route object',async()=>{
+ const messages=[],worker={postMessage:m=>messages.push(m),terminate(){}};
+ const c=new RoutePreparationClient({workerFactory:()=>worker});
+ const first=c.prepare({id:'r',original:null,commands:[]});
+ const route={id:'r',nodes:[],segments:[]};
+ worker.onmessage({data:{id:messages[0].id,result:{id:'r',route},cacheToken:messages[0].id}});
+ const published=await first;
+ const second=c.prepare({id:'r',original:published.route,commands:[]});
+ assert.equal(messages[1].capture.original,null);assert.equal(messages[1].reuseToken,messages[0].id);
+ worker.onmessage({data:{id:messages[1].id,result:{id:'r',route},cacheToken:messages[1].id}});await second;
+ const third=c.prepare({id:'r',original:structuredClone(route),commands:[]});
+ assert.equal(messages[2].reuseToken,null);
+ worker.onmessage({data:{id:messages[2].id,result:{id:'r',route}}});await third;c.dispose();
+});

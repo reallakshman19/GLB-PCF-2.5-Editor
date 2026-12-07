@@ -1,3 +1,4 @@
+import {candidateOptions} from './engineering-elevation-selection.js';
 import { formatMm, formatPt, formatProvenanceLabel } from './hud-format.js';
 import { polylineSegmentTableRows } from './hud-polyline-professional.js';
 import { splinePointTableRows } from './hud-spline-professional.js';
@@ -68,7 +69,7 @@ function lineDraftHtml(state) {
   const ac      = TOOL_COLOR['line-draw'];
   const waiting = state.awaitingAnchorClick || !draft.anchorPoint;
   if (waiting) {
-    return infoStrip(['Start', 'Click canvas to set start point']) + actionsBar([{ label:'Esc', action:'cancel', danger:true }], ac);
+    return fieldRow([{id:'startElevationMm',label:'Start elevation mm',type:'number',val:String(draft.startElevationMm??0),flex:2}])+infoStrip(['Start', 'Click canvas to set start point']) + actionsBar([{ label:'Esc', action:'cancel', danger:true }], ac);
   }
   return [
     '<div class="hud-fields-section">',
@@ -111,7 +112,8 @@ function insertDraftHtml(state) {
     rows = fieldRow([{ id:'size', label:'OD', type:'text', val: ctx.size || '', flex:1 }, { id:'rating', label:'Rating', type:'text', val: ctx.rating || '', flex:1 }]);
   }
 
-  if(ctx.segmentId)rows+=fieldRow([{id:'stationMm',label:'Station mm',type:'number',val:String(ctx.stationMm??''),flex:2}])+infoStrip(['Pipe length',formatMm(ctx.pipeLength),'Target',ctx.segmentId]);
+  if(ctx.candidates?.length>1)rows+=fieldRow([{id:'selectedCandidate',label:'Elevation stack',type:'select',opts:candidateOptions(ctx.candidates),val:ctx.selectedCandidate,flex:2}]);
+  if(ctx.segmentId)rows+=fieldRow([{id:'stationMm',label:'Station mm',type:'number',val:String(ctx.stationMm??''),flex:2},{id:'elevationMm',label:'Elevation mm',type:'number',val:String(ctx.elevationMm??ctx.point?.z??''),flex:2}])+infoStrip(['Pipe length',formatMm(ctx.pipeLength),'Target',ctx.segmentId]);
   else rows+=infoStrip(['Target','Select a pipe for connected insertion; otherwise free placement']);
   if(['VALVE','FLANGE','TEE','REDUCER'].includes(comp))rows+=fieldRow([{id:'length',label:'Face-to-face mm',type:'number',val:String(ctx.length||''),flex:2}]);
   if(comp==='TEE')rows+=fieldRow([{id:'branchLength',label:'Branch length mm',type:'number',val:String(ctx.branchLength||''),flex:2}]);

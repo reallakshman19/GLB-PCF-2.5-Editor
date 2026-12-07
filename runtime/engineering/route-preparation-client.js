@@ -6,7 +6,7 @@ import {prepareRouteCommand} from '../../editor/scoped-route-command.js';
 export class RoutePreparationClient{
   constructor({workerFactory=()=>new Worker(new URL('./route-preparation-worker.js',import.meta.url),{type:'module'}),timeoutMs=5000,onWarning=()=>{},scheduler=null}={}){
     this.factory=workerFactory;this.timeoutMs=timeoutMs;this.warn=onWarning;this.scheduler=scheduler;
-    this.queue=[];this.current=null;this.seq=0;this.closed=false;this.worker=null;
+    this.queue=[];this.current=null;this.seq=0;this.closed=false;this.worker=null;this.cached=null;
   }
   prepare(capture){
     if(this.closed)return Promise.reject(Error('Route preparation closed'));
@@ -20,12 +20,13 @@ export class RoutePreparationClient{
     try{
       if(!this.worker){
         const w=this.factory();this.worker=w;
-        w.onmessage=({data:m})=>{if(this.worker!==w||this.current?.id!==m.id)return;this.finish(m.error?Error(m.error):null,m.result);};
+        w.onmessage=({data:m})=>{if(this.worker!==w||this.current?.id!==m.id)return;if(m.error==='Preparation cache miss'){this.fallback(m.error);return;}if(m.result?.route&&m.cacheToken!=null)this.cached={route:m.result.route,token:m.cacheToken};this.finish(m.error?Error(m.error):null,m.result);};
         w.onerror=e=>{if(this.worker===w)this.fallback(e.message||'Worker failed');};
         w.onmessageerror=()=>{if(this.worker===w)this.fallback('Worker message failed');};
       }
       this.timer=setTimeout(()=>this.fallback('Route preparation timed out'),this.timeoutMs);
-      this.worker.postMessage({id:job.id,capture:job.capture});
+      const reuse=this.cached&&this.cached.route===job.capture.original;
+      this.worker.postMessage({id:job.id,capture:reuse?{...job.capture,original:null}:job.capture,reuseToken:reuse?this.cached.token:null});
     }catch(e){this.fallback(e.message);}
     };
     try{if(this.scheduler){this.scheduler.markInteractive();job.cancelLease=this.scheduler.acquire({priority:0,service:'route-preparation'},dispatch);}else dispatch(()=>{});}catch(e){this.fallback(e.message);}
@@ -39,12 +40,12 @@ export class RoutePreparationClient{
   }
   fallback(reason){
     if(!this.current)return;
-    this.worker?.terminate();this.worker=null;
+    this.worker?.terminate();this.worker=null;this.cached=null;
     try{this.warn(reason);}catch{}
     try{this.finish(null,prepareRouteCommand(this.current.capture));}catch(e){this.finish(e);}
   }
   dispose(){
-    this.closed=true;clearTimeout(this.timer);this.worker?.terminate();this.worker=null;
+    this.closed=true;clearTimeout(this.timer);this.worker?.terminate();this.worker=null;this.cached=null;
     const jobs=[this.current,...this.queue].filter(Boolean);this.current=null;this.queue=[];
     for(const job of jobs){job.cancelLease?.();job.release?.();job.reject(Error('Route preparation closed'));}
   }

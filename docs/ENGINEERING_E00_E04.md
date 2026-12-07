@@ -85,3 +85,12 @@ changed-record checkpoints plus bounded revision journal metadata recover the
 latest acknowledged authored model; no persisted undo stack. Failed storage
 is advisory; explicit file export can fall back locally. Actual browser IDB
 roundtrip not yet verified; transport and project codec tests are added.
+
+R05 increment 2: plan insertion consults the persistent spatial worker for
+overlapping pipe elevation candidates, with bounded wait and picked-segment
+fallback. A dropdown selects the actual route and segment; station/elevation
+inputs resolve along its XYZ axis, including descending risers. New line
+anchors support explicit start elevation. Route preparation retains one
+previous result in the worker and avoids resending its geometry when the
+identical returned route was committed locally. It remains preparation, not
+worker-owned live mutation authority.

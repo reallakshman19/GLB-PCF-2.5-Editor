@@ -1,4 +1,5 @@
 import {segmentFrame} from '../core/engineering/pipe-attachments.js';
+import {resolveElevationStack,selectInsertionCandidate,selectInsertionField} from './engineering-elevation-selection.js';
 import {projectPointOnSegment3D} from '../core/engineering/segment-spatial-index.js';
 import {createCommand,CommandTypes} from '../editor/command-types.js';
 import {uid} from '../editor/route-engine-utils.js';
@@ -32,7 +33,7 @@ function buildInitialLineDraft(shellApi, prev = {}) {
     axis, sign: prev.sign < 0 ? -1 : 1, lengthMm: Number(prev.lengthMm) > 0 ? Number(prev.lengthMm) : 1000,
     routeId, inputMode: prev.inputMode || 'Length', angleDeg: Number(prev.angleDeg) || 0, dx: Number(prev.dx) || 0,
     dy: Number(prev.dy) || 0, dz: Number(prev.dz) || 0, commandText: String(prev.commandText || ''), anchorPoint,
-    previewPoint: prev.previewPoint || null, size: prev.size || '', rating: prev.rating || '', pipelineRef: prev.pipelineRef || '',
+    previewPoint: prev.previewPoint || null, size: prev.size || '', rating: prev.rating || '', pipelineRef: prev.pipelineRef || '', startElevationMm:prev.startElevationMm??0,
   });
 }
 const resolveInsertDefaults = (component, shellApi) => {
@@ -40,6 +41,7 @@ const resolveInsertDefaults = (component, shellApi) => {
   return resolveInsertContext(base, shellApi)?.insertContext || base;
 };
 function updateInsertContextField(state, field, value, shellApi) {
+  const resolvedField=selectInsertionField(state.insertContext||{},field,value,shellApi);if(resolvedField)return resolvedField;
   const insertContext = { ...(state.insertContext || {}), [field]: value };
   if (['stationMm','schedule','pipingClass','insulation','isonote','supportName'].includes(field))return insertContext;
   if (['length','branchLength','weight'].includes(field)) return { ...insertContext, provenance: 'manual', warnings: [] };
@@ -311,7 +313,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     const state = store.getState();
     if (!state.visible || state.mode === 'cad-tool' || _isCadActive?.()) return;
     const basePt = state.draft?.anchorPoint || (state.draftPoints?.length ? state.draftPoints[state.draftPoints.length - 1] : null);
-    const rawPt = pickPlane(ev, basePt?.z || 0);
+    const rawPt = pickPlane(ev, basePt?.z ?? (Number(state.draft?.startElevationMm)||0));
     const snapResult = snapController.resolveSnap(rawPt, basePt);
     const worldPt = snapResult?.point || rawPt;
     shellApi.renderer?.clearSnapGlyph?.();
@@ -337,14 +339,19 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
         const hit=pickHit(ev)?.comp,routeId=hit?.attributes?.ROUTE_ID,segmentId=hit?.attributes?.SEGMENT_ID;
         const route=shellApi.getRouteEngine?.()?.getRoutes?.().find(r=>r.id===routeId);
         const f=route&&segmentFrame(route,segmentId);
-        let ctx={...(state.insertContext||{}),point:worldPt,routeId:null,segmentId:null,stationMm:null,pipeLength:null};
+        let ctx={...(state.insertContext||{}),point:worldPt,routeId:null,segmentId:null,stationMm:null,pipeLength:null,candidates:[],selectedCandidate:null};
+        let preferred=null;
         if(f){
           const vertical=Math.hypot(f.axis.x,f.axis.y)<1e-6;
-          const p=vertical?{station:f.length/2,point:{x:f.a.x,y:f.a.y,z:(f.a.z+f.b.z)/2}}:projectPointOnSegment3D(worldPt,f.a,f.b);
-          ctx={...ctx,routeId,segmentId,stationMm:p.station,pipeLength:f.length,point:p.point,size:hit.attributes.SIZE||route.spec?.size||ctx.size,schedule:route.spec?.schedule||'',pipingClass:route.spec?.pipingClass||'',insulation:route.spec?.insulation||''};
-          ctx=resolveInsertContext(ctx,shellApi,{preserveManual:true}).insertContext;
-          if(vertical)ctx.warnings=[...(ctx.warnings||[]),'Riser: midpoint shown; enter exact station in mm'];
+          const p=vertical?{station:f.length/2}:projectPointOnSegment3D(worldPt,f.a,f.b);
+          preferred={routeId,segmentId,station:p.station,elevationMin:Math.min(f.a.z,f.b.z),elevationMax:Math.max(f.a.z,f.b.z),elevationAmbiguous:vertical};
         }
+        const stack=await resolveElevationStack(shellApi,worldPt,preferred);
+        if(clickEpoch!==breakEpoch||store.getState().insertContext!==state.insertContext||store.getState().mode!=='insert-component'||_isCadActive?.())return;
+        ctx.candidates=stack.candidates;ctx.candidateTotal=stack.total;
+        const target=preferred||stack.candidates[0];
+        if(target)ctx=selectInsertionCandidate(ctx,target,shellApi);
+        if(stack.total>1)ctx.warnings=[...(ctx.warnings||[]),'Multiple pipe elevations at this plan location; verify target'];
         store.patch({insertContext:ctx});emitHudTrace('INSERT_POINT_SET',{point:ctx.point,segmentId:ctx.segmentId});
       }return;
     }
@@ -415,7 +422,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     const state = store.getState();
     if (!state.visible || state.mode === 'cad-tool' || _isCadActive?.()) return;
     const basePt = state.draft?.anchorPoint || (state.draftPoints?.length ? state.draftPoints[state.draftPoints.length - 1] : null);
-    const rawHit = pickPlane(ev, basePt?.z || 0);
+    const rawHit = pickPlane(ev, basePt?.z ?? (Number(state.draft?.startElevationMm)||0));
     const snapResult = snapController.resolveSnap(rawHit, basePt);
     const hit = snapResult?.point || rawHit;
     if (snapResult?.isObjectSnap) shellApi.renderer?.setSnapGlyph?.(snapResult);

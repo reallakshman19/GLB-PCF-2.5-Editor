@@ -123,6 +123,7 @@ export function resolveInsertContext(insertContext = {}, shellApi, options = {})
   if (options.preserveManual) {
     if (String(insertContext.provenance || '').toLowerCase() === 'manual') {
       next.length = insertContext.length;
+      next.branchLength = insertContext.branchLength;
       next.weight = insertContext.weight;
       next.provenance = 'manual';
     }
