@@ -452,7 +452,7 @@ test('E01 actual worker moves and rotates independent derived solid without chan
   e.replaceProject({model:{routes:[],components:[source,c],guides:[]},selection:{ids:[c.id]}});
   const start=e.getState().model,original=e.getInlineComponents()[1],volume=derivedSolidVolume(original.geometry.solidMesh);
   await e.executeAsync({type:'TRANSFORM_DERIVED_SOLID',payload:{id:c.id,operation:'translate',delta:{x:10,y:-20,z:30}}});
-  const moved=e.getInlineComponents()[1];assert.deepEqual(moved.geometry.origin,{x:1e9+10,y:2e9-20,z:3e9+30});assert.deepEqual(moved.geometry.solidMesh,m);assert.equal(e.getInlineComponents()[0],start.components[0]);
+  const moved=e.getInlineComponents()[1];assert.deepEqual(moved.geometry.origin,{x:1e9+10,y:2e9-20,z:3e9+30});assert.deepEqual(moved.geometry.solidMesh,m);assert.equal(moved.geometry.solidMesh,original.geometry.solidMesh);assert.equal(e.getInlineComponents()[0],start.components[0]);
   await e.executeAsync({type:'TRANSFORM_DERIVED_SOLID',payload:{id:c.id,operation:'rotate',axis:{x:1,y:2,z:3},angle:63}});
   const rotated=e.getInlineComponents()[1];assert.ok(Math.abs(derivedSolidVolume(rotated.geometry.solidMesh)-volume)<1e-12);assert.deepEqual(rotated.geometry.solidMesh.operands,['A','B']);assert.notDeepEqual(rotated.geometry.solidMesh.positionsMm,m.positionsMm);
   assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getInlineComponents()[1],moved);assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,start);assert.equal(await e.redoAsync(),true);assert.deepEqual(e.getInlineComponents()[1],moved);

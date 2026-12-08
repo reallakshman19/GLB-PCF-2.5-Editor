@@ -5,14 +5,20 @@ export function mapMeshRecord(kind,value,map){
  if(!value)return value;
  const component=c=>{const m=c?.geometry?.solidMesh;if(!m)return c;const next=map(m);return next===m?c:{...c,geometry:{...c.geometry,solidMesh:next}};};
  if(kind==='components')return component(value);
- const changes=kind==='history'?value.patch?.model?.components:null;if(!changes?.length)return value;
- return {...value,patch:{...value.patch,model:{...value.patch.model,components:changes.map(c=>{const out={...c};for(const side of ['before','after'])if(c[side]?.v)out[side]={...c[side],v:component(c[side].v)};return out;})}}};
+ if(kind!=='history')return value;
+ const changes=value.patch?.model?.components,command=value.command;
+ let next=value;
+ if(changes?.length)next={...next,patch:{...value.patch,model:{...value.patch.model,components:changes.map(c=>{const out={...c};for(const side of ['before','after'])if(c[side]?.v)out[side]={...c[side],v:component(c[side].v)};return out;})}}};
+ // Commands retain their original audit payload. The geometry in an
+ // ADD_AUTHORED_COMPONENTS payload is also an asset owner of this record.
+ if(command?.type==='ADD_AUTHORED_COMPONENTS'&&Array.isArray(command.payload?.components))next={...next,command:{...command,payload:{...command.payload,components:command.payload.components.map(component)}}};
+ return next;
 }
 export function meshBinary(m){
- const p=Float64Array.from(m.positionsMm),i=Uint32Array.from(m.indices),bytes=new Uint8Array(8+p.byteLength+i.byteLength),v=new DataView(bytes.buffer);
+ const p=m.positionsMm,i=m.indices,positionBytes=p.length*8,bytes=new Uint8Array(8+positionBytes+i.length*4),v=new DataView(bytes.buffer);
  v.setUint32(0,p.length,true);v.setUint32(4,i.length,true);
  for(let k=0;k<p.length;k++)v.setFloat64(8+k*8,p[k],true);
- for(let k=0;k<i.length;k++)v.setUint32(8+p.byteLength+k*4,i[k],true);
+ for(let k=0;k<i.length;k++)v.setUint32(8+positionBytes+k*4,i[k],true);
  return bytes;
 }
 export async function meshDigest(bytes){const digest=await crypto.subtle.digest('SHA-256',bytes);return 'mesh-sha256-'+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');}
@@ -25,11 +31,12 @@ export function unpackMeshBinary(bytes){
  return {positionsMm,indices};
 }
 export async function packMeshChanges(changes){
- const assets=new Map(),cache=new WeakMap(),result=[];
+ const assets=new Map(),cache=new WeakMap(),arrayCache=new WeakMap(),result=[];
  for(const c of changes){
   const meshes=new Set(),ids=new Set();mapMeshRecord(c.kind,c.value,m=>{if(derivedMeshRecord(m))meshes.add(m);return m;});
   for(const m of meshes)if(!cache.has(m)){
-   const bytes=meshBinary(m),id=await meshDigest(bytes);if(!assets.has(id))assets.set(id,bytes.buffer);cache.set(m,id);
+   let byIndices=arrayCache.get(m.positionsMm);if(!byIndices){byIndices=new WeakMap();arrayCache.set(m.positionsMm,byIndices);}
+   let id=byIndices.get(m.indices);if(!id){const bytes=meshBinary(m);id=await meshDigest(bytes);if(!assets.has(id))assets.set(id,bytes.buffer);byIndices.set(m.indices,id);}cache.set(m,id);
   }
   const value=mapMeshRecord(c.kind,c.value,m=>{const id=cache.get(m);if(!id)return m;ids.add(id);const {positionsMm,indices,...rest}=m;return {...rest,meshAssetId:id};});
   result.push({...c,...(c.value!==undefined?{value}:{}),...(ids.size?{assetIds:[...ids]}:{})});

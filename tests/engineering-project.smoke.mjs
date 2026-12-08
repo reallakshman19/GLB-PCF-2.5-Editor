@@ -193,3 +193,21 @@ test('D04 DXF retains non-manifold support mesh with explicit warning and report
  assert.equal(result.metrics.meshes,1);assert.equal(result.metrics.omitted,1);assert.ok(result.warnings.some(w=>/non-manifold/.test(w)));assert.ok(result.warnings.some(w=>/unsupported/.test(w)));
  assert.equal(DxfDocumentParser.parse(result.text).entities.filter(e=>e.type==='MESH').length,1);
 });
+
+import {publishedModelDelta,applyPublishedModelDelta} from '../editor/published-model-delta.js';
+test('E02 derived translation sends only anchor and preserves mesh identity in the UI replica',()=>{
+ const m={version:1,operation:'union',operands:['a','b'],positionsMm:Array.from({length:30000},(_,i)=>i*.01),indices:[0,1,2,0,2,3],basis:'fixture'},c={id:'mesh',type:'DERIVED-SOLID',geometry:{origin:{x:0,y:0,z:0},solidMesh:m}};
+ const before={model:{components:[c]},selection:{ids:[]}},after={...before,model:{components:[{...c,geometry:{...c.geometry,origin:{x:10,y:20,z:30}}}]}};
+ const receipt=publishedModelDelta(before,after),bytes=JSON.stringify(receipt).length,full=JSON.stringify(after.model.components[0]).length;
+ assert.ok(bytes<500);assert.ok(full/bytes>100);const result=applyPublishedModelDelta(before,structuredClone(receipt));assert.equal(result.model.components[0].geometry.solidMesh,m);assert.deepEqual(result.model,after.model);
+ const rotate={...after,model:{components:[{...c,geometry:{...c.geometry,solidMesh:{...m,positionsMm:m.positionsMm.map(v=>v+1)}}}]}};
+ assert.ok(publishedModelDelta(before,rotate).collections.components[0].value);
+});
+test('E02 full history command audit mesh is deduplicated with its patch and restored without payload loss',async()=>{
+ const m={version:1,operation:'union',operands:['a','b'],positionsMm:[0,0,0,1,0,0,0,1,0,0,0,1],indices:[0,2,1,0,1,3,1,2,3,0,3,2],basis:'authored'},c={id:'m',type:'DERIVED-SOLID',geometry:{origin:{x:0,y:0,z:0},solidMesh:m}};
+ const h={id:'h',command:{type:'ADD_AUTHORED_COMPONENTS',payload:{components:[structuredClone(c)]}},patch:{model:{components:[{id:'m',before:null,after:{i:0,v:c}}]}}};
+ const source=[{kind:'components',id:'m',value:c},{kind:'history',id:'h',value:h}],packed=await packMeshChanges(source);assert.equal(packed.assets.size,1);
+ const record=packed.changes[1];assert.equal(record.assetIds.length,1);assert.equal(record.value.command.payload.components[0].geometry.solidMesh.positionsMm,undefined);
+ const recovered=await hydrateMeshRecords(packed.changes,[...packed.assets].map(([id,bytes])=>({id,bytes})));assert.deepEqual(recovered.records.map(r=>r.value),source.map(r=>r.value));
+ assert.equal(recovered.records[1].value.command.payload.components[0].geometry.solidMesh.positionsMm,recovered.records[0].value.geometry.solidMesh.positionsMm);
+});
