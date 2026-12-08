@@ -6,6 +6,14 @@ import {authorityRecordCount,authorityHydrationBatches} from './authority-hydrat
 // worker ownership; unacknowledged worker changes have no durable side effect.
 const ownerId=()=>globalThis.crypto?.randomUUID?.()||'authority-'+Date.now()+'-'+Math.random();
 function transportError(message){const e=Error(message);e.authorityTransport=true;return e;}
+// Reference source bytes/descriptors remain in the UI/I/O ownership domain.
+// Compare only the immutable engineering fields; never scan their records.
+export function sameAuthorityModel(a,b){
+ if(a===b)return true;if(!a||!b)return false;
+ for(const k of Object.keys(a))if(k!=='reference'&&(!Object.hasOwn(b,k)||a[k]!==b[k]))return false;
+ for(const k of Object.keys(b))if(k!=='reference'&&!Object.hasOwn(a,k))return false;
+ return true;
+}
 function seedFor(state){
  const {reference,...model}=state.model;
  return {...state,model,diagnostics:{metrics:{},deferMetrics:true,traces:[]}};
@@ -15,7 +23,7 @@ export class LiveEngineeringAuthorityClient{
   this.settings=settings;this.hydrationChunkSize=hydrationChunkSize;this.streamThreshold=streamThreshold;this.hydrationPacing=hydrationPacing;this.hydrationWindow=hydrationWindow;this.factory=workerFactory;this.scheduler=scheduler;this.timeoutMs=timeoutMs;this.maxHistory=maxHistory;this.warn=onWarning;this.worker=null;this.owner=null;this.replica=null;this.snapshot=null;this.revision=0;this.seq=0;this.pending=null;this.closed=false;this.retryAt=0;this.lastTransportError=null;this.lastWarmTiming=null;
  }
  retryAvailable(){return performance.now()>=this.retryAt;}
- isOwner(state){return this.worker&&this.replica===state.model;}
+ isOwner(state){return this.worker&&sameAuthorityModel(this.replica,state.model);}
  acknowledge(state){this.replica=state.model;this.snapshot=state;}
  // An idle worker can retain its last acknowledged snapshot during an
  // explicit synchronous compatibility edit. No worker mutation is allowed
@@ -23,7 +31,7 @@ export class LiveEngineeringAuthorityClient{
  beforeCompatibilityMutation(){if(this.pending)this.relinquish();}
  syncEnvelope(state){
   if(!this.snapshot||this.snapshot===state)return null;
-  if(this.snapshot.model===state.model&&this.snapshot.history===state.history&&this.snapshot.selection===state.selection)return null;
+  if(sameAuthorityModel(this.snapshot.model,state.model)&&this.snapshot.history===state.history&&this.snapshot.selection===state.selection)return null;
   const strip=s=>{const {reference,...model}=s.model;return {...s,model};};
   const delta=publishedModelDelta(strip(this.snapshot),strip(state)),history=this.snapshot.history===state.history?null:historyChangeSet(this.snapshot.history,state.history,{compact:true});
   if(!history&&this.snapshot.selection===state.selection&&!Object.keys(delta.collections).length&&!Object.keys(delta.fields).length&&!delta.unset.length)return null;
@@ -92,7 +100,7 @@ export class LiveEngineeringAuthorityClient{
  }
  // An identical queued or active seed is a dependency of the arriving edit,
  // not obsolete background work. Promote its existing scheduler lease.
- warmMatches(state){return !!this.pending&&!this.pending.operation&&this.pending.state.model===state.model&&!!this.warming;}
+ warmMatches(state){return !!this.pending&&!this.pending.operation&&sameAuthorityModel(this.pending.state.model,state.model)&&!!this.warming;}
  async warm(state,{foreground=false}={}){
   if(this.closed)return false;
   if(this.pending){
@@ -100,6 +108,8 @@ export class LiveEngineeringAuthorityClient{
    if(foreground){this.scheduler?.markInteractive();this.pending.cancel?.promote?.();}
    return this.warming;
   }
+  // Warm means ready, not "a new transport was performed". Retain the
+  // acknowledged timing object on an already-ready request.
   if(this.isOwner(state))return true;
   if(!this.retryAvailable())return false;
   const pending=this.request(state,null,{background:!foreground});

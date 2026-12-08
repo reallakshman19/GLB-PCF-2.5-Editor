@@ -561,7 +561,7 @@ test('IR actual PCF serialization and parser preserve authored ID, unknown upstr
 });
 
 test('queued real authority warm joins identical requests and promotes without replacing its seed',async()=>{
- const settings=createRuntimeSettings();settings.update({maxWorkers:2,reservedWorkers:1,maxBackground:1});
+ const settings=createRuntimeSettings();settings.update({maxWorkers:2,reservedWorkers:1,maxBackground:1,hydrationThreshold:1,hydrationChunkSize:16});
  const scheduler=new ConfigurableScheduler({settings,cores:4,memoryGB:8});
  let starts=0,release;const occupying=scheduler.acquire({background:true,service:'occupied-background'},done=>{release=done;});
  const e=createRouteEngine({liveAuthority:{settings,scheduler,workerFactory:()=>{starts++;return liveWorker();},streamThreshold:1,hydrationChunkSize:16}});
@@ -570,10 +570,12 @@ test('queued real authority warm joins identical requests and promotes without r
   const first=e.warmActiveRoute(),second=e.warmActiveRoute();
   assert.equal(scheduler.snapshot().queued,1);assert.equal(starts,0);
   e.setReference(undefined); // same source descriptor must not revoke hydration
+  const reference={kind:'pcf',name:'reference-only.pcf',components:[]};e.setReference(reference);
   const edit=e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:id,nodeId:node,dz:40}}]);
   assert.equal(await first,true);assert.equal(await second,true);await edit;
   assert.equal(starts,1);assert.equal(e.getActiveRoute().nodes[50].z,40);
   assert.equal(e.getLastProfile().authority,'worker');assert.equal(e.getLastProfile().hydrationMs,0);
+  assert.equal(e.getState().model.reference,reference);
   assert.equal(await e.undoAsync(),true);assert.equal(e.getActiveRoute().nodes[50].z,0);
  }finally{e.dispose();release?.();occupying();scheduler.dispose();}
 });

@@ -2,7 +2,7 @@ import {applyRouteDefaults} from '../core/engineering/project-defaults.js';
 import {useBinaryProjectReference} from '../core/engineering/project-format.js';
 import {createEditorStore,ROUTE_ENGINE_VERSION} from './editor-state-store.js';
 import {networkEditForCommands} from './engineering-network-dispatch.js';
-import {LiveEngineeringAuthorityClient} from '../runtime/engineering/live-authority-client.js';
+import {LiveEngineeringAuthorityClient,sameAuthorityModel} from '../runtime/engineering/live-authority-client.js';
 import {applyPublishedModelDelta} from './published-model-delta.js';
 import {OrderedEngineeringMutations} from '../runtime/engineering/ordered-mutations.js';
 import {isAuxiliaryCommand,captureAuxiliaryCommand,mergeAuxiliaryCommand,prepareAuxiliaryCommand} from './auxiliary-engineering-command.js';
@@ -96,7 +96,7 @@ export function createRouteEngine(options = {}) {
       if(authority.warmMatches(before))await authority.warm(before,{foreground:true});
       else authority.relinquish();
       if(!current())return null;
-      if(getState().model!==before.model)throw Error('Pipe changed during preparation; repeat the requested edit');
+      if(!sameAuthorityModel(getState().model,before.model))throw Error('Pipe changed during preparation; repeat the requested edit');
       before=getState();
     }
     if(!authority.retryAvailable()){notifyTrace('ENGINEERING_AUTHORITY_LOCAL_FALLBACK',{message:authority.lastTransportError,retryDeferred:true},false);return fallback(true);}
@@ -131,7 +131,7 @@ export function createRouteEngine(options = {}) {
   const historyAsync=action=>mutations.run(current=>authoritative({kind:action},current,()=>store[action]()));
   // Source bytes remain owned by the UI/I/O layer. Order descriptor changes
   // behind durable edits instead of revoking a pending worker receipt.
-  function setReference(reference){const state=getState();if(state.model.reference===reference)return;authority?.beforeCompatibilityMutation();const model={...state.model};if(reference)model.reference=reference;else delete model.reference;store.setState({...state,model});return getState();}
+  function setReference(reference){const state=getState();if(state.model.reference===reference)return;if(authority?.pending?.operation)authority.beforeCompatibilityMutation();const model={...state.model};if(reference)model.reference=reference;else delete model.reference;store.setState({...state,model});return getState();}
   const run = (type, payload, meta = {}, ret = () => getActiveRoute()) => { execute(createCommand(type, payload, meta)); return ret(); };
   const startRoute = (point, spec = {}, meta = {}) => {
     const p = normalizePoint(point);

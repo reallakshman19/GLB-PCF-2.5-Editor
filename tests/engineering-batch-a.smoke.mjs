@@ -291,7 +291,7 @@ test('C08 live route tee trims real straight faces and supports explicit branch 
 
 test('C07 warm profile records acknowledged physical-worker hydration stages separately from edit timing',async()=>{
  const e=createRouteEngine({liveAuthority:{workerFactory:batchBLiveWorker,streamThreshold:1,hydrationChunkSize:8,hydrationWindow:2}});try{
- e.createPolyline(Array.from({length:41},(_,i)=>({x:i*100,y:0,z:0})),{size:'100'});assert.equal(await e.warmActiveRoute(),true);const p=e.getAuthorityWarmProfile();assert.equal(p.complete,true);assert.ok(p.hydrationBatchCount>2);assert.equal(p.hydrationPeak,2);assert.ok(Number.isFinite(p.hydrationWorkerMs));assert.ok(Number.isFinite(p.hydrationPostMs));assert.equal(await e.warmActiveRoute(),false);assert.equal(e.getAuthorityWarmProfile(),p);
+ e.createPolyline(Array.from({length:41},(_,i)=>({x:i*100,y:0,z:0})),{size:'100'});assert.equal(await e.warmActiveRoute(),true);const p=e.getAuthorityWarmProfile();assert.equal(p.complete,true);assert.ok(p.hydrationBatchCount>2);assert.equal(p.hydrationPeak,2);assert.ok(Number.isFinite(p.hydrationWorkerMs));assert.ok(Number.isFinite(p.hydrationPostMs));assert.equal(await e.warmActiveRoute(),true);assert.equal(e.getAuthorityWarmProfile(),p); // already ready; exact receipt retained, no repeated hydration
  }finally{e.dispose();}
 });
 
