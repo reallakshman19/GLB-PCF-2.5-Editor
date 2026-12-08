@@ -19,6 +19,12 @@ jobs:
           node-version: 24
       - run: node --test tests/engineering-runtime.smoke.mjs tests/engineering-attachments.smoke.mjs tests/engineering-r04.smoke.mjs tests/engineering-project.smoke.mjs tests/engineering-r06.smoke.mjs tests/engineering-r07.smoke.mjs tests/engineering-r08.smoke.mjs tests/engineering-r10.smoke.mjs tests/engineering-batch-a.smoke.mjs
 
+      - name: Independent DXF physical mesh roundtrip
+        run: |
+          python -m pip install --disable-pip-version-check ezdxf==1.4.4
+          node tests/engineering-dxf-independent-fixture.mjs "$RUNNER_TEMP/physical-engineering.dxf"
+          python tests/engineering-dxf-independent.py "$RUNNER_TEMP/physical-engineering.dxf"
+
       - name: Advisory engineering processing measurements
         continue-on-error: true
         run: node tests/engineering-r08-benchmark.mjs

@@ -177,3 +177,12 @@ test('D03 portable project keeps historical GLB bytes when the current reference
  const restored=parseProject(serializePortableProject(createProject({model,selection:{ids:[]},history}))).project;
  assert.deepEqual(glbReferenceBytes(restored.model.reference),glbReferenceBytes(second));assert.deepEqual(glbReferenceBytes(restored.history.undoStack[0].patch.values.reference.before),glbReferenceBytes(first));assert.deepEqual(glbReferenceBytes(restored.history.undoStack[0].patch.values.reference.after),glbReferenceBytes(second));
 });
+
+test('D04 optional native physical DXF retains authored fitting and support boundaries, missing walls stay centerlines',()=>{
+ const source=[{id:'wall',type:'PIPE',geometry:{ep1:{x:1e9,y:0,z:0},ep2:{x:1e9+1000,y:0,z:0},odMm:100,wallThicknessMm:5}},{id:'unknown',type:'PIPE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:1000,y:0,z:0},odMm:100}},{id:'plate',type:'SUPPORT',geometry:{origin:{x:0,y:0,z:0},supportProfile:'RECTANGULAR_PLATE',supportPlateLengthMm:100,supportPlateWidthMm:50,supportPlateThicknessMm:10,supportPlateOffsetMm:-20,supportPlateAzimuthDeg:0}}];
+ const snap={model:{routes:[],components:source,guides:[]}},original=serializeEngineeringExport('dxf',snap);assert.equal(original.metrics.meshes,0);
+ const result=serializeEngineeringExport('dxf',{...snap,policy:{exportDxfPipeMeshes:1,exportDxfFittingMeshes:1,exportDxfPipeRadialSegments:24}}),doc=DxfDocumentParser.parse(result.text);
+ assert.equal(result.metrics.meshes,2);assert.equal(result.metrics.unresolved,1);assert.match(result.warnings[0],/unknown/);assert.equal(doc.entities.filter(e=>e.type==='LINE').length,1);
+ for(const e of doc.entities.filter(e=>e.type==='MESH'))assert.equal(meshMetrics(meshTopology(e)).closed,true);
+ const wall=doc.entities.find(e=>e.type==='MESH'&&e.geometry.vertices.length>8);assert.ok(Math.abs(Math.max(...wall.geometry.vertices.map(v=>v.x))-1e9-1000)<1e-4);
+});

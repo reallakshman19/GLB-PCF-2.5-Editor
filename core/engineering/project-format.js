@@ -1,3 +1,4 @@
+import {derivedMeshRecord} from './derived-solid.js';
 import {validGlbReference,portableGlbReference,binaryGlbReference,glbReferenceBytes} from './glb-reference.js';
 import {routeAppendChange} from './route-append-change.js';
 import {localRouteChange} from './route-dependencies.js';
@@ -20,6 +21,7 @@ export function validateProject(project){
  for(const k of kinds)unique(model[k]||[],k);
  const warnings=[];
  if(model.reference&&!(validGlbReference(model.reference)||(Array.isArray(model.reference.components)&&['pcf','uxml'].includes(model.reference.kind)))){warnings.push('Unsupported imported reference record; authored model retained');project={...project,model:{...model}};delete project.model.reference;}
+ for(const c of model.components||[])if(c.type==='DERIVED-SOLID'&&!derivedMeshRecord(c.geometry?.solidMesh))warnings.push('Derived solid '+c.id+': mesh unavailable or malformed; authored record retained');
  const nodeIndex=new Map();
  const specs=unique(model.specifications||[],'specification');
  for(const r of model.routes||[])if(r.specTemplateId&&!specs.has(r.specTemplateId))warnings.push('Missing specification '+r.specTemplateId+'; effective route values retained');

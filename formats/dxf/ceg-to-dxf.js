@@ -13,9 +13,10 @@
  * @param {Object} graph Canonical Edit Graph.
  * @returns {string} DXF file contents.
  */
-import {derivedMeshRecord} from '../../core/engineering/derived-solid.js';
-import {writeMeshTags} from './mesh-tags.js';
-export function cegToDxf(graph,{engineering=false}={}) {
+import {physicalDxfMesh,wantsPhysicalDxfMesh,appendDxfMesh} from './engineering-mesh-export.js';
+import {normalizeRuntimeSettings} from '../../core/engineering/runtime-settings.js';
+export function cegToDxf(graph,{engineering=false,policy={},warnings=[],metrics=null}={}) {
+  policy=normalizeRuntimeSettings(policy);
   const lines = [];
   if(engineering)lines.push('0','SECTION','2','HEADER','9','$ACADVER','1','AC1027','9','$INSUNITS','70','4','0','ENDSEC');
   lines.push('0', 'SECTION', '2', 'ENTITIES');
@@ -25,15 +26,16 @@ export function cegToDxf(graph,{engineering=false}={}) {
     const anchors = graph.anchors;
     const layer   = comp.layerId || '0';
 
+    if(wantsPhysicalDxfMesh(comp,policy)){
+      const mesh=physicalDxfMesh(comp,graph,policy);
+      if(mesh){appendDxfMesh(lines,mesh,layer);if(metrics)metrics.meshes++;continue;}
+      warnings.push(comp.id+': physical mesh unresolved; retained available centerline or point representation');
+      if(metrics)metrics.unresolved++;
+    }
     switch (comp.type) {
       case 'DERIVED-SOLID': {
-        const m=derivedMeshRecord(comp.derived?.engineeringGeometry?.solidMesh),origin=(comp.anchorIds||[]).map(id=>anchors[id]).find(a=>a?.role==='ORIGIN')?.point;
-        if(!m||!origin||![origin.x,origin.y,origin.z].every(Number.isFinite))break;
-        const vertices=[],faces=[],edges=new Map();
-        for(let i=0;i<m.positionsMm.length;i+=3)vertices.push({x:origin.x+m.positionsMm[i],y:origin.y+m.positionsMm[i+1],z:origin.z+m.positionsMm[i+2]});
-        for(let i=0;i<m.indices.length;i+=3){const face=m.indices.slice(i,i+3);faces.push(face);for(let k=0;k<3;k++){const a=face[k],b=face[(k+1)%3],key=Math.min(a,b)+':'+Math.max(a,b);if(!edges.has(key))edges.set(key,[Math.min(a,b),Math.max(a,b)]);}}
-        lines.push('0','MESH','100','AcDbEntity','8',layer,'100','AcDbSubDMesh');
-        writeMeshTags({vertices,faces,edges:[...edges.values()],creases:[]},{},(code,value)=>lines.push(String(code),String(value)));
+        const origin=(comp.anchorIds||[]).map(id=>anchors[id]).find(a=>a?.role==='ORIGIN')?.point;
+        if(origin)lines.push('0','POINT','8',layer,'10',fmt(origin.x),'20',fmt(origin.y),'30',fmt(origin.z));
         break;
       }
       case 'LINE':
@@ -72,6 +74,7 @@ export function cegToDxf(graph,{engineering=false}={}) {
       case 'CONCENTRIC-REDUCER':
       case 'ECCENTRIC-REDUCER':
       case 'VALVE':
+      case 'BLIND-FLANGE':
       case 'FLANGE':
       case 'TEE':
       case 'REDUCER':
