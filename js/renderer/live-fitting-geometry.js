@@ -46,7 +46,7 @@ export class LiveFittingGeometry{
     for(const entry of entries){
      if(!this.current(entry))continue;
      const shape=cacheLimit?translatedFittingShape(entry.comp,policy):null,key=shape?.key??null,cached=key&&this.shapes.get(key);
-     if(cached){if(this.publish(entry,cached,shape.origin))this.stats.reused++;continue;}
+     if(cached){try{if(this.publish(entry,cached,shape.origin))this.stats.reused++;}catch(e){this.pending.delete(entry.comp.id);appLogger.error('LIVE_GEOMETRY_RENDER',{compId:entry.comp.id,message:e.message});}continue;}
      const groupKey=key??entry.comp.id;let group=groups.get(groupKey);
      if(!group){group={key,component:shape?.component||entry.comp,entries:[]};groups.set(groupKey,group);byId.set(group.component.id,group);this.shapes.misses++;}
      group.entries.push({entry,origin:shape?.origin});
@@ -54,10 +54,10 @@ export class LiveFittingGeometry{
     try{if(groups.size)for await(const batch of this.client.batches([...groups.values()].map(g=>g.component),{render:true,isCurrent:()=>!this.closed,policy})){
      const records=new Map((batch.records||[]).map(r=>[r.id,r]));
      for(const c of batch.components){
-      const group=byId.get(c.id),geometry=this.shapes.create(records.get(c.id));if(geometry){this.stats.workerShapes++;this.shapes.put(group.key,geometry,cacheLimit);}
+      const group=byId.get(c.id);if(!group.entries.some(({entry})=>this.current(entry)))continue;const geometry=this.shapes.create(records.get(c.id));if(geometry){this.stats.workerShapes++;this.shapes.put(group.key,geometry,cacheLimit);}
       let users=0;
       for(const {entry,origin} of group.entries){try{if(this.publish(entry,geometry,origin,batch.warning)){if(users&&geometry)this.stats.reused++;users++;}}catch(e){if(this.pending.get(entry.comp.id)===entry)this.pending.delete(entry.comp.id);appLogger.error('LIVE_GEOMETRY_RENDER',{compId:entry.comp.id,message:e.message});}}
-      if(geometry&&!group.key&&!users)geometry.dispose();
+      if(geometry&&!users&&(!group.key||!this.shapes.shapes.has(group.key)))geometry.dispose();
      }
     }}catch(e){for(const entry of entries)if(this.current(entry))this.publish(entry,null,null,e.message);}
     // Do not monopolize the UI when multiple batches become ready together.

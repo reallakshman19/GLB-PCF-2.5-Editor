@@ -35,6 +35,7 @@ export async function runMixedApplicationScale(context,address){
     if(r._pipeBatches.size!==count||r._compIndex.size!==expected)throw Error('Mixed 3D publication mismatch');
     await probe('3dProfilePublished');const ready=now();while(r._liveFittings?.running||r._liveFittings?.pending.size){if(now()-ready>120000)throw Error('Fitting publication did not finish within measurement window');await new Promise(resolve=>setTimeout(resolve,100));}
     const fittingReadyMs=now()-ready;r.renderNow();const fittingOverview=r._componentRoots.overview?.visibleCount??0;
+    const physicalShapes=new Set();let physicalFittings=0;for(const c of components){const mesh=[...(r._componentRoots.roots.get(c.id)||[])].find(n=>n.isMesh);if(!mesh?.geometry.userData.physicalWall)throw Error('Mixed detailed physical fitting not published: '+c.id);physicalShapes.add(mesh.geometry);physicalFittings++;}
     await probe('fittingsPublished');const warmStart=now(),warm=await e.warmActiveRoute(),warmMs=now()-warmStart,authorityWarmProfile=e.getAuthorityWarmProfile?.(),edits=[];
     await probe('authorityReady');
     for(let i=0;i<4;i++){
@@ -46,7 +47,7 @@ export async function runMixedApplicationScale(context,address){
      edits.push({commitMs,publishedFrameMs:now()-t,authority:profile?.authority,profile,frameProfile:r._lastFrameProfile,sceneMaterializations:shell.getScenePublicationStats().materializations-base.materializations});
     }
     const undo=await e.undoAsync(),redo=await e.redoAsync();if(!undo||!redo||e.getRoutes()[0].nodes[500].z!==0)throw Error('Mixed history mismatch');
-    await probe('historyReplayed');return {pipeCount:count,expectedComponents:expected,actualComponents:r._compIndex.size,routeCount:routes.length,authoredSupports:routes.length*3,authoredFittings:components.length,load2dMs,load3dMs,fittingReadyMs,fittingOverview,warm,warmMs,authorityWarmProfile,edits,fittingStats:{...r._liveFittings?.stats,...r._liveFittings?.shapes.stats()},drawCalls:r._renderer.info.render.calls,triangles:r._renderer.info.render.triangles,lines:r._renderer.info.render.lines,undo,redo};
+    await probe('historyReplayed');return {pipeCount:count,expectedComponents:expected,actualComponents:r._compIndex.size,routeCount:routes.length,authoredSupports:routes.length*3,authoredFittings:components.length,load2dMs,load3dMs,fittingReadyMs,fittingOverview,physicalFittings,distinctFittingGeometries:physicalShapes.size,warm,warmMs,authorityWarmProfile,edits,fittingStats:{...r._liveFittings?.stats,...r._liveFittings?.shapes.stats()},drawCalls:r._renderer.info.render.calls,triangles:r._renderer.info.render.triangles,lines:r._renderer.info.render.lines,undo,redo};
    },count);
    if(errors.length)throw Error('Mixed application errors '+JSON.stringify(errors));
    const measured={...result,mainRendererHeapSamples:heapSamples};console.log('C07_MIXED_SCALE '+JSON.stringify(measured));results.push({count,complete:true,...measured});

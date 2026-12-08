@@ -116,9 +116,28 @@ try{
    const deadline=performance.now()+15000;while(renderer._liveFittings.pending.size&&performance.now()<deadline)await new Promise(r=>setTimeout(r,10));
    const live=[...(renderer._componentRoots.roots.get(fitting.id)||[])].find(n=>n.isMesh),expected=domain.buildMesh(revised,'NavisDark',{visualProfile:'3d'});
    require(live?.userData.engineeringGeometrySource==='worker','Live renderer did not use actual worker geometry');require(renderer._compIndex.get(fitting.id)===revised&&!renderer._compIndex.has(deleted.id),'Stale fitting identity published');
-   require(JSON.stringify(Array.from(live.geometry.attributes.position.array))===JSON.stringify(Array.from(expected.geometry.attributes.position.array)),'Live worker vertex mismatch');
-   require(live.geometry.attributes.normal.array.every((v,i)=>Math.abs(v-expected.geometry.attributes.normal.array[i])<1e-5),'Live worker normal mismatch');
-   expected.geometry.dispose();expected.material.dispose();
+   // Local-origin buffers are intentionally reusable; compare exact local
+   // production topology and normals, then compare transformed world vertices
+   // within the original Float32 coordinate representation's rounding bound.
+   const {translatedFittingShape}=await import('/geometry/translated-fitting-shape.js');
+   const {normalizeRuntimeSettings}=await import('/core/engineering/runtime-settings.js');
+   const shape=translatedFittingShape(revised,normalizeRuntimeSettings()),local=domain.buildMesh(shape.component,'NavisDark',{visualProfile:'3d'});
+   require(JSON.stringify(Array.from(live.geometry.attributes.position.array))===JSON.stringify(Array.from(local.geometry.attributes.position.array)),'Live worker local vertex mismatch');
+   require(JSON.stringify(Array.from(live.geometry.index.array))===JSON.stringify(Array.from(local.geometry.index.array)),'Live worker index mismatch');
+   require(live.geometry.attributes.normal.array.every((v,i)=>Math.abs(v-local.geometry.attributes.normal.array[i])<1e-5),'Live worker normal mismatch');
+   live.updateMatrixWorld(true);expected.updateMatrixWorld(true);
+   const vector=new THREE.Vector3(),target=new THREE.Vector3(),position=live.geometry.attributes.position,world=expected.geometry.attributes.position;
+   require(position.count===world.count,'World vertex count mismatch');let maxWorldError=0;
+   for(let i=0;i<position.count;i++){
+    vector.fromBufferAttribute(position,i).applyMatrix4(live.matrixWorld);target.fromBufferAttribute(world,i).applyMatrix4(expected.matrixWorld);
+    for(const k of ['x','y','z']){const error=Math.abs(vector[k]-target[k]),bound=Math.max(1,Math.abs(target[k]))*2**-22;maxWorldError=Math.max(maxWorldError,error);require(error<=bound,'Live worker transformed vertex mismatch: '+error+' > '+bound);}
+   }
+   const twin={...revised,id:'worker-reducer-twin',geometry:{...revised.geometry,ep1:{x:40000,y:1000,z:0},ep2:{x:40750,y:1000,z:0}}};
+   renderer.addComponent(twin,domain,false);const twinDeadline=performance.now()+15000;while(renderer._liveFittings.pending.size&&performance.now()<twinDeadline)await new Promise(r=>setTimeout(r,10));
+   const twinMesh=[...(renderer._componentRoots.roots.get(twin.id)||[])].find(n=>n.isMesh);require(twinMesh?.geometry===live.geometry,'Translated fitting did not reuse actual mesh geometry');
+   let disposals=0;live.geometry.addEventListener('dispose',()=>disposals++);renderer.removeComponentById(twin.id);require(disposals===0,'Removing one occurrence disposed live shared geometry');
+   console.log('PERF01_LIVE_SHARED_GEOMETRY '+JSON.stringify({vertices:position.count,maxWorldError,shared:true,removedTwinWithoutDisposal:true}));
+   local.geometry.dispose();local.material.dispose();expected.geometry.dispose();expected.material.dispose();
    const exportPending={...fitting,id:'pending-export'};renderer.addComponent(exportPending,domain,false);renderer._liveFittings.flushLocal();
    require(renderer._componentRoots.roots.get(exportPending.id)?.size>0&&!renderer._liveFittings.pending.size,'Export drain lost fitting');
    renderer.removeComponentById(fitting.id);renderer.removeComponentById(exportPending.id);renderer.setEngineeringGeometryClient(null);
