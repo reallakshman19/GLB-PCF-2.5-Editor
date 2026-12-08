@@ -262,6 +262,19 @@ try{
    return {operands:2,derived:1,triangles:root.geometry.index.count/3,glbBytes:blob.size,schedulerCapacity:scheduler.snapshot().capacity};
   }finally{dispose?.();host.remove();renderer.dispose();engine.dispose();scheduler.dispose();}
  });console.log('C10_LIVE_DERIVED_SOLID '+JSON.stringify(solidRun));
+ const transformRun=await page.evaluate(async()=>{
+  const {createRouteEngine}=await import('/editor/route-engine.js'),{appendDerivedSolidEditor}=await import('/js/ui/derived-solid-editor.js'),{derivedSolidVolume}=await import('/core/engineering/derived-solid.js');
+  const e=createRouteEngine({liveAuthority:{}}),host=document.createElement('div');document.body.append(host);
+  const c={id:'E-browser-solid',type:'DERIVED-SOLID',geometry:{origin:{x:1e9,y:0,z:0},solidMesh:{version:1,operation:'union',operands:['A','B'],positionsMm:[0,0,0,100,0,0,0,100,0,0,0,100],indices:[0,2,1,0,1,3,1,2,3,0,3,2],basis:'browser fixture'}},attributes:{}};
+  try{await e.executeAsync({type:'ADD_AUTHORED_COMPONENTS',payload:{components:[c]}});appendDerivedSolidEditor(host,c,e);
+   const fields=()=>[...host.querySelectorAll('input')],button=host.querySelector('button'),wait=async pred=>{const until=performance.now()+15000;while(!pred()&&performance.now()<until)await new Promise(r=>setTimeout(r,10));if(!pred())throw Error('Derived transform UI timeout: '+host.textContent);};
+   fields().slice(0,3).forEach((n,i)=>n.value=[12,34,56][i]);button.click();await wait(()=>!button.disabled&&e.getInlineComponents()[0].geometry.origin.y===34);
+   const mode=host.querySelector('select');mode.value='rotate';mode.dispatchEvent(new Event('change'));fields().forEach((n,i)=>n.value=[1,2,3,60][i]);button.click();await wait(()=>!button.disabled&&e.getState().history.undoStack.length===3);
+   const g=e.getInlineComponents()[0].geometry,volume=derivedSolidVolume(g.solidMesh);if(Math.abs(volume-1/6000)>1e-12||g.origin.x!==1e9+12)throw Error('Derived rotation volume or anchor changed');
+   if(!await e.undoAsync()||!await e.redoAsync())throw Error('Derived transform undo/redo failed');return {origin:g.origin,volumeM3:volume,operands:g.solidMesh.operands};
+  }finally{host.remove();e.dispose();}
+ });console.log('E01_DERIVED_TRANSFORM '+JSON.stringify(transformRun));
+
  const supportUI=await page.evaluate(async()=>{
   const {createRouteEngine}=await import('/editor/route-engine.js'),{appendSupportAssemblyEditor}=await import('/js/ui/support-assembly-editor.js'),{componentQuantities}=await import('/core/engineering/engineering-quantities.js');
   const e=createRouteEngine({liveAuthority:{}}),host=document.createElement('div');document.body.append(host);

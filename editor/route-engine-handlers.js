@@ -1,3 +1,4 @@
+import {transformDerivedSolid} from '../core/engineering/derived-solid-transform.js';
 import {appendRouteRecord} from './route-append-record.js';
 import {protectFittingCommand} from './scoped-route-command.js';
 import {splitRouteRecord,editTopologyRecord,deleteRouteRecords} from './local-topology-command.js';
@@ -136,6 +137,9 @@ export function registerDefaultRouteHandlers() {
     return {model:{...state.model,components:[...existing,...rows]},diagnostics:buildDiagnostics(state,state.selection?.activeRouteId,command.type)};
   });
   registerCommandHandler(CommandTypes.INSERT_COMPONENT, (state, command) => modelPatch(state, [...(state.model?.routes || [])], [...(state.model?.components || []), normalizeInlineComponent(command.payload, state)], command.payload.routeId || state.selection?.activeRouteId || null, command.type));
+  registerCommandHandler(CommandTypes.TRANSFORM_DERIVED_SOLID,(state,command)=>{
+    const rows=state.model.components||[],i=rows.findIndex(c=>c.id===command.payload.id);if(i<0)throw Error('Derived solid no longer exists');const updated=transformDerivedSolid(rows[i],command.payload),components=rows.slice();components[i]=updated;return {model:{...state.model,components},diagnostics:buildDiagnostics(state,state.selection?.activeRouteId,command.type)};
+  });
   registerCommandHandler(CommandTypes.DELETE_COMPONENT, (state, command) => modelPatch(state, [...(state.model?.routes || [])], (state.model?.components || []).filter((item) => item.id !== command.payload.id), command.payload.routeId || state.selection?.activeRouteId || null, command.type));
   registerCommandHandler(CommandTypes.AUTO_BEND, (state, command) => {
     const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = ensureRouteFlags(clone(route)), candidate = routeBendCandidate(nextRoute, command.payload.nodeId);

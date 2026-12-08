@@ -445,3 +445,16 @@ test('C08 native PCF roundtrip preserves multi-part support definition and rotat
  const [row]=c08Parse(c08Write(c08Ceg([c]).graph).text,{info(){},warn(){},error(){},count(){return 0;}});
  assert.equal(row.id,c.id);for(const [key,v] of Object.entries(c.geometry))assert.deepEqual(row.geometry[key],v,key);
 });
+
+test('E01 actual worker moves and rotates independent derived solid without changing operands or history',async()=>{
+ const m={version:1,operation:'intersection',operands:['A','B'],positionsMm:[0,0,0,100,0,0,0,100,0,0,0,100],indices:[0,2,1,0,1,3,1,2,3,0,3,2],basis:'fixture'},c={id:'E-solid',type:'DERIVED-SOLID',geometry:{origin:{x:1e9,y:2e9,z:3e9},solidMesh:m},attributes:{}},source={id:'A',type:'SUPPORT',geometry:{origin:{x:1,y:2,z:3}},attributes:{}};
+ const e=createRouteEngine({liveAuthority:{workerFactory:batchBLiveWorker}});try{
+  e.replaceProject({model:{routes:[],components:[source,c],guides:[]},selection:{ids:[c.id]}});
+  const start=e.getState().model,original=e.getInlineComponents()[1],volume=derivedSolidVolume(original.geometry.solidMesh);
+  await e.executeAsync({type:'TRANSFORM_DERIVED_SOLID',payload:{id:c.id,operation:'translate',delta:{x:10,y:-20,z:30}}});
+  const moved=e.getInlineComponents()[1];assert.deepEqual(moved.geometry.origin,{x:1e9+10,y:2e9-20,z:3e9+30});assert.deepEqual(moved.geometry.solidMesh,m);assert.equal(e.getInlineComponents()[0],start.components[0]);
+  await e.executeAsync({type:'TRANSFORM_DERIVED_SOLID',payload:{id:c.id,operation:'rotate',axis:{x:1,y:2,z:3},angle:63}});
+  const rotated=e.getInlineComponents()[1];assert.ok(Math.abs(derivedSolidVolume(rotated.geometry.solidMesh)-volume)<1e-12);assert.deepEqual(rotated.geometry.solidMesh.operands,['A','B']);assert.notDeepEqual(rotated.geometry.solidMesh.positionsMm,m.positionsMm);
+  assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getInlineComponents()[1],moved);assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,start);assert.equal(await e.redoAsync(),true);assert.deepEqual(e.getInlineComponents()[1],moved);
+ }finally{e.dispose();}
+});

@@ -1,3 +1,4 @@
+import {appendDerivedSolidEditor} from './derived-solid-editor.js';
 import {appendSupportAssemblyEditor} from './support-assembly-editor.js';
 import {applicableProperties,propertySchemaWarning} from '../../core/engineering/property-schema.js';
 import {appendSpecificationEditor} from './engineering-specification-editor.js';
@@ -11,6 +12,7 @@ function field(label,control){const row=el('label');row.style.display='grid';row
 function option(value,label){const o=el('option',label);o.value=value;return o;}
 // One editor per selection; no per-model DOM creation or keystroke mutations.
 export function appendEngineeringPropertyEditor(container,component,engine,{onChange=()=>{},isCurrent=()=>true}={}){
+  if(component?.type==='DERIVED-SOLID'){appendDerivedSolidEditor(container,component,engine,{onChange,isCurrent});return;}
   const attrs=component?.attributes||{},routeId=attrs.ROUTE_ID,id=attrs.ENGINEERING_ATTACHMENT_ID,segmentId=attrs.SEGMENT_ID;
   if(!engine?.executePrepared||!routeId||(!id&&!segmentId))return;
   const route=engine.getRoutes().find(r=>r.id===routeId);if(!route)return;
