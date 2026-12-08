@@ -228,3 +228,12 @@ test('E02 compact portable project stores one mesh payload, preserves exact audi
  console.log('E02_PORTABLE_SIZE '+JSON.stringify({legacyBytes:Buffer.byteLength(legacy),compactBytes:Buffer.byteLength(compact),assets:raw.meshAssets.length,nodes:1001,vertices:m.positionsMm.length/3}));
  }finally{e.dispose();}
 });
+
+import {reconcileEngineeringSelection} from '../js/renderer/engineering-selection-reconcile.js';
+test('E01 selection reconciliation reads only changed records and distinguishes update, deletion and unrelated edit',()=>{
+ const c={id:'selected',geometry:{origin:{x:0,y:0,z:0}}},moved={...c,geometry:{origin:{x:1,y:2,z:3}}},calls=[],actions={update:v=>calls.push(v),remove:()=>calls.push(null)};
+ assert.equal(reconcileEngineeringSelection({updated:[{id:'other'}]},c,actions),false);
+ assert.equal(reconcileEngineeringSelection({updated:[moved]},c,actions),true);
+ assert.equal(reconcileEngineeringSelection({updated:[moved]},moved,actions),true);
+ assert.equal(reconcileEngineeringSelection({removedIds:['selected']},moved,actions),true);assert.deepEqual(calls,[moved,null]);
+});

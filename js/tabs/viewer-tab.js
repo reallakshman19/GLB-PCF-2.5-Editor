@@ -118,7 +118,7 @@ function selectComponent(component, mesh = null, reason = 'select-component') {
   _viewerUiStore?.dispatch({ type: VIEWER_UI_ACTIONS.setSelectedComponentId, componentId: _selectedComponentId });
   if(!_cad.hasDocument()&&getDomain()?.name==='piping')_sceneRenderer?.highlightEntityIds(_selectedComponentId?[_selectedComponentId]:[]);else _sceneRenderer?.highlight(mesh || null);
   openComponentPanel(component || null, mesh || null);
-  _cad.syncSelection(_selectedComponentId);
+  if(_cad.hasDocument())_cad.syncSelection(_selectedComponentId);
   emit('component-selected', { id: _selectedComponentId, comp: _selectedComponent, component: _selectedComponent, mesh: mesh || null, reason, at: Date.now() });
 }
 function handleScenePick(ev) {

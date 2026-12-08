@@ -396,7 +396,7 @@ try{
    await e.executeAsync({type:'ADD_AUTHORED_COMPONENTS',payload:{components:[c]}});shell.selectComponent(e.getDerivedComponents().find(x=>x.id===c.id),null,'browser-selection-falsifier');
    await e.executeAsync({type:'TRANSFORM_DERIVED_SOLID',payload:{id:c.id,operation:'translate',delta:{x:20,y:0,z:0}}});
    const selected=()=>window.__viewerShell.getSelectedComponent?.()||window.__viewerShell.selectedComponent;
-   if(selected()?.geometry.origin.x!==1020||!shell.renderer._selectedEntityIds.includes(c.id))throw Error('Selected record stale after mutation');
+   if(selected()?.geometry.origin.x!==1020||!shell.renderer._selectedEntityIds.includes(c.id)||!shell.renderer._highlighter.hasEntityId(c.id))throw Error('Selected record stale after mutation: '+JSON.stringify({origin:selected()?.geometry.origin,selectedIds:shell.renderer._selectedEntityIds,highlighted:[...shell.renderer._highlighter.entityIds()],domain:shell.getDomain()?.name}));
    await e.undoAsync();if(selected()?.geometry.origin.x!==1000)throw Error('Selected record stale after undo');
    await e.redoAsync();if(selected()?.geometry.origin.x!==1020)throw Error('Selected record stale after redo');
    await e.executeAsync({type:'DELETE_COMPONENT',payload:{id:c.id}});if(selected()||shell.renderer._selectedEntityIds.includes(c.id))throw Error('Removed selected record retained');
