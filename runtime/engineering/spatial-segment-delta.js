@@ -30,3 +30,27 @@ export function updateLocalSpatialSegments(previousRoute,route,published){
  }
  return {upserts,removedSegments};
 }
+
+const sharedPoints=new WeakMap();
+function sharedPoint(n){
+ if(!n||![n.x,n.y,n.z].every(Number.isFinite))return null;
+ let p=sharedPoints.get(n);if(!p){p=Object.freeze({x:n.x,y:n.y,z:n.z});sharedPoints.set(n,p);}return p;
+}
+function spatialSpan(route,s,index){
+ if(!s)return null;const a=sharedPoint(routeNode(route,s.from,index)),b=sharedPoint(routeNode(route,s.to,index));
+ return a&&b&&!eq(a,b)?{routeId:route.id,segmentId:s.id,a,b}:null;
+}
+// Retain only the prior route reference. Full changes use its shared topology
+// index; local revisions inspect the exact affected segments.
+export function diffSpatialRouteRecords(before,after){
+ if(before===after)return {upserts:[],removedSegments:[]};
+ const upserts=[],removedSegments=[],index=routeDependencies(after),prior=before&&routeDependencies(before),change=before&&(localRouteChange(before,after)||routeAppendChange(before,after));
+ const compare=id=>{
+  const a=prior&&spatialSpan(before,before.segments[prior.segments.get(id)],prior),b=spatialSpan(after,after.segments[index.segments.get(id)],index);
+  if(b&&(!a||!eq(a.a,b.a)||!eq(a.b,b.b)))upserts.push(b);
+  else if(a&&!b)removedSegments.push({routeId:after.id,segmentId:id});
+ };
+ if(change){for(const id of change.segments)compare(id);}
+ else{for(const s of after.segments)compare(s.id);if(prior)for(const s of before.segments)if(!index.segments.has(s.id))compare(s.id);}
+ return {upserts,removedSegments};
+}

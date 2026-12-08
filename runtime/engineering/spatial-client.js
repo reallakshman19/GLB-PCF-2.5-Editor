@@ -1,4 +1,4 @@
-import {routeSegmentRecords,diffSpatialSegments,updateLocalSpatialSegments} from './spatial-segment-delta.js';
+import {diffSpatialRouteRecords} from './spatial-segment-delta.js';
 /**
  * One persistent derived worker. Only one message in flight; updates coalesce by
  * route ID and queries are latest-wins. No full model copies per pointer event.
@@ -7,7 +7,7 @@ import {routeSegmentRecords,diffSpatialSegments,updateLocalSpatialSegments} from
 export class RouteSpatialClient {
   constructor({workerFactory=()=>new Worker(new URL('./spatial-worker.js',import.meta.url),{type:'module'}),onWarning=()=>{},scheduler=null,deferUpdates=false,settings=null}={}){
     this.onWarning=onWarning;this.scheduler=scheduler;this.settings=settings;this.deferUpdates=deferUpdates;this.latestRoutes=null;this.pendingRoutes=null;this.work={routeScans:0};this.syncTimer=null;this.revision=0;this.ack=0;this.sequence=0;
-    this.routes=new Map();this.published=new Map();this.publishedRoutes=new Map();this.dirty=new Map();this.flight=null;this.waiting=null;this.closed=false;
+    this.routes=new Map();this.publishedRoutes=new Map();this.dirty=new Map();this.flight=null;this.waiting=null;this.closed=false;
     try{
       this.worker=workerFactory();
       this.worker.onmessage=e=>this.receive(e.data);
@@ -46,10 +46,8 @@ export class RouteSpatialClient {
     if(this.dirty.size||this.ack!==this.revision){
       const upserts=[],removedSegments=[],removed=[];
       for(const [id,r] of this.dirty){
-        if(!r){removed.push(id);this.published.delete(id);this.publishedRoutes.delete(id);continue;}
-        const previous=this.published.get(id)||new Map();
-        let delta=updateLocalSpatialSegments(this.publishedRoutes.get(id),r,previous);
-        if(!delta){const next=routeSegmentRecords(r);delta=diffSpatialSegments(previous,next);this.published.set(id,next);}
+        if(!r){removed.push(id);this.publishedRoutes.delete(id);continue;}
+        const delta=diffSpatialRouteRecords(this.publishedRoutes.get(id),r);
         this.publishedRoutes.set(id,r);
         for(const item of delta.upserts)upserts.push(item);
         for(const item of delta.removedSegments)removedSegments.push(item);
@@ -102,7 +100,7 @@ export class RouteSpatialClient {
   dispose(){
     this.closed=true;clearTimeout(this.timer);clearTimeout(this.syncTimer);this.syncTimer=null;
     this.flight?.cancelLease?.();this.flight?.release?.();this.flight?.job?.resolve(null);this.waiting?.resolve(null);
-    this.flight=null;this.waiting=null;this.latestRoutes=this.pendingRoutes=null;this.dirty.clear();this.routes.clear();this.published.clear();this.publishedRoutes.clear();
+    this.flight=null;this.waiting=null;this.latestRoutes=this.pendingRoutes=null;this.dirty.clear();this.routes.clear();this.publishedRoutes.clear();
     this.worker?.terminate();this.worker=null;
   }
 }

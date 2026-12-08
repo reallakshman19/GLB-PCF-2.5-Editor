@@ -1,16 +1,15 @@
 import {SegmentSpatialIndex} from '../../core/engineering/segment-spatial-index.js';
 const index=new SegmentSpatialIndex();
 let revision=0;
-// Chunk route replacement so a large import does not monopolize this worker.
-const yieldTask=()=>new Promise(resolve=>setTimeout(resolve,0));
-self.onmessage=async({data:m})=>{
+// Client sends one request at a time. Complete the dedicated worker's
+// atomic revision without timer-clamped per-256-record yields.
+self.onmessage=({data:m})=>{
   try{
     if(m.type==='update'){
       if(m.baseRevision!==revision)throw Error('Spatial revision mismatch');
-      let count=0;
-      for(const id of m.removed){index.removeRoute(id);if(++count%16===0)await yieldTask();}
-      for(const s of m.removedSegments){index.removeSegment(s.routeId,s.segmentId);if(++count%256===0)await yieldTask();}
-      for(const s of m.upserts){index.upsertSegment(s);if(++count%256===0)await yieldTask();}
+      for(const id of m.removed)index.removeRoute(id);
+      for(const s of m.removedSegments)index.removeSegment(s.routeId,s.segmentId);
+      for(const s of m.upserts)index.upsertSegment(s);
       revision=m.revision;
       self.postMessage({id:m.id,revision});
     }else if(m.type==='query'){

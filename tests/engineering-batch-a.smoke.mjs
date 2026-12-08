@@ -306,3 +306,17 @@ test('PERF-03 immutable endpoint projections share coordinates and render index 
  const c={id:'inline',type:'VALVE',geometry:{},metadata:{warnings:['a']}},m={routes:[],components:[c],guides:[]};reconciler.reset(m);assert.equal(reconciler.diff({...m,components:[{...c,metadata:{warnings:['b']}}]}).updated.length,1);
  }finally{e.dispose();}
 });
+
+import {diffSpatialRouteRecords} from '../runtime/engineering/spatial-segment-delta.js';
+import {NormalizedModelStore as ReducedAuthorityStore} from '../editor/normalized-model-store.js';
+test('PERF-03 spatial revisions retain canonical route references and authority resolves child records on demand',()=>{
+ const e=createRouteEngine();try{
+ const id=e.createPolyline(Array.from({length:1001},(_,i)=>({x:i*100,y:0,z:0})),{size:'100'}),a=e.getActiveRoute(),store=new ReducedAuthorityStore(e.getState().model);
+ assert.equal(store.routeRecords.get(id).route,a);assert.equal(store.getRecord(id,'nodes',a.nodes[100].id),a.nodes[100]);
+ const initial=diffSpatialRouteRecords(null,a);assert.equal(initial.upserts.length,1000);assert.equal(initial.upserts[0].b,initial.upserts[1].a);
+ e.moveNode(id,a.nodes[500].id,{dz:20});const b=e.getActiveRoute(),d=diffSpatialRouteRecords(a,b);assert.equal(d.upserts.length,2);assert.equal(d.removedSegments.length,0);assert.equal(d.upserts[0].b,d.upserts[1].a);
+ store.publish(e.getState().model);assert.equal(store.getRecord(id,'nodes',a.nodes[500].id),b.nodes[500]);assert.equal(store.getRecord(id,'nodes',a.nodes[0].id),a.nodes[0]);
+ const reverse=diffSpatialRouteRecords(b,a);assert.equal(reverse.upserts.length,2);assert.equal(reverse.upserts[0].b.z,0);
+ const removed={...b,segments:b.segments.slice(1)};assert.deepEqual(diffSpatialRouteRecords(b,removed).removedSegments,[{routeId:id,segmentId:b.segments[0].id}]);
+ }finally{e.dispose();}
+});

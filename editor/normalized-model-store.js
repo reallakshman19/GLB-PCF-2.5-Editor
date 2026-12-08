@@ -1,5 +1,4 @@
-import {routeAppendChange} from '../core/engineering/route-append-change.js';
-import {localRouteChange,routeDependencies} from '../core/engineering/route-dependencies.js';
+import {routeDependencies} from '../core/engineering/route-dependencies.js';
 const top=['routes','components','guides','connections','specifications'],children=['nodes','segments','engineering'];
 // A single worker-owned record table. Immutable compatibility projections
 // share record objects with the table and are retained by history as needed.
@@ -20,22 +19,17 @@ class RecordTable{
  get(id){return this.records.get(id);}
  view(){return this.projection??=(this.order.map(id=>this.records.get(id)));}
 }
+// Reuse the shared ID-to-position dependency index on first access.
+// Hydration does not create another Map and order vector for every child.
 class RouteRecord{
- constructor(route){this.tables=new Map();this.route=null;this.replace(route);}
- replace(route){
-  if(this.route===route)return;
-  const local=localRouteChange(this.route,route),append=routeAppendChange(this.route,route),index=local?routeDependencies(route):null;
-  for(const key of children){
-   const rows=route[key];if(!Array.isArray(rows)){this.tables.delete(key);continue;}
-   let table=this.tables.get(key);if(!table){table=new RecordTable();this.tables.set(key,table);}
-   const hint=key==='engineering'?'attachments':key;
-   table.replace(rows,local?.[hint],index?.[hint],append&&key!=='engineering'?(key==='nodes'?append.nodeStart:append.segmentStart):null);
-  }
-  this.header=Object.fromEntries(Object.entries(route).filter(([k])=>!children.includes(k)));
-  this.route=route;
+ constructor(route){this.route=route;}
+ replace(route){this.route=route;}
+ get(kind,id){
+  if(!children.includes(kind))return undefined;
+  const positions=routeDependencies(this.route)[kind==='engineering'?'attachments':kind];
+  return this.route[kind]?.[positions.get(id)];
  }
- get(kind,id){return this.tables.get(kind)?.get(id);}
- view(){return this.route??={...this.header,...Object.fromEntries([...this.tables].map(([k,t])=>[k,t.view()]))};}
+ view(){return this.route;}
 }
 // Installed only in the live authority. The local fallback retains the legacy
 // store. No second history, independent mutation queue or speculative writer.
