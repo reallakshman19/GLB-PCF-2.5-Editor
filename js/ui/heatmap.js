@@ -3,7 +3,6 @@ import {buildHeatmapRange,componentHeatmapColor} from '../../geometry/component-
 export {buildHeatmapRange,componentHeatmapColor};
 import * as THREE from 'three';
 import { heatMapColor } from '../../geometry/pipe-geometry.js';
-import { capabilities } from '../../js/capabilities/capability-registry.js';
 
 function setMaterialColor(material, colorHex) {
   if (!material || !material.color) return;
@@ -164,7 +163,8 @@ async function _selfCheck() {
 }
 
 if (typeof window !== 'undefined' && window.__GLB_PCF_DEV__) {
-  _selfCheck().then(({ pass, failures }) => {
+  // Developer UI diagnostics are not a dependency of the production color kernel.
+  Promise.all([_selfCheck(),import('../capabilities/capability-registry.js')]).then(([{pass,failures},{capabilities}])=>{
     if (pass) capabilities.ready('heatmap');
     else capabilities.fail('heatmap', failures);
   });
