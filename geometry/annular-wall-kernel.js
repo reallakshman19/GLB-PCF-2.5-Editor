@@ -1,3 +1,4 @@
+import {perpendicularTeeBuffers} from './perpendicular-tee-buffers.js';
 import {componentOutsideDiameter,pipeInnerRatio} from '../core/engineering/physical-dimensions.js';
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
 const sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z});
@@ -64,5 +65,43 @@ export function valveBuffers(comp,n){
  const g=comp.geometry||{};if(g.valveProfile!=='AXISYMMETRIC'||!finite(g.ep1)||!finite(g.ep2))return null;
  return axialValveBuffers(scene(g.ep1),scene(g.ep2),{body:Number(g.valveBodyOdMm)*.001,bore:Number(g.valveBoreMm)*.001,end:Number(g.valveEndOdMm)*.001,bodyLength:Number(g.valveBodyLengthMm)*.001,endLength:Number(g.valveEndLengthMm)*.001,face:Number(g.faceToFaceMm)*.001},n);
 }
-export const workerGeometryType=c=>['REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER','VALVE','CHECK-VALVE','CONTROL-VALVE','SAFETY-VALVE'].includes(c.type);
-export function componentWallBuffers(c,policy){return c.type.includes('REDUCER')?reducerBuffers(c,policy.reducerRadialSegments):valveBuffers(c,policy.valveRadialSegments);}
+// Tangent intersection, not the circle center. Construct exact circular
+// radial frames in the bend plane; tessellation is common to worker and UI.
+export function bendBuffers(c,policy){
+ const g=c.geometry||{},od=componentOutsideDiameter(c),ratio=pipeInnerRatio(c);
+ if(!finite(g.ep1)||!finite(g.ep2)||!finite(g.cp)||od===null||ratio===null)return null;
+ const a=scene(g.ep1),b=scene(g.ep2),cp=scene(g.cp),d1=sub(cp,a),d2=sub(b,cp),l1=length(d1),l2=length(d2),u=unit(d1),v=unit(d2);
+ if(!u||!v||Math.abs(l1-l2)>1e-6*Math.max(l1,l2))return null;
+ const angle=Math.acos(Math.max(-1,Math.min(1,dot(u,v)))),normal=unit(cross(u,v)),radius=l1/Math.tan(angle/2),outer=od*.0005;
+ if(!normal||angle<1e-6||angle>Math.PI-1e-6||!(radius>outer))return null;
+ const center=add(a,cross(normal,u),radius),radial=unit(sub(a,center)),tangent=cross(normal,radial);
+ const rings=[],n=policy.bendLongitudinalSegments;
+ for(let i=0;i<=n;i++){const t=angle*i/n,r=add(add({x:0,y:0,z:0},radial,Math.cos(t)),tangent,Math.sin(t));rings.push({center:add(center,r,radius),u:r,v:{x:-normal.x,y:-normal.y,z:-normal.z},outer,inner:outer*ratio});}
+ if(length(sub(rings.at(-1).center,b))>1e-6*Math.max(1,l1))return null;
+ const out=annularSweepBuffers(rings,policy.bendRadialSegments);if(out)out.basis='explicit circular tangent elbow wall';return out;
+}
+export function teeBuffers(c,policy){
+ const g=c.geometry||{},od=componentOutsideDiameter(c),ratio=pipeInnerRatio(c),branch=Number(g.branchOdMm),wall=Number(g.branchWallThicknessMm);
+ if(!finite(g.ep1)||!finite(g.ep2)||!finite(g.bp)||od===null||ratio===null||!(branch>0&&wall>0&&wall<branch/2))return null;
+ return perpendicularTeeBuffers(scene(g.ep1),scene(g.ep2),scene(g.bp),od*.0005,od*.0005*ratio,branch*.0005,(branch/2-wall)*.001,policy.teeRadialSegments);
+}
+export function flangePlateBuffers(c,policy){
+ const g=c.geometry||{},od=Number(g.flangeOdMm),id=Number(g.flangeBoreMm),thickness=Number(g.flangeThicknessMm);
+ if(c.type==='BLIND-FLANGE'||String(c.attributes?.SUBTYPE||'').toUpperCase().includes('BLIND')||!finite(g.ep1)||!finite(g.ep2)||!(od>id&&id>0&&thickness>0))return null;
+ const a=scene(g.ep1),b=scene(g.ep2);
+ // The detailed hub/bolt-hole triangulator remains the local production
+ // implementation; never substitute a simplified plate for a longer hub.
+ if(Math.abs(length(sub(a,b))-thickness*.001)>1e-6*Math.max(1,thickness*.001))return null;
+ const out=taperedWallBuffers(a,b,od*.0005,id*.0005,od*.0005,id*.0005,policy.flangeRadialSegments);
+ if(out)out.basis='dimensioned annular flange plate; hub and bolt holes not inferred';return out;
+}
+const bends=new Set(['ELBOW','BEND']),tees=new Set(['TEE','EQUAL-TEE','REDUCING-TEE']),reducers=new Set(['REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER']),valves=new Set(['VALVE','CHECK-VALVE','CONTROL-VALVE','SAFETY-VALVE']);
+export const workerGeometryType=c=>bends.has(c.type)||tees.has(c.type)||reducers.has(c.type)||valves.has(c.type)||c.type==='FLANGE';
+export function componentWallBuffers(c,policy){
+ if(bends.has(c.type))return bendBuffers(c,policy);
+ if(tees.has(c.type))return teeBuffers(c,policy);
+ if(reducers.has(c.type))return reducerBuffers(c,policy.reducerRadialSegments);
+ if(c.type==='FLANGE')return flangePlateBuffers(c,policy);
+ if(valves.has(c.type)){const out=valveBuffers(c,policy.valveRadialSegments);if(out)out.basis='explicit axisymmetric through-bore valve body profile; internal trim and actuator not modeled';return out;}
+ return null;
+}

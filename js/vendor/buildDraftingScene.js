@@ -1,4 +1,4 @@
-import {reducerBuffers,valveBuffers} from '../../geometry/annular-wall-kernel.js';
+import {bendBuffers,flangePlateBuffers,reducerBuffers,valveBuffers} from '../../geometry/annular-wall-kernel.js';
 import {wallGeometry} from '../../geometry/annular-fitting-geometry.js';
 import {axialValveBody,hubFlange} from '../../geometry/dimensioned-fitting-bodies.js';
 import {perpendicularTeeWall} from '../../geometry/perpendicular-tee-wall.js';
@@ -111,7 +111,7 @@ export function buildBendDraft(comp, theme) {
   const radialSegments = fittingPolicy.bendRadialSegments;
   const radius = mmToScene((componentOutsideDiameter(comp)??minBore(comp.geometry.bore)) / 2);
 
-  const geo=(ratio!==null&&circularBendWall(exact,radius,radius*ratio,tubeSegments,radialSegments))||new THREE.TubeGeometry(curve, tubeSegments, radius, radialSegments, false);
+  const geo=wallGeometry(bendBuffers(comp,fittingPolicy))||new THREE.TubeGeometry(curve, tubeSegments, radius, radialSegments, false);
   const mat = new THREE.MeshStandardMaterial({ color: themeColor(theme, 'pipe') });
   const mesh = new THREE.Mesh(geo, mat);
 
@@ -166,7 +166,7 @@ export function buildFlangeDraft(comp, theme) {
    const detailed=hubFlange(a,b,{od:mmToScene(outer),bore:mmToScene(hole),plate:mmToScene(plateThickness),hubBase:mmToScene(Number(g.flangeHubBaseOdMm)),hubEnd:mmToScene(Number(g.flangeHubEndOdMm)),hubLength:mmToScene(Number(g.flangeHubLengthMm)),boltCircle:mmToScene(Number(g.flangeBoltCircleMm)),boltHole:mmToScene(Number(g.flangeBoltHoleMm)),boltCount:Number(g.flangeBoltCount),clock:g.flangeBoltClockDeg==null?NaN:Number(g.flangeBoltClockDeg)},fittingPolicy.flangeRadialSegments);
    if(detailed){const mesh=new THREE.Mesh(detailed,new THREE.MeshStandardMaterial({color:themeColor(theme,'flange')}));setUserData(mesh,comp);return mesh;}
    if(Math.abs(a.distanceTo(b)-mmToScene(plateThickness))<=1e-6*Math.max(1,mmToScene(plateThickness))){
-    const geo=taperedWall(a,b,mmToScene(outer/2),mmToScene(hole/2),mmToScene(outer/2),mmToScene(hole/2),fittingPolicy.flangeRadialSegments);
+    const geo=wallGeometry(flangePlateBuffers(comp,fittingPolicy));
     if(geo){geo.userData.geometryBasis='dimensioned annular flange plate; hub and bolt holes not inferred';const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'flange')}));setUserData(mesh,comp);return mesh;}
    }
   }

@@ -142,3 +142,19 @@ test('last pipe of each wall profile releases cached buffers while detached expo
  exported.dispose();batch.clear();batch.add(c);assert.equal(batch.insulationRoot.parent,group);assert.equal(batch.insulation.size,1);
  }finally{batch.clear();}
 });
+
+import {buildSolidGeometryPacket} from '../runtime/engineering/solid-geometry-packet.js';
+test('B03 worker and production renderer share indexed elbow, tee and flange wall geometry',()=>{
+ const fixtures=[
+  [{id:'bend',type:'ELBOW',geometry:{ep1:{x:0,y:0,z:0},cp:{x:1000,y:0,z:0},ep2:{x:1000,y:0,z:1000},odMm:200,wallThicknessMm:10}},buildBendDraft],
+  [{id:'tee',type:'TEE',geometry:{ep1:{x:-400,y:0,z:0},ep2:{x:400,y:0,z:0},bp:{x:0,y:300,z:0},odMm:200,wallThicknessMm:10,branchOdMm:100,branchWallThicknessMm:5}},buildTeeDraft],
+  [{id:'plate',type:'FLANGE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:0,y:0,z:30},flangeOdMm:250,flangeBoreMm:120,flangeThicknessMm:30}},buildFlangeDraft]
+ ];
+ configureFittingResolution({});
+ for(const [c,build] of fixtures){
+  const mesh=build(c,'NavisDark'),record=buildSolidGeometryPacket([c],{}, {render:true}).records[0],g=record.geometries[0];
+  assert.equal(record.fallback,undefined);assert.deepEqual(g.positions,mesh.geometry.attributes.position.array);assert.deepEqual(Array.from(g.indices),Array.from(mesh.geometry.index.array));assert.ok(wallVolume(mesh.geometry)>0);assert.ok(record.geometryBasis);mesh.geometry.dispose();mesh.material.dispose();
+ }
+ const unknown={...fixtures[0][0],geometry:{...fixtures[0][0].geometry,wallThicknessMm:undefined}};
+ assert.equal(buildSolidGeometryPacket([unknown],{}, {render:true}).records[0].fallback,true);
+});

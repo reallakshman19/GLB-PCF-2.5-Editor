@@ -19,7 +19,7 @@ export function buildSolidGeometryPacket(components,policy,{render=false}={}){
   const positions=render?b.positions:Float64Array.from(b.positions),indices=b.indices,bounds=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
   for(let i=0;i<positions.length;i++){const k=i%3,v=positions[i];bounds[k]=Math.min(bounds[k],v);bounds[k+3]=Math.max(bounds[k+3],v);}
   const normals=render?indexedNormals(positions,indices):null;
-  records.push({id:c.id,geometries:[{positions,indices,bounds,...(normals?{normals}:{})}],parts:[{geometry:0,matrix:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}]});transfers.push(positions.buffer,indices.buffer,...(normals?[normals.buffer]:[]));
+  records.push({id:c.id,geometryBasis:b.basis||null,geometries:[{positions,indices,bounds,...(normals?{normals}:{})}],parts:[{geometry:0,matrix:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}]});transfers.push(positions.buffer,indices.buffer,...(normals?[normals.buffer]:[]));
  }
  return {records,transfers};
 }

@@ -24,8 +24,8 @@ export class LiveFittingGeometry{
   if(g&&g.positions instanceof Float32Array&&g.indices instanceof Uint32Array&&g.normals instanceof Float32Array&&record.parts?.length===1){
    const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(g.positions,3));geometry.setAttribute('normal',new THREE.BufferAttribute(g.normals,3));geometry.setIndex(new THREE.BufferAttribute(g.indices,1));
    geometry.boundingBox=new THREE.Box3(new THREE.Vector3(...g.bounds.slice(0,3)),new THREE.Vector3(...g.bounds.slice(3)));geometry.userData.physicalWall=true;
-   if(c.type.includes('VALVE'))geometry.userData.geometryBasis='explicit axisymmetric through-bore valve body profile; internal trim and actuator not modeled';
-   mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:themeColor(r._theme,c.type.includes('REDUCER')?'pipe':'valve')}));setUserData(mesh,c);mesh.userData.engineeringGeometrySource='worker';this.stats.worker++;
+   if(record.geometryBasis)geometry.userData.geometryBasis=record.geometryBasis;
+   mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:themeColor(r._theme,c.type.includes('VALVE')?'valve':c.type==='FLANGE'?'flange':'pipe')}));setUserData(mesh,c);mesh.userData.engineeringGeometrySource='worker';this.stats.worker++;
   }else{mesh=entry.domain.buildMesh(c,r._theme,{lineDiagram:r._lineDiagram,visualProfile:r._visualProfile});this.stats.local++;if(warning)appLogger.warn('LIVE_GEOMETRY_FALLBACK',{compId:c.id,message:warning});}
   r._attachComponentRoots(c,entry.domain,mesh);
  }
