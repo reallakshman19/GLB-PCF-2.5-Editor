@@ -93,9 +93,9 @@ test('IR subpixel overview reduces rendered triangles but retains physical picki
  const view=page.mesh.geometry;assert.equal(view.userData.renderOnlyOverview,true);
  assert.ok(view.index.count<page.shape.far.index.count);assert.equal(view.index.count/3,8);
  root.updateMatrixWorld(true);
- const ray=new THREE.Raycaster(new THREE.Vector3(.5,1,0),new THREE.Vector3(0,-1,0));
- ray.intersectObject(page.mesh);assert.equal(page.mesh.geometry,view);
- const exp=b.exportGroup();assert.equal(exp.group.children[0].geometry.userData.physicalWall,true);assert.equal(exp.group.children[0].geometry.parameters.radialSegments,16);exp.dispose();
+ const ray=new THREE.Raycaster(new THREE.Vector3(0,1,.5),new THREE.Vector3(0,-1,0));
+ const hit=ray.intersectObject(page.mesh).find(h=>b.hit(h)?.comp.id==='wall');assert.ok(hit,'physical pipe must remain pickable in overview');assert.equal(page.mesh.geometry,view);
+ const exp=b.exportGroup();assert.equal(exp.group.children[0].geometry.userData.physicalWall,true);assert.equal(exp.group.children[0].geometry.index.count,16*8*3);assert.equal(exp.group.children[0].geometry.index.count,page.shape.near.index.count);exp.dispose();
  cam.zoom=100;b.updateLod(cam,600);assert.equal(page.mesh.geometry,page.shape.near);
  }finally{b.clear();}
 });
