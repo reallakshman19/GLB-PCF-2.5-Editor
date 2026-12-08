@@ -17,7 +17,9 @@ export function physicalGeometryFields(values={}){
  }
  const clock=values.flangeBoltClockDeg??values.custom?.flangeBoltClockDeg;if(clock!==null&&clock!==undefined&&clock!==''&&Number.isFinite(Number(clock)))out.flangeBoltClockDeg=Number(clock);
  for(const k of ['supportPlateOffsetMm','supportPlateAzimuthDeg']){const v=own(values,k)?values[k]:values.custom?.[k];if(v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v)))out[k]=Number(v);}
- if((values.supportProfile??values.custom?.supportProfile)==='RECTANGULAR_PLATE')out.supportProfile='RECTANGULAR_PLATE';
+ const supportProfile=own(values,'supportProfile')?values.supportProfile:values.custom?.supportProfile;
+ if(['RECTANGULAR_PLATE','BOX_ASSEMBLY'].includes(supportProfile))out.supportProfile=supportProfile;
+ const assembly=own(values,'supportAssemblySections')?values.supportAssemblySections:values.custom?.supportAssemblySections;if(typeof assembly==='string'&&assembly.trim())out.supportAssemblySections=assembly;
  const profile=own(values,'valveProfile')?values.valveProfile:values.custom?.valveProfile;
  if(['AXISYMMETRIC','SECTIONED','ELLIPTICAL_SECTIONED'].includes(profile))out.valveProfile=profile;
  for(const key of ['valveSections','valveTrimSections']){const sections=own(values,key)?values[key]:values.custom?.[key];if(typeof sections==='string'&&sections.trim())out[key]=sections;}

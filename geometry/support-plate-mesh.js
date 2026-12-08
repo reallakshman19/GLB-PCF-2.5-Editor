@@ -1,8 +1,13 @@
 import * as THREE from 'three';
+import {supportAssembly} from './support-assembly-kernel.js';
+import {wallGeometry} from './annular-fitting-geometry.js';
 import {supportPlateProfile} from '../core/engineering/support-plate.js';
 import {toThree,SCALE} from './pipe-geometry.js';
 import {setUserData,themeColor} from '../js/vendor/buildDraftingScene.js';
 export function buildSupportPlate(c,theme){
+ if(c.geometry?.supportProfile==='BOX_ASSEMBLY'){
+  const buffers=supportAssembly(c,{mesh:true}),geo=wallGeometry(buffers);if(!geo)return null;geo.userData.physicalSolid=true;const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'generic')}));setUserData(mesh,c);return mesh;
+ }
  const p=supportPlateProfile(c);if(!p)return null;
  // Scene X is model Y, scene Y is elevation, scene Z is model X.
  const geo=new THREE.BoxGeometry(p.width*SCALE,p.thickness*SCALE,p.length*SCALE);

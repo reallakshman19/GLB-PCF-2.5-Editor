@@ -416,3 +416,14 @@ test('C05 live jacket ownership is independent of metal, follows LOD and exports
   overview.add(c,mesh,null,{...policy,showPipeInsulation:0});assert.equal(overview.entries.get(c.id).jacket,null);
  }finally{overview.clear();mesh.geometry.dispose();mesh.material.dispose();}
 });
+
+import {supportAssembly as physicalAssembly} from '../geometry/support-assembly-kernel.js';
+test('C08 orthogonal support assembly unions overlapping parts, preserves restraint independence and rotates physical vertices',()=>{
+ const c={id:'assembly',type:'SUPPORT',geometry:{origin:{x:100,y:200,z:300},supportProfile:'BOX_ASSEMBLY',supportPlateAzimuthDeg:0,supportAssemblySections:'0,0,-10,200,100,20;0,0,-50,40,40,100'},attributes:{'MATERIAL-DENSITY-KG-M3':7850},metadata:{restraints:[{kind:'REST',direction:'Z',frame:'GLOBAL'}]}};
+ const expected=(200*100*20+40*40*100-40*40*20)*1e-9,b=physicalAssembly(c,{mesh:true}),mesh=buildSupportPlate(c,'NavisDark');
+ assert.ok(Math.abs(b.metalVolumeM3-expected)<1e-12);assert.ok(Math.abs(wallVolume(mesh.geometry)-expected)<1e-8);assert.equal(componentQuantities(c).metalVolumeM3,b.metalVolumeM3);
+ const rotated=rotateLegacy(c,rigidRotation(c.geometry.origin,{x:1,y:2,z:3},43).point,rigidRotation(c.geometry.origin,{x:1,y:2,z:3},43).vector);
+ assert.equal(physicalAssembly(rotated).metalVolumeM3,b.metalVolumeM3);assert.deepEqual(rotated.metadata.restraints,c.metadata.restraints);
+ const invalid={...c,geometry:{...c.geometry,supportAssemblySections:'0,0,0,100,0,20'}};assert.equal(physicalAssembly(invalid),null);assert.equal(componentQuantities(invalid).metalVolumeM3,null);assert.equal(buildSupportPlate(invalid,'NavisDark'),null);
+ mesh.geometry.dispose();mesh.material.dispose();
+});

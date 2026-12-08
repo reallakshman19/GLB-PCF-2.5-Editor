@@ -1,4 +1,5 @@
 import {fittingInsulationVolume,hasFittingInsulationKernel} from '../../geometry/fitting-insulation-kernel.js';
+import {supportAssembly} from '../../geometry/support-assembly-kernel.js';
 import {supportPlateProfile} from './support-plate.js';
 import {reducerProfile} from '../../geometry/annular-wall-kernel.js';
 // Engineering quantities in explicit SI units. Unknown is null, never zero.
@@ -44,6 +45,7 @@ export function componentQuantities(c){
    }
   }
  }else if(c.type==='SUPPORT'){
+  const assembly=supportAssembly(c);if(assembly){q.metalVolumeM3=assembly.metalVolumeM3;q.externalAreaM2=assembly.externalAreaM2;}
   const plate=supportPlateProfile(c);if(plate){const {length:l,width:w,thickness:t}=plate;q.metalVolumeM3=l*w*t/1e9;q.externalAreaM2=2*(l*w+l*t+w*t)/1e6;}
  }
  if(hasFittingInsulationKernel(c)){if(thickness===0)q.insulationVolumeM3=0;else if(thickness>0)q.insulationVolumeM3=fittingInsulationVolume(c);}
