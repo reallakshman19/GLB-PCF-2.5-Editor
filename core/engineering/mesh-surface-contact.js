@@ -44,7 +44,7 @@ function* query(node,b,tolerance){
  if(node.items){for(const item of node.items)if(overlap(item.bounds,b,tolerance))yield item;}
  else{yield* query(node.left,b,tolerance);yield* query(node.right,b,tolerance);}
 }
-function triangles(entity,geometries){
+export function triangles(entity,geometries){
  const out=[];
  for(const part of entity.parts){
   const g=geometries[part.geometry],p=g.positions,idx=g.indices,m=part.matrix;

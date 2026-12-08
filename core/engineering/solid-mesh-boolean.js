@@ -1,0 +1,29 @@
+import {closedTriangleShell} from './closed-shell-containment.js';
+import {booleanBoundaryPolygons,signedTrianglesVolume} from './mesh-boolean-bsp.js';
+import {conformBooleanBoundary,orientedClosedIndices} from './mesh-boolean-output.js';
+const local=(rows,origin)=>rows.map(({points})=>({points:points.map(p=>p.map((v,i)=>v-origin[i]))}));
+const orient=rows=>signedTrianglesVolume(rows)<0?rows.map(r=>({points:r.points.slice().reverse()})):rows;
+const unresolved=warning=>({complete:false,warning,positions:[],indices:[],volumeM3:null});
+export function solidMeshBoolean(a,b,operation,{tolerance=1e-7,maxWork=2000000}={}){
+ if(!['union','intersection','difference'].includes(operation))return unresolved('Unknown Boolean operation');
+ if(!(tolerance>0&&Number.isFinite(tolerance)&&maxWork>0))return unresolved('Invalid numerical tolerance or work limit');
+ if(!closedTriangleShell(a,tolerance)||!closedTriangleShell(b,tolerance))return unresolved('Input is not a single consistently oriented closed shell; source geometry retained');
+ const origin=a[0].points[0],left=orient(local(a,origin)),right=orient(local(b,origin));let work=0;
+ const av=signedTrianglesVolume(left),bv=signedTrianglesVolume(right),ctx={eps:tolerance,consume(n){work+=n;if(work>maxWork)throw Error('Configured Boolean work limit reached; source geometry retained');}};
+ if(!(av>tolerance**3&&bv>tolerance**3))return unresolved('Input shell has unresolved material volume');
+ try{
+  const polygons=booleanBoundaryPolygons(left,right,operation,ctx),mesh=conformBooleanBoundary(polygons,ctx);
+  if(!orientedClosedIndices(mesh.indices))return unresolved('Boolean boundary did not resolve to a closed oriented mesh; source geometry retained');
+  const faces=[];for(let i=0;i<mesh.indices.length;i+=3)faces.push({points:mesh.indices.slice(i,i+3).map(id=>mesh.points[id])});
+  const volume=signedTrianglesVolume(faces),limit=operation==='union'?av+bv:operation==='difference'?av:Math.min(av,bv),roundoff=Math.max(tolerance**3,limit*1e-7);
+  if(!Number.isFinite(volume)||volume< -roundoff||volume>limit+roundoff)return unresolved('Boolean material volume inconsistent with source shells');
+  return {complete:true,positions:mesh.points.flatMap(p=>p.map((v,i)=>v+origin[i])),indices:mesh.indices,volumeM3:Math.max(0,volume),work,basis:'oriented BSP tessellated boundary; metres, scene XYZ'};
+ }catch(e){return unresolved(e.message);}
+}
+export function booleanMeshObj(result,operation){
+ if(!result.complete)throw Error(result.warning);
+ const rows=['# Engineering tessellated solid Boolean; coordinates in metres, scene XYZ','# Operation: '+operation,'# Material volume m3: '+result.volumeM3,'o boolean_'+operation];
+ for(let i=0;i<result.positions.length;i+=3)rows.push('v '+result.positions.slice(i,i+3).join(' '));
+ for(let i=0;i<result.indices.length;i+=3)rows.push('f '+result.indices.slice(i,i+3).map(v=>v+1).join(' '));
+ return rows.join('\n')+'\n';
+}

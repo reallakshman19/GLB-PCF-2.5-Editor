@@ -132,3 +132,26 @@ test('C02 explicit node continuation is independent of array tail; unknown elbow
  assert.equal(next.segments.at(-1).from,r.nodes[1].id);assert.equal(next.segments[0],r.segments[0]);assert.equal(next.segments[1],r.segments[1]);assert.equal(next.engineering[0].ports,undefined);assert.match(next.engineering[0].warning,/retained/);
  }finally{e.dispose();}
 });
+
+import {solidMeshBoolean,booleanMeshObj} from '../core/engineering/solid-mesh-boolean.js';
+import {orientedClosedIndices} from '../core/engineering/mesh-boolean-output.js';
+function c04Prism(p,faces,z=0,Z=1){const n=p.length,points=[...p.map(([x,y])=>[x,y,z]),...p.map(([x,y])=>[x,y,Z])],tris=[];
+ for(const f of faces)tris.push(f.slice().reverse(),f.map(i=>i+n));
+ for(let i=0;i<n;i++){const j=(i+1)%n;tris.push([i,j,j+n],[i,j+n,i+n]);}
+ return tris.map(f=>({points:f.map(i=>points[i])}));}
+const c04Box=(x,y,z,X,Y,Z)=>c04Prism([[x,y],[X,y],[X,Y],[x,Y]],[[0,1,2],[0,2,3]],z,Z);
+test('C04 solid mesh Boolean outputs closed indexed union, intersection and difference for concave shell',()=>{
+ const a=c04Prism([[0,0],[2,0],[2,1],[1,1],[1,2],[0,2]],[[0,1,2],[0,2,3],[0,3,5],[3,4,5]]),b=c04Box(.5,.5,0,1.5,1.5,1);
+ for(const [op,volume] of [['intersection',.75],['union',3.25],['difference',2.25]]){
+  const r=solidMeshBoolean(a,b,op);assert.equal(r.complete,true,r.warning);assert.ok(orientedClosedIndices(r.indices));assert.ok(Math.abs(r.volumeM3-volume)<1e-7,op+' '+r.volumeM3);assert.ok(booleanMeshObj(r,op).includes('\nf '));
+ }
+ assert.equal(solidMeshBoolean(a.slice(1),b,'union').complete,false);
+ assert.equal(solidMeshBoolean(a,b,'union',{maxWork:1}).complete,false);
+});
+test('C04 identical, disjoint, contained and rotated large-coordinate Boolean meshes',()=>{
+ const a=c04Box(0,0,0,2,2,2),b=c04Box(.5,.5,.5,1,1,1),d=c04Box(3,0,0,4,1,1);
+ const near=(r,v)=>{assert.equal(r.complete,true,r.warning);assert.ok(orientedClosedIndices(r.indices));assert.ok(Math.abs(r.volumeM3-v)<1e-7,String(r.volumeM3));};
+ near(solidMeshBoolean(a,a,'intersection'),8);near(solidMeshBoolean(a,a,'difference'),0);near(solidMeshBoolean(a,d,'union'),9);near(solidMeshBoolean(a,d,'intersection'),0);near(solidMeshBoolean(a,b,'difference'),7.875);
+ const transform=t=>t.map(({points})=>({points:points.map(([x,y,z])=>[1e5+(x-y)/Math.SQRT2,2e5+(x+y)/Math.SQRT2,3e5+z])}));
+ near(solidMeshBoolean(transform(a),transform(c04Box(1,1,1,3,3,3)),'intersection'),1);
+});

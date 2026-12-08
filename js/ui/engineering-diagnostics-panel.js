@@ -2,7 +2,7 @@ import {attachSolidContactAction} from './engineering-solid-contact-panel.js';
 import {EngineeringInventoryClient} from '../../runtime/engineering/inventory-client.js';
 import {EngineeringDiagnostics} from '../../core/engineering/network-diagnostics.js';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
-export function attachDiagnosticsPanel(button,engine,scheduler,getSolidSnapshot){
+export function attachDiagnosticsPanel(button,engine,scheduler,getSolidSnapshot,runtimeSettings){
  if(!button)return ()=>{};
  const client=new EngineeringInventoryClient({scheduler,service:'diagnostics',workerFactory:()=>new Worker(new URL('../../runtime/engineering/diagnostics-worker.js',import.meta.url),{type:'module'}),createLocal:()=>new EngineeringDiagnostics()});
  let dialog=null,epoch=0,closed=false,disposeSolid=()=>{};
@@ -13,7 +13,7 @@ export function attachDiagnosticsPanel(button,engine,scheduler,getSolidSnapshot)
   const title=el('h3','Engineering connectivity and pipe clearance'),summary=el('p','Analyzing snapshot…'),body=el('div'),close=el('button','Close');
   body.style.maxHeight='55vh';body.style.overflow='auto';close.onclick=()=>dialog.close();
   dialog.append(title,summary,body,close);document.body.append(dialog);dialog.addEventListener('close',()=>{epoch++;disposeSolid();dialog?.remove();dialog=null;},{once:true});dialog.show();
-  disposeSolid=attachSolidContactAction(dialog,{getSnapshot:getSolidSnapshot,scheduler,isCurrent:()=>!closed&&id===epoch});
+  disposeSolid=attachSolidContactAction(dialog,{getSnapshot:getSolidSnapshot,scheduler,settings:runtimeSettings,isCurrent:()=>!closed&&id===epoch});
   const recover=el('button','Recover historical fitting ports'),recovery=el('p','');dialog.append(recover,recovery);recover.onclick=async()=>{recover.disabled=true;try{const result=await engine.executeAsync({type:'RECOVER_LEGACY_FITTINGS',payload:{},meta:{source:'engineering-diagnostics'}},{isCurrent:()=>!closed&&id===epoch});if(result&&!closed&&id===epoch){const d=engine.getState().diagnostics;recovery.textContent=(d.legacyFittingRecovery||0)+' historical fittings recovered. '+(d.networkWarnings||[]).slice(0,8).join('; ');}}catch(e){recovery.textContent=e.message;}finally{recover.disabled=false;}};
   try{
    const result=await client.report(snapshot);if(closed||id!==epoch)return;
