@@ -1,6 +1,7 @@
 import {derivedMeshRecord} from '../../core/engineering/derived-solid.js';
 import {componentOutsideDiameter,pipeInnerRatio} from '../../core/engineering/physical-dimensions.js';
 import {componentWallBuffers,workerGeometryType,taperedWallBuffers} from '../../geometry/annular-wall-kernel.js';
+import {supportPrism} from '../../geometry/support-polygon-prism.js';
 import {supportAssembly} from '../../geometry/support-assembly-kernel.js';
 import {supportPlateProfile} from '../../core/engineering/support-plate.js';
 import {componentToGeometryView} from '../../core/geometry/geometry-view.js';
@@ -21,6 +22,7 @@ export function physicalDxfMesh(component,graph,policy){
   return {vertices,indices:m.indices};
  }
  if(c.type==='SUPPORT'){
+  if(g.supportProfile==='POLYGON_PRISM'){const b=supportPrism(c,{mesh:true});return b&&fromBuffers(b,b.origin);}
   if(g.supportProfile==='BOX_ASSEMBLY'){const b=supportAssembly(c,{mesh:true});return b&&fromBuffers(b,b.origin);}
   const p=supportPlateProfile(c);if(!p)return null;
   const b=supportAssembly({...c,geometry:{...g,supportProfile:'BOX_ASSEMBLY',supportAssemblySections:[0,0,g.supportPlateOffsetMm,p.length,p.width,p.thickness].join(',')}},{mesh:true});

@@ -29,7 +29,7 @@ export function rotatedPhysicalFields(g,vector){
   const ref=radialReference(g.ep1,g.ep2,g.fittingRadialReference);
   if(ref)out.fittingRadialReference=vector(ref);
  }
- if(['RECTANGULAR_PLATE','BOX_ASSEMBLY'].includes(g.supportProfile)){
+ if(['RECTANGULAR_PLATE','BOX_ASSEMBLY','POLYGON_PRISM'].includes(g.supportProfile)){
   const frame=plateDirections(g);if(frame){out.supportPlateNormal=vector(frame.normal);out.supportPlateLengthDirection=vector(frame.direction);}
  }
  if(finiteVector(g.reducerAxis))out.reducerAxis=vector(g.reducerAxis);

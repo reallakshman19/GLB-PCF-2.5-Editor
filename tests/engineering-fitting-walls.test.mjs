@@ -507,3 +507,9 @@ test('G03E2 production capture reuses unchanged solids, detects mutation and pol
  b.geometry.ep2.y=250;s=await session.capture([a,b],domain,null,{policy});assert.equal(s.captureStats.capturedComponents,1);assert.equal(s.captureStats.reusedComponents,1);
  s=await session.capture([a,b],domain,null,{policy:{...policy,solidContactPipeRadialSegments:32}});assert.equal(s.captureStats.capturedComponents,2);assert.ok(s.entities.some(e=>e.id==='insulation:b'));
 });
+
+import {buildSupportPlate as buildPolygonSupport} from '../geometry/support-plate-mesh.js';
+test('G03D2 actual support renderer uses closed concave authored prism and exact volume',()=>{
+ const c={id:'L-support',type:'SUPPORT',geometry:{origin:{x:100,y:200,z:300},supportProfile:'POLYGON_PRISM',supportPrismVertices:'0,0;200,0;200,50;50,50;50,150;0,150',supportPlateThicknessMm:20,supportPlateOffsetMm:0,supportPlateAzimuthDeg:0},attributes:{}};
+ const mesh=buildPolygonSupport(c,'NavisDark');try{assert.ok(mesh.geometry.userData.physicalSolid);assert.ok(Math.abs(wallVolume(mesh.geometry)-.0003)<1e-10);assert.equal(mesh.geometry.index.count,60);}finally{mesh.geometry.dispose();mesh.material.dispose();}
+});
