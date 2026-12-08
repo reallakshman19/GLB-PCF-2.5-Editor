@@ -1,3 +1,4 @@
+import {parseValveSections} from './valve-section-profile.js';
 import {hubFlangeBuffers} from './hub-flange-buffers.js';
 import {perpendicularTeeBuffers} from './perpendicular-tee-buffers.js';
 import {componentOutsideDiameter,pipeInnerRatio} from '../core/engineering/physical-dimensions.js';
@@ -63,7 +64,14 @@ export function reducerProfile(comp){
 export function reducerBuffers(comp,n){const r=reducerProfile(comp);return r?taperedWallBuffers(r.a,r.b,r.outerA,r.innerA,r.outerB,r.innerB,n,r.axis):null;
 }
 export function valveBuffers(comp,n){
- const g=comp.geometry||{};if(g.valveProfile!=='AXISYMMETRIC'||!finite(g.ep1)||!finite(g.ep2))return null;
+ const g=comp.geometry||{};if(!finite(g.ep1)||!finite(g.ep2))return null;
+ if(g.valveProfile==='SECTIONED'){
+  const a=scene(g.ep1),b=scene(g.ep2),f=frame(a,b),face=Number(g.faceToFaceMm),rows=parseValveSections(g.valveSections,face);
+  if(!f||!rows||Math.abs(face*.001-f.length)>1e-6)return null;
+  const out=annularSweepBuffers(rows.map(r=>({center:add(a,f.dir,r.station*.001),u:f.u,v:f.v,outer:r.od*.0005,inner:r.id*.0005})),n);
+  if(out)out.basis='explicit axial section table: valve body and bore only; bonnet, actuator and trim not inferred';return out;
+ }
+ if(g.valveProfile!=='AXISYMMETRIC')return null;
  return axialValveBuffers(scene(g.ep1),scene(g.ep2),{body:Number(g.valveBodyOdMm)*.001,bore:Number(g.valveBoreMm)*.001,end:Number(g.valveEndOdMm)*.001,bodyLength:Number(g.valveBodyLengthMm)*.001,endLength:Number(g.valveEndLengthMm)*.001,face:Number(g.faceToFaceMm)*.001},n);
 }
 // Tangent intersection, not the circle center. Construct exact circular
@@ -104,6 +112,6 @@ export function componentWallBuffers(c,policy){
  if(tees.has(c.type))return teeBuffers(c,policy);
  if(reducers.has(c.type))return reducerBuffers(c,policy.reducerRadialSegments);
  if(c.type==='FLANGE')return flangePlateBuffers(c,policy);
- if(valves.has(c.type)){const out=valveBuffers(c,policy.valveRadialSegments);if(out)out.basis='explicit axisymmetric through-bore valve body profile; internal trim and actuator not modeled';return out;}
+ if(valves.has(c.type)){const out=valveBuffers(c,policy.valveRadialSegments);if(out&&!out.basis)out.basis='explicit axisymmetric through-bore valve body profile; internal trim and actuator not modeled';return out;}
  return null;
 }

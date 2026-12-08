@@ -18,7 +18,9 @@ export function physicalGeometryFields(values={}){
  const clock=values.flangeBoltClockDeg??values.custom?.flangeBoltClockDeg;if(clock!==null&&clock!==undefined&&clock!==''&&Number.isFinite(Number(clock)))out.flangeBoltClockDeg=Number(clock);
  for(const k of ['supportPlateOffsetMm','supportPlateAzimuthDeg']){const v=own(values,k)?values[k]:values.custom?.[k];if(v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v)))out[k]=Number(v);}
  if((values.supportProfile??values.custom?.supportProfile)==='RECTANGULAR_PLATE')out.supportProfile='RECTANGULAR_PLATE';
- if(values.valveProfile==='AXISYMMETRIC')out.valveProfile=values.valveProfile;
+ const profile=own(values,'valveProfile')?values.valveProfile:values.custom?.valveProfile;
+ if(['AXISYMMETRIC','SECTIONED'].includes(profile))out.valveProfile=profile;
+ const sections=own(values,'valveSections')?values.valveSections:values.custom?.valveSections;if(typeof sections==='string'&&sections.trim())out.valveSections=sections;
  const axis=values.reducerAxis;if(axis&&[axis.x,axis.y,axis.z].every(Number.isFinite)&&Math.hypot(axis.x,axis.y,axis.z)>0)out.reducerAxis={x:axis.x,y:axis.y,z:axis.z};
  return out;
 }

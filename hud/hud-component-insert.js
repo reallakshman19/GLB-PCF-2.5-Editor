@@ -78,7 +78,7 @@ export function applyResolverResult(insertContext = {}, result = null) {
   // match. Keep genuinely manual dimensions only when explicitly manual.
   const legacyManual=!insertContext.manualFields&&String(insertContext.provenance||'').toLowerCase()==='manual',manual=insertContext.manualFields||{},prior=legacyManual?physicalGeometryFields(insertContext):physicalGeometryFields(manual);
   const keepManual=legacyManual||Object.keys(manual).length>0,retained={...insertContext};
-  for(const k of [...PHYSICAL_DIMENSION_FIELDS,'odMm','flangeBoltClockDeg','valveProfile','reducerAxis','length','branchLength','weight'])if(!legacyManual&&!Object.hasOwn(manual,k))delete retained[k];
+  for(const k of [...PHYSICAL_DIMENSION_FIELDS,'odMm','flangeBoltClockDeg','valveProfile','valveSections','reducerAxis','length','branchLength','weight'])if(!legacyManual&&!Object.hasOwn(manual,k))delete retained[k];
   Object.assign(retained,manual);
   insertContext=retained;
   if (!result?.ok || !result?.resolved) {
@@ -200,7 +200,7 @@ export function commitInsertDraft(insertContext, shellApi) {
 }
 
 export function editInsertionField(ctx,field,value,shellApi){
- const dimensions=new Set([...PHYSICAL_DIMENSION_FIELDS,'odMm','flangeBoltClockDeg','valveProfile','length','branchLength','weight']);
+ const dimensions=new Set([...PHYSICAL_DIMENSION_FIELDS,'odMm','flangeBoltClockDeg','valveProfile','valveSections','length','branchLength','weight']);
  if(dimensions.has(field))return {...ctx,[field]:value,manualFields:{...(ctx.manualFields||{}),[field]:value},provenance:'manual',warnings:ctx.warnings||[]};
  if(['stationMm','pipingClass','insulation','isonote','supportName','eccentricFacing'].includes(field))return {...ctx,[field]:value};
  // Dimensions authored for a different size, subtype or catalog row must not

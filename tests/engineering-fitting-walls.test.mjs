@@ -208,3 +208,16 @@ test('C05 reducer and tee jackets share physical export and quantity basis; unsu
  assert.equal(componentQuantities(bad).insulationVolumeM3,null);assert.equal(componentQuantities({...r,attributes:{'INSULATION-THICKNESS':0}}).insulationVolumeM3,0);
  }finally{out.dispose();}
 });
+
+import {setEngineeringProperty as editPhysicalProperty} from '../core/engineering/engineering-properties.js';
+import {physicalGeometryFields as editedPhysicalFields} from '../core/engineering/physical-dimensions.js';
+test('C03-R explicit valve axial section table shares physical body geometry with worker; no inferred missing dimensions',()=>{
+ const c={id:'sectioned-valve',type:'VALVE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:300,y:0,z:0},faceToFaceMm:300,valveProfile:'SECTIONED',valveSections:'0,120,100;50,120,90;100,200,80;200,200,80;250,120,90;300,120,100'},attributes:{SUBTYPE:'GATE'}};
+ const record=buildSolidGeometryPacket([c],{}, {render:true}).records[0],mesh=buildValveDraft(c,'NavisDark');
+ assert.match(record.geometryBasis,/axial section table/);assert.deepEqual(record.geometries[0].positions,mesh.geometry.attributes.position.array);assert.ok(wallVolume(mesh.geometry)>0);
+ for(const valveSections of ['0,120,100;200,200,80','0,100,120;300,200,80','0,120,100;0,200,80;300,200,80']){
+  const bad={...c,geometry:{...c.geometry,valveSections}};assert.equal(buildSolidGeometryPacket([bad],{}, {render:true}).records[0].fallback,true);
+ }
+ const properties={valveBodyOdMm:180,custom:{valveBodyOdMm:170}};editPhysicalProperty(properties,'valveBodyOdMm',220);assert.equal(editedPhysicalFields(properties).valveBodyOdMm,220);assert.equal(properties.custom.valveBodyOdMm,undefined);
+ editPhysicalProperty(properties,'valveProfile','SECTIONED');editPhysicalProperty(properties,'valveSections',c.geometry.valveSections);assert.equal(editedPhysicalFields(properties).valveSections,c.geometry.valveSections);
+});

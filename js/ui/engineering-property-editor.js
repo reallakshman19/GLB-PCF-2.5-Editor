@@ -2,6 +2,7 @@ import {applicableProperties,propertySchemaWarning} from '../../core/engineering
 import {appendSpecificationEditor} from './engineering-specification-editor.js';
 import {createCommand,CommandTypes} from '../../editor/command-types.js';
 const standard=[['size','Pipe size'],['schedule','Schedule'],['pipingClass','Piping class'],['rating','Pressure rating'],['material','Material'],['insulation','Insulation spec'],['insulationThickness','Insulation thickness (mm)'],['isonote','ISONOTE'],['materialDensityKgM3','Material density (kg/m³)'],['fluidDensityKgM3','Contents density (kg/m³)'],['insulationDensityKgM3','Insulation density (kg/m³)'],['dryMassKg','Explicit dry mass (kg)']];
+const valveFields=[['valveProfile','Valve physical body profile'],['faceToFaceMm','Face-to-face (mm)'],['valveBodyOdMm','Body OD (mm)'],['valveBoreMm','Through bore (mm)'],['valveEndOdMm','End OD (mm)'],['valveBodyLengthMm','Body length (mm)'],['valveEndLengthMm','End length (mm)'],['valveSections','Axial sections (station, OD, ID in mm)']];
 const plateFields=[['supportProfile','Support physical profile'],['supportPlateLengthMm','Plate length (mm)'],['supportPlateWidthMm','Plate width (mm)'],['supportPlateThicknessMm','Plate thickness (mm)'],['supportPlateOffsetMm','Plate center elevation offset (mm)'],['supportPlateAzimuthDeg','Plate azimuth (degrees from +X)']];
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 function field(label,control){const row=el('label');row.style.display='grid';row.style.gap='3px';row.style.margin='6px 0';row.append(el('span',label),control);return row;}
@@ -17,7 +18,7 @@ export function appendEngineeringPropertyEditor(container,component,engine,{onCh
   const title=el('div','Engineering properties');title.className='panel-section-title';root.append(title);
   const scope=el('select');scope.append(option('component','Selected component'),option('route','Entire pipeline / route'));
   const key=el('select');const customKey=el('input');customKey.placeholder='Custom field name';
-  const value=el('input'),enumValue=el('select'),type=el('select');enumValue.hidden=true;enumValue.setAttribute('aria-label','Declared choices');type.append(option('text','Text'),option('number','Number'),option('boolean','Boolean'));
+  const value=el('input'),sections=el('textarea'),enumValue=el('select'),type=el('select');enumValue.hidden=true;enumValue.setAttribute('aria-label','Declared choices');type.append(option('text','Text'),option('number','Number'),option('boolean','Boolean'));
   const status=el('div');status.setAttribute('aria-live','polite');
   const apply=el('button','Apply property'),inherit=el('button','Clear local override');apply.type=inherit.type='button';
   const custom=el('div');custom.append(field('Custom field',customKey));
@@ -30,7 +31,7 @@ export function appendEngineeringPropertyEditor(container,component,engine,{onCh
   function fieldKey(){return key.value==='__custom_field__'?customKey.value.trim():key.value;}
   function populate(){
     const old=key.value,{spec,local}=getSource();
-    const available=component.type==='SUPPORT'&&scope.value==='component'?[...standard,...plateFields]:standard,declared=definitions(),known=new Set([...available.map(([k])=>k),...declared.map(d=>d.key)]);
+    const available=scope.value==='component'?[...standard,...(component.type==='SUPPORT'?plateFields:component.type.includes('VALVE')?valveFields:[])]:standard,declared=definitions(),known=new Set([...available.map(([k])=>k),...declared.map(d=>d.key)]);
     key.replaceChildren(...available.filter(([k])=>scope.value!=='route'||k!=='dryMassKg').map(([k,l])=>option(k,l)),...declared.filter(d=>!available.some(([s])=>s===d.key)).map(d=>option(d.key,d.label+(d.unit?' ('+d.unit+')':''))),...Object.keys({...spec.custom,...local.custom}).filter(k=>!known.has(k)).map(k=>option(k,k)),option('__custom_field__','+ New custom field'));
     if([...key.options].some(o=>o.value===old))key.value=old;
     refresh();
@@ -38,15 +39,15 @@ export function appendEngineeringPropertyEditor(container,component,engine,{onCh
   function refresh(){
     const k=fieldKey(),{spec,local}=getSource(),own=local[k]??local.custom?.[k],inherited=spec[k]??spec.custom?.[k],v=own??inherited??'';
     custom.hidden=key.value!=='__custom_field__';inherit.hidden=scope.value==='route'&&!engine.getRoutes().find(r=>r.id===routeId)?.specTemplateId;
-    const def=definitions().find(d=>d.key===k)||(k==='supportProfile'?{type:'enum',choices:['RECTANGULAR_PLATE']}:null),warning=propertySchemaWarning(def,v);enumValue.hidden=def?.type!=='enum';value.hidden=!enumValue.hidden;
-    enumValue.replaceChildren(...(def?.type==='enum'?['',...def.choices,...(v!==''&&!def.choices.includes(String(v))?[String(v)]:[])].map(x=>option(x,x||'Choose value')):[]));enumValue.value=String(v);type.value=def?(def.type==='enum'?'text':def.type):['materialDensityKgM3','fluidDensityKgM3','insulationDensityKgM3','dryMassKg','insulationThickness'].includes(k)||k.startsWith('supportPlate')||typeof v==='number'?'number':typeof v==='boolean'?'boolean':'text';value.value=String(v);
+    const def=definitions().find(d=>d.key===k)||(k==='valveProfile'?{type:'enum',choices:['AXISYMMETRIC','SECTIONED']}:k==='supportProfile'?{type:'enum',choices:['RECTANGULAR_PLATE']}:null),warning=propertySchemaWarning(def,v);enumValue.hidden=def?.type!=='enum';value.hidden=!enumValue.hidden||k==='valveSections';sections.hidden=k!=='valveSections';sections.value=k==='valveSections'?String(v):'';sections.rows=6;sections.placeholder='One row per axial station: station, outside diameter, inside diameter (mm)';sections.setAttribute('aria-label','Valve axial section rows');
+    enumValue.replaceChildren(...(def?.type==='enum'?['',...def.choices,...(v!==''&&!def.choices.includes(String(v))?[String(v)]:[])].map(x=>option(x,x||'Choose value')):[]));enumValue.value=String(v);type.value=def?(def.type==='enum'?'text':def.type):['materialDensityKgM3','fluidDensityKgM3','insulationDensityKgM3','dryMassKg','insulationThickness'].includes(k)||k.startsWith('supportPlate')||valveFields.some(([key])=>key===k&&k.endsWith('Mm'))||typeof v==='number'?'number':typeof v==='boolean'?'boolean':'text';value.value=String(v);
     type.disabled=!!def;status.textContent=(scope.value==='route'?'Route default':own===undefined?'Inherited from route':'Local value')+(warning?' · '+warning:'');
   }
   scope.addEventListener('change',populate);key.addEventListener('change',refresh);
   async function submit(clear){
     try{
       const k=fieldKey();if(!k)throw Error('Enter a field name');
-      let v=clear?null:enumValue.hidden?value.value:enumValue.value;
+      let v=clear?null:k==='valveSections'?sections.value:enumValue.hidden?value.value:enumValue.value;
       if(!clear&&type.value==='number'){if(!value.value.trim()||!Number.isFinite(Number(v)))throw Error('Enter a valid number');v=Number(v);}
       if(!clear&&type.value==='boolean'){if(!/^(true|false)$/i.test(v))throw Error('Enter true or false');v=v.toLowerCase()==='true';}
       const target=scope.value==='route'?{}:id?{id}:{segmentId};
@@ -55,6 +56,6 @@ export function appendEngineeringPropertyEditor(container,component,engine,{onCh
     }catch(e){status.textContent=e.message;}
   }
   apply.addEventListener('click',()=>submit(false));inherit.addEventListener('click',()=>submit(true));
-  root.append(field('Scope',scope),field('Property',key),custom,field('Value type',type),field('Value',value),enumValue,apply,inherit,status);
+  root.append(field('Scope',scope),field('Property',key),custom,field('Value type',type),field('Value',value),sections,enumValue,apply,inherit,status);
   container.append(root);populate();appendSpecificationEditor(container,engine,routeId,{onChange,isCurrent});
 }

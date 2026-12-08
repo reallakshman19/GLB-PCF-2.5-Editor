@@ -1,3 +1,5 @@
+import {PHYSICAL_DIMENSION_FIELDS} from './physical-dimensions.js';
+const physical=new Set([...PHYSICAL_DIMENSION_FIELDS,'odMm','valveProfile','valveSections','flangeBoltClockDeg','supportProfile','supportPlateOffsetMm','supportPlateAzimuthDeg']);
 // Shared engineering attributes; class is not the same as pressure rating.
 const fields={size:'SIZE',schedule:'SCHEDULE',pipingClass:'PIPING-CLASS',material:'MATERIAL',
   insulation:'INSULATION-SPEC',insulationThickness:'INSULATION-THICKNESS',rating:'RATING',isonote:'ISONOTE',materialDensityKgM3:'MATERIAL-DENSITY-KG-M3',fluidDensityKgM3:'FLUID-DENSITY-KG-M3',insulationDensityKgM3:'INSULATION-DENSITY-KG-M3',dryMassKg:'DRY-MASS-KG'};
@@ -14,6 +16,6 @@ export function setEngineeringProperty(target,key,value){
   if(typeof key!=='string'||!key.trim()||['__proto__','constructor','prototype'].includes(key))throw Error('Invalid engineering field');
   if(value!==null&&!['string','number','boolean'].includes(typeof value))throw Error('Engineering field must be text, number or boolean');
   if(typeof value==='number'&&!Number.isFinite(value))throw Error('Invalid numeric field');
-  if(Object.hasOwn(fields,key)){if(value===null)delete target[key];else target[key]=value;}
+  if(Object.hasOwn(fields,key)||physical.has(key)){if(value===null)delete target[key];else target[key]=value;if(physical.has(key)&&target.custom&&Object.hasOwn(target.custom,key)){target.custom={...target.custom};delete target.custom[key];}}
   else{target.custom={...target.custom};if(value===null)delete target.custom[key];else Object.defineProperty(target.custom,key,{value,enumerable:true,writable:true,configurable:true});}
 }
