@@ -1,4 +1,4 @@
-import {fittingInsulationVolume,isReducer,isTee} from '../../geometry/fitting-insulation-kernel.js';
+import {fittingInsulationVolume,hasFittingInsulationKernel} from '../../geometry/fitting-insulation-kernel.js';
 import {supportPlateProfile} from './support-plate.js';
 import {reducerProfile} from '../../geometry/annular-wall-kernel.js';
 // Engineering quantities in explicit SI units. Unknown is null, never zero.
@@ -46,7 +46,7 @@ export function componentQuantities(c){
  }else if(c.type==='SUPPORT'){
   const plate=supportPlateProfile(c);if(plate){const {length:l,width:w,thickness:t}=plate;q.metalVolumeM3=l*w*t/1e9;q.externalAreaM2=2*(l*w+l*t+w*t)/1e6;}
  }
- if(isReducer(c)||isTee(c)){if(thickness===0)q.insulationVolumeM3=0;else if(thickness>0)q.insulationVolumeM3=fittingInsulationVolume(c);}
+ if(hasFittingInsulationKernel(c)){if(thickness===0)q.insulationVolumeM3=0;else if(thickness>0)q.insulationVolumeM3=fittingInsulationVolume(c);}
  if(density!==null&&q.metalVolumeM3!==null)q.dryMassKg=q.metalVolumeM3*density;
  if(fluid!==null&&q.capacityM3!==null)q.contentsMassKg=q.capacityM3*fluid;
  if(q.insulationVolumeM3===0)q.insulationMassKg=0;

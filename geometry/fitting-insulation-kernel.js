@@ -1,12 +1,26 @@
 import {componentOutsideDiameter} from '../core/engineering/physical-dimensions.js';
-import {taperedWallBuffers,teeBuffers} from './annular-wall-kernel.js';
+import {taperedWallBuffers,teeBuffers,flangePlateBuffers,valveBodyProfile,valveProfileRings,annularSweepBuffers} from './annular-wall-kernel.js';
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite),sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z}),dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z,mag=p=>Math.hypot(p.x,p.y,p.z),scale=(p,t)=>({x:p.x*t,y:p.y*t,z:p.z*t});
 const scene=p=>({x:p.y*.001,y:p.z*.001,z:p.x*.001});
 export const isReducer=c=>['REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER'].includes(c.type);
 export const isTee=c=>['TEE','EQUAL-TEE','REDUCING-TEE'].includes(c.type);
+export const isValve=c=>['VALVE','CHECK-VALVE','CONTROL-VALVE','SAFETY-VALVE'].includes(c.type);
+export const isFlange=c=>['FLANGE','BLIND-FLANGE'].includes(c.type);
+export const hasFittingInsulationKernel=c=>isReducer(c)||isTee(c)||isValve(c)||isFlange(c);
 export function fittingInsulationProfile(c){
  const g=c.geometry||{},t=Number(c.attributes?.['INSULATION-THICKNESS'])*.001,od=componentOutsideDiameter(c);
- if(!(Number.isFinite(t)&&t>0&&od>0&&finite(g.ep1)&&finite(g.ep2)))return null;
+ if(!(Number.isFinite(t)&&t>0&&finite(g.ep1)&&finite(g.ep2)))return null;
+ if(isValve(c)){const body=valveBodyProfile(c);return body?{kind:'valve',body,t}:null;}
+ if(isFlange(c)){
+  // Radial plate jacket only. A stepped hub needs a separately authored
+  // transition/cover; do not bridge the shoulder with an invented cone.
+  if(['flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm'].some(k=>g[k]!=null&&g[k]!==''))return null;
+  const R=Number(g.flangeOdMm)*.0005,L=Number(g.flangeThicknessMm)*.001,a=scene(g.ep1),b=scene(g.ep2);
+  if(!(R>0&&L>0)||Math.abs(mag(sub(b,a))-L)>1e-6)return null;
+  if(!flangePlateBuffers(c,{flangeRadialSegments:8}))return null;
+  return {kind:'plate',a,b,R,t,length:L};
+ }
+ if(!(od>0))return null;
  const a=scene(g.ep1),b=scene(g.ep2),d=sub(b,a),length=mag(d),R=od*.0005;
  if(!(length>0))return null;
  if(isReducer(c)){
@@ -27,6 +41,11 @@ export function fittingInsulationProfile(c){
 }
 export function fittingInsulationBuffers(c,policy){
  const p=fittingInsulationProfile(c);if(!p)return null;
+ if(p.kind==='valve'){
+  const rings=valveProfileRings(p.body).map(r=>({...r,inner:r.outer,innerV:r.outerV,outer:r.outer+p.t,outerV:r.outerV+p.t}));
+  const out=annularSweepBuffers(rings,policy.valveRadialSegments);if(out)out.basis='radial valve body jacket; explicit section build-up, excludes bore, sleeve, bonnet and actuator';return out;
+ }
+ if(p.kind==='plate'){const out=taperedWallBuffers(p.a,p.b,p.R+p.t,p.R,p.R+p.t,p.R,policy.flangeRadialSegments);if(out)out.basis='radial flange plate rim jacket; faces and bolt holes not filled';return out;}
  if(p.kind==='reducer'){
   const out=taperedWallBuffers(p.a,p.b,p.R+p.t,p.R,p.r+p.t,p.r,policy.reducerRadialSegments,p.axis);
   if(out)out.basis='radial insulation build-up at reducer end sections; not a normal-offset cone';return out;
@@ -43,7 +62,15 @@ function teeUnion(R,r,L,h){
 }
 export function fittingInsulationVolume(c){
  const p=fittingInsulationProfile(c);if(!p)return null;
+ if(p.kind==='valve'){
+  // At each station: π[(a+t)(b+t)-ab]=πt(a+b+t).
+  // Both semiaxes vary linearly; trapezoid integration is exact for
+  // this authored radial section model, not a normal-offset ellipse.
+  const area=r=>Math.PI*p.t*((r.od+(r.odV??r.od))*.0005+p.t);let volume=0;
+  for(let j=1;j<p.body.rows.length;j++){const a=p.body.rows[j-1],b=p.body.rows[j];volume+=(area(a)+area(b))*.5*(b.station-a.station)*.001;}return volume;
+ }
  const {R,r,t,length:L}=p;
+ if(p.kind==='plate')return Math.PI*((R+t)**2-R*R)*L;
  if(p.kind==='reducer'){const cone=(a,b)=>Math.PI*L*(a*a+a*b+b*b)/3;return cone(R+t,r+t)-cone(R,r);}
  return teeUnion(R+t,r+t,L,p.height)-teeUnion(R,r,L,p.height);
 }

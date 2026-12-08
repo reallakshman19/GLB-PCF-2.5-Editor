@@ -370,3 +370,18 @@ test('C03/C04 solid-contact snapshot uses all physical fitting types and preserv
  const out=await captureSolidContactSnapshot([blind,valve,unknown],{name:'piping',buildMesh:c=>c.type.includes('FLANGE')?buildFlangeDraft(c,'NavisDark'):buildValveDraft(c,'NavisDark')},null);
  assert.equal(out.entities.length,3);assert.equal(out.entities.find(e=>e.id===blind.id).volumeEligible,true);assert.equal(out.entities.find(e=>e.id===valve.id).volumeEligible,true);assert.equal(out.entities.find(e=>e.id===unknown.id).volumeEligible,false);
 });
+
+import {fittingInsulationBuffers as radialJacket,fittingInsulationVolume as radialJacketVolume} from '../geometry/fitting-insulation-kernel.js';
+import {wallGeometry as jacketGeometry} from '../geometry/annular-fitting-geometry.js';
+test('C05 authored valve and flange radial jackets preserve metal, bore, bolt holes and independent quantities',()=>{
+ const valves=[{id:'elliptic-jacket',type:'VALVE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:300,y:0,z:0},faceToFaceMm:300,valveProfile:'ELLIPTICAL_SECTIONED',valveSectionClockDeg:0,valveSections:'0,200,160,100,80;300,200,160,100,80',valveTrimSections:'50,60,40;250,60,40'},attributes:{'INSULATION-THICKNESS':20,'INSULATION-DENSITY-KG-M3':100}},{id:'axisym-jacket',type:'VALVE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:300,y:0,z:0},faceToFaceMm:300,valveProfile:'AXISYMMETRIC',valveBodyOdMm:200,valveEndOdMm:120,valveBoreMm:100,valveBodyLengthMm:100,valveEndLengthMm:40},attributes:{'INSULATION-THICKNESS':20}}];
+ const flange={id:'flange-jacket',type:'BLIND-FLANGE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:0,y:0,z:30},flangeOdMm:300,flangeThicknessMm:30,flangeBoltCircleMm:240,flangeBoltHoleMm:20,flangeBoltCount:8,flangeBoltClockDeg:0},attributes:{'INSULATION-THICKNESS':20}};
+ const policy={valveRadialSegments:96,flangeRadialSegments:96};
+ for(const c of [...valves,flange]){
+  const geo=jacketGeometry(radialJacket(c,policy)),volume=radialJacketVolume(c);assert.ok(geo&&volume>0);assert.ok(Math.abs(wallVolume(geo)-volume)/volume<.002);assert.equal(componentQuantities(c).insulationVolumeM3,volume);
+  assert.equal(radialJacket({...c,attributes:{}},policy),null);geo.dispose();
+ }
+ assert.ok(Math.abs(radialJacketVolume(valves[0])-Math.PI*.02*(.1+.08+.02)*.3)<1e-12);
+ assert.equal(radialJacket({...flange,geometry:{...flange.geometry,flangeHubLengthMm:50}},policy),null);
+ assert.equal(radialJacket({...valves[0],geometry:{...valves[0].geometry,valveTrimSections:'50,95,40;250,95,40'}},policy),null);
+});
