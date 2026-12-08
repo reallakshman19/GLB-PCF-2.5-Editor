@@ -22,6 +22,7 @@ export function physicalGeometryFields(values={}){
  if(['RECTANGULAR_PLATE','BOX_ASSEMBLY','POLYGON_PRISM'].includes(supportProfile))out.supportProfile=supportProfile;
  const assembly=own(values,'supportAssemblySections')?values.supportAssemblySections:values.custom?.supportAssemblySections;if(typeof assembly==='string'&&assembly.trim())out.supportAssemblySections=assembly;
  const prism=own(values,'supportPrismVertices')?values.supportPrismVertices:values.custom?.supportPrismVertices;if(typeof prism==='string'&&prism.trim())out.supportPrismVertices=prism;
+ const holes=own(values,'supportPrismHoles')?values.supportPrismHoles:values.custom?.supportPrismHoles;if(typeof holes==='string'&&holes.trim())out.supportPrismHoles=holes;
  const profile=own(values,'valveProfile')?values.valveProfile:values.custom?.valveProfile;
  if(['AXISYMMETRIC','SECTIONED','ELLIPTICAL_SECTIONED'].includes(profile))out.valveProfile=profile;
  for(const key of ['valveSections','valveTrimSections']){const sections=own(values,key)?values[key]:values.custom?.[key];if(typeof sections==='string'&&sections.trim())out[key]=sections;}

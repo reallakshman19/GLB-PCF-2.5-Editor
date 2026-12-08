@@ -9,16 +9,16 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | 040fda57fc072cd19a8f886f83384cc37c453df0 |
-| Current stage | G03 Stage 15B — authored non-box support and area basis |
-| Last completed stage | G03 Stage 14, 238/238 runtime, 57/57 renderer, 4/4 workflows, Windows passed |
+| Reviewed HEAD | a3afab6795a452a9b16a5c7df7f0e0cd56be3dce |
+| Current stage | G03 Stage 16A — perforated supports and nonincident shell crossings |
+| Last completed stage | G03 Stage 15B, 248/248 runtime, 59/59 renderer, all four workflows, Windows passed |
 | Engineering | Stage 15A delta capture/clearance; Stage 15B simple polygon prism, native export and separate area bases; general self-intersection and multi-material arbitrary unions remain |
-| Validation | Stage 15A 243/243 runtime, 58/58 renderer, Windows pending at inspection; Stage 15B five isolated checks, full integrated CI pending |
+| Validation | Parent exact-head 307/307 tests and Windows passed; Stage 16A six isolated checks passed, integrated CI pending |
 | Current blocker | None; local repository network unavailable, use existing GitHub CI |
-| Exact next action | Reconcile Stage 15B exact-head CI; general shell self-intersection, true model deltas and native I/O |
+| Exact next action | Reconcile Stage 16A exact-head CI; compact GLB engineering metadata and worker I/O; remaining incident-face topology and true model deltas |
 
 ### Handover in 60 seconds
-Stage 13C verified 288/288 runtime/renderer and four workflows. Stage 14 cross-shell topology and persistent contact pair ownership implemented, first candidate 294/294 runtime/renderer. Actual Windows run exercised contact and derived geometry, then failed old button-name locator. Successor corrects locator and adds actual cached scan/forced rescan browser checks; CI pending. Four-scale isolated 3D index measured, not full application benchmark. Remaining risks: full capture/transfer, clearance, self-intersection, non-box support, surface basis. No merge.
+Stage 15B exact head 307/307 runtime/renderer, Windows and all four workflows passed. Stage 16A authored hole rings, shared vendor Earcut triangulation, explicit nonincident self-crossing detection in material and convex kernels. Integrated CI pending. Remaining: incident-face folds, heterogeneous arbitrary unions, full canonical deltas, bounded native I/O. No merge.
 
 ## 1. Mission and engineering intent
 Preserve physical connectivity and deterministic transactions while eliminating unnecessary work during local edits at large model scale. Reuse current authority, command kernels, dependency hints and history contract; retain legacy input compatibility until callers are reconciled. Do not invent engineering dimensions, add operational gates, or change CI requirements. No merge authorization.
@@ -37,7 +37,9 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 | G03-E explicit contact topology | P0 | VALIDATED | 13C | Five runtime falsifiers and renderer capture passed |
 | G03-D authored oblique command/projection | P0 | VALIDATED | 13C | 5 integrated regressions passed; 288/288 runtime and renderer, Windows |
 | G03-D cross-shell topology | P0 | VALIDATED | 14 | Actual CF01–02 passed; single-shell self-intersection and arbitrary supports remain |
-| G03-E incremental contact pairs | P0 | IMPLEMENTED | 14 | Actual CF03/GF01–02 and pipe capture passed; complete-empty cache fix pending CI; capture transfer remains full |
+| G03-E incremental contact pairs and delta mesh transfer | P0 | VALIDATED | 15A | Actual Windows repeated scan zero mesh bytes, 301/301 runtime/renderer; O(N) signature and topology scan remains |
+| G03-D simple polygon supports and area basis | P0 | VALIDATED | 15B | 307/307 integrated, Windows passed |
+| G03-D perforated support and nonincident crossings | P0 | IMPLEMENTED | 16A | Six isolated checks; integrated CI pending |
 | G03-D/E remaining and G04–G05 | P0/P1 | NOT_STARTED | 13A | General physical junctions, area basis, incremental solid-contact analysis, bounded I/O and render ownership |
 
 ## 3. Engineering item register
@@ -219,3 +221,6 @@ Parent b50540736a8d220be280c83c90f1b786cfe3277c [CI](https://github.com/reallaks
 
 ## G03 Stage 15B — simple authored polygon support prism and area basis
 Parent 040fda57fc072cd19a8f886f83384cc37c453df0 actual [runtime/renderer logs](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48120525408/job/147669538891) 243/243 + 58/58, all six new checks passed; Windows pending at inspection. IMP-003 / ISS-003: POLYGON_PRISM uses ordered local length,width vertices, explicit normal thickness and center offset, existing authored frame and material density. Concave simple polygons triangulated by ear clipping; crossing or ambiguous outlines return unknown and original support remains editable. Existing orthogonal box assembly unchanged. Renderer and DXF MESH use same prism buffers; PCF application extension retains authored profile and vertices; external reader may not interpret extension. Separate piping lateral and support exposed area in UI/CSV and inventory fields; legacy externalAreaM2 retained internally for compatibility, not a paint total. General holes, swept/curved supports, overlapping heterogeneous arbitrary solid unions and single-shell self-intersection remain unresolved. Five isolated same-function checks: [{"name":"CF01 concave L hand area","ok":true,"actual":15000},{"name":"CF02 closed oriented prism and volume","ok":true,"actual":0.00030000000596046425},{"name":"CF03 self-crossing polygon rejected","ok":true,"actual":null},{"name":"GF01 exposed area and perimeter","ok":true,"actual":{"perimeter":700,"area":0.044}},{"name":"GF02 reversed winding invariant","ok":true,"actual":15000}]. Added five integrated runtime, one actual renderer check; pending exact-head CI. Alternative approximate box decomposition rejected because authored concave outlines should be preserved. No new operational gate or mock; no merge.
+
+## Stage 16A — perforated polygon supports and nonincident self-intersection
+Parent a3afab6795a452a9b16a5c7df7f0e0cd56be3dce [CI](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48121213156) actual 248/248 runtime, 59/59 renderer and Windows; four workflows passed. IMP-003: explicit supportPrismHoles field; each ring authored, | delimiter between rings. Validate strict containment, no touching/crossing/nested hole rings; existing vendored Earcut for cap tessellation; verify cap area and ring boundary incidence; reversed inner walls; exact analytical material and exposed area. Existing UI/macro and engineering geometry extension carry field. No new dependency. ISS-005: edge-manifold alone did not establish valid material. Reuse bounded triangle BVH and SAT for nonincident triangle crossings, including convex-volume path; invalid material returns unresolved, source retained. Shared-edge/vertex fold intersections remain incomplete; no claim universal self-intersection detection. Six isolated checks: [{"name":"CF01 nonincident folded cube detected","ok":true,"actual":{"v":[1,1,-1],"hit":[0,2]}},{"name":"CF02 normal cube no crossing","ok":true,"actual":null},{"name":"CF03 interior hole accepted","ok":true,"actual":true},{"name":"GF01 touching hole rejected","ok":true,"actual":false},{"name":"GF02 overlapping holes rejected","ok":true,"actual":false},{"name":"GF03 nested holes rejected","ok":true,"actual":false}]. Five new integrated tests (including native PCF/UXML/DXF hole semantics) pending CI. Remaining heterogeneous arbitrary union and full model delta ownership. No merge.

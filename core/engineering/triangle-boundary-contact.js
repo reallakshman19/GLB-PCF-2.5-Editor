@@ -10,7 +10,7 @@ export function triangleContact(a,b,tolerance=1e-7){
  return true;
 }
 export function shellBoundaryTree(rows,ctx){
- const items=rows.map(row=>({points:row.points,bounds:boundsOf(row.points)}));
+ const items=rows.map((row,index)=>({points:row.points,bounds:boundsOf(row.points),index}));
  function build(items){
   ctx.consume(items.length);const bounds=boundsOf(items.flatMap(x=>[x.bounds.slice(0,3),x.bounds.slice(3)]));
   if(items.length<=8)return {bounds,items};
@@ -27,4 +27,17 @@ export function shellBoundariesContact(a,b,ctx){
   else if(x.items)stack.push([x,y.left],[x,y.right]);else if(y.items)stack.push([x.left,y],[x.right,y]);else stack.push([x.left,y.left],[x.left,y.right],[x.right,y.left],[x.right,y.right]);
  }
  return false;
+}
+
+// Nonincident triangle crossings in one edge-connected shell. Shared vertex/edge
+// faces are left to the manifold checks; folded incident faces need a further predicate.
+export function shellSelfContact(tree,ctx){
+ const stack=[[tree,tree]],eps=ctx.eps,shared=(a,b)=>a.some(p=>b.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<=eps));
+ while(stack.length){
+  ctx.consume(1);const [x,y]=stack.pop();if(!overlapBounds(x.bounds,y.bounds,eps))continue;
+  if(x.items&&y.items){for(const p of x.items)for(const q of y.items){if(x===y&&p.index>=q.index)continue;ctx.consume(1);if(!overlapBounds(p.bounds,q.bounds,eps)||shared(p.points,q.points))continue;if(triangleContact(p.points,q.points,eps))return [p.index,q.index];}}
+  else if(x===y)stack.push([x.left,x.left],[x.left,x.right],[x.right,x.right]);
+  else if(x.items)stack.push([x,y.left],[x,y.right]);else if(y.items)stack.push([x.left,y],[x.right,y]);else stack.push([x.left,y.left],[x.left,y.right],[x.right,y.left],[x.right,y.right]);
+ }
+ return null;
 }

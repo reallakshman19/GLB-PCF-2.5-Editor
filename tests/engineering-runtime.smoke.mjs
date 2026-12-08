@@ -331,3 +331,5 @@ import './engineering-g03-shell-contact-index.smoke.mjs';
 import './engineering-g03-contact-delta.smoke.mjs';
 
 import './engineering-g03-support-prism.smoke.mjs';
+
+import './engineering-g03-shell-self-contact.smoke.mjs';

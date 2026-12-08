@@ -45,3 +45,23 @@ test('G03D2 GF02 actual worker authored profile property transaction and undo re
  assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,before);assert.equal(await e.redoAsync(),true);assert.equal(e.getDerivedComponents().find(c=>c.id==='S').geometry.supportPrismVertices,outline);
  }finally{e.dispose();}
 });
+
+import {perforatedPolygonSection} from '../geometry/support-polygon-prism.js';
+import {cegToUxmlXml,uxmlToCeg} from '../formats/uxml/ceg-uxml-bridge.js';
+const rectangle='0,0;200,0;200,150;0,150',hole='50,50;100,50;100,100;50,100';
+test('G03D3 CF02 authored through-hole subtracts material and adds actual inner exposed wall',()=>{
+ const c=fixture({supportPrismVertices:rectangle,supportPrismHoles:hole}),m=supportPrism(c,{mesh:true}),q=componentQuantities(c);
+ assert.ok(m?.closed&&closed(m));close(q.metalVolumeM3,.00055);close(volume(m),.00055,1e-10);close(q.supportExposedAreaM2,.073);close(q.dryMassKg,4.3175);
+});
+test('G03D3 CF03 invalid overlapping, nested, touching and outside holes retain unresolved support',()=>{
+ for(const h of ['0,20;40,20;40,40;0,40','300,20;340,20;340,40;300,40',hole+'|75,75;125,75;125,125;75,125',hole+'|60,60;70,60;70,70;60,70']){
+  const c=fixture({supportPrismVertices:rectangle,supportPrismHoles:h});assert.equal(supportPrism(c),null);assert.equal(componentQuantities(c).metalVolumeM3,null);assert.match(supportScheduleRecord(c).warning,/unresolved/);
+ }
+});
+test('G03D3 GF02 two reversed through-holes retain independent geometry and native PCF/UXML/DXF semantics',()=>{
+ const c=fixture({supportPrismVertices:rectangle.split(';').reverse().join(';'),supportPrismHoles:hole.split(';').reverse().join(';')+'|120,20;160,20;160,40;120,40'}),graph=pcfComponentsToCeg([c]).graph;
+ const m=supportPrism(c,{mesh:true});assert.ok(m.closed&&closed(m));close(volume(m),.000534,1e-10);
+ const rows=parsePcf(writeEngineeringPcf(graph).text,{info(){},warn(){},error(){},count(){return 0;}});assert.equal(rows[0].geometry.supportPrismHoles,c.geometry.supportPrismHoles);
+ const u=uxmlToCeg(cegToUxmlXml(graph)).components.find(x=>x.id===c.id);assert.equal(u.geometry.supportPrismHoles,c.geometry.supportPrismHoles);close(componentQuantities(u).metalVolumeM3,.000534);
+ const d=physicalDxfMesh(Object.values(graph.components)[0],graph,{});assert.ok(d);close(volume({positions:d.vertices.flatMap(v=>[v.x/1000,v.y/1000,v.z/1000]),indices:d.indices}),.000534,1e-9);
+});

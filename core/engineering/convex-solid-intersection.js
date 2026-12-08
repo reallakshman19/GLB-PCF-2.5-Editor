@@ -1,3 +1,4 @@
+import {shellBoundaryTree,shellSelfContact} from './triangle-boundary-contact.js';
 import {closedTriangleShell} from './closed-shell-containment.js';
 const sub=(a,b)=>a.map((v,i)=>v-b[i]),add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,k)=>a.map(v=>v*k);
 const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),mag=a=>Math.hypot(...a);
@@ -27,6 +28,7 @@ function shell(triangles,origin,eps,budget){
  if(planes.length<4||2*planes.length*vertices.length>budget.remaining)return null;
  budget.remaining-=2*planes.length*vertices.length;
  if(planes.some(p=>vertices.some(v=>dot(p.n,v)-p.d>eps)))return null;
+ try{const ctx={eps,consume(n){if((budget.remaining-=n)<0)throw Error('Shell check budget exhausted');}};if(shellSelfContact(shellBoundaryTree(triangles,ctx),ctx))return null;}catch{return null;}
  const polygons=[];
  for(const p of planes){
   const face=orderedFace(vertices.filter(v=>Math.abs(dot(p.n,v)-p.d)<=eps),p.n,eps);if(face)polygons.push(face);
