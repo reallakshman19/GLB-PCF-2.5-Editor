@@ -157,3 +157,23 @@ test('D01/D04 native DXF MESH and UXML preserve derived geometry and support met
  const d=serializeEngineeringExport('dxf',snapshot),native=DxfDocumentParser.parse(d.text),entity=native.entities.find(x=>x.type==='MESH');assert.ok(entity);assert.equal(native.units.insunits,4);assert.equal(entity.geometry.faces.length,4);assert.deepEqual(entity.geometry.vertices[0],c.geometry.origin);assert.equal(meshMetrics(meshTopology(entity)).closed,true);
  const parsed=DxfDocumentParser.parse(DxfDocumentWriter.writeBytes(native)),copy=parsed.entities.find(x=>x.type==='MESH');assert.deepEqual(copy.geometry,entity.geometry);
 });
+
+import {RecoveryTransfer as MeshRecoveryTransfer,recoveryTransferPackets as meshRecoveryPackets} from '../runtime/engineering/recovery-transfer.js';
+import {meshTransferRequired} from '../runtime/engineering/recovery-mesh-transfer.js';
+import {binaryGlbReference,glbReferenceBytes} from '../core/engineering/glb-reference.js';
+import {serializeProject as serializePortableProject} from '../core/engineering/project-format.js';
+test('D03 bounded mesh transfer preserves shared arrays and rejects truncated or out-of-order packets',()=>{
+ const m={version:1,operation:'union',operands:['a','b'],basis:'test',positionsMm:Array.from({length:300},(_,i)=>i*.01),indices:Array.from({length:300},(_,i)=>i%100)},c={id:'s',geometry:{solidMesh:m}};
+ const changes=[{kind:'components',id:'s',value:c},{kind:'history',id:'h',value:{id:'h',patch:{model:{components:[{id:'s',before:null,after:{i:0,v:c}}]}}}}],header={changeCount:2,projectId:'p'};
+ assert.equal(meshTransferRequired(changes,128),true);
+ const packets=[...meshRecoveryPackets(changes,100,128)];assert.equal(packets.filter(p=>p.kind==='meshBegin').length,1);assert.ok(packets.filter(p=>p.kind==='meshValues').every(p=>p.values.length<=128));
+ const receive=new MeshRecoveryTransfer(header);for(const p of packets)receive.accept(structuredClone(p));const actual=receive.finish().changes;assert.deepEqual(actual,changes);assert.equal(actual[0].value.geometry.solidMesh.positionsMm,actual[1].value.patch.model.components[0].after.v.geometry.solidMesh.positionsMm);
+ const partial=new MeshRecoveryTransfer(header);partial.accept(packets[0]);assert.throws(()=>partial.finish(),/Incomplete/);
+ const wrong=new MeshRecoveryTransfer(header);wrong.accept(packets[0]);assert.throws(()=>wrong.accept({...packets[1],offset:1}),/Invalid recovery mesh packet/);
+});
+test('D03 portable project keeps historical GLB bytes when the current reference differs',()=>{
+ const make=n=>{const b=new ArrayBuffer(24),v=new DataView(b);v.setUint32(0,0x46546c67,true);v.setUint32(4,2,true);v.setUint32(8,24,true);v.setUint32(20,n,true);return binaryGlbReference('reference-'+n,b);};
+ const first=make(1),second=make(2),model={routes:[],components:[],guides:[],reference:second},history={undoStack:[{id:'ref-edit',meta:{deltaFormat:1},patch:{model:{},values:{reference:{before:first,after:second}},selection:{before:{ids:[]},after:{ids:[]}}}}],redoStack:[]};
+ const restored=parseProject(serializePortableProject(createProject({model,selection:{ids:[]},history}))).project;
+ assert.deepEqual(glbReferenceBytes(restored.model.reference),glbReferenceBytes(second));assert.deepEqual(glbReferenceBytes(restored.history.undoStack[0].patch.values.reference.before),glbReferenceBytes(first));assert.deepEqual(glbReferenceBytes(restored.history.undoStack[0].patch.values.reference.after),glbReferenceBytes(second));
+});

@@ -1,3 +1,4 @@
+import {meshTransferRequired} from './recovery-mesh-transfer.js';
 import {recoveryTransferCount,recoveryTransferPackets} from './recovery-transfer.js';
 import {StatelessEngineeringPool} from './stateless-engineering-pool.js';
 import {historyChangeSet} from '../../core/engineering/history-storage.js';
@@ -47,12 +48,12 @@ export class EngineeringProjectClient{
   this.timer=setTimeout(()=>{this.timer=null;this.pump();},this.settings?.get().recoveryDelayMs??50);
  }
  async persistRevision(message){
-  const limit=this.settings?.get().recoveryBatchRecords??8192;
-  if(recoveryTransferCount(message.changes)<=limit)return this.request('persist',message);
+  const policy=this.settings?.get(),limit=policy?.recoveryBatchRecords??8192,meshLimit=policy?.recoveryMeshChunkValues??32768;
+  if(recoveryTransferCount(message.changes)<=limit&&!meshTransferRequired(message.changes,meshLimit))return this.request('persist',message);
   const {changes,...header}=message,transferId=uid();
   try{
    await this.request('persistBegin',{transferId,header:{...header,changeCount:changes.length}});
-   for(const packet of recoveryTransferPackets(changes,limit)){
+   for(const packet of recoveryTransferPackets(changes,limit,meshLimit)){
     if(this.closed||this.projectId!==message.projectId)throw Error('Recovery snapshot changed during transfer');
     await this.request('persistPacket',{transferId,packet});
    }

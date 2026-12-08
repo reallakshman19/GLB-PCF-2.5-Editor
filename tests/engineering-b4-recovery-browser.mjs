@@ -26,18 +26,25 @@ export async function runConcurrentRecovery(context,address){
 
 export async function runMeshAssetRecovery(page){
  return page.evaluate(async()=>{
-  const {EngineeringProjectClient}=await import('/runtime/engineering/project-client.js'),{createRouteEngine}=await import('/editor/route-engine.js'),{openProjectDb}=await import('/runtime/engineering/project-db.js');
-  const e=createRouteEngine(),client=new EngineeringProjectClient(),m={version:1,operation:'union',operands:['a','b'],positionsMm:[0,0,0,100,0,0,0,100,0,0,0,100],indices:[0,2,1,0,1,3,1,2,3,0,3,2],basis:'asset fixture'},c={id:'asset-solid',type:'DERIVED-SOLID',geometry:{origin:{x:0,y:0,z:0},solidMesh:m},attributes:{}};
+  const {EngineeringProjectClient}=await import('/runtime/engineering/project-client.js'),{createRouteEngine}=await import('/editor/route-engine.js'),{openProjectDb,persistProjectDelta}=await import('/runtime/engineering/project-db.js'),{createRuntimeSettings}=await import('/core/engineering/runtime-settings.js');
+  const settings=createRuntimeSettings();settings.update({recoveryMeshChunkValues:128});const e=createRouteEngine(),client=new EngineeringProjectClient({settings}),m={version:1,operation:'union',operands:['a','b'],positionsMm:[],indices:[],basis:'asset fixture'};
+  for(let i=0;i<30;i++){const x=i*300,k=i*4;m.positionsMm.push(x,0,0,x+100,0,0,x,100,0,x,0,100);m.indices.push(...[0,2,1,0,1,3,1,2,3,0,3,2].map(j=>j+k));}
+  const c={id:'asset-solid',type:'DERIVED-SOLID',geometry:{origin:{x:0,y:0,z:0},solidMesh:m},attributes:{}};
+  const equalMesh=(a,b)=>['version','operation','basis','operands','positionsMm','indices'].every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
   const wait=async n=>{const until=performance.now()+20000;while(client.ack<n&&performance.now()<until)await new Promise(r=>setTimeout(r,10));if(client.ack!==n)throw Error('Mesh asset recovery revision mismatch');};
   const db=await openProjectDb();
   async function inspect(){const t=db.transaction(['projects','assets'],'readonly'),get=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});const [meta,all]=await Promise.all([get(t.objectStore('projects').get(client.projectId)),get(t.objectStore('assets').getAll())]);return {counts:Object.values(meta.meshAssetCounts),assets:all.filter(a=>a.projectId===client.projectId&&a.id.startsWith('mesh-sha256-')).length};}
   try{
    await e.executeAsync({type:'ADD_AUTHORED_COMPONENTS',payload:{components:[c]}});client.sync(e.getState());await wait(1);const first=await inspect();if(first.assets!==1||first.counts[0]!==2)throw Error('Mesh asset ownership mismatch '+JSON.stringify(first));
    await e.undoAsync();client.sync(e.getState());await wait(2);const undo=await inspect();if(undo.assets!==1||undo.counts[0]!==1)throw Error('History asset lost');
-   const saved=await client.load(client.projectId);e.replaceProject(saved.project);if(!await e.redoAsync()||JSON.stringify(e.getInlineComponents()[0].geometry.solidMesh.positionsMm)!==JSON.stringify(m.positionsMm)||JSON.stringify(e.getInlineComponents()[0].geometry.solidMesh.indices)!==JSON.stringify(m.indices))throw Error('Recovered mesh redo mismatch');
+   const saved=await client.load(client.projectId);e.replaceProject(saved.project);if(!await e.redoAsync()||!equalMesh(e.getInlineComponents()[0].geometry.solidMesh,m))throw Error('Recovered mesh redo mismatch');
    client.sync(e.getState());await wait(3);const redo=await inspect();if(redo.assets!==1||redo.counts[0]!==2)throw Error('Redo duplicates mesh asset');
+   const transaction=db.transaction('assets','readwrite'),store=transaction.objectStore('assets'),get=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);}),all=await get(store.getAll()),asset=all.find(a=>a.projectId===client.projectId&&a.id.startsWith('mesh-sha256-')),original=asset.bytes.slice(0);new Uint8Array(asset.bytes)[10]^=1;store.put(asset);await new Promise((resolve,reject)=>{transaction.oncomplete=resolve;transaction.onerror=()=>reject(transaction.error);});
+   const damaged=await client.load(client.projectId);if(!damaged.warnings.some(w=>w.includes('corrupt mesh asset'))||damaged.project.model.components.length!==1||damaged.project.history)throw Error('Corrupt asset recovery did not preserve component provenance');
+   const repair=db.transaction('assets','readwrite');repair.objectStore('assets').put({...asset,bytes:original});await new Promise((resolve,reject)=>{repair.oncomplete=resolve;repair.onerror=()=>reject(repair.error);});
+   let conflict=false;try{await persistProjectDelta(db,{projectId:client.projectId,baseRevision:1,revision:2,changes:[{kind:'components',id:'asset-solid',value:null}]});}catch(e){conflict=/another session/.test(e.message);}if(!conflict||(await inspect()).assets!==1)throw Error('Stale asset transaction affected acknowledged recovery');
    e.replaceProject({model:{routes:[],components:[],guides:[]},selection:{ids:[]}});client.sync(e.getState());await wait(4);const removed=await inspect();if(removed.assets!==0||removed.counts.length)throw Error('Unowned asset retained');
-   return {first,undo,redo,removed};
+   return {first,undo,redo,removed,vertices:m.positionsMm.length/3,indices:m.indices.length,corruptionWarning:true,staleWritePreserved:true};
   }finally{db.close();e.dispose();client.dispose();}
  });
 }
