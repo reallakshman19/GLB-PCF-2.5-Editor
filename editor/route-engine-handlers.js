@@ -1,4 +1,5 @@
 import {transformDerivedSolid} from '../core/engineering/derived-solid-transform.js';
+import {attachNodeSupport} from './node-support-command.js';
 import {recordPosition,replaceFixedRecords} from './fixed-collection-change.js';
 import {appendRouteRecord} from './route-append-record.js';
 import {protectFittingCommand} from './scoped-route-command.js';
@@ -137,6 +138,7 @@ export function registerDefaultRouteHandlers() {
     for(const c of rows){if(!c?.id||!c.type||used.has(c.id))throw Error('Invalid or duplicate authored component identity: '+c?.id);used.add(c.id);}
     return {model:{...state.model,components:[...existing,...rows]},diagnostics:buildDiagnostics(state,state.selection?.activeRouteId,command.type)};
   });
+  registerCommandHandler(CommandTypes.ATTACH_NODE_SUPPORT,attachNodeSupport);
   registerCommandHandler(CommandTypes.INSERT_COMPONENT, (state, command) => modelPatch(state, [...(state.model?.routes || [])], [...(state.model?.components || []), normalizeInlineComponent(command.payload, state)], command.payload.routeId || state.selection?.activeRouteId || null, command.type));
   registerCommandHandler(CommandTypes.TRANSFORM_DERIVED_SOLID,(state,command)=>{
     const rows=state.model.components||[],i=recordPosition(rows,command.payload.id);if(i<0)throw Error('Derived solid no longer exists');const updated=transformDerivedSolid(rows[i],command.payload),components=replaceFixedRecords(rows,[[i,updated]]);return {model:{...state.model,components},diagnostics:buildDiagnostics(state,state.selection?.activeRouteId,command.type)};

@@ -309,3 +309,5 @@ import './engineering-g01-history.smoke.mjs';
 import './engineering-g01-append.smoke.mjs';
 
 import './engineering-g01-transport.smoke.mjs';
+
+import './engineering-g01-authority-macro.smoke.mjs';

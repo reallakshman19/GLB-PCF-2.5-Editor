@@ -1,5 +1,6 @@
 import {ASYNC_ROUTE_CONTEXT,afterRouteOperation} from './macro-prepared-route.js';
 import {createCommand,CommandTypes} from '../editor/command-types.js';
+import {uid} from '../editor/route-engine-utils.js';
 import {
   parseMacroRouteKv,
   routeById,
@@ -51,24 +52,17 @@ function attachSupport(args, ctx) {
   const point = resolvePoint(values, opts);
   if (!point) throw new Error('SUPPORT_ATTACH requires x,y,z point');
 
-  const before = routeById(routeEngine, routeId);
-  const segmentId = resolveSegmentId(values, opts);
-  let node = findNodeAtPoint(before, point);
-  const asyncMode=ctx[ASYNC_ROUTE_CONTEXT]&&routeEngine.executeAsync;
-  if (!node&&!segmentId) throw new Error('SUPPORT_ATTACH point is not an existing route node; provide SEGMENT=... to create/reuse a break node first');
-  const broken=node?null:asyncMode?routeEngine.executePrepared([createCommand(CommandTypes.ROUTE_BREAK,{routeId,segmentId,point},{source:'macro-support-attach-break'})]):routeEngine.breakSegment(routeId,segmentId,point,{source:'macro-support-attach-break'});
-  return afterRouteOperation(broken,()=>{
-   node=findNodeAtPoint(routeById(routeEngine,routeId),point);
-   if(!node)throw Error('SUPPORT_ATTACH could not resolve a route node at the support point');
-   const supportId=opts.NAME||opts.ID||'support:'+routeId+':'+node.id;
-   const supportType=String(opts.KIND||opts.TYPE||opts.SUPPORT_TYPE||'REST').toUpperCase();
-   const payload={id:supportId,component:'SUPPORT',routeId,point,supportType,supportName:supportId,attach:opts.ATTACH||opts.ATTACHMENT||'',nodeId:node.id,segmentId:segmentId||'',provenance:opts.PROVENANCE||'macro-support-attach'};
-   // Legacy SUPPORT_ATTACH remains a node-based inline record for format parity.
-   // PIPE_ATTACH SUPPORT is the canonical station-anchored workflow.
-   const inserted=asyncMode?routeEngine.executeAsync(createCommand(CommandTypes.INSERT_COMPONENT,payload,{source:'macro-support-attach'})):routeEngine.insertComponent(payload,{source:'macro-support-attach'});
-   return afterRouteOperation(inserted,()=>({
-    message:'SUPPORT_ATTACH '+supportType+' at node '+node.id,kind:'SUPPORT_ATTACH',routeId,segmentId:segmentId||null,nodeId:node.id,supportId,supportType,point,routeSnapshot:routeSnapshot(routeById(routeEngine,routeId)),components:routeEngine.getInlineComponents?.()||routeEngine.getState?.()?.model?.components||[]
-   }));
+  const before=routeById(routeEngine,routeId),segmentId=resolveSegmentId(values,opts),node=findNodeAtPoint(before,point);
+  const nodeId=node?.id||uid('node'),requested=opts.NAME||opts.ID||'support:'+routeId+':'+nodeId;
+  const supportType=String(opts.KIND||opts.TYPE||opts.SUPPORT_TYPE||'REST').toUpperCase();
+  const command=createCommand(CommandTypes.ATTACH_NODE_SUPPORT,{id:requested,collisionId:uid('support'),routeId,point,nodeId,segmentId:segmentId||'',supportType,supportName:requested,attach:opts.ATTACH||opts.ATTACHMENT||'',provenance:opts.PROVENANCE||'macro-support-attach'},{source:'macro-support-attach'});
+  const result=ctx[ASYNC_ROUTE_CONTEXT]&&routeEngine.executeAsync?routeEngine.executeAsync(command):routeEngine.execute(command);
+  return afterRouteOperation(result,committed=>{
+   const components=routeEngine.getInlineComponents?.()||routeEngine.getState?.()?.model?.components||[];
+   const support=components.find(c=>c.metadata?.source?.attachmentCommandId===command.id);
+   if(!committed||!support)throw Error('SUPPORT_ATTACH did not commit an authored support');
+   const resolved=support.metadata.source.nodeId,warnings=support.metadata.warnings||[];
+   return {message:'SUPPORT_ATTACH '+supportType+' at node '+resolved+(warnings.length?' · '+warnings.join('; '):''),kind:'SUPPORT_ATTACH',routeId,segmentId:segmentId||null,nodeId:resolved,supportId:support.id,supportType,point,routeSnapshot:routeSnapshot(routeById(routeEngine,routeId)),components,warnings};
   });
 }
 

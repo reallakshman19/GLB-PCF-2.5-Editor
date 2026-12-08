@@ -3,7 +3,7 @@ import {uid} from '../editor/route-engine-utils.js';
 export const ASYNC_ROUTE_CONTEXT=Symbol('async-route-context');
 // Same handler/parser and result formatter for both APIs. Only the mutation
 // dispatch differs. A rejected worker operation never produces a success report.
-export function afterRouteOperation(result,finish){return result&&typeof result.then==='function'?result.then(finish):finish(result);}
+export function afterRouteOperation(result,finish){return result&&typeof result.then==='function'?result.then(value=>{if(value===null)throw Error('Engineering command cancelled');return finish(value);}):finish(result);}
 export function createMacroPolyline(engine,ctx,points,spec,meta){
  if(!ctx[ASYNC_ROUTE_CONTEXT]||!engine.executePrepared)return engine.createPolyline(points,spec,meta);
  const routeId=meta.routeId||uid('route');

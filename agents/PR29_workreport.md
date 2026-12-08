@@ -9,16 +9,16 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | 6356d64d67a443a24d47806cfc35749a93d17ff5 |
-| Current stage | G01 Stage 7 — bounded authority transport |
-| Last completed stage | G01 Stage 6 |
+| Reviewed HEAD | 4ea6262cb9d2c2456f216817a4c8725f8387322b |
+| Current stage | G01 Stage 8 — atomic macro authority |
+| Last completed stage | G01 Stage 7 |
 | Engineering | G01 implementation in progress |
-| Validation | Stage 6 exact head: 243/243, all four workflows, actual Windows Chromium and independent DXF passed. Stage 7 CI pending. |
+| Validation | Stage 7 exact head: 247/247, actual Windows Chromium and independent DXF passed; Stage 8 CI pending. |
 | Current blocker | None; local repository network unavailable, use existing GitHub CI |
-| Exact next action | Reconcile Stage 7 exact-head CI; continue live command call-site migration |
+| Exact next action | Reconcile Stage 8 exact-head CI and proceed to G02 connected engineering |
 
 ### Handover in 60 seconds
-Stage 6 fully verified. Stage 7 adds record-fragment transfer for large historical arrays and compatibility sync, estimated byte-aware acknowledged flow control, configurable policy. Oversized indivisible data is sent alone. Highest risk: lossless assembly and exactly-once staged sync with old history. Public arrays and legacy synchronous API remain. Next: exact-head CI and live call-site reconciliation.
+Stage 7 runtime and actual Windows verified. Stage 8 atomic node-support placement shares one command in live and legacy paths, records explicit support port, and orders direct asynchronous macro sessions and scripts. Public ordered arrays and explicitly synchronous compatibility API remain. Highest risk: legacy BM1 metadata parity and undo/redo of compound support placement. Next: exact-head CI and connected engineering G02.
 
 ## 1. Mission and engineering intent
 Preserve physical connectivity and deterministic transactions while eliminating unnecessary work during local edits at large model scale. Reuse current authority, command kernels, dependency hints and history contract; retain legacy input compatibility until callers are reconciled. Do not invent engineering dimensions, add operational gates, or change CI requirements. No merge authorization.
@@ -27,7 +27,7 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 | Work item | Priority | Status | Stage | Evidence |
 |---|---|---|---|---|
 | G01-A/B fixed-order mutation path | P0 | IN_PROGRESS | 6 | Stage 3 verified; Stage 6 persistent append dependency indexes, CI pending |
-| G01-C/D command parity | P0 | IN_PROGRESS | 4 | Implicit route command parity and scoped auxiliary commands; legacy synchronous API remains |
+| G01-C/D command parity | P0 | IN_PROGRESS | 8 | Atomic macro support and ordered async sessions, legacy synchronous API remains |
 | G01-E history/hydration | P0 | IN_PROGRESS | 5 | Worker-private compact history implemented, CI pending; public UI history remains legacy |
 | G01-F byte-aware scheduling | P0 | IN_PROGRESS | 7 | Authority transport estimated-byte backpressure implemented; other worker services remain |
 | G02–G05 | P0/P1 | DEFERRED | 1 | R02 reconciliation; subsequent batches |
@@ -104,3 +104,14 @@ Stage 6 exact candidate 6356d64d67a443a24d47806cfc35749a93d17ff5: 189/189 engine
 | IMP-010 | Improvement | P0 | IMPLEMENTED | Configurable estimated-byte message and in-flight budgets using existing Runtime settings UI |
 | RISK-006 | Risk | P0 | IN_PROGRESS | Exact fragment assembly, replay, oversized data and atomic staged sync |
 The existing FIFO acknowledgement mechanism is reused for initial hydration and staged compatibility synchronization. No partial sync changes the worker store until the complete envelope is acknowledged and the operation is submitted. Record arrays split at the configured record/estimated byte budgets; indivisible objects and opaque cloneable values may exceed the estimate and travel alone. Estimates are not wire-size or heap measurements; full response/operation transport and other worker services are not yet covered. Four new tests exercise deleted-route history, sparse arrays/undefined, byte flow, and actual worker sync/replay. Runtime settings definitions are rendered by existing dynamic settings form. No new application action gate, no mock. Stage 7 CI pending. 
+
+
+## 10. G01 Stage 8 — atomic macro authority
+Stage 7 candidate 4ea6262cb9d2c2456f216817a4c8725f8387322b: 193/193 engineering, 54/54 renderer, independent DXF and actual Windows success. Actual 500k model hydration 781.4 ms, 130 acknowledged batches, estimated peak 2,578,012 bytes, zero oversize; compact render p95 153.6 ms still outstanding. [Runtime](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48093349415/job/147572686560), [Windows](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48093349415/job/147572687422).
+| ID | Type | Priority | Status | Summary |
+|---|---|---|---|---|
+| ISS-008 | Defect | P0 | IMPLEMENTED | Legacy SUPPORT_ATTACH separately committed split and support; no explicit node binding |
+| ISS-009 | Defect | P0 | IMPLEMENTED | Concurrent direct async macros could race session state; canceled promise could report success |
+| IMP-011 | Improvement | P1 | IMPLEMENTED | Shared atomic support handler, scoped capture, worker receipt lookup and session ordering |
+| RISK-007 | Risk | P0 | IN_PROGRESS | Actual worker undo/redo, legacy metadata and cancellation parity |
+New compound command uses existing split and component normalization kernels, retains legacy inline support fields and adds explicit support port. Existing named support occurrences are preserved; conflicting new placement receives unique ID and warning. No new dimensional defaults. Existing floating support missing-segment behavior unchanged. Async macro sessions serialized at public boundary; promise cancellation cannot be reported as committed. Existing sync APIs retained for benchmark and legacy consumers, not claimed retired. Four new tests actual worker and legacy, including actual worker cancellation. Remaining: arbitrary record-native storage, global worker byte policy, full response transport, UI compatibility consumers. Stage 8 CI pending.

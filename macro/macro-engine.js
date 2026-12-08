@@ -142,7 +142,14 @@ export function stripComments(line) {
 
 // Ordered async entry point used by the live terminal. Legacy callers retain
 // the synchronous API; only explicitly migrated route commands await workers.
-export async function executeMacroAsync(line,context={}){
+// Direct callers and scripts share one ordered session, just like the terminal.
+const macroSessions=new WeakMap();
+function orderedMacro(context,task){
+ const prior=macroSessions.get(context),result=prior?prior.then(task,task):task(),tail=result.then(()=>{},()=>{});
+ macroSessions.set(context,tail);tail.then(()=>{if(macroSessions.get(context)===tail)macroSessions.delete(context);});return result;
+}
+export function executeMacroAsync(line,context={}){return orderedMacro(context,()=>executeMacroInContext(line,context));}
+async function executeMacroInContext(line,context){
  const previous=context[ASYNC_ROUTE_CONTEXT],engineBefore=context.getRouteEngine?.(),modelBefore=engineBefore?.getState().model;
  const sessionBefore={lastPoint:context.lastPoint,lastEntities:context.lastEntities,activeRouteId:context.activeRouteId,macroActiveRouteId:context.macroActiveRouteId,routeState:context.routeState?{...context.routeState,createdIds:context.routeState.createdIds.slice()}:context.routeState};
  context[ASYNC_ROUTE_CONTEXT]=true;
@@ -166,12 +173,13 @@ export async function executeMacroAsync(line,context={}){
  }
  finally{if(previous===undefined)delete context[ASYNC_ROUTE_CONTEXT];else context[ASYNC_ROUTE_CONTEXT]=previous;}
 }
-export async function executeMacroScriptReportAsync(script,context={},options={}){
+export function executeMacroScriptReportAsync(script,context={},options={}){return orderedMacro(context,()=>executeMacroScriptInContext(script,context,options));}
+async function executeMacroScriptInContext(script,context,options){
  const entries=splitMacroScript(script),report=createMacroScriptReport(options);
  report.linesTotal=entries.length;
  for(const entry of entries){
   let item;
-  try{item={...entry,ok:true,result:await executeMacroAsync(entry.command,context)};}
+  try{item={...entry,ok:true,result:await executeMacroInContext(entry.command,context)};}
   catch(e){item={...entry,ok:false,error:normalizeMacroScriptError(e)};}
   appendMacroScriptResult(report,item);
   // Result application must precede subsequent commands that consume the

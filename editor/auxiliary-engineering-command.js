@@ -5,7 +5,7 @@ import {routeRecordDelta,applyRouteRecordDelta} from '../core/engineering/route-
 import {recordPositions,recordsByIds,replaceFixedRecords} from './fixed-collection-change.js';
 import {routeRecords} from '../core/engineering/network-record-index.js';
 const guides=new Set([CommandTypes.GUIDE_CREATE,CommandTypes.GUIDE_MOVE,CommandTypes.GUIDE_DELETE]);
-const inline=new Set([CommandTypes.INSERT_COMPONENT,CommandTypes.DELETE_COMPONENT,CommandTypes.ADD_AUTHORED_COMPONENTS,CommandTypes.TRANSFORM_DERIVED_SOLID]);
+const inline=new Set([CommandTypes.ATTACH_NODE_SUPPORT,CommandTypes.INSERT_COMPONENT,CommandTypes.DELETE_COMPONENT,CommandTypes.ADD_AUTHORED_COMPONENTS,CommandTypes.TRANSFORM_DERIVED_SOLID]);
 const fittings=new Set([CommandTypes.AUTO_BEND,CommandTypes.AUTO_TEE]);
 const kinds=['routes','components','guides'];
 export function isAuxiliaryCommand(type){return guides.has(type)||inline.has(type)||fittings.has(type)||type===CommandTypes.ROUTE_DELETE||type===CommandTypes.RECOVER_LEGACY_FITTINGS;}
@@ -20,6 +20,12 @@ export function captureAuxiliaryCommand(state,command){
   if(command.type===CommandTypes.GUIDE_CREATE&&scoped.guides.length){scoped.guides=rows;full.push('guides');}
  }
  else if(command.type===CommandTypes.DELETE_COMPONENT||command.type===CommandTypes.TRANSFORM_DERIVED_SOLID){scoped.components=recordsByIds(model.components||[],[command.payload.id]);}
+ else if(command.type===CommandTypes.ATTACH_NODE_SUPPORT){
+  if(route)scoped.routes=[route];
+  const point=command.payload.point,node=route?.nodes.find(n=>point&&['x','y','z'].every(k=>Math.abs(n[k]-point[k])<=0.001));
+  const id=command.payload.id||(node?'support:'+route.id+':'+node.id:null);
+  scoped.components=recordsByIds(model.components||[],[id,command.payload.collisionId]);
+ }
  else if(command.type===CommandTypes.INSERT_COMPONENT){if(route)scoped.routes=[route];}
  else if(command.type===CommandTypes.ADD_AUTHORED_COMPONENTS){const ids=new Set((command.payload.components||[]).map(c=>c.id));scoped.components=recordsByIds(model.components||[],ids);}
  else if(command.type===CommandTypes.ROUTE_DELETE){if(route)scoped.routes=[route];}

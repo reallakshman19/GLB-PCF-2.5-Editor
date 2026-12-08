@@ -1,4 +1,6 @@
 import {coldScopedRoute} from './cold-scoped-route.js';
+import {recordsByIds} from './fixed-collection-change.js';
+import {routeRecords} from '../core/engineering/network-record-index.js';
 import {applyRouteDefaults} from '../core/engineering/project-defaults.js';
 import {useBinaryProjectReference} from '../core/engineering/project-format.js';
 import {createEditorStore,ROUTE_ENGINE_VERSION} from './editor-state-store.js';
@@ -37,7 +39,7 @@ export function createRouteEngine(options = {}) {
   const getState = () => store.getState();
   const getRoutes = () => getState().model?.routes || [];
   const getInlineComponents = () => getState().model?.components || [];
-  const getActiveRoute = () => getRoutes().find((route) => route.id === getState().selection?.activeRouteId) || null;
+  const getActiveRoute = () => routeRecords(getRoutes()).get(getState().selection?.activeRouteId)||null;
   const notifyTrace = (event, details = {}, ok = true) => {
     const trace = { scope: 'route-engine', event, ok, details, timestamp: Date.now(), version: ROUTE_ENGINE_VERSION };
     emit('debug:trace', trace);
@@ -128,8 +130,8 @@ export function createRouteEngine(options = {}) {
       const t=performance.now(),patch=applyPublishedModelDelta(before,receipt.delta);
       store.applyPatch(patch,receipt.command,receipt.header,{published:true});authority.acknowledge(getState());
       profile('route-transaction',{captureMs:0,preparationMs:t-start,mergeMs:0,publicationMs:performance.now()-t,totalMs:performance.now()-start,authority:'worker',...receipt.timing,...lastPublicationTiming});
-      if(receipt.result.kind==='route')return getRoutes().find(r=>r.id===receipt.result.routeId);
-      if(receipt.result.kind==='network')return {kind:'network',warnings:receipt.result.warnings,routes:getRoutes().filter(r=>receipt.result.routeIds.includes(r.id)),components:getInlineComponents().filter(c=>receipt.result.componentIds.includes(c.id)),connections:getState().model.connections,specifications:getState().model.specifications};
+      if(receipt.result.kind==='route')return routeRecords(getRoutes()).get(receipt.result.routeId);
+      if(receipt.result.kind==='network')return {kind:'network',warnings:receipt.result.warnings,routes:recordsByIds(getRoutes(),receipt.result.routeIds),components:recordsByIds(getInlineComponents(),receipt.result.componentIds),connections:getState().model.connections,specifications:getState().model.specifications};
       return getState();
     }catch(e){authority.relinquish();throw e;}
   }
