@@ -40,7 +40,7 @@ export async function persistProjectDelta(db,message){
    }else if(c.value===null)recordStore.delete([message.projectId,c.kind,c.id]);
    else recordStore.put({projectId:message.projectId,...c});
   }
-  const meta={id:message.projectId,revision:message.revision,name:message.name,order:message.order,extra:message.extra,selection:message.selection,historyManifest:message.historyManifest,updatedAt:Date.now()};
+  const meta={id:message.projectId,revision:message.revision,name:message.name,order:message.order,extra:message.extra,selection:message.selection,historyManifest:message.historyManifest,recoveryLineage:message.recoveryLineage??previous?.recoveryLineage??null,updatedAt:Date.now()};
   metaStore.put(meta);
   journal.put({projectId:message.projectId,revision:message.revision,baseRevision:message.baseRevision,at:meta.updatedAt,changes:message.changes.map(({kind,id,value})=>({kind,id,removed:value===null}))});
   const prune=message.revision-200;if(prune>0)journal.delete(IDBKeyRange.bound([message.projectId,0],[message.projectId,prune]));
@@ -50,7 +50,7 @@ export async function persistProjectDelta(db,message){
 export async function listProjects(db){
  const t=db.transaction('projects','readonly'),completion=done(t);completion.catch(()=>{});
  const rows=await req(t.objectStore('projects').getAll());await completion;
- return rows.map(({id,name,revision,updatedAt})=>({id,name,revision,updatedAt})).sort((a,b)=>b.updatedAt-a.updatedAt);
+ return rows.map(({id,name,revision,updatedAt,recoveryLineage})=>({id,name,revision,updatedAt,recoveryLineage:recoveryLineage??null})).sort((a,b)=>b.updatedAt-a.updatedAt);
 }
 export async function loadProject(db,id){
  const t=db.transaction(['projects','records','assets'],'readonly'),completion=done(t);completion.catch(()=>{});
@@ -58,5 +58,5 @@ export async function loadProject(db,id){
  if(!meta)throw Error('Saved engineering project not found');
  const reference=records.find(r=>r.kind==='reference'&&r.id==='source');let warning;
  if(reference?.value?.assetId){try{if(!asset?.bytes||asset.bytes.byteLength!==reference.value.byteLength)throw Error('Missing or incomplete binary reference asset');reference.value=binaryGlbReference(reference.value.name,asset.bytes);}catch(e){reference.value=null;warning='GLB reference unavailable; authored project retained: '+e.message;}}
- const result=assembleProject(meta,records);if(warning)result.warnings.push(warning);return result;
+ const result=assembleProject(meta,records);if(warning)result.warnings.push(warning);return {...result,recovery:{projectId:meta.id,revision:meta.revision,lineage:meta.recoveryLineage??null}};
 }

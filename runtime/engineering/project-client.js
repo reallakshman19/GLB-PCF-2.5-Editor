@@ -5,10 +5,10 @@ const uid=()=>globalThis.crypto?.randomUUID?.()||'project-'+Date.now()+'-'+Math.
 export class EngineeringProjectClient{
  constructor({workerFactory=null,ioWorkerFactory=null,onStatus=()=>{},timeoutMs=10000,deferWrites=false,scheduler=null,settings=null}={}){
   this.factory=workerFactory||(()=>new Worker(new URL('./project-worker.js',import.meta.url),{type:'module'}));this.ioFactory=ioWorkerFactory||workerFactory||(()=>new Worker(new URL('./project-io-worker.js',import.meta.url),{type:'module'}));this.ioPool=new StatelessEngineeringPool({factory:this.ioFactory,scheduler,settings,timeoutMs});this.settings=settings;this.onStatus=onStatus;this.deferWrites=deferWrites;this.scheduler=scheduler;this.timer=null;this.timeoutMs=timeoutMs;this.pending=new Map();this.seq=0;this.closed=false;this.worker=null;
-  this.projectId=uid();this.name='Piping project';this.ack=0;this.saved=null;this.latest=null;this.flight=false;this.failed=false;
+  this.projectId=uid();this.sessionId=uid();this.lineage=null;this.recoveryWarning=null;this.name='Piping project';this.ack=0;this.saved=null;this.latest=null;this.flight=false;this.failed=false;
  }
  get ioWorker(){return this.ioPool.firstWorker;}
- status(s){try{this.onStatus(s);}catch{}}
+ status(s){try{this.onStatus({...s,projectId:this.projectId,...(this.recoveryWarning?{recoveryWarning:this.recoveryWarning}:{})});}catch{}}
  request(type,payload={}){
   if(this.closed)return Promise.reject(Error('Project client closed'));
   if(['parse','serialize','export'].includes(type))return this.ioPool.run(type,payload);
@@ -56,7 +56,7 @@ export class EngineeringProjectClient{
     if(this.closed||this.projectId!==projectId)return null;
     target=this.latest;
     const delta=projectChangeSet(saved?.model,target.model,{compact:true}),history=historyChangeSet(saved?.history,target.history,{compact:true});
-    return this.request('persist',{projectId,baseRevision,revision:baseRevision+1,name:target.name,selection:target.selection,...delta,changes:[...delta.changes,...history.changes],historyManifest:history.manifest});
+    return this.request('persist',{projectId,baseRevision,revision:baseRevision+1,name:target.name,selection:target.selection,...delta,changes:[...delta.changes,...history.changes],historyManifest:history.manifest,recoveryLineage:this.lineage});
    };
    const result=this.scheduler?await new Promise((resolve,reject)=>{this.rejectLease=reject;this.cancelLease=this.scheduler.acquire({priority:5,background:true,service:'project-recovery'},release=>{this.rejectLease=null;persist().then(resolve,reject).finally(release);});}):await persist();
    if(result&&this.projectId===projectId){this.ack=result.revision;this.saved=target;this.status({state:this.latest===target?'saved':'pending',revision:this.ack,updatedAt:result.updatedAt});}
@@ -64,8 +64,14 @@ export class EngineeringProjectClient{
    if(!this.closed&&this.projectId===projectId){
     // Unknown outcome: never replay to the same revision. New recovery copy
     // includes all current records and cannot overwrite the previous project.
-    this.projectId=uid();this.ack=0;this.saved=null;this.failed=true;
+    const conflict=/Project revision changed in another session/.test(e.message);
+    this.lineage={parentProjectId:projectId,parentRevision:baseRevision,sessionId:this.sessionId,reason:conflict?'concurrent-edit':'uncertain-write'};
+    this.projectId=uid();this.ack=0;this.saved=null;this.failed=!conflict;
+    this.recoveryWarning=conflict?'Another session changed this recovery. Your edits are being saved as a separate copy.':'Recovery write not confirmed; next recovery will use a separate copy.';
     this.status({state:'warning',message:e.message});
+    // Known revision conflicts cannot have written this transaction. Persist
+    // the newest immutable snapshot immediately to its independent recovery.
+    // Other storage failures remain advisory; explicit Save remains available.
    }
   }finally{this.flight=false;this.cancelLease=null;this.rejectLease=null;if(!this.failed&&!this.closed)this.schedule();}
  }
@@ -79,6 +85,7 @@ export class EngineeringProjectClient{
   try{return await this.request('serialize',{project});}
   catch{return serializeProject(project);}
  }
- fork(name='Piping project'){this.projectId=uid();this.name=name;this.ack=0;this.saved=null;this.latest=null;this.failed=false;}
+ fork(name='Piping project',parent=null){this.projectId=uid();this.name=name;this.ack=0;this.saved=null;this.latest=null;this.failed=false;this.recoveryWarning=null;this.lineage=parent?{parentProjectId:parent.projectId,parentRevision:parent.revision,sessionId:this.sessionId,reason:'restore-copy'}:null;}
+ resume({project,recovery}){if(!recovery?.projectId||!Number.isSafeInteger(recovery.revision))throw Error('Saved recovery identity missing');this.projectId=recovery.projectId;this.name=project.name;this.ack=recovery.revision;this.saved=project;this.latest=project;this.failed=false;this.recoveryWarning=null;this.lineage=recovery.lineage??null;}
  dispose(){this.closed=true;clearTimeout(this.timer);this.cancelLease?.();this.rejectLease?.(Error('Project client closed'));this.transportFailure('Project client closed');this.ioPool.dispose();}
 }

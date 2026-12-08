@@ -294,5 +294,6 @@ try{
  }catch(e){console.log('R11_FULL_APP_FAILURE '+JSON.stringify({error:e.message,appErrors,failedRequests:failedRequests.slice(0,12)}));throw e;}
  finally{await full.close();}
  const scale=await context.newPage();try{await scale.goto(address);const large=await scale.evaluate(async()=>{const {runLargeInventoryBenchmark}=await import('/tests/engineering-b3-browser-scale.mjs');return runLargeInventoryBenchmark();});console.log('B3_LARGE_INVENTORY '+JSON.stringify(large));}finally{await scale.close();}
+ const {runConcurrentRecovery}=await import('./engineering-b4-recovery-browser.mjs');console.log('B4_CONCURRENT_RECOVERY '+JSON.stringify(await runConcurrentRecovery(context,address)));
  await context.close();
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
