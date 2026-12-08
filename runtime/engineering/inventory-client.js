@@ -1,3 +1,4 @@
+import {routeAppendChange} from '../../core/engineering/route-append-change.js';
 import {localRouteChange} from '../../core/engineering/route-dependencies.js';
 import {routeRecordDelta} from '../../core/engineering/route-record-delta.js';
 import {EngineeringInventory} from '../../core/engineering/inventory.js';
@@ -17,7 +18,7 @@ export class EngineeringInventoryClient{
   if(this.closed)throw Error('Inventory closed');
   const next=new Map(snapshot.routes.map(r=>[r.id,r]));
   const changed=[...next.values()].filter(r=>this.routes.get(r.id)!==r),routes=[],deltas=[];
-  for(const route of changed){const before=this.routes.get(route.id);if(this.service==='inventory'&&localRouteChange(before,route))deltas.push(routeRecordDelta(before,route));else routes.push(route);}
+  for(const route of changed){const before=this.routes.get(route.id);if(this.service==='inventory'&&(localRouteChange(before,route)||routeAppendChange(before,route)))deltas.push(routeRecordDelta(before,route));else routes.push(route);}
   const removed=[...this.routes.keys()].filter(id=>!next.has(id));
   try{
    const limit=this.settings?.get().inventoryBatchRecords??20000,batches=[];let group=[],records=0;

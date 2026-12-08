@@ -27,6 +27,10 @@ export function routeRecordDelta(before,after){
 export function applyRouteRecordDelta(before,delta){
  if(!before||before.id!==delta.id)throw Error('Route delta identity mismatch');
  const route={...before,...delta.fields};
+ if(delta.truncateOnly&&Object.keys(delta.fields).length===0&&delta.unset.length===0){
+  for(const [k,d] of Object.entries(delta.records)){const rows=before[k];if(!['nodes','segments'].includes(k)||!Array.isArray(rows)||d.upserts.length||d.order||d.append||d.unset||!d.removed.length||d.removed.length>rows.length||d.removed.some((id,i)=>rows[rows.length-d.removed.length+i].id!==id))throw Error('Invalid append history suffix');route[k]=rows.slice(0,rows.length-d.removed.length);}
+  if(!routeAppendChange(route,before))throw Error('Invalid reverse append delta');return route;
+ }
  if(delta.appendOnly&&Object.keys(delta.fields).length===0&&delta.unset.length===0){
   const index=routeDependencies(before);for(const [k,d] of Object.entries(delta.records)){const positions=k==='nodes'?index.nodes:k==='segments'?index.segments:null;if(!positions||d.removed.length||d.order||d.unset||d.append?.length!==d.upserts.length)throw Error('Invalid append delta');const seen=new Set();for(let i=0;i<d.upserts.length;i++){const v=d.upserts[i];if(!v||v.id!==d.append[i]||positions.has(v.id)||seen.has(v.id))throw Error('Invalid appended identity');seen.add(v.id);}route[k]=before[k].concat(d.upserts);}
   if(!routeAppendChange(before,route))throw Error('Invalid appended route');return route;

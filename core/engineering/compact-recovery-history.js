@@ -1,3 +1,4 @@
+import {routeAppendChange} from './route-append-change.js';
 import {localRouteChange,routeDependencies} from './route-dependencies.js';
 import {routeRecordDelta,applyRouteRecordDelta} from './route-record-delta.js';
 import {applyHistoryDelta} from '../../editor/route-history-delta.js';
@@ -6,7 +7,10 @@ export function encodeRecoveryRecord(record){
  const routes=record.patch?.model?.routes;if(!routes?.length)return record;
  let compact=false;
  const encoded=routes.map(c=>{
-  const before=c.before?.v,after=c.after?.v;if(!before||!after||!localRouteChange(before,after))return c;
+  const before=c.before?.v,after=c.after?.v;if(!before||!after)return c;
+  const append=routeAppendChange(before,after);
+  if(append){const forward=routeRecordDelta(before,after),records=Object.fromEntries(Object.entries(forward.records).map(([k,d])=>[k,{upserts:[],removed:d.append}]));compact=true;return {id:c.id,before:{i:c.before.i},after:{i:c.after.i},local:{forward,backward:{id:before.id,fields:{},unset:[],records,truncateOnly:true}}};}
+  if(!localRouteChange(before,after))return c;
   const forward=routeRecordDelta(before,after),index=routeDependencies(before),records={};
   for(const [k,d] of Object.entries(forward.records)){
    const positions=k==='nodes'?index.nodes:k==='segments'?index.segments:index.attachments;

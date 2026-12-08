@@ -215,3 +215,18 @@ test('C06 append transport, inventory, renderer and spatial publication retain u
  const model={routes:[before],components:[],guides:[]},renderer=new AppendReconciler();renderer.reset(model);const diff=renderer.diff({...model,routes:[replica]});assert.equal(diff.added.length,1);assert.equal(diff.updated.length,0);assert.equal(diff.removedIds.length,0);
  const spatial=updateLocalSpatialSegments(before,replica,routeSegmentRecords(before));assert.equal(spatial.upserts.length,1);assert.equal(spatial.removedSegments.length,0);
 });
+
+import {projectChangeSet as appendProjectDelta} from '../core/engineering/project-format.js';
+import {encodeRecoveryRecord as encodeAppendRecord,decodeRecoveryStack as decodeAppendStack} from '../core/engineering/compact-recovery-history.js';
+import {makeHistoryDelta as appendHistoryDelta} from '../editor/route-history-delta.js';
+test('C06 append recovery and undo history transfer only changed suffix, exact replay in both directions',()=>{
+ const before={id:'long',spec:{odMm:100,wallThicknessMm:5},nodes:Array.from({length:1001},(_,i)=>({id:'n'+i,x:i*100,y:0,z:0})),segments:Array.from({length:1000},(_,i)=>({id:'s'+i,from:'n'+i,to:'n'+(i+1),kind:'PIPE'})),engineering:[]};
+ const after={...before,nodes:[...before.nodes,{id:'n1001',x:100100,y:0,z:0}],segments:[...before.segments,{id:'s1000',from:'n1000',to:'n1001',kind:'PIPE'}]};
+ const a={model:{routes:[before],components:[],guides:[]},selection:{ids:[]}},b={...a,model:{...a.model,routes:[after]}};
+ const change=appendProjectDelta(a.model,b.model,{compact:true}).changes[0];assert.equal(change.routeDelta.appendOnly,true);assert.equal(change.value,undefined);
+ const record={id:'history-append',meta:{deltaFormat:1},patch:appendHistoryDelta(a,b)},encoded=encodeAppendRecord(record);
+ assert.equal(encoded.storageEncoding,'route-local-v1');assert.ok(JSON.stringify(encoded).length<1000);
+ assert.deepEqual(decodeAppendStack([encoded],b.model,'before'),[record]);assert.deepEqual(decodeAppendStack([encoded],a.model,'after'),[record]);
+ const invalid={...encoded.patch.model.routes[0].local.backward,records:{nodes:{upserts:[],removed:['n0']}}};
+ assert.throws(()=>applyAppendDelta(after,invalid),/suffix/);
+});
