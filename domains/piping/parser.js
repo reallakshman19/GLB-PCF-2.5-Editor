@@ -2,7 +2,6 @@ import { splitPcfBlocks }     from '../../js/vendor/splitPcfBlocks.js';
 import { parsePcfText }       from '../../js/vendor/parsePcfText.js';
 import { normalizePcfModel }  from '../../js/vendor/normalizePcfModel.js';
 import { toGenericComponent }  from '../../core/component-model.js';
-import { capabilities } from '../../js/capabilities/capability-registry.js';
 import { pcfComponentsToCeg } from '../../formats/pcf/pcf-to-ceg.js';
 
 export function parsePcf(text, log) {
@@ -68,7 +67,7 @@ async function _selfCheck() {
 }
 
 if (typeof window !== 'undefined' && window.__GLB_PCF_DEV__) {
-  _selfCheck().then(({ pass, failures }) => {
+  Promise.all([import('../../js/capabilities/capability-registry.js'), _selfCheck()]).then(([{ capabilities }, { pass, failures }]) => {
     if (pass) capabilities.ready('pcf-parse');
     else       capabilities.fail('pcf-parse', failures);
   });
