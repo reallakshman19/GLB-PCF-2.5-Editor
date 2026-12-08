@@ -65,3 +65,16 @@ export function convexIntersectionVolume(a,b,{tolerance=1e-7,budget={remaining:2
  for(const plane of bb.planes){faces=clip(faces,plane,tolerance,budget);if(faces===null)return null;if(!faces.length)return 0;}
  return volume(faces,tolerance);
 }
+
+ // Reuse the convex clipping kernel for the signed tetrahedral decomposition.
+ // Input points are already relative to a common local origin.
+export function tetrahedronCell(points){
+ const faces=[[0,2,1],[0,1,3],[1,2,3],[2,0,3]].map(ids=>ids.map(i=>points[i])),center=mean(points),planes=[];
+ for(const face of faces){let n=unit(cross(sub(face[1],face[0]),sub(face[2],face[0])));if(!n)return null;if(dot(n,sub(center,face[0]))>0)n=mul(n,-1);planes.push({n,d:dot(n,face[0])});}
+ return {polygons:faces,planes};
+}
+export function convexCellIntersectionVolume(a,b,tolerance,budget){
+ let faces=a.polygons;
+ for(const plane of b.planes){faces=clip(faces,plane,tolerance,budget);if(faces===null)return null;if(!faces.length)return 0;}
+ return volume(faces,tolerance);
+}

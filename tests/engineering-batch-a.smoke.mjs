@@ -75,3 +75,20 @@ test('B02 isolated rotation transforms unresolved source geometry and retains su
  assert.ok(Math.abs(p.x+50)<1e-8);assert.ok(Math.abs(p.y-100)<1e-8);assert.equal(r.engineering[0].anchor,null);assert.deepEqual(r.engineering[0].payload.point,p);
  }finally{e.dispose();}
 });
+
+import {signedShellIntersectionVolume} from '../core/engineering/signed-shell-intersection.js';
+test('B06 signed closed-shell intersection resolves a concave L prism and rotated/translated overlap',async()=>{
+ const prism=(p,faces)=>{const n=p.length,points=[...p.map(([x,y])=>[x,y,0]),...p.map(([x,y])=>[x,y,1])],tris=[];
+ for(const f of faces)tris.push(f.slice().reverse(),f.map(i=>i+n));
+ for(let i=0;i<n;i++){const j=(i+1)%n;tris.push([i,j,j+n],[i,j+n,i+n]);}
+ return tris.map(f=>({points:f.map(i=>points[i])}));};
+ const l=prism([[0,0],[2,0],[2,1],[1,1],[1,2],[0,2]],[[0,1,2],[0,2,3],[0,3,5],[3,4,5]]);
+ const square=(x,y)=>prism([[x,y],[x+1,y],[x+1,y+1],[x,y+1]],[[0,1,2],[0,2,3]]);
+ const b=square(.5,.5),close=(x,v)=>assert.ok(x!==null&&Math.abs(x-v)<1e-7,x+' expected '+v);
+ close(await signedShellIntersectionVolume(l,b),.75);close(await signedShellIntersectionVolume(b,l),.75);close(await signedShellIntersectionVolume(l,l),3);
+ close(await signedShellIntersectionVolume(l,square(1,1)),0);close(await signedShellIntersectionVolume(l,square(4,4)),0);
+ const transform=t=>t.map(f=>({points:f.points.map(([x,y,z])=>[1e5+(x-y)/Math.SQRT2,-1e5+(x+y)/Math.SQRT2,2e5+z])}));
+ close(await signedShellIntersectionVolume(transform(l),transform(b)),.75);
+ close(await signedShellIntersectionVolume(l,b.map(f=>({points:f.points.slice().reverse()}))),.75);
+ assert.equal(await signedShellIntersectionVolume(l.slice(1),b),null);assert.equal(await signedShellIntersectionVolume(l,b,{budget:{remaining:1}}),null);
+});
