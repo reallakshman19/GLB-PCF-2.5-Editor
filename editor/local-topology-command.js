@@ -1,3 +1,4 @@
+import {preserveStation} from '../core/engineering/attachment-station-remap.js';
 import {insertPipeAttachment,extendTeeBranch,removePipeAttachment,resolvePipeAttachment} from '../core/engineering/pipe-attachments.js';
 import {routeDependencies} from '../core/engineering/route-dependencies.js';
 import {createRouteNode,createRouteSegment} from './route-contract.js';
@@ -17,15 +18,17 @@ export function splitRouteRecord(route,command,lookup=null){
  if(!a||!b)throw Error('Pipe endpoint no longer exists');
  const point=p.point?normalizePoint(p.point):{x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2};
  const middle=createRouteNode(p.nodeId||uid('node'),point.x,point.y,point.z);
- const first=createRouteSegment(p.firstSegmentId||uid('segment'),segment.from,middle.id,segment.kind||'PIPE',classifySegmentOrientation(a,middle));
- const second=createRouteSegment(p.secondSegmentId||uid('segment'),middle.id,segment.to,segment.kind||'PIPE',classifySegmentOrientation(middle,b));
- if(segment.properties){first.properties=structuredClone(segment.properties);second.properties=structuredClone(segment.properties);}
+ const first={...segment,...createRouteSegment(p.firstSegmentId||uid('segment'),segment.from,middle.id,segment.kind||'PIPE',classifySegmentOrientation(a,middle))};
+ const second={...segment,...createRouteSegment(p.secondSegmentId||uid('segment'),middle.id,segment.to,segment.kind||'PIPE',classifySegmentOrientation(middle,b))};
  const engineering=(route.engineering||[]).slice(),d={x:b.x-a.x,y:b.y-a.y,z:b.z-a.z},den=d.x*d.x+d.y*d.y+d.z*d.z;
  const t=den>0?((point.x-a.x)*d.x+(point.y-a.y)*d.y+(point.z-a.z)*d.z)/den:NaN;
  for(const id of deps.bySegment.get(segment.id)||[]){
   const e=get('engineering',id),i=deps.attachments.get(id);if(!e||i===undefined)continue;
   const old=e.anchor.fraction,copy={...e};
-  if(t>0&&t<1){copy.anchor=old<=t?{segmentId:first.id,fraction:old/t}:{segmentId:second.id,fraction:(old-t)/(1-t)};}
+  const originalPoint={x:a.x+d.x*old,y:a.y+d.y*old,z:a.z+d.z*old};
+  const deviation=Math.hypot(point.x-a.x-d.x*t,point.y-a.y-d.y*t,point.z-a.z-d.z*t);
+  if(t>0&&t<1&&deviation<=1e-6){copy.anchor=old<=t?{segmentId:first.id,fraction:old/t}:{segmentId:second.id,fraction:(old-t)/(1-t)};}
+  else if(t>0&&t<1){engineering[i]=preserveStation(e,originalPoint,[a,middle,b],[first,second],'Attachment station unresolved after noncollinear split; retained original position');continue;}
   else{
    // Preserve the last actual position of attachments when the split cannot
    // be expressed on the original station interval. Do not invent a station.
@@ -92,13 +95,9 @@ function replaceSpan(route,command,access){
  next.nodes.splice(Math.max(0,next.nodes.length-1),0,...nodes);
  next.segments.splice(access.index.segments.get(s.id),1,...segments);
  for(const id of access.index.bySegment.get(s.id)||[]){
-  const i=access.index.attachments.get(id),e=next.engineering[i],t=e.anchor.fraction,point={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t},matches=[];
-  for(let j=0;j<segments.length;j++){const x=chain[j],y=chain[j+1],d=[y.x-x.x,y.y-x.y,y.z-x.z],v=[point.x-x.x,point.y-x.y,point.z-x.z],den=d.reduce((sum,n)=>sum+n*n,0),q=v.reduce((sum,n,k)=>sum+n*d[k],0)/den;
-   if(q>=-1e-9&&q<=1+1e-9&&Math.hypot(...v.map((n,k)=>n-d[k]*q))<=1e-6)matches.push({segmentId:segments[j].id,fraction:Math.max(0,Math.min(1,q))});}
-  // At a shared vertex either adjacent segment represents the exact location.
-  // Keep a unique station only, otherwise retain source position as unresolved.
-  e.lastPoint=point;e.anchor=matches.length===1?matches[0]:null;
-  if(!e.anchor){e.warning='Attachment station unresolved after span replacement; retained original position';warnings.push(e.id+': '+e.warning);}
+  const i=access.index.attachments.get(id),e=next.engineering[i],t=e.anchor.fraction,point={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t};
+  const remapped=preserveStation(e,point,chain,segments,'Attachment station unresolved after span replacement; retained original position');next.engineering[i]=remapped;
+  if(!remapped.anchor)warnings.push(e.id+': '+remapped.warning);
  }
  return {route:next,warnings};
 }

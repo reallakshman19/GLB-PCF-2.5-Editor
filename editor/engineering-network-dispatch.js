@@ -6,7 +6,7 @@ export function networkEditForCommands(state,commands){
     if(!routeId||!commands.every(c=>connectedTypes.has(c.type)&&(c.payload.routeId||routeId)===routeId))return null;
     const route=routeRecords(state.model.routes).get(routeId);
     if(!route)return null;
-    if(!routeHasPorts(route)&&!connectionRecords(state.model.connections).has(routeId)&&!componentRecords(state.model.components).bound.has(routeId))return null;
     if(commands.length===1&&commands[0].type===CommandTypes.ROUTE_ROTATE)return {type:'rotateNodes',routeId,...commands[0].payload};
+    if(!routeHasPorts(route)&&!connectionRecords(state.model.connections).has(routeId)&&!componentRecords(state.model.components).bound.has(routeId))return null;
     return {type:'nodeEdit',routeId,commands:commands.map(c=>({...c,payload:{...c.payload,routeId}}))};
   }

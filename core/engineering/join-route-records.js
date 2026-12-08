@@ -28,12 +28,12 @@ export function prepareRouteJoin(capture){
  if(!na||!nb)throw Error('Selected endpoint no longer exists');
  const gap=Math.hypot(na.x-nb.x,na.y-nb.y,na.z-nb.z),limit=Number(command.toleranceMm??0.001);
  if(!Number.isFinite(limit)||limit<0||limit>25)throw Error('Connection tolerance must be 0–25 mm');
- if(gap>limit)throw Error('Selected ends are outside requested connection tolerance');
+ // Do not weld separated points; retain explicit connection and report gap.
  const ar=endRole(a,na.id,da),br=endRole(b,nb.id,db);
  const compatible=equal(header(a),header(b)),aa=ar==='end'?a:ar==='start'?reversedChain(a,components):null,bb=br==='start'?b:br==='end'?reversedChain(b,components):null,forward=!!aa&&!!bb;
  const existing=connections.find(l=>(l.a.routeId===a.id&&l.a.nodeId===na.id&&l.b.routeId===b.id&&l.b.nodeId===nb.id)||(l.b.routeId===a.id&&l.b.nodeId===na.id&&l.a.routeId===b.id&&l.a.nodeId===nb.id));
  if(gap!==0||!forward||!compatible){
-  return {kind:'network',routes:[],components:[],connections:existing?connections:[...connections,{id:command.id||uid('connection'),a:command.a,b:command.b,gapAtLink:gap}],warnings:['Ends linked without merging routes: '+(gap!==0?'existing gap retained':!forward?'directional topology retained':'different route specifications or metadata retained')],activeRouteId:a.id};
+  return {kind:'network',routes:[],components:[],connections:existing?connections:[...connections,{id:command.id||uid('connection'),a:command.a,b:command.b,gapAtLink:gap}],warnings:['Ends linked without merging routes: '+(gap>limit?'existing '+gap.toFixed(3)+' mm gap exceeds requested tolerance':gap!==0?'existing gap retained':!forward?'directional topology retained':'different route specifications or metadata retained')],activeRouteId:a.id};
  }
  a=aa;b=bb;na=routeNode(a,na.id);nb=routeNode(b,nb.id);
  const nodes=new Map([[nb.id,na.id]]),segments=new Map(),attachments=new Map();

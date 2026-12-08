@@ -46,3 +46,32 @@ test('A03 idle-preferred recovery yields to interaction but cannot be deferred i
  releases[1]();assert.equal(scheduler.snapshot().queued,0);
  }finally{scheduler.dispose();}
 });
+
+import {insertPipeAttachment} from '../core/engineering/pipe-attachments.js';
+test('B01 noncollinear split retains off-span support, metadata and undo',()=>{
+ const e=createRouteEngine();try{
+ const route={id:'r',nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:1000,y:0,z:0}],segments:[{id:'s',from:'a',to:'b',kind:'PIPE',sourceRef:'native-s',properties:{tag:'P'}}],engineering:[]};
+ insertPipeAttachment(route,{id:'S',component:'SUPPORT',segmentId:'s',stationMm:250,supportType:'REST'});
+ e.replaceProject({model:{routes:[route],components:[],guides:[]},selection:{activeRouteId:'r'}});
+ const before=e.getActiveRoute();e.splitSegment('r','s',{x:500,y:100,z:0});
+ const after=e.getActiveRoute();assert.equal(after.engineering[0].anchor,null);assert.deepEqual(after.engineering[0].lastPoint,{x:250,y:0,z:0});assert.match(after.engineering[0].warning,/noncollinear/);
+ assert.ok(after.segments.every(s=>s.sourceRef==='native-s'&&s.properties.tag==='P'));
+ e.undo();assert.deepEqual(e.getActiveRoute(),before);
+ }finally{e.dispose();}
+});
+test('B01 link and join outside tolerance preserve coordinates and warn without welding',async()=>{
+ const e=createRouteEngine();try{
+ const a=e.createPolyline([{x:0,y:0,z:0},{x:1000,y:0,z:0}],{size:'100'}),b=e.createPolyline([{x:1100,y:0,z:0},{x:2000,y:0,z:0}],{size:'100'});
+ const before=e.getRoutes(),p={routeId:a,nodeId:before[0].nodes[1].id},q={routeId:b,nodeId:before[1].nodes[0].id};
+ await e.executeNetwork({type:'joinRoutes',a:p,b:q,toleranceMm:1});assert.equal(e.getRoutes(),before);assert.equal(e.getState().model.connections[0].gapAtLink,100);assert.match(e.getState().diagnostics.networkWarnings[0],/exceeds/);
+ await e.undoAsync();await e.executeNetwork({type:'link',a:p,b:q,toleranceMm:1});assert.equal(e.getRoutes(),before);assert.match(e.getState().diagnostics.networkWarnings[0],/99.000 mm/);
+ }finally{e.dispose();}
+});
+test('B02 isolated rotation transforms unresolved source geometry and retains support stations',()=>{
+ const e=createRouteEngine();try{
+ const route={id:'r',nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:1000,y:0,z:0}],segments:[{id:'s',from:'a',to:'b',kind:'PIPE'}],engineering:[{id:'orphan',type:'SUPPORT',lastPoint:{x:100,y:50,z:0},payload:{point:{x:100,y:50,z:0}},anchor:null}]};
+ e.replaceProject({model:{routes:[route],components:[],guides:[]},selection:{activeRouteId:'r'}});
+ e.rotateNodes('r',{x:0,y:0,z:0},90,'Z');const r=e.getActiveRoute(),p=r.engineering[0].lastPoint;
+ assert.ok(Math.abs(p.x+50)<1e-8);assert.ok(Math.abs(p.y-100)<1e-8);assert.equal(r.engineering[0].anchor,null);assert.deepEqual(r.engineering[0].payload.point,p);
+ }finally{e.dispose();}
+});

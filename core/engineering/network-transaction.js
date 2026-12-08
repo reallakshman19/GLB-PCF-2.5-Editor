@@ -80,10 +80,11 @@ export function prepareNetworkTransaction(capture){
   if(!a||!b)throw Error('Selected endpoint no longer exists');
   const gap=pointDistance(a,b),limit=Number(command.toleranceMm??0.001);
   if(!Number.isFinite(limit)||limit<0||limit>25)throw Error('Connection tolerance must be 0–25 mm');
-  if(gap>limit)throw Error('Endpoint gap exceeds requested tolerance; position the pipes first');
+  // The explicit connection is retained even outside the requested tolerance.
+  // It does not weld or relocate either physical endpoint.
   const keys=[refKey(command.a),refKey(command.b)];
   if(connections.some(l=>[refKey(l.a),refKey(l.b)].every(k=>keys.includes(k))))throw Error('Endpoints are already linked');
-  return {kind:'network',routes:[],components:[],connections:[...connections,{id:command.id||uid(),a:command.a,b:command.b,gapAtLink:gap}],warnings:gap>0.001?['Linked endpoints have an existing '+gap.toFixed(3)+' mm gap; geometry retained']:[]};
+  return {kind:'network',routes:[],components:[],connections:[...connections,{id:command.id||uid(),a:command.a,b:command.b,gapAtLink:gap}],warnings:gap>limit?['Linked endpoints exceed requested tolerance by '+(gap-limit).toFixed(3)+' mm; existing '+gap.toFixed(3)+' mm gap retained']:gap>0.001?['Linked endpoints have an existing '+gap.toFixed(3)+' mm gap; geometry retained']:[]};
  }
  if(command.type==='unlink'){
   return {kind:'network',routes:[],components:[],connections:connections.filter(l=>l.id!==command.id),warnings:[]};
@@ -117,7 +118,7 @@ export function prepareNetworkTransaction(capture){
  const routes=originals.map(r=>{
   const next=structuredClone(r);
   next.nodes=next.nodes.map(p=>shifted(p,d));
-  for(const e of next.engineering||[]){e.lastPoint=shifted(e.lastPoint,d);if(e.payload?.point)e.payload.point=shifted(e.payload.point,d);}
+  for(const e of next.engineering||[]){e.lastPoint=shifted(e.lastPoint,d);if(e.payload){for(const k of ['point','origin','ep1','ep2','cp','bp','supportCoord','center'])if(e.payload[k])e.payload[k]=shifted(e.payload[k],d);if(Array.isArray(e.payload.points))e.payload.points=e.payload.points.map(p=>shifted(p,d));}}
   return next;
  });
  return {kind:'network',routes,components:components.map(c=>moveLegacyComponent(c,d)),connections,warnings:[]};

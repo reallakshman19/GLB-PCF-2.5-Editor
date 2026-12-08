@@ -19,7 +19,7 @@ export function rotateConnectedNodes({command,originals,components,connections})
   const edited=copyRouteNodes(r,ids,point),deps=routeDependencies(r);
   const engineering=(r.engineering||[]).map(e=>{
    const s=r.segments[deps.segments.get(e.anchor?.segmentId)],ports=Object.values(e.ports||{});
-   if(!(ports.length?ports.every(n=>ids.has(n)):s&&ids.has(s.from)&&ids.has(s.to)))return e;
+   if(!(full.has(r.id)||(ports.length?ports.every(n=>ids.has(n)):s&&ids.has(s.from)&&ids.has(s.to))))return e;
    const out=structuredClone(e);out.lastPoint=point(out.lastPoint);out.branchDirection=vector(out.branchDirection);transformFields(out.payload);return out;
   });
   routes.push(r.engineering?{...edited,engineering}:edited);
