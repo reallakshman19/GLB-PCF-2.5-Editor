@@ -266,3 +266,22 @@ test('IR-F02 overview publication retains buffers and stable physical occurrence
  }finally{view.clear();geometry.dispose();material.dispose();}
  assert.equal(view.points,null);assert.ok(meshes.every(m=>m.layers.mask===1));
 });
+
+
+test('IR-F04 explicit flat flange bolts use physical closed plate without fabricated hub',()=>{
+ const g={ep1:{x:0,y:0,z:0},ep2:{x:0,y:0,z:30},flangeOdMm:300,flangeBoreMm:100,flangeThicknessMm:30,flangeBoltCircleMm:240,flangeBoltHoleMm:20,flangeBoltCount:8,flangeBoltClockDeg:0};
+ const c={id:'flat-bolted',type:'FLANGE',geometry:g},mesh=buildFlangeDraft(c,'NavisDark');
+ assert.match(mesh.geometry?.userData.geometryBasis||'',/flat annular flange plate with through bolt holes/);
+ const expected=Math.PI*(150**2-50**2-8*10**2)*30*1e-9;
+ assert.ok(Math.abs(wallVolume(mesh.geometry)-expected)/expected<.025);
+ mesh.updateMatrixWorld(true);const direction=new FittingThree.Vector3(0,1,0);
+ for(const x of [0,.12,-.12])assert.equal(new FittingThree.Raycaster(new FittingThree.Vector3(x,-1,0),direction).intersectObject(mesh).length,0);
+ assert.ok(new FittingThree.Raycaster(new FittingThree.Vector3(.10,-1,0),direction).intersectObject(mesh).length>0);
+ const packet=buildSolidGeometryPacket([c],{}, {render:true}).records[0];
+ assert.deepEqual(Array.from(packet.geometries[0].positions),Array.from(mesh.geometry.attributes.position.array));
+ assert.deepEqual(Array.from(packet.geometries[0].indices),Array.from(mesh.geometry.index.array));
+ for(const bad of [{flangeBoltClockDeg:''},{flangeBoltCircleMm:110},{flangeBoltHoleMm:100},{flangeHubBaseOdMm:160},{ep2:{x:0,y:0,z:40}}]){
+  const malformed={...c,geometry:{...g,...bad}};assert.equal(buildSolidGeometryPacket([malformed],{}, {render:true}).records[0].fallback,true);
+  assert.notEqual(buildFlangeDraft(malformed,'NavisDark').geometry?.userData.physicalWall,true);
+ }
+});

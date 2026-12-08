@@ -7,11 +7,13 @@ function frame(a,b){
 }
 // Plate with an integral tapered hub and through bolt holes. All cap
 // triangulations reuse the exact same vertex IDs as the adjacent walls.
-export function hubFlangeBuffers(a,b,p,n){
+export function hubFlangeBuffers(a,b,p,n,{flatPlate=false}={}){
  const f=frame(a,b);if(!f)return null;
  const {od,bore,plate,hubBase,hubEnd,hubLength,boltCircle,boltHole,boltCount,clock}=p;
- if(![od,bore,plate,hubBase,hubEnd,hubLength,boltCircle,boltHole].every(v=>Number.isFinite(v)&&v>0)||!Number.isInteger(boltCount)||boltCount<2||boltCount>128||!Number.isFinite(clock)||!(od>hubBase&&hubBase>=hubEnd&&hubEnd>bore)||Math.abs(f.length-plate-hubLength)>1e-6)return null;
- const R=od/2,r=bore/2,H=hubBase/2,h=hubEnd/2,C=boltCircle/2,q=boltHole/2;
+ if(![od,bore,plate,boltCircle,boltHole].every(v=>Number.isFinite(v)&&v>0)||!(od>bore)||!Number.isInteger(boltCount)||boltCount<2||boltCount>128||!Number.isFinite(clock))return null;
+ if(flatPlate){if(Math.abs(f.length-plate)>1e-6)return null;}
+ else if(![hubBase,hubEnd,hubLength].every(v=>Number.isFinite(v)&&v>0)||!(od>hubBase&&hubBase>=hubEnd&&hubEnd>bore)||Math.abs(f.length-plate-hubLength)>1e-6)return null;
+ const R=od/2,r=bore/2,H=flatPlate?r:hubBase/2,h=flatPlate?r:hubEnd/2,C=boltCircle/2,q=boltHole/2;
  if(!(C-q>H&&C+q<R&&2*C*Math.sin(Math.PI/boltCount)>2*q))return null;
  const positions=[],indices=[];
  function ring(z,radius,cx=0,cy=0){
@@ -27,10 +29,13 @@ export function hubFlangeBuffers(a,b,p,n){
    indices.push(...((cross>0)===positive?[ids[i],ids[j],ids[k]]:[ids[i],ids[k],ids[j]]));
   }
  }
- const front=ring(0,R),rear=ring(plate,R),hubStart=ring(plate,H),hubFinish=ring(f.length,h),boreStart=ring(0,r),boreFinish=ring(f.length,r);
+ const front=ring(0,R),rear=ring(plate,R),boreStart=ring(0,r),boreFinish=ring(f.length,r);
+ const hubStart=flatPlate?null:ring(plate,H),hubFinish=flatPlate?null:ring(f.length,h);
  const boltsA=[],boltsB=[];
  for(let i=0;i<boltCount;i++){const angle=clock*Math.PI/180+i*2*Math.PI/boltCount,x=C*Math.cos(angle),y=C*Math.sin(angle);boltsA.push(ring(0,q,x,y));boltsB.push(ring(plate,q,x,y));side(boltsA[i],boltsB[i],true);}
- side(front,rear);side(hubStart,hubFinish);side(boreStart,boreFinish,true);
- cap(front,[boreStart,...boltsA],false);cap(rear,[hubStart,...boltsB],true);cap(hubFinish,[boreFinish],true);
- return {positions:new Float32Array(positions),indices:new Uint32Array(indices),basis:'explicit integral tapered hub flange with through bolt holes'};
+ side(front,rear);side(boreStart,boreFinish,true);
+ cap(front,[boreStart,...boltsA],false);
+ if(flatPlate){cap(rear,[boreFinish,...boltsB],true);}
+ else{side(hubStart,hubFinish);cap(rear,[hubStart,...boltsB],true);cap(hubFinish,[boreFinish],true);}
+ return {positions:new Float32Array(positions),indices:new Uint32Array(indices),basis:flatPlate?'explicit flat annular flange plate with through bolt holes':'explicit integral tapered hub flange with through bolt holes'};
 }

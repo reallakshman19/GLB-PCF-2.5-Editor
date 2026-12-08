@@ -98,8 +98,12 @@ export function flangePlateBuffers(c,policy){
  const g=c.geometry||{},od=Number(g.flangeOdMm),id=Number(g.flangeBoreMm),thickness=Number(g.flangeThicknessMm);
  if(c.type==='BLIND-FLANGE'||String(c.attributes?.SUBTYPE||'').toUpperCase().includes('BLIND')||!finite(g.ep1)||!finite(g.ep2)||!(od>id&&id>0&&thickness>0))return null;
  const a=scene(g.ep1),b=scene(g.ep2);
- const detailed=['flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm','flangeBoltCircleMm','flangeBoltHoleMm','flangeBoltCount','flangeBoltClockDeg'].some(key=>g[key]!==undefined&&g[key]!==null&&g[key]!=='');
- if(detailed)return hubFlangeBuffers(a,b,{od:od*.001,bore:id*.001,plate:thickness*.001,hubBase:Number(g.flangeHubBaseOdMm)*.001,hubEnd:Number(g.flangeHubEndOdMm)*.001,hubLength:Number(g.flangeHubLengthMm)*.001,boltCircle:Number(g.flangeBoltCircleMm)*.001,boltHole:Number(g.flangeBoltHoleMm)*.001,boltCount:Number(g.flangeBoltCount),clock:g.flangeBoltClockDeg==null?NaN:Number(g.flangeBoltClockDeg)},policy.flangeRadialSegments);
+ const supplied=key=>g[key]!==undefined&&g[key]!==null&&g[key]!=='';
+ const hasHub=['flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm'].some(supplied);
+ const hasBolts=['flangeBoltCircleMm','flangeBoltHoleMm','flangeBoltCount','flangeBoltClockDeg'].some(supplied);
+ // Explicit bolt-only data describes a flat plate, not an incomplete hub.
+ // Any partial hub remains unresolved; never substitute a flat plate for it.
+ if(hasHub||hasBolts)return hubFlangeBuffers(a,b,{od:od*.001,bore:id*.001,plate:thickness*.001,hubBase:Number(g.flangeHubBaseOdMm)*.001,hubEnd:Number(g.flangeHubEndOdMm)*.001,hubLength:Number(g.flangeHubLengthMm)*.001,boltCircle:Number(g.flangeBoltCircleMm)*.001,boltHole:Number(g.flangeBoltHoleMm)*.001,boltCount:Number(g.flangeBoltCount),clock:supplied('flangeBoltClockDeg')?Number(g.flangeBoltClockDeg):NaN},policy.flangeRadialSegments,{flatPlate:!hasHub});
  // An explicitly dimensioned simple plate has no inferred hub or bolt holes.
  if(Math.abs(length(sub(a,b))-thickness*.001)>1e-6*Math.max(1,thickness*.001))return null;
  const out=taperedWallBuffers(a,b,od*.0005,id*.0005,od*.0005,id*.0005,policy.flangeRadialSegments);
