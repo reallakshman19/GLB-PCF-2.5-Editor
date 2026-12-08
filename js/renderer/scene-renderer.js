@@ -4,7 +4,7 @@ import {EngineeringCameraRevision} from './engineering-camera-revision.js';
 import {rankEngineeringLineHit} from './engineering-line-pick.js';
 import {EngineeringLineBatches} from './engineering-line-batches.js';
 import {EngineeringPipeBatches} from './engineering-pipe-batches.js';
-import {ComponentRootIndex} from './component-root-index.js';
+import {ComponentRootIndex,attachComponentRoots} from './component-root-index.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
@@ -123,22 +123,7 @@ export class SceneRenderer {
     this._attachComponentRoots(comp,domain,mesh);
   }
 
-  _attachComponentRoots(comp,domain,mesh){
-    this._renderDirty=true;
-    const symbol = domain.buildSymbol(comp);
-    const label = domain.buildLabel(comp);
-    if (mesh) {
-      this._meshGroup.add(mesh);
-      this._meshIndex.set(mesh.uuid, comp);
-      this._compIndex.set(comp.id, comp);
-    }
-    if (symbol) {
-      this._symbolGroup.add(symbol);
-      this._meshIndex.set(symbol.uuid, comp);
-    }
-    if (label) this._labelGroup.add(label);
-    for(const root of [mesh,symbol,label])this._componentRoots.add(comp.id,root);
-  }
+  _attachComponentRoots(comp,domain,mesh){attachComponentRoots(this,comp,domain,mesh);}
 
   addComponent(comp, domain, autoFit = true) {
     if (!comp || !domain) return;
@@ -159,7 +144,7 @@ export class SceneRenderer {
     if (autoFit) this.fitAll();
   }
 
-  removeComponentById(compId) { this._liveFittings?.cancel(compId);this._renderDirty=true;if(this._pipeBatches.remove(compId)){this._compIndex.delete(compId);return 1;}return compId?this._componentRoots.remove(compId,this):0; }
+  removeComponentById(compId) { this._renderDirty=true;if(this._liveFittings?.cancel(compId)){this._compIndex.delete(compId);return 1;}if(this._pipeBatches.remove(compId)){this._compIndex.delete(compId);return 1;}return compId?this._componentRoots.remove(compId,this):0; }
 
   replaceComponent(comp, domain, autoFit = false) {
     if (!comp?.id || !domain) return false;

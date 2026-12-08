@@ -122,6 +122,13 @@ try{
    const exportPending={...fitting,id:'pending-export'};renderer.addComponent(exportPending,domain,false);renderer._liveFittings.flushLocal();
    require(renderer._componentRoots.roots.get(exportPending.id)?.size>0&&!renderer._liveFittings.pending.size,'Export drain lost fitting');
    renderer.removeComponentById(fitting.id);renderer.removeComponentById(exportPending.id);renderer.setEngineeringGeometryClient(null);
+   const unavailable=new EngineeringGeometryClient({workerFactory:()=>{throw Error('Worker unavailable in this environment');}});
+   try{
+    renderer.setEngineeringGeometryClient(unavailable);const fallback={...fitting,id:'worker-denial'};renderer.addComponent(fallback,domain,false);
+    const until=performance.now()+15000;while(renderer._liveFittings.pending.size&&performance.now()<until)await new Promise(r=>setTimeout(r,10));
+    const recovered=[...(renderer._componentRoots.roots.get(fallback.id)||[])].find(n=>n.isMesh);
+    require(recovered?.geometry.userData.physicalWall&&renderer._liveFittings.stats.local===1,'Real local fitting fallback failed on worker denial');renderer.removeComponentById(fallback.id);
+   }finally{renderer.setEngineeringGeometryClient(null);unavailable.dispose();}
    console.log('B4_LIVE_GEOMETRY '+JSON.stringify({worker:true,staleDiscarded:true,exportFallback:true}));
 
   }finally{geometryClient.dispose();}

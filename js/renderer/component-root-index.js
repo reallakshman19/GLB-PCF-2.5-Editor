@@ -33,3 +33,21 @@ export class ComponentRootIndex{
  }
  clear(){this.roots.clear();}
 }
+
+export function attachComponentRoots(renderer,comp,domain,mesh){
+    renderer._renderDirty=true;
+    const symbol = domain.buildSymbol(comp);
+    const label = domain.buildLabel(comp);
+    if (mesh) {
+      renderer._meshGroup.add(mesh);
+      renderer._meshIndex.set(mesh.uuid, comp);
+      renderer._compIndex.set(comp.id, comp);
+    }
+    if (symbol) {
+      renderer._symbolGroup.add(symbol);
+      renderer._meshIndex.set(symbol.uuid, comp);
+    }
+    if (label) renderer._labelGroup.add(label);
+    for(const root of [mesh,symbol,label])renderer._componentRoots.add(comp.id,root);
+  }
+

@@ -13,7 +13,7 @@ export class LiveFittingGeometry{
   this.pending.set(comp.id,{comp,domain});this.renderer._compIndex.set(comp.id,comp);this.schedule();return true;
  }
  schedule(){if(this.running||this.scheduled||this.closed)return;this.scheduled=true;queueMicrotask(()=>{this.scheduled=false;this.drain();});}
- cancel(id){this.pending.delete(id);}
+ cancel(id){return this.pending.delete(id);}
  clear(){this.pending.clear();this.fit=null;}
  markFit(){if(!this.pending.size)return;const revision=new EngineeringCameraRevision();revision.capture(this.renderer._camera);this.fit=revision;}
  current(entry){return !this.closed&&this.pending.get(entry.comp.id)===entry&&this.renderer._compIndex.get(entry.comp.id)===entry.comp&&this.renderer._visualProfile==='3d'&&!this.renderer._isCadMode;}
@@ -42,7 +42,7 @@ export class LiveFittingGeometry{
     const size=this.settings?.get().geometryBatchSize??64,entries=[...this.pending.values()].slice(0,size*this.client.pool.capacity()),byId=new Map(entries.map(e=>[e.comp.id,e]));
     try{for await(const batch of this.client.batches(entries.map(e=>e.comp),{render:true,isCurrent:()=>!this.closed})){
      const records=new Map((batch.records||[]).map(r=>[r.id,r]));
-     for(const c of batch.components){const entry=byId.get(c.id);try{this.publish(entry,records.get(c.id),batch.warning);}catch(e){this.pending.delete(c.id);appLogger.error('LIVE_GEOMETRY_RENDER',{compId:c.id,message:e.message});}}
+     for(const c of batch.components){const entry=byId.get(c.id);try{this.publish(entry,records.get(c.id),batch.warning);}catch(e){if(this.pending.get(c.id)===entry)this.pending.delete(c.id);appLogger.error('LIVE_GEOMETRY_RENDER',{compId:c.id,message:e.message});}}
     }}catch(e){for(const entry of entries)if(this.current(entry))this.publish(entry,null,e.message);}
     // Do not monopolize the UI when multiple batches become ready together.
     if(this.pending.size)await new Promise(resolve=>setTimeout(resolve,0));
@@ -50,6 +50,7 @@ export class LiveFittingGeometry{
   }finally{this.running=false;if(!this.closed&&!this.pending.size)this.finish();else if(this.pending.size)this.schedule();}
  }
  flushLocal(){
+  if(!this.pending.size)return;
   for(const entry of [...this.pending.values()])if(this.current(entry))this.publish(entry,null);
   this.finish();
  }
