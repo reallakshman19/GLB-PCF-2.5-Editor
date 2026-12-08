@@ -233,3 +233,17 @@ test('C07 fitting overview coalesces display only; exact geometry stays pickable
  view.update(camera,600,{threshold:2});camera.zoom=100;camera.updateProjectionMatrix();view.update(camera,600,{threshold:2});assert.equal(view.visibleCount,0);assert.equal(mesh.layers.mask,1);
  view.clear();mesh.geometry.dispose();mesh.material.dispose();
 });
+
+import {translatedFittingShape} from '../geometry/translated-fitting-shape.js';
+import {FittingShapeCache,releaseFittingMeshGeometry} from '../js/renderer/fitting-shape-ownership.js';
+test('PERF-01 translated physical fittings share exact local geometry and independent lifetime',()=>{
+ const c={id:'a',type:'TEE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:800,y:0,z:0},bp:{x:400,y:300,z:0},odMm:200,wallThicknessMm:10,branchOdMm:100,branchWallThicknessMm:5}};
+ const translated={...c,id:'b',geometry:{...c.geometry,...Object.fromEntries(['ep1','ep2','bp'].map(k=>[k,{x:c.geometry[k].x+500000,y:c.geometry[k].y+1200,z:c.geometry[k].z+3000}]))}};
+ const a=translatedFittingShape(c,{}),b=translatedFittingShape(translated,{});assert.equal(a.key,b.key);assert.deepEqual(b.origin,{x:1.2,y:3,z:500});
+ assert.notEqual(a.key,translatedFittingShape({...translated,geometry:{...translated.geometry,branchWallThicknessMm:6}},{}).key);
+ assert.notEqual(a.key,translatedFittingShape(c,{teeRadialSegments:96}).key);
+ const cache=new FittingShapeCache(),packet=buildSolidGeometryPacket([a.component],{}, {render:true}).records[0],geometry=cache.create(packet);assert.ok(geometry);let disposals=0;geometry.addEventListener('dispose',()=>disposals++);
+ cache.put(a.key,geometry,1);const m1=cache.mesh(geometry,new FittingThree.MeshBasicMaterial(),a.origin),m2=cache.mesh(cache.get(b.key),new FittingThree.MeshBasicMaterial(),b.origin);
+ assert.equal(m1.geometry,m2.geometry);assert.deepEqual(m2.position.toArray(),[1.2,3,500]);assert.ok(wallVolume(geometry)>0);
+ cache.clear();assert.equal(disposals,0);assert.equal(releaseFittingMeshGeometry(m1),true);assert.equal(disposals,0);assert.equal(releaseFittingMeshGeometry(m2),true);assert.equal(disposals,1);m1.material.dispose();m2.material.dispose();
+});

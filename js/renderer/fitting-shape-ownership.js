@@ -1,0 +1,24 @@
+import * as THREE from 'three';
+// Cache and each live mesh hold independent leases. Releasing one occurrence
+// cannot destroy a shared GPU buffer still used by other physical objects.
+const refs=new WeakMap(),leases=new WeakMap();
+function retain(g){refs.set(g,(refs.get(g)||0)+1);}
+function release(g){const n=refs.get(g)||0;if(n<=1){refs.delete(g);g.dispose();}else refs.set(g,n-1);}
+export function releaseFittingMeshGeometry(node){
+ const geometry=leases.get(node);if(!geometry)return false;
+ leases.delete(node);release(geometry);return true;
+}
+export class FittingShapeCache{
+ constructor(){this.shapes=new Map();this.hits=0;this.misses=0;this.evictions=0;}
+ get(key){const g=this.shapes.get(key);if(g){this.shapes.delete(key);this.shapes.set(key,g);this.hits++;}return g;}
+ create(record){
+  const g=record?.geometries?.[0];if(!(g?.positions instanceof Float32Array&&g.indices instanceof Uint32Array&&g.normals instanceof Float32Array&&record.parts?.length===1))return null;
+  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(g.positions,3));geometry.setAttribute('normal',new THREE.BufferAttribute(g.normals,3));geometry.setIndex(new THREE.BufferAttribute(g.indices,1));geometry.boundingBox=new THREE.Box3(new THREE.Vector3(...g.bounds.slice(0,3)),new THREE.Vector3(...g.bounds.slice(3)));geometry.userData.physicalWall=true;
+  if(record.geometryBasis)geometry.userData.geometryBasis=record.geometryBasis;return geometry;
+ }
+ put(key,geometry,limit){if(!key||!geometry||limit<1)return;const old=this.shapes.get(key);if(old===geometry)return;if(old)release(old);this.shapes.delete(key);retain(geometry);this.shapes.set(key,geometry);this.trim(limit);}
+ trim(limit){while(this.shapes.size>limit){const key=this.shapes.keys().next().value,g=this.shapes.get(key);this.shapes.delete(key);release(g);this.evictions++;}}
+ mesh(geometry,material,origin){const mesh=new THREE.Mesh(geometry,material);retain(geometry);leases.set(mesh,geometry);if(origin)mesh.position.set(origin.x,origin.y,origin.z);return mesh;}
+ clear(){for(const g of this.shapes.values())release(g);this.shapes.clear();}
+ stats(){return {cachedShapes:this.shapes.size,cacheHits:this.hits,cacheMisses:this.misses,cacheEvictions:this.evictions};}
+}

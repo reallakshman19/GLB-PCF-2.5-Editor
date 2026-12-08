@@ -7,6 +7,7 @@ import {EngineeringCameraRevision} from './engineering-camera-revision.js';
 import {rankEngineeringLineHit} from './engineering-line-pick.js';
 import {EngineeringLineBatches} from './engineering-line-batches.js';
 import {EngineeringPipeBatches} from './engineering-pipe-batches.js';
+import {releaseFittingMeshGeometry} from './fitting-shape-ownership.js';
 import {FITTING_DETAIL_LAYER,FittingOverview} from './engineering-fitting-overview.js';
 import {ComponentRootIndex,attachComponentRoots} from './component-root-index.js';
 import * as THREE from 'three';
@@ -113,7 +114,7 @@ export class SceneRenderer {
     root?.userData?._ownedTextAtlas?.dispose?.();
     root?.traverse?.((node) => {
       node.element?.remove?.();
-      node.geometry?.dispose?.();
+      if(!releaseFittingMeshGeometry(node))node.geometry?.dispose?.();
       this._disposeMaterial(node.material);
     });
   }

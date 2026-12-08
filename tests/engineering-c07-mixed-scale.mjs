@@ -46,7 +46,7 @@ export async function runMixedApplicationScale(context,address){
      edits.push({commitMs,publishedFrameMs:now()-t,authority:profile?.authority,profile,frameProfile:r._lastFrameProfile,sceneMaterializations:shell.getScenePublicationStats().materializations-base.materializations});
     }
     const undo=await e.undoAsync(),redo=await e.redoAsync();if(!undo||!redo||e.getRoutes()[0].nodes[500].z!==0)throw Error('Mixed history mismatch');
-    await probe('historyReplayed');return {pipeCount:count,expectedComponents:expected,actualComponents:r._compIndex.size,routeCount:routes.length,authoredSupports:routes.length*3,authoredFittings:components.length,load2dMs,load3dMs,fittingReadyMs,fittingOverview,warm,warmMs,authorityWarmProfile,edits,fittingStats:{...r._liveFittings?.stats},drawCalls:r._renderer.info.render.calls,triangles:r._renderer.info.render.triangles,lines:r._renderer.info.render.lines,undo,redo};
+    await probe('historyReplayed');return {pipeCount:count,expectedComponents:expected,actualComponents:r._compIndex.size,routeCount:routes.length,authoredSupports:routes.length*3,authoredFittings:components.length,load2dMs,load3dMs,fittingReadyMs,fittingOverview,warm,warmMs,authorityWarmProfile,edits,fittingStats:{...r._liveFittings?.stats,...r._liveFittings?.shapes.stats()},drawCalls:r._renderer.info.render.calls,triangles:r._renderer.info.render.triangles,lines:r._renderer.info.render.lines,undo,redo};
    },count);
    if(errors.length)throw Error('Mixed application errors '+JSON.stringify(errors));
    const measured={...result,mainRendererHeapSamples:heapSamples};console.log('C07_MIXED_SCALE '+JSON.stringify(measured));results.push({count,complete:true,...measured});
