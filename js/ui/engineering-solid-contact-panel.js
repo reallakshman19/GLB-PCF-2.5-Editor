@@ -26,13 +26,14 @@ export function attachSolidContactAction(container,{getSnapshot,scheduler,isCurr
    if(scheduler){scheduler.markInteractive();cancel=scheduler.acquire({priority:1,background:false,service:'solid-contact'},dispatch);}else dispatch(()=>{});
   }catch(e){if(current()){summary.textContent=e.message;button.disabled=false;busy=false;}}
  };
- function finish(keep=false){clearTimeout(timer);timer=null;if(!keep){worker?.terminate();worker=null;}release?.();release=null;cancel=null;busy=false;button.disabled=false;for(const b of booleanButtons)b.disabled=!worker;}
+ function releaseWork(){clearTimeout(timer);timer=null;release?.();release=null;cancel=null;}
+ function finish(keep=false){if(!keep){worker?.terminate();worker=null;}releaseWork();busy=false;button.disabled=false;for(const b of booleanButtons)b.disabled=!worker;}
  function exportBoolean(row,operation,status,addToModel=false){
   if(busy||!worker||closed)return;busy=true;button.disabled=true;for(const b of booleanButtons)b.disabled=true;
   const id=++epoch,current=()=>!closed&&id===epoch&&isCurrent(),policy=settings?.get();status.textContent='Computing '+operation+' on the captured physical pair…';
   const dispatch=done=>{release=done;try{
    worker.onmessage=async({data:m})=>{if(!current()||m.id!==id)return;if(m.error||m.warning){finish(!m.error);status.textContent=m.error||m.warning;return;}
-    if(addToModel){try{const stale=!!getModel&&getModel()!==capturedModel;if(stale)m.component.metadata.warnings.push('Source model changed since capture; retained captured geometry');const saved=await commitSolid(m.component,current);if(current())status.textContent=saved?'Added independent derived solid: '+m.triangles+' triangles · '+m.volumeM3.toPrecision(6)+' m³; operands retained'+(stale?' · Captured earlier model':''):'Derived solid not added';}catch(e){if(current())status.textContent=e.message;}finally{finish(true);}return;}
+    if(addToModel){releaseWork();try{const stale=!!getModel&&getModel()!==capturedModel;if(stale)m.component.metadata.warnings.push('Source model changed since capture; retained captured geometry');const saved=await commitSolid(m.component,current);if(current())status.textContent=saved?'Added independent derived solid: '+m.triangles+' triangles · '+m.volumeM3.toPrecision(6)+' m³; operands retained'+(stale?' · Captured earlier model':''):'Derived solid not added';}catch(e){if(current())status.textContent=e.message;}finally{finish(true);}return;}
     finish(true);const url=URL.createObjectURL(new Blob([m.obj],{type:'text/plain'})),a=el('a');a.href=url;a.download='solid-'+operation+'.obj';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);status.textContent='Export requested: '+m.triangles+' triangles · '+m.volumeM3.toPrecision(6)+' m³; source model unchanged';};
    worker.onerror=e=>{finish();if(current())status.textContent=e.message||'Boolean worker unavailable';};
    timer=setTimeout(()=>{finish();if(current())status.textContent='Boolean response timed out; source model unchanged';},policy?.solidContactTimeoutMs??60000);

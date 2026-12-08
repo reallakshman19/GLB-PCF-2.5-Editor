@@ -107,3 +107,10 @@ test('C09 flange and valve quantities integrate authored material once, retain a
  assert.equal(componentQuantities({...blind,geometry:{...blind.geometry,flangeBoltClockDeg:undefined}}).metalVolumeM3,null);
  assert.equal(componentQuantities({...valve,geometry:{...valve.geometry,valveTrimSections:'50,100,40;250,100,40'}}).metalVolumeM3,null);
 });
+
+import {supportScheduleRecord,supportCell} from '../core/engineering/support-schedule.js';
+test('C08 support schedule preserves explicit load and zero gap, and flags invalid part geometry independently of restraint',()=>{
+ const c={id:'S',type:'SUPPORT',geometry:{origin:{x:0,y:0,z:0},supportProfile:'BOX_ASSEMBLY',supportPlateAzimuthDeg:0,supportAssemblySections:'0,0,0,200,100,20;0,0,-50,40,40,100'},metadata:{attachment:{segmentId:'s',fraction:.5},restraints:[{kind:'REST',frame:'GLOBAL',direction:'Z',gap:0,load:-500,stiffness:1000}]}};
+ const row=supportScheduleRecord(c);assert.equal(row.physicalParts,2);assert.match(supportCell(row,'restraints'),/load=-500/);assert.match(supportCell(row,'restraints'),/gap=0/);
+ const invalid=supportScheduleRecord({...c,geometry:{...c.geometry,supportAssemblySections:'1,2,3,4,5,0'}});assert.equal(invalid.physicalParts,null);assert.match(invalid.warning,/unresolved/);assert.deepEqual(invalid.restraints,row.restraints);
+});

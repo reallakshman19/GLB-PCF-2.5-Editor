@@ -245,22 +245,37 @@ try{
  });console.log('C05_LIVE_JACKET '+JSON.stringify(jacketRun));
  const solidRun=await page.evaluate(async()=>{
   const {SceneRenderer}=await import('/js/renderer/scene-renderer.js'),{buildMesh,buildLabel}=await import('/domains/piping/geometry-builder.js'),{captureSolidContactSnapshot,solidSnapshotTransfers}=await import('/js/renderer/engineering-solid-snapshot.js'),{createRouteEngine}=await import('/editor/route-engine.js'),{attachSolidContactAction}=await import('/js/ui/engineering-solid-contact-panel.js'),{exportSceneToGLB}=await import('/js/glb/exportSceneToGLB.js');
-  const engine=createRouteEngine({liveAuthority:{}}),renderer=new SceneRenderer(document.getElementById('canvas')),domain={name:'piping',buildMesh,buildLabel,buildSymbol:()=>null},host=document.createElement('div');document.body.append(host);
+  const {EngineeringWorkScheduler}=await import('/runtime/engineering/work-scheduler.js'),{createRuntimeSettings}=await import('/core/engineering/runtime-settings.js');const settings=createRuntimeSettings();settings.update({maxWorkers:1});const scheduler=new EngineeringWorkScheduler({settings});
+  const engine=createRouteEngine({liveAuthority:{scheduler,settings}}),renderer=new SceneRenderer(document.getElementById('canvas')),domain={name:'piping',buildMesh,buildLabel,buildSymbol:()=>null},host=document.createElement('div');document.body.append(host);
   const make=(id,x)=>({id,type:'SUPPORT',geometry:{origin:{x,y:0,z:0},supportProfile:'BOX_ASSEMBLY',supportPlateAzimuthDeg:0,supportAssemblySections:'0,0,0,200,200,200'},attributes:{},metadata:{}});
   const source=[make('support-a',0),make('support-b',100)];
   let dispose;const wait=async predicate=>{const until=performance.now()+15000;while(!predicate()&&performance.now()<until)await new Promise(r=>setTimeout(r,20));if(!predicate())throw Error('Derived solid UI publication timed out: '+host.textContent);};
   try{
    await engine.executeAsync({type:'ADD_AUTHORED_COMPONENTS',payload:{components:source},meta:{source:'browser-test'}});
-   dispose=attachSolidContactAction(host,{getSnapshot:current=>captureSolidContactSnapshot(engine.getInlineComponents(),domain,null,{isCurrent:current}),getModel:()=>engine.getState().model,isCurrent:()=>true,commitSolid:(component,isCurrent)=>engine.executeAsync({type:'ADD_AUTHORED_COMPONENTS',payload:{components:[component]},meta:{source:'solid-boolean'}},{isCurrent})});
+   dispose=attachSolidContactAction(host,{scheduler,settings,getSnapshot:current=>captureSolidContactSnapshot(engine.getInlineComponents(),domain,null,{isCurrent:current}),getModel:()=>engine.getState().model,isCurrent:()=>true,commitSolid:(component,isCurrent)=>engine.executeAsync({type:'ADD_AUTHORED_COMPONENTS',payload:{components:[component]},meta:{source:'solid-boolean'}},{isCurrent})});
    host.querySelector('button').click();await wait(()=>[...host.querySelectorAll('button')].some(b=>b.textContent==='Add derived solid'&&!b.disabled));
    [...host.querySelectorAll('button')].find(b=>b.textContent==='Add derived solid').click();await wait(()=>engine.getInlineComponents().length===3);
    const c=engine.getInlineComponents()[2];if(c.type!=='DERIVED-SOLID')throw Error('Wrong derived object type');
    renderer.applyVisualProfile('3d');renderer.loadComponents(engine.getInlineComponents(),domain,true);renderer.renderNow();const root=[...renderer._componentRoots.roots.get(c.id)].find(n=>n.isMesh);if(!root?.geometry.userData.physicalSolid)throw Error('Derived solid not physical in real viewer');
    const blob=await exportSceneToGLB([renderer._meshGroup]),buf=await blob.arrayBuffer(),view=new DataView(buf),json=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,view.getUint32(12,true))));if(!json.nodes.some(n=>n.extras?.compId===c.id))throw Error('Derived solid missing GLB export');
    if(!await engine.undoAsync()||engine.getInlineComponents().length!==2||!await engine.redoAsync()||engine.getInlineComponents().length!==3)throw Error('Derived solid history failed');
-   return {operands:2,derived:1,triangles:root.geometry.index.count/3,glbBytes:blob.size};
-  }finally{dispose?.();host.remove();renderer.dispose();engine.dispose();}
+   return {operands:2,derived:1,triangles:root.geometry.index.count/3,glbBytes:blob.size,schedulerCapacity:scheduler.snapshot().capacity};
+  }finally{dispose?.();host.remove();renderer.dispose();engine.dispose();scheduler.dispose();}
  });console.log('C10_LIVE_DERIVED_SOLID '+JSON.stringify(solidRun));
+ const supportUI=await page.evaluate(async()=>{
+  const {createRouteEngine}=await import('/editor/route-engine.js'),{appendSupportAssemblyEditor}=await import('/js/ui/support-assembly-editor.js'),{componentQuantities}=await import('/core/engineering/engineering-quantities.js');
+  const e=createRouteEngine({liveAuthority:{}}),host=document.createElement('div');document.body.append(host);
+  try{const id=e.createPolyline([{x:0,y:0,z:0},{x:1000,y:0,z:0}],{size:'100'}),route=e.getActiveRoute();
+   await e.executePrepared([{type:'INSERT_PIPE_ATTACHMENT',payload:{routeId:id,segmentId:route.segments[0].id,id:'S-ui',component:'SUPPORT',stationMm:250,supportType:'REST',supportName:'S-ui',supportPlateAzimuthDeg:0}}]);
+   const c=e.getDerivedComponents().find(c=>c.id==='S-ui');appendSupportAssemblyEditor(host,c,e);host.querySelector('details').open=true;
+   const buttons=()=>[...host.querySelectorAll('button')];buttons().find(n=>n.textContent==='Add assembly part').click();buttons().find(n=>n.textContent==='Add assembly part').click();
+   const values=[0,0,-10,200,100,20,0,0,-50,40,40,100];[...host.querySelectorAll('input')].forEach((n,i)=>n.value=values[i]);buttons().find(n=>n.textContent==='Apply support assembly').click();
+   const deadline=performance.now()+15000;let next;while(performance.now()<deadline){next=e.getDerivedComponents().find(c=>c.id==='S-ui');if(next.geometry.supportProfile==='BOX_ASSEMBLY')break;await new Promise(r=>setTimeout(r,20));}
+   const q=componentQuantities(next);if(Math.abs(q.metalVolumeM3-.000528)>1e-12||next.metadata.restraints.length!==1)throw Error('Support assembly UI failed: '+host.textContent);
+   return {parts:2,metalVolumeM3:q.metalVolumeM3,restraints:next.metadata.restraints.length};
+  }finally{host.remove();e.dispose();}
+ });console.log('C08_SUPPORT_EDITOR '+JSON.stringify(supportUI));
+
 
 
  const propertyPages=await page.evaluate(async()=>{

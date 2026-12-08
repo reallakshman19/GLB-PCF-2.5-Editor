@@ -1,3 +1,4 @@
+import {appendSupportAssemblyEditor} from './support-assembly-editor.js';
 import {applicableProperties,propertySchemaWarning} from '../../core/engineering/property-schema.js';
 import {appendSpecificationEditor} from './engineering-specification-editor.js';
 import {createCommand,CommandTypes} from '../../editor/command-types.js';
@@ -58,5 +59,5 @@ export function appendEngineeringPropertyEditor(container,component,engine,{onCh
   }
   apply.addEventListener('click',()=>submit(false));inherit.addEventListener('click',()=>submit(true));
   root.append(field('Scope',scope),field('Property',key),custom,field('Value type',type),field('Value',value),sections,enumValue,apply,inherit,status);
-  container.append(root);populate();appendSpecificationEditor(container,engine,routeId,{onChange,isCurrent});
+  container.append(root);populate();appendSupportAssemblyEditor(container,component,engine,{onChange,isCurrent});appendSpecificationEditor(container,engine,routeId,{onChange,isCurrent});
 }
