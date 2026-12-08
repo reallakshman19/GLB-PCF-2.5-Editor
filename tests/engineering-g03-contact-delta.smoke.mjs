@@ -98,3 +98,9 @@ test('G03E4 GF02 released worker accepts direct recaptured pair Boolean without 
  const b=await send({id:2,kind:'boolean',snapshot:pair,a:'a',b:'b',operation:'intersection'});assert.equal(b.error,undefined);assert.equal(b.warning,undefined);close(b.volumeM3,.5);assert.throws(()=>selectSolidContactPair(snapshot,'a','missing'),/no longer uniquely available/);
  }finally{w.terminate();}
 });
+
+test('G03E4 GF03 unused new mesh cannot bypass worker asset ownership or consume retained memory',()=>{
+ const store=new SnapshotDeltaStore(),encoder=new SnapshotDeltaEncoder(),p=encoder.prepare(snap([entity('a')]));store.apply(p.delta);p.commit();
+ const q=encoder.prepare({...snap([]),canonicalDelta:true});q.delta.addedAssets.push(['unowned',g]);
+ assert.throws(()=>store.apply(q.delta),/Unreferenced new contact mesh/);assert.equal(store.revision,1);assert.equal(store.assets.size,1);
+});

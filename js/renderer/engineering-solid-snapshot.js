@@ -6,12 +6,12 @@ import {pipeShapeKey,unitPipeGeometry} from '../../geometry/hollow-pipe-geometry
 import {canBatchPipe,pipeInstanceMatrix} from './engineering-pipe-batches.js';
 // Collect detached, actual production solid geometry only when analysis is
 // explicitly requested. Copy live GLB attributes; never transfer live buffers.
-export async function captureSolidContactSnapshot(components,domain,referenceRoot,{isCurrent=()=>true,geometryClient=null,policy={},engineeringModel=null,sharedTopology=null,insulationIds=null}={}){
+export async function captureSolidContactSnapshot(components,domain,referenceRoot,{isCurrent=()=>true,geometryClient=null,policy={},engineeringModel=null,sharedTopology=null,insulationIds=null,referenceIds=null}={}){
  const topology=sharedTopology||createContactTopology(engineeringModel);
  const geometries=[],entities=[],excluded=[],geometryIds=new WeakMap(),jacketCache=new Map(),usedIds=new Set(components.map(c=>c.id));
  const referenceParts=[];
  // Capture reference transforms before yielding to edits or profile changes.
- if(referenceRoot){referenceRoot.updateMatrixWorld(true);referenceRoot.traverse(node=>{if(node.isMesh)referenceParts.push({node,matrix:node.matrixWorld.elements.slice()});});}
+ if(referenceRoot){referenceRoot.updateMatrixWorld(true);referenceRoot.traverse(node=>{if(node.isMesh&&(!referenceIds||referenceIds.has(node.userData?.compId||node.uuid)))referenceParts.push({node,matrix:node.matrixWorld.elements.slice()});});}
  const recordGeometry=g=>{
   if(geometryIds.has(g))return geometryIds.get(g);
   const a=g.getAttribute('position');if(!a||a.count<3)return null;
@@ -68,3 +68,12 @@ export async function captureSolidContactSnapshot(components,domain,referenceRoo
  return {geometries,entities,excluded,warnings,connectionPairs:topology.connectionPairs};
 }
 export function solidSnapshotTransfers(snapshot){return snapshot.geometries.flatMap(g=>[g.positions.buffer,...(g.indices?[g.indices.buffer]:[])]);}
+
+// After retention release, rebuild only requested source components and
+// matching reference meshes. Preserve legacy colliding insulation IDs.
+export function captureSolidPairCandidates(components,domain,referenceRoot,ids,options={}){
+ const wanted=new Set(ids);
+ if(components.some(c=>c.id.startsWith('insulation:')))return captureSolidContactSnapshot(components,domain,referenceRoot,options);
+ const selected=components.filter(c=>wanted.has(c.id)||wanted.has('insulation:'+c.id)),insulationIds=new Map(selected.map(c=>[c.id,'insulation:'+c.id]));
+ return captureSolidContactSnapshot(selected,domain,referenceRoot,{...options,insulationIds,referenceIds:wanted});
+}

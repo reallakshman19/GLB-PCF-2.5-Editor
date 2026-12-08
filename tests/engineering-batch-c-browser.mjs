@@ -31,7 +31,11 @@ export async function runBatchCApplication(context,address){
   const file=await download.path(),obj=await readFile(file,'utf8'),vertices=obj.split('\n').filter(s=>s.startsWith('v ')).length,faces=obj.split('\n').filter(s=>s.startsWith('f ')).length,volume=Number(obj.match(/# Material volume m3: ([^\n]+)/)?.[1]);
   assert.ok(vertices>0&&faces>0);assert.ok(Math.abs(volume-.0004)<1e-9,'Boolean OBJ volume '+volume);
   assert.equal(await page.evaluate(()=>window.__viewerShell.getRouteEngine().getInlineComponents().filter(c=>c.id.startsWith('C04-plate')).length),2);
+  // Real settings UI: zero retention releases the worker, but current-pair OBJ remains available.
+  await page.getByRole('button',{name:'Runtime settings',exact:true}).click();const settings=page.getByRole('dialog').filter({hasText:'Engineering runtime settings'});await settings.getByLabel('Retained contact worker mesh buffer budget (MiB, 0 releases after each analysis)',{exact:false}).fill('0');await settings.getByRole('button',{name:'Apply',exact:true}).click();await settings.getByRole('button',{name:'Close',exact:true}).click();
+  await contactButton.click();await row.waitFor({state:'visible',timeout:60000});assert.match(await dialog.innerText(),/worker released; Boolean actions recapture current operands/);
+  const [freshDownload]=await Promise.all([page.waitForEvent('download',{timeout:60000}),row.getByRole('button',{name:'Export OBJ'}).click()]);const freshObj=await readFile(await freshDownload.path(),'utf8'),freshVolume=Number(freshObj.match(/# Material volume m3: ([^\n]+)/)?.[1]);assert.ok(Math.abs(freshVolume-.0004)<1e-9);assert.match(await dialog.innerText(),/Pair recaptured from current model/);
   assert.deepEqual(errors,[]);
-  return {macro,contactCache:{first:firstText.match(/\d+ reused \/ \d+ recomputed pairs/)?.[0],cached:cachedText.match(/\d+ reused \/ \d+ recomputed pairs/)?.[0],rebuilt:rebuiltText.match(/\d+ reused \/ \d+ recomputed pairs/)?.[0]},boolean:{vertices,faces,volume,filename:download.suggestedFilename(),sourceComponentsRetained:2}};
+  return {macro,contactCache:{first:firstText.match(/\d+ reused \/ \d+ recomputed pairs/)?.[0],cached:cachedText.match(/\d+ reused \/ \d+ recomputed pairs/)?.[0],rebuilt:rebuiltText.match(/\d+ reused \/ \d+ recomputed pairs/)?.[0]},boolean:{vertices,faces,volume,filename:download.suggestedFilename(),sourceComponentsRetained:2,zeroRetentionRecapturedVolume:freshVolume}};
  }finally{await page.close();}
 }

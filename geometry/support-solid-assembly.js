@@ -13,7 +13,7 @@ const toRows=mesh=>Array.from({length:mesh.indices.length/3},(_,i)=>({points:Arr
 const area=rows=>rows.reduce((sum,{points:[a,b,c]})=>{const u=b.map((v,i)=>v-a[i]),w=c.map((v,i)=>v-a[i]);return sum+Math.hypot(u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0])/2;},0);
 function meshPart(p){
  const vertices=p.positionsMm,indices=p.indices,frame=plateDirections({supportPlateNormal:p.normal,supportPlateLengthDirection:p.direction});
- if(!frame||!Array.isArray(vertices)||vertices.length<12||vertices.length%3||!vertices.every(Number.isFinite)||!Array.isArray(indices)||indices.length<12||indices.length%3||!indices.every(i=>Number.isSafeInteger(i)&&i>=0&&i<vertices.length/3))return null;
+ if(!frame||!Array.isArray(vertices)||vertices.length<9||vertices.length%3||!vertices.every(Number.isFinite)||!Array.isArray(indices)||indices.length<3||indices.length%3||!indices.every(i=>Number.isSafeInteger(i)&&i>=0&&i<vertices.length/3))return null;
  const width=cross(frame.normal,frame.direction),axes=[frame.direction,width,frame.normal],positions=new Float64Array(vertices.length);
  for(let i=0;i<vertices.length;i+=3){const m=k=>axes.reduce((sum,v,j)=>sum+v[k]*vertices[i+j]*.001,0);positions[i]=m('y');positions[i+1]=m('z');positions[i+2]=m('x');}
  return {positions,indices:Uint32Array.from(indices),metalVolumeM3:null,closed:true};

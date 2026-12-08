@@ -46,6 +46,7 @@ export class SnapshotDeltaStore{
    if(retired.has(p.geometry)||(!added.has(p.geometry)&&!this.assets.has(p.geometry)))throw Error('Contact snapshot references missing mesh');
    change(p.geometry,1);
   }
+  for(const id of added.keys())if(!(counts.get(id)>0))throw Error('Unreferenced new contact mesh asset');
   for(const id of retired)if((this.references.get(id)||0)+(counts.get(id)||0)!==0)throw Error('Contact snapshot references missing mesh: retired asset still in use');
   for(const [id,n] of counts)if((this.references.get(id)||0)+n<0)throw Error('Invalid contact mesh reference count');
   // All validation is complete. The worker owns the current registry.
