@@ -62,7 +62,7 @@ export class EngineeringPipeBatches{
  write(entry){
   const {page,slot,comp}=entry;
   page.mesh.setMatrixAt(slot,pipeInstanceMatrix(comp,page.mesh.position));upload(page.mesh.instanceMatrix,slot*16,16);
-  page.maxRadius=Math.max(page.maxRadius,radius(comp));page.mesh.boundingBox=null;page.mesh.boundingSphere=null;this.dirty.add(page);this.color(entry);
+  page.maxRadius=Math.max(page.maxRadius,radius(comp));page.mesh.boundingBox=null;page.mesh.boundingSphere=null;this.dirty.add(page);this.lodDirty.add(page);this.color(entry);
  }
  syncInsulation(comp){if(!this.insulation)return;const shell=insulationComponent(comp);if(shell){if(!this.insulationRoot.parent)this.group.add(this.insulationRoot);this.insulation.add(shell);if(this.selected.has(comp.id))this.insulation.select([...this.selected]);if(this.hover===comp.id)this.insulation.setHover(comp.id);}else this.insulation.remove(comp.id);}
  add(comp){
@@ -88,7 +88,7 @@ export class EngineeringPipeBatches{
   if(last!==entry){page.items[slot]=last;last.slot=slot;this.write(last);}
   page.mesh.count=page.items.length;
   if(!page.items.length){this.group.remove(page.mesh);page.mesh.dispose?.();this.pages.delete(page);this.markFull(page);this.dirty.delete(page);this.lodDirty.delete(page);this.byMesh.delete(page.mesh);if(--page.shape.users===0){page.shape.near.dispose();page.shape.far.dispose();this.shapes.delete(page.shape.key);}}
-  else{this.markAvailable(page);page.mesh.boundingBox=null;page.mesh.boundingSphere=null;this.dirty.add(page);}
+  else{this.markAvailable(page);page.mesh.boundingBox=null;page.mesh.boundingSphere=null;this.dirty.add(page);this.lodDirty.add(page);}
   return true;
  }
  hit(intersection){
