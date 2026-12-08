@@ -3,10 +3,10 @@ export function nominalInventoryGroup(c){
  const a=c.attributes||{},g=c.geometry||{};
  return {type:String(c.type||'UNKNOWN'),size:a.SIZE??a.BORE??g.bore??'',schedule:a.SCHEDULE??'',pipingClass:a['PIPING-CLASS']??'',material:a.MATERIAL??'',insulation:a['INSULATION-SPEC']??'',preset:a['SUPPORT-KIND']??a.SUBTYPE??''};
 }
-export const PHYSICAL_GROUP_FIELDS=['actualOdMm','actualWallMm','outletOdMm','outletWallMm','materialDensityKgM3','fluid','fluidDensityKgM3','fillFraction','insulationThicknessMm','insulationDensityKgM3'];
+export const PHYSICAL_GROUP_FIELDS=['actualOdMm','actualWallMm','outletOdMm','outletWallMm','materialDensityKgM3','fluid','fluidDensityKgM3','fillFraction','fillBasis','insulationThicknessMm','insulationDensityKgM3'];
 export function physicalInventoryGroup(c){
  const a=c.attributes||{},g=c.geometry||{};
- return {...nominalInventoryGroup(c),actualOdMm:num(g.odMm),actualWallMm:num(g.wallThicknessMm),outletOdMm:num(g.reducerSmallOdMm??g.branchOdMm),outletWallMm:num(g.reducerSmallWallThicknessMm??g.branchWallThicknessMm),materialDensityKgM3:num(a['MATERIAL-DENSITY-KG-M3']),fluid:a.FLUID??'',fluidDensityKgM3:num(a['FLUID-DENSITY-KG-M3']),fillFraction:Object.hasOwn(a,'FLUID-FILL-FRACTION')?num(a['FLUID-FILL-FRACTION']):null,insulationThicknessMm:num(a['INSULATION-THICKNESS']),insulationDensityKgM3:num(a['INSULATION-DENSITY-KG-M3'])};
+ return {...nominalInventoryGroup(c),actualOdMm:num(g.odMm),actualWallMm:num(g.wallThicknessMm),outletOdMm:num(g.reducerSmallOdMm??g.branchOdMm),outletWallMm:num(g.reducerSmallWallThicknessMm??g.branchWallThicknessMm),materialDensityKgM3:num(a['MATERIAL-DENSITY-KG-M3']),fluid:a.FLUID??'',fluidDensityKgM3:num(a['FLUID-DENSITY-KG-M3']),fillFraction:Object.hasOwn(a,'FLUID-FILL-FRACTION')?num(a['FLUID-FILL-FRACTION']):null,fillBasis:Object.hasOwn(a,'FLUID-FILL-FRACTION')?'Authored fraction':'Full-capacity basis',insulationThicknessMm:num(a['INSULATION-THICKNESS']),insulationDensityKgM3:num(a['INSULATION-DENSITY-KG-M3'])};
 }
 export function nominalFromPhysical(row){
  const {type,size,schedule,pipingClass,material,insulation,preset}=row;

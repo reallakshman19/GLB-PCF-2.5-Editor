@@ -9,11 +9,11 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | 18bd74d84c1243e453c9e3d2f17bd5359e77bf77 |
-| Current stage | G03 Stage 12B — physical MTO and contents accounting |
+| Reviewed HEAD | c7b5154b2601094d2d43b3c4ff0b792e25bd3324 |
+| Current stage | G03 Stage 12C — physical MTO browser integration |
 | Last completed stage | G02 Stage 11B |
 | Engineering | G03 implementation in progress; G01/G02 residual debt retained |
-| Validation | Stage 11B exact head: 265/265, four workflows, independent DXF and actual Windows passed. Stage 12A/B CI pending. |
+| Validation | Stage 11B exact head: 265/265, four workflows, independent DXF and actual Windows passed. Stage 12A: 214/214 engineering, 54/54 renderer; actual Windows failed due to old UI fixture indexing. Stage 12B/C CI pending. |
 | Current blocker | None; local repository network unavailable, use existing GitHub CI |
 | Exact next action | Reconcile Stage 12B exact-head CI; continue G03-D/E topology and spatial quantities |
 
@@ -181,3 +181,6 @@ Six-column rows retain component material/density; eight-column rows explicitly 
 | IMP-023 | Improvement | P1 | IMPLEMENTED | Circular section valve and flange lateral external area |
 | RISK-013 | Risk | P0 | IN_PROGRESS | Known coverage, physical grouping incremental replacement and quantity basis |
 Authored fill fraction is configurable in project defaults, specifications and properties; absence retains the previously existing full-capacity calculation and is documented. Explicit null or invalid fraction produces unknown contents mass; explicit zero is empty. Fluid identity substitution invalidates inherited density. Physical grouping separates actual OD/wall, outlet dimensions and densities without changing original nominal rows or counting components twice. External area is lateral skin, excluding bore, end faces and bolt holes; arbitrary elliptical/eccentric fitting area and nonorthogonal tee topology remain outstanding. Support assemblies have no process capacity, insulation remains unknown unless explicitly specified. Six new tests across 12A/B. CI pending; no merge.
+
+## 17. Stage 12C — actual browser reconciliation
+Stage 12A commit 18bd74d: engineering 214/214, renderer 54/54, independent DXF passed. Actual Windows step failed despite workflow summary success: [browser log](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48103466202/job/147608739791). Existing browser fixture filled all inputs by flat index assuming six per row; added material/density fields misaddressed the second row. Corrected test selects actual geometry per row, retains independent original 0.000528 m³ and restraint checks, and adds explicit CS/AL 10.55 kg browser calculation. Production UI now exposes explicit part material/density override checkbox, preserving explicit blank density even when both material columns are blank; legacy six-column rows remain inherited. Detailed MTO distinguishes absent full-capacity basis and explicitly unknown fill fraction. Existing tests are not disabled. Latest exact-head CI pending. No merge.

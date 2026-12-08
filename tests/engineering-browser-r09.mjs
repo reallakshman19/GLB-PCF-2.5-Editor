@@ -282,10 +282,17 @@ try{
    await e.executePrepared([{type:'INSERT_PIPE_ATTACHMENT',payload:{routeId:id,segmentId:route.segments[0].id,id:'S-ui',component:'SUPPORT',stationMm:250,supportType:'REST',supportName:'S-ui',supportPlateAzimuthDeg:0}}]);
    const c=e.getDerivedComponents().find(c=>c.id==='S-ui');appendSupportAssemblyEditor(host,c,e);host.querySelector('details').open=true;
    const buttons=()=>[...host.querySelectorAll('button')];buttons().find(n=>n.textContent==='Add assembly part').click();buttons().find(n=>n.textContent==='Add assembly part').click();
-   const values=[0,0,-10,200,100,20,0,0,-50,40,40,100];[...host.querySelectorAll('input')].forEach((n,i)=>n.value=values[i]);buttons().find(n=>n.textContent==='Apply support assembly').click();
+   const partRows=()=>[...host.querySelectorAll('tbody tr')],setGeometry=(row,values)=>[...row.querySelectorAll('input')].slice(0,6).forEach((n,i)=>n.value=values[i]);
+   setGeometry(partRows()[0],[0,0,-10,200,100,20]);setGeometry(partRows()[1],[0,0,-50,40,40,100]);buttons().find(n=>n.textContent==='Apply support assembly').click();
    const deadline=performance.now()+15000;let next;while(performance.now()<deadline){next=e.getDerivedComponents().find(c=>c.id==='S-ui');if(next.geometry.supportProfile==='BOX_ASSEMBLY')break;await new Promise(r=>setTimeout(r,20));}
-   const q=componentQuantities(next);if(Math.abs(q.metalVolumeM3-.000528)>1e-12||next.metadata.restraints.length!==1)throw Error('Support assembly UI failed: '+host.textContent);
-   return {parts:2,metalVolumeM3:q.metalVolumeM3,restraints:next.metadata.restraints.length};
+   const q=componentQuantities(next);if(q.metalVolumeM3===null||Math.abs(q.metalVolumeM3-.000528)>1e-12||next.metadata.restraints.length!==1)throw Error('Support assembly UI failed: '+host.textContent);
+   const material=(row,name,density)=>{const m=row.querySelector('[aria-label="Material"]'),d=row.querySelector('[aria-label="Density (kg/m³)"]');m.value=name;d.value=density;m.dispatchEvent(new Event('input'));d.dispatchEvent(new Event('input'));};
+   setGeometry(partRows()[0],[0,0,0,100,100,100]);setGeometry(partRows()[1],[100,0,0,100,100,100]);material(partRows()[0],'CS',7850);material(partRows()[1],'AL',2700);
+   const history=e.getState().history.undoStack.length;buttons().find(n=>n.textContent==='Apply support assembly').click();
+   const end=performance.now()+15000;while(e.getState().history.undoStack.length===history&&performance.now()<end)await new Promise(r=>setTimeout(r,20));
+   const heterogeneous=e.getDerivedComponents().find(c=>c.id==='S-ui'),mass=componentQuantities(heterogeneous).dryMassKg;
+   if(mass===null||Math.abs(mass-10.55)>1e-10||heterogeneous.metadata.restraints.length!==1)throw Error('Heterogeneous support UI failed: '+host.textContent);
+   return {parts:2,metalVolumeM3:q.metalVolumeM3,restraints:next.metadata.restraints.length,heterogeneousMassKg:mass};
   }finally{host.remove();e.dispose();}
  });console.log('C08_SUPPORT_EDITOR '+JSON.stringify(supportUI));
 
