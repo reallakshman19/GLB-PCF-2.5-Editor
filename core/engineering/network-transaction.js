@@ -13,6 +13,7 @@ import {rotateNetwork} from './network-rigid-transform.js';
 import {prepareSpecificationTransaction,setRouteSpecificationProperty} from './specification-registry.js';
 import {propagateConnectedNodes} from './connected-node-edit.js';
 import {translateBranch} from './branch-translation.js';
+import {propagatePipeSpecification} from './connected-pipe-specification.js';
 import {prepareRouteCommand} from '../../editor/scoped-route-command.js';
 import {setEngineeringProperty} from './engineering-properties.js';
 const uid=()=>globalThis.crypto?.randomUUID?.()||'connection-'+Date.now()+'-'+Math.random();
@@ -56,13 +57,13 @@ export function captureNetworkTransaction(state,command){
  }else if(command.type==='nodeEdit'){
   const roots=new Set([root,...(command.commands||[]).map(c=>c.payload?.routeId||root)]);ids=new Set();
   for(const id of roots){if(!routeRecords(model.routes).has(id))throw Error('Selected route no longer exists: '+id);for(const rid of indexedNetworkRouteIds(connections,model.components,id))ids.add(rid);}
- }else if(command.type==='moveBranch'||command.type==='translate'||command.type==='rotateNetwork'||command.type==='rotateNodes'||command.type==='bulkProperty'||command.type==='copyNetwork')ids=indexedNetworkRouteIds(connections,model.components,root);
+ }else if(command.type==='propagatePipeSpec'||command.type==='moveBranch'||command.type==='translate'||command.type==='rotateNetwork'||command.type==='rotateNodes'||command.type==='bulkProperty'||command.type==='copyNetwork')ids=indexedNetworkRouteIds(connections,model.components,root);
  else if(command.type==='unlink'||command.type==='setProjectDefaults'||command.type==='setPropertySchema'||command.type==='setMaterialRegistry')ids=new Set();
  else throw Error('Unknown network operation');
  const originals=recordsByIds(model.routes,ids);
- if(!originals.some(r=>r.id===root)&&['moveBranch','translate','rotateNetwork','rotateNodes','bulkProperty','nodeEdit','copyNetwork'].includes(command.type))throw Error('Selected route no longer exists');
+ if(!originals.some(r=>r.id===root)&&['propagatePipeSpec','moveBranch','translate','rotateNetwork','rotateNodes','bulkProperty','nodeEdit','copyNetwork'].includes(command.type))throw Error('Selected route no longer exists');
  const components=componentRecords(model.components).scoped.collect(ids);
- const localConnections=['nodeEdit','rotateNodes','moveBranch'].includes(command.type)?connectionRecords(connections).collect(ids):undefined;
+ const localConnections=['nodeEdit','rotateNodes','moveBranch','propagatePipeSpec'].includes(command.type)?connectionRecords(connections).collect(ids):undefined;
  return {kind:'network',command:structuredClone(command),connections,localConnections,originals,components,specifications,projectDefaults:model.projectDefaults,propertySchema:model.propertySchema,materials:model.materials||empty};
 }
 const shifted=(p,d)=>p&&[p.x,p.y,p.z].every(Number.isFinite)?{...p,x:p.x+d.x,y:p.y+d.y,z:p.z+d.z}:p;
@@ -98,6 +99,7 @@ export function prepareNetworkTransaction(capture){
   return {kind:'network',routes:[],components:[],connections:connections.filter(l=>l.id!==command.id),warnings:[]};
  }
  if(command.type==='copyNetwork')return copyConnectedNetwork(capture);
+ if(command.type==='propagatePipeSpec')return {...propagatePipeSpecification({...capture,connections:capture.localConnections??connections}),connections};
  if(command.type==='moveBranch')return {...translateBranch({...capture,connections:capture.localConnections??connections}),connections};
  if(command.type==='rotateNetwork')return rotateNetwork(capture);
  if(command.type==='rotateNodes')return {...rotateConnectedNodes({...capture,connections:capture.localConnections??connections}),connections};
@@ -176,7 +178,7 @@ export function mergeNetworkTransaction(state,capture,result){
 
 // Pure preparation of these operations never mutates the connection list.
 // Keep its original identity in the committing client, not in the message.
-const unchangedConnectionOps=new Set(['nodeEdit','rotateNodes','moveBranch','translate','rotateNetwork','bulkProperty','saveSpecification','assignSpecification','detachSpecification','applyMaterial','setProjectDefaults','setPropertySchema','setMaterialRegistry']);
+const unchangedConnectionOps=new Set(['nodeEdit','rotateNodes','moveBranch','propagatePipeSpec','translate','rotateNetwork','bulkProperty','saveSpecification','assignSpecification','detachSpecification','applyMaterial','setProjectDefaults','setPropertySchema','setMaterialRegistry']);
 export function networkPreparationInput(capture){
  if(capture.kind!=='network'||!unchangedConnectionOps.has(capture.command.type))return capture;
  const {localConnections,...rest}=capture;

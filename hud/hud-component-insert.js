@@ -159,7 +159,7 @@ export function buildInsertPayload(insertContext = {}, shellApi) {
 
   return {
     ...physicalGeometryFields(insertContext),
-    eccentricFacing:insertContext.eccentricFacing||'',
+    eccentricFacing:insertContext.eccentricFacing||'',branchDirection:insertContext.branchDirection||undefined,eccentricDirection:insertContext.eccentricDirection||undefined,
     component: insertContext.component || 'VALVE',
     subtype: insertContext.subtype || '',
     size: insertContext.size || '',
@@ -202,7 +202,7 @@ export function commitInsertDraft(insertContext, shellApi) {
 export function editInsertionField(ctx,field,value,shellApi){
  const dimensions=new Set([...PHYSICAL_DIMENSION_FIELDS,'odMm','flangeBoltClockDeg','valveProfile','valveSections','length','branchLength','weight']);
  if(dimensions.has(field))return {...ctx,[field]:value,manualFields:{...(ctx.manualFields||{}),[field]:value},provenance:'manual',warnings:ctx.warnings||[]};
- if(['stationMm','pipingClass','insulation','isonote','supportName','eccentricFacing'].includes(field))return {...ctx,[field]:value};
+ if(['stationMm','pipingClass','insulation','isonote','supportName','eccentricFacing','branchDirection','eccentricDirection'].includes(field))return {...ctx,[field]:value};
  // Dimensions authored for a different size, subtype or catalog row must not
  // silently survive a change of engineering identity. Re-enter if applicable.
  const next={...ctx,[field]:value,manualFields:{},provenance:'default'};

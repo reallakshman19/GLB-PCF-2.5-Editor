@@ -1,6 +1,6 @@
 import {setEngineeringProperty} from './engineering-properties.js';
 const own=(o,k)=>Object.hasOwn(o||{},k);
-const fields=['size','schedule','pipingClass','rating','material','insulation','insulationThickness','isonote','materialDensityKgM3','fluidDensityKgM3','insulationDensityKgM3'];
+const fields=['size','schedule','odMm','wallThicknessMm','pipingClass','rating','material','insulation','insulationThickness','isonote','materialDensityKgM3','fluidDensityKgM3','insulationDensityKgM3'];
 export function specificationValues(source={}){
  const out={};
  for(const k of fields)if(own(source,k)&&source[k]!==undefined&&source[k]!==null&&source[k]!=='')setEngineeringProperty(out,k,source[k]);
@@ -9,6 +9,7 @@ export function specificationValues(source={}){
 }
 export function effectiveSpecification(base={},local={}){
  const result={...base,...local,custom:{...base.custom,...local.custom}};
+ if(['size','schedule'].some(k=>own(local,k)&&local[k]!==base[k]))for(const k of ['odMm','wallThicknessMm'])if(!own(local,k)&&!own(local.custom,k)){result[k]=null;delete result.custom[k];}
  for(const [identity,density] of [['material','materialDensityKgM3'],['insulation','insulationDensityKgM3']])if(own(local,identity)&&local[identity]!==base[identity]&&!own(local,density))delete result[density];return result;
 }
 export function assignSpecification(route,template,{retain=true}={}){
@@ -21,6 +22,10 @@ export function assignSpecification(route,template,{retain=true}={}){
  next.spec=effectiveSpecification(next.specBase,local);return next;
 }
 export function setRouteSpecificationProperty(route,key,value){
+ if(['size','schedule'].includes(key)&&route.spec?.[key]!==value){
+  const target=route.specTemplateId?(route.specOverrides||={}):(route.spec||={});
+  for(const k of ['odMm','wallThicknessMm']){setEngineeringProperty(target,k,null);target[k]=null;}
+ }
  if(!route.specTemplateId){const spec=route.spec||={};if(key==='material'&&spec.material!==value)delete spec.materialDensityKgM3;if(key==='insulation'&&spec.insulation!==value)delete spec.insulationDensityKgM3;setEngineeringProperty(spec,key,value);return;}
  route.specOverrides||={};if(key==='material'&&route.spec.material!==value)delete route.specOverrides.materialDensityKgM3;if(key==='insulation'&&route.spec.insulation!==value)delete route.specOverrides.insulationDensityKgM3;setEngineeringProperty(route.specOverrides,key,value);
  route.spec=effectiveSpecification(route.specBase,route.specOverrides);

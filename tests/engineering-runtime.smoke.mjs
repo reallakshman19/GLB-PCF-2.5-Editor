@@ -313,3 +313,5 @@ import './engineering-g01-transport.smoke.mjs';
 import './engineering-g01-authority-macro.smoke.mjs';
 
 import './engineering-g02-branch-replacement.smoke.mjs';
+
+import './engineering-g02-direction-spec.smoke.mjs';

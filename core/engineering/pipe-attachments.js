@@ -1,4 +1,5 @@
 import {routeDependencies} from './route-dependencies.js';
+import {radialFittingDirection} from './fitting-direction.js';
 import {physicalGeometryFields} from './physical-dimensions.js';
 import {createRouteNode,createRouteSegment} from '../../editor/route-contract.js';
 import {classifySegmentOrientation} from '../../editor/route-metrics.js';
@@ -26,19 +27,12 @@ export function supportRestraints(type){
     direction:t==='REST'||t==='SPRING'?'Z':t==='GUIDE'?'LATERAL':t==='LINESTOP'?'AXIAL':null,
     unilateral:t==='REST',gap:null,stiffness:null}));
 }
-function branchAxis(axis,direction){
-  const d=String(direction||'').replace('−','-').toUpperCase();
-  const chosen=/^[XYZ][+-]$/.test(d)?{x:d[0]==='X'?(d[1]==='-'?-1:1):0,y:d[0]==='Y'?(d[1]==='-'?-1:1):0,z:d[0]==='Z'?(d[1]==='-'?-1:1):0}:null;
-  if(chosen)return unit(add(chosen,axis,-dot(chosen,axis)));
-  const ref=Math.abs(axis.z)<0.9?{x:0,y:0,z:1}:{x:1,y:0,z:0};
-  return unit(add(ref,axis,-dot(ref,axis)));
-}
 // The selected flat side defines the actual radial center offset. Walk the
 // downstream connected subgraph, excluding the selected span, before making
 // any mutation. External constraints and cycles retain the fitting unresolved.
 function eccentricPlan(route,f,payload,access){
  const dims=physicalGeometryFields({...route.spec,...f.segment.properties,...payload,custom:{...route.spec?.custom,...f.segment.properties?.custom,...payload.custom}}),large=dims.odMm,small=dims.reducerSmallOdMm;
- const explicit=/^[XYZ][+-]$/.test(String(payload.eccentricFacing||'').toUpperCase()),direction=explicit?branchAxis(f.axis,payload.eccentricFacing):null;
+ const direction=radialFittingDirection(f.axis,payload.eccentricDirection??payload.eccentricFacing);
  if(!direction||!(large>small&&small>0&&dims.wallThicknessMm>0&&dims.wallThicknessMm<large/2&&dims.reducerSmallWallThicknessMm>0&&dims.reducerSmallWallThicknessMm<small/2))return {warning:'Eccentric reducer retained unresolved: specify flat side, actual ODs and wall thicknesses'};
  if(!payload.branchSize)return {warning:'Eccentric reducer retained unresolved: specify downstream nominal size'};
  const index=access?.index||routeDependencies(route),get=access?.get||((kind,id)=>route[kind]?.[(kind==='nodes'?index.nodes:kind==='segments'?index.segments:index.attachments).get(id)]);
@@ -97,7 +91,7 @@ export function insertPipeAttachment(route,payload,access=null){
     route.engineering.push(record);return record;
   }
   if(!['VALVE','FLANGE','TEE','REDUCER'].includes(type))throw Error('Unsupported inline fitting');
-  const length=Number(payload.length),branchLength=Number(payload.branchLength||payload.branchCenterToEnd),branch=type==='TEE'?branchAxis(f.axis,payload.facing):null;
+  const length=Number(payload.length),branchLength=Number(payload.branchLength||payload.branchCenterToEnd),branch=type==='TEE'?radialFittingDirection(f.axis,payload.branchDirection??payload.facing,{allowAuto:true}):null;
   // Missing or incompatible catalog geometry is kept as an unresolved
   // engineering object. Never invent a dimension or cut the host pipe.
   if(!(length>EPS)||station-length/2<=EPS||station+length/2>=f.length-EPS||

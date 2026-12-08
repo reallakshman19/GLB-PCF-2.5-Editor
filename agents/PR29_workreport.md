@@ -9,16 +9,16 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | 3c2c17cebb686a94f37407c83b121849248e8a9d |
-| Current stage | G02 Stage 9 — branch translation and replacement |
-| Last completed stage | G01 Stage 8 |
+| Reviewed HEAD | c6987f8cf90bc6a80042743ae1b4dbc0f81804ee |
+| Current stage | G02 Stage 10 — radial fitting direction and pipe specification |
+| Last completed stage | G02 Stage 9 |
 | Engineering | G02 implementation in progress; G01 residual debt retained |
-| Validation | Stage 8 exact head: 251/251, all four workflows, actual Windows and independent DXF passed. Stage 9 CI pending. |
+| Validation | Stage 9 exact head: 255/255, all four workflows, actual Windows and independent DXF passed. Stage 10 CI pending. |
 | Current blocker | None; local repository network unavailable, use existing GitHub CI |
-| Exact next action | Reconcile Stage 9 exact-head CI, then continue oriented fittings and property/restraint propagation |
+| Exact next action | Reconcile Stage 10 exact-head CI; continue support restraint and command parity |
 
 ### Handover in 60 seconds
-Stage 8 fully verified. Stage 9 adds connected branch translation bounded by a selected span and in-place replacement retaining existing pipe/port identities. Cycles move the explicit endpoint/rigid group with warning; incompatible nominal dimensions remain warnings. Highest risk: port connectivity and exact history across real worker publication. Next: exact-head CI and G02 oriented fitting/property work.
+Stage 9 fully verified. Stage 10 permits explicit arbitrary radial direction projected normal to a pipe, and propagates pipe dimensions via explicit pipe/link graph without crossing fitting ports. Specification registry stores OD and wall and invalidates stale dimensions on nominal change. Highest risk: old AUTO behavior and local overrides. Next: exact-head CI, then restraint and macro parity.
 
 ## 1. Mission and engineering intent
 Preserve physical connectivity and deterministic transactions while eliminating unnecessary work during local edits at large model scale. Reuse current authority, command kernels, dependency hints and history contract; retain legacy input compatibility until callers are reconciled. Do not invent engineering dimensions, add operational gates, or change CI requirements. No merge authorization.
@@ -30,8 +30,9 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 | G01-C/D command parity | P0 | IN_PROGRESS | 8 | Atomic macro support and ordered async sessions, legacy synchronous API remains |
 | G01-E history/hydration | P0 | IN_PROGRESS | 5 | Worker-private compact history implemented, CI pending; public UI history remains legacy |
 | G01-F byte-aware scheduling | P0 | IN_PROGRESS | 7 | Authority transport estimated-byte backpressure implemented; other worker services remain |
-| G02-A/B | P0 | IN_PROGRESS | 9 | Physical branch movement and replacement implemented; CI pending |
-| G02-C/F and G03–G05 | P0/P1 | NOT_STARTED | 9 | Subsequent batches |
+| G02-A/B | P0 | VALIDATED | 9 | 255/255, all workflows, actual Windows |
+| G02-C/D | P0 | IN_PROGRESS | 10 | Radial direction and connected pipe spec implemented; CI pending |
+| G02-E/F and G03–G05 | P0/P1 | NOT_STARTED | 10 | Subsequent batches |
 
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
@@ -129,3 +130,14 @@ Stage 8 exact candidate 3c2c17cebb686a94f37407c83b121849248e8a9d: 197/197 engine
 | DEC-001 | Decision | P0 | ACCEPTED | Cycles move selected rigid endpoint group with warning; no automatic loop closure inference |
 | RISK-008 | Risk | P0 | IN_PROGRESS | In-place replacement dimensions, open branch retention and exact history |
 New branch command wired to existing network inspector and acknowledged authority; uses selected span as stretch boundary, traverses explicit route/pipe/port edges, preserves existing gaps and unrelated records. Replacement inspector submits explicit dimensions; type change clears prior fitting-specific geometry/mass, preserves common fields and authored port IDs. Tee removal retains existing branch as open endpoint; new branch requires explicit coordinates or is unresolved with warning. Replacement does not automatically resize or relocate surrounding pipe; reducer transition and mismatched face-to-face are advisory. Four real-worker tests exercise graph scope, loop, replacement and undo/redo. No mock or new operational gate. CI pending.
+
+## 12. G02 Stage 10 — radial fitting direction and connected pipe sizing
+Stage 9 candidate c6987f8cf90bc6a80042743ae1b4dbc0f81804ee: 201/201 engineering, 54/54 renderer, independent DXF and actual Windows passed, all four workflows. [Runtime](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48095881897/job/147581718770), [Windows](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48095881897/job/147581719677).
+| ID | Type | Priority | Status | Summary |
+|---|---|---|---|---|
+| ISS-010 | Defect | P0 | IMPLEMENTED | Invalid explicit direction silently selected an automatic radial direction |
+| IMP-014 | Improvement | P0 | IMPLEMENTED | Explicit arbitrary radial XYZ for sloped tee/eccentric reducer in HUD and macro |
+| IMP-015 | Improvement | P0 | IMPLEMENTED | Connected pipe-only sizing with fitting boundaries and override policy |
+| ISS-011 | Defect | P0 | IMPLEMENTED | Spec templates omitted actual OD/wall; nominal edits retained stale physical dimensions |
+| RISK-009 | Risk | P0 | IN_PROGRESS | Inheritance, actual physical dimension provenance and arbitrary radial orientation |
+New sizing command copies source effective size/schedule/actual OD/wall to reachable pipe records via explicit endpoint links. Fitting ports are not traversed, conflicting local properties stop propagation unless user chooses overwrite. Missing physical dimensions remain null with warning. No pipe geometry relocated, no catalog values assumed. Existing AUTO is retained only when explicitly requested; invalid radial direction retains unresolved fitting. Only perpendicular tee geometry at arbitrary radial orientation is supported; general nonorthogonal junction mesh remains pending. Four tests include actual worker and analytical vectors. Existing broad bulk property command remains; new sizing is a separate explicit operation. CI pending.

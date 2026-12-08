@@ -82,6 +82,8 @@ export function appendEngineeringNetworkEditor(container,component,engine,{onCha
   if(type.value==='boolean'){if(!/^(true|false)$/i.test(v)){status.textContent='Enter true or false';return;}v=v.toLowerCase()==='true';}
   run({type:'bulkProperty',routeId,key:k,value:v,overwriteLocal:overwrite.checked});
  }),status);
+ const propagate=el('input');propagate.type='checkbox';const propagationLabel=el('label','Replace conflicting local pipe sizes / dimensions ');propagationLabel.append(propagate);
+ root.append(el('div','Propagate selected pipe size and actual dimensions (stops at fittings)'),propagationLabel,button('Propagate pipe specification',()=>run({type:'propagatePipeSpec',routeId,segmentId,overwriteLocal:propagate.checked})));
  const waypoints=el('div'),rows=[];root.append(el('div','Replace selected pipe span (absolute XYZ mm)'),waypoints);
  function addWaypoint(){const row=el('div'),inputs=['X','Y','Z'].map(k=>{const label=el('label',k+' '),v=el('input');v.type='number';v.step='any';v.style.width='100%';label.append(v);row.append(label);return v;});const record={row,inputs};rows.push(record);row.append(button('Remove waypoint',()=>{rows.splice(rows.indexOf(record),1);row.remove();}));waypoints.append(row);}
  root.append(button('Add waypoint',addWaypoint),button('Replace pipe span',async()=>{
