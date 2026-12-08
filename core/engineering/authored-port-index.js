@@ -1,9 +1,10 @@
+import {routeDependencies} from './route-dependencies.js';
 // Derived topology projection; canonical routes and explicit links remain the authority.
 export const engineeringNodeKey=(routeId,nodeId)=>JSON.stringify([routeId,nodeId]);
 const roleMap={runIn:'EP1',runOut:'EP2',branch:'BRANCH_OUT',ep1:'EP1',ep2:'EP2',bp:'BRANCH_OUT',EP1:'EP1',EP2:'EP2',BRANCH_OUT:'BRANCH_OUT'};
 const validRef=(r,n)=>typeof r==='string'&&typeof n==='string';
-export function createAuthoredPortIndex(model){
- const routes=new Map((model?.routes||[]).map(r=>[r.id,{segments:new Map((r.segments||[]).map(s=>[s.id,s])),nodes:new Set((r.nodes||[]).map(n=>n.id))}]));
+export function createAuthoredPortIndex(model,{immutable=false}={}){
+ const routes=new Map((model?.routes||[]).map(r=>{if(immutable){const deps=routeDependencies(r);return [r.id,{segments:{get:id=>r.segments[deps.segments.get(id)]},nodes:deps.nodes}];}return [r.id,{segments:new Map((r.segments||[]).map(s=>[s.id,s])),nodes:new Set((r.nodes||[]).map(n=>n.id))}];}));
  const hasNode=(r,n)=>validRef(r,n)&&!!routes.get(r)?.nodes.has(n);
  function refsFor(c){
   const refs=[],routeId=c.attributes?.ROUTE_ID||c.metadata?.source?.routeId,segId=c.attributes?.SEGMENT_ID||c.metadata?.source?.segmentId;
@@ -16,8 +17,8 @@ export function createAuthoredPortIndex(model){
  }
  return {hasNode,refsFor};
 }
-export function createContactTopology(model){
- const index=createAuthoredPortIndex(model),connectionPairs=[];
+export function createContactTopology(model,options){
+ const index=createAuthoredPortIndex(model,options),connectionPairs=[];
  for(const l of model?.connections||[]){
   const a=l.a,b=l.b;
   if(index.hasNode(a?.routeId,a?.nodeId)&&index.hasNode(b?.routeId,b?.nodeId))connectionPairs.push([engineeringNodeKey(a.routeId,a.nodeId),engineeringNodeKey(b.routeId,b.nodeId)]);

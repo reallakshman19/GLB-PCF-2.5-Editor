@@ -4,7 +4,7 @@ import {solidMeshBoolean,booleanMeshObj} from '../../core/engineering/solid-mesh
 import {SolidContactIndex} from '../../core/engineering/solid-contact-index.js';
 import {RUNTIME_SETTINGS} from '../../core/engineering/runtime-settings.js';
 import {SnapshotDeltaStore} from '../../core/engineering/solid-snapshot-delta.js';
-let snapshot=null,index=null,store=new SnapshotDeltaStore();
+let snapshot=null,index=null,store=new SnapshotDeltaStore(),meshBytes=0;
 // One revision owns the registry until its analysis/Boolean completes.
 let pending=Promise.resolve();
 self.onmessage=({data:m})=>{pending=pending.then(()=>handle(m));};
@@ -21,9 +21,9 @@ async function handle(m){
     self.postMessage({id:m.id,component,volumeM3:result.volumeM3,triangles:result.indices.length/3});
    }else self.postMessage({id:m.id,obj:booleanMeshObj(result,m.operation),volumeM3:result.volumeM3,triangles:result.indices.length/3});return;
   }
-  if(m.delta)snapshot=store.apply(m.delta);else{snapshot=m.snapshot;store=new SnapshotDeltaStore();}
+  if(m.delta){const retired=m.delta.retired.reduce((n,id)=>{const g=store.assets.get(id);return n+(g?.positions.byteLength||0)+(g?.indices?.byteLength||0);},0),added=m.delta.addedAssets.reduce((n,[,g])=>n+g.positions.byteLength+(g.indices?.byteLength||0),0);snapshot=store.apply(m.delta);meshBytes+=added-retired;}else{snapshot=m.snapshot;store=new SnapshotDeltaStore();meshBytes=snapshot.geometries.reduce((n,g)=>n+g.positions.byteLength+(g.indices?.byteLength||0),0);}
   const cellSize=Number.isFinite(m.cellSize)&&m.cellSize>0?m.cellSize:RUNTIME_SETTINGS.solidContactCellMm.initial/1000;
   if(!index||index.grid.cellSize!==cellSize)index=new SolidContactIndex(cellSize);
-  const result=await index.analyze(snapshot,{...m.options,reset:m.reset,yieldControl:()=>new Promise(r=>setTimeout(r,0))});self.postMessage({id:m.id,result});
+  const result=await index.analyze(snapshot,{...m.options,reset:m.reset,yieldControl:()=>new Promise(r=>setTimeout(r,0))});const releaseWorker=Number.isFinite(m.retainedMeshBytes)&&meshBytes>m.retainedMeshBytes;self.postMessage({id:m.id,result:{...result,workerMeshBytes:meshBytes,releaseWorker}});if(releaseWorker){snapshot=null;index=null;store=new SnapshotDeltaStore();meshBytes=0;}
  }catch(e){index=null;self.postMessage({id:m.id,error:String(e.message||e)});}
 }

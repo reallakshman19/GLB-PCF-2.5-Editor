@@ -75,3 +75,13 @@ test('G03E3 GF02 force recalculation reuses worker registry and skipped revision
  result=await ix.analyze(publish(list),{...opts,reset:true});assert.equal(result.scannedObjects,0);assert.equal(result.recomputedPairs,1);
  publish([entity('a'),entity('b',5)]);result=await ix.analyze(publish([entity('a'),entity('b',5)]),opts);assert.equal(result.scannedObjects,2);assert.equal(result.rows.length,0);
 });
+
+test('G03E4 CF01 direct sender partial occurrence delta retains untouched shared asset and retires only deleted occurrence',()=>{
+ const encoder=new SnapshotDeltaEncoder(),store=new SnapshotDeltaStore(),first=encoder.prepare(snap([entity('a'),entity('b')]));store.apply(first.delta);first.commit();
+ const update=encoder.prepare({...snap([entity('b',.025)]),canonicalDelta:true});const view=store.apply(update.delta);update.commit();assert.equal(update.stats.scannedOccurrences,1);assert.equal(update.stats.transferredBytes,0);assert.equal(view.findEntity('a').id,'a');assert.equal(store.references.get('mesh-1'),2);assert.equal(encoder.assets.get('mesh-1'),true);
+ const last=encoder.prepare({...snap([]),canonicalDelta:true,removedEntityIds:['a']});store.apply(last.delta);last.commit();assert.equal(store.references.get('mesh-1'),1);assert.equal(store.entities.size,1);
+});
+test('G03E4 CF02 direct sender empty delta preserves all 10000 worker occurrences without sender scan',()=>{
+ const encoder=new SnapshotDeltaEncoder(),store=new SnapshotDeltaStore(),source=Array.from({length:10000},(_,i)=>entity('p'+i,i*3)),first=encoder.prepare(snap(source));store.apply(first.delta);first.commit();
+ const q=encoder.prepare({...snap([]),canonicalDelta:true});store.apply(q.delta);q.commit();assert.equal(q.stats.scannedOccurrences,0);assert.equal(q.stats.transferredBytes,0);assert.equal(store.entities.size,10000);assert.equal(store.references.get('mesh-1'),10000);
+});

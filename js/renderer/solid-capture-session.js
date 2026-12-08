@@ -1,3 +1,4 @@
+import {CanonicalSolidCapture} from './canonical-solid-capture.js';
 import {captureSolidContactSnapshot} from './engineering-solid-snapshot.js';
 import {createContactTopology} from '../../core/engineering/authored-port-index.js';
 import {insulationRecordId} from './engineering-insulation-solid.js';
@@ -19,7 +20,11 @@ function assemble(groups,reference,connectionPairs,warnings,stats){
  return {geometries,entities,excluded:[...excluded,...reference.excluded],warnings:[...warnings,...reference.warnings],connectionPairs,captureStats:stats};
 }
 export class SolidCaptureSession{
- constructor(){this.cache=new Map();this.policy=null;this.domain=null;}
+ constructor(){this.cache=new Map();this.policy=null;this.domain=null;this.canonical=new CanonicalSolidCapture();}
+ async captureModel(source,model,readAll,domain,referenceRoot,options={}){
+  if(!source.length&&!referenceRoot&&model){const result=await this.canonical.capture(model,domain,options);if(result){this.cache.clear();return result;}}
+  this.canonical.reset();return this.capture(readAll(),domain,referenceRoot,{...options,engineeringModel:model});
+ }
  async capture(components,domain,referenceRoot,options={}){
   const {policy={},engineeringModel,isCurrent=()=>true}=options;
   const topo=createContactTopology(engineeringModel),used=new Set(components.map(c=>c.id)),insulationIds=new Map();

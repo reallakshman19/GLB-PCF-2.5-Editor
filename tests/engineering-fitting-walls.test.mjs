@@ -513,3 +513,19 @@ test('G03D2 actual support renderer uses closed concave authored prism and exact
  const c={id:'L-support',type:'SUPPORT',geometry:{origin:{x:100,y:200,z:300},supportProfile:'POLYGON_PRISM',supportPrismVertices:'0,0;200,0;200,50;50,50;50,150;0,150',supportPlateThicknessMm:20,supportPlateOffsetMm:0,supportPlateAzimuthDeg:0},attributes:{}};
  const mesh=buildPolygonSupport(c,'NavisDark');try{assert.ok(mesh.geometry.userData.physicalSolid);assert.ok(Math.abs(wallVolume(mesh.geometry)-.0003)<1e-10);assert.equal(mesh.geometry.index.count,60);}finally{mesh.geometry.dispose();mesh.material.dispose();}
 });
+
+import {CanonicalSolidCapture} from '../js/renderer/canonical-solid-capture.js';
+import {recordLocalRouteChange} from '../core/engineering/route-dependencies.js';
+test('G03E4 CF03 canonical local immutable route edit captures only affected solids, unchanged scan does not materialize source',async()=>{
+ const domain={name:'piping'},session=new CanonicalSolidCapture(),nodes=Array.from({length:101},(_,i)=>({id:'n'+i,x:i*1000,y:0,z:0})),segments=Array.from({length:100},(_,i)=>({id:'p'+i,from:nodes[i].id,to:nodes[i+1].id,kind:'PIPE'})),r={id:'r',nodes,segments,spec:{odMm:100,wallThicknessMm:5}},model={routes:[r],components:[],guides:[]},policy={solidContactPipeRadialSegments:16};
+ let s=await session.capture(model,domain,{policy});assert.equal(s.captureStats.capturedComponents,100);assert.equal(s.canonicalDelta,false);
+ s=await session.capture(model,domain,{policy});assert.equal(s.captureStats.scannedComponents,0);assert.equal(s.canonicalDelta,true);assert.equal(s.entities.length,0);
+ const next={...r,nodes:r.nodes.slice()};next.nodes[50]={...next.nodes[50],x:50010};recordLocalRouteChange(r,next,{nodes:['n50']});
+ s=await session.capture({...model,routes:[next]},domain,{policy});assert.equal(s.canonicalDelta,true);assert.equal(s.captureStats.capturedComponents,2);assert.equal(s.entities.length,2);assert.equal(s.removedEntityIds.length,0);
+});
+test('G03E4 GF01 canonical policy change and structural change trigger complete rebuild; unsafe namespace uses fallback',async()=>{
+ const session=new CanonicalSolidCapture(),domain={name:'piping'},p={id:'p',type:'PIPE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:1000,y:0,z:0},odMm:100,wallThicknessMm:5},attributes:{SOURCE:'route-engine'}},model={routes:[],components:[p],guides:[]};
+ await session.capture(model,domain,{policy:{solidContactPipeRadialSegments:16}});let s=await session.capture(model,domain,{policy:{solidContactPipeRadialSegments:32}});assert.equal(s.canonicalDelta,false);assert.equal(s.entities.length,1);
+ s=await session.capture({...model,components:[]},domain,{policy:{solidContactPipeRadialSegments:32}});assert.deepEqual(s.removedEntityIds,['p']);
+ assert.equal(await session.capture({...model,components:[{...p,id:'insulation:p'}]},domain,{policy:{solidContactPipeRadialSegments:32}}),null);
+});

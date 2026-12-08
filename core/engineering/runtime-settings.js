@@ -41,6 +41,8 @@ export const RUNTIME_SETTINGS=Object.freeze({
  geometryTimeoutMs:{label:'Geometry response timeout (ms)',initial:30000,min:100,max:600000},
  solidBooleanToleranceMicrometres:{label:'Solid Boolean welding tolerance (µm)',initial:1,min:1,max:1000},
  solidBooleanMaxWork:{label:'Solid Boolean work budget',initial:2000000,min:1000,max:100000000},
+ solidContactWorkerMeshMiB:{label:'Retained contact worker mesh buffer budget (MiB, 0 releases after each analysis)',initial:256,min:0,max:8192},
+ solidContactCachedTriangles:{label:'Contact triangle acceleration cache count (0 disables)',initial:250000,min:0,max:2000000},
  solidContactCaptureCacheMiB:{label:'Retained contact capture cache (MiB, 0 disables)',initial:64,min:0,max:4096},
  solidContactClearanceMm:{label:'Physical surface clearance search distance (mm, 0 contact only)',initial:0,min:0,max:100000},
  solidContactCellMm:{label:'Physical contact 3D spatial cell width (mm)',initial:20000,min:100,max:1000000},
