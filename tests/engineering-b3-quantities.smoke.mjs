@@ -66,8 +66,10 @@ test('dimensioned reducer and tangent elbow quantities match independent analyti
  const attrs={'MATERIAL-DENSITY-KG-M3':7850,'FLUID-DENSITY-KG-M3':0,'INSULATION-THICKNESS':0};
  const reducer={type:'ECCENTRIC-REDUCER',attributes:attrs,geometry:{ep1:{x:0,y:0,z:0},ep2:{x:200,y:0,z:50},reducerAxis:{x:1,y:0,z:0},odMm:200,wallThicknessMm:10,reducerSmallOdMm:100,reducerSmallWallThicknessMm:5}};
  const q=componentQuantities(reducer),expected=Math.PI*.2/3*((.1**2+.1*.05+.05**2)-(.09**2+.09*.045+.045**2));
- assert.ok(Math.abs(q.metalVolumeM3-expected)<1e-12);assert.equal(q.externalAreaM2,null);assert.equal(q.operatingMassKg,q.dryMassKg);
- assert.equal(componentQuantities({...reducer,geometry:{...reducer.geometry,reducerAxis:undefined}}).metalVolumeM3,null);
+ assert.ok(Math.abs(q.metalVolumeM3-expected)<1e-12);// Independent midpoint integration of the ruled eccentric frustum surface.
+ const n=8192;let skin=0;for(let i=0;i<n;i++)skin+=Math.hypot(.2,-.05+.05*Math.cos(2*Math.PI*(i+.5)/n));
+ assert.ok(Math.abs(q.externalAreaM2-skin*Math.PI*.15/n)<1e-10);assert.equal(q.operatingMassKg,q.dryMassKg);
+ const missingAxis=componentQuantities({...reducer,geometry:{...reducer.geometry,reducerAxis:undefined}});assert.equal(missingAxis.metalVolumeM3,null);assert.equal(missingAxis.externalAreaM2,null);
  const elbow={type:'ELBOW',attributes:attrs,geometry:{ep1:{x:0,y:0,z:0},cp:{x:1000,y:0,z:0},ep2:{x:1000,y:1000,z:0},odMm:200,wallThicknessMm:10}};
  const e=componentQuantities(elbow);assert.ok(Math.abs(e.metalVolumeM3-Math.PI*(.1**2-.09**2)*Math.PI/2)<1e-12);
  assert.equal(componentQuantities({...elbow,geometry:{...elbow.geometry,ep2:{x:1000,y:700,z:0}}}).metalVolumeM3,null);

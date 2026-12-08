@@ -1,5 +1,6 @@
 import {routeDependencies} from './route-dependencies.js';
-import {radialFittingDirection} from './fitting-direction.js';
+import {radialFittingDirection,teeBranchDirection} from './fitting-direction.js';
+import {teePlacementWarning,isObliqueBranch} from './tee-placement.js';
 import {supportRestraints,editSupportRestraints} from './support-restraints.js';
 export {supportRestraints} from './support-restraints.js';
 import {physicalGeometryFields} from './physical-dimensions.js';
@@ -86,13 +87,18 @@ export function insertPipeAttachment(route,payload,access=null){
     route.engineering.push(record);return record;
   }
   if(!['VALVE','FLANGE','TEE','REDUCER'].includes(type))throw Error('Unsupported inline fitting');
-  const length=Number(payload.length),branchLength=Number(payload.branchLength||payload.branchCenterToEnd),branch=type==='TEE'?radialFittingDirection(f.axis,payload.branchDirection??payload.facing,{allowAuto:true}):null;
+  const length=Number(payload.length),branchLength=Number(payload.branchLength||payload.branchCenterToEnd),branch=type==='TEE'?teeBranchDirection(f.axis,payload.branchDirection??payload.facing):null;
   // Missing or incompatible catalog geometry is kept as an unresolved
   // engineering object. Never invent a dimension or cut the host pipe.
   if(!(length>EPS)||station-length/2<=EPS||station+length/2>=f.length-EPS||
      (type==='TEE'&&(!(branchLength>EPS)||!branch))||(type==='FLANGE'&&String(payload.subtype).toUpperCase()==='BLIND')){
     record.warning='Unresolved fitting dimensions, branch direction or available pipe length; pipe not cut';
     route.engineering.push(record);return record;
+  }
+  if(type==='TEE'&&isObliqueBranch(f.axis,branch)){
+    const dims=physicalGeometryFields({...route.spec,...f.segment.properties,...payload,custom:{...route.spec?.custom,...f.segment.properties?.custom,...payload.custom}});
+    const warning=teePlacementWarning(point,f.axis,branch,length,branchLength,dims);
+    if(warning){record.warning=warning+'; pipe not cut';route.engineering.push(record);return record;}
   }
   const outlet=type==='REDUCER'&&payload.branchSize?reducerOutletPlan(route,f,payload,access):null;
   const eccentric=type==='REDUCER'&&String(payload.subtype||'').toUpperCase().includes('ECC'),plan=eccentric?eccentricPlan(route,f,payload,access):null;
@@ -195,7 +201,7 @@ export function resolvePipeAttachment(route,record,lookup=createAttachmentLookup
     if(a&&b){
       const origin=add(a,sub(b,a),0.5),axis=record.payload.reducerAxis?unit(record.payload.reducerAxis):null,actual=axis?dot(sub(b,a),axis):mag(sub(b,a)),nominal=Number(record.payload.length);
       const warning=[record.warning,Math.abs(actual-nominal)>1e-4?'Fitting port separation differs from nominal length':null].filter(Boolean).join('; ')||undefined;
-      return {origin,ep1:xyz(a),ep2:xyz(b),bp:branch?xyz(branch):null,warning};
+      return {origin,ep1:xyz(a),ep2:xyz(b),cp:record.type==='TEE'?origin:null,bp:branch?xyz(branch):null,warning};
     }
     return {origin:record.lastPoint,warning:'Fitting port reference missing'};
   }

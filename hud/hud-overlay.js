@@ -116,7 +116,7 @@ function insertDraftHtml(state) {
   if(ctx.segmentId)rows+=fieldRow([{id:'stationMm',label:'Station mm',type:'number',val:String(ctx.stationMm??''),flex:2},{id:'elevationMm',label:'Elevation mm',type:'number',val:String(ctx.elevationMm??ctx.point?.z??''),flex:2}])+infoStrip(['Pipe length',formatMm(ctx.pipeLength),'Target',ctx.segmentId]);
   else rows+=infoStrip(['Target','Select a pipe for connected insertion; otherwise free placement']);
   if(['VALVE','FLANGE','TEE','REDUCER'].includes(comp))rows+=fieldRow([{id:'length',label:'Face-to-face mm',type:'number',val:String(ctx.length||''),flex:2}]);
-  if(comp==='TEE')rows+=fieldRow([{id:'branchLength',label:'Branch length mm',type:'number',val:String(ctx.branchLength||''),flex:2},{id:'branchDirection',label:'Custom radial XYZ (optional)',type:'text',val:ctx.branchDirection||'',flex:2}]);
+  if(comp==='TEE')rows+=fieldRow([{id:'branchLength',label:'Branch length mm',type:'number',val:String(ctx.branchLength||''),flex:2},{id:'branchDirection',label:'Radial XYZ or AXIS:x,y,z',type:'text',val:ctx.branchDirection||'',flex:2}]);
   if(comp==='SUPPORT')rows+=fieldRow([{id:'supportName',label:'Support tag',type:'text',val:ctx.supportName||'',flex:2}]);
   rows+=fieldRow([{id:'schedule',label:'Schedule',type:'text',val:ctx.schedule||'',flex:1},{id:'pipingClass',label:'Piping class',type:'text',val:ctx.pipingClass||'',flex:1}])
     +fieldRow([{id:'insulation',label:'Insulation',type:'text',val:ctx.insulation||'',flex:1},{id:'isonote',label:'ISONOTE',type:'text',val:ctx.isonote||'',flex:2}]);

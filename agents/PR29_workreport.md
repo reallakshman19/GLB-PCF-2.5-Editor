@@ -9,16 +9,16 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | a417af26a73cfe2b210a0324e3060574608a288b |
-| Current stage | G03 Stage 13B — authored oblique junction and lateral quantities |
-| Last completed stage | G03 Stage 13A, 222/222 runtime, 54/55 renderer, Windows passed |
-| Engineering | Stage 13A corrective implementation; G03-D/E residuals and G01/G02 debt retained |
-| Validation | Parent exact-head 222/222 runtime, 54/55 renderer; 13B isolated numerical checks executed; integrated CI pending |
+| Reviewed HEAD | d9cd8993cf3b5dda0b0b96f4376a56785bf848ee |
+| Current stage | G03 Stage 13C — authored oblique editing and projection |
+| Last completed stage | G03 Stage 13B, 226/227 runtime, Windows passed; one outdated eccentric area expectation |
+| Engineering | Stage 13C command, HUD, macro and projection integration; general shells and spatial residuals retained |
+| Validation | Parent 226/227, all ten G03D/E tests passed; Stage 13C isolated checks executed; full worker/renderer CI pending |
 | Current blocker | None; local repository network unavailable, use existing GitHub CI |
-| Exact next action | Reconcile Stage 13B exact-head CI; integrate authored branch commands and persistent contact index |
+| Exact next action | Reconcile Stage 13C exact-head CI; general shell topology and persistent incremental contact index |
 
 ### Handover in 60 seconds
-Stage 12C parent source and real DXF/Windows logs inspected. Stage 13A replaces coordinate-based contact connectivity with explicit shared node and direct connection identity, using the export resolver and captured canonical model. No engineering mutation or source topology rewrite. New regressions pending CI. Do not assume full physical contact coverage or incremental clash processing. Highest remaining risks: general junction geometry and whole-model solid snapshots. Next: exact-head CI, G03-D/E.
+Stage 13B actual runtime 226/227; all ten new G03D/E tests passed, Windows passed. Stage 13C adds explicit AXIS: branch input (legacy radial semantics retained), continuation, CP projection and oblique dimension checks using the shared junction kernel. Original pipe is retained for geometrically impossible cuts, with explicit unresolved record. No merge. Full integration CI pending; general shell topology, support profiles and incremental solid snapshots remain.
 
 ## 1. Mission and engineering intent
 Preserve physical connectivity and deterministic transactions while eliminating unnecessary work during local edits at large model scale. Reuse current authority, command kernels, dependency hints and history contract; retain legacy input compatibility until callers are reconciled. Do not invent engineering dimensions, add operational gates, or change CI requirements. No merge authorization.
@@ -34,7 +34,8 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 | G02-C/D | P0 | VALIDATED | 10 | 259/259, all workflows, actual Windows |
 | G02-E/F | P0 | VALIDATED | 11B | 265/265 and all four workflows |
 | G03-A/B/C | P0 | IN_PROGRESS | 12B | Heterogeneous support, detailed physical inventory, contents fraction and fitting lateral area; CI pending |
-| G03-E explicit contact topology | P0 | IMPLEMENTED | 13A | Shared port resolver; new falsifiers NOT_RUN |
+| G03-E explicit contact topology | P0 | VALIDATED | 13B | Five runtime falsifiers passed; renderer capture regression still needs exact-head rerun |
+| G03-D authored oblique command/projection | P0 | IMPLEMENTED | 13C | 5 isolated checks passed; 5 integrated regressions added, CI pending |
 | G03-D/E remaining and G04–G05 | P0/P1 | NOT_STARTED | 13A | General physical junctions, area basis, incremental solid-contact analysis, bounded I/O and render ownership |
 
 ## 3. Engineering item register
@@ -197,3 +198,7 @@ Parent 83e23e6232c73fee6dfbaba606f4f7278a08136d matches live draft PR. R02 recei
 ## G03 Stage 13B — authored oblique junction and physical lateral surfaces
 Parent a417af26a73cfe2b210a0324e3060574608a288b: [runtime](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48111178203/job/147636307908) 222/222 including five G03E falsifiers, renderer 54/55; [Windows](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48111178203/job/147636308550) passed. Test pipe omitted SOURCE=route-engine, so no entity captured; corrected fixture, not weakened assertions.
 IMP-003 / ISS-003: authored CP fixes actual branch axis; absent CP retains previous perpendicular record semantics. Common physical wall, jacket, MTO and renderer kernel; eccentric reducer and elliptical valve lateral area and tee outer skin excluding port faces/bore. General Boolean, non-box support and unified support/pipe paint-area semantics remain. Oblique route insertion still constrained in editor/route-append-tee.js. Alternative independent Boolean engine rejected for this exact circular junction geometry. Isolated numerical checks executed on the same function bodies: CF01 45 degree oriented wall {"expected":0.004931618698515546,"actual":0.004930481726275869} PASS; CF01 90 degree oriented wall {"expected":0.005016932368195611,"actual":0.0050157862980816275} PASS; CF01 135 degree oriented wall {"expected":0.004931618698515546,"actual":0.004930481726275895} PASS; CF02 invalid center null PASS; CF03 equal tee area {"area":0.6111503837843995,"equal":0.6111503837897545} PASS; GF01 eccentric area {"e":0.14425983732394504,"concentric":0.1433217155903711} PASS; GF02 elliptical perimeter {"ellipse":0.1701700073338466,"ramanujan":0.17017000733384577} PASS. Added three critical and two general integrated tests plus renderer parity; full CI pending. No gate, mock or merge.
+
+## G03 Stage 13C — oblique tee command integration
+Parent d9cd8993cf3b5dda0b0b96f4376a56785bf848ee: [CI](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48115118888), runtime 226/227, all ten G03D/E tests passed, Windows job succeeded. Legacy test expected null eccentric area; replaced obsolete expectation with independent 8192-panel midpoint integration (0.09848262682858983 m²), retaining unknown-axis negative control. Renderer regressions were not reached in failed Linux job.
+IMP-003: HUD/macro use the same branchDirection field with explicit AXIS: prefix, preserving unprefixed radial and AUTO behavior. Route append accepts nonparallel branchDelta, rejects collinear branch. Resolved tee CP derives from authored symmetric run endpoints; native auto conversion publishes its authored center. Known oblique face/dimension incompatibility preserves original pipe and unresolved fitting, existing nonblocking record semantics; no default dimensions added. Alternative reinterpretation of old XYZ strings rejected because existing macros rely on radial projection. Added five real authority/macro regressions (not run locally). Isolated function/analytic checks: CF01 explicit 45 degree x 0.7071067811865475 PASS; CF02 explicit 135 degree x -0.7071067811865475 PASS; CF03 parallel rejection null PASS; GF01 zero vector rejection null PASS; GF02 independent eccentric area reconciliation 0.09848262682858983 PASS. General nonconvex shell intersection, non-box supports, uniform surface basis, persistent contact cache remain. No merge.
