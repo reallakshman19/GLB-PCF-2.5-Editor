@@ -1,4 +1,5 @@
 import {physicalGeometryFields} from '../core/engineering/physical-dimensions.js';
+import {recordPosition} from './fixed-collection-change.js';
 import {cachedRouteMetrics} from './incremental-route-metrics.js';
 import {resolvePipeAttachment,createAttachmentLookup} from '../core/engineering/pipe-attachments.js';
 import {engineeringAttributes} from '../core/engineering/engineering-properties.js';
@@ -14,7 +15,7 @@ export function parseBore(spec = {}) {
   const num = match ? Number(match[0]) : Number(candidate);
   return Number.isFinite(num) ? Math.max(num, 25) : 100;
 }
-export const getRouteIndex = (state, routeId) => (state.model?.routes || []).findIndex((route) => route.id === routeId);
+export const getRouteIndex = (state, routeId) => recordPosition(state.model?.routes || [],routeId);
 export function getRouteOrThrow(state, routeId) {
   const index = getRouteIndex(state, routeId || state.selection?.activeRouteId);
   if (index < 0) throw new Error(`Route not found: ${routeId || state.selection?.activeRouteId || 'unknown'}`);

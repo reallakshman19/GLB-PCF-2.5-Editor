@@ -1,5 +1,5 @@
 import {routeDependencies} from '../core/engineering/route-dependencies.js';
-import {fixedCollectionChange} from './fixed-collection-change.js';
+import {recordPositions} from './fixed-collection-change.js';
 const top=['routes','components','guides','connections','specifications'],children=['nodes','segments','engineering'];
 // The immutable model arrays own records and order. A single positional
 // index is sufficient; do not keep a parallel Map of record references,
@@ -8,7 +8,7 @@ class RecordTable{
  constructor(){this.positions=new Map();this.rows=null;}
  replace(rows){
   if(this.rows===rows)return;
-  if(!fixedCollectionChange(this.rows,rows)){this.positions=new Map();for(let i=0;i<rows.length;i++)this.positions.set(rows[i].id,i);}
+  this.positions=recordPositions(rows);
   this.rows=rows;
  }
  get(id){return this.rows?.[this.positions.get(id)];}

@@ -1,22 +1,24 @@
 import {routeDependencies,recordLocalRouteChange,routeNode} from '../core/engineering/route-dependencies.js';
 import {classifySegmentOrientation} from './route-metrics.js';
+import {replaceFixedRecords} from './fixed-collection-change.js';
 // Model records are immutable after publication. Copy only changed records;
 // the route arrays are compatibility views, not a second mutation authority.
 export function copyRouteNodes(route,ids,transform){
- const index=routeDependencies(route),nodes=route.nodes.slice(),changed=new Set(),affected=new Set();
+ const index=routeDependencies(route),nodeEdits=[],changed=new Set(),affected=new Set();
  for(const id of new Set(ids)){
   const i=index.nodes.get(id);if(i===undefined)continue;
-  nodes[i]=transform({...nodes[i]});changed.add(id);
+  nodeEdits.push([i,transform({...route.nodes[i]})]);changed.add(id);
   for(const sid of index.incident.get(id)||[])affected.add(sid);
  }
  if(!changed.size)return null;
- const segments=route.segments.slice();
+ const nodes=replaceFixedRecords(route.nodes,nodeEdits),segmentEdits=[];
  for(const id of affected){
-  const i=index.segments.get(id),s=segments[i],a=nodes[index.nodes.get(s.from)],b=nodes[index.nodes.get(s.to)];
+  const i=index.segments.get(id),s=route.segments[i],a=nodes[index.nodes.get(s.from)],b=nodes[index.nodes.get(s.to)];
   if(!a||!b)continue;
   const orientation=classifySegmentOrientation(a,b);
-  if(orientation!==s.orientation)segments[i]={...s,orientation};
+  if(orientation!==s.orientation)segmentEdits.push([i,{...s,orientation}]);
  }
+ const segments=replaceFixedRecords(route.segments,segmentEdits);
  return recordLocalRouteChange(route,{...route,nodes,segments},{nodes:[...changed]});
 }
 export function copyRouteForProperty(route,{id,segmentId}={}){

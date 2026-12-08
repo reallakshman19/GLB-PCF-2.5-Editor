@@ -19,3 +19,24 @@ export function fixedCollectionChange(before,after){
  const hint=hints.get(after);
  return hint?.before.deref()===before?hint.positions:null;
 }
+
+// One immutable position index shared by mutation and derived readers.
+const positionsByRows=new WeakMap();
+export function fixedCollectionPredecessor(after){return hints.get(after)?.before.deref()||null;}
+export function recordPositions(rows){
+ let index=positionsByRows.get(rows);if(index)return index;
+ const before=fixedCollectionPredecessor(rows);
+ index=before&&positionsByRows.get(before);
+ if(!index){index=new Map();for(let i=0;i<rows.length;i++)index.set(rows[i].id,i);}
+ positionsByRows.set(rows,index);return index;
+}
+export function recordPosition(rows,id){return recordPositions(rows).get(id)??-1;}
+export function recordsByIds(rows,ids){
+ const index=recordPositions(rows),positions=new Set();
+ for(const id of ids){const i=index.get(id);if(i!==undefined)positions.add(i);}
+ return [...positions].sort((a,b)=>a-b).map(i=>rows[i]);
+}
+export function replaceRecordsById(rows,records){
+ const index=recordPositions(rows);
+ return replaceFixedRecords(rows,records.filter(value=>index.has(value.id)).map(value=>[index.get(value.id),value]));
+}

@@ -234,3 +234,70 @@ test('G01 arbitrary collection reorder, addition and removal retain exact histor
  assert.deepEqual(applyHistoryDelta(before,delta,'after').model,after.model);
  assert.throws(()=>replaceFixedRecords(routes,[[0,routes[1]]]),/Invalid fixed collection replacement/);
 });
+
+
+import {recordPositions,replaceRecordsById} from '../editor/fixed-collection-change.js';
+import {routeRecords,connectionRecords,componentRecords,specificationRoutes} from '../core/engineering/network-record-index.js';
+import {captureNetworkTransaction,prepareNetworkTransaction,mergeNetworkTransaction} from '../core/engineering/network-transaction.js';
+import {protectFittingCommand} from '../editor/scoped-route-command.js';
+
+test('G01B reverse memberships retain old revisions, rebind owners and preserve collection order',()=>{
+ const rows=[{id:'f1',attributes:{ROUTE_ID:'a',BRANCH_ROUTE_ID:'b'},metadata:{portRefs:{in:{routeId:'a',nodeId:'b'}}}},{id:'f2',attributes:{ROUTE_ID:'c'}},{id:'f3',attributes:{ROUTE_ID:'a'}}];
+ const before=componentRecords(rows),scope=before.scoped;
+ assert.deepEqual(scope.collect(['b','a']),[rows[0],rows[2]]);
+ const next=replaceRecordsById(rows,[{...rows[0],attributes:{ROUTE_ID:'c'},metadata:{portRefs:{in:{routeId:'d',nodeId:'b'}}}}]);
+ const current=componentRecords(next);
+ assert.deepEqual(current.scoped.collect(['c','d']),[next[0],rows[1]]);
+ assert.deepEqual(current.scoped.get('a'),[rows[2]]);
+ assert.equal(current.scoped.has('b'),false);
+ assert.deepEqual(scope.get('b'),[rows[0]]);
+ const newGeometry=replaceRecordsById(next,[{...next[0],geometry:{origin:{x:1,y:2,z:3}}}]);
+ assert.equal(componentRecords(newGeometry).scoped.buckets,current.scoped.buckets);
+ assert.equal(componentRecords(newGeometry).scoped.get('c')[0],newGeometry[0]);
+ assert.equal(recordPositions(next),recordPositions(newGeometry));
+});
+
+test('G01B connected capture touches only selected graph; branch ownership and stale insertion retained',()=>{
+ const routes=Array.from({length:10000},(_,i)=>route('r'+i,i*10));
+ const links=[{id:'l1',a:{routeId:'r5000',nodeId:'b'},b:{routeId:'r5001',nodeId:'a'}},{id:'l2',a:{routeId:'r0',nodeId:'b'},b:{routeId:'r1',nodeId:'a'}}];
+ const components=[{id:'branch',attributes:{ROUTE_ID:'r2',BRANCH_ROUTE_ID:'r5001'}},{id:'unrelated',attributes:{ROUTE_ID:'r0'}}];
+ const state={model:{routes,components,connections:links},selection:{},diagnostics:{}};
+ const command={type:'nodeEdit',routeId:'r5000',commands:[{type:'ROUTE_NODE_MOVE',payload:{routeId:'r5000',nodeId:'b',dz:25}}]};
+ const capture=captureNetworkTransaction(state,command);
+ assert.deepEqual(capture.originals,[routes[5000],routes[5001]]);
+ assert.deepEqual(capture.components,[components[0]]);
+ assert.deepEqual(capture.localConnections,[links[0]]);
+ const result=prepareNetworkTransaction(capture);
+ const patch=mergeNetworkTransaction(state,capture,result);
+ assert.equal(patch.model.routes[5000].nodes[1].z,routes[5000].nodes[1].z+25);
+ assert.equal(patch.model.routes[5001].nodes[0].z,routes[5001].nodes[0].z+25);
+ assert.equal(patch.model.routes[0],routes[0]);
+ assert.equal(patch.model.connections,links);
+ assert.deepEqual(fixedCollectionChange(routes,patch.model.routes),[5000,5001]);
+ assert.equal(routeRecords(routes).positions,routeRecords(patch.model.routes).positions);
+ assert.throws(()=>mergeNetworkTransaction({...state,model:{...state.model,components:[...components,{id:'new',attributes:{ROUTE_ID:'r5001'}}]}},capture,result),/component list changed/);
+});
+
+test('G01B specification and protected port indexes follow exact reassignment and legacy owner aliases',()=>{
+ const routes=[{...route('a'),specTemplateId:'A'},route('b')],prior=specificationRoutes(routes);
+ const next=replaceRecordsById(routes,[{...routes[0],specTemplateId:'B'}]);
+ assert.equal(specificationRoutes(next).has('A'),false);assert.equal(specificationRoutes(next).get('B')[0],next[0]);assert.equal(prior.get('A')[0],routes[0]);
+ const l={id:'link',a:{routeId:'a',nodeId:'b'},b:{routeId:'b',nodeId:'a'}};
+ const components=[{id:'old',attributes:{ROUTE_ID:'other'},metadata:{source:{routeId:'a'}}},{id:'port',metadata:{portRefs:{in:{routeId:'a',nodeId:'a'}}}}];
+ const state={model:{routes,components,connections:[l]}};
+ const command={type:'ROUTE_SEGMENT_ADD',payload:{routeId:'a',bend:{}}};
+ protectFittingCommand(state,command);
+ assert.deepEqual(new Set(command.payload.protectedPorts),new Set(['a','b']));
+ assert.equal(command.payload.hasUnboundRouteComponents,true);
+ assert.deepEqual(connectionRecords([l]).collect(['a','b']),[l]);
+});
+
+test('G01B geometry-only edit shares unchanged segment collection and exact prior topology',()=>{
+ const original={...route('a'),segments:[{...route('a').segments[0],orientation:'VERTICAL'}]};
+ const edited=copyRouteNodes(original,['b'],n=>({...n,z:4000}));
+ assert.equal(edited.segments,original.segments);
+ assert.equal(edited.nodes[0],original.nodes[0]);assert.equal(original.nodes[1].z,3000);
+ const angled=copyRouteNodes(edited,['b'],n=>({...n,x:200}));
+ assert.notEqual(angled.segments,edited.segments);
+ assert.equal(edited.segments[0].orientation,'VERTICAL');
+});
