@@ -191,3 +191,13 @@ test('C01 live direct macro preserves explicit OD and unknown bore/material, con
  assert.equal(e.getRoutes().length,1);
  }finally{e.dispose();}
 });
+
+test('C04-R Boolean consumes disjoint oriented shells and nested cavity boundary from previous result',()=>{
+ const a=c04Box(0,0,0,2,2,2),b=c04Box(4,0,0,6,2,2),hole=c04Box(.5,.5,.5,1.5,1.5,1.5),probe=c04Box(.75,.75,.75,1.25,1.25,1.25);
+ const assertVolume=(result,v)=>{assert.equal(result.complete,true,result.warning);assert.ok(orientedClosedIndices(result.indices));assert.ok(Math.abs(result.volumeM3-v)<1e-7,String(result.volumeM3));};
+ const cavity=solidMeshBoolean(a,hole,'difference');assertVolume(cavity,7);
+ const triangles=[];for(let i=0;i<cavity.indices.length;i+=3)triangles.push({points:cavity.indices.slice(i,i+3).map(id=>cavity.positions.slice(id*3,id*3+3))});
+ const inside=solidMeshBoolean(triangles,probe,'intersection');assertVolume(inside,0);assert.deepEqual(inside.inputShells,[2,1]);
+ assertVolume(solidMeshBoolean([...a,...b],c04Box(1,0,0,5,2,2),'intersection'),8);
+ assert.equal(solidMeshBoolean([...a,...b.slice(1)],probe,'union').complete,false);
+});

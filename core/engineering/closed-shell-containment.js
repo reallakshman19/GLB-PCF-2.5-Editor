@@ -4,21 +4,27 @@
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
 const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-export function closedTriangleShell(triangles,tolerance=1e-7){
- if(!triangles.length)return false;
- const origin=triangles[0].points[0],vertices=new Map(),edges=new Map(),parents=[];
+export function closedTriangleShell(triangles,tolerance=1e-7){return Boolean(closedShellGroups(triangles,tolerance)?.length===1);}
+// Edge-connected closed boundary groups, preserving the authored relative
+// winding of cavity and exterior shells. Weld across neighboring bins.
+export function closedShellGroups(triangles,tolerance=1e-7){
+ if(!triangles.length||!(tolerance>0))return null;
+ const origin=triangles[0].points[0],vertices=new Map(),points=[],edges=new Map(),parents=[],faces=[];
  const root=i=>{while(parents[i]!==i){parents[i]=parents[parents[i]];i=parents[i];}return i;};
- function vertex(p){const k=p.map((v,i)=>Math.round((v-origin[i])/tolerance)).join(',');if(!vertices.has(k))vertices.set(k,vertices.size);return vertices.get(k);}
- for(const {points} of triangles){
-  const ids=points.map(vertex);if(new Set(ids).size<3)continue;
-  const i=parents.length;parents.push(i);
+ function vertex(p){const q=p.map((v,i)=>Math.floor((v-origin[i])/tolerance));for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){const k=[q[0]+x,q[1]+y,q[2]+z].join(',');for(const id of vertices.get(k)||[])if(Math.hypot(...sub(points[id],p))<=tolerance)return id;}const id=points.length,k=q.join(',');points.push(p);if(!vertices.has(k))vertices.set(k,[]);vertices.get(k).push(id);return id;}
+ for(const face of triangles){
+  if(face.points.length!==3||face.points.some(p=>p.length!==3||!p.every(Number.isFinite)))return null;
+  const ids=face.points.map(vertex);if(new Set(ids).size<3)continue;
+  const i=parents.length;parents.push(i);faces.push(face);
   for(let k=0;k<3;k++){
    const a=ids[k],b=ids[(k+1)%3],key=Math.min(a,b)+':'+Math.max(a,b),sign=a<b?1:-1,old=edges.get(key);
    if(!old)edges.set(key,{face:i,count:1,sign});
-   else{if(old.count!==1||old.sign===sign)return false;old.count++;parents[root(i)]=root(old.face);}
+   else{if(old.count!==1||old.sign===sign)return null;old.count++;parents[root(i)]=root(old.face);}
   }
  }
- return parents.length>3&&[...edges.values()].every(e=>e.count===2)&&parents.every((_,i)=>root(i)===root(0));
+ if(parents.length<=3||![...edges.values()].every(e=>e.count===2))return null;
+ const groups=new Map();for(let i=0;i<faces.length;i++){const id=root(i);if(!groups.has(id))groups.set(id,[]);groups.get(id).push(faces[i]);}
+ return [...groups.values()].every(g=>g.length>3)?[...groups.values()]:null;
 }
 const rays=[[1,.371,.129],[.217,1,.463],[.317,.193,1],[1,-.419,.281]];
 // Return null for boundary, degenerate or edge-hit cases. A consensus of two
