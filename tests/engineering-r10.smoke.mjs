@@ -86,10 +86,7 @@ test('raw GLB source is a separate exact-byte recovery record and round trips th
  assert.equal(projectChangeSet(model,{routes:[],components:[],guides:[]}).changes.find(v=>v.kind==='reference').value,null);
 });
 
-function liveWorker(){
- const w=new Worker(new URL('./engineering-worker-thread.mjs',import.meta.url),{workerData:{module:new URL('../runtime/engineering/live-authority-worker.js',import.meta.url).href}});
- const a={postMessage:(m,transfer)=>w.postMessage(m,transfer),terminate:()=>w.terminate()};w.on('message',data=>a.onmessage?.({data}));w.on('error',e=>a.onerror?.(e));return a;
-}
+import {liveWorker} from './engineering-live-worker-adapter.mjs';
 test('live worker authority publishes revision deltas, undo/redo and explicit synchronous ownership handoff',async()=>{
  let starts=0;const profiles=[],e=createRouteEngine({liveAuthority:{workerFactory:()=>{starts++;return liveWorker();}},onProfile:p=>profiles.push(p)});
  try{
@@ -560,94 +557,4 @@ test('IR actual PCF serialization and parser preserve authored ID, unknown upstr
  const [s]=irParsePcf('SUPPORT\n    ENGINEERING-ID support-a\n',log);assert.equal(s.geometry.origin,null);assert.ok(s.metadata.warnings.includes('SOURCE_COORDINATES_UNRESOLVED'));
 });
 
-test('queued real authority warm joins identical requests and promotes without replacing its seed',async()=>{
- const settings=createRuntimeSettings();settings.update({maxWorkers:2,reservedWorkers:1,maxBackground:1,hydrationThreshold:1,hydrationChunkSize:16});
- const scheduler=new ConfigurableScheduler({settings,cores:4,memoryGB:8});
- let starts=0,release;const occupying=scheduler.acquire({background:true,service:'occupied-background'},done=>{release=done;});
- const e=createRouteEngine({liveAuthority:{settings,scheduler,workerFactory:()=>{starts++;return liveWorker();},streamThreshold:1,hydrationChunkSize:16}});
- try{
-  const id=e.createPolyline(Array.from({length:101},(_,i)=>({x:i*100,y:0,z:0}))),node=e.getActiveRoute().nodes[50].id;
-  const first=e.warmActiveRoute({foreground:false}),second=e.warmActiveRoute({foreground:false});
-  assert.equal(scheduler.snapshot().queued,1);assert.equal(starts,0);
-  e.setReference(undefined); // same source descriptor must not revoke hydration
-  const reference={kind:'pcf',name:'reference-only.pcf',components:[]};e.setReference(reference);
-  const edit=e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:id,nodeId:node,dz:40}}]);
-  assert.equal(await first,true);assert.equal(await second,true);await edit;
-  assert.equal(starts,1);assert.equal(e.getActiveRoute().nodes[50].z,40);
-  assert.equal(e.getLastProfile().authority,'worker');assert.equal(e.getLastProfile().hydrationMs,0);
-  assert.equal(e.getState().model.reference,reference);
-  assert.equal(await e.undoAsync(),true);assert.equal(e.getActiveRoute().nodes[50].z,0);
- }finally{e.dispose();release?.();occupying();scheduler.dispose();}
-});
-test('project replacement cancels obsolete warm and never publishes its timing over the new project',async()=>{
- let starts=0;const e=createRouteEngine({liveAuthority:{workerFactory:()=>{starts++;return liveWorker();},streamThreshold:1,hydrationChunkSize:1}});
- try{
-  e.createPolyline(Array.from({length:101},(_,i)=>({x:i*100,y:0,z:0})));
-  const stale=e.warmActiveRoute();
-  const fresh={id:'fresh-project-route',nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:100,y:0,z:0}],segments:[{id:'s',from:'a',to:'b',kind:'PIPE'}],engineering:[],spec:{size:'100'}};
-  e.replaceProject({model:{routes:[fresh],components:[],guides:[]},selection:{activeRouteId:fresh.id,ids:[fresh.id]}});
-  const current=e.warmActiveRoute();
-  assert.equal(await stale,false);assert.equal(await current,true);
-  assert.equal(e.getAuthorityWarmProfile()?.complete,true);assert.equal(starts,2);
-  await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:fresh.id,nodeId:'b',dz:30}}]);
-  assert.equal(e.getActiveRoute().nodes[1].z,30);assert.equal(starts,2);
- }finally{e.dispose();}
-});
-
-import {packAuthorityHydrationBatch} from '../runtime/engineering/authority-hydration.js';
-import {ProjectionRecords as IRProjectionRecords} from '../editor/persistent-projection-records.js';
-test('IR projection counts survive sparse changes, repeated writes and append without retaining flattened arrays',()=>{
- const first=IRProjectionRecords.build(780,i=>i===0||i===511||i===779?{i}:null);
- const next=first.withChanges([[0,null],[256,{i:256}],[256,null],[512,{i:512}]]);
- const appended=next.append(1025,i=>i===1024?{i}:null);
- assert.equal(first.count,3);assert.equal(next.count,3);assert.equal(appended.count,4);
- assert.deepEqual([...first].map(x=>x.i),[0,511,779]);assert.deepEqual([...appended].map(x=>x.i),[511,512,779,1024]);
- assert.equal(first.pages[3],next.pages[3]);
-});
-test('IR transferable hydration preserves Float64 coordinates and source extensions without detaching authored records',async()=>{
- const settings=createRuntimeSettings();settings.update({hydrationThreshold:1,hydrationChunkSize:16,hydrationPublicationBudgetMs:1});
- const scheduler=new ConfigurableScheduler({settings,cores:4,memoryGB:8});
- let release;const occupied=scheduler.acquire({background:true,service:'occupied-background'},done=>{release=done;});
- const e=createRouteEngine({liveAuthority:{settings,scheduler,workerFactory:liveWorker}});
- try{
-  const route={id:'typed',nodes:[{id:'a',x:123456789.12345678,y:-0,z:.1234567890123},{id:'b',x:123456889.12345678,y:0,z:.1234567890123}],segments:[{id:'s',from:'a',to:'b',kind:'PIPE'}],engineering:[],spec:{size:'100'}};
-  const extended={...route,id:'extended',nodes:route.nodes.map(n=>({...n,authored:{source:'native',value:0}}))};
-  e.replaceProject({model:{routes:[route,extended],components:[],guides:[]},selection:{activeRouteId:route.id,ids:[route.id]}});
-  const before=e.getState(),receiver=new AuthorityHydration();let decoded,packedCount=0;
-  for(const batch of authorityHydrationBatches(before,16)){
-   const packed=packAuthorityHydrationBatch(batch);packedCount+=packed.packedNodes;
-   const cloned=structuredClone(packed.packets,{transfer:packed.transfer});
-   assert.ok(packed.transfer.every(buf=>buf.byteLength===0));
-   for(const packet of cloned)decoded=receiver.accept(packet)||decoded;
-  }
-  assert.equal(packedCount,2);assert.deepEqual(decoded.model,before.model);assert.deepEqual(decoded.history,before.history);
-  const background=e.warmActiveRoute({foreground:false});assert.equal(scheduler.snapshot().queued,1);
-  assert.equal(await e.warmActiveRoute(),true);assert.equal(await background,true);
-  const timing=e.getAuthorityWarmProfile();assert.equal(timing.hydrationPackedNodes,2);assert.equal(timing.hydrationTransferredBytes,48);
-  assert.equal(scheduler.snapshot().active,1); // background lease is still held
-  await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:route.id,nodeId:'b',dz:25}}]);
-  assert.equal(e.getRoutes()[0].nodes[1].z,before.model.routes[0].nodes[1].z+25);
-  assert.equal(e.getRoutes()[1],before.model.routes[1]);
-  assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getRoutes()[0].nodes,before.model.routes[0].nodes);
- }finally{e.dispose();release?.();occupied();scheduler.dispose();}
-});
-
-test('IR columnar segment transport preserves orientation, extension records and worker topology across history',async()=>{
- const e=createRouteEngine({liveAuthority:{workerFactory:liveWorker,streamThreshold:1,hydrationChunkSize:3}});
- try{
-  const routes=['plain','oriented','extended'].map(id=>({id,nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:100,y:0,z:0}],segments:[{id:'s',from:'a',to:'b',kind:'PIPE',...(id==='plain'?{}:id==='oriented'?{orientation:'HORIZONTAL'}:{orientation:'HORIZONTAL',properties:{custom:{source:'retained'}}})}],engineering:[],spec:{size:'100'}}));
-  e.replaceProject({model:{routes,components:[],guides:[]},selection:{activeRouteId:'plain',ids:['plain']}});
-  const before=e.getState(),receiver=new AuthorityHydration();let decoded,count=0;
-  for(const batch of authorityHydrationBatches(before,3)){
-   const packed=packAuthorityHydrationBatch(batch);count+=packed.packedSegments;
-   for(const packet of structuredClone(packed.packets,{transfer:packed.transfer}))decoded=receiver.accept(packet)||decoded;
-  }
-  assert.equal(count,2);assert.deepEqual(decoded.model,before.model);assert.equal(await e.warmActiveRoute(),true);assert.equal(e.getAuthorityWarmProfile().hydrationPackedSegments,2);
-  await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:'oriented',nodeId:'b',dz:25}}]);
-  assert.equal(e.getRoutes()[1].nodes[1].z,25);assert.equal(e.getRoutes()[2],before.model.routes[2]);
-  assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,before.model);
-  const table=new NormalizedModelStore(before.model);assert.equal(table.getRoute('extended'),before.model.routes[2]);assert.equal(table.getCollectionRecord('routes','extended'),before.model.routes[2]);
-  const reordered={...before.model,routes:[before.model.routes[2],before.model.routes[0]]};table.publish(reordered);
-  assert.equal(table.getRoute('oriented'),null);assert.equal(table.getRecord('extended','segments','s'),reordered.routes[0].segments[0]);
- }finally{e.dispose();}
-});
+import './engineering-authority-transport.smoke.mjs';

@@ -5,11 +5,11 @@ import {pipeBatchOptions,pipeLineOptions} from './engineering-insulation.js';
 import {LiveFittingGeometry} from './live-fitting-geometry.js';
 import {GlbReferenceScene} from './glb-reference-scene.js';
 import {EngineeringCameraRevision} from './engineering-camera-revision.js';
-import {rankEngineeringLineHit} from './engineering-line-pick.js';
+import {pickSceneComponent} from './engineering-scene-picking.js';
 import {EngineeringLineBatches} from './engineering-line-batches.js';
 import {EngineeringPipeBatches} from './engineering-pipe-batches.js';
 import {releaseFittingMeshGeometry,releaseFittingMeshMaterial} from './fitting-shape-ownership.js';
-import {FITTING_DETAIL_LAYER,FittingOverview} from './engineering-fitting-overview.js';
+import {FittingOverview} from './engineering-fitting-overview.js';
 import {ComponentRootIndex,attachComponentRoots} from './component-root-index.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -421,36 +421,7 @@ export class SceneRenderer {
     this.updateGrid();this._liveFittings?.markFit();
   }
 
-  pick(ndcX, ndcY) {
-    const raycaster = new THREE.Raycaster();raycaster.layers.enable(FITTING_DETAIL_LAYER);
-    const zoom = Math.max(this._camera?.zoom || 1, 1e-6);
-    const pixelSize = this._camera?.isOrthographicCamera
-      ? ((this._camera.top - this._camera.bottom) / (Math.max(this._container?.clientHeight || 600, 1) * zoom))
-      : 1;
-    const threshold = Math.max(0.05, Math.abs(pixelSize) * 8);
-    raycaster.params.Line.threshold = threshold;
-    raycaster.params.Points.threshold = threshold;
-    this._camera.updateMatrixWorld();raycaster.setFromCamera({x:ndcX,y:ndcY},this._camera);
-    this._pipeBatches.flushBounds();const candidates=this._pipeBatches.pickCandidates?.(raycaster);
-    const meshRoots=candidates?this._meshGroup.children.filter(root=>!root.userData?.engineeringPipeOverview&&(!this._pipeBatches.byMesh.has(root)||candidates.has(root))):this._meshGroup.children;
-    const intersects = raycaster.intersectObjects([...meshRoots, ...this._symbolGroup.children], true);
-    if (intersects.length > 0) {
-      const first=!this._isCadMode&&this._visualProfile!=='3d'&&this._pipeBatches.size?rankEngineeringLineHit(intersects,raycaster.ray):intersects[0];
-      const instance=this._pipeBatches.hit(first);if(instance)return instance;
-      let node = first.object;
-      while (node) {
-        if (node.userData && (node.userData.compId || node.userData.sourceEntityId)) {
-          const comp = this._meshIndex.get(node.uuid)
-            || this._compIndex.get(node.userData.compId)
-            || this._compIndex.get(node.userData.sourceEntityId)
-            || node.userData;
-          if (comp) return { comp, mesh: node };
-        }
-        node = node.parent;
-      }
-    }
-    return null;
-  }
+  pick(ndcX, ndcY) {return pickSceneComponent(this,ndcX,ndcY);}
 
   pickPlane(ndcX, ndcY, planeCoord = 0) {
     const raycaster = new THREE.Raycaster();
