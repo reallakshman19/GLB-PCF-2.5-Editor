@@ -559,3 +559,20 @@ test('IR actual PCF serialization and parser preserve authored ID, unknown upstr
  const [c]=irParsePcf(text,log);assert.equal(c.id,'line-r');assert.equal(c.geometry.ep1,null);assert.deepEqual(c.geometry.ep2,{x:200,y:0,z:0});assert.equal(c.geometry.outletBore,100);assert.equal(c.geometry.odMm,168.3);assert.equal(c.geometry.reducerSmallWallThicknessMm,6);
  const [s]=irParsePcf('SUPPORT\n    ENGINEERING-ID support-a\n',log);assert.equal(s.geometry.origin,null);assert.ok(s.metadata.warnings.includes('SOURCE_COORDINATES_UNRESOLVED'));
 });
+
+test('A03 spatial background sync coalesces route scans and promotes queued updates for interactive query',async()=>{
+ const settings=createRuntimeSettings(),scheduler=new ConfigurableScheduler({cores:4,memoryGB:8,settings});
+ settings.update({maxWorkers:2,reservedWorkers:1,maxBackground:1});
+ const messages=[],worker={postMessage:m=>messages.push(m),terminate(){}};
+ const client=new RouteSpatialClient({workerFactory:()=>worker,deferUpdates:true,settings,scheduler});
+ let release; scheduler.acquire({background:true,service:'recovery'},r=>{release=r;});
+ try{
+ const route=z=>({id:'r',nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:100,y:0,z}],segments:[{id:'s',from:'a',to:'b'}]});
+ client.sync([route(1)]);client.sync([route(2)]);client.sync([route(3)]);
+ assert.equal(client.work.routeScans,0);await new Promise(r=>setTimeout(r,5));
+ assert.equal(client.work.routeScans,1);assert.equal(messages.length,0);
+ const query=client.query({x:50,y:0,z:3});assert.equal(messages.length,1);assert.equal(messages[0].upserts[0].b.z,3);
+ worker.onmessage({data:{id:messages[0].id,revision:messages[0].revision}});assert.equal(messages[1].type,'query');
+ worker.onmessage({data:{id:messages[1].id,revision:messages[1].revision,result:{hits:[]}}});assert.ok(await query);
+ }finally{release?.();client.dispose();scheduler.dispose();}
+});

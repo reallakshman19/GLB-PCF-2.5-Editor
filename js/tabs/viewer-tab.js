@@ -29,7 +29,7 @@ import { createViewerUiStore, VIEWER_UI_ACTIONS, VIEWER_UI_MODES } from '../ui/v
 import { VIEWER_UI_IDS, byId } from '../ui/viewer-ui-contract.js';
 import { summarizeRouteRenderDiff } from '../renderer/route-render-reconciler.js';
 import { RouteGroupReconciler } from '../renderer/route-group-reconciler.js';
-import { createSceneSnapshotCache } from '../renderer/scene-component-snapshot.js';
+import { createSceneSnapshotCache, createSceneLoadMetadata } from '../renderer/scene-component-snapshot.js';
 import { EngineeringWorkScheduler } from '../../runtime/engineering/work-scheduler.js';
 import { createViewerCadCoordinator } from './viewer-cad-coordinator.js';
 import { autoBendRouteOp, autoTeeRouteOp, deleteSelectedRouteComponentOp } from './viewer-route-ops.js';
@@ -75,15 +75,8 @@ function getMasterDbSummary() {
   const state = _masterDbStore?.getState?.() || null;
   return state ? { rowCount: (state.rows || []).length, open: Boolean(state.open), dirty: Boolean(state.dirty), lastResolution: state.lastResolution || null } : null;
 }
-function buildLoadMeta(reason = 'refresh-scene', meta = {}) {
-  const routeMetrics = _routeEngine?.getMetrics?.() || { routeCount: 0, totalLength: 0, perRoute: [] };
-  const snapshot=meta.snapshot||captureSceneComponents();
-  return {
-    get components(){return meta.components||snapshot.read();}, domain: getDomain(), reason,
-    sourceName: meta.sourceName || reason, sourceType: meta.sourceType || null,
-    selectedId: _selectedComponentId, loadedAt: Date.now(), routeMetrics, routeCount: routeMetrics.routeCount || 0,
-    editorState: _routeEngine?.getState?.() || null, hudState: _hudApi?.getState?.() || null, masterDb: getMasterDbSummary(),
-  };
+function buildLoadMeta(reason='refresh-scene',meta={}){
+  return createSceneLoadMetadata(reason,meta,meta.snapshot||captureSceneComponents(),{domain:getDomain(),selectedId:_selectedComponentId,routeMetrics:_routeEngine?.getMetrics?.(),editorState:_routeEngine?.getState?.()||null,hudState:_hudApi?.getState?.()||null,masterDb:getMasterDbSummary()});
 }
 function refreshScene(reason = 'refresh-scene', meta = {}) {
   const domain = getDomain();
@@ -509,7 +502,7 @@ export function initViewerTab() {
   _sceneRenderer.setEngineeringGeometryClient(_engineeringGeometry,runtimeSettings);
   _routeEngine = createRouteEngine({preparation:{scheduler:_engineeringScheduler,settings:runtimeSettings},liveAuthority:{scheduler:_engineeringScheduler,settings:runtimeSettings}});
   _engineeringWorkspace=attachEngineeringWorkspace({engine:_routeEngine,runtimeSettings,getSolidSnapshot:isCurrent=>captureSolidContactSnapshot(getSceneComponents(),getDomain(),_sceneRenderer._glbReference.root,{isCurrent,geometryClient:_engineeringGeometry}),restoreReference:async ref=>{_sceneRenderer.clearReferenceGLB();_components=ref?.components||[];_cegGraph=ref?.graph||null;if(typeof window!=='undefined')window.__cegGraph=_cegGraph;if(ref?.kind==='glb')await _sceneRenderer.loadReferenceGLB(ref);},getExportSnapshot:()=>({sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine.getState().model}),scheduler:_engineeringScheduler,isCadActive:()=>_cad.hasDocument(),status:setViewerStatus,activate:()=>{if(_cad.session?.isDirty?.()&&!globalThis.confirm('Switch from current CAD drawing? Save DXF first if needed.'))return false;_cad.session?.clear?.();refreshScene('piping-workspace');return !_cad.hasDocument();},onRestore:warnings=>{selectComponent(null);refreshScene('engineering-project');setViewerStatus(warnings.length?warnings.join('; '):'Engineering project restored',warnings.length?'active':'ok');}});
-  _routeSpatial = new RouteSpatialClient({deferUpdates:true,scheduler:_engineeringScheduler,onWarning: message => appLogger.warn('ROUTE_SPATIAL_WORKER', {message})});
+  _routeSpatial = new RouteSpatialClient({deferUpdates:true,scheduler:_engineeringScheduler,settings:runtimeSettings,onWarning: message => appLogger.warn('ROUTE_SPATIAL_WORKER', {message})});
   _masterDbStore = createMasterDbStore();
   _masterDbResolver = createMasterDbResolver(_masterDbStore);
   _masterDbPopup = createMasterDbPopup({ store: _masterDbStore, container: document.body });

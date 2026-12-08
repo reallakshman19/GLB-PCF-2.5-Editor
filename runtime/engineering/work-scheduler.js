@@ -14,7 +14,11 @@ export class EngineeringWorkScheduler{
     if(this.closed)throw Error('Engineering scheduler closed');
     const job={id:++this.nextId,priority,background,service,queued:this.now(),start};
     this.pending.push(job);this.pump();
-    return ()=>{const i=this.pending.indexOf(job);if(i>=0)this.pending.splice(i,1);else if(this.active.has(job.id))this.release(job.id);};
+    const cancel=()=>{const i=this.pending.indexOf(job);if(i>=0)this.pending.splice(i,1);else if(this.active.has(job.id))this.release(job.id);};
+    // A derived update needed by a live query becomes foreground without
+    // abandoning its queued work or disturbing an active lease.
+    cancel.promote=()=>{if(!this.pending.includes(job))return false;job.background=false;job.priority=0;this.markInteractive();this.pump();return true;};
+    return cancel;
   }
   release(id){if(this.active.delete(id))this.pump();}
   pump(){

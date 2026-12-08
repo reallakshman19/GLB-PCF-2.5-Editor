@@ -21,3 +21,8 @@ export function createSceneSnapshotCache(){
  }
  return {capture,stats:()=>({...work}),clear(){previous=null;sourceRef=routeRef=inlineRef=guideRef=projectRef=null;}};
 }
+
+export function createSceneLoadMetadata(reason,meta,snapshot,context){
+ const routeMetrics=context.routeMetrics||{routeCount:0,totalLength:0,perRoute:[]};
+ return {get components(){return meta.components||snapshot.read();},...context,reason,sourceName:meta.sourceName||reason,sourceType:meta.sourceType||null,loadedAt:Date.now(),routeMetrics,routeCount:routeMetrics.routeCount||0,reconcile:meta.reconcile};
+}

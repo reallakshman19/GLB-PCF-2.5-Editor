@@ -27,6 +27,8 @@ export const RUNTIME_SETTINGS=Object.freeze({
  maxIoWorkers:{label:'Maximum independent file I/O workers',initial:2,min:1,max:16},
  ioWorkerIdleMs:{label:'Idle file worker retention (ms)',initial:30000,min:0,max:600000},
  ioTimeoutMs:{label:'Import/export response timeout (ms)',initial:10000,min:100,max:600000},
+ spatialSyncDelayMs:{label:'Spatial background synchronization delay (ms)',initial:0,min:0,max:1000},
+ spatialTimeoutMs:{label:'Spatial worker response timeout (ms)',initial:15000,min:100,max:600000},
  recoveryDelayMs:{label:'Recovery write debounce (ms)',initial:50,min:0,max:60000},
  hydrationChunkSize:{label:'Hydration records per message',initial:2048,min:1,max:65536},
  hydrationThreshold:{label:'Stream hydration above records',initial:4096,min:1,max:1000000},
