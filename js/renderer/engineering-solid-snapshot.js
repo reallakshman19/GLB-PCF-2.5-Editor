@@ -1,3 +1,4 @@
+import {pipeInnerRatio} from '../../core/engineering/physical-dimensions.js';
 import {insulationSolid,insulationRecordId} from './engineering-insulation-solid.js';
 import {workerGeometryType} from '../../geometry/annular-wall-kernel.js';
 import {pipeShapeKey,unitPipeGeometry} from '../../geometry/hollow-pipe-geometry.js';
@@ -19,13 +20,13 @@ export async function captureSolidContactSnapshot(components,domain,referenceRoo
   geometries.push({positions,indices,bounds});geometryIds.set(g,id);return id;
  };
  function collect(root,id,type,routeId=null,ports=[]){
-  const parts=[];root.updateMatrixWorld(true);
+  const parts=[];let physical=true;root.updateMatrixWorld(true);
   root.traverse(node=>{
    if(!node.isMesh)return;
    if(node.isSkinnedMesh||node.isInstancedMesh||node.morphTargetInfluences?.some(v=>v!==0)){excluded.push({id,reason:'Animated or instanced reference geometry not evaluated'});return;}
-   const geometry=recordGeometry(node.geometry);if(geometry!==null)parts.push({geometry,matrix:node.matrixWorld.elements.slice()});
+   const geometry=recordGeometry(node.geometry);if(geometry!==null){parts.push({geometry,matrix:node.matrixWorld.elements.slice()});physical&&=node.geometry.userData.physicalWall===true||node.geometry.userData.physicalSolid===true;}
   });
-  if(parts.length)entities.push({id,type,routeId,ports,parts});else excluded.push({id,reason:'No static solid triangles'});
+  if(parts.length)entities.push({id,type,routeId,ports,parts,volumeEligible:physical,geometryBasis:physical?'dimensioned physical geometry':'schematic display envelope'});else excluded.push({id,reason:'No static solid triangles'});
  }
  const pipeIds=new Map();
  function pipeId(c){const key=pipeShapeKey(c);if(!pipeIds.has(key)){const g=unitPipeGeometry(c);try{pipeIds.set(key,recordGeometry(g));}finally{g.dispose();}}return pipeIds.get(key);}
@@ -37,13 +38,13 @@ export async function captureSolidContactSnapshot(components,domain,referenceRoo
   for(let i=0;i<components.length;i++){
    if(!isCurrent())throw Error('Solid contact analysis cancelled');
    const c=components[i],g=c.geometry||{},routeId=c.attributes?.ROUTE_ID||c.metadata?.routeId||null,ports=[g.ep1,g.ep2,g.bp].filter(p=>p&&[p.x,p.y,p.z].every(Number.isFinite));
-   if(canBatchPipe(c))entities.push({id:c.id,type:'PIPE',routeId,ports,parts:[{geometry:pipeId(c),matrix:pipeInstanceMatrix(c).elements.slice()}]});
+   if(canBatchPipe(c))entities.push({id:c.id,type:'PIPE',routeId,ports,volumeEligible:pipeInnerRatio(c)!==null,geometryBasis:pipeInnerRatio(c)!==null?'dimensioned pipe wall':'display envelope; wall unresolved',parts:[{geometry:pipeId(c),matrix:pipeInstanceMatrix(c).elements.slice()}]});
    else if(supported.has(c.type)){
     if(geometryClient&&domain.name==='piping'&&workerGeometryType(c))deferred.push(c);else local(c);
    }else excluded.push({id:c.id,reason:'Non-solid or unsupported component type'});
    if(policy.analyzePhysicalInsulation!==0&&Number(c.attributes?.['INSULATION-THICKNESS'])>0){
     const solid=insulationSolid(c,policy,jacketCache);
-    if(solid){const geometry=recordGeometry(solid.geometry);if(geometry!==null)entities.push({id:insulationRecordId(c,usedIds),ownerId:c.id,type:'INSULATION',routeId,ports,parts:[{geometry,matrix:solid.matrix.elements.slice()}]});if(!solid.shared)solid.geometry.dispose();}
+    if(solid){const geometry=recordGeometry(solid.geometry);if(geometry!==null)entities.push({id:insulationRecordId(c,usedIds),ownerId:c.id,type:'INSULATION',routeId,ports,volumeEligible:true,geometryBasis:'authored insulation jacket',parts:[{geometry,matrix:solid.matrix.elements.slice()}]});if(!solid.shared)solid.geometry.dispose();}
     else excluded.push({id:c.id,reason:'Authored insulation geometry unresolved or unsupported; original specification retained'});
    }
    if(i%32===0)await new Promise(r=>setTimeout(r,0));
@@ -51,14 +52,14 @@ export async function captureSolidContactSnapshot(components,domain,referenceRoo
   if(deferred.length)for await(const batch of geometryClient.batches(deferred,{isCurrent})){
    if(batch.warning){warnings.push('Geometry worker fallback: '+batch.warning);for(const c of batch.components){if(!isCurrent())throw Error('Solid contact analysis cancelled');local(c);await new Promise(r=>setTimeout(r,0));}continue;}
    const byId=new Map(batch.components.map(c=>[c.id,c]));
-   for(const record of batch.records){const c=byId.get(record.id);if(!c)continue;if(record.fallback){local(c);continue;}if(!record.parts.length){excluded.push({id:c.id,reason:record.reason||'No static solid triangles'});continue;}const offset=geometries.length;geometries.push(...record.geometries);entities.push({...describe(c),parts:record.parts.map(p=>({...p,geometry:p.geometry+offset}))});}
+   for(const record of batch.records){const c=byId.get(record.id);if(!c)continue;if(record.fallback){local(c);continue;}if(!record.parts.length){excluded.push({id:c.id,reason:record.reason||'No static solid triangles'});continue;}const offset=geometries.length;geometries.push(...record.geometries);entities.push({...describe(c),volumeEligible:true,geometryBasis:record.geometryBasis||'dimensioned physical wall',parts:record.parts.map(p=>({...p,geometry:p.geometry+offset}))});}
   }
   if(referenceRoot){
    for(const {node,matrix} of referenceParts){
     if(!isCurrent())throw Error('Solid contact analysis cancelled');
     if(node.isSkinnedMesh||node.isInstancedMesh||node.morphTargetInfluences?.some(v=>v!==0)){excluded.push({id:node.name,reason:'Animated or instanced reference mesh not evaluated'});continue;}
     const geometry=recordGeometry(node.geometry);
-    if(geometry!==null)entities.push({id:node.userData?.compId||node.uuid,type:'EQUIPMENT',parts:[{geometry,matrix}]});
+    if(geometry!==null)entities.push({id:node.userData?.compId||node.uuid,type:'EQUIPMENT',volumeEligible:true,geometryBasis:'imported static tessellation',parts:[{geometry,matrix}]});
    }
   }
  }finally{pipeIds.clear();for(const g of jacketCache.values())g.dispose();jacketCache.clear();}

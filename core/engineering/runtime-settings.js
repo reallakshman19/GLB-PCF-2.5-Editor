@@ -19,6 +19,7 @@ export const RUNTIME_SETTINGS=Object.freeze({
  exportPhysicalInsulation:{label:'Include authored physical insulation in GLB (1 enabled, 0 hidden)',initial:1,min:0,max:1},
  analyzePhysicalInsulation:{label:'Include authored physical insulation in solid contact analysis (1 enabled, 0 hidden)',initial:1,min:0,max:1},
  showPipeInsulation:{label:'Show authored pipe insulation in 3D (1 enabled, 0 hidden)',initial:0,min:0,max:1},
+ pipeInsulationRadialSegments:{label:'Physical pipe insulation circumferential segments',initial:24,min:6,max:128},
  insulationOpacityPercent:{label:'Insulation display opacity (%)',initial:35,min:1,max:100},
  liveGeometryWorkers:{label:'Live fitting geometry workers (1 enabled, 0 local)',initial:1,min:0,max:1},
  maxGeometryWorkers:{label:'Maximum geometry computation workers',initial:2,min:1,max:16},

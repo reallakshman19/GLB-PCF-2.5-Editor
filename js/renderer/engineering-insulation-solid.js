@@ -13,7 +13,7 @@ export function insulationSolid(c,policy,pipeCache=null){
   const {ep1:a,ep2:b}=jacket.geometry;
   if(!finite(a)||!finite(b)||!(Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z)>0))return null;
   const key=pipeShapeKey(jacket);let geometry=pipeCache?.get(key);
-  if(!geometry){geometry=unitPipeGeometry(jacket,policy?.flangeRadialSegments??24);pipeCache?.set(key,geometry);}
+  if(!geometry){geometry=unitPipeGeometry(jacket,normalizeRuntimeSettings(policy).pipeInsulationRadialSegments);pipeCache?.set(key,geometry);}
   return {geometry,matrix:pipeInstanceMatrix(jacket),shared:!!pipeCache};
  }
  const geometry=wallGeometry(bendBuffers(jacket,normalizeRuntimeSettings(policy)));

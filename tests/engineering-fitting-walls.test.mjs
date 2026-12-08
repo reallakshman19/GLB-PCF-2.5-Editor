@@ -178,3 +178,12 @@ test('B05 authored pipe and bend insulation export independent of display and ex
  assert.equal((await captureSolidContactSnapshot([p],{name:'piping'},null,{policy:{analyzePhysicalInsulation:0}})).entities.length,1);
  }finally{out.dispose();}
 });
+
+ test('B06 schematic geometry remains visible in contact findings without invented material volume',async()=>{
+ const a={id:'unknown',type:'VALVE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:200,y:0,z:0},bore:100}};
+ const b={...a,id:'other'};
+ const domain={name:'piping',buildMesh:()=>new FittingThree.Mesh(new FittingThree.BoxGeometry(.2,.2,.2),new FittingThree.MeshBasicMaterial())};
+ const snapshot=await captureSolidContactSnapshot([a,b],domain,null);
+ assert.equal(snapshot.entities.length,2);assert.equal(snapshot.entities[0].volumeEligible,false);
+ const result=await analyzeMeshContacts(snapshot);assert.equal(result.rows.length,1);assert.equal(result.rows[0].code,'SCHEMATIC_ENVELOPE_CONTACT');assert.equal(result.rows[0].intersectionVolumeM3,null);assert.equal(result.rows[0].intersectionEstimate,undefined);assert.match(result.rows[0].volumeReason,/unresolved/);
+ });
