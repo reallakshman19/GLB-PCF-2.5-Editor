@@ -1,5 +1,5 @@
 import {componentOutsideDiameter} from '../core/engineering/physical-dimensions.js';
-import {taperedWallBuffers,teeBuffers,flangePlateBuffers,valveBodyProfile,valveProfileRings,annularSweepBuffers} from './annular-wall-kernel.js';
+import {taperedWallBuffers,teeBuffers,flangePhysicalProfile,valveBodyProfile,valveProfileRings,annularSweepBuffers} from './annular-wall-kernel.js';
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite),sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z}),dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z,mag=p=>Math.hypot(p.x,p.y,p.z),scale=(p,t)=>({x:p.x*t,y:p.y*t,z:p.z*t});
 const scene=p=>({x:p.y*.001,y:p.z*.001,z:p.x*.001});
 export const isReducer=c=>['REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER'].includes(c.type);
@@ -17,7 +17,7 @@ export function fittingInsulationProfile(c){
   if(['flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm'].some(k=>g[k]!=null&&g[k]!==''))return null;
   const R=Number(g.flangeOdMm)*.0005,L=Number(g.flangeThicknessMm)*.001,a=scene(g.ep1),b=scene(g.ep2);
   if(!(R>0&&L>0)||Math.abs(mag(sub(b,a))-L)>1e-6)return null;
-  if(!flangePlateBuffers(c,{flangeRadialSegments:8}))return null;
+  if(!flangePhysicalProfile(c))return null;
   return {kind:'plate',a,b,R,t,length:L};
  }
  if(!(od>0))return null;
@@ -55,7 +55,7 @@ export function fittingInsulationBuffers(c,policy){
 }
 // Exact frustum section volume difference; tee union is run cylinder plus
 // half-branch minus their overlap. Smooth theta substitution for Simpson quadrature.
-function teeUnion(R,r,L,h){
+export function teeUnion(R,r,L,h){
  const n=256,step=Math.PI/n;let integral=0;
  for(let i=0;i<=n;i++){const theta=-Math.PI/2+i*step,s=Math.sin(theta),q=Math.cos(theta),v=2*r*r*q*q*Math.sqrt(Math.max(0,R*R-r*r*s*s));integral+=(i===0||i===n?1:i%2?4:2)*v;}
  return Math.PI*(R*R*L+r*r*h)-integral*step/3;

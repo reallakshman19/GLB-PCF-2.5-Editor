@@ -8,14 +8,9 @@ function frame(a,b,reference){
 // Plate with an integral tapered hub and through bolt holes. All cap
 // triangulations reuse the exact same vertex IDs as the adjacent walls.
 export function hubFlangeBuffers(a,b,p,n,{flatPlate=false,blind=false,bolted=true}={}){
- const f=frame(a,b,p.reference);if(!f)return null;
- const {od,bore,plate,hubBase,hubEnd,hubLength,boltCircle,boltHole,boltCount,clock}=p;
- if(!Number.isInteger(n)||n<3||![od,plate].every(v=>Number.isFinite(v)&&v>0)||!Number.isFinite(bore)||!(od>bore)||!(blind?flatPlate&&bore===0:bore>0))return null;
- if(bolted&&(![boltCircle,boltHole].every(v=>Number.isFinite(v)&&v>0)||!Number.isInteger(boltCount)||boltCount<2||boltCount>128||!Number.isFinite(clock)))return null;
- if(flatPlate){if(Math.abs(f.length-plate)>1e-6)return null;}
- else if(![hubBase,hubEnd,hubLength].every(v=>Number.isFinite(v)&&v>0)||!(od>hubBase&&hubBase>=hubEnd&&hubEnd>bore)||Math.abs(f.length-plate-hubLength)>1e-6)return null;
- const R=od/2,r=bore/2,H=flatPlate?r:hubBase/2,h=flatPlate?r:hubEnd/2,C=boltCircle/2,q=boltHole/2;
- if(bolted&&!(C-q>H&&C+q<R&&2*C*Math.sin(Math.PI/boltCount)>2*q))return null;
+ if(!Number.isInteger(n)||n<3)return null;
+ const profile=hubFlangeProfile(a,b,p,{flatPlate,blind,bolted});if(!profile)return null;
+ const {f,R,r,H,h,C,q}=profile,{plate,boltCount,clock}=p;
  const positions=[],indices=[];
  function ring(z,radius,cx=0,cy=0){
   const xy=[],ids=[];for(let i=0;i<n;i++){const angle=2*Math.PI*i/n,x=cx+radius*Math.cos(angle),y=cy+radius*Math.sin(angle);xy.push({x,y});const v=add(add(add(a,f.axis,z),f.u,x),f.v,y);ids.push(positions.length/3);positions.push(v.x,v.y,v.z);}
@@ -39,4 +34,16 @@ export function hubFlangeBuffers(a,b,p,n,{flatPlate=false,blind=false,bolted=tru
  if(flatPlate){cap(rear,[boreFinish,...boltsB].filter(Boolean),true);}
  else{side(hubStart,hubFinish);cap(rear,[hubStart,...boltsB],true);cap(hubFinish,[boreFinish],true);}
  return {positions:new Float32Array(positions),indices:new Uint32Array(indices),basis:(blind?'explicit solid blind flange plate':flatPlate?'explicit flat annular flange plate':'explicit integral tapered hub flange')+(bolted?' with through bolt holes':'; bolt holes not inferred')};
+}
+
+export function hubFlangeProfile(a,b,p,{flatPlate=false,blind=false,bolted=true}={}){
+ const f=frame(a,b,p.reference);if(!f)return null;
+ const {od,bore,plate,hubBase,hubEnd,hubLength,boltCircle,boltHole,boltCount,clock}=p;
+ if(![od,plate].every(v=>Number.isFinite(v)&&v>0)||!Number.isFinite(bore)||!(od>bore)||!(blind?flatPlate&&bore===0:bore>0))return null;
+ if(bolted&&(![boltCircle,boltHole].every(v=>Number.isFinite(v)&&v>0)||!Number.isInteger(boltCount)||boltCount<2||boltCount>128||!Number.isFinite(clock)))return null;
+ if(flatPlate){if(Math.abs(f.length-plate)>1e-6)return null;}
+ else if(![hubBase,hubEnd,hubLength].every(v=>Number.isFinite(v)&&v>0)||!(od>hubBase&&hubBase>=hubEnd&&hubEnd>bore)||Math.abs(f.length-plate-hubLength)>1e-6)return null;
+ const R=od/2,r=bore/2,H=flatPlate?r:hubBase/2,h=flatPlate?r:hubEnd/2,C=boltCircle/2,q=boltHole/2;
+ if(bolted&&!(C-q>H&&C+q<R&&2*C*Math.sin(Math.PI/boltCount)>2*q))return null;
+ return {f,R,r,H,h,C,q,plate,hubLength:flatPlate?0:hubLength,boltCount:bolted?boltCount:0,blind,flatPlate,bolted};
 }

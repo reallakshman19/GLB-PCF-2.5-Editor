@@ -427,3 +427,13 @@ test('C08 orthogonal support assembly unions overlapping parts, preserves restra
  const invalid={...c,geometry:{...c.geometry,supportAssemblySections:'0,0,0,100,0,20'}};assert.equal(physicalAssembly(invalid),null);assert.equal(componentQuantities(invalid).metalVolumeM3,null);assert.equal(buildSupportPlate(invalid,'NavisDark'),null);
  mesh.geometry.dispose();mesh.material.dispose();
 });
+
+test('C09 modeled flange, tee and tapered valve volumes agree with actual high-resolution physical meshes',()=>{
+ const tee={type:'TEE',geometry:{ep1:{x:-200,y:0,z:0},ep2:{x:200,y:0,z:0},bp:{x:0,y:200,z:0},odMm:100,wallThicknessMm:5,branchOdMm:60,branchWallThicknessMm:5}};
+ const hub={type:'FLANGE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:0,y:0,z:80},flangeOdMm:300,flangeThicknessMm:30,flangeBoreMm:100,flangeHubBaseOdMm:160,flangeHubEndOdMm:120,flangeHubLengthMm:50}};
+ const valve={type:'VALVE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:300,y:0,z:0},faceToFaceMm:300,valveProfile:'ELLIPTICAL_SECTIONED',valveSectionClockDeg:20,valveSections:'0,200,160,100,80;150,240,180,110,90;300,200,160,100,80',valveTrimSections:'50,60,40;250,60,40'}};
+ for(const c of [tee,hub,valve]){
+  const packet=buildSolidGeometryPacket([{...c,id:c.type}],{teeRadialSegments:128,flangeRadialSegments:128,valveRadialSegments:128},{render:true}).records[0],g=packet.geometries[0];
+  const mesh=jacketGeometry({positions:g.positions,indices:g.indices}),v=componentQuantities(c).metalVolumeM3;assert.ok(Math.abs(wallVolume(mesh)-v)/v<.02,c.type);mesh.dispose();
+ }
+});

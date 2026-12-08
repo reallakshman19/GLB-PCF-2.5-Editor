@@ -1,5 +1,5 @@
 import {parseValveSections,parseEllipticalValveSections,valveTrimFits} from './valve-section-profile.js';
-import {hubFlangeBuffers} from './hub-flange-buffers.js';
+import {hubFlangeBuffers,hubFlangeProfile} from './hub-flange-buffers.js';
 import {perpendicularTeeBuffers} from './perpendicular-tee-buffers.js';
 import {componentOutsideDiameter,pipeInnerRatio} from '../core/engineering/physical-dimensions.js';
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
@@ -118,26 +118,35 @@ export function bendBuffers(c,policy){
  if(length(sub(rings.at(-1).center,b))>1e-6*Math.max(1,l1))return null;
  const out=annularSweepBuffers(rings,policy.bendRadialSegments);if(out)out.basis='explicit circular tangent elbow wall';return out;
 }
-export function teeBuffers(c,policy){
+export function teePhysicalProfile(c){
  const g=c.geometry||{},od=componentOutsideDiameter(c),ratio=pipeInnerRatio(c),branch=Number(g.branchOdMm),wall=Number(g.branchWallThicknessMm);
  if(!finite(g.ep1)||!finite(g.ep2)||!finite(g.bp)||od===null||ratio===null||!(branch>0&&wall>0&&wall<branch/2))return null;
- return perpendicularTeeBuffers(scene(g.ep1),scene(g.ep2),scene(g.bp),od*.0005,od*.0005*ratio,branch*.0005,(branch/2-wall)*.001,policy.teeRadialSegments);
+ const a=scene(g.ep1),b=scene(g.ep2),p=scene(g.bp),d=sub(b,a),L=length(d),axis=unit(d);if(!axis)return null;
+ const station=dot(sub(p,a),axis),height=length(add(sub(p,a),axis,-station)),R=od*.0005,r=branch*.0005,I=R*ratio,j=(branch/2-wall)*.001;
+ if(!(r<=R&&j<=I&&station>r&&L-station>r&&height>R))return null;
+ return {a,b,p,R,r,I,j,L,height};
 }
-export function flangePlateBuffers(c,policy){
+export function teeBuffers(c,policy){
+ const p=teePhysicalProfile(c);return p?perpendicularTeeBuffers(p.a,p.b,p.p,p.R,p.I,p.r,p.j,policy.teeRadialSegments):null;
+}
+export function flangePhysicalProfile(c){
  const g=c.geometry||{},od=Number(g.flangeOdMm),thickness=Number(g.flangeThicknessMm),blind=c.type==='BLIND-FLANGE'||String(c.attributes?.SUBTYPE||'').toUpperCase().includes('BLIND');
  const supplied=key=>g[key]!==undefined&&g[key]!==null&&g[key]!=='';
  const id=blind&&!supplied('flangeBoreMm')?0:Number(g.flangeBoreMm);
  if(!finite(g.ep1)||!finite(g.ep2)||!(od>id&&thickness>0)||(blind?id!==0:!(id>0)))return null;
- const a=scene(g.ep1),b=scene(g.ep2),hasHub=['flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm'].some(supplied);
- const hasBolts=['flangeBoltCircleMm','flangeBoltHoleMm','flangeBoltCount','flangeBoltClockDeg'].some(supplied);
+ const a=scene(g.ep1),b=scene(g.ep2),hasHub=['flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm'].some(supplied),hasBolts=['flangeBoltCircleMm','flangeBoltHoleMm','flangeBoltCount','flangeBoltClockDeg'].some(supplied);
  if(blind&&hasHub)return null;
- // Absence of an optional profile is not permission to fabricate it.
- // Partial supplied hub or bolt patterns remain unresolved.
- if(blind||hasHub||hasBolts)return hubFlangeBuffers(a,b,{od:od*.001,bore:id*.001,plate:thickness*.001,hubBase:Number(g.flangeHubBaseOdMm)*.001,hubEnd:Number(g.flangeHubEndOdMm)*.001,hubLength:Number(g.flangeHubLengthMm)*.001,boltCircle:Number(g.flangeBoltCircleMm)*.001,boltHole:Number(g.flangeBoltHoleMm)*.001,boltCount:Number(g.flangeBoltCount),clock:supplied('flangeBoltClockDeg')?Number(g.flangeBoltClockDeg):NaN,reference:g.fittingRadialReference?scene(g.fittingRadialReference):null},policy.flangeRadialSegments,{flatPlate:!hasHub,blind,bolted:hasBolts});
- if(Math.abs(length(sub(a,b))-thickness*.001)>1e-6*Math.max(1,thickness*.001))return null;
- const out=taperedWallBuffers(a,b,od*.0005,id*.0005,od*.0005,id*.0005,policy.flangeRadialSegments);
+ const dimensions={od:od*.001,bore:id*.001,plate:thickness*.001,hubBase:Number(g.flangeHubBaseOdMm)*.001,hubEnd:Number(g.flangeHubEndOdMm)*.001,hubLength:Number(g.flangeHubLengthMm)*.001,boltCircle:Number(g.flangeBoltCircleMm)*.001,boltHole:Number(g.flangeBoltHoleMm)*.001,boltCount:Number(g.flangeBoltCount),clock:supplied('flangeBoltClockDeg')?Number(g.flangeBoltClockDeg):NaN,reference:g.fittingRadialReference?scene(g.fittingRadialReference):null};
+ const options={flatPlate:!hasHub,blind,bolted:hasBolts},profile=hubFlangeProfile(a,b,dimensions,options);
+ return profile?{...profile,a,b,dimensions,options}:null;
+}
+export function flangePlateBuffers(c,policy){
+ const p=flangePhysicalProfile(c);if(!p)return null;
+ if(p.blind||!p.flatPlate||p.bolted)return hubFlangeBuffers(p.a,p.b,p.dimensions,policy.flangeRadialSegments,p.options);
+ const out=taperedWallBuffers(p.a,p.b,p.R,p.r,p.R,p.r,policy.flangeRadialSegments);
  if(out)out.basis='dimensioned annular flange plate; hub and bolt holes not inferred';return out;
 }
+
 const bends=new Set(['ELBOW','BEND']),tees=new Set(['TEE','EQUAL-TEE','REDUCING-TEE']),reducers=new Set(['REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER']),valves=new Set(['VALVE','CHECK-VALVE','CONTROL-VALVE','SAFETY-VALVE']);
 export const workerGeometryType=c=>bends.has(c.type)||tees.has(c.type)||reducers.has(c.type)||valves.has(c.type)||c.type==='FLANGE'||c.type==='BLIND-FLANGE';
 export function componentWallBuffers(c,policy){

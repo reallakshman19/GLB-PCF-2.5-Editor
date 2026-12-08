@@ -96,3 +96,14 @@ test('support schedule reports actual station and follows local edit/removal, re
  inv.removeRoute(id);assert.equal(inv.result().supports.length,0);
  }finally{e.dispose();}
 });
+
+test('C09 flange and valve quantities integrate authored material once, retain actual mass separately and preserve unknowns',()=>{
+ const attrs={'MATERIAL-DENSITY-KG-M3':7850,'FLUID-DENSITY-KG-M3':1000,'INSULATION-THICKNESS':0};
+ const blind={type:'BLIND-FLANGE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:0,y:0,z:30},flangeOdMm:300,flangeThicknessMm:30,flangeBoltCircleMm:240,flangeBoltHoleMm:20,flangeBoltCount:8,flangeBoltClockDeg:0},attributes:attrs};
+ const valve={type:'VALVE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:300,y:0,z:0},faceToFaceMm:300,valveProfile:'ELLIPTICAL_SECTIONED',valveSectionClockDeg:0,valveSections:'0,200,160,100,80;300,200,160,100,80',valveTrimSections:'50,60,40;250,60,40'},attributes:attrs};
+ const b=componentQuantities(blind),v=componentQuantities(valve),trim=Math.PI*(.03**2-.02**2)*.2,expected=Math.PI*(.1*.08-.05*.04)*.3+trim,near=(a,b)=>assert.ok(Math.abs(a-b)<1e-10,String(a)+' vs '+b);
+ near(b.metalVolumeM3,Math.PI*(.15**2-8*.01**2)*.03);assert.equal(b.capacityM3,0);near(v.metalVolumeM3,expected);near(v.capacityM3,Math.PI*.05*.04*.3-trim);near(v.modeledMetalMassKg,expected*7850);assert.equal(v.dryMassKg,null);assert.equal(v.operatingMassKg,null);
+ const actual=componentQuantities({...valve,attributes:{...attrs,'DRY-MASS-KG':50}});assert.equal(actual.dryMassKg,50);near(actual.modeledMetalMassKg,v.modeledMetalMassKg);near(actual.operatingMassKg,50+1000*v.capacityM3);
+ assert.equal(componentQuantities({...blind,geometry:{...blind.geometry,flangeBoltClockDeg:undefined}}).metalVolumeM3,null);
+ assert.equal(componentQuantities({...valve,geometry:{...valve.geometry,valveTrimSections:'50,100,40;250,100,40'}}).metalVolumeM3,null);
+});
