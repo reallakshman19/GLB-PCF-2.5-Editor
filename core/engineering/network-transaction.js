@@ -1,5 +1,6 @@
 import {prepareMaterialTransaction} from './material-registry.js';
 import {normalizePropertySchema} from './property-schema.js';
+import {prepareRouteSplit} from './split-route-records.js';
 import {prepareRouteJoin} from './join-route-records.js';
 import {copyConnectedNetwork} from './copy-connected-network.js';
 import {normalizeProjectDefaults} from './project-defaults.js';
@@ -46,7 +47,7 @@ export function captureNetworkTransaction(state,command){
  const {model}=state,connections=model.connections||empty,root=command.routeId,specifications=model.specifications||empty;
  let ids;
  if(command.type==='saveSpecification')ids=new Set(model.routes.filter(r=>r.specTemplateId===command.specId).map(r=>r.id));
- else if(['assignSpecification','detachSpecification','applyMaterial'].includes(command.type))ids=new Set([root]);
+ else if(['assignSpecification','detachSpecification','applyMaterial','splitRoute'].includes(command.type))ids=new Set([root]);
  else if(command.type==='link'||command.type==='joinRoutes'){
   if(command.a?.routeId===command.b?.routeId)throw Error('Choose endpoints on different routes');
   ids=new Set([command.a?.routeId,command.b?.routeId]);
@@ -78,6 +79,7 @@ export function prepareNetworkTransaction(capture){
  if(command.type==='setPropertySchema')return {kind:'network',routes:[],components:[],connections,warnings:[],propertySchema:normalizePropertySchema(command.rows)};
  if(command.type==='setProjectDefaults')return {kind:'network',routes:[],components:[],connections,warnings:[],projectDefaults:normalizeProjectDefaults(command.values)};
  if(command.type==='joinRoutes')return prepareRouteJoin(capture);
+ if(command.type==='splitRoute')return prepareRouteSplit(capture);
  if(command.type==='link'){
   const a=nodeOf(originals,command.a),b=nodeOf(originals,command.b);
   if(!a||!b)throw Error('Selected endpoint no longer exists');
@@ -140,7 +142,7 @@ export function mergeNetworkTransaction(state,capture,result){
  const components=new Map((model.components||[]).map(c=>[c.id,c]));
  for(const original of capture.components)if(components.get(original.id)!==original)throw Error('Connected component changed; repeat operation');
  // Detect inline components inserted while a network transform was preparing.
- if(['translate','rotateNetwork','rotateNodes','copyNetwork','joinRoutes','nodeEdit'].includes(capture.command.type)){
+ if(['translate','rotateNetwork','rotateNodes','copyNetwork','joinRoutes','splitRoute','nodeEdit'].includes(capture.command.type)){
   const ids=new Set(capture.originals.map(r=>r.id));
   if((model.components||[]).filter(c=>ids.has(c.attributes?.ROUTE_ID||c.metadata?.source?.routeId)||ids.has(c.attributes?.BRANCH_ROUTE_ID||c.metadata?.source?.branchRouteId)||fittingRefs(c).some(r=>ids.has(r.routeId))).length!==capture.components.length)throw Error('Connected component list changed; repeat operation');
  }
@@ -151,6 +153,12 @@ export function mergeNetworkTransaction(state,capture,result){
  if(capture.command.type==='copyNetwork'){
   if(result.routes.some(r=>routes.has(r.id))||result.components.some(c=>components.has(c.id)))throw Error('Copied entity identity collision');
   return {model:{...model,routes:[...model.routes,...result.routes],components:[...(model.components||[]),...result.components],connections:result.connections},selection:{...state.selection,activeRouteId:result.activeRouteId,ids:[result.activeRouteId]},diagnostics:{...state.diagnostics,networkWarnings:result.warnings}};
+ }
+ if(capture.command.type==='splitRoute'){
+  if(!result.routes.length)return {diagnostics:{...state.diagnostics,networkWarnings:result.warnings}};
+  const [old,next]=result.routes;if(routes.has(next.id))throw Error('Split route identity collision');
+  const changed=new Map(result.components.map(c=>[c.id,c]));
+  return {model:{...model,routes:[...model.routes.map(r=>r.id===old.id?old:r),next],components:changed.size?(model.components||[]).map(c=>changed.get(c.id)||c):model.components,connections:result.connections},selection:{...state.selection,activeRouteId:next.id,ids:[next.id]},diagnostics:{...state.diagnostics,networkWarnings:result.warnings}};
  }
  if(capture.command.type==='joinRoutes'){
   const changed=new Map(result.components.map(c=>[c.id,c])),removed=new Set(result.removedRouteIds||[]),replacements=new Map(result.routes.map(r=>[r.id,r]));

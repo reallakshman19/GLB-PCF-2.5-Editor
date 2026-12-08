@@ -389,3 +389,28 @@ test('C03/C04 PCF native roundtrip retains blind type, authored flange dimension
  const rows=c08Parse(file.text,log);assert.equal(rows.length,2);
  for(const c of fixtures){const actual=rows.find(r=>r.id===c.id);assert.equal(actual.type,c.type);for(const [k,v] of Object.entries(c.geometry))assert.deepEqual(actual.geometry[k],v,k);}
 });
+
+test('C07 live split preserves authored support, external endpoint links, explicit identity and atomic history',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:batchBLiveWorker}});
+ try{
+  const id=e.createPolyline([{x:0,y:0,z:0},{x:1000,y:0,z:0},{x:2000,y:0,z:0},{x:3000,y:0,z:0}],{size:'100',odMm:114.3,wallThicknessMm:6}),other=e.createPolyline([{x:3000,y:0,z:0},{x:4000,y:0,z:0}],{size:'100'});
+  const r=e.getRoutes().find(r=>r.id===id),q=e.getRoutes().find(r=>r.id===other);
+  const withSupport={...r,engineering:[{id:'support-split',type:'SUPPORT',anchor:{segmentId:r.segments[2].id,fraction:.25},payload:{id:'support-split',type:'SUPPORT',supportType:'REST',supportName:'SPLIT-SUPPORT'}}]};
+  e.replaceProject({model:{routes:[withSupport,q],components:[],connections:[{id:'external',a:{routeId:id,nodeId:r.nodes[3].id},b:{routeId:other,nodeId:q.nodes[0].id},gapAtLink:0}]},selection:{activeRouteId:id,ids:[id]}});
+  const before=e.getState().model,original=e.getDerivedComponents(),cut=r.nodes[1].id,seed=r.segments[1].id;
+  const result=await e.executeNetwork({type:'splitRoute',routeId:id,nodeId:cut,segmentId:seed,newRouteId:'partition',newNodeId:'partition-cut',connectionId:'partition-link'});
+  assert.equal(e.getLastProfile().authority,'worker');assert.equal(result.warnings.length,0);
+  const next=e.getState().model,part=next.routes.find(r=>r.id==='partition');assert.equal(next.routes.length,3);assert.equal(part.segments.length,2);assert.equal(part.engineering[0].id,'support-split');assert.equal(part.engineering[0].anchor.fraction,.25);assert.equal(next.connections.find(l=>l.id==='external').a.routeId,'partition');assert.equal(next.connections.find(l=>l.id==='partition-link').gapAtLink,0);
+  const after=e.getDerivedComponents();assert.deepEqual(after.find(c=>c.id==='support-split').geometry.origin,original.find(c=>c.id==='support-split').geometry.origin);assert.equal(after.filter(c=>c.type==='PIPE').length,4);
+  await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:id,nodeId:cut,dz:25}}]);assert.equal(e.getRoutes().find(r=>r.id==='partition').nodes.find(n=>n.id==='partition-cut').z,25);
+  assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,next);assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,before);assert.equal(await e.redoAsync(),true);assert.deepEqual(e.getState().model,next);
+ }finally{e.dispose();}
+});
+import {prepareRouteSplit as testRouteSplit} from '../core/engineering/split-route-records.js';
+test('C07 route split does not lose a derived elbow or divide a rigid authored port group',()=>{
+ const base={id:'cut',nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:100,y:0,z:0},{id:'c',x:100,y:100,z:0}],segments:[{id:'s1',from:'a',to:'b'},{id:'s2',from:'b',to:'c'}],engineering:[]};
+ const capture=route=>({originals:[route],command:{type:'splitRoute',routeId:'cut',nodeId:'b',segmentId:'s2'},connections:[],components:[]});
+ const corner=testRouteSplit(capture(base));assert.equal(corner.routes.length,0);assert.match(corner.warnings[0],/derived elbow/);
+ const fitting=testRouteSplit(capture({...base,engineering:[{id:'f',ports:{runIn:'b',runOut:'c'}}]}));assert.equal(fitting.routes.length,0);assert.match(fitting.warnings[0],/authored fitting/);
+ const straight={...base,nodes:[base.nodes[0],base.nodes[1],{id:'c',x:200,y:0,z:0}]};const valid=testRouteSplit(capture(straight));assert.equal(valid.routes.length,2);assert.equal(valid.connections.length,1);
+});
