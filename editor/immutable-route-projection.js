@@ -46,6 +46,7 @@ function entry(route,previous=null){
  entries.set(route,result);return result;
 }
 export function* iterateImmutableRoute(route){const e=entry(route);yield* e.pipes;yield* e.attachments;yield* e.corners;}
+export function immutableRouteComponentCount(route){const e=entry(route);return e.pipes.count+e.attachments.count+e.corners.count;}
 export function projectImmutableRoute(route){
  const e=entry(route);
  if(!e.values)e.values=[...e.pipes,...e.attachments,...e.corners];

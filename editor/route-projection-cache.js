@@ -1,4 +1,4 @@
-import {iterateImmutableRoute} from './immutable-route-projection.js';
+import {iterateImmutableRoute,immutableRouteComponentCount} from './immutable-route-projection.js';
 import {routeModelToComponents} from './route-engine-utils.js';
 import {cachedRouteMetrics} from './incremental-route-metrics.js';
 import {boundsFromPoints} from './coordinate-normalizer.js';
@@ -13,9 +13,9 @@ export function createRouteProjectionCache(){
     if(inline!==lastInline||guides!==lastGuides||!legacy)legacy=routeModelToComponents([],inline,guides);
     // Consume persistent leaf records directly rather than retaining one
     // flattened array per route in addition to the compatibility result.
-    const out=[];
-    for(const route of routes)for(const comp of iterateImmutableRoute(route))out.push(comp);
-    for(const comp of legacy)out.push(comp);
+    const total=routes.reduce((n,route)=>n+immutableRouteComponentCount(route),legacy.length),out=new Array(total);let i=0;
+    for(const route of routes)for(const comp of iterateImmutableRoute(route))out[i++]=comp;
+    for(const comp of legacy)out[i++]=comp;
     lastRoutes=routes;lastInline=inline;lastGuides=guides;derived=out;
     return out;
   }

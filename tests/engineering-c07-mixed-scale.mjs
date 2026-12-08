@@ -36,7 +36,7 @@ export async function runMixedApplicationScale(context,address){
     await probe('3dProfilePublished');const ready=now();while(r._liveFittings?.running||r._liveFittings?.pending.size){if(now()-ready>120000)throw Error('Fitting publication did not finish within measurement window');await new Promise(resolve=>setTimeout(resolve,100));}
     const fittingReadyMs=now()-ready;r.renderNow();const fittingOverview=r._componentRoots.overview?.visibleCount??0;
     const physicalShapes=new Set();let physicalFittings=0;for(const c of components){const mesh=[...(r._componentRoots.roots.get(c.id)||[])].find(n=>n.isMesh);if(!mesh?.geometry.userData.physicalWall)throw Error('Mixed detailed physical fitting not published: '+c.id);physicalShapes.add(mesh.geometry);physicalFittings++;}
-    await probe('fittingsPublished');const warmStart=now(),warm=await e.warmActiveRoute(),warmMs=now()-warmStart,authorityWarmProfile=e.getAuthorityWarmProfile?.(),edits=[];
+    await probe('fittingsPublished');const warmStart=now(),warm=await e.warmActiveRoute({foreground:true}),warmMs=now()-warmStart,authorityWarmProfile=e.getAuthorityWarmProfile?.(),edits=[];
     await probe('authorityReady');
     for(let i=0;i<4;i++){
      const other=e.getRoutes()[1],base=shell.getScenePublicationStats(),t=now();

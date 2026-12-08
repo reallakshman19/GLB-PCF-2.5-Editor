@@ -183,7 +183,7 @@ export function createRouteEngine(options = {}) {
     execute,
     executePrepared,executeNetwork,executeAsync,
     getAuthorityWarmProfile:()=>authority?.lastWarmTiming??null,
-    warmActiveRoute:()=>authority?authority.warm(getState()):preparation.warm(getActiveRoute()),
+    warmActiveRoute:({foreground=true}={})=>authority?authority.warm(getState(),{foreground}):preparation.warm(getActiveRoute()),
     scheduleWarmActiveRoute(){clearTimeout(warmTimer);const route=getActiveRoute(),policy=options.liveAuthority?.settings?.get()||options.preparation?.settings?.get();if(disposed||mutations.pending||!route||route.nodes.length+route.segments.length+(route.engineering?.length||0)>(policy?.warmRouteRecords??10000))return;warmTimer=setTimeout(()=>{warmTimer=null;if(!disposed&&getActiveRoute()===route&&!mutations.pending){const count=getRoutes().reduce((n,r)=>n+r.nodes.length+r.segments.length+(r.engineering?.length||0),0);if(authority){if(count<=(policy?.warmModelRecords??250000))authority.warm(getState()).catch(()=>{});}else preparation.warm(route).catch(()=>{});}},policy?.warmIdleDelayMs??300);},
     setReference,
     setReferenceAsync:reference=>mutations.run(()=>setReference(reference)),

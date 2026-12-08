@@ -48,6 +48,7 @@ export const RUNTIME_SETTINGS=Object.freeze({
  warmIdleDelayMs:{label:'Authority prewarm idle delay (ms)',initial:300,min:0,max:60000},
  warmRouteRecords:{label:'Background prewarm active-route record budget',initial:10000,min:1,max:1000000},
  warmModelRecords:{label:'Background prewarm model record budget',initial:250000,min:1,max:2000000},
+ hydrationPublicationBudgetMs:{label:'Authority hydration publication work slice (ms)',initial:12,min:1,max:100},
  hydrationWindow:{label:'Maximum unacknowledged hydration messages',initial:4,min:1,max:16},
  hydrationChunkSize:{label:'Hydration records per message',initial:8192,min:1,max:65536},
  hydrationThreshold:{label:'Stream hydration above records',initial:4096,min:1,max:1000000},

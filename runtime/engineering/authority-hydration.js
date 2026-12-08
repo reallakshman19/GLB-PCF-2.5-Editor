@@ -39,6 +39,10 @@ export class AuthorityHydration{
   }else if(packet.kind==='routeRecords'){
    const route=this.routes.get(packet.id);if(!route||!routeGroups.includes(packet.key)||!Array.isArray(route[packet.key]))throw Error('Invalid route hydration packet');
    for(const row of packet.records)route[packet.key].push(row);
+  }else if(packet.kind==='packedNodes'){
+   const route=this.routes.get(packet.id),{ids,xyz}=packet;
+   if(!route||!Array.isArray(route.nodes)||!Array.isArray(ids)||!(xyz instanceof Float64Array)||xyz.length!==ids.length*3)throw Error('Invalid packed node hydration packet');
+   for(let i=0;i<ids.length;i++)route.nodes.push({id:ids[i],x:xyz[i*3],y:xyz[i*3+1],z:xyz[i*3+2]});
   }else if(packet.kind==='records'){
    if(!groups.slice(1).includes(packet.key)||!Array.isArray(model[packet.key]))throw Error('Invalid model hydration packet');
    for(const row of packet.records)model[packet.key].push(row);
@@ -69,4 +73,20 @@ export function* authorityHydrationBatches(state,limit=2048){
   batch.push(p);count+=size;
  }
  if(batch.length)yield batch;
+}
+
+/** Encode only losslessly representable node records. Unknown source fields,
+ * non-finite values and extended records retain the normal clone path. Buffers
+ * are derived transport data, never the UI's authoritative coordinates. */
+export function packAuthorityHydrationBatch(batch){
+ const transfer=[];let packedNodes=0,bytes=0;
+ const packets=batch.map(packet=>{
+  const rows=packet.kind==='routeRecords'&&packet.key==='nodes'?packet.records:null;
+  if(!rows?.length||!rows.every(n=>n&&Object.keys(n).length===4&&['id','x','y','z'].every(key=>Object.hasOwn(n,key))&&typeof n.id==='string'&&Number.isFinite(n.x)&&Number.isFinite(n.y)&&Number.isFinite(n.z)))return packet;
+  const ids=new Array(rows.length),xyz=new Float64Array(rows.length*3);
+  for(let i=0;i<rows.length;i++){const n=rows[i];ids[i]=n.id;xyz[i*3]=n.x;xyz[i*3+1]=n.y;xyz[i*3+2]=n.z;}
+  transfer.push(xyz.buffer);packedNodes+=rows.length;bytes+=xyz.byteLength;
+  return {kind:'packedNodes',id:packet.id,ids,xyz};
+ });
+ return {packets,transfer,packedNodes,bytes};
 }
