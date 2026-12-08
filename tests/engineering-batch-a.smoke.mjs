@@ -230,3 +230,13 @@ test('C06 append recovery and undo history transfer only changed suffix, exact r
  const invalid={...encoded.patch.model.routes[0].local.backward,records:{nodes:{upserts:[],removed:['n0']}}};
  assert.throws(()=>applyAppendDelta(after,invalid),/suffix/);
 });
+
+import {RecoveryTransfer,recoveryTransferPackets,recoveryTransferCount} from '../runtime/engineering/recovery-transfer.js';
+test('C06 streamed recovery reconstructs exact route records and rejects partial stage without publication',()=>{
+ const route={id:'long',nodes:Array.from({length:251},(_,i)=>({id:'n'+i,x:i,y:0,z:0})),segments:Array.from({length:250},(_,i)=>({id:'s'+i,from:'n'+i,to:'n'+(i+1)})),engineering:[],spec:{size:'100'}},changes=[{kind:'routes',id:route.id,value:route},{kind:'components',id:'c',value:{id:'c',type:'SUPPORT'}}];
+ assert.equal(recoveryTransferCount(changes),503);
+ const packets=[...recoveryTransferPackets(changes,100)],header={projectId:'p',revision:1,baseRevision:0,changeCount:2};
+ assert.ok(packets.filter(p=>p.kind==='records').every(p=>p.records.length<=100));
+ const staged=new RecoveryTransfer(header);for(const p of packets)staged.accept(structuredClone(p));assert.deepEqual(staged.finish(),{projectId:'p',revision:1,baseRevision:0,changes});
+ const partial=new RecoveryTransfer(header);partial.accept(packets[0]);assert.throws(()=>partial.finish(),/Incomplete/);
+});

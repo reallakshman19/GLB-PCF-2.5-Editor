@@ -37,6 +37,7 @@ export const RUNTIME_SETTINGS=Object.freeze({
  ioTimeoutMs:{label:'Import/export response timeout (ms)',initial:10000,min:100,max:600000},
  spatialSyncDelayMs:{label:'Spatial background synchronization delay (ms)',initial:0,min:0,max:1000},
  spatialTimeoutMs:{label:'Spatial worker response timeout (ms)',initial:15000,min:100,max:600000},
+ recoveryBatchRecords:{label:'Recovery route records per worker message',initial:8192,min:100,max:65536},
  recoveryDelayMs:{label:'Recovery write debounce (ms)',initial:50,min:0,max:60000},
  warmIdleDelayMs:{label:'Authority prewarm idle delay (ms)',initial:300,min:0,max:60000},
  warmRouteRecords:{label:'Background prewarm active-route record budget',initial:10000,min:1,max:1000000},
