@@ -11,9 +11,9 @@ self.onmessage=({data:m})=>{pending=pending.then(()=>handle(m));};
 async function handle(m){
  try{
   if(m.kind==='boolean'){
-   const find=id=>snapshot?.findEntity?snapshot.findEntity(id):snapshot?.entities.find(e=>e.id===id),a=find(m.a),b=find(m.b);
+   const input=m.snapshot||snapshot,find=id=>input?.findEntity?input.findEntity(id):input?.entities.find(e=>e.id===id),a=find(m.a),b=find(m.b);
    if(!a||!b||a.volumeEligible===false||b.volumeEligible===false)throw Error('Physical source pair unavailable; original model unchanged');
-   const result=solidMeshBoolean(triangles(a,snapshot.geometries),triangles(b,snapshot.geometries),m.operation,m.options);
+   const result=solidMeshBoolean(triangles(a,input.geometries),triangles(b,input.geometries),m.operation,m.options);
    if(!result.complete){self.postMessage({id:m.id,warning:result.warning});return;}
    if(m.output==='component'){
     const component=createDerivedSolid(result,{id:m.componentId,a:m.a,b:m.b,operation:m.operation,tolerance:m.options?.tolerance});

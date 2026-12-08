@@ -20,3 +20,8 @@ test('G03D3 GF01 valid shell retains exact volume and disjoint union, no adjacen
 
 import {incidentTrianglesCross} from '../core/engineering/incident-triangle-intersection.js';
 test('G03D4 incident crossing predicate distinguishes real shared vertex and edge from interior intersection',()=>{const a=[[0,0,0],[2,0,0],[0,2,0]];for(const [name,b,expected] of [["CF01 coplanar overlapping edge",[[0,0,0],[2,0,0],[1,1,0]],true],["CF02 shared vertex transverse intersection",[[0,0,0],[1,1,-1],[1,1,1]],true],["CF03 valid shared fold",[[0,0,0],[2,0,0],[0,0,2]],false],["GF01 opposite coplanar faces",[[0,0,0],[2,0,0],[0,-2,0]],false],["GF02 shared point only",[[0,0,0],[-1,0,1],[0,-1,1]],false]])assert.equal(incidentTrianglesCross(a,b,1e-7),expected,name);});
+
+test('G03D4 acute coplanar adjacent triangles and noncoplanar shared edge do not create false crossings',()=>{
+ const a=[[0,0,0],[1,0,0],[1,1e-5,0]],b=[[0,0,0],[1,0,0],[1,-1e-5,0]],c=[[0,0,0],[1,0,0],[1,1e-5,1e-6]];assert.equal(incidentTrianglesCross(a,b,1e-7),false);assert.equal(incidentTrianglesCross(a,c,1e-7),false);
+ const overlap=[[0,0,0],[1,0,0],[.5,5e-6,0]];assert.equal(incidentTrianglesCross(a,overlap,1e-7),true);
+});

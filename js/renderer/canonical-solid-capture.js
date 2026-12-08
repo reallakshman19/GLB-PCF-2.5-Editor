@@ -13,8 +13,8 @@ export class CanonicalSolidCapture{
   // refs without changing the referenced occurrence; rebuild on such changes.
   const continuous=this.domain===domain&&this.policy===policy&&this.dependencies&&deps.size===this.dependencies.size&&[...deps].every(([id,v])=>this.dependencies.get(id)===v);
   if(!continuous)this.reset();
-  const diff=this.reconciler.diff(model),changed=[...diff.added,...diff.updated],removed=new Set(diff.removedIds),ids=new Set();
-  if(changed.some(c=>{const bad=!c.id||c.id.startsWith('insulation:')||ids.has(c.id)||(diff.added.includes(c)&&this.owners.has(c.id)&&!removed.has(c.id));ids.add(c.id);return bad;})){this.reset();return null;}
+  const diff=this.reconciler.diff(model),changed=[...diff.added,...diff.updated],removed=new Set(diff.removedIds),ids=new Set(),addedIds=new Set(diff.added.map(c=>c.id));
+  if(changed.some(c=>{const bad=!c.id||c.id.startsWith('insulation:')||ids.has(c.id)||(addedIds.has(c.id)&&this.owners.has(c.id)&&!removed.has(c.id));ids.add(c.id);return bad;})){this.reset();return null;}
   const topology=createContactTopology(model,{immutable:true}),insulationIds=new Map(changed.map(c=>[c.id,'insulation:'+c.id]));
   let snapshot;
   try{snapshot=await captureSolidContactSnapshot(changed,domain,null,{...options,sharedTopology:topology,insulationIds});if(options.isCurrent&&!options.isCurrent())throw Error('Solid contact analysis cancelled');}

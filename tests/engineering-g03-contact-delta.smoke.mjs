@@ -85,3 +85,16 @@ test('G03E4 CF02 direct sender empty delta preserves all 10000 worker occurrence
  const encoder=new SnapshotDeltaEncoder(),store=new SnapshotDeltaStore(),source=Array.from({length:10000},(_,i)=>entity('p'+i,i*3)),first=encoder.prepare(snap(source));store.apply(first.delta);first.commit();
  const q=encoder.prepare({...snap([]),canonicalDelta:true});store.apply(q.delta);q.commit();assert.equal(q.stats.scannedOccurrences,0);assert.equal(q.stats.transferredBytes,0);assert.equal(store.entities.size,10000);assert.equal(store.references.get('mesh-1'),10000);
 });
+
+import {selectSolidContactPair} from '../core/engineering/solid-pair-snapshot.js';
+import {liveWorker} from './engineering-live-worker-adapter.mjs';
+test('G03E4 GF02 released worker accepts direct recaptured pair Boolean without retaining full scene',async()=>{
+ const make=(id,x)=>({id,type:'SUPPORT',volumeEligible:true,parts:[{geometry:0,matrix:[1,0,0,0,0,1,0,0,0,0,1,0,x,0,0,1]}]});
+ const points=new Float64Array([0,0,0,1,0,0,1,1,0,0,1,0,0,0,1,1,0,1,1,1,1,0,1,1]),indices=new Uint32Array([0,2,1,0,3,2,4,5,6,4,6,7,0,1,5,0,5,4,1,2,6,1,6,5,2,3,7,2,7,6,3,0,4,3,4,7]);
+ const snapshot={geometries:[{positions:points,indices,bounds:[0,0,0,1,1,1]}],entities:[make('a',0),make('b',.5),make('other',5)]};
+ const w=liveWorker('../runtime/engineering/solid-contact-worker.js'),send=m=>new Promise((resolve,reject)=>{w.onmessage=({data})=>resolve(data);w.onerror=reject;w.postMessage(m);});
+ try{const analysis=await send({id:1,snapshot,retainedMeshBytes:0,options:{includePipePairs:true}});assert.equal(analysis.result.releaseWorker,true);assert.equal(analysis.result.workerMeshBytes,points.byteLength+indices.byteLength);
+ const pair=selectSolidContactPair(snapshot,'a','b');assert.equal(pair.entities.length,2);assert.equal(pair.geometries.length,1);
+ const b=await send({id:2,kind:'boolean',snapshot:pair,a:'a',b:'b',operation:'intersection'});assert.equal(b.error,undefined);assert.equal(b.warning,undefined);close(b.volumeM3,.5);assert.throws(()=>selectSolidContactPair(snapshot,'a','missing'),/unavailable/);
+ }finally{w.terminate();}
+});

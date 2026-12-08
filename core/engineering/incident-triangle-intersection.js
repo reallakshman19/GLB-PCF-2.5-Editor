@@ -22,11 +22,20 @@ function triangleEdgeWitness(a,b,tri,eps){
  return side.every(s=>s(p)>=-eps)?[p]:[];
 }
 export function incidentTrianglesCross(a,b,eps){
- const common=[];for(const p of a)if(b.some(q=>Math.hypot(...sub(p,q))<=eps))common.push(p);
+ const common=[];b=b.map(q=>{const p=a.find(p=>Math.hypot(...sub(p,q))<=eps);if(p&&!common.includes(p))common.push(p);return p||q;});
  if(!common.length)return null;
  if(common.length===3)return true;
- // A shared point/segment is permitted. Do not exclude whole incident faces.
+ // Weld common points exactly. A noncoplanar pair sharing an entire edge
+ // can intersect only on that edge. For coplanar pairs use signed sides.
+ const scale=Math.max(...[a,b].flatMap(t=>t.map((p,i)=>Math.hypot(...sub(t[(i+1)%3],p))))),roundoff=Math.max(scale*Number.EPSILON*128,eps*1e-6);
+ if(common.length===2){const [u,v]=common,edge=sub(v,u),l=Math.hypot(...edge),c=a.find(p=>!common.includes(p)),d=b.find(p=>!common.includes(p));if(!c||!d||!l)return true;const n=cross(edge,sub(c,u)),mag=Math.hypot(...n);if(!mag)return false;
+  if(Math.abs(dot(n,sub(d,u)))/mag>roundoff)return false;
+  return dot(n,cross(edge,sub(d,u)))>mag*l*roundoff;
+ }
+ // A shared vertex is permitted, not an entire face. Use floating-point
+ // roundoff, not the much larger weld tolerance, for clipping: an epsilon
+ // expanded acute triangle can otherwise report a distant false witness.
  const outside=p=>(common.length===1?Math.hypot(...sub(p,common[0])):distToSegment(p,common[0],common[1]))>eps*8;
- for(const [left,right] of [[a,b],[b,a]])for(let i=0;i<3;i++)if(triangleEdgeWitness(left[i],left[(i+1)%3],right,eps).some(outside))return true;
+ for(const [left,right] of [[a,b],[b,a]])for(let i=0;i<3;i++)if(triangleEdgeWitness(left[i],left[(i+1)%3],right,roundoff).some(outside))return true;
  return false;
 }
