@@ -1,10 +1,11 @@
+import {insulationSolid,insulationRecordId} from './engineering-insulation-solid.js';
 import {workerGeometryType} from '../../geometry/annular-wall-kernel.js';
 import {pipeShapeKey,unitPipeGeometry} from '../../geometry/hollow-pipe-geometry.js';
 import {canBatchPipe,pipeInstanceMatrix} from './engineering-pipe-batches.js';
 // Collect detached, actual production solid geometry only when analysis is
 // explicitly requested. Copy live GLB attributes; never transfer live buffers.
-export async function captureSolidContactSnapshot(components,domain,referenceRoot,{isCurrent=()=>true,geometryClient=null}={}){
- const geometries=[],entities=[],excluded=[],geometryIds=new WeakMap();
+export async function captureSolidContactSnapshot(components,domain,referenceRoot,{isCurrent=()=>true,geometryClient=null,policy={}}={}){
+ const geometries=[],entities=[],excluded=[],geometryIds=new WeakMap(),jacketCache=new Map(),usedIds=new Set(components.map(c=>c.id));
  const referenceParts=[];
  // Capture reference transforms before yielding to edits or profile changes.
  if(referenceRoot){referenceRoot.updateMatrixWorld(true);referenceRoot.traverse(node=>{if(node.isMesh)referenceParts.push({node,matrix:node.matrixWorld.elements.slice()});});}
@@ -40,6 +41,11 @@ export async function captureSolidContactSnapshot(components,domain,referenceRoo
    else if(supported.has(c.type)){
     if(geometryClient&&domain.name==='piping'&&workerGeometryType(c))deferred.push(c);else local(c);
    }else excluded.push({id:c.id,reason:'Non-solid or unsupported component type'});
+   if(policy.analyzePhysicalInsulation!==0&&Number(c.attributes?.['INSULATION-THICKNESS'])>0){
+    const solid=insulationSolid(c,policy,jacketCache);
+    if(solid){const geometry=recordGeometry(solid.geometry);if(geometry!==null)entities.push({id:insulationRecordId(c,usedIds),ownerId:c.id,type:'INSULATION',routeId,ports,parts:[{geometry,matrix:solid.matrix.elements.slice()}]});if(!solid.shared)solid.geometry.dispose();}
+    else excluded.push({id:c.id,reason:'Authored insulation geometry unresolved or unsupported; original specification retained'});
+   }
    if(i%32===0)await new Promise(r=>setTimeout(r,0));
   }
   if(deferred.length)for await(const batch of geometryClient.batches(deferred,{isCurrent})){
@@ -55,7 +61,7 @@ export async function captureSolidContactSnapshot(components,domain,referenceRoo
     if(geometry!==null)entities.push({id:node.userData?.compId||node.uuid,type:'EQUIPMENT',parts:[{geometry,matrix}]});
    }
   }
- }finally{pipeIds.clear();}
+ }finally{pipeIds.clear();for(const g of jacketCache.values())g.dispose();jacketCache.clear();}
  return {geometries,entities,excluded,warnings};
 }
 export function solidSnapshotTransfers(snapshot){return snapshot.geometries.flatMap(g=>[g.positions.buffer,...(g.indices?[g.indices.buffer]:[])]);}

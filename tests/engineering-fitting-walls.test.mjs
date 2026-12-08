@@ -158,3 +158,23 @@ test('B03 worker and production renderer share indexed elbow, tee and flange wal
  const unknown={...fixtures[0][0],geometry:{...fixtures[0][0].geometry,wallThicknessMm:undefined}};
  assert.equal(buildSolidGeometryPacket([unknown],{}, {render:true}).records[0].fallback,true);
 });
+
+import {buildInsulationExport,insulationSolid} from '../js/renderer/engineering-insulation-solid.js';
+import {captureSolidContactSnapshot} from '../js/renderer/engineering-solid-snapshot.js';
+import {analyzeMeshContacts} from '../core/engineering/mesh-surface-contact.js';
+test('B05 authored pipe and bend insulation export independent of display and exclude own-host contact',async()=>{
+ const p={id:'pipe',type:'PIPE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:1000,y:0,z:0},odMm:200,wallThicknessMm:10},attributes:{SOURCE:'route-engine','INSULATION-THICKNESS':25,'INSULATION-DENSITY-KG-M3':120}};
+ const b={id:'bend',type:'ELBOW',geometry:{ep1:{x:2000,y:0,z:0},cp:{x:3000,y:0,z:0},ep2:{x:3000,y:0,z:1000},odMm:200,wallThicknessMm:10},attributes:{'INSULATION-THICKNESS':25}};
+ const missing={...p,id:'unknown',geometry:{...p.geometry,odMm:null}};
+ const out=buildInsulationExport([p,b,missing],{showPipeInsulation:0});
+ try{
+ assert.equal(out.group.children.length,2);assert.equal(out.group.children[0].userData.insulationOwnerId,'pipe');assert.equal(out.warnings.length,1);
+ assert.ok(Math.abs(wallVolume(out.group.children[1].geometry)-componentQuantities(b).insulationVolumeM3)/componentQuantities(b).insulationVolumeM3<.06);
+ const solid=insulationSolid(p,{}),scale=new FittingThree.Vector3().setFromMatrixScale(solid.matrix);
+ assert.ok(Math.abs(scale.x-.125)<1e-9);solid.geometry.dispose();
+ const snapshot=await captureSolidContactSnapshot([p],{name:'piping'},null,{policy:{analyzePhysicalInsulation:1}});
+ assert.equal(snapshot.entities.length,2);assert.equal(snapshot.entities[1].ownerId,'pipe');
+ const report=await analyzeMeshContacts(snapshot);assert.equal(report.rows.length,0);assert.equal(report.pairs,0);
+ assert.equal((await captureSolidContactSnapshot([p],{name:'piping'},null,{policy:{analyzePhysicalInsulation:0}})).entities.length,1);
+ }finally{out.dispose();}
+});

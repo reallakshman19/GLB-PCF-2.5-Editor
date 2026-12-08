@@ -103,7 +103,7 @@ export async function analyzeMeshContacts(snapshot,{tolerance=1e-7,maxPairs=1000
   // Pipe vs pipe is already covered by the analytic envelope report.
   if(a.type==='PIPE')continue;
   for(const b of query(tree,a.bounds,tolerance)){
-   if(a.index===b.index||(b.type!=='PIPE'&&b.index<a.index))continue;
+   if(a.index===b.index||(b.type!=='PIPE'&&b.index<a.index)||(a.ownerId||a.id)===(b.ownerId||b.id))continue;
    if(++pairs>maxPairs){partial=true;break outer;}
    if(pairs%256===0)await yieldControl();
    const ta=treeFor(a),tb=treeFor(b),surface=await contact(ta,tb);

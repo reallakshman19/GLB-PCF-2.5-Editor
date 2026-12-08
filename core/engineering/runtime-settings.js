@@ -16,6 +16,8 @@ export const RUNTIME_SETTINGS=Object.freeze({
  pipeInstanceCapacity:{label:'Pipe instances per 3D batch',initial:512,min:16,max:8192},
  pipeLineCapacity:{label:'Pipe records per 2D batch',initial:256,min:16,max:8192},
  pipeSpatialCellMm:{label:'Pipe spatial cell width (mm)',initial:20000,min:1000,max:1000000},
+ exportPhysicalInsulation:{label:'Include authored physical insulation in GLB (1 enabled, 0 hidden)',initial:1,min:0,max:1},
+ analyzePhysicalInsulation:{label:'Include authored physical insulation in solid contact analysis (1 enabled, 0 hidden)',initial:1,min:0,max:1},
  showPipeInsulation:{label:'Show authored pipe insulation in 3D (1 enabled, 0 hidden)',initial:0,min:0,max:1},
  insulationOpacityPercent:{label:'Insulation display opacity (%)',initial:35,min:1,max:100},
  liveGeometryWorkers:{label:'Live fitting geometry workers (1 enabled, 0 local)',initial:1,min:0,max:1},

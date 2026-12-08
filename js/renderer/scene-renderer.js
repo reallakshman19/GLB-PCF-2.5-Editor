@@ -1,3 +1,4 @@
+import {buildInsulationExport} from './engineering-insulation-solid.js';
 import { publishSceneFrame } from './scene-frame-publication.js';
 import {pipeBatchOptions,pipeLineOptions} from './engineering-insulation.js';
 import {LiveFittingGeometry} from './live-fitting-geometry.js';
@@ -516,10 +517,11 @@ export class SceneRenderer {
     try {
       this._liveFittings?.flushLocal();
       const detached=this._pipeBatches.size?this._pipeBatches.exportGroup():null;
-      const targets=[detached?.group||this._meshGroup,this._symbolGroup].filter(g=>g?.children?.length>0);
-      const blob=await exportSceneToGLB(targets.length?targets:this._scene,engineeringState).finally(()=>detached?.dispose());
+      const policy=this._engineeringSettings?.get(),insulation=!this._isCadMode&&policy?.exportPhysicalInsulation!==0?buildInsulationExport(this._lastComponents||[],policy):null;
+      const targets=[detached?.group||this._meshGroup,this._symbolGroup,insulation?.group].filter(g=>g?.children?.length>0);
+      const blob=await exportSceneToGLB(targets.length?targets:this._scene,engineeringState).finally(()=>{detached?.dispose();insulation?.dispose();});
       triggerSafeBlobDownload(blob, 'scene.glb');
-      return { ok: true, size: blob?.size || 0 };
+      return { ok: true, size: blob?.size || 0,warnings:insulation?.warnings||[] };
     } catch (err) {
       appLogger.error('GLB_EXPORT_FAIL', { message: err.message });
       return { ok: false, error: err?.message || String(err) };
