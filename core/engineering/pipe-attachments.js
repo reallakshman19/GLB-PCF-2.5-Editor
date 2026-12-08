@@ -1,5 +1,7 @@
 import {routeDependencies} from './route-dependencies.js';
 import {radialFittingDirection} from './fitting-direction.js';
+import {supportRestraints,editSupportRestraints} from './support-restraints.js';
+export {supportRestraints} from './support-restraints.js';
 import {physicalGeometryFields} from './physical-dimensions.js';
 import {createRouteNode,createRouteSegment} from '../../editor/route-contract.js';
 import {classifySegmentOrientation} from '../../editor/route-metrics.js';
@@ -19,13 +21,6 @@ export function segmentFrame(route,segmentId,lookup){
   const a=lookup?lookup.nodes.get(segment?.from):route.nodes.find(n=>n.id===segment?.from),b=lookup?lookup.nodes.get(segment?.to):route.nodes.find(n=>n.id===segment?.to);
   const axis=a&&b?unit(sub(b,a)):null;
   return axis?{segment,a,b,axis,length:mag(sub(b,a))}:null;
-}
-export function supportRestraints(type){
-  const tokens=String(type||'REST').toUpperCase().replaceAll(' ','').split('+');
-  // Actual restraint axes are explicit, independent of the display name.
-  return tokens.map(t=>({kind:t,frame:['GUIDE','LINESTOP','LIMITSTOP'].includes(t)?'PIPE':'GLOBAL',
-    direction:t==='REST'||t==='SPRING'?'Z':t==='GUIDE'?'LATERAL':t==='LINESTOP'?'AXIAL':null,
-    unilateral:t==='REST',gap:null,stiffness:null}));
 }
 // The selected flat side defines the actual radial center offset. Walk the
 // downstream connected subgraph, excluding the selected span, before making
@@ -177,14 +172,10 @@ export function removePipeAttachment(route,id,{heal=false}={},access=null){
   route.engineering=route.engineering.filter(e=>e.id!==id);
   return true;
 }
-export function setSupportRestraint(route,{id,index,field,value}){
-  const record=route.engineering?.find(e=>e.id===id&&e.type==='SUPPORT'),restraint=record?.restraints?.[index];
-  if(!restraint||!['gap','stiffness','load','direction','unilateral'].includes(field))throw Error('Unknown restraint field');
-  if(['gap','stiffness','load'].includes(field)){
-    if(value!==null&&(typeof value!=='number'||!Number.isFinite(value)||(field!=='load'&&value<0)))throw Error('Invalid restraint value');
-  }else if(field==='direction'&&!['X','Y','Z','AXIAL','LATERAL','LATERAL_2'].includes(value))throw Error('Unknown restraint direction');
-  else if(field==='unilateral'&&typeof value!=='boolean')throw Error('Expected Boolean restraint value');
-  restraint[field]=value;
+export function setSupportRestraint(route,payload){
+ const record=route.engineering?.find(e=>e.id===payload.id&&e.type==='SUPPORT');
+ if(!record)throw Error('Support no longer exists');
+ record.restraints=editSupportRestraints(record.restraints,payload);
 }
 export function remapSplitAttachments(route,oldId,first,second,splitFraction){
   if(!(splitFraction>0&&splitFraction<1))return;

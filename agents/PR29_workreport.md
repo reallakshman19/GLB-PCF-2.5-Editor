@@ -9,16 +9,16 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | c6987f8cf90bc6a80042743ae1b4dbc0f81804ee |
-| Current stage | G02 Stage 10 — radial fitting direction and pipe specification |
-| Last completed stage | G02 Stage 9 |
+| Reviewed HEAD | 6c4b693063af8c03cbc99b0df55431f4a18ab5e8 |
+| Current stage | G02 Stage 11A — support restraint frames |
+| Last completed stage | G02 Stage 10 |
 | Engineering | G02 implementation in progress; G01 residual debt retained |
-| Validation | Stage 9 exact head: 255/255, all four workflows, actual Windows and independent DXF passed. Stage 10 CI pending. |
+| Validation | Stage 10 exact head: 259/259, four workflows, independent DXF and actual Windows passed. Stage 11A CI pending. |
 | Current blocker | None; local repository network unavailable, use existing GitHub CI |
-| Exact next action | Reconcile Stage 10 exact-head CI; continue support restraint and command parity |
+| Exact next action | Complete Stage 11B inline editing and macro parity; reconcile exact-head CI |
 
 ### Handover in 60 seconds
-Stage 9 fully verified. Stage 10 permits explicit arbitrary radial direction projected normal to a pipe, and propagates pipe dimensions via explicit pipe/link graph without crossing fitting ports. Specification registry stores OD and wall and invalidates stale dimensions on nominal change. Highest risk: old AUTO behavior and local overrides. Next: exact-head CI, then restraint and macro parity.
+Stage 10 fully verified. Stage 11A implements shared restraint editing, explicit global and host-pipe directions, resolved axes in schedule, local radial reference rotation. Node-bound pipe-local directions remain unresolved without a host span. Highest risk: rotation parity and exact history. Next: inline restraint and macro parity, then exact-head CI.
 
 ## 1. Mission and engineering intent
 Preserve physical connectivity and deterministic transactions while eliminating unnecessary work during local edits at large model scale. Reuse current authority, command kernels, dependency hints and history contract; retain legacy input compatibility until callers are reconciled. Do not invent engineering dimensions, add operational gates, or change CI requirements. No merge authorization.
@@ -31,8 +31,9 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 | G01-E history/hydration | P0 | IN_PROGRESS | 5 | Worker-private compact history implemented, CI pending; public UI history remains legacy |
 | G01-F byte-aware scheduling | P0 | IN_PROGRESS | 7 | Authority transport estimated-byte backpressure implemented; other worker services remain |
 | G02-A/B | P0 | VALIDATED | 9 | 255/255, all workflows, actual Windows |
-| G02-C/D | P0 | IN_PROGRESS | 10 | Radial direction and connected pipe spec implemented; CI pending |
-| G02-E/F and G03–G05 | P0/P1 | NOT_STARTED | 10 | Subsequent batches |
+| G02-C/D | P0 | VALIDATED | 10 | 259/259, all workflows, actual Windows |
+| G02-E/F | P0 | IN_PROGRESS | 11A | Physical restraint frames and station editing; CI pending |
+| G03–G05 | P0/P1 | NOT_STARTED | 11 | Subsequent batches |
 
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
@@ -141,3 +142,13 @@ Stage 9 candidate c6987f8cf90bc6a80042743ae1b4dbc0f81804ee: 201/201 engineering,
 | ISS-011 | Defect | P0 | IMPLEMENTED | Spec templates omitted actual OD/wall; nominal edits retained stale physical dimensions |
 | RISK-009 | Risk | P0 | IN_PROGRESS | Inheritance, actual physical dimension provenance and arbitrary radial orientation |
 New sizing command copies source effective size/schedule/actual OD/wall to reachable pipe records via explicit endpoint links. Fitting ports are not traversed, conflicting local properties stop propagation unless user chooses overwrite. Missing physical dimensions remain null with warning. No pipe geometry relocated, no catalog values assumed. Existing AUTO is retained only when explicitly requested; invalid radial direction retains unresolved fitting. Only perpendicular tee geometry at arbitrary radial orientation is supported; general nonorthogonal junction mesh remains pending. Four tests include actual worker and analytical vectors. Existing broad bulk property command remains; new sizing is a separate explicit operation. CI pending.
+
+## 13. G02 Stage 11A — support restraint engineering
+Stage 10 6c4b693063af8c03cbc99b0df55431f4a18ab5e8: 205 engineering + 54 renderer, independent DXF and Windows passed. [Runtime](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48098145457/job/147589806130), [Windows](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48098145457/job/147589805418).
+| ID | Type | Priority | Status | Summary |
+|---|---|---|---|---|
+| ISS-012 | Defect | P0 | IMPLEMENTED | Restraint labels do not resolve physical direction; node support lacks authored restraints |
+| IMP-016 | Improvement | P0 | IMPLEMENTED | Shared add/update/remove restraint records, station Inspector, node-support preset parity |
+| IMP-017 | Improvement | P0 | IMPLEMENTED | Global/custom/axial/lateral resolved axes and schedule warning; rotate local radial reference |
+| RISK-010 | Risk | P0 | IN_PROGRESS | Global versus local rotation, exact history and support station parity |
+Missing or parallel directions remain unresolved with warnings. No force/stiffness or solver values invented. Global axes remain fixed on rotation; pipe-local authored reference rotates with rigid host. Existing preset semantics retained. Node-based local restraint cannot resolve without host direction. Three new tests include actual worker, independent analytical basis, immutable row editing. No new operational gate. CI pending.

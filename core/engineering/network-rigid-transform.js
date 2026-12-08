@@ -1,3 +1,4 @@
+import {rotatePipeRestraints} from './support-restraints.js';
 import {transformPhysicalFields,rotateAttachmentProperties} from './physical-frame-transform.js';
 import {resolvePipeAttachment,createAttachmentLookup} from './pipe-attachments.js';
 import {classifySegmentOrientation} from '../../editor/route-metrics.js';
@@ -30,14 +31,14 @@ export function rotateNetwork(capture){
   const lookup=createAttachmentLookup(route);
   for(const [i,e] of (r.engineering||[]).entries()){
    const original=route.engineering[i],physical=rotateAttachmentProperties(route,original,resolvePipeAttachment(route,original,lookup),vector);
-   e.lastPoint=point(e.lastPoint);e.branchDirection=vector(e.branchDirection);
+   e.lastPoint=point(e.lastPoint);e.branchDirection=vector(e.branchDirection);if(e.restraints)e.restraints=rotatePipeRestraints(e.restraints,vector);
    transformPhysicalFields(e.payload,point,vector);if(Object.keys(physical).length)e.properties={...e.properties,...physical};
   }
   return r;
  });
  const moved=components.map(c=>{
   const next=structuredClone(c),g=next.geometry||{};
-  transformPhysicalFields(g,point,vector);transformPhysicalFields(next.metadata?.source,point,vector);
+  transformPhysicalFields(g,point,vector);transformPhysicalFields(next.metadata?.source,point,vector);if(next.metadata?.restraints)next.metadata.restraints=rotatePipeRestraints(next.metadata.restraints,vector);
   for(const key of ['squarePos','circleCoord'])if(next.metadata?.[key])next.metadata[key]=point(next.metadata[key]);
   return next;
  });

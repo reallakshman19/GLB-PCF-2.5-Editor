@@ -1,5 +1,6 @@
 import {supportAssemblyProfile} from '../../geometry/support-assembly-kernel.js';
 import {supportPlateProfile} from './support-plate.js';
+import {resolveRestraint} from './support-restraints.js';
 // Individual authored supports, including unresolved stations. Do not infer
 // load, stiffness, gap, mass or restraint axes from the tag or display symbol.
 export function supportScheduleRecord(c){
@@ -7,8 +8,9 @@ export function supportScheduleRecord(c){
  const a=c.attributes||{},g=c.geometry||{},m=c.metadata||{},p=g.origin,valid=p&&[p.x,p.y,p.z].every(Number.isFinite),anchor=m.attachment;
  const assembly=g.supportProfile==='BOX_ASSEMBLY'?supportAssemblyProfile(c):null,plate=g.supportProfile==='RECTANGULAR_PLATE'?supportPlateProfile(c):null;
  const physicalWarning=g.supportProfile&&!assembly&&!plate?'Authored support geometry unresolved; station and restraints retained':'';
+ const restraints=(m.restraints||[]).map(r=>resolveRestraint(r,g.pipeAxis));
  const value=(k)=>a[k]===undefined||a[k]===null?'':a[k];
- return {id:c.id,tag:value('SUPPORT-NAME')||value('SUPPORT_NAME')||value('NAME'),routeId:value('ROUTE_ID'),pipeline:value('PIPELINE-REFERENCE'),type:value('SUPPORT-KIND')||value('SUBTYPE'),segmentId:anchor?.segmentId??'',fraction:anchor?.fraction??null,xMm:valid?p.x:null,yMm:valid?p.y:null,zMm:valid?p.z:null,isonote:value('ISONOTE'),physicalProfile:g.supportProfile||'',physicalParts:assembly?.boxes.length??(plate?1:null),restraints:(m.restraints||[]).map(r=>({...r})),warning:[...(m.warnings||[]),value('ENGINEERING-WARNING'),!anchor?'No authored pipe station':'',physicalWarning].filter(Boolean).join('; ')};
+ return {id:c.id,tag:value('SUPPORT-NAME')||value('SUPPORT_NAME')||value('NAME'),routeId:value('ROUTE_ID'),pipeline:value('PIPELINE-REFERENCE'),type:value('SUPPORT-KIND')||value('SUBTYPE'),segmentId:anchor?.segmentId??'',fraction:anchor?.fraction??null,xMm:valid?p.x:null,yMm:valid?p.y:null,zMm:valid?p.z:null,isonote:value('ISONOTE'),physicalProfile:g.supportProfile||'',physicalParts:assembly?.boxes.length??(plate?1:null),restraints,warning:[...(m.warnings||[]),value('ENGINEERING-WARNING'),!anchor&&!m.portRefs?.support?'No authored pipe station':'',physicalWarning,...restraints.map(r=>r.directionWarning)].filter(Boolean).join('; ')};
 }
 export const SUPPORT_COLUMNS=[['id','ID'],['tag','Tag'],['routeId','Route'],['pipeline','Pipeline'],['type','Support type'],['segmentId','Host segment'],['fraction','Station fraction'],['xMm','X (mm)'],['yMm','Y (mm)'],['zMm','Z / elevation (mm)'],['isonote','ISONOTE'],['physicalProfile','Physical profile'],['physicalParts','Authored parts'],['restraints','Restraints'],['warning','Warning']];
-export function supportCell(row,k){if(k==='restraints')return row.restraints.map(r=>[r.kind,r.frame,r.direction,r.unilateral?'one-way':'',r.gap==null?'':'gap='+r.gap,r.stiffness==null?'':'stiffness='+r.stiffness,r.load==null?'':'load='+r.load].filter(Boolean).join(' / ')).join('; ');return row[k]??'';}
+export function supportCell(row,k){if(k==='restraints')return row.restraints.map(r=>[r.kind,r.frame,r.direction,r.unilateral?'one-way':'',r.gap==null?'':'gap='+r.gap,r.stiffness==null?'':'stiffness='+r.stiffness,r.load==null?'':'load='+r.load,r.resolvedAxis?'XYZ='+[r.resolvedAxis.x,r.resolvedAxis.y,r.resolvedAxis.z].map(v=>Number(v.toFixed(6))).join(','):r.directionWarning].filter(Boolean).join(' / ')).join('; ');return row[k]??'';}

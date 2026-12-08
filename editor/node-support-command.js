@@ -1,3 +1,4 @@
+import {supportRestraints} from '../core/engineering/support-restraints.js';
 import {splitRouteRecord} from './local-topology-command.js';
 import {getRouteOrThrow,normalizeInlineComponent,uid,buildDiagnostics} from './route-engine-utils.js';
 import {bindFittingPort} from '../core/engineering/legacy-fitting-ports.js';
@@ -27,6 +28,7 @@ export function attachNodeSupport(state,command){
  delete payload.collisionId;
  const support=normalizeInlineComponent(payload,{...state,model:{...state.model,routes:[next]}});
  bindFittingPort(support,'support',route.id,node.id);
+ support.metadata.restraints=supportRestraints(p.supportType);
  if(id!==requested)support.metadata.warnings.push('Support identity '+requested+' already exists; retained existing component and created '+id);
  const routes=next===route?state.model.routes:replaceFixedRecords(state.model.routes,[[index,next]]);
  return {model:{...state.model,routes,components:[...rows,support]},selection:{...state.selection,activeRouteId:route.id,ids:[route.id]},diagnostics:buildDiagnostics({...state,model:{...state.model,routes}},route.id,command.type)};

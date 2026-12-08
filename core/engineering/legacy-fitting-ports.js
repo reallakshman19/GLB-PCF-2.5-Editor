@@ -1,3 +1,4 @@
+import {rotatePipeRestraints} from './support-restraints.js';
 import {transformPhysicalFields} from './physical-frame-transform.js';
 import {routeNode} from './route-dependencies.js';
 // Explicit cross-route port identities for converted inline fittings. Existing
@@ -19,6 +20,7 @@ export function fittingClosureLinks(components,link){
 }
 export function transformLegacyFitting(c,point,vector=null){
  const out=structuredClone(c);
+ if(vector&&out.metadata?.restraints)out.metadata.restraints=rotatePipeRestraints(out.metadata.restraints,vector);
  for(const target of [out.geometry,out.metadata?.source]){
   if(vector)transformPhysicalFields(target,point,vector);
   else if(target){for(const k of ['origin','point','ep1','ep2','cp','bp','supportCoord','center'])if(target[k])target[k]=point(target[k]);if(Array.isArray(target.points))target.points=target.points.map(point);}

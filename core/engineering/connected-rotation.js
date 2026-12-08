@@ -1,3 +1,4 @@
+import {rotatePipeRestraints} from './support-restraints.js';
 import {transformPhysicalFields,rotateAttachmentProperties} from './physical-frame-transform.js';
 import {resolvePipeAttachment,createAttachmentLookup} from './pipe-attachments.js';
 import {fittingRefs,transformLegacyFitting} from './legacy-fitting-ports.js';
@@ -21,7 +22,7 @@ export function rotateConnectedNodes({command,originals,components,connections})
   const engineering=(r.engineering||[]).map(e=>{
    const s=r.segments[deps.segments.get(e.anchor?.segmentId)],ports=Object.values(e.ports||{});
    if(!(full.has(r.id)||(ports.length?ports.every(n=>ids.has(n)):s&&ids.has(s.from)&&ids.has(s.to))))return e;
-   const out=structuredClone(e),physical=rotateAttachmentProperties(r,e,resolvePipeAttachment(r,e,lookup),vector);out.lastPoint=point(out.lastPoint);out.branchDirection=vector(out.branchDirection);transformPhysicalFields(out.payload,point,vector);if(Object.keys(physical).length)out.properties={...out.properties,...physical};return out;
+   const out=structuredClone(e),physical=rotateAttachmentProperties(r,e,resolvePipeAttachment(r,e,lookup),vector);out.lastPoint=point(out.lastPoint);out.branchDirection=vector(out.branchDirection);if(out.restraints)out.restraints=rotatePipeRestraints(out.restraints,vector);transformPhysicalFields(out.payload,point,vector);if(Object.keys(physical).length)out.properties={...out.properties,...physical};return out;
   });
   routes.push(r.engineering?{...edited,engineering}:edited);
  }
@@ -32,7 +33,7 @@ export function rotateConnectedNodes({command,originals,components,connections})
   const routeId=c.attributes?.ROUTE_ID||c.metadata?.source?.routeId,source=c.metadata?.source;
   if(!nodeSets.has(routeId))continue;
   if(!full.has(routeId)&&!nodeSets.get(routeId).has(source?.nodeId)){warnings.push('Legacy inline component '+c.id+' retained; exact rotated attachment unavailable');continue;}
-  const out=structuredClone(c);transformPhysicalFields(out.geometry,point,vector);transformPhysicalFields(out.metadata?.source,point,vector);for(const k of ['circleCoord','squarePos'])if(out.metadata?.[k])out.metadata[k]=point(out.metadata[k]);updated.push(out);
+  const out=structuredClone(c);transformPhysicalFields(out.geometry,point,vector);transformPhysicalFields(out.metadata?.source,point,vector);if(out.metadata?.restraints)out.metadata.restraints=rotatePipeRestraints(out.metadata.restraints,vector);for(const k of ['circleCoord','squarePos'])if(out.metadata?.[k])out.metadata[k]=point(out.metadata[k]);updated.push(out);
  }
  return {kind:'network',routes,components:updated,connections,warnings};
 }
