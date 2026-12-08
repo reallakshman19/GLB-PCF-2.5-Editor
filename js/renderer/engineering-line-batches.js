@@ -1,17 +1,14 @@
+import {upload} from './buffer-update-ranges.js';
 import * as THREE from 'three';
 import {toThree} from '../../geometry/pipe-geometry.js';
 import {canBatchPipe} from './engineering-pipe-batches.js';
 import {draftPipeGeometry,draftPipePalette,buildDraft2dPipe} from '../../domains/piping/draft2d-renderer.js';
 import {stickPipePalette,buildLineStick} from '../../domains/piping/line-diagram-symbols.js';
-function upload(attribute,offset,count){
- if(attribute.addUpdateRange)attribute.addUpdateRange(offset,count);
- else if(attribute.updateRange){const r=attribute.updateRange,end=r.count<0?offset+count:Math.max(r.offset+r.count,offset+count);r.offset=r.count<0?offset:Math.min(r.offset,offset);r.count=end-r.offset;}
- attribute.needsUpdate=true;
-}
+
 const makeAttribute=(n,size)=>new THREE.BufferAttribute(new Float32Array(n*size),size).setUsage(THREE.DynamicDrawUsage);
 export class EngineeringLineBatches{
  constructor(group,profile,{capacity=256,cellSize=20,theme='NavisDark'}={}){
-  this.group=group;this.profile=profile;this.capacity=capacity;this.cellSize=cellSize;this.theme=theme;this.pages=new Set();this.available=new Map();this.entries=new Map();this.byMesh=new WeakMap();this.selected=new Set();this.hover=null;this.dirty=new Set();this.field='none';
+  this.group=group;this.profile=profile;this.capacity=capacity;this.cellSize=cellSize;this.theme=theme;this.pages=new Set();this.available=new Map();this.entries=new Map();this.byMesh=new WeakMap();this.selected=new Set();this.hover=null;this.dirty=new Set();this.field='none';this.scratchColor=new THREE.Color();
  }
  get size(){return this.entries.size;}
  key(c){const p=toThree(c.geometry.ep1);return [p.x,p.y,p.z].map(v=>Math.floor(v/this.cellSize)).join(',');}
@@ -60,7 +57,7 @@ export class EngineeringLineBatches{
  color(e){
   const {comp,page:p,slot}=e,pal=this.profile==='draft2d'?draftPipePalette(this.theme):stickPipePalette(this.theme);
   const selected=this.selected.has(comp.id)?0xf59e0b:this.hover===comp.id?0x38bdf8:null;
-  for(const l of p.layers){const color=new THREE.Color(selected??(l.dashed?pal.centerline:pal.pipeEdge??pal.pipe)),a=l.mesh.geometry.getAttribute('color'),offset=slot*l.vertices;for(let j=0;j<l.vertices;j++)a.setXYZ(offset+j,color.r,color.g,color.b);upload(a,offset*3,l.vertices*3);}
+  for(const l of p.layers){const color=this.scratchColor.setHex(selected??(l.dashed?pal.centerline:pal.pipeEdge??pal.pipe)),a=l.mesh.geometry.getAttribute('color'),offset=slot*l.vertices;for(let j=0;j<l.vertices;j++)a.setXYZ(offset+j,color.r,color.g,color.b);upload(a,offset*3,l.vertices*3);}
  }
  add(comp){
   if(!canBatchPipe(comp))return false;if(this.entries.has(comp.id))return this.update(comp);

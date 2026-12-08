@@ -21,7 +21,7 @@ test('chunked solid pipe batches preserve selection, partial matrix updates and 
  }finally{b.clear();}assert.equal(group.children.length,0);
 });
 test('LOD lowers radial detail at distant orthographic view and restores near geometry',()=>{
- const group=new THREE.Group(),b=new EngineeringPipeBatches(group);
+ const group=new THREE.Group(),b=new EngineeringPipeBatches(group,{overviewMode:0});
  try{b.add(pipe('p',0));const cam=new THREE.OrthographicCamera(-100,100,100,-100);b.updateLod(cam,600,200);assert.equal(group.children[0].geometry.parameters.radialSegments,4);cam.zoom=4;b.updateLod(cam,600,300);assert.equal(group.children[0].geometry.parameters.radialSegments,8);cam.zoom=100;b.updateLod(cam,600,400);assert.equal(group.children[0].geometry.parameters.radialSegments,16);}finally{b.clear();}
 });
 
@@ -86,7 +86,7 @@ test('IR OD heatmap separates nominal bore from actual diameter',()=>{
 
 
 test('IR subpixel overview reduces rendered triangles but retains physical picking and full-detail export',()=>{
- const root=new THREE.Group(),b=new EngineeringPipeBatches(root);
+ const root=new THREE.Group(),b=new EngineeringPipeBatches(root,{overviewMode:0});
  try{
  const c=pipe('wall',0);Object.assign(c.geometry,{odMm:100,wallThicknessMm:5});b.add(c);
  const page=b.entries.get(c.id).page,cam=new THREE.OrthographicCamera(-100,100,100,-100);b.updateLod(cam,600);
@@ -98,4 +98,28 @@ test('IR subpixel overview reduces rendered triangles but retains physical picki
  const exp=b.exportGroup();assert.equal(exp.group.children[0].geometry.userData.physicalWall,true);assert.equal(exp.group.children[0].geometry.index.count,16*8*3);assert.equal(exp.group.children[0].geometry.index.count,page.shape.near.index.count);exp.dispose();
  cam.zoom=100;b.updateLod(cam,600);assert.equal(page.mesh.geometry,page.shape.near);
  }finally{b.clear();}
+});
+
+test('A04 subpixel centerline is render-only and follows physical edit, removal and selection',()=>{
+ const root=new THREE.Group(),b=new EngineeringPipeBatches(root,{overviewMode:1,capacity:32});
+ try{
+ const c=pipe('line',0);Object.assign(c.geometry,{odMm:100,wallThicknessMm:5});b.add(c);
+ b.add(pipe('second',1000));const page=b.entries.get(c.id).page,cam=new THREE.OrthographicCamera(-100,100,100,-100);
+ b.updateLod(cam,600);assert.equal(page.mesh.visible,false);assert.equal(page.overviewLine.visible,true);
+ assert.equal(page.overviewLine.geometry.drawRange.count,2);root.updateMatrixWorld(true);
+ const ray=new THREE.Raycaster(new THREE.Vector3(0,1,.5),new THREE.Vector3(0,-1,0));
+ assert.ok(ray.intersectObjects(root.children).some(h=>b.hit(h)?.comp.id==='line'));
+ const out=b.exportGroup();assert.equal(out.group.children.length,2);assert.ok(out.group.children.find(x=>x.userData.compId==='line').geometry.userData.physicalWall);out.dispose();
+ const moved={...c,geometry:{...c.geometry,ep2:{x:1000,y:0,z:50}}};b.update(moved);b.select(['line']);b.updateLod(cam,600);
+ const attrs=page.overviewLine.geometry.attributes;assert.ok(Math.abs(attrs.position.getY(1)-.05)<1e-6);assert.equal(new THREE.Color().fromBufferAttribute(attrs.color,0).getHex(),0xf59e0b);
+ cam.zoom=100;b.updateLod(cam,600);assert.equal(page.mesh.visible,true);assert.equal(page.overviewLine.visible,false);
+ b.remove('line');assert.ok(!root.children.includes(page.overviewLine));assert.equal(b.size,1);
+ }finally{b.clear();}assert.equal(root.children.length,0);
+});
+import {upload as markBufferRange} from '../js/renderer/buffer-update-ranges.js';
+test('A04 contiguous GPU buffer writes merge while sparse edits retain separate ranges',()=>{
+ const attr=new THREE.BufferAttribute(new Float32Array(120),3);
+ for(let i=0;i<10;i++)markBufferRange(attr,i*3,3);
+ assert.deepEqual(attr.updateRanges,[{start:0,count:30}]);
+ markBufferRange(attr,90,3);assert.deepEqual(attr.updateRanges,[{start:0,count:30},{start:90,count:3}]);
 });

@@ -27,7 +27,7 @@ export async function runFullApplicationScale(context,address){
      edits.push({commitMs,publishedFrameMs:now()-t,profile,frameProfile:r._lastFrameProfile,sceneMaterializations:publicationAfter.materializations-publicationBefore.materializations});
     }
     if(!await e.undoAsync()||e.getRoutes()[0].nodes[500].z!==50||!await e.redoAsync()||e.getRoutes()[0].nodes[500].z!==0)throw Error('Full scale history mismatch');
-    out.push({count,environment,load2dMs,load3dMs,warmMs,edits,pages:r._pipeBatches.pages.size,drawCalls:r._renderer.info.render.calls,triangles:r._renderer.info.render.triangles});
+    out.push({count,environment,load2dMs,load3dMs,warmMs,edits,pages:r._pipeBatches.pages.size,drawCalls:r._renderer.info.render.calls,triangles:r._renderer.info.render.triangles,lines:r._renderer.info.render.lines});
    }
    return out;
   });

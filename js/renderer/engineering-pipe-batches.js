@@ -1,3 +1,5 @@
+import {upload} from './buffer-update-ranges.js';
+import {ensureOverviewLine,writeOverviewPosition,writeOverviewColor,syncOverviewBounds,disposeOverviewLine} from './engineering-pipe-overview.js';
 import {insulationComponent} from './engineering-insulation.js';
 import {pipeShapeKey,unitPipeGeometry} from '../../geometry/hollow-pipe-geometry.js';
 import {componentOutsideDiameter} from '../../core/engineering/physical-dimensions.js';
@@ -14,16 +16,11 @@ export function pipeInstanceMatrix(c,origin=new THREE.Vector3()){
  const a=toThree(c.geometry.ep1),b=toThree(c.geometry.ep2),dir=b.clone().sub(a),length=dir.length(),r=radius(c);
  return new THREE.Matrix4().compose(a.addScaledVector(dir,.5).sub(origin),new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize()),new THREE.Vector3(r,length,r));
 }
-function upload(attribute,start,count){
- if(!attribute)return;
- if(attribute.addUpdateRange)attribute.addUpdateRange(start,count);
- else if(attribute.updateRange){const u=attribute.updateRange;if(u.count<0){u.offset=start;u.count=count;}else{const end=Math.max(u.offset+u.count,start+count);u.offset=Math.min(u.offset,start);u.count=end-u.offset;}}
- attribute.needsUpdate=true;
-}
+
 export class EngineeringPipeBatches{
- constructor(group,{capacity=512,cellSize=20,theme='NavisDark',showInsulation=false,insulationOpacity=.35,jacket=false,overviewThresholdPx=1,farThresholdPx=3,overviewRadialSegments=4}={}){
-  this.group=group;this.capacity=capacity;this.cellSize=cellSize;this.theme=theme;this.pages=new Set();this.available=new Map();this.entries=new Map();this.byMesh=new WeakMap();this.selected=new Set();this.hover=null;this.field='none';this.range=null;this.lastLod=0;this.dirty=new Set();this.lodDirty=new Set();this.lodSignature=null;this.lodWork={passes:0,pages:0};this.shapes=new Map();this.jacket=jacket;this.insulationOpacity=insulationOpacity;this.overviewThresholdPx=overviewThresholdPx;this.farThresholdPx=Math.max(farThresholdPx,overviewThresholdPx);this.overviewRadialSegments=overviewRadialSegments;
-  if(showInsulation&&!jacket){this.insulationRoot=new THREE.Group();this.insulationRoot.userData.engineeringInsulationLayer=true;group.add(this.insulationRoot);this.insulation=new EngineeringPipeBatches(this.insulationRoot,{capacity,cellSize,theme,jacket:true,insulationOpacity,overviewThresholdPx,farThresholdPx,overviewRadialSegments});}
+ constructor(group,{capacity=512,cellSize=20,theme='NavisDark',showInsulation=false,insulationOpacity=.35,jacket=false,overviewThresholdPx=1,farThresholdPx=3,overviewRadialSegments=4,overviewMode=1}={}){
+  this.group=group;this.capacity=capacity;this.cellSize=cellSize;this.theme=theme;this.pages=new Set();this.available=new Map();this.entries=new Map();this.byMesh=new WeakMap();this.selected=new Set();this.hover=null;this.field='none';this.range=null;this.lastLod=0;this.dirty=new Set();this.lodDirty=new Set();this.lodSignature=null;this.lodWork={passes:0,pages:0};this.shapes=new Map();this.jacket=jacket;this.insulationOpacity=insulationOpacity;this.overviewThresholdPx=overviewThresholdPx;this.farThresholdPx=Math.max(farThresholdPx,overviewThresholdPx);this.overviewRadialSegments=overviewRadialSegments;this.overviewMode=overviewMode;this.scratchColor=new THREE.Color();
+  if(showInsulation&&!jacket){this.insulationRoot=new THREE.Group();this.insulationRoot.userData.engineeringInsulationLayer=true;group.add(this.insulationRoot);this.insulation=new EngineeringPipeBatches(this.insulationRoot,{capacity,cellSize,theme,jacket:true,insulationOpacity,overviewThresholdPx,farThresholdPx,overviewRadialSegments,overviewMode:0});}
  }
  get size(){return this.entries.size;}
  resources(c){
@@ -58,7 +55,7 @@ export class EngineeringPipeBatches{
   return page;
  }
  grow(page){
-  const old=page.mesh,capacity=Math.min(this.capacity,page.allocated*2);
+  const old=page.mesh,capacity=Math.min(this.capacity,page.allocated*2);disposeOverviewLine(page,this.group);
   if(capacity<=page.allocated)throw Error('Instance page is full');
   const mesh=new THREE.InstancedMesh(old.geometry,this.material,capacity);mesh.count=old.count;mesh.position.copy(old.position);mesh.userData.engineeringPipeBatch=true;this.configureRaycast(mesh,page.shape);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.instanceMatrix.array.set(old.instanceMatrix.array.subarray(0,old.count*16));mesh.instanceMatrix.needsUpdate=true;
@@ -70,12 +67,12 @@ export class EngineeringPipeBatches{
  baseColor(c){if(this.jacket)return themeColor(this.theme,'generic');return this.field==='none'?themeColor(this.theme,'pipe'):componentHeatmapColor(c,this.field,this.range);}
  color(entry){
   const {page,slot,comp}=entry,hex=this.selected.has(comp.id)?0xf59e0b:this.hover===comp.id?0x38bdf8:this.baseColor(comp);
-  page.mesh.setColorAt(slot,new THREE.Color(hex));page.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);upload(page.mesh.instanceColor,slot*3,3);
+  const color=this.scratchColor.setHex(hex);page.mesh.setColorAt(slot,color);page.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);upload(page.mesh.instanceColor,slot*3,3);writeOverviewColor(page,slot,color);
  }
  write(entry){
   const {page,slot,comp}=entry;
   page.mesh.setMatrixAt(slot,pipeInstanceMatrix(comp,page.mesh.position));upload(page.mesh.instanceMatrix,slot*16,16);
-  page.maxRadius=Math.max(page.maxRadius,radius(comp));page.mesh.boundingBox=null;page.mesh.boundingSphere=null;this.dirty.add(page);this.lodDirty.add(page);this.color(entry);
+  page.maxRadius=Math.max(page.maxRadius,radius(comp));page.mesh.boundingBox=null;page.mesh.boundingSphere=null;this.dirty.add(page);this.lodDirty.add(page);this.color(entry);writeOverviewPosition(page,entry);
  }
  syncInsulation(comp){if(!this.insulation)return;const shell=insulationComponent(comp);if(shell){if(!this.insulationRoot.parent)this.group.add(this.insulationRoot);this.insulation.add(shell);if(this.selected.has(comp.id))this.insulation.select([...this.selected]);if(this.hover===comp.id)this.insulation.setHover(comp.id);}else this.insulation.remove(comp.id);}
  add(comp){
@@ -100,7 +97,7 @@ export class EngineeringPipeBatches{
   this.insulation?.remove(id);this.entries.delete(id);this.selected.delete(id);if(this.hover===id)this.hover=null;
   if(last!==entry){page.items[slot]=last;last.slot=slot;this.write(last);}
   page.mesh.count=page.items.length;
-  if(!page.items.length){this.group.remove(page.mesh);page.mesh.dispose?.();this.pages.delete(page);this.markFull(page);this.dirty.delete(page);this.lodDirty.delete(page);this.byMesh.delete(page.mesh);if(--page.shape.users===0){page.shape.near.dispose();page.shape.far.dispose();page.shape.overview?.dispose();this.shapes.delete(page.shape.key);}}
+  if(!page.items.length){disposeOverviewLine(page,this.group);this.group.remove(page.mesh);page.mesh.dispose?.();this.pages.delete(page);this.markFull(page);this.dirty.delete(page);this.lodDirty.delete(page);this.byMesh.delete(page.mesh);if(--page.shape.users===0){page.shape.near.dispose();page.shape.far.dispose();page.shape.overview?.dispose();this.shapes.delete(page.shape.key);}}
   else{this.markAvailable(page);page.mesh.boundingBox=null;page.mesh.boundingSphere=null;this.dirty.add(page);this.lodDirty.add(page);}
   return true;
  }
@@ -119,7 +116,7 @@ export class EngineeringPipeBatches{
   const display=page.mesh.geometry;
   try{page.mesh.geometry=page.shape.near;page.mesh.computeBoundingSphere();page.mesh.computeBoundingBox();}
   finally{page.mesh.geometry=display;}
-  page.maxRadius=0;for(const e of page.items)page.maxRadius=Math.max(page.maxRadius,radius(e.comp));
+  page.maxRadius=0;for(const e of page.items)page.maxRadius=Math.max(page.maxRadius,radius(e.comp));syncOverviewBounds(page);
  }this.dirty.clear();}
  updateLod(camera,height,now=performance.now(),force=false){
   this.insulation?.updateLod(camera,height,now,force);this.flushBounds();if(!camera)return;
@@ -134,7 +131,14 @@ export class EngineeringPipeBatches{
    const sphere=page.mesh.boundingSphere,center=sphere.center.clone().add(page.mesh.position);
    const span=camera.isOrthographicCamera?(camera.top-camera.bottom)/Math.max(camera.zoom,1e-6):2*Math.max(0.001,camera.position.distanceTo(center)-sphere.radius)*Math.tan((camera.getEffectiveFOV?.()??camera.fov)*Math.PI/360);
    const pixels=2*page.maxRadius*height/Math.max(span,1e-6);
-   page.mesh.geometry=this.overviewThresholdPx>0&&pixels<this.overviewThresholdPx?this.overviewGeometry(page.shape):pixels<this.farThresholdPx?page.shape.far:page.shape.near;
+   const overview=this.overviewThresholdPx>0&&pixels<this.overviewThresholdPx;
+   if(overview&&this.overviewMode===1&&!this.jacket){
+    this.overviewMaterial ||= new THREE.LineBasicMaterial({vertexColors:true});
+    ensureOverviewLine(page,this.group,this.overviewMaterial).visible=true;page.mesh.visible=false;
+   }else{
+    if(page.overviewLine)page.overviewLine.visible=false;
+    page.mesh.visible=true;page.mesh.geometry=overview?this.overviewGeometry(page.shape):pixels<this.farThresholdPx?page.shape.far:page.shape.near;
+   }
   }
   this.lodDirty.clear();
  }
@@ -142,7 +146,7 @@ export class EngineeringPipeBatches{
  // Detached export objects never replace the live instance scene.
  exportGroup(){
   const group=new THREE.Group();
-  for(const child of this.group.children)if(child!==this.insulationRoot&&!this.byMesh.has(child))group.add(child.clone(true));
+  for(const child of this.group.children)if(child!==this.insulationRoot&&!child.userData?.engineeringPipeOverview&&!this.byMesh.has(child))group.add(child.clone(true));
   const materials=new Map(),geometries=new Map();
   for(const {comp,page} of this.entries.values()){
    const hex=this.baseColor(comp);let material=materials.get(hex);
@@ -154,7 +158,7 @@ export class EngineeringPipeBatches{
  }
  clear(){
   this.insulation?.clear();if(this.insulationRoot)this.group.remove(this.insulationRoot);
-  for(const p of this.pages){this.group.remove(p.mesh);p.mesh.dispose?.();}
+  for(const p of this.pages){disposeOverviewLine(p,this.group);this.group.remove(p.mesh);p.mesh.dispose?.();}this.overviewMaterial?.dispose();this.overviewMaterial=null;
   this.pages.clear();this.available.clear();this.entries.clear();this.selected.clear();this.hover=null;this.byMesh=new WeakMap();this.dirty.clear();this.lodDirty.clear();this.lodSignature=null;for(const shape of this.shapes.values()){shape.near.dispose();shape.far.dispose();shape.overview?.dispose();}this.shapes.clear();this.material?.dispose();this.material=null;
  }
 }
