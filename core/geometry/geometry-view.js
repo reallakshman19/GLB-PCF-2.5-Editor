@@ -5,6 +5,7 @@
 
 import { AnchorRoles } from './anchor-roles.js';
 import { clonePoint3, midpointPoint3, toPoint3 } from './point3.js';
+import {portablePortLinks} from '../../formats/pcf/engineering-port-links.js';
 import { physicalGeometryFields } from '../engineering/physical-dimensions.js';
 
 export const GEOMETRY_VIEW_VERSION = 'M1-GEOMETRY-VIEW-1.0.0';
@@ -240,7 +241,7 @@ export function componentToGeometryView(component, graph) {
  * Convert an entire CEG into GenericComponent[] for existing renderer/export paths.
  */
 export function graphToGenericComponents(graph) {
-  const components = Object.values(graph?.components || {});
+  const components = Object.values(graph?.components || {}),links=portablePortLinks(graph||{});
   return components.map((component) => {
     const derivedView = componentToGeometryView(component, graph);
     const sourceRef = safeObj(component.sourceRef);
@@ -262,6 +263,7 @@ export function graphToGenericComponents(graph) {
         circleText: component.derived?.sourceAnnotations?.circleText ?? null,
         circleCoord: component.derived?.sourceAnnotations?.circleCoord ?? null,
         warnings: [...derivedView.warnings, ...diagnostics],
+        ...(links.has(component.id)?{engineeringPortLinks:links.get(component.id)}:{}),
       },
     };
   });

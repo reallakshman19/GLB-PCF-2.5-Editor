@@ -1,3 +1,4 @@
+import {portablePortLinks,PCF_TYPE_ALIASES} from './engineering-port-links.js';
 import {PCF_BLOCK_TYPES} from '../../js/vendor/splitPcfBlocks.js';
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
 const number=v=>String(Number(v));
@@ -7,9 +8,9 @@ const keyOk=k=>/^(?:[A-Z][A-Z0-9_-]*|<[^>\r\n]+>)$/.test(k)&&!PCF_BLOCK_TYPES.ha
 const geometryKeys=new Set(['END-POINT','CO-ORDS','CENTRE-POINT','BRANCH1-POINT','BORE']);
 function bore(v){const n=Number(v);return Number.isFinite(n)&&n>0?n:null;}
 export function writeEngineeringPcf(graph){
- const lines=['ISOGEN-FILES','UNITS-BORE MM','UNITS-CO-ORDS MM','UNITS-WEIGHT KGS'],warnings=[];
+ const lines=['ISOGEN-FILES','UNITS-BORE MM','UNITS-CO-ORDS MM','UNITS-WEIGHT KGS'],warnings=[],portLinks=portablePortLinks(graph);
  for(const c of Object.values(graph.components||{})){
-  const attrs=c.attributes||{},type=String(c.type||'').toUpperCase();
+  const attrs=c.attributes||{},originalType=String(c.type||'').toUpperCase(),type=PCF_TYPE_ALIASES[originalType]||originalType;
   if(!PCF_BLOCK_TYPES.has(type)){warnings.push(c.id+': unsupported PCF component '+type);continue;}
   const anchors=(c.anchorIds||[]).map(id=>graph.anchors[id]).filter(Boolean);
   const at=(...roles)=>anchors.find(a=>roles.includes(a.role)&&finite(a.point))?.point;
@@ -32,7 +33,9 @@ export function writeEngineeringPcf(graph){
   if(runBore)add('BORE',runBore);
   if(c.derived?.engineeringGeometry&&Object.keys(c.derived.engineeringGeometry).length)add('ENGINEERING-GEOMETRY',JSON.stringify(c.derived.engineeringGeometry));
   add('ENGINEERING-ID',c.id);
-  for(const [k,v] of Object.entries(attrs))if(keyOk(k)&&!geometryKeys.has(k)&&!['ENGINEERING-ID','ENGINEERING-GEOMETRY','ENGINEERING-ATTRIBUTES','ENGINEERING-ENDPOINT-ROLES'].includes(k)&&!['UNITS-BORE','UNITS-CO-ORDS','UNITS-WEIGHT'].includes(k)&&['string','number','boolean'].includes(typeof v))add(k,v);
+  if(type!==originalType)add('ENGINEERING-COMPONENT-TYPE',originalType);
+  if(portLinks.has(c.id))add('ENGINEERING-PORT-LINKS',JSON.stringify(portLinks.get(c.id)));
+  for(const [k,v] of Object.entries(attrs))if(keyOk(k)&&!geometryKeys.has(k)&&!['ENGINEERING-ID','ENGINEERING-GEOMETRY','ENGINEERING-ATTRIBUTES','ENGINEERING-ENDPOINT-ROLES','ENGINEERING-COMPONENT-TYPE','ENGINEERING-PORT-LINKS'].includes(k)&&!['UNITS-BORE','UNITS-CO-ORDS','UNITS-WEIGHT'].includes(k)&&['string','number','boolean'].includes(typeof v))add(k,v);
   if(Object.keys(attrs).length)add('ENGINEERING-ATTRIBUTES',JSON.stringify(attrs));
   lines.push(...entry);
  }

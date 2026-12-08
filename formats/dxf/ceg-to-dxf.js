@@ -13,7 +13,7 @@
  * @param {Object} graph Canonical Edit Graph.
  * @returns {string} DXF file contents.
  */
-export function cegToDxf(graph) {
+export function cegToDxf(graph,{engineering=false}={}) {
   const lines = [];
   lines.push('0', 'SECTION', '2', 'ENTITIES');
 
@@ -45,6 +45,19 @@ export function cegToDxf(graph) {
           '40', fmt(radius), '50', fmt(startAngle), '51', fmt(endAngle));
         break;
       }
+      case 'GUIDE': {
+        const pts=(comp.anchorIds||[]).map(id=>anchors[id]?.point).filter(p=>p&&[p.x,p.y,p.z].every(Number.isFinite));
+        for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];lines.push('0','LINE','8',layer,'10',fmt(a.x),'20',fmt(a.y),'30',fmt(a.z),'11',fmt(b.x),'21',fmt(b.y),'31',fmt(b.z));}break;
+      }
+      case 'CHECK-VALVE':
+      case 'CONTROL-VALVE':
+      case 'SAFETY-VALVE':
+      case 'EQUAL-TEE':
+      case 'REDUCING-TEE':
+      case 'REDUCER-CONCENTRIC':
+      case 'REDUCER-ECCENTRIC':
+      case 'CONCENTRIC-REDUCER':
+      case 'ECCENTRIC-REDUCER':
       case 'VALVE':
       case 'FLANGE':
       case 'TEE':
@@ -89,6 +102,7 @@ export function cegToDxf(graph) {
         lines.push('0','TEXT','8',layer,'10','0','20','0','30','0','1',`PROXY:${comp.id}`);
         break;
       default:
+        if(engineering)break;
         lines.push('0','TEXT','8',layer,'10','0','20','0','30','0','1',`UNSUPPORTED:${comp.id}`);
         break;
     }

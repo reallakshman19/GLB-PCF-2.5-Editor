@@ -240,3 +240,18 @@ test('C06 streamed recovery reconstructs exact route records and rejects partial
  const staged=new RecoveryTransfer(header);for(const p of packets)staged.accept(structuredClone(p));assert.deepEqual(staged.finish(),{projectId:'p',revision:1,baseRevision:0,changes});
  const partial=new RecoveryTransfer(header);partial.accept(packets[0]);assert.throws(()=>partial.finish(),/Incomplete/);
 });
+
+import {buildEngineeringExportGraph as c08Graph} from '../formats/engineering/export-snapshot.js';
+import {writeEngineeringPcf as c08Write} from '../formats/pcf/engineering-pcf-writer.js';
+import {parsePcf as c08Parse} from '../domains/piping/parser.js';
+import {pcfComponentsToCeg as c08Ceg} from '../formats/pcf/pcf-to-ceg.js';
+import {cegToDxf as c08Dxf} from '../formats/dxf/ceg-to-dxf.js';
+test('C08 PCF stable explicit topology and subtype roundtrip, including noncoincident links',()=>{
+ const model={routes:[{id:'a',nodes:[{id:'a0',x:0,y:0,z:0},{id:'a1',x:100,y:0,z:0}],segments:[{id:'p',from:'a0',to:'a1'}],engineering:[],spec:{size:'100'}},{id:'b',nodes:[{id:'b0',x:105,y:0,z:0},{id:'b1',x:200,y:0,z:0}],segments:[{id:'p',from:'b0',to:'b1'}],engineering:[],spec:{size:'100'}}],components:[{id:'ecc',type:'ECCENTRIC-REDUCER',geometry:{ep1:{x:0,y:100,z:0},ep2:{x:300,y:150,z:0},bore:200,outletBore:100,odMm:200,reducerSmallOdMm:100,reducerAxis:{x:1,y:0,z:0}}}],connections:[{id:'gap',a:{routeId:'a',nodeId:'a1'},b:{routeId:'b',nodeId:'b0'}}]};
+ const g=c08Graph({model}),file=c08Write(g),log={info(){},warn(){},error(){},count(){return 0;}},components=c08Parse(file.text,log),restored=c08Ceg(components).graph;
+ assert.equal(restored.components.ecc.type,'ECCENTRIC-REDUCER');assert.equal(components.find(c=>c.id==='ecc').geometry.reducerSmallOdMm,100);
+ const link=restored.topologyLinks.find(l=>l.metadata.connectionId==='gap');assert.ok(link);assert.deepEqual(link.anchorIds.map(id=>restored.anchors[id].point.x),[100,105]);
+ const second=c08Ceg(c08Parse(c08Write(restored).text,log)).graph;assert.equal(second.topologyLinks.length,1);
+ const guide=c08Ceg([{id:'guide',type:'GUIDE',geometry:{points:[{x:1,y:2,z:3},{x:4,y:5,z:6},{x:7,y:8,z:9}]}},{id:'unknown',type:'UNKNOWN',geometry:{}}]);
+ assert.equal(guide.components[0].geometry.points.length,3);const dxf=c08Dxf(guide.graph,{engineering:true});assert.equal(dxf.split('\n').filter(s=>s==='LINE').length,2);assert.ok(!dxf.includes('UNSUPPORTED:unknown'));
+});

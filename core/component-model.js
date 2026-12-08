@@ -1,3 +1,4 @@
+import {PCF_TYPE_ALIASES} from '../formats/pcf/engineering-port-links.js';
 import {physicalGeometryFields} from './engineering/physical-dimensions.js';
 
 /**
@@ -54,9 +55,11 @@ export function toGenericComponent(comp) {
     if(!Object.hasOwn(attributes,key)||String(attributes[key])===String(value))Object.defineProperty(attributes,key,{value,writable:true,enumerable:true,configurable:true});
   }
   const dimensions=physicalGeometryFields(extension('ENGINEERING-GEOMETRY'));
+  const original=attributes['ENGINEERING-COMPONENT-TYPE'],type=PCF_TYPE_ALIASES[original]===comp.type?original:comp.type;
+  let engineeringPortLinks=[];try{if(attributes['ENGINEERING-PORT-LINKS']){engineeringPortLinks=JSON.parse(attributes['ENGINEERING-PORT-LINKS']);if(!Array.isArray(engineeringPortLinks))throw Error('invalid');}}catch{warnings.push('Invalid engineering port links; native coordinates retained');engineeringPortLinks=[];}
   return {
     id:    comp.id,
-    type:  comp.type,
+    type,
     label: `${comp.type} ${comp.id}`,
     geometry: {
       origin: comp.coOrds || comp.ep1 || comp.cp || comp.ep2 || comp.squarePos || null,
@@ -77,7 +80,7 @@ export function toGenericComponent(comp) {
       squarePos:   comp.squarePos   || null,
       circleText:  comp.circleText  || null,
       circleCoord: comp.circleCoord || null,
-      warnings,
+      warnings,engineeringPortLinks,
     },
   };
 }

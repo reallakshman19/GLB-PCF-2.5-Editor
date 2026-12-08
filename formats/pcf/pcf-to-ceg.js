@@ -9,6 +9,7 @@ import { createComponent } from '../../core/ceg/canonical-component.js';
 import { defaultCapabilities } from '../../core/ceg/capabilities.js';
 import { AnchorRoles } from '../../core/geometry/anchor-roles.js';
 import { graphToGenericComponents } from '../../core/geometry/geometry-view.js';
+import {restorePortablePortLinks} from './engineering-port-links.js';
 import { physicalGeometryFields } from '../../core/engineering/physical-dimensions.js';
 
 function normalizePoint(value) {
@@ -38,6 +39,7 @@ function buildComponentAnchors(component) {
   if (geometry.cp) points.push({ role: AnchorRoles.CP, point: normalizePoint(geometry.cp) });
   if (geometry.ep2) points.push({ role: AnchorRoles.EP2, point: normalizePoint(geometry.ep2) });
   if (geometry.bp) points.push({ role: AnchorRoles.BRANCH_OUT, point: normalizePoint(geometry.bp) });
+  if(Array.isArray(geometry.points))for(const p of geometry.points)points.push({role:AnchorRoles.CONTROL_POINT,point:normalizePoint(p)});
   if (!points.length && geometry.origin) {
     points.push({ role: originRoleForType(component.type), point: normalizePoint(geometry.origin) });
   }
@@ -106,6 +108,7 @@ export function pcfComponentsToCeg(components, options) {
     });
   }
 
+  restorePortablePortLinks(graph,list);
   return {
     graph,
     components: graphToGenericComponents(graph),
