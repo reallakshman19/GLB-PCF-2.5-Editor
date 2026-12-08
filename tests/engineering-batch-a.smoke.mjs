@@ -379,3 +379,13 @@ test('C02R multi-shell contact and volume detect partial containment without fil
  const cavity=await shellContact({entities,geometries:[geom(source),geom(voidProbe)]});assert.equal(cavity.rows.length,0);assert.equal(await signedShellIntersectionVolume(source,voidProbe,{budget:{remaining:5000000}}),0);
  assert.equal(await signedShellIntersectionVolume([...outer,...hole.map(({points})=>({points:points.slice().reverse()}))],probe),null);
 });
+
+test('C03/C04 PCF native roundtrip retains blind type, authored flange dimensions, valve subtype, ellipse clock and sleeve table',()=>{
+ const fixtures=[
+  {id:'blind-native',type:'BLIND-FLANGE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:0,y:0,z:30},flangeOdMm:300,flangeThicknessMm:30,flangeBoltCircleMm:240,flangeBoltHoleMm:20,flangeBoltCount:8,flangeBoltClockDeg:0},attributes:{},metadata:{}},
+  {id:'elliptic-native',type:'CONTROL-VALVE',geometry:{ep1:{x:0,y:1000,z:0},ep2:{x:300,y:1000,z:0},faceToFaceMm:300,valveProfile:'ELLIPTICAL_SECTIONED',valveSectionClockDeg:45,valveSections:'0,200,160,100,80\n150,240,180,110,90\n300,200,160,100,80',valveTrimSections:'50,60,40;250,60,40'},attributes:{},metadata:{}}
+ ];
+ const file=c08Write(c08Ceg(fixtures).graph),log={info(){},warn(){},error(){},count(){return 0;}};
+ const rows=c08Parse(file.text,log);assert.equal(rows.length,2);
+ for(const c of fixtures){const actual=rows.find(r=>r.id===c.id);assert.equal(actual.type,c.type);for(const [k,v] of Object.entries(c.geometry))assert.deepEqual(actual.geometry[k],v,k);}
+});

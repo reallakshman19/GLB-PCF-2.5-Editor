@@ -39,7 +39,7 @@ export async function captureSolidContactSnapshot(components,domain,referenceRoo
    if(!isCurrent())throw Error('Solid contact analysis cancelled');
    const c=components[i],g=c.geometry||{},routeId=c.attributes?.ROUTE_ID||c.metadata?.routeId||null,ports=[g.ep1,g.ep2,g.bp].filter(p=>p&&[p.x,p.y,p.z].every(Number.isFinite));
    if(canBatchPipe(c))entities.push({id:c.id,type:'PIPE',routeId,ports,volumeEligible:pipeInnerRatio(c)!==null,geometryBasis:pipeInnerRatio(c)!==null?'dimensioned pipe wall':'display envelope; wall unresolved',parts:[{geometry:pipeId(c),matrix:pipeInstanceMatrix(c).elements.slice()}]});
-   else if(supported.has(c.type)){
+   else if(supported.has(c.type)||domain.name==='piping'&&workerGeometryType(c)){
     if(geometryClient&&domain.name==='piping'&&workerGeometryType(c))deferred.push(c);else local(c);
    }else excluded.push({id:c.id,reason:'Non-solid or unsupported component type'});
    if(policy.analyzePhysicalInsulation!==0&&Number(c.attributes?.['INSULATION-THICKNESS'])>0){

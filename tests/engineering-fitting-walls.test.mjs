@@ -362,3 +362,11 @@ test('C04R explicit elliptical valve body and independent sleeve preserve clock,
  const properties={};editPhysicalProperty(properties,'valveProfile','ELLIPTICAL_SECTIONED');editPhysicalProperty(properties,'valveSectionClockDeg',0);editPhysicalProperty(properties,'valveSections',c.geometry.valveSections);editPhysicalProperty(properties,'valveTrimSections',trim);assert.equal(editedPhysicalFields(properties).valveSectionClockDeg,0);assert.equal(editedPhysicalFields(properties).valveTrimSections,trim);assert.equal(editedPhysicalFields(properties).valveProfile,'ELLIPTICAL_SECTIONED');
  for(const m of [mesh,complete,rotated]){m.geometry.dispose();m.material.dispose();}
 });
+
+test('C03/C04 solid-contact snapshot uses all physical fitting types and preserves schematic fallback basis',async()=>{
+ const blind={id:'blind-snapshot',type:'BLIND-FLANGE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:0,y:0,z:30},flangeOdMm:300,flangeThicknessMm:30},attributes:{}};
+ const valve={id:'valve-snapshot',type:'CONTROL-VALVE',geometry:{ep1:{x:0,y:1000,z:0},ep2:{x:300,y:1000,z:0},faceToFaceMm:300,valveProfile:'ELLIPTICAL_SECTIONED',valveSectionClockDeg:45,valveSections:'0,200,160,100,80;300,200,160,100,80'},attributes:{}};
+ const unknown={...valve,id:'unknown-valve',geometry:{...valve.geometry,valveSectionClockDeg:undefined}};
+ const out=await captureSolidContactSnapshot([blind,valve,unknown],{name:'piping',buildMesh:c=>c.type.includes('FLANGE')?buildFlangeDraft(c,'NavisDark'):buildValveDraft(c,'NavisDark')},null);
+ assert.equal(out.entities.length,3);assert.equal(out.entities.find(e=>e.id===blind.id).volumeEligible,true);assert.equal(out.entities.find(e=>e.id===valve.id).volumeEligible,true);assert.equal(out.entities.find(e=>e.id===unknown.id).volumeEligible,false);
+});
