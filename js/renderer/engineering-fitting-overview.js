@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {FittingDetailInstances} from './engineering-fitting-instances.js';
 import {RUNTIME_SETTINGS} from '../../core/engineering/runtime-settings.js';
+import {insulationSolid} from './engineering-insulation-solid.js';
 import {upload} from './buffer-update-ranges.js';
 // Render-only layer. The physical objects retain their geometry, world
 // transforms, identities and original visibility for export and ray picking.
@@ -12,18 +13,25 @@ export class FittingOverview{
   this.active=[];this.dirtySlots=new Set();this.capacity=0;
   this.stats={boundsMs:0,bufferAllocations:0,pointWrites:0,passes:0};
  }
- add(comp,mesh,symbol){
+ add(comp,mesh,symbol,policy={}){
   if(!types.has(comp.type)||!mesh&&!symbol)return;
   this.remove(comp.id);
   const started=performance.now(),roots=[mesh,symbol].filter(Boolean),box=new THREE.Box3();
+  // Independent display-only jacket. Never insert into the metal/export
+  // group; detached analysis and export rebuild exactly one physical jacket.
+  let jacket=null;
+  if(policy.showPipeInsulation===1&&Number(comp.attributes?.['INSULATION-THICKNESS'])>0){
+   const solid=insulationSolid(comp,policy);
+   if(solid){jacket=new THREE.Mesh(solid.geometry,new THREE.MeshStandardMaterial({color:0xb6bcc4,transparent:true,opacity:(policy.insulationOpacityPercent??RUNTIME_SETTINGS.insulationOpacityPercent.initial)/100,depthWrite:false}));jacket.matrixAutoUpdate=false;jacket.matrix.copy(solid.matrix);jacket.userData={engineeringFittingJacket:true,insulationOwnerId:comp.id};jacket.raycast=()=>{};this.scene.add(jacket);roots.push(jacket);}
+  }
   for(const root of roots){root.updateWorldMatrix(true,false);box.expandByObject(root);}
   this.stats.boundsMs+=performance.now()-started;
-  if(box.isEmpty())return;
+  if(box.isEmpty()){this.disposeJacket(jacket);return;}
   const sphere=box.getBoundingSphere(new THREE.Sphere());
-  if(!Number.isFinite(sphere.radius)||sphere.radius<=0)return;
+  if(!Number.isFinite(sphere.radius)||sphere.radius<=0){this.disposeJacket(jacket);return;}
   const color=new THREE.Color(0x8899aa);let found=false;
   for(const root of roots)root.traverse(node=>{const m=Array.isArray(node.material)?node.material[0]:node.material;if(!found&&m?.color){color.copy(m.color);found=true;}});
-  this.entries.set(comp.id,{roots,mesh,sphere,color,overview:false,slot:-1,originalMasks:new Map()});this.dirty=true;
+  this.entries.set(comp.id,{roots,mesh,jacket,sphere,color,overview:false,slot:-1,originalMasks:new Map()});this.dirty=true;
  }
  setOverview(entry,active){
   if(entry.overview===active)return false;
@@ -39,7 +47,8 @@ export class FittingOverview{
   entry.overview=active;this.dirty=true;return true;
  }
  refreshColors(){for(const e of this.entries.values()){let found=false;for(const root of e.roots)root.traverse(node=>{const m=Array.isArray(node.material)?node.material[0]:node.material;if(!found&&m?.color){if(!e.color.equals(m.color)){e.color.copy(m.color);if(e.overview){this.dirtySlots.add(e.slot);this.dirty=true;}}found=true;}});}}
- remove(id){this.instances.remove(id);const e=this.entries.get(id);if(!e)return;this.setOverview(e,false);this.entries.delete(id);this.dirty=true;}
+ disposeJacket(jacket){if(jacket){this.scene.remove(jacket);jacket.geometry.dispose();jacket.material.dispose();}}
+ remove(id){this.instances.remove(id);const e=this.entries.get(id);if(!e)return;this.setOverview(e,false);this.disposeJacket(e.jacket);this.entries.delete(id);this.dirty=true;}
  update(camera,height,{threshold=2,enabled=true,isProtected=()=>false,policy={}}={}){
   if(!camera||!height)return;
   camera.updateMatrixWorld(true);const scale=Math.abs(camera.projectionMatrix.elements[5])*height/2,center=new THREE.Vector3();
@@ -84,5 +93,5 @@ export class FittingOverview{
   }
   g.setDrawRange(0,count);this.dirtySlots.clear();
  }
- clear(){this.instances.clear();for(const e of this.entries.values())this.setOverview(e,false);this.entries.clear();this.active.length=0;this.dirtySlots.clear();this.disposePoints();this.visibleCount=0;this.dirty=true;}
+ clear(){this.instances.clear();for(const e of this.entries.values()){this.setOverview(e,false);this.disposeJacket(e.jacket);}this.entries.clear();this.active.length=0;this.dirtySlots.clear();this.disposePoints();this.visibleCount=0;this.dirty=true;}
 }

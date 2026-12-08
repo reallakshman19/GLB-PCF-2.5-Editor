@@ -401,3 +401,18 @@ test('C06 arbitrary-axis rotation preserves flange bolt pattern, elliptical body
  const route={id:'r',spec:{},nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:300,y:0,z:0}],segments:[{id:'p',from:'a',to:'b'}],engineering:[{id:'s',type:'SUPPORT',anchor:{segmentId:'p',fraction:.5},payload:{supportProfile:'RECTANGULAR_PLATE',supportPlateLengthMm:300,supportPlateWidthMm:200,supportPlateThicknessMm:20,supportPlateOffsetMm:-150,supportPlateAzimuthDeg:35}}]};
  const moved=rigidNetwork({command:{pivot,axis:{x:1,y:2,z:3},angle:67},originals:[route],components:[],connections:[]}).routes[0];assert.deepEqual(moved.engineering[0].properties.supportPlateNormal,rotation.vector({x:0,y:0,z:1}));assert.equal(route.engineering[0].properties,undefined);
 });
+
+test('C05 live jacket ownership is independent of metal, follows LOD and exports once',()=>{
+ const c={id:'visible-jacket',type:'VALVE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:300,y:0,z:0},faceToFaceMm:300,valveProfile:'ELLIPTICAL_SECTIONED',valveSectionClockDeg:0,valveSections:'0,200,160,100,80;300,200,160,100,80'},attributes:{'INSULATION-THICKNESS':20}};
+ const scene=new FittingThree.Scene(),metal=new FittingThree.Group(),mesh=buildValveDraft(c,'NavisDark'),overview=new FittingOverview(scene);scene.add(metal);metal.add(mesh);
+ const camera=new FittingThree.OrthographicCamera(-10,10,10,-10,.01,1000);camera.position.z=10;camera.lookAt(0,0,0);
+ const policy={showPipeInsulation:1,insulationOpacityPercent:40,fittingDetailInstancing:0};
+ try{
+  overview.add(c,mesh,null,policy);const jacket=overview.entries.get(c.id).jacket;assert.ok(jacket);assert.equal(jacket.parent,scene);assert.equal(metal.children.length,1);assert.equal(jacket.material.opacity,.4);
+  assert.equal(jacket.userData.insulationOwnerId,c.id);let disposed=0;jacket.geometry.addEventListener('dispose',()=>disposed++);
+  overview.update(camera,600,{threshold:1000,policy});assert.equal(jacket.layers.mask,1<<FITTING_DETAIL_LAYER);overview.update(camera,600,{threshold:0,policy});assert.equal(jacket.layers.mask,1);
+  const detached=buildInsulationExport([c],policy);assert.equal(detached.group.children.length,1);assert.notEqual(detached.group.children[0].geometry,jacket.geometry);detached.dispose();
+  overview.remove(c.id);assert.equal(disposed,1);assert.equal(jacket.parent,null);assert.equal(mesh.parent,metal);
+  overview.add(c,mesh,null,{...policy,showPipeInsulation:0});assert.equal(overview.entries.get(c.id).jacket,null);
+ }finally{overview.clear();mesh.geometry.dispose();mesh.material.dispose();}
+});

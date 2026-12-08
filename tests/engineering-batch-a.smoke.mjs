@@ -414,3 +414,10 @@ test('C07 route split does not lose a derived elbow or divide a rigid authored p
  const fitting=testRouteSplit(capture({...base,engineering:[{id:'f',ports:{runIn:'b',runOut:'c'}}]}));assert.equal(fitting.routes.length,0);assert.match(fitting.warnings[0],/authored fitting/);
  const straight={...base,nodes:[base.nodes[0],base.nodes[1],{id:'c',x:200,y:0,z:0}]};const valid=testRouteSplit(capture(straight));assert.equal(valid.routes.length,2);assert.equal(valid.connections.length,1);
 });
+
+test('C06 transformed physical frames survive native PCF without re-deriving world azimuth',()=>{
+ const c={id:'rotated-valve',type:'VALVE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:0,y:0,z:300},faceToFaceMm:300,valveProfile:'ELLIPTICAL_SECTIONED',valveSectionClockDeg:25,valveSections:'0,200,160,100,80;300,200,160,100,80',fittingRadialReference:{x:0.6,y:0.8,z:0}},attributes:{},metadata:{}};
+ const support={id:'rotated-support',type:'SUPPORT',geometry:{origin:{x:1,y:2,z:3},supportProfile:'RECTANGULAR_PLATE',supportPlateLengthMm:300,supportPlateWidthMm:200,supportPlateThicknessMm:20,supportPlateOffsetMm:-150,supportPlateAzimuthDeg:0,supportPlateNormal:{x:1,y:0,z:0},supportPlateLengthDirection:{x:0,y:0,z:1}},attributes:{},metadata:{}};
+ const rows=c08Parse(c08Write(c08Ceg([c,support]).graph).text,{info(){},warn(){},error(){},count(){return 0;}});
+ for(const fixture of [c,support]){const actual=rows.find(r=>r.id===fixture.id);assert.ok(actual);for(const [k,v] of Object.entries(fixture.geometry))assert.deepEqual(actual.geometry[k],v,k);}
+});

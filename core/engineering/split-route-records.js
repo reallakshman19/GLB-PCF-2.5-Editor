@@ -48,7 +48,7 @@ export function prepareRouteSplit({command,originals,connections,components}){
  };
  for(const e of route.engineering||[]){
   const ports=Object.values(e.ports||{}),byAnchor=e.anchor&&movedSegments.has(e.anchor.segmentId),byPorts=ports.length&&ports.every(id=>movedNodes.has(id)),bySource=e.sourceSegmentId&&movedSegments.has(e.sourceSegmentId);
-  if(ports.length&&ports.some(id=>movedNodes.has(id))&&!byPorts)return warn('Cut crosses authored fitting '+e.id+'; existing geometry retained.');
+  if(ports.length&&(ports.some(id=>movedNodes.has(id))||byAnchor||bySource)&&!byPorts)return warn('Cut crosses authored fitting '+e.id+'; existing geometry retained.');
   if(byAnchor||byPorts||bySource)newEngineering.push({...e,payload:remapPayload(e.payload),...(e.ports?{ports:Object.fromEntries(Object.entries(e.ports).map(([k,v])=>[k,remapNode(v)]))}:{})});
   else{oldEngineering.push(e);if(!e.anchor&&!ports.length&&!e.sourceSegmentId)warnings.push('Unbound attachment '+e.id+' retained on original route');}
  }

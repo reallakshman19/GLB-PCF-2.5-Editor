@@ -23,7 +23,7 @@ export const RUNTIME_SETTINGS=Object.freeze({
  pipeSpatialCellMm:{label:'Pipe spatial cell width (mm)',initial:20000,min:1000,max:1000000},
  exportPhysicalInsulation:{label:'Include authored physical insulation in GLB (1 enabled, 0 hidden)',initial:1,min:0,max:1},
  analyzePhysicalInsulation:{label:'Include authored physical insulation in solid contact analysis (1 enabled, 0 hidden)',initial:1,min:0,max:1},
- showPipeInsulation:{label:'Show authored pipe insulation in 3D (1 enabled, 0 hidden)',initial:0,min:0,max:1},
+ showPipeInsulation:{label:'Show authored pipe and fitting insulation in 3D (1 enabled, 0 hidden)',initial:0,min:0,max:1},
  pipeInsulationRadialSegments:{label:'Physical pipe insulation circumferential segments',initial:24,min:6,max:128},
  insulationOpacityPercent:{label:'Insulation display opacity (%)',initial:35,min:1,max:100},
  liveGeometryWorkers:{label:'Live fitting geometry workers (1 enabled, 0 local)',initial:1,min:0,max:1},
