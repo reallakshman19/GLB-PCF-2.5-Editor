@@ -1,6 +1,7 @@
 import {derivedMeshRecord} from '../../core/engineering/derived-solid.js';
 import {componentOutsideDiameter,pipeInnerRatio} from '../../core/engineering/physical-dimensions.js';
 import {componentWallBuffers,workerGeometryType,taperedWallBuffers} from '../../geometry/annular-wall-kernel.js';
+import {supportSolidAssembly} from '../../geometry/support-solid-assembly.js';
 import {supportPrism} from '../../geometry/support-polygon-prism.js';
 import {supportAssembly} from '../../geometry/support-assembly-kernel.js';
 import {supportPlateProfile} from '../../core/engineering/support-plate.js';
@@ -12,7 +13,7 @@ const local=(g,o)=>{const out={...g};for(const k of ['ep1','ep2','cp','bp'])if(f
 function fromBuffers(b,o){
  if(!b||!finite(o))return null;const vertices=[];
  for(let i=0;i<b.positions.length;i+=3)vertices.push({x:o.x+b.positions[i+2]*1000,y:o.y+b.positions[i]*1000,z:o.z+b.positions[i+1]*1000});
- return {vertices,indices:b.indices,...(b.closed===false?{warning:'non-manifold authored support boundary exported as actual mesh; solid operations may be unresolved'}:{})};
+ return {vertices,indices:b.indices,...(b.closed===false?{warning:b.basis||'non-manifold authored support boundary exported as actual mesh; solid operations may be unresolved'}:{})};
 }
 export function physicalDxfMesh(component,graph,policy){
  const c={id:component.id,type:component.type,attributes:component.attributes,geometry:componentToGeometryView(component,graph).geometry},g=c.geometry;
@@ -22,6 +23,7 @@ export function physicalDxfMesh(component,graph,policy){
   return {vertices,indices:m.indices};
  }
  if(c.type==='SUPPORT'){
+  if(g.supportProfile==='SOLID_ASSEMBLY'){const b=supportSolidAssembly(c,{mesh:true});return b&&fromBuffers(b,b.origin);}
   if(g.supportProfile==='POLYGON_PRISM'){const b=supportPrism(c,{mesh:true});return b&&fromBuffers(b,b.origin);}
   if(g.supportProfile==='BOX_ASSEMBLY'){const b=supportAssembly(c,{mesh:true});return b&&fromBuffers(b,b.origin);}
   const p=supportPlateProfile(c);if(!p)return null;

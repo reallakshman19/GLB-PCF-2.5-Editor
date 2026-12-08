@@ -78,14 +78,14 @@ export function perforatedPolygonSection(outline,holeText){
  if([...edges.values()].some(n=>n!==2))return null;
  return {points,rings,faces,area,perimeter};
 }
-function prismBuffers(section,depth,offset,normal,direction){
+function prismBuffers(section,depth,offset,normal,direction,precision){
  const w={x:normal.y*direction.z-normal.z*direction.y,y:normal.z*direction.x-normal.x*direction.z,z:normal.x*direction.y-normal.y*direction.x},positions=[],indices=[],N=section.points.length;
  for(const z of [offset-depth/2,offset+depth/2])for(const [x,y] of section.points){
   const m=k=>.001*(x*direction[k]+y*w[k]+z*normal[k]);positions.push(m('y'),m('z'),m('x'));
  }
  for(const [a,b,c] of section.faces)indices.push(a,c,b,a+N,b+N,c+N);
  for(const ring of section.rings||[section.points.map((_,i)=>i)])for(let k=0;k<ring.length;k++){const i=ring[k],j=ring[(k+1)%ring.length];indices.push(i,j,j+N,i,j+N,i+N);}
- return {positions:new Float32Array(positions),indices:new Uint32Array(indices)};
+ return {positions:new precision(positions),indices:new Uint32Array(indices)};
 }
 const known=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?Number(v):null;
 export function supportPrismProfile(c){
@@ -93,11 +93,11 @@ export function supportPrismProfile(c){
  if(c.type!=='SUPPORT'||g.supportProfile!=='POLYGON_PRISM'||!frame||!finiteVector(g.origin)||!(depth>0)||offset===null)return null;
  const section=perforatedPolygonSection(g.supportPrismVertices,g.supportPrismHoles);return section?{origin:g.origin,...frame,depth,offset,section}:null;
 }
-export function supportPrism(c,{mesh=false}={}){
+export function supportPrism(c,{mesh=false,precision=Float32Array}={}){
  const p=supportPrismProfile(c);if(!p)return null;
  const metalVolumeM3=p.section.area*p.depth*1e-9,externalAreaM2=(2*p.section.area+p.section.perimeter*p.depth)*1e-6;
  const accounting=createAssemblyMaterialAccounting(),density=known(c.attributes?.['MATERIAL-DENSITY-KG-M3']);
  accounting.add([{material:String(c.attributes?.MATERIAL??''),density:density>0?density:null}],metalVolumeM3);
- const b=mesh?prismBuffers(p.section,p.depth,p.offset,p.normal,p.direction):null;
+ const b=mesh?prismBuffers(p.section,p.depth,p.offset,p.normal,p.direction,precision):null;
  return {metalVolumeM3,externalAreaM2,...accounting.result(),...(mesh?{origin:p.origin,...b,closed:orientedClosedIndices(b.indices),basis:'authored polygon prism with explicit through-hole rings; exposed boundary, no inferred restraint capacity'}:{})};
 }

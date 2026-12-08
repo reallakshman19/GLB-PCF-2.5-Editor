@@ -1,5 +1,5 @@
 import {PHYSICAL_DIMENSION_FIELDS} from './physical-dimensions.js';
-const physical=new Set([...PHYSICAL_DIMENSION_FIELDS,'odMm','valveProfile','valveSections','valveTrimSections','valveSectionClockDeg','flangeBoltClockDeg','supportProfile','supportAssemblySections','supportPrismVertices','supportPrismHoles','supportPlateOffsetMm','supportPlateAzimuthDeg']);
+const physical=new Set([...PHYSICAL_DIMENSION_FIELDS,'odMm','valveProfile','valveSections','valveTrimSections','valveSectionClockDeg','flangeBoltClockDeg','supportProfile','supportAssemblySections','supportPrismVertices','supportPrismHoles','supportSolidParts','supportPlateOffsetMm','supportPlateAzimuthDeg']);
 // Shared engineering attributes; class is not the same as pressure rating.
 const fields={size:'SIZE',schedule:'SCHEDULE',pipingClass:'PIPING-CLASS',material:'MATERIAL',
   insulation:'INSULATION-SPEC',insulationThickness:'INSULATION-THICKNESS',rating:'RATING',isonote:'ISONOTE',materialDensityKgM3:'MATERIAL-DENSITY-KG-M3',fluid:'FLUID',fluidDensityKgM3:'FLUID-DENSITY-KG-M3',fluidFillFraction:'FLUID-FILL-FRACTION',insulationDensityKgM3:'INSULATION-DENSITY-KG-M3',dryMassKg:'DRY-MASS-KG'};

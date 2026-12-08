@@ -1,0 +1,67 @@
+import {supportPrism} from './support-polygon-prism.js';
+import {plateDirections,finiteVector} from '../core/engineering/physical-frame-transform.js';
+import {solidMeshBoolean} from '../core/engineering/solid-mesh-boolean.js';
+import {createAssemblyMaterialAccounting} from './support-assembly-materials.js';
+// Explicit perforated prism parts in assembly-local XYZ (mm).
+// Boolean partition owns each material cell once, including triple overlap.
+const positive=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
+const cross=(a,b)=>({x:a.y*b.z-a.z*b.y,y:a.z*b.x-a.x*b.z,z:a.x*b.y-a.y*b.x});
+const toRows=mesh=>Array.from({length:mesh.indices.length/3},(_,i)=>({points:Array.from(mesh.indices.slice(i*3,i*3+3),j=>Array.from(mesh.positions.slice(j*3,j*3+3)))}));
+const area=rows=>rows.reduce((sum,{points:[a,b,c]})=>{const u=b.map((v,i)=>v-a[i]),w=c.map((v,i)=>v-a[i]);return sum+Math.hypot(u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0])/2;},0);
+function sourceParts(c){
+ const g=c.geometry||{},frame=plateDirections(g),maxWork=Number(g.supportUnionMaxWork),tolerance=Number(g.supportUnionToleranceUm)*1e-6;
+ if(c.type!=='SUPPORT'||g.supportProfile!=='SOLID_ASSEMBLY'||!frame||!finiteVector(g.origin)||!Number.isSafeInteger(maxWork)||maxWork<=0||!positive(tolerance))return null;
+ let parts;try{parts=JSON.parse(g.supportSolidParts);}catch{return null;}
+ if(!Array.isArray(parts)||!parts.length)return null;
+ const used=new Set(),width=cross(frame.normal,frame.direction),axes=[frame.direction,width,frame.normal],records=[];
+ for(const p of parts){
+  if(!p||typeof p.id!=='string'||!p.id||used.has(p.id)||!finiteVector(p.originMm)||!finiteVector(p.normal)||!finiteVector(p.direction)||!positive(p.depthMm)||typeof p.offsetMm!=='number'||!Number.isFinite(p.offsetMm)||typeof p.material!=='string'||!(p.densityKgM3===null||positive(p.densityKgM3)))return null;
+  used.add(p.id);const b=supportPrism({type:'SUPPORT',geometry:{origin:{x:0,y:0,z:0},supportProfile:'POLYGON_PRISM',supportPrismVertices:p.outline,supportPrismHoles:p.holes,supportPlateThicknessMm:p.depthMm,supportPlateOffsetMm:p.offsetMm,supportPlateNormal:p.normal,supportPlateLengthDirection:p.direction},attributes:{}},{mesh:true,precision:Float64Array});
+  if(!b?.closed)return null;
+  const positions=new Float64Array(b.positions.length);
+  for(let i=0;i<positions.length;i+=3){
+   const local=[b.positions[i+2]+p.originMm.x*.001,b.positions[i]+p.originMm.y*.001,b.positions[i+1]+p.originMm.z*.001],m=k=>axes.reduce((n,v,j)=>n+v[k]*local[j],0);
+   positions[i]=m('y');positions[i+1]=m('z');positions[i+2]=m('x');
+  }
+  const mesh={positions,indices:b.indices};records.push({id:p.id,material:p.material,density:p.densityKgM3,mesh,rows:toRows(mesh),volume:b.metalVolumeM3});
+ }
+ return {origin:g.origin,records,maxWork,tolerance};
+}
+function concatenate(records){
+ const positions=[],indices=[];for(const r of records){const start=positions.length/3;for(const v of r.mesh.positions)positions.push(v);for(const i of r.mesh.indices)indices.push(start+i);}
+ return {positions:new Float32Array(positions),indices:new Uint32Array(indices)};
+}
+function compute(p){
+ let remaining=p.maxWork;
+ const run=(a,b,op)=>{
+  if(remaining<=0)throw Error('Authored support union work budget exhausted');
+  const v=solidMeshBoolean(a,b,op,{tolerance:p.tolerance,maxWork:remaining});
+  if(!v.complete)throw Error(v.warning);remaining-=Math.max(1,v.work);
+  return {...v,rows:toRows(v),volume:v.volumeM3};
+ };
+ let union=p.records[0],regions=[{...union,owners:[union]}];
+ const eps=p.tolerance**3;
+ for(const part of p.records.slice(1)){
+  const next=[];let rest=part;
+  for(const old of regions){
+   if(!rest||rest.volume<=eps){next.push(old);continue;}
+   const overlap=run(old.rows,rest.rows,'intersection');
+   if(overlap.volume<=eps){next.push(old);continue;}
+   const left=run(old.rows,rest.rows,'difference'),right=run(rest.rows,old.rows,'difference');
+   if(left.volume>eps)next.push({...left,owners:old.owners});
+   next.push({...overlap,owners:[...old.owners,part]});rest=right.volume>eps?right:null;
+  }
+  if(rest)next.push({...rest,owners:[part]});regions=next;
+  union=run(union.rows,part.rows,'union');
+ }
+ const volume=regions.reduce((s,r)=>s+r.volume,0);
+ if(Math.abs(volume-union.volume)>Math.max(eps,union.volume*1e-7))throw Error('Support material partition does not reconcile with union boundary');
+ const accounting=createAssemblyMaterialAccounting();for(const r of regions)accounting.add(r.owners,r.volume);
+ const mesh=union.mesh||union;
+ return {metalVolumeM3:union.volume,externalAreaM2:area(union.rows),...accounting.result(),parts:p.records.length,work:p.maxWork-remaining,origin:p.origin,positions:new Float32Array(mesh.positions),indices:new Uint32Array(mesh.indices),closed:true,basis:'authored heterogeneous perforated prism union; material partition owned once'};
+}
+export function supportSolidAssembly(c,{mesh=false}={}){
+ const p=sourceParts(c);if(!p)return null;
+ try{const result=compute(p);if(mesh)return result;const {positions,indices,...q}=result;return q;}
+ catch(e){return {metalVolumeM3:null,externalAreaM2:null,modeledMetalMassKg:null,materialBreakdown:[],materialWarnings:[e.message+'; authored part geometry retained, physical union unresolved'],conflictVolumeM3:null,unknownDensityVolumeM3:null,parts:p.records.length,...(mesh?{...concatenate(p.records),origin:p.origin,closed:false,basis:'unresolved support union; authored individual part geometry'}:{})};}
+}

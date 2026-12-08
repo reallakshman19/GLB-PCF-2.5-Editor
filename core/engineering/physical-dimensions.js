@@ -1,5 +1,5 @@
 import {derivedMeshRecord} from './derived-solid.js';
-export const PHYSICAL_DIMENSION_FIELDS=Object.freeze(['flangeOdMm','flangeThicknessMm','flangeBoreMm','faceToFaceMm','branchOdMm','wallThicknessMm','branchWallThicknessMm','reducerSmallOdMm','reducerSmallWallThicknessMm','flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm','flangeBoltCircleMm','flangeBoltHoleMm','flangeBoltCount','valveBodyOdMm','valveBoreMm','valveEndOdMm','valveBodyLengthMm','valveEndLengthMm','supportPlateLengthMm','supportPlateWidthMm','supportPlateThicknessMm']);
+export const PHYSICAL_DIMENSION_FIELDS=Object.freeze(['flangeOdMm','flangeThicknessMm','flangeBoreMm','faceToFaceMm','branchOdMm','wallThicknessMm','branchWallThicknessMm','reducerSmallOdMm','reducerSmallWallThicknessMm','flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm','flangeBoltCircleMm','flangeBoltHoleMm','flangeBoltCount','valveBodyOdMm','valveBoreMm','valveEndOdMm','valveBodyLengthMm','valveEndLengthMm','supportPlateLengthMm','supportPlateWidthMm','supportPlateThicknessMm','supportUnionMaxWork','supportUnionToleranceUm']);
 const own=(o,k)=>Object.hasOwn(o||{},k);
 const positive=v=>{const n=Number(v);return Number.isFinite(n)&&n>0?n:null;};
 export function explicitOutsideDiameter(values={}){
@@ -19,10 +19,11 @@ export function physicalGeometryFields(values={}){
  const clock=values.flangeBoltClockDeg??values.custom?.flangeBoltClockDeg;if(clock!==null&&clock!==undefined&&clock!==''&&Number.isFinite(Number(clock)))out.flangeBoltClockDeg=Number(clock);
  for(const k of ['supportPlateOffsetMm','supportPlateAzimuthDeg']){const v=own(values,k)?values[k]:values.custom?.[k];if(v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v)))out[k]=Number(v);}
  const supportProfile=own(values,'supportProfile')?values.supportProfile:values.custom?.supportProfile;
- if(['RECTANGULAR_PLATE','BOX_ASSEMBLY','POLYGON_PRISM'].includes(supportProfile))out.supportProfile=supportProfile;
+ if(['RECTANGULAR_PLATE','BOX_ASSEMBLY','POLYGON_PRISM','SOLID_ASSEMBLY'].includes(supportProfile))out.supportProfile=supportProfile;
  const assembly=own(values,'supportAssemblySections')?values.supportAssemblySections:values.custom?.supportAssemblySections;if(typeof assembly==='string'&&assembly.trim())out.supportAssemblySections=assembly;
  const prism=own(values,'supportPrismVertices')?values.supportPrismVertices:values.custom?.supportPrismVertices;if(typeof prism==='string'&&prism.trim())out.supportPrismVertices=prism;
  const holes=own(values,'supportPrismHoles')?values.supportPrismHoles:values.custom?.supportPrismHoles;if(typeof holes==='string'&&holes.trim())out.supportPrismHoles=holes;
+ const solidParts=own(values,'supportSolidParts')?values.supportSolidParts:values.custom?.supportSolidParts;if(typeof solidParts==='string'&&solidParts.trim())out.supportSolidParts=solidParts;
  const profile=own(values,'valveProfile')?values.valveProfile:values.custom?.valveProfile;
  if(['AXISYMMETRIC','SECTIONED','ELLIPTICAL_SECTIONED'].includes(profile))out.valveProfile=profile;
  for(const key of ['valveSections','valveTrimSections']){const sections=own(values,key)?values[key]:values.custom?.[key];if(typeof sections==='string'&&sections.trim())out[key]=sections;}

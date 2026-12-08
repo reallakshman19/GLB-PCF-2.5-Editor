@@ -1,6 +1,7 @@
 import {fittingInsulationVolume,hasFittingInsulationKernel} from '../../geometry/fitting-insulation-kernel.js';
 import {fittingQuantities} from './fitting-quantities.js';
 import {isValve} from '../../geometry/fitting-insulation-kernel.js';
+import {supportSolidAssembly} from '../../geometry/support-solid-assembly.js';
 import {supportPrism} from '../../geometry/support-polygon-prism.js';
 import {supportAssembly} from '../../geometry/support-assembly-kernel.js';
 import {supportPlateProfile} from './support-plate.js';
@@ -51,7 +52,7 @@ export function componentQuantities(c){
    }
   }
  }else if(c.type==='SUPPORT'){
-  assembly=supportAssembly(c)||supportPrism(c);if(assembly){q.metalVolumeM3=assembly.metalVolumeM3;q.externalAreaM2=assembly.externalAreaM2;}
+  assembly=supportAssembly(c)||supportPrism(c)||supportSolidAssembly(c);if(assembly){q.metalVolumeM3=assembly.metalVolumeM3;q.externalAreaM2=assembly.externalAreaM2;}
   const plate=supportPlateProfile(c);if(plate){const {length:l,width:w,thickness:t}=plate;q.metalVolumeM3=l*w*t/1e9;q.externalAreaM2=2*(l*w+l*t+w*t)/1e6;}
  }
  const fitting=fittingQuantities(c);if(fitting)Object.assign(q,fitting);
