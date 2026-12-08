@@ -50,5 +50,6 @@ export function attachComponentRoots(renderer,comp,domain,mesh){
     if (label) {renderer._labelGroup.add(label);renderer._labelPublication?.add(comp.id,label,comp.type);renderer._compIndex.set(comp.id,comp);}
     for(const root of [mesh,symbol,label])renderer._componentRoots.add(comp.id,root);
     if(domain.name==='piping'&&renderer._visualProfile==='3d')renderer._componentRoots.overview?.add(comp,mesh,symbol,renderer._engineeringSettings?.get());
+    if(renderer._selectedEntityIds?.includes(comp.id))renderer.highlightEntityIds(renderer._selectedEntityIds);
   }
 

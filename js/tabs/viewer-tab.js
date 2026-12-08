@@ -6,6 +6,7 @@ import {captureSolidContactSnapshot} from '../renderer/engineering-solid-snapsho
 import {captureGlbReference} from '../../core/engineering/glb-reference.js';
 import {restoreEngineeringGLB} from '../glb/restoreEngineeringGLB.js';
 import { SceneRenderer } from '../renderer/scene-renderer.js';
+import {reconcileEngineeringSelection} from '../renderer/engineering-selection-reconcile.js';
 import { attachEngineeringWorkspace } from '../ui/engineering-workspace.js';
 import { renderPanel, clearPanel } from '../ui/component-panel.js';
 import { appendEngineeringPropertyEditor } from '../ui/engineering-property-editor.js';
@@ -106,7 +107,7 @@ function openComponentPanel(component, mesh = null) {
   const engine=_routeEngine,id=component.id;
   const editOptions={querySpatial:(point,opts)=>_routeSpatial?.query(point,opts),
     isCurrent:()=>_routeEngine===engine&&_selectedComponent?.id===id&&!_cad.hasDocument(),
-    onChange:()=>{const current=engine.getDerivedComponents().find(c=>c.id===id);if(current){_selectedComponent=current;openComponentPanel(current);}else selectComponent(null);}
+    onChange:()=>{if(_selectedComponent?.id===id)openComponentPanel(_selectedComponent);}
   };
   appendEngineeringPropertyEditor(sidePanel,component,engine,editOptions);
   appendEngineeringAttachmentEditor(sidePanel,component,engine,editOptions);
@@ -115,7 +116,7 @@ function selectComponent(component, mesh = null, reason = 'select-component') {
   _selectedComponent = component || null;
   _selectedComponentId = component?.sourceEntityId || component?.compId || component?.id || null;
   _viewerUiStore?.dispatch({ type: VIEWER_UI_ACTIONS.setSelectedComponentId, componentId: _selectedComponentId });
-  _sceneRenderer?.highlight(mesh || null);
+  if(!_cad.hasDocument()&&getDomain()?.name==='piping')_sceneRenderer?.highlightEntityIds(_selectedComponentId?[_selectedComponentId]:[]);else _sceneRenderer?.highlight(mesh || null);
   openComponentPanel(component || null, mesh || null);
   _cad.syncSelection(_selectedComponentId);
   emit('component-selected', { id: _selectedComponentId, comp: _selectedComponent, component: _selectedComponent, mesh: mesh || null, reason, at: Date.now() });
@@ -515,6 +516,7 @@ export function initViewerTab() {
     const diff = _routeRenderSnapshot.diff(state.model),snapshot=captureSceneComponents();
     if (diff.changed) {
       const result = _sceneRenderer.reconcileComponents?.(diff, domain, { componentSnapshot:snapshot.read, autoFit: _autoFitEnabled });
+      if(!_cad.hasDocument())reconcileEngineeringSelection(diff,_selectedComponent,{update:next=>{_selectedComponent=next;openComponentPanel(next);},remove:()=>selectComponent(null,null,'engineering-record-removed')});
       if (!result) { _routeSpatial?.sync(state.model.routes||[]);refreshScene('route-engine-reconcile-fallback', { sourceName: 'route-engine', sourceType: 'route' }); return; }
       emit('debug:trace', { scope: 'viewer', event: 'ROUTE_RENDER_RECONCILE', ok: true, timestamp: Date.now(), details: { diff: summarizeRouteRenderDiff(diff), result } });
     }

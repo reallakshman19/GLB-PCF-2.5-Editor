@@ -178,6 +178,7 @@ export class SceneRenderer {
     }
     const changed = removed > 0 || updatedCount > 0 || addedCount > 0;
     if(changed&&this._activeHeatmapField!=='none'&&this._pipeBatches.size)this._pipeBatches.setHeatmap(this._activeHeatmapField,this._lastComponents);
+    if(changed&&this._selectedEntityIds?.length){const ids=new Set(this._selectedEntityIds);if(updated.some(c=>ids.has(c.id))||added.some(c=>ids.has(c.id))||removedIds.some(id=>ids.has(id)))this.highlightEntityIds(this._selectedEntityIds.filter(id=>!removedIds.includes(id)));}
     if (changed && options.autoFit) this.fitAll();
     return { added: addedCount, updated: updatedCount, removed, changed };
   }

@@ -391,6 +391,18 @@ try{
   await full.locator('#hifi-tab-debug').click();await full.waitForFunction(()=>window.__debugRenderCount?.()>0);
   await full.locator('#hifi-tab-viewer').click();
   assert.deepEqual(appErrors,[]);console.log('R11_FULL_APP '+JSON.stringify({bootMs,...app,failedRequests}));
+  const selectionRun=await full.evaluate(async()=>{
+   const shell=window.__viewerShell,e=shell.getRouteEngine(),c={id:'E-selected-solid',type:'DERIVED-SOLID',geometry:{origin:{x:1000,y:2000,z:3000},solidMesh:{version:1,operation:'union',operands:['a','b'],positionsMm:[0,0,0,100,0,0,0,100,0,0,0,100],indices:[0,2,1,0,1,3,1,2,3,0,3,2],basis:'selection fixture'}},attributes:{}};
+   await e.executeAsync({type:'ADD_AUTHORED_COMPONENTS',payload:{components:[c]}});shell.selectComponent(e.getDerivedComponents().find(x=>x.id===c.id),null,'browser-selection-falsifier');
+   await e.executeAsync({type:'TRANSFORM_DERIVED_SOLID',payload:{id:c.id,operation:'translate',delta:{x:20,y:0,z:0}}});
+   const selected=()=>window.__viewerShell.getSelectedComponent?.()||window.__viewerShell.selectedComponent;
+   if(selected()?.geometry.origin.x!==1020||!shell.renderer._selectedEntityIds.includes(c.id))throw Error('Selected record stale after mutation');
+   await e.undoAsync();if(selected()?.geometry.origin.x!==1000)throw Error('Selected record stale after undo');
+   await e.redoAsync();if(selected()?.geometry.origin.x!==1020)throw Error('Selected record stale after redo');
+   await e.executeAsync({type:'DELETE_COMPONENT',payload:{id:c.id}});if(selected()||shell.renderer._selectedEntityIds.includes(c.id))throw Error('Removed selected record retained');
+   return {mutation:true,undo:true,redo:true,delete:true};
+  });console.log('E01_FULL_SELECTION '+JSON.stringify(selectionRun));
+
   // Exercise the real viewer inspector controls, after the timed workload.
   const uiFixture=await full.evaluate(async()=>{
    const shell=window.__viewerShell,e=shell.getRouteEngine(),a='browser-join-A',b='browser-join-B';
