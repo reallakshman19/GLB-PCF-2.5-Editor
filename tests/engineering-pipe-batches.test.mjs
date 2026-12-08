@@ -77,3 +77,9 @@ test('unchanged camera recalculates detail only for edited pages; scale changes 
  cam.zoom=100;b.updateLod(cam,600);assert.equal(b.lodWork.pages,initial+1+pages);
  }finally{b.clear();}
 });
+
+import {heatmapValue,buildHeatmapRange as irRange} from '../geometry/component-heatmap.js';
+test('IR OD heatmap separates nominal bore from actual diameter',()=>{
+ const a={geometry:{bore:150,odMm:168.3}},b={geometry:{bore:150,odMm:177.8}},unknown={geometry:{bore:150}};
+ assert.deepEqual(irRange([a,b,unknown],'OD'),{min:168.3,max:177.8});assert.equal(heatmapValue(unknown,'OD'),null);assert.equal(heatmapValue(unknown,'bore'),150);
+});

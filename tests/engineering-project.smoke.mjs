@@ -120,3 +120,15 @@ test('bulk connected-route property preserves local overrides unless explicitly 
  assert.equal(e.getRoutes()[0].segments[0].properties.schedule,undefined);assert.equal(e.getRoutes()[1].spec.schedule,'100');
  }finally{e.dispose();}
 });
+
+import {buildEngineeringExportGraph as irExportGraph} from '../formats/engineering/export-snapshot.js';
+import {cegToUxmlXml as irToXml,uxmlToCeg as irFromXml} from '../formats/uxml/ceg-uxml-bridge.js';
+test('IR UXML roundtrip retains explicit connection identity, coincident disconnected pipe and typed properties',()=>{
+ const route=(id)=>({id,spec:{size:'150',odMm:168.3,wallThicknessMm:7.11,custom:{'TEST-COUNT':42}},nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:1000,y:0,z:0}],segments:[{id:'s',from:'a',to:'b',kind:'PIPE'}],engineering:[]});
+ const model={routes:[route('r1'),route('r2'),route('r3')],connections:[{id:'L1',a:{routeId:'r1',nodeId:'b'},b:{routeId:'r2',nodeId:'a'}}]};
+ const graph=irExportGraph({model});assert.equal(graph.topologyLinks.length,1);const link=graph.topologyLinks[0];assert.equal(link.metadata.connectionId,'L1');
+ const result=irFromXml(irToXml(graph),{idNamespace:'import'});assert.equal(result.ceg.topologyLinks.length,1);
+ const restored=result.ceg.topologyLinks[0];assert.equal(restored.metadata.connectionId,'L1');assert.equal(restored.anchorIds.length,2);assert.ok(restored.anchorIds.every(id=>id.startsWith('import:')&&Object.hasOwn(result.ceg.anchors,id)));
+ assert.ok(restored.anchorIds.every(id=>!id.includes('r3')));
+ const c=result.components.find(c=>c.id.includes('r1'));assert.equal(c.attributes['TEST-COUNT'],42);assert.equal(c.geometry.odMm,168.3);assert.equal(c.geometry.wallThicknessMm,7.11);
+});

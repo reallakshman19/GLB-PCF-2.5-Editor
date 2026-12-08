@@ -3,6 +3,7 @@ import {pcfComponentsToCeg} from '../pcf/pcf-to-ceg.js';
 import {cegToUxmlXml} from '../uxml/ceg-uxml-bridge.js';
 import {cegToDxf} from '../dxf/ceg-to-dxf.js';
 import {routeModelToComponents} from '../../editor/route-engine-utils.js';
+import {appendAuthoredTopology} from './export-topology.js';
 
 // Preserve original graph envelopes and topology; add authored records without
 // mutating the source graph or replacing it with a lossy generic projection.
@@ -16,6 +17,7 @@ export function buildEngineeringExportGraph({sourceGraph=null,sourceComponents=[
   const attributes={...c.attributes};
   if(c.metadata?.restraints?.length)attributes['ENGINEERING-RESTRAINTS']=JSON.stringify(c.metadata.restraints);
   if(c.metadata?.ports)attributes['ENGINEERING-PORTS']=JSON.stringify(c.metadata.ports);
+  if(c.metadata?.portRefs)attributes['ENGINEERING-PORT-REFS']=JSON.stringify(c.metadata.portRefs);
   if(c.metadata?.attachment)attributes['ENGINEERING-ATTACHMENT']=JSON.stringify(c.metadata.attachment);
   if(c.type==='SUPPORT'&&attributes['SUPPORT-KIND'])attributes.SUPPORT_KIND=attributes['SUPPORT-KIND'];
   return {...c,id,attributes};
@@ -29,8 +31,9 @@ export function buildEngineeringExportGraph({sourceGraph=null,sourceComponents=[
   anchors.set(id,key);graph.anchors[key]={...anchor,id:key};
  }
  for(const [id,comp] of Object.entries(added.components)){
-  graph.components[id]={...comp,anchorIds:comp.anchorIds.map(a=>anchors.get(a))};
+  graph.components[id]={...comp,anchorIds:comp.anchorIds.map(a=>anchors.get(a)),derived:{...comp.derived,engineeringAttributes:{...comp.attributes}}};
  }
+ appendAuthoredTopology(graph,model,entries.slice(extras.length));
  return graph;
 }
 export function serializeEngineeringExport(kind,snapshot){

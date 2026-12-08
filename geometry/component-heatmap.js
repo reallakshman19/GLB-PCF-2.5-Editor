@@ -1,23 +1,18 @@
 import {colorForMaterial,heatMapColor} from './pipe-geometry.js';
+import {componentOutsideDiameter} from '../core/engineering/physical-dimensions.js';
+export function heatmapValue(comp,field){
+  if(field==='OD')return componentOutsideDiameter(comp);
+  const raw=field==='bore'?(comp.geometry?.bore??comp.attributes?.BORE??comp.raw?.BORE):comp.attributes?.[field];
+  if(raw===undefined||raw===null||raw==='')return null;
+  const n=Number(raw);return Number.isFinite(n)?n:null;
+}
 
 export function buildHeatmapRange(components, field) {
   let min = Infinity;
   let max = -Infinity;
 
   for (const comp of components) {
-    let val = null;
-    if (field === 'OD' || field === 'bore') {
-      val = comp.geometry?.bore;
-      if (val === undefined && comp.attributes?.['BORE']) val = parseFloat(comp.attributes['BORE']);
-      if (val === undefined && comp.raw?.['BORE']) val = parseFloat(comp.raw['BORE']);
-      if (val === undefined && comp.geometry && comp.geometry.radius) val = comp.geometry.radius * 2;
-    } else {
-      const rawVal = comp.attributes?.[field];
-      if (rawVal !== undefined && rawVal !== null) {
-        const parsed = parseFloat(rawVal);
-        if (!isNaN(parsed)) val = parsed;
-      }
-    }
+    const val = heatmapValue(comp,field);
 
     if (val !== null && !isNaN(val)) {
       if (val < min) min = val;
@@ -44,16 +39,7 @@ export function componentHeatmapColor(comp,field,range={min:0,max:1}){
     else if (comp.raw?.['MATERIAL-1']) mat = comp.raw['MATERIAL-1'];
     colorHex = colorForMaterial(mat);
   } else {
-    let val = null;
-    if (field === 'OD' || field === 'bore') {
-      val = comp.geometry?.bore;
-      if (val === undefined && comp.attributes?.['BORE']) val = parseFloat(comp.attributes['BORE']);
-      if (val === undefined && comp.raw?.['BORE']) val = parseFloat(comp.raw['BORE']);
-      if (val === undefined && comp.geometry?.radius) val = comp.geometry.radius * 2;
-    } else {
-      const rawVal = comp.attributes?.[field];
-      if (rawVal !== undefined && rawVal !== null) val = parseFloat(rawVal);
-    }
+    const val = heatmapValue(comp,field);
 
     if (val !== null && !isNaN(val)) {
       const normalized = (val - range.min) / rangeDiff;
