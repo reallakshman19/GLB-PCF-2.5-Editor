@@ -187,3 +187,11 @@ test('B05 authored pipe and bend insulation export independent of display and ex
  assert.equal(snapshot.entities.length,2);assert.equal(snapshot.entities[0].volumeEligible,false);
  const result=await analyzeMeshContacts(snapshot);assert.equal(result.rows.length,1);assert.equal(result.rows[0].code,'SCHEMATIC_ENVELOPE_CONTACT');assert.equal(result.rows[0].intersectionVolumeM3,null);assert.equal(result.rows[0].intersectionEstimate,undefined);assert.match(result.rows[0].volumeReason,/unresolved/);
  });
+
+test('C03 detailed hub flange shares worker tessellation and retains bolt holes; inconsistent partial profile is not a plain plate',()=>{
+ const c={id:'hub-worker',type:'FLANGE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:0,y:0,z:80},flangeOdMm:300,flangeBoreMm:100,flangeThicknessMm:30,flangeHubBaseOdMm:160,flangeHubEndOdMm:120,flangeHubLengthMm:50,flangeBoltCircleMm:240,flangeBoltHoleMm:20,flangeBoltCount:8,flangeBoltClockDeg:0}};
+ const record=buildSolidGeometryPacket([c],{}, {render:true}).records[0],mesh=buildFlangeDraft(c,'NavisDark');
+ assert.match(record.geometryBasis,/bolt holes/);assert.deepEqual(record.geometries[0].positions,mesh.geometry.attributes.position.array);assert.deepEqual(Array.from(record.geometries[0].indices),Array.from(mesh.geometry.index.array));assert.ok(wallVolume(mesh.geometry)>0);
+ const bad={...c,geometry:{...c.geometry,ep2:{x:0,y:0,z:30},flangeBoltClockDeg:undefined}};
+ assert.equal(buildSolidGeometryPacket([bad],{}, {render:true}).records[0].fallback,true);assert.notEqual(buildFlangeDraft(bad,'NavisDark').geometry?.userData.physicalWall,true);
+});

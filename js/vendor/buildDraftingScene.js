@@ -162,13 +162,8 @@ export function buildFlangeDraft(comp, theme) {
   // Explicit plate dimensions only: no assumption that nominal bore is ID.
   // A blind flange is not a through-bore flange.
   if(comp.type!=='BLIND-FLANGE'&&!String(comp.attributes?.SUBTYPE||'').toUpperCase().includes('BLIND')&&outer>hole&&hole>0&&plateThickness>0&&g.ep1&&g.ep2){
-   const a=toVec3(g.ep1),b=toVec3(g.ep2);
-   const detailed=hubFlange(a,b,{od:mmToScene(outer),bore:mmToScene(hole),plate:mmToScene(plateThickness),hubBase:mmToScene(Number(g.flangeHubBaseOdMm)),hubEnd:mmToScene(Number(g.flangeHubEndOdMm)),hubLength:mmToScene(Number(g.flangeHubLengthMm)),boltCircle:mmToScene(Number(g.flangeBoltCircleMm)),boltHole:mmToScene(Number(g.flangeBoltHoleMm)),boltCount:Number(g.flangeBoltCount),clock:g.flangeBoltClockDeg==null?NaN:Number(g.flangeBoltClockDeg)},fittingPolicy.flangeRadialSegments);
-   if(detailed){const mesh=new THREE.Mesh(detailed,new THREE.MeshStandardMaterial({color:themeColor(theme,'flange')}));setUserData(mesh,comp);return mesh;}
-   if(Math.abs(a.distanceTo(b)-mmToScene(plateThickness))<=1e-6*Math.max(1,mmToScene(plateThickness))){
-    const geo=wallGeometry(flangePlateBuffers(comp,fittingPolicy));
-    if(geo){geo.userData.geometryBasis='dimensioned annular flange plate; hub and bolt holes not inferred';const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'flange')}));setUserData(mesh,comp);return mesh;}
-   }
+   const geo=wallGeometry(flangePlateBuffers(comp,fittingPolicy));
+   if(geo){const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'flange')}));setUserData(mesh,comp);return mesh;}
   }
   // Prefer real PipeData dimensions when the enrichment bridge resolved them;
   // fall back to the bore-multiplier approximation otherwise.

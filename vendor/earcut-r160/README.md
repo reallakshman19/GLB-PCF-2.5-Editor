@@ -1,0 +1,1 @@
+Pinned source: https://github.com/mrdoob/three.js/blob/r160/src/extras/Earcut.js (port of Mapbox earcut v2.2.4). Same algorithm used by the existing Three.js ShapeUtils; blank lines compacted only. Worker-safe local ESM avoids document import maps and additional network dependencies. Both upstream licenses retained.
