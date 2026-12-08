@@ -5,6 +5,7 @@
 
 import { AnchorRoles } from './anchor-roles.js';
 import { clonePoint3, midpointPoint3, toPoint3 } from './point3.js';
+import { physicalGeometryFields } from '../engineering/physical-dimensions.js';
 
 export const GEOMETRY_VIEW_VERSION = 'M1-GEOMETRY-VIEW-1.0.0';
 
@@ -114,7 +115,25 @@ function deriveGuidePoints(mappedAnchors) {
   return points;
 }
 
+// Typed source anchors are never interchangeable. In particular, an absent
+// EP1 cannot be reconstructed from EP2 or a fitting construction point.
+function deriveExplicitGeometry(mappedAnchors) {
+  const pick = (...roles) => {
+    const a = pickAnchorByRoles(mappedAnchors, roles);
+    return a ? clonePoint3(a.point) : null;
+  };
+  return {
+    ep1: pick(AnchorRoles.EP1, AnchorRoles.RUN_IN),
+    ep2: pick(AnchorRoles.EP2, AnchorRoles.RUN_OUT),
+    cp: pick(AnchorRoles.CP),
+    bp: pick(AnchorRoles.BRANCH_OUT),
+    origin: pick(AnchorRoles.ORIGIN, AnchorRoles.SUPPORT_ORIGIN, AnchorRoles.ANNOTATION_ORIGIN),
+    points: deriveGuidePoints(mappedAnchors),
+  };
+}
+
 function deriveGeometryByType(component, mappedAnchors) {
+  if (component?.derived?.sourceAnchorRolesExplicit === true) return deriveExplicitGeometry(mappedAnchors);
   const type = String(component?.type || '').toUpperCase();
   if (type === 'LINE' || type === 'PIPE') return deriveLinear(mappedAnchors);
   if (['VALVE','FLANGE','REDUCER','REDUCER-CONCENTRIC','REDUCER-ECCENTRIC','GASKET','COUPLING','UNION','STRAINER','FILTER'].includes(type)&&mappedAnchors.some(a=>a.role===AnchorRoles.EP1)&&mappedAnchors.some(a=>a.role===AnchorRoles.EP2))return deriveLinear(mappedAnchors);
@@ -181,7 +200,7 @@ export function componentToGeometryView(component, graph) {
   const attributes = safeObj(component?.attributes);
   const derived = safeObj(component?.derived);
   const geometry = {
-    origin: deriveOrigin(raw),
+    origin: derived.sourceAnchorRolesExplicit && !raw.origin && !raw.ep1 && !raw.ep2 && !raw.cp && !raw.bp ? null : (derived.sourceAnchorRolesExplicit && !raw.origin && !raw.ep1 && raw.ep2 && !raw.cp ? clonePoint3(raw.ep2) : deriveOrigin(raw)),
     ep1: raw.ep1 || null,
     ep2: raw.ep2 || null,
     cp: raw.cp || null,
@@ -199,6 +218,7 @@ export function componentToGeometryView(component, graph) {
   }
 
   copyPipeDataDimensions(geometry, derived);
+  Object.assign(geometry, physicalGeometryFields(derived.engineeringGeometry || {}));
 
   if (['ARC', 'ELBOW', 'BEND'].includes(String(component?.type || '').toUpperCase())) {
     copyCurveDerivedFields(geometry, component);

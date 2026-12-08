@@ -534,3 +534,20 @@ test('span replacement preserves endpoint IDs, physical properties and unresolve
 
 import './engineering-b2-runtime.smoke.mjs';
 import './engineering-b3-quantities.smoke.mjs';
+
+
+// IR-R01 independent source-to-output challenges.
+import {pcfComponentsToCeg as irPcfCeg} from '../formats/pcf/pcf-to-ceg.js';
+import {writeEngineeringPcf as irWritePcf} from '../formats/pcf/engineering-pcf-writer.js';
+test('IR source roles never invent missing endpoints or origin',()=>{
+ const ep2={x:120,y:10,z:20};const r=irPcfCeg([{id:'p',type:'PIPE',geometry:{ep2}},{id:'s',type:'SUPPORT',geometry:{origin:{x:10,y:20}}}]);
+ assert.equal(r.components[0].geometry.ep1,null);assert.deepEqual(r.components[0].geometry.ep2,ep2);
+ assert.equal(r.graph.components.s.anchorIds.length,0);assert.equal(r.components[1].geometry.origin,null);
+ assert.ok(r.components[1].metadata.warnings.includes('SOURCE_COORDINATES_UNRESOLVED'));
+});
+test('IR explicit physical geometry survives CEG projection; unresolved reducer outlet is not fabricated',()=>{
+ const c={id:'r',type:'REDUCER',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:200,y:0,z:0},bore:150,odMm:168.3,wallThicknessMm:7.11,reducerSmallOdMm:114.3,reducerSmallWallThicknessMm:6}};
+ const r=irPcfCeg([c]),g=r.components[0].geometry;assert.equal(g.odMm,168.3);assert.equal(g.wallThicknessMm,7.11);assert.equal(g.reducerSmallOdMm,114.3);assert.equal(g.reducerSmallWallThicknessMm,6);
+ const file=irWritePcf(r.graph);assert.match(file.text,/END-POINT 200 0 0\n/);assert.ok(file.warnings.some(w=>w.includes('outlet bore unavailable')));
+ r.graph.components.r.attributes.BRANCH_SIZE='100';assert.match(irWritePcf(r.graph).text,/END-POINT 200 0 0 100\n/);
+});

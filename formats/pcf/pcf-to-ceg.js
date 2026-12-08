@@ -9,13 +9,11 @@ import { createComponent } from '../../core/ceg/canonical-component.js';
 import { defaultCapabilities } from '../../core/ceg/capabilities.js';
 import { AnchorRoles } from '../../core/geometry/anchor-roles.js';
 import { graphToGenericComponents } from '../../core/geometry/geometry-view.js';
+import { physicalGeometryFields } from '../../core/engineering/physical-dimensions.js';
 
 function normalizePoint(value) {
-  return {
-    x: Number(value?.x ?? 0),
-    y: Number(value?.y ?? 0),
-    z: Number(value?.z ?? 0),
-  };
+  if (!value || !['x','y','z'].every(k => (typeof value[k] === 'number' || (typeof value[k] === 'string' && value[k].trim() !== '')) && Number.isFinite(Number(value[k])))) return null;
+  return { x:Number(value.x), y:Number(value.y), z:Number(value.z) };
 }
 
 function geometryRoleForType(type) {
@@ -43,10 +41,7 @@ function buildComponentAnchors(component) {
   if (!points.length && geometry.origin) {
     points.push({ role: originRoleForType(component.type), point: normalizePoint(geometry.origin) });
   }
-  if (!points.length) {
-    points.push({ role: originRoleForType(component.type), point: { x: 0, y: 0, z: 0 } });
-  }
-  return points;
+  return points.filter(p => p.point !== null);
 }
 
 /**
@@ -89,7 +84,11 @@ export function pcfComponentsToCeg(components, options) {
       rawAttributes: { ...(component.metadata?.source || {}) },
       derived: {
         bore: component.geometry?.bore ?? null,
+        sourceAnchorRolesExplicit: true,
+        // Catalog enrichment must not replace authored physical dimensions.
+        engineeringGeometry: physicalGeometryFields(component.geometry || {}),
       },
+      diagnostics: [...(component.metadata?.warnings || []), ...(anchorSpecs.length ? [] : ['SOURCE_COORDINATES_UNRESOLVED'])],
       capabilities: defaultCapabilities(component.type),
       sourceRef: {
         format: 'PCF',

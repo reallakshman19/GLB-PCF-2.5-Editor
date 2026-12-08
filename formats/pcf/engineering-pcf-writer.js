@@ -14,7 +14,9 @@ export function writeEngineeringPcf(graph){
   const anchors=(c.anchorIds||[]).map(id=>graph.anchors[id]).filter(Boolean);
   const at=(...roles)=>anchors.find(a=>roles.includes(a.role)&&finite(a.point))?.point;
   const a=at('EP1','RUN_IN'),b=at('EP2','RUN_OUT'),branch=at('BRANCH_OUT'),center=at('CP'),origin=at('ORIGIN','SUPPORT_ORIGIN','ANNOTATION_ORIGIN');
-  const runBore=bore(c.derived?.bore??attrs.BORE??attrs.SIZE),branchBore=bore(attrs['BRANCH_SIZE']??attrs['BRANCH-SIZE']);
+  const runBore=bore(c.derived?.bore??attrs.BORE??attrs.SIZE),branchBore=bore(c.derived?.branchBore??attrs.BRANCH_BORE??attrs['BRANCH_SIZE']??attrs['BRANCH-SIZE']);
+  const reducer=type.includes('REDUCER'),outletBore=reducer?branchBore:runBore;
+  if(reducer&&!outletBore)warnings.push(c.id+': reducer outlet bore unavailable');
   if(!a&&!b&&!origin&&!center){warnings.push(c.id+': no exportable coordinate');continue;}
   if(!runBore&&['PIPE','TEE','VALVE','FLANGE','REDUCER','ELBOW','BEND'].includes(type))warnings.push(c.id+': bore unavailable');
   if(type==='TEE'&&(!branch||!branchBore))warnings.push(c.id+': branch geometry or bore unavailable');
@@ -22,13 +24,14 @@ export function writeEngineeringPcf(graph){
   const entry=[type],add=(k,v)=>{if(v!==null&&v!==undefined&&v!=='')entry.push('    '+k+' '+clean(v));};
   // Preserve actual coordinates and never synthesize an absent endpoint.
   if(a)add('END-POINT',point(a)+(runBore?' '+runBore:''));
-  if(b)add('END-POINT',point(b)+((type.startsWith('REDUCER')?branchBore||runBore:runBore)?' '+(type.startsWith('REDUCER')?branchBore||runBore:runBore):''));
+  if(b)add('END-POINT',point(b)+(outletBore?' '+outletBore:''));
   if(center)add('CENTRE-POINT',point(center));
   if(branch)add('BRANCH1-POINT',point(branch)+(branchBore?' '+branchBore:''));
   if(origin&&!a&&!b)add('CO-ORDS',point(origin)+(runBore?' '+runBore:''));
   if(runBore)add('BORE',runBore);
+  if(c.derived?.engineeringGeometry&&Object.keys(c.derived.engineeringGeometry).length)add('ENGINEERING-GEOMETRY',JSON.stringify(c.derived.engineeringGeometry));
   add('ENGINEERING-ID',c.id);
-  for(const [k,v] of Object.entries(attrs))if(keyOk(k)&&!geometryKeys.has(k)&&k!=='ENGINEERING-ID'&&!['UNITS-BORE','UNITS-CO-ORDS','UNITS-WEIGHT'].includes(k)&&['string','number','boolean'].includes(typeof v))add(k,v);
+  for(const [k,v] of Object.entries(attrs))if(keyOk(k)&&!geometryKeys.has(k)&&!['ENGINEERING-ID','ENGINEERING-GEOMETRY','ENGINEERING-ATTRIBUTES'].includes(k)&&!['UNITS-BORE','UNITS-CO-ORDS','UNITS-WEIGHT'].includes(k)&&['string','number','boolean'].includes(typeof v))add(k,v);
   if(Object.keys(attrs).length)add('ENGINEERING-ATTRIBUTES',JSON.stringify(attrs));
   lines.push(...entry);
  }
