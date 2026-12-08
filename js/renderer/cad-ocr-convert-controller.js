@@ -49,7 +49,7 @@ export class CadOcrConvertController {
     this._previewGroup = new this.THREE.Group();
     this._previewGroup.name = 'CadOcrPreviewOverlay';
     this._previewGroup.visible = false;
-    this.renderer.addOverlayGroup?.(this._previewGroup);
+    this.renderer.addOverlayGroup?.(this._previewGroup,{cadOnly:true});
   }
 
   isToolActive() {

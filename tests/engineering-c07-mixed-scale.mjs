@@ -36,7 +36,7 @@ export async function runMixedApplicationScale(context,address){
     await probe('3dProfilePublished');const ready=now();while(r._liveFittings?.running||r._liveFittings?.pending.size){if(now()-ready>120000)throw Error('Fitting publication did not finish within measurement window');await new Promise(resolve=>setTimeout(resolve,100));}
     const fittingReadyMs=now()-ready;r.renderNow();const fittingOverview=r._componentRoots.overview?.visibleCount??0;
      const labelPolicy=r._labelPublication.policy,skippedBefore=r._labelPublication.stats.skipped;r.renderNow();
-     if(!labelPolicy?.dedicated||!r._labelPublication.stats.scanned||r._labelPublication.stats.skipped<=skippedBefore)throw Error('Production piping label virtualization not active');
+     if(!labelPolicy?.dedicated||!r._labelPublication.stats.scanned||r._labelPublication.stats.skipped<=skippedBefore)throw Error('Production piping label virtualization not active: '+JSON.stringify({dedicated:labelPolicy?.dedicated,domain:r._lastDomain?.name,cad:r._isCadMode,overlays:[...r._externalOverlays].map(g=>({name:g.name,cadOnly:r._cadOnlyOverlays.has(g),visible:g.visible})),stats:r._labelPublication.stats,skippedBefore}));
     const physicalShapes=new Set();let physicalFittings=0;for(const c of components){const mesh=[...(r._componentRoots.roots.get(c.id)||[])].find(n=>n.isMesh);if(!mesh?.geometry.userData.physicalWall)throw Error('Mixed detailed physical fitting not published: '+c.id);physicalShapes.add(mesh.geometry);physicalFittings++;}
     await probe('fittingsPublished');const warmStart=now(),warm=await e.warmActiveRoute({foreground:true}),warmMs=now()-warmStart,authorityWarmProfile=e.getAuthorityWarmProfile?.(),edits=[];
     await probe('authorityReady');

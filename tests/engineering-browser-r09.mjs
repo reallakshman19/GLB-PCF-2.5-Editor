@@ -196,7 +196,8 @@ try{
   const note={id:'authored-note',type:'MESSAGE-SQUARE',geometry:{origin:{x:0,y:0,z:0}},attributes:{},metadata:{squareText:'authored note'}};
   const require=(ok,msg)=>{if(!ok)throw Error(msg);};
   try{renderer.loadComponents([...supports,note],domain,false);renderer.renderNow();const lp=renderer._labelPublication;
-   require(!grip.group.visible&&!renderer.hasPipingOverlays(),'CAD overlay changed piping frame policy');
+   require(!grip.group.parent.visible&&!renderer.hasPipingOverlays(),'CAD overlay changed piping frame policy');
+   const preview=new (renderer.getThree().Group)();preview.visible=false;renderer.addOverlayGroup(preview,{cadOnly:true});renderer._isCadMode=true;renderer._syncCadOverlays();require(preview.parent.visible&&!preview.visible,'CAD owner activation overrides tool visibility');renderer._isCadMode=false;renderer._syncCadOverlays();renderer.removeOverlayGroup(preview);require(!preview.parent,'CAD preview owner not released');
    require(lp.supports.size===100&&lp.active.size===1,'Support label virtualization lost authored labels or failed grouping');
    require(renderer._labelGroup.children.some(x=>x.element?.textContent==='authored note'),'Explicit annotation removed');
    const passes=lp.stats.passes;renderer.renderNow();require(lp.stats.passes===passes&&lp.stats.skipped>0,'Unchanged label publication repeated');

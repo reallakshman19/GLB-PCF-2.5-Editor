@@ -78,7 +78,7 @@ export class CadAnnotateController {
     this._previewGroup = new this.THREE.Group();
     this._previewGroup.name = 'CadAnnotatePreview';
     this._previewGroup.visible = false;
-    this.renderer.addOverlayGroup?.(this._previewGroup);
+    this.renderer.addOverlayGroup?.(this._previewGroup,{cadOnly:true});
   }
 
   attachEvents(container) {
