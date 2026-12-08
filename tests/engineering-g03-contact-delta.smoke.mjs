@@ -104,3 +104,11 @@ test('G03E4 GF03 unused new mesh cannot bypass worker asset ownership or consume
  const q=encoder.prepare({...snap([]),canonicalDelta:true});q.delta.addedAssets.push(['unowned',g]);
  assert.throws(()=>store.apply(q.delta),/Unreferenced new contact mesh/);assert.equal(store.revision,1);assert.equal(store.assets.size,1);
 });
+
+// A sender that forgets last-reference retirement must not accumulate orphan geometry.
+test('G03E4 IR01 omitted retirement leaves revision and shared ownership unchanged',()=>{
+ const store=new SnapshotDeltaStore(),encoder=new SnapshotDeltaEncoder(),p=encoder.prepare(snap([entity('a'),entity('b')]));store.apply(p.delta);p.commit();
+ const q=encoder.prepare({...snap([]),canonicalDelta:true,removedEntityIds:['a','b']});assert.equal(q.delta.retired.length,1);
+ assert.throws(()=>store.apply({...q.delta,retired:[]}),/must be retired/);assert.equal(store.revision,1);assert.equal(store.references.get('mesh-1'),2);assert.equal(store.assets.size,1);assert.equal(store.entities.size,2);
+ store.apply(q.delta);q.commit();assert.equal(store.revision,2);assert.equal(store.assets.size,0);assert.equal(store.references.size,0);assert.equal(store.entities.size,0);
+});

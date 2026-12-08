@@ -9,16 +9,16 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | f045faf4d7cb9081ca2310fbc347a76ee7f2744d |
-| Current stage | G03-E3 Stage 16C — worker-native occurrence deltas and asset ownership |
-| Last completed stage | Stage 16A 253/253 runtime, 59/59 renderer, Windows and four workflows passed |
-| Engineering | Stage 16A perforated profiles and nonincident crossings; Stage 16B compact GLB; Stage 16C incremental worker registry; remaining incident folds, general mixed unions and full canonical capture deltas |
-| Validation | Stage 16B 258/258 runtime and 59/59 renderer, Windows pending at inspection; 16C five isolated checks, integrated tests pending |
-| Current blocker | None; local repository network unavailable, use existing GitHub CI |
-| Exact next action | Reconcile Stage 16C exact-head CI; canonical capture deltas, mixed-material arbitrary unions, streaming native I/O |
+| Reviewed HEAD | bb43ed9d1cafe8c1898d9003338dd212534679d3 (tested parent; this commit adds IR01 correction) |
+| Current stage | G03-D4/E4 Stage 17D — ownership review corrective test |
+| Last completed stage | Stage 17C production runtime/renderer 338/338; prior Windows original OBJ test passed; extended Windows test rerun pending |
+| Engineering | Incident folds, heterogeneous indexed mesh/prism unions, canonical local delta capture, configurable retained worker memory and selected pair recapture implemented |
+| Validation | bb43ed9d 276/276 runtime + 62/62 renderer; extended browser pending; this correction pending exact-head CI |
+| Current blocker | No operational blocker; distinct IR reviewer not yet assigned; absolute peak heap not measured |
+| Exact next action | Reconcile exact-head CI; separate reviewer Stage 1 cold return then Stage 2 candidate review; stress peak memory and native streaming |
 
 ### Handover in 60 seconds
-Stage 16A all 312 runtime/renderer tests, Windows and four workflows passed. Stage 16B actual 317/317 runtime/renderer, GLB compact 50,740 bytes vs legacy 244,464, Windows pending. Stage 16C replaces whole-worker registry copy/validation with persistent refcounts, current-revision view, indexed occurrence/link updates, serialized worker requests. Integrated CI pending. Full renderer capture still scans source signatures, incident folds and heterogeneous arbitrary solid unions remain, native I/O not fully streamed. No merge.
+G03-D4/E4 production code implemented. 08ec8d3 runtime and renderer 338/338; 08ec8d3 extended Windows failed because diagnostics overlaid Runtime settings. bb43ed9d corrects test navigation, 338/338, Windows pending at inspection. Stage 17D source review found missing last-reference retirement check; corrective regression added. Model/edit/save/export remain available, numerical uncertainty advisory. Do not infer full application O(delta), peak heap cap or independent acceptance. Highest remaining risk: initial capture memory and arbitrary mixed-solid numerical robustness. Separate OnBoard IR reviewer must derive Stage 1 from original source before opening candidate. No merge.
 
 ## 1. Mission and engineering intent
 Preserve physical connectivity and deterministic transactions while eliminating unnecessary work during local edits at large model scale. Reuse current authority, command kernels, dependency hints and history contract; retain legacy input compatibility until callers are reconciled. Do not invent engineering dimensions, add operational gates, or change CI requirements. No merge authorization.
@@ -42,7 +42,10 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 | G03-D perforated support and nonincident crossings | P0 | VALIDATED | 16A | Five actual integrated tests, 312/312 runtime/renderer, Windows and four workflows passed |
 | G04 compact editable GLB I/O | P0 | VALIDATED | 16B | 317/317 runtime/renderer, all five native/worker tests, Windows pending |
 | G03-E3 worker-native delta ownership | P0 | IMPLEMENTED | 16C | Five isolated checks, integrated 10k and browser tests pending |
-| G03-D/E remaining and G04–G05 | P0/P1 | NOT_STARTED | 13A | General physical junctions, area basis, incremental solid-contact analysis, bounded I/O and render ownership |
+| G03-D4 incident-face intersections | P0 | VALIDATED | 17C | Actual incident/acute sliver controls; arbitrary near-tolerance stress pending |
+| G03-D4 heterogeneous solid unions | P0 | VALIDATED | 17C | Pair/triple material volume, open tetra negative, native roundtrip and packet/renderer parity |
+| G03-E4 canonical capture and retention | P0 | IN_PROGRESS | 17D | Local 2/100, unchanged 0/10k sender; zero-retention worker Boolean; final browser + omitted retirement check pending |
+| G04-D/E, G05 and peak-work scale | P0/P1 | NOT_STARTED | 17D | Bounded native I/O, renderer ownership and measured peak work remain |
 
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
@@ -58,6 +61,10 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 | IMP-003 | Improvement | P0 | ACCEPTED | General junction geometry and common physical solid basis | Yes |
 | IMP-004 | Improvement | P0 | ACCEPTED | Persistent incremental solid-contact index and pair invalidation; pipe-pipe physical overlap coverage | Yes |
 | QST-002 | Question | P0 | INVESTIGATING | Repeated property substitution/template density and fill ownership | Yes |
+| ISS-017 | Defect | P0 | IMPLEMENTED | Missing retirement of last-referenced existing asset could accumulate orphan meshes | Yes |
+| RISK-017 | Risk | P0 | INVESTIGATING | Initial/full fallback capture and Boolean working memory exceed retained-mesh budget | Yes |
+| RISK-018 | Risk | P0 | INVESTIGATING | Near-tolerance incident geometry and rotated/perforated conflicting-material partitions require independent adversarial benchmarks | Yes |
+| DEC-017 | Decision | P0 | ACCEPTED | Exact authored material partition, conflict unresolved; no arbitrary material winner | Yes |
 
 ### ISS-001 / IMP-001 / IMP-002
 Stage 1 source evidence: editor/reconcile-topology.js constructs old/next maps for every changed route array; editor/route-history-delta.js scans same-order collections and replays via filter/splice; editor/normalized-model-store.js rebuilds positions for each changed array; live-authority-worker.js computes publication from the same before/after states after recording history. Chosen strategy: trusted immutable fixed-position replacement receipts created by production mutators, reuse only when exact predecessor matches, fall back for arbitrary topology changes. Alternative full map rewrite rejected for this increment because existing ordered route APIs and durable format depend on arrays. Validate fixed edits, real deletion, arbitrary reorder, unrelated reference identity, exact worker receipt and legacy recovery. No performance speedup claimed before measurement.
@@ -250,3 +257,23 @@ Parent 07a823d51738e63cc5ddf121934ca12cb2f59c6d: triple-overlap tests passed aft
 
 ### Stage 17C corrective memory ownership
 Parent d312461c89f624caa1d55e76360c2f45360dece1. Prior 07a823d Windows D-drive successfully exported the expected 0.0004 m³ OBJ; all mixed triple tests passed. Open mesh source accepts structurally valid raw triangle lists for advisory display before closed-shell validation. Geometry worker local origin and support rendering cache path reconciled. Clear completed UI handlers (avoid closure retention of full capture), reject unreferenced assets, zero retention releases even empty registry. Boolean recapture restricts geometry to the requested current source pair except legacy colliding insulation namespace (full exact path), and transfers only selected pair. Added actual settings UI zero-retention export regression and malformed unowned asset control. CI pending. No merge.
+
+
+## Stage 17D — exposed OnBoard IR reconciliation and corrective retirement
+Source basis: original R02 text reopened (1169 lines; previous verified raw SHA-256 in Mission Control). R02 W07 analysis, lazy workers, bounded yielding (lines 126–130, 188–190, 235–237), dependency localization (338), single mutation authority (645–692), cache memory budgets and avoiding whole-model transport (743–757), reuse geometry engines (911). Reopened Common onboard-ir SKILL, PROTOCOL, METHODOLOGY, CHECKLIST and Stage 1/2 and findings templates. **Review status SELF_REVIEW, EXPOSED**: implementation principal has seen candidate and tests. No separate reviewer assigned or Stage 1 cold return received. This is not independent acceptance.
+
+### Exact tested evidence and first divergence
+08ec8d36f460affeef6e5f99bf01af43dc1ff696 [runtime](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48134102317/job/147717802893): 276/276, renderer 62/62, CAD/Phase/Pages success. Windows job 147717803204 failed new zero-retention UI sequence (open diagnostics intercepted settings click); did not establish zero-retention browser export. bb43ed9d1cafe8c1898d9003338dd212534679d3 fixes navigation only; [runtime](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48134796202/job/147720274113) 276/276 + 62/62. New Windows result pending at inspection. Earlier 07a823d Windows exported support intersection 0.00040000000894069646 m³ vs 0.0004 and retained source two components. Earlier triple failures corrected through shared edge exact plane and scale-dependent clipping; invalid open mesh rendered advisory. Do not hide prior failures.
+
+| Review level | Source / actual evidence | Surviving wrong case / disposition |
+|---|---|---|
+| L1 UI / interoperability | Actual renderer parity, authored prism/indexed mesh packet origin and volumeEligible flag; PCF/UXML/DXF application roundtrip; Windows prior OBJ and current navigation correction | Third-party reading custom PCF/UXML fields and arbitrary mesh export not independently proved. Zero-retention extended browser exact-head pending. |
+| L2 engineering data | canonical-solid-capture.js and route-group-reconciler.js use existing dependency keys, sender only IDs/signatures, receiver validates changed refs. 100-pipe local edit 2; unchanged capture 0; 10k sender unchanged zero scans/bytes. | ISS-017: receiver accepted zero-reference existing asset when sender omitted retirement. Fix checks changed counts only before mutation; actual regression IR01 asserts atomic failure and subsequent legitimate deletion. Imported mutable references/structural edits use full exact path. |
+| L3 numerical / worker | incident-triangle-intersection.js welds shared simplex; support-solid-assembly.js partitions disjoint ownership using shared Boolean kernel; mixed pair, triple conflicts, equal triple, tetra and open-shell controls. Worker zero-retention actual unit integration produced 0.5 m³. | Near-tolerance halo, sliver/cavity and arbitrary rotated interpenetration can survive aligned tests. Retention budget counts retained raw buffers after completion, not initial-capture peak, all metadata or Boolean scratch. 500k/1m full-app contact and independent rotated-solid cases NOT_RUN. Existing local export fallback can perform heavy computation on main thread. |
+
+Hand arithmetic reconciliation: two 100×100×20 mm plates, offset 50 mm, union 0.0003 m³, overlap 0.0001 m³, exposed area 0.04 m², known disjoint mass 1.055 kg; three same material offsets 0/50/75 mm union 0.00035 m³ ×7850 =2.7475 kg; three different materials offsets 0/25/50 mm conflict 0.0002 m³; disjoint 100mm right tetra and plate mass 2.02 kg. These match producer fixtures and are not a blind independent oracle. ISS-017 new regression pending CI. No operational gate, mock or new policy default.
+
+### Separate reviewer assignment — cold packet PREPARED, NOT DELIVERED / NOT REVIEWED
+For the Owner to send to a different reviewer without this report, implementation diff, candidate results or expected values: follow Common skills/agent-work/onboard-ir. Scope G03-D4/E4, baseline 0f23eabc75e7cb8c59878d0498adb923c1ce9147, original Owner R02 source (verify custody/hash), explicit no-merge instruction. Stage 1: derive topology, multi-material union ownership, canonical invalidation and memory lifetime from baseline and original source; choose at least 3 critical and 2 general falsifiers with independent expected results per workstream. Return sealed Stage 1 in PR #29 before requesting candidate exposure. Stage 2: review actual latest head against sealed expectations, all three levels, actual browser and native outputs, preserve contradictory evidence and classify gaps. Reviewer must declare prior exposure and independence. No independent verdict claimed until actual distinct reviewer return.
+
+Next actions: (1) exact-head CI + distinct reviewer 4 workstreams × 3 levels, at least 20 independently derived checks; (2) peak-work memory/streamed I/O and 10k/100k/500k/1m scale with p95 and actual heap measurement rather than more feature additions. No merge.
