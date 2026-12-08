@@ -9,16 +9,16 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | 94d07e1c8faca7c82b2b6ca750c41389a5e1e094 |
-| Current stage | G02 Stage 11B — node support editing and macro parity |
-| Last completed stage | G02 Stage 10 |
-| Engineering | G02 implementation in progress; G01 residual debt retained |
-| Validation | Stage 10 exact head: 259/259, four workflows, independent DXF and actual Windows passed. Stage 11A/B CI pending. |
+| Reviewed HEAD | 11466d394c7104d17ef09b49d1799605df2f78d7 |
+| Current stage | G03 Stage 12A — heterogeneous support quantities |
+| Last completed stage | G02 Stage 11B |
+| Engineering | G03 implementation in progress; G01/G02 residual debt retained |
+| Validation | Stage 11B exact head: 265/265, four workflows, independent DXF and actual Windows passed. Stage 12A CI pending. |
 | Current blocker | None; local repository network unavailable, use existing GitHub CI |
-| Exact next action | Reconcile Stage 11B exact-head CI; continue G03 quantities and physical support assemblies |
+| Exact next action | Complete Stage 12B quantity grouping and material provenance; reconcile exact-head CI |
 
 ### Handover in 60 seconds
-Stage 10 fully verified. Stage 11A/B implements shared restraint editing, global/pipe-local resolved axes and radial reference rotation; Inspector and macros edit station and node-bound supports; macros share existing connected engineering operations. Highest risk: actual worker replay and legacy macro parity. Node-bound pipe-local directions remain unresolved without host span. Next: exact-head CI, G03 quantities.
+Stage 11B fully verified. Stage 12A uses exact orthogonal union cells for per-material support mass and known/unknown/conflicting volume; no guessed overlap ownership. Existing six-column parts preserved; optional authored material/density columns and schedule breakdown. Highest risk: legacy geometry/mesh compatibility and no double counting. Next: quantity grouping and density provenance, then exact-head CI.
 
 ## 1. Mission and engineering intent
 Preserve physical connectivity and deterministic transactions while eliminating unnecessary work during local edits at large model scale. Reuse current authority, command kernels, dependency hints and history contract; retain legacy input compatibility until callers are reconciled. Do not invent engineering dimensions, add operational gates, or change CI requirements. No merge authorization.
@@ -32,8 +32,9 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 | G01-F byte-aware scheduling | P0 | IN_PROGRESS | 7 | Authority transport estimated-byte backpressure implemented; other worker services remain |
 | G02-A/B | P0 | VALIDATED | 9 | 255/255, all workflows, actual Windows |
 | G02-C/D | P0 | VALIDATED | 10 | 259/259, all workflows, actual Windows |
-| G02-E/F | P0 | IN_PROGRESS | 11B | Physical restraint frames, station and node support edits, macro parity; CI pending |
-| G03–G05 | P0/P1 | NOT_STARTED | 11 | Subsequent batches |
+| G02-E/F | P0 | VALIDATED | 11B | 265/265 and all four workflows |
+| G03-A/B/C | P0 | IN_PROGRESS | 12A | Heterogeneous support material mass; CI pending |
+| G03-D/E and G04–G05 | P0/P1 | NOT_STARTED | 12 | Subsequent batches |
 
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
@@ -161,3 +162,12 @@ Missing or parallel directions remain unresolved with warnings. No force/stiffne
 | DEC-002 | Decision | P1 | ACCEPTED | Existing synchronous macro compatibility shares the same network capture/prepare/merge kernel |
 | RISK-011 | Risk | P0 | IN_PROGRESS | Node support metadata and worker history; async/sync parity |
 Inspector uses existing auxiliary authority for node-bound support edits; no second support record is created. Three further real-worker falsifiers test node-bound editing and replay, connected engineering macros and station support macro. Total six new tests across 11A/B. No hidden physical defaults. The node-bound support without explicit host segment still does not infer pipe-local orientation. General nonorthogonal junction mesh remains deferred. No solver claims or merge. Stage 11B CI pending.
+
+## 15. G03 Stage 12A — heterogeneous support material accounting
+Stage 11B 11466d394c7104d17ef09b49d1799605df2f78d7: 211 engineering + 54 renderer, independent DXF, all four workflows and Windows browser passed. [Runtime](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48101487163/job/147601698061), [Windows](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48101487163/job/147601698852).
+| ID | Type | Priority | Status | Summary |
+|---|---|---|---|---|
+| ISS-013 | Defect | P0 | IMPLEMENTED | Single density assumed for heterogeneous support parts |
+| IMP-020 | Improvement | P0 | IMPLEMENTED | Authored material and density per part, exact union volume, material-level mass and schedule |
+| RISK-012 | Risk | P0 | IN_PROGRESS | Conflicting overlap and missing density, legacy geometry and native roundtrip |
+Six-column rows retain component material/density; eight-column rows explicitly own material/density. Same material/density overlaps count once; conflicting ownership leaves overlap mass unresolved and geometry intact. Known partial mass and per-material quantities reported separately. Explicit authored dry mass retains priority. No catalog values inferred. Three new analytical and worker tests. No new operational gate. CI pending.

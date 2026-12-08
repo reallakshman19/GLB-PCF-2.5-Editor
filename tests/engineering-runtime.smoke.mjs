@@ -317,3 +317,5 @@ import './engineering-g02-branch-replacement.smoke.mjs';
 import './engineering-g02-direction-spec.smoke.mjs';
 
 import './engineering-g02-restraints.smoke.mjs';
+
+import './engineering-g03-quantities.smoke.mjs';

@@ -14,7 +14,7 @@ export const QUANTITY_FIELDS=['metalVolumeM3','capacityM3','externalAreaM2','ins
 export function componentQuantities(c){
  const a=c.attributes||{},g=c.geometry||{},q=Object.fromEntries(QUANTITY_FIELDS.map(k=>[k,null]));
  const density=positive(a['MATERIAL-DENSITY-KG-M3']),fluid=nonnegative(a['FLUID-DENSITY-KG-M3']),insDensity=positive(a['INSULATION-DENSITY-KG-M3']),thickness=nonnegative(a['INSULATION-THICKNESS']);
- const explicitMass=nonnegative(a['DRY-MASS-KG']);
+ const explicitMass=nonnegative(a['DRY-MASS-KG']);let assembly=null;
  if(c.type==='PIPE'){
   const mm=distance(g.ep1,g.ep2),od=positive(g.odMm),wall=positive(g.wallThicknessMm);
   if(mm!==null&&mm>0&&od!==null){
@@ -47,12 +47,13 @@ export function componentQuantities(c){
    }
   }
  }else if(c.type==='SUPPORT'){
-  const assembly=supportAssembly(c);if(assembly){q.metalVolumeM3=assembly.metalVolumeM3;q.externalAreaM2=assembly.externalAreaM2;}
+  assembly=supportAssembly(c);if(assembly){q.metalVolumeM3=assembly.metalVolumeM3;q.externalAreaM2=assembly.externalAreaM2;}
   const plate=supportPlateProfile(c);if(plate){const {length:l,width:w,thickness:t}=plate;q.metalVolumeM3=l*w*t/1e9;q.externalAreaM2=2*(l*w+l*t+w*t)/1e6;}
  }
  const fitting=fittingQuantities(c);if(fitting)Object.assign(q,fitting);
  if(hasFittingInsulationKernel(c)){if(thickness===0)q.insulationVolumeM3=0;else if(thickness>0)q.insulationVolumeM3=fittingInsulationVolume(c);}
- if(density!==null&&q.metalVolumeM3!==null){q.modeledMetalMassKg=q.metalVolumeM3*density;
+ if(assembly){q.modeledMetalMassKg=assembly.modeledMetalMassKg;q.dryMassKg=assembly.modeledMetalMassKg;}
+ else if(density!==null&&q.metalVolumeM3!==null){q.modeledMetalMassKg=q.metalVolumeM3*density;
   // Section-defined valve bodies omit actuator, bonnet and other trim.
   // Model metal mass is not a declaration of complete equipment dry mass.
   if(!isValve(c))q.dryMassKg=q.modeledMetalMassKg;
