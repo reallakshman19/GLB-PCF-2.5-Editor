@@ -1,4 +1,5 @@
 import {buildInsulationExport} from './engineering-insulation-solid.js';
+import {EngineeringLabelPublication} from './engineering-label-publication.js';
 import { publishSceneFrame } from './scene-frame-publication.js';
 import {pipeBatchOptions,pipeLineOptions} from './engineering-insulation.js';
 import {LiveFittingGeometry} from './live-fitting-geometry.js';
@@ -63,7 +64,7 @@ export class SceneRenderer {
     this._scene.add(dirLight);
 
     this._meshGroup = new THREE.Group();
-    this._labelGroup = new THREE.Group();
+    this._labelGroup = new THREE.Group();this._labelPublication=new EngineeringLabelPublication(this._labelGroup);
     this._symbolGroup = new THREE.Group();
     this._previewGroup = new THREE.Group();
     this._previewGroup.renderOrder = 999;
@@ -321,7 +322,7 @@ export class SceneRenderer {
     this._liveFittings?.clear();
     if(keepReference)this._glbReference.detach();else this._glbReference.clear();
     this._renderDirty=true;this._lastHudPreviewState=null;this._pipeBatches.clear();this._hoverHighlighter?.clear();
-    this._highlighter?.clear();
+    this._highlighter?.clear();this._labelPublication.clear(root=>this._disposeObjectTree(root));
     [this._meshGroup, this._labelGroup, this._symbolGroup, this._previewGroup].forEach((group) => {
       while (group.children.length > 0) {
         const child = group.children[0];
@@ -429,8 +430,10 @@ export class SceneRenderer {
     const threshold = Math.max(0.05, Math.abs(pixelSize) * 8);
     raycaster.params.Line.threshold = threshold;
     raycaster.params.Points.threshold = threshold;
-    raycaster.setFromCamera({ x: ndcX, y: ndcY }, this._camera);
-    this._pipeBatches.flushBounds();const intersects = raycaster.intersectObjects([...this._meshGroup.children, ...this._symbolGroup.children], true);
+    this._camera.updateMatrixWorld();raycaster.setFromCamera({x:ndcX,y:ndcY},this._camera);
+    this._pipeBatches.flushBounds();const candidates=this._pipeBatches.pickCandidates?.(raycaster);
+    const meshRoots=candidates?this._meshGroup.children.filter(root=>!root.userData?.engineeringPipeOverview&&(!this._pipeBatches.byMesh.has(root)||candidates.has(root))):this._meshGroup.children;
+    const intersects = raycaster.intersectObjects([...meshRoots, ...this._symbolGroup.children], true);
     if (intersects.length > 0) {
       const first=!this._isCadMode&&this._visualProfile!=='3d'&&this._pipeBatches.size?rankEngineeringLineHit(intersects,raycaster.ray):intersects[0];
       const instance=this._pipeBatches.hit(first);if(instance)return instance;
@@ -493,12 +496,13 @@ export class SceneRenderer {
   highlight(mesh) {
     this._renderDirty=true;this._hoverHighlighter?.clear();this._pipeBatches.setHover(null);this._pipeBatches.select(mesh?.engineeringInstanceId?[mesh.engineeringInstanceId]:[]);
     this._highlighter?.highlight(mesh?.engineeringInstanceId?null:mesh);
+    this._selectedEntityIds=mesh?[mesh.engineeringInstanceId||mesh.userData?.compId||mesh.userData?.sourceEntityId].filter(Boolean):[];
   }
 
   highlightEntityIds(entityIds = []) {
     this._renderDirty=true;this._hoverHighlighter?.clear();
     this._selectedEntityIds = Array.isArray(entityIds) ? [...entityIds] : [];
-    return (this._highlighter?.highlightEntityIds(this._meshGroup,this._selectedEntityIds)||0)+this._pipeBatches.select(this._selectedEntityIds);
+    return this._highlightEngineeringIds(this._highlighter,this._selectedEntityIds)+this._pipeBatches.select(this._selectedEntityIds);
   }
 
   highlightHoverEntityId(entityId = null) {
@@ -506,7 +510,14 @@ export class SceneRenderer {
       this._hoverHighlighter?.clear();this._pipeBatches.setHover(null);
       return 0;
     }
-    return (this._hoverHighlighter?.highlightEntityIds(this._meshGroup,[entityId])||0)+this._pipeBatches.setHover(entityId);
+    return this._highlightEngineeringIds(this._hoverHighlighter,[entityId])+this._pipeBatches.setHover(entityId);
+  }
+
+  _highlightEngineeringIds(highlighter,ids){
+    if(!highlighter)return 0;
+    if(this._isCadMode||this._lastDomain?.name!=='piping')return highlighter.highlightEntityIds(this._meshGroup,ids);
+    const roots=[];for(const id of ids){if(this._pipeBatches.entries.has(id))continue;const owned=this._componentRoots.roots.get(id);if(!owned)return highlighter.highlightEntityIds(this._meshGroup,ids);for(const root of owned)if(root.parent===this._meshGroup)roots.push(root);}
+    return highlighter.highlightEntityIds({children:roots},ids);
   }
 
   projectWorldToNdc(x, y, z = 0) {

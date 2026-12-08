@@ -10,6 +10,7 @@ export const RUNTIME_SETTINGS=Object.freeze({
  authorityTimeoutMs:{label:'Authority response timeout (ms)',initial:15000,min:100,max:600000},
  preparationTimeoutMs:{label:'Preparation response timeout (ms)',initial:5000,min:100,max:600000},
  projectTimeoutMs:{label:'Project storage timeout (ms)',initial:10000,min:100,max:600000},
+ supportLabelSpacingPx:{label:'Support label screen spacing (px, 0 show all)',initial:24,min:0,max:256},
  fittingOverviewThresholdPx:{label:'3D fitting/support overview below pixels (0 disabled)',initial:2,min:0,max:16},
  pipeOverviewThresholdPx:{label:'3D pipe overview diameter below pixels (0 disabled)',initial:1,min:0,max:8},
  pipeFarThresholdPx:{label:'3D pipe medium-detail diameter below pixels',initial:3,min:1,max:32},

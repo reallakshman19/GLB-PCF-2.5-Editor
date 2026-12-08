@@ -188,6 +188,22 @@ try{
  },result.projectId);
  assert.equal(recovery.before,1000);assert.equal(recovery.redo,true);assert.equal(recovery.after,2000);assert.equal(recovery.reference,'equipment.glb');assert.equal(recovery.binaryBytes,result.referenceBytes);assert.deepEqual(errors,[]);
  console.log('R10_BROWSER '+JSON.stringify({...result,recovery,chromiumVersion:browser.version()}));
+ const labels=await page.evaluate(async()=>{
+  const {SceneRenderer}=await import('/js/renderer/scene-renderer.js'),{buildMesh,buildLabel}=await import('/domains/piping/geometry-builder.js'),{buildSupportSymbol}=await import('/domains/piping/symbol-library.js'),{createRuntimeSettings}=await import('/core/engineering/runtime-settings.js');
+  const renderer=new SceneRenderer(document.getElementById('canvas')),settings=createRuntimeSettings(),domain={name:'piping',buildMesh,buildLabel,buildSymbol:c=>c.type==='SUPPORT'?buildSupportSymbol(c):null};renderer.setEngineeringGeometryClient(null,settings);
+  const supports=Array.from({length:100},(_,i)=>({id:'label-'+i,type:'SUPPORT',geometry:{origin:{x:0,y:0,z:0}},attributes:{'SUPPORT_NAME':'S'+i},metadata:{}}));
+  const note={id:'authored-note',type:'MESSAGE-SQUARE',geometry:{origin:{x:0,y:0,z:0}},attributes:{},metadata:{squareText:'authored note'}};
+  const require=(ok,msg)=>{if(!ok)throw Error(msg);};
+  try{renderer.loadComponents([...supports,note],domain,false);renderer.renderNow();const lp=renderer._labelPublication;
+   require(lp.supports.size===100&&lp.active.size===1,'Support label virtualization lost authored labels or failed grouping');
+   require(renderer._labelGroup.children.some(x=>x.element?.textContent==='authored note'),'Explicit annotation removed');
+   const passes=lp.stats.passes;renderer.renderNow();require(lp.stats.passes===passes&&lp.stats.skipped>0,'Unchanged label publication repeated');
+   renderer.highlightEntityIds(['label-99']);renderer.renderNow();require(lp.active.has(lp.supports.get('label-99')),'Selected support label not restored');
+   settings.update({supportLabelSpacingPx:0});renderer.renderNow();require(lp.active.size===100,'Show all policy lost labels');
+   settings.update({supportLabelSpacingPx:24});renderer.setLabelsVisible(false);require(lp.active.size===0,'Hide labels failed');renderer.setLabelsVisible(true);require(lp.active.size>=1,'Restore labels failed');
+   renderer.removeComponentById('label-98');require(!lp.supports.has('label-98'),'Detached label ownership leak');renderer.clear();require(lp.supports.size===0&&renderer._labelGroup.children.length===0,'Label clear leak');return {...lp.stats};
+  }finally{renderer.dispose();}
+ });console.log('IR_LABEL_PUBLICATION '+JSON.stringify(labels));
  // Scale exercise: many bounded routes rather than a single giant route.
  for(const size of [10000,50000,100000]){
   const metrics=await page.evaluate(async size=>{

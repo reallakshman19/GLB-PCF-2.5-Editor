@@ -18,6 +18,8 @@ export class SceneSelectionHighlighter {
     return this._singleMesh;
   }
 
+  entityIds() {return this._highlightedIds.values();}
+
   hasEntityId(id) {
     return Boolean(id && this._highlightedIds.has(id));
   }

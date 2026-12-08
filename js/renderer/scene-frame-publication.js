@@ -9,8 +9,8 @@ export function publishSceneFrame(renderer) {
     renderer._renderDirty=false;renderer._engineeringFrames++;renderer._cameraRevision.capture(renderer._camera);
     // Engineering component labels are owned by the dedicated label group.
     // Keep native CAD and external overlay traversal unchanged.
-    const labelRoot=!renderer._isCadMode&&!renderer._externalOverlays.size&&renderer._lastDomain?.name==='piping'?renderer._labelGroup:renderer._scene;
-    renderer._css2dRenderer?.render?.(labelRoot, renderer._camera);
+    const protectedIds=new Set(selected);for(const highlighter of [renderer._highlighter,renderer._hoverHighlighter])for(const id of highlighter?.entityIds?.()||[])protectedIds.add(id);
+    const labelPublished=renderer._labelPublication.update(renderer,protectedIds);
     const end=performance.now(),info=renderer._renderer?.info?.render;
-    renderer._lastFrameProfile={frame:renderer._engineeringFrames,lodMs:lodEnd-start,webglSubmissionMs:submitEnd-lodEnd,labelAndCameraMs:end-submitEnd,totalCpuMs:end-start,triangles:info?.triangles??null,lines:info?.lines??null,drawCalls:info?.calls??null};
+    renderer._lastFrameProfile={frame:renderer._engineeringFrames,lodMs:lodEnd-start,webglSubmissionMs:submitEnd-lodEnd,labelAndCameraMs:end-submitEnd,labelPublished,labelStats:{...renderer._labelPublication.stats},totalCpuMs:end-start,triangles:info?.triangles??null,lines:info?.lines??null,drawCalls:info?.calls??null};
 }

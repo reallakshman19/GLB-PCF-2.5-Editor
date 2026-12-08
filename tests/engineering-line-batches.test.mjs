@@ -58,3 +58,25 @@ test('explicit OD controls individual and instanced pipe envelope; converted ben
  assert.ok(arc.getTangent(0).distanceTo(new THREE.Vector3(1,0,0))<1e-10);assert.ok(arc.getTangent(1).distanceTo(new THREE.Vector3(0,1,0))<1e-10);
  assert.equal(tangentBendCurve(a,cp,new THREE.Vector3(0,2,0)),null);mesh.geometry.dispose();mesh.material.dispose();
 });
+
+import {EngineeringPipeBatches} from '../js/renderer/engineering-pipe-batches.js';
+test('IR physical page ray index preserves exact ray hits, tolerance, long crossings, migration and deletion',()=>{
+ for(const profile of ['draft2d','stick','3d']){
+  const group=new THREE.Group(),batch=profile==='3d'?new EngineeringPipeBatches(group,{capacity:8}):new EngineeringLineBatches(group,profile,{capacity:8});
+  try{
+   for(let i=0;i<400;i++)batch.add(pipe('b'+i,i*20000));
+   const crossing=pipe('long',-1000000);crossing.geometry.ep2={x:1000000,y:0,z:0};batch.add(crossing);
+   const compare=(x,z)=>{
+    batch.flushBounds();group.updateMatrixWorld(true);const ray=new THREE.Raycaster(new THREE.Vector3(z,10,x),new THREE.Vector3(0,-1,0));ray.params.Line.threshold=.15;
+    const actual=ray.intersectObjects(group.children,false).map(h=>batch.hit(h)?.comp.id).filter(Boolean).sort();
+    const candidates=batch.pickCandidates(ray);assert.ok(candidates.size<group.children.length/5);
+    const indexed=ray.intersectObjects(group.children.filter(o=>candidates.has(o)),false).map(h=>batch.hit(h)?.comp.id).filter(Boolean).sort();
+    assert.deepEqual(indexed,actual);return actual;
+   };
+   assert.ok(compare(0.5,0).includes('b0'));assert.ok(compare(200,0).includes('long'));
+   const oldBuilds=batch.rayIndex.stats.builds;batch.update(pipe('b1',20000,50));compare(20.5,0);assert.equal(batch.rayIndex.stats.builds,oldBuilds);assert.ok(batch.rayIndex.stats.refits>0);
+   batch.remove('long');assert.ok(!compare(200,0).includes('long'));batch.update(pipe('b0',9000000));assert.ok(compare(9000.5,0).includes('b0'));
+   group.position.x=10;assert.equal(batch.pickCandidates(new THREE.Raycaster()),null);
+  }finally{batch.clear();}
+ }
+});

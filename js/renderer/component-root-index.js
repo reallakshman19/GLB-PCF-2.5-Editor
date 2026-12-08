@@ -9,7 +9,7 @@ export class ComponentRootIndex{
  constructor(){this.roots=new Map();this.overview=null;}
  add(id,root){if(!root)return;if(!this.roots.has(id))this.roots.set(id,new Set());this.roots.get(id).add(root);}
  remove(id,renderer){
-  this.overview?.remove(id);const roots=this.roots.get(id);
+  this.overview?.remove(id);renderer._labelPublication?.remove(id);const roots=this.roots.get(id);
   let removed=0;
   if(roots){
    for(const root of roots){
@@ -47,7 +47,7 @@ export function attachComponentRoots(renderer,comp,domain,mesh){
       renderer._symbolGroup.add(symbol);
       renderer._meshIndex.set(symbol.uuid, comp);
     }
-    if (label) renderer._labelGroup.add(label);
+    if (label) {renderer._labelGroup.add(label);renderer._labelPublication?.add(comp.id,label,comp.type);renderer._compIndex.set(comp.id,comp);}
     for(const root of [mesh,symbol,label])renderer._componentRoots.add(comp.id,root);
     if(domain.name==='piping'&&renderer._visualProfile==='3d')renderer._componentRoots.overview?.add(comp,mesh,symbol);
   }

@@ -1,3 +1,4 @@
+import {EngineeringPageRayIndex,hasIdentityWorld} from './engineering-page-ray-index.js';
 import {upload} from './buffer-update-ranges.js';
 import {PipeOverviewChunks} from './engineering-pipe-overview.js';
 import {RUNTIME_SETTINGS} from '../../core/engineering/runtime-settings.js';
@@ -20,7 +21,7 @@ export function pipeInstanceMatrix(c,origin=new THREE.Vector3()){
 
 export class EngineeringPipeBatches{
  constructor(group,{capacity=512,cellSize=20,theme='NavisDark',showInsulation=false,insulationOpacity=.35,jacket=false,overviewThresholdPx=1,farThresholdPx=3,overviewRadialSegments=4,overviewMode=1,overviewCapacity=RUNTIME_SETTINGS.pipeOverviewCapacity.initial,overviewCellSize=RUNTIME_SETTINGS.pipeOverviewCellMm.initial/1000}={}){
-  this.group=group;this.capacity=capacity;this.cellSize=cellSize;this.theme=theme;this.pages=new Set();this.available=new Map();this.entries=new Map();this.byMesh=new WeakMap();this.selected=new Set();this.hover=null;this.field='none';this.range=null;this.lastLod=0;this.dirty=new Set();this.lodDirty=new Set();this.lodSignature=null;this.lodWork={passes:0,pages:0};this.shapes=new Map();this.jacket=jacket;this.insulationOpacity=insulationOpacity;this.overviewThresholdPx=overviewThresholdPx;this.farThresholdPx=Math.max(farThresholdPx,overviewThresholdPx);this.overviewRadialSegments=overviewRadialSegments;this.overviewMode=overviewMode;this.scratchColor=new THREE.Color();this.overview=new PipeOverviewChunks(group,{capacity:overviewCapacity,cellSize:overviewCellSize});
+  this.group=group;this.rayIndex=new EngineeringPageRayIndex();this.capacity=capacity;this.cellSize=cellSize;this.theme=theme;this.pages=new Set();this.available=new Map();this.entries=new Map();this.byMesh=new WeakMap();this.selected=new Set();this.hover=null;this.field='none';this.range=null;this.lastLod=0;this.dirty=new Set();this.lodDirty=new Set();this.lodSignature=null;this.lodWork={passes:0,pages:0};this.shapes=new Map();this.jacket=jacket;this.insulationOpacity=insulationOpacity;this.overviewThresholdPx=overviewThresholdPx;this.farThresholdPx=Math.max(farThresholdPx,overviewThresholdPx);this.overviewRadialSegments=overviewRadialSegments;this.overviewMode=overviewMode;this.scratchColor=new THREE.Color();this.overview=new PipeOverviewChunks(group,{capacity:overviewCapacity,cellSize:overviewCellSize});
   if(showInsulation&&!jacket){this.insulationRoot=new THREE.Group();this.insulationRoot.userData.engineeringInsulationLayer=true;group.add(this.insulationRoot);this.insulation=new EngineeringPipeBatches(this.insulationRoot,{capacity,cellSize,theme,jacket:true,insulationOpacity,overviewThresholdPx,farThresholdPx,overviewRadialSegments,overviewMode:0});}
  }
  get size(){return this.entries.size;}
@@ -98,7 +99,7 @@ export class EngineeringPipeBatches{
   this.insulation?.remove(id);this.entries.delete(id);this.selected.delete(id);if(this.hover===id)this.hover=null;
   if(last!==entry){page.items[slot]=last;last.slot=slot;this.write(last);}
   page.mesh.count=page.items.length;
-  if(!page.items.length){this.group.remove(page.mesh);page.mesh.dispose?.();this.pages.delete(page);this.markFull(page);this.dirty.delete(page);this.lodDirty.delete(page);this.byMesh.delete(page.mesh);if(--page.shape.users===0){page.shape.near.dispose();page.shape.far.dispose();page.shape.overview?.dispose();this.shapes.delete(page.shape.key);}}
+  if(!page.items.length){this.group.remove(page.mesh);page.mesh.dispose?.();this.pages.delete(page);this.rayIndex.delete(page);this.markFull(page);this.dirty.delete(page);this.lodDirty.delete(page);this.byMesh.delete(page.mesh);if(--page.shape.users===0){page.shape.near.dispose();page.shape.far.dispose();page.shape.overview?.dispose();this.shapes.delete(page.shape.key);}}
   else{this.markAvailable(page);page.mesh.boundingBox=null;page.mesh.boundingSphere=null;this.dirty.add(page);this.lodDirty.add(page);}
   return true;
  }
@@ -117,8 +118,9 @@ export class EngineeringPipeBatches{
   const display=page.mesh.geometry;
   try{page.mesh.geometry=page.shape.near;page.mesh.computeBoundingSphere();page.mesh.computeBoundingBox();}
   finally{page.mesh.geometry=display;}
-  page.maxRadius=0;for(const e of page.items)page.maxRadius=Math.max(page.maxRadius,radius(e.comp));
+  page.maxRadius=0;for(const e of page.items)page.maxRadius=Math.max(page.maxRadius,radius(e.comp));this.rayIndex.set(page,page.mesh.boundingBox.clone().translate(page.mesh.position));
  }this.dirty.clear();this.overview.flush();}
+ pickCandidates(raycaster){if(!hasIdentityWorld(this.group))return null;this.flushBounds();return new Set(this.rayIndex.query(raycaster.ray).map(page=>page.mesh));}
  updateLod(camera,height,now=performance.now(),force=false){
   this.insulation?.updateLod(camera,height,now,force);this.flushBounds();if(!camera)return;
   // Orthographic detail depends on projected scale, not pan or orbit. A
@@ -159,6 +161,6 @@ export class EngineeringPipeBatches{
  clear(){
   this.insulation?.clear();if(this.insulationRoot)this.group.remove(this.insulationRoot);
   this.overview.clear();for(const p of this.pages){this.group.remove(p.mesh);p.mesh.dispose?.();}
-  this.pages.clear();this.available.clear();this.entries.clear();this.selected.clear();this.hover=null;this.byMesh=new WeakMap();this.dirty.clear();this.lodDirty.clear();this.lodSignature=null;for(const shape of this.shapes.values()){shape.near.dispose();shape.far.dispose();shape.overview?.dispose();}this.shapes.clear();this.material?.dispose();this.material=null;
+  this.rayIndex.clear();this.pages.clear();this.available.clear();this.entries.clear();this.selected.clear();this.hover=null;this.byMesh=new WeakMap();this.dirty.clear();this.lodDirty.clear();this.lodSignature=null;for(const shape of this.shapes.values()){shape.near.dispose();shape.far.dispose();shape.overview?.dispose();}this.shapes.clear();this.material?.dispose();this.material=null;
  }
 }

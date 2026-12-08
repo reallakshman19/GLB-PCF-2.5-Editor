@@ -1,3 +1,4 @@
+import {EngineeringPageRayIndex,hasIdentityWorld} from './engineering-page-ray-index.js';
 import {upload} from './buffer-update-ranges.js';
 import * as THREE from 'three';
 import {toThree} from '../../geometry/pipe-geometry.js';
@@ -8,7 +9,7 @@ import {stickPipePalette,buildLineStick} from '../../domains/piping/line-diagram
 const makeAttribute=(n,size)=>new THREE.BufferAttribute(new Float32Array(n*size),size).setUsage(THREE.DynamicDrawUsage);
 export class EngineeringLineBatches{
  constructor(group,profile,{capacity=256,cellSize=20,theme='NavisDark'}={}){
-  this.group=group;this.profile=profile;this.capacity=capacity;this.cellSize=cellSize;this.theme=theme;this.pages=new Set();this.available=new Map();this.entries=new Map();this.byMesh=new WeakMap();this.selected=new Set();this.hover=null;this.dirty=new Set();this.field='none';this.scratchColor=new THREE.Color();
+  this.group=group;this.rayIndex=new EngineeringPageRayIndex();this.profile=profile;this.capacity=capacity;this.cellSize=cellSize;this.theme=theme;this.pages=new Set();this.available=new Map();this.entries=new Map();this.byMesh=new WeakMap();this.selected=new Set();this.hover=null;this.dirty=new Set();this.field='none';this.scratchColor=new THREE.Color();
  }
  get size(){return this.entries.size;}
  key(c){const p=toThree(c.geometry.ep1);return [p.x,p.y,p.z].map(v=>Math.floor(v/this.cellSize)).join(',');}
@@ -75,20 +76,21 @@ export class EngineeringLineBatches{
   const e=this.entries.get(id);if(!e)return false;
   const p=e.page,last=p.items.pop();this.entries.delete(id);this.selected.delete(id);if(this.hover===id)this.hover=null;
   if(last!==e){p.items[e.slot]=last;last.slot=e.slot;this.write(last);}
-  if(!p.items.length){for(const l of p.layers){this.byMesh.delete(l.mesh);this.group.remove(l.mesh);l.mesh.geometry.dispose();}this.pages.delete(p);this.markFull(p);this.dirty.delete(p);}
+  if(!p.items.length){for(const l of p.layers){this.byMesh.delete(l.mesh);this.group.remove(l.mesh);l.mesh.geometry.dispose();}this.pages.delete(p);this.rayIndex.delete(p);this.markFull(p);this.dirty.delete(p);}
   else{this.markAvailable(p);this.setRanges(p);this.dirty.add(p);}
   return true;
  }
  flushBounds(){
   // BufferGeometry.computeBoundingBox would include unused capacity. Limit
   // bounding geometry to active vertices, then conservatively bound raycasts.
-  for(const p of this.dirty)for(const l of p.layers){
+  for(const p of this.dirty){const bounds=new THREE.Box3();for(const l of p.layers){
    const g=l.mesh.geometry,a=g.getAttribute('position'),box=new THREE.Box3(),v=new THREE.Vector3();
    for(let i=0;i<p.items.length*l.vertices;i++)box.expandByPoint(v.fromBufferAttribute(a,i));
-   g.boundingBox=box;g.boundingSphere=box.getBoundingSphere(new THREE.Sphere());
-  }
+   g.boundingBox=box;g.boundingSphere=box.getBoundingSphere(new THREE.Sphere());bounds.union(box);
+  }this.rayIndex.set(p,bounds.translate(p.origin));}
   this.dirty.clear();
  }
+ pickCandidates(raycaster){if(!hasIdentityWorld(this.group))return null;this.flushBounds();return new Set(this.rayIndex.query(raycaster.ray,raycaster.params.Line.threshold).flatMap(page=>page.layers.map(l=>l.mesh)));}
  updateLod(){this.flushBounds();}
  hit(intersection){
   const hit=this.byMesh.get(intersection.object);if(!hit||!Number.isInteger(intersection.index))return null;
@@ -106,6 +108,6 @@ export class EngineeringLineBatches{
  }
  clear(){
   for(const p of this.pages)for(const l of p.layers){this.group.remove(l.mesh);l.mesh.geometry.dispose();}
-  this.pages.clear();this.available.clear();this.entries.clear();this.selected.clear();this.hover=null;this.byMesh=new WeakMap();this.dirty.clear();this.edgeMaterial?.dispose();this.dashMaterial?.dispose();this.edgeMaterial=this.dashMaterial=null;
+  this.rayIndex.clear();this.pages.clear();this.available.clear();this.entries.clear();this.selected.clear();this.hover=null;this.byMesh=new WeakMap();this.dirty.clear();this.edgeMaterial?.dispose();this.dashMaterial?.dispose();this.edgeMaterial=this.dashMaterial=null;
  }
 }
