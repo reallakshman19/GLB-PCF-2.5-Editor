@@ -2,12 +2,12 @@ import {solidSnapshotTransfers} from '../renderer/engineering-solid-snapshot.js'
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 export function attachSolidContactAction(container,{getSnapshot,scheduler,isCurrent,settings,commitSolid,getModel}){
  if(!getSnapshot)return ()=>{};
- const button=el('button','Detailed fitting / equipment contacts'),summary=el('p',''),body=el('div');
- container.append(button,summary,body);let worker=null,cancel=null,release=null,closed=false,epoch=0,timer=null,busy=false,booleanButtons=[],capturedModel=null;
+ const button=el('button','Detailed physical contacts'),reset=el('input'),resetLabel=el('label',' Rebuild all pairs'),summary=el('p',''),body=el('div');reset.type='checkbox';resetLabel.prepend(reset);
+ container.append(button,resetLabel,summary,body);let worker=null,cancel=null,release=null,closed=false,epoch=0,timer=null,busy=false,booleanButtons=[],capturedModel=null;
  const dispose=()=>{closed=true;epoch++;clearTimeout(timer);worker?.terminate();worker=null;cancel?.();release?.();};
  button.onclick=async()=>{
   if(busy||closed)return;
-  worker?.terminate();worker=null;busy=true;booleanButtons=[];
+  busy=true;booleanButtons=[];
   const id=++epoch,current=()=>!closed&&id===epoch&&isCurrent();
   button.disabled=true;summary.textContent='Preparing solid geometry snapshot…';body.replaceChildren();
   try{
@@ -16,11 +16,11 @@ export function attachSolidContactAction(container,{getSnapshot,scheduler,isCurr
    const dispatch=done=>{
     release=done;
     try{
-     worker=new Worker(new URL('../../runtime/engineering/solid-contact-worker.js',import.meta.url),{type:'module'});
+     worker??=new Worker(new URL('../../runtime/engineering/solid-contact-worker.js',import.meta.url),{type:'module'});
      worker.onmessage=({data:m})=>{if(!current()||m.id!==id)return;finish(!m.error);if(m.error){summary.textContent=m.error;return;}render(m.result);for(const warning of snapshotWarnings)body.append(el('p',warning));};
      worker.onerror=e=>{finish();if(current())summary.textContent=e.message||'Solid analysis worker unavailable';};
      timer=setTimeout(()=>{finish();if(current())summary.textContent='Solid contact analysis timed out; no complete result available';},settings?.get().solidContactTimeoutMs??60000);
-     worker.postMessage({id,snapshot},solidSnapshotTransfers(snapshot));
+     const policy=settings?.get();worker.postMessage({id,snapshot,reset:reset.checked,cellSize:(policy?.solidContactCellMm??20000)/1000,options:{includePipePairs:policy?.solidContactIncludePipePairs!==0,tolerance:(policy?.solidContactToleranceTenthsMicrometre??1)*1e-7,maxPairs:policy?.solidContactMaxPairs??100000,maxRows:policy?.solidContactMaxRows??2000}},solidSnapshotTransfers(snapshot));reset.checked=false;
     }catch(e){finish();if(current())summary.textContent=e.message;}
    };
    if(scheduler){scheduler.markInteractive();cancel=scheduler.acquire({priority:1,background:false,service:'solid-contact'},dispatch);}else dispatch(()=>{});
@@ -42,7 +42,7 @@ export function attachSolidContactAction(container,{getSnapshot,scheduler,isCurr
   if(scheduler){scheduler.markInteractive();cancel=scheduler.acquire({priority:1,background:false,service:'solid-boolean'},dispatch);}else dispatch(()=>{});
  }
  function render(result){
-  summary.textContent=result.objects+' solids · '+result.pairs+' candidate pairs · '+result.triangleTests+' triangle tests'+(result.partial?' · Partial scan: analysis budget reached':'')+' · '+result.excluded.length+' excluded entries';
+  summary.textContent=result.objects+' solids · '+result.pairs+' candidate pairs · '+result.triangleTests+' triangle tests'+(result.partial?' · Partial scan: analysis budget reached':'')+' · '+result.excluded.length+' excluded entries'+(result.reusedPairs!=null?' · '+result.reusedPairs+' reused / '+result.recomputedPairs+' recomputed pairs · '+result.changedObjects+' changed solids':'')+(getModel&&getModel()!==capturedModel?' · Captured earlier model':'');if(result.cacheWarning)body.append(el('p',result.cacheWarning));
   body.append(el('p','Surface-contact and closed-shell containment screening of rendered tessellation. Connected contacts may be intentional. Open, non-manifold or ambiguous shells cannot establish containment. Closed convex solids use clipped intersection volume; supported non-convex closed tessellations use signed tetrahedral integration. Unresolved volumes may report a bounded cell estimate; unresolved boundary cells remain in the upper estimate. Assumes valid non-self-intersecting tessellation, not certified engineering clearance.'));
   body.append(el('p',Object.entries(result.counts).map(([k,v])=>k+': '+v).join(' · ')||'No surface contacts found in checked pairs'));
   const operation=el('select'),status=el('p','Export OBJ or add an independent, undoable derived solid. Original operands remain unchanged; derived copies are excluded from piping material inventory.');

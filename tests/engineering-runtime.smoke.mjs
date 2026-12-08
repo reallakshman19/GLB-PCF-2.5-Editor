@@ -325,3 +325,5 @@ import './engineering-g03-contact-topology.smoke.mjs';
 import './engineering-g03-physical-surfaces.smoke.mjs';
 
 import './engineering-g03-oblique-edit.smoke.mjs';
+
+import './engineering-g03-shell-contact-index.smoke.mjs';

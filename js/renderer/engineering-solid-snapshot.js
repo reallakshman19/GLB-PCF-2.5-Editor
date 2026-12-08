@@ -31,7 +31,7 @@ export async function captureSolidContactSnapshot(components,domain,referenceRoo
   if(parts.length)entities.push({id,type,routeId,ports,portNodeKeys,parts,volumeEligible:physical,geometryBasis:bases.size?[...bases].join('; '):physical?'dimensioned physical geometry':'schematic display envelope'});else excluded.push({id,reason:'No static solid triangles'});
  }
  const pipeIds=new Map();
- function pipeId(c){const key=pipeShapeKey(c);if(!pipeIds.has(key)){const g=unitPipeGeometry(c);try{pipeIds.set(key,recordGeometry(g));}finally{g.dispose();}}return pipeIds.get(key);}
+ function pipeId(c){const key=pipeShapeKey(c);if(!pipeIds.has(key)){const g=unitPipeGeometry(c,policy.solidContactPipeRadialSegments??16);try{pipeIds.set(key,recordGeometry(g));}finally{g.dispose();}}return pipeIds.get(key);}
  const supported=new Set(['PIPE','VALVE','FLANGE','FLANGE_PAIR','TEE','EQUAL-TEE','REDUCING-TEE','REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER','ELBOW','BEND','OLET','CAP','EQUIPMENT','SUPPORT','DERIVED-SOLID']);
  const deferred=[],warnings=[];
  function describe(c){const g=c.geometry||{};return {id:c.id,type:c.type,routeId:c.attributes?.ROUTE_ID||c.metadata?.routeId||null,ports:[g.ep1,g.ep2,g.bp].filter(p=>p&&[p.x,p.y,p.z].every(Number.isFinite)),portNodeKeys:topology.keysFor(c)};}

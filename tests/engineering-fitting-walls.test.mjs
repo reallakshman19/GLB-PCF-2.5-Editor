@@ -489,3 +489,11 @@ test('G03D oblique tee production renderer and worker share indexed wall geometr
  const mesh=buildTeeDraft(c,'NavisDark'),packet=buildSolidGeometryPacket([c],{teeRadialSegments:96},{render:true}).records[0];
  assert.equal(mesh.geometry?.userData.physicalWall,true);assert.deepEqual(mesh.geometry.attributes.position.array,packet.geometries[0].positions);assert.deepEqual(mesh.geometry.index.array,packet.geometries[0].indices);mesh.geometry.dispose();mesh.material.dispose();
 });
+
+test('G03E physical pipe-to-pipe wall contact uses production captured tessellation, not centerline envelope',async()=>{
+ const a={id:'p-a',type:'PIPE',geometry:{ep1:{x:-500,y:0,z:0},ep2:{x:500,y:0,z:0},odMm:100,wallThicknessMm:5},attributes:{SOURCE:'route-engine'}};
+ const b={id:'p-b',type:'PIPE',geometry:{ep1:{x:0,y:-500,z:0},ep2:{x:0,y:500,z:0},odMm:100,wallThicknessMm:5},attributes:{SOURCE:'route-engine'}};
+ const snapshot=await captureSolidContactSnapshot([a,b],{name:'piping'},null,{policy:{solidContactPipeRadialSegments:32}});
+ const result=await analyzeMeshContacts(snapshot,{includePipePairs:true,maxVolumePairs:0,maxEstimatePairs:0});
+ assert.equal(result.rows.length,1);assert.equal(result.rows[0].code,'MESH_SURFACE_CONTACT');assert.equal(result.rows[0].type,'PIPE');assert.equal(result.rows[0].otherType,'PIPE');
+});

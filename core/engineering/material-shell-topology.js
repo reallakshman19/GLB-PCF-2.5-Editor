@@ -1,3 +1,4 @@
+import {shellBoundaryTree,shellBoundariesContact} from './triangle-boundary-contact.js';
 // Edge-connected shells are already checked by closedShellGroups. Determine
 // material/cavity nesting before any BSP partition; independent exterior
 // shells may have independently reversed winding. Nested boundaries must
@@ -33,15 +34,17 @@ export function materialShells(groups,ctx){
  shells.sort((a,b)=>Math.abs(b.volume)-Math.abs(a.volume));
  for(let j=0;j<shells.length;j++){
   const child=shells[j];for(let i=j-1;i>=0;i--){
-   ctx.consume(1);const parent=shells[i];if(!contains(parent.bounds,child.bounds,ctx.eps))continue;
-   const vertices=new Set();let state;
-   for(const {points} of child.rows)for(const p of points){
-    const key=p.join(',');if(vertices.has(key))continue;vertices.add(key);
-    const result=inside(p,parent.rows,ctx);
-    if(result===null||state!==undefined&&state!==result)throw Error('Intersecting or ambiguous nested shell boundary; source geometry retained');
-    state=result;
-   }
-   if(state){child.parent=parent;break;}
+   ctx.consume(1);const parent=shells[i];if(separatedShellBounds(parent.bounds,child.bounds,ctx.eps))continue;
+   // Check every overlapping sibling/ancestor boundary, not only AABB
+   // containment. Vertex-only tests miss crossing concave edges/faces.
+   parent.tree??=shellBoundaryTree(parent.rows,ctx);child.tree??=shellBoundaryTree(child.rows,ctx);
+   if(shellBoundariesContact(parent.tree,child.tree,ctx))throw Error('Intersecting or touching source shell boundaries; material union ambiguous; source geometry retained');
+   if(child.parent||!contains(parent.bounds,child.bounds,ctx.eps))continue;
+   // Connected disjoint closed surfaces cannot change inside/outside
+   // without crossing. One representative vertex is sufficient now.
+   const state=inside(child.rows[0].points[0],parent.rows,ctx);
+   if(state===null)throw Error('Ambiguous nested shell boundary; source geometry retained');
+   if(state)child.parent=parent;
   }
   if(child.parent&&Math.sign(child.volume)===Math.sign(child.parent.volume))throw Error('Nested shell has inconsistent cavity winding; source geometry retained');
  }

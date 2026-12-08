@@ -4,26 +4,9 @@ import {estimateNonconvexOverlap} from './nonconvex-overlap-estimate.js';
 import {convexIntersectionVolume} from './convex-solid-intersection.js';
 import {materialShells} from './material-shell-topology.js';
 import {closedShellGroups,pointInClosedShell,containsBounds} from './closed-shell-containment.js';
-// Exact separating-axis test on the supplied tessellated triangles, not on
-// nominal bore or bounding boxes alone. Scene coordinates are metres.
-const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
-const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-const norm=a=>Math.hypot(...a),axes=[0,1,2];
-export function triangleContact(a,b,tolerance=1e-7){
- const ea=[sub(a[1],a[0]),sub(a[2],a[1]),sub(a[0],a[2])],eb=[sub(b[1],b[0]),sub(b[2],b[1]),sub(b[0],b[2])];
- const na=cross(ea[0],ea[1]),nb=cross(eb[0],eb[1]);
- if(norm(na)<1e-18||norm(nb)<1e-18)return false;
- // In-plane axes are needed for coplanar separated triangles.
- const tests=[na,nb,...ea.flatMap(x=>eb.map(y=>cross(x,y))),...ea.map(e=>cross(na,e)),...eb.map(e=>cross(nb,e))];
- // Local origin avoids cancellation at large absolute plant coordinates.
- const origin=a[0],aa=a.map(v=>sub(v,origin)),bb=b.map(v=>sub(v,origin));
- for(const axis of tests){
-  const n=norm(axis);if(n<1e-18)continue;
-  const p=aa.map(v=>dot(v,axis)),q=bb.map(v=>dot(v,axis)),eps=tolerance*n;
-  if(Math.min(...p)>Math.max(...q)+eps||Math.min(...q)>Math.max(...p)+eps)return false;
- }
- return true;
-}
+import {triangleContact} from './triangle-boundary-contact.js';
+export {triangleContact} from './triangle-boundary-contact.js';
+const axes=[0,1,2];
 function empty(){return [Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];}
 function extend(b,p){for(let i=0;i<3;i++){b[i]=Math.min(b[i],p[i]);b[i+3]=Math.max(b[i+3],p[i]);}return b;}
 function merge(a,b){return extend(extend(a,b.slice(0,3)),b.slice(3));}
@@ -34,6 +17,7 @@ function transformBounds(g,m){
  for(const x of [p[0],p[3]])for(const y of [p[1],p[4]])for(const z of [p[2],p[5]])extend(b,transform(m,x,y,z));
  return b;
 }
+export function contactEntityBounds(e,geometries){const b=empty();for(const part of e.parts){const g=geometries[part.geometry];if(!g||!g.bounds?.every(Number.isFinite)||!part.matrix?.every(Number.isFinite))return null;merge(b,transformBounds(g,part.matrix));}return b.every(Number.isFinite)?b:null;}
 function makeTree(items,leafSize=12){
  const b=empty();for(const item of items)merge(b,item.bounds);
  if(items.length<=leafSize)return {bounds:b,items};
@@ -59,19 +43,19 @@ export function triangles(entity,geometries){
  }
  return out;
 }
-export async function analyzeMeshContacts(snapshot,{tolerance=1e-7,maxPairs=100000,maxTriangleTests=2000000,maxRows=2000,maxCachedTriangles=250000,maxVolumePairs=128,maxVolumeWork=1000000,maxEstimatePairs=8,maxEstimateWork=500000,maxSignedVolumeWork=500000,yieldControl=async()=>{}}={}){
+export async function analyzeMeshContacts(snapshot,{tolerance=1e-7,maxPairs=100000,maxTriangleTests=2000000,maxRows=2000,maxCachedTriangles=250000,maxVolumePairs=128,maxVolumeWork=1000000,maxEstimatePairs=8,maxEstimateWork=500000,maxSignedVolumeWork=500000,yieldControl=async()=>{},candidatePairs=null,preparedObjectCount=0,onPair=null,includePipePairs=false}={}){
  const connected=contactConnectionPredicate(snapshot.connectionPairs);
  const geometries=snapshot.geometries,entities=[],rows=[],counts={};
- for(const [i,e] of snapshot.entities.entries()){
-  const bounds=empty();for(const part of e.parts)merge(bounds,transformBounds(geometries[part.geometry],part.matrix));
-  if(bounds.every(Number.isFinite))entities.push({...e,bounds,index:i});
+ if(!candidatePairs)for(const [i,e] of snapshot.entities.entries()){
+  const bounds=contactEntityBounds(e,geometries);
+  if(bounds)entities.push({...e,bounds,index:i});
   if(i%1024===0)await yieldControl();
  }
- const tree=makeTree(entities.slice(),16),cache=new Map();let cacheSize=0,pairs=0,triangleTests=0,partial=false,omittedRows=0,containmentUnchecked=0,volumeUnchecked=0,volumePairs=0;const volumeBudget={remaining:maxVolumeWork},estimateBudget={remaining:maxEstimateWork},signedBudget={remaining:maxSignedVolumeWork};let estimatePairs=0;
+ const tree=candidatePairs?null:makeTree(entities.slice(),16),cache=new Map();let cacheSize=0,pairs=0,triangleTests=0,partial=false,omittedRows=0,containmentUnchecked=0,volumeUnchecked=0,volumePairs=0;const volumeBudget={remaining:maxVolumeWork},estimateBudget={remaining:maxEstimateWork},signedBudget={remaining:maxSignedVolumeWork};let estimatePairs=0;
  function treeFor(e){
-  if(cache.has(e.index)){const v=cache.get(e.index);cache.delete(e.index);cache.set(e.index,v);return v.tree;}
+  if(cache.has(e)){const v=cache.get(e);cache.delete(e);cache.set(e,v);return v.tree;}
   const t=triangles(e,geometries);const value=makeTree(t.slice());value.triangles=t;
-  if(t.length<=maxCachedTriangles){while(cache.size&&cacheSize+t.length>maxCachedTriangles){const key=cache.keys().next().value;cacheSize-=cache.get(key).count;cache.delete(key);}cache.set(e.index,{tree:value,count:t.length});cacheSize+=t.length;}
+  if(t.length<=maxCachedTriangles){while(cache.size&&cacheSize+t.length>maxCachedTriangles){const key=cache.keys().next().value;cacheSize-=cache.get(key).count;cache.delete(key);}cache.set(e,{tree:value,count:t.length});cacheSize+=t.length;}
   return value;
  }
  async function consume(){if(++triangleTests>maxTriangleTests){partial=true;return false;}if(triangleTests%4096===0)await yieldControl();return true;}
@@ -109,20 +93,27 @@ export async function analyzeMeshContacts(snapshot,{tolerance=1e-7,maxPairs=1000
   }
   return false;
  }
- outer:for(const a of entities){
-  // Pipe vs pipe is already covered by the analytic envelope report.
-  if(a.type==='PIPE')continue;
-  for(const b of query(tree,a.bounds,tolerance)){
-   if(a.index===b.index||(b.type!=='PIPE'&&b.index<a.index)||(a.ownerId||a.id)===(b.ownerId||b.id))continue;
+ function* candidates(){
+  if(candidatePairs){yield* candidatePairs;return;}
+  for(const a of entities){
+   if(!includePipePairs&&a.type==='PIPE')continue;
+   for(const b of query(tree,a.bounds,tolerance)){
+    if(a.index===b.index||((includePipePairs||b.type!=='PIPE')&&b.index<a.index)||(a.ownerId||a.id)===(b.ownerId||b.id))continue;
+    yield [a,b];
+   }
+  }
+ }
+ outer:for(const [a,b] of candidates()){
    if(++pairs>maxPairs){partial=true;break outer;}
+   const before={containmentUnchecked,volumeUnchecked,volumePairs},startRows=rows.length;
    if(pairs%256===0)await yieldControl();
    const ta=treeFor(a),tb=treeFor(b),surface=await contact(ta,tb);
    let code=null,containedId=null;
    if(surface)code=connected(a,b)?'CONNECTED_SURFACE_CONTACT':'MESH_SURFACE_CONTACT';
    else if(!partial){const ab=await enclosed(ta,tb);if(ab){code=ab.all?'MESH_CONTAINMENT':'MESH_PARTIAL_CONTAINMENT';containedId=b.id;}else if(!partial){const ba=await enclosed(tb,ta);if(ba){code=ba.all?'MESH_CONTAINMENT':'MESH_PARTIAL_CONTAINMENT';containedId=a.id;}}}
    if(code){const physical=a.volumeEligible!==false&&b.volumeEligible!==false;if(!physical)code='SCHEMATIC_ENVELOPE_CONTACT';counts[code]=(counts[code]||0)+1;let intersectionVolumeM3=null,intersectionBasis=null;if(physical&&volumePairs<maxVolumePairs&&volumeBudget.remaining>0){volumePairs++;intersectionVolumeM3=convexIntersectionVolume(ta.triangles,tb.triangles,{tolerance,budget:volumeBudget});if(intersectionVolumeM3!==null)intersectionBasis='convex tessellation clipping';else if(signedBudget.remaining>0){intersectionVolumeM3=await signedShellIntersectionVolume(ta.triangles,tb.triangles,{tolerance,budget:signedBudget,yieldControl});if(intersectionVolumeM3!==null)intersectionBasis='signed tetrahedral tessellation integration';}}let intersectionEstimate=null;if(physical&&intersectionVolumeM3===null&&estimatePairs<maxEstimatePairs&&estimateBudget.remaining>0){estimatePairs++;intersectionEstimate=await estimateNonconvexOverlap(ta.triangles,tb.triangles,{tolerance,budget:estimateBudget,yieldControl});}if(intersectionVolumeM3===null&&!intersectionEstimate)volumeUnchecked++;if(rows.length<maxRows)rows.push({code,entityId:a.id,otherId:b.id,type:a.type,otherType:b.type,...(containedId?{containedId}:{}),intersectionVolumeM3,...(!physical?{volumeReason:'Physical material dimensions unresolved; display-envelope contact only'}:{}),...(intersectionBasis?{intersectionBasis}:{}),...(intersectionEstimate?{intersectionEstimate}:{})});else omittedRows++;}
+   if(!partial)onPair?.({a:a.id,b:b.id,row:rows.length>startRows?rows.at(-1):null,containmentUnchecked:containmentUnchecked-before.containmentUnchecked,volumeUnchecked:volumeUnchecked-before.volumeUnchecked,volumePairs:volumePairs-before.volumePairs});
    if(partial)break outer;
-  }
  }
- return {rows,counts,objects:entities.length,pairs:Math.min(pairs,maxPairs),triangleTests:Math.min(triangleTests,maxTriangleTests),partial,omittedRows,containmentUnchecked,volumeUnchecked,volumePairs,excluded:snapshot.excluded||[]};
+ return {rows,counts,objects:candidatePairs?preparedObjectCount:entities.length,pairs:Math.min(pairs,maxPairs),triangleTests:Math.min(triangleTests,maxTriangleTests),partial,omittedRows,containmentUnchecked,volumeUnchecked,volumePairs,excluded:snapshot.excluded||[]};
 }
