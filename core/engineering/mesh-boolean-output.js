@@ -14,6 +14,12 @@ function vertexStore(eps){
  }};
 }
 function lowerBound(rows,points,axis,value){let a=0,b=rows.length;while(a<b){const m=(a+b)>>1;if(points[rows[m]][axis]<value)a=m+1;else b=m;}return a;}
+// Nonintersecting input shells need no BSP splits or T-junction repair.
+export function indexClosedTriangles(rows,ctx){
+ const vertices=vertexStore(ctx.eps),indices=[];
+ for(const {points} of rows){ctx.consume(3);const ids=points.map(p=>vertices.add(p));if(new Set(ids).size===3)indices.push(...ids);}
+ return {points:vertices.points,indices};
+}
 export function conformBooleanBoundary(polygons,ctx){
  const vertices=vertexStore(ctx.eps),points=vertices.points,faces=polygons.map(p=>p.points.map(v=>vertices.add(v))),orders=axes.map(k=>points.map((_,i)=>i).sort((a,b)=>points[a][k]-points[b][k])),indices=[];
  for(const face of faces){

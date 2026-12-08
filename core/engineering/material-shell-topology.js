@@ -1,0 +1,55 @@
+// Edge-connected shells are already checked by closedShellGroups. Determine
+// material/cavity nesting before any BSP partition; independent exterior
+// shells may have independently reversed winding. Nested boundaries must
+// preserve their authored relative winding (otherwise material is ambiguous).
+const axes=[0,1,2],sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],mag=v=>Math.hypot(...v);
+function sum(){let value=0,error=0;return {add(v){const y=v-error,n=value+y;error=(n-value)-y;value=n;},get:()=>value};}
+export function shellBounds(rows){const bounds=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(const {points} of rows)for(const p of points)for(const k of axes){bounds[k]=Math.min(bounds[k],p[k]);bounds[k+3]=Math.max(bounds[k+3],p[k]);}return bounds;}
+export const separatedShellBounds=(a,b,eps)=>axes.some(k=>a[k+3]<b[k]-eps||b[k+3]<a[k]-eps);
+const contains=(a,b,eps)=>axes.every(k=>a[k]<=b[k]+eps&&a[k+3]>=b[k+3]-eps);
+export function closedMaterialVolume(rows){
+ if(!rows.length)return 0;const origin=rows[0].points[0],total=sum();
+ for(const {points} of rows){const [a,b,c]=points.map(p=>sub(p,origin));total.add(dot(a,cross(b,c))/6);}return total.get();
+}
+// Solid angle is invariant to tessellation orientation sign and avoids
+// parity-ray edge hits. Values other than zero or a full winding are
+// ambiguous (boundary or invalid intersecting shell).
+function inside(point,rows,ctx){
+ const total=sum();
+ for(const {points} of rows){
+  ctx.consume(1);const [a,b,c]=points.map(p=>sub(p,point)),A=mag(a),B=mag(b),C=mag(c);
+  if(Math.min(A,B,C)<=ctx.eps)return null;
+  const det=dot(a,cross(b,c)),den=A*B*C+dot(a,b)*C+dot(b,c)*A+dot(c,a)*B;
+  if(Math.abs(det)<=ctx.eps*Math.max(A*B,B*C,C*A)&&den<=0)return null;
+  total.add(2*Math.atan2(det,den));
+ }
+ const winding=Math.abs(total.get())/(4*Math.PI);
+ return winding<1e-6?false:Math.abs(winding-1)<1e-6?true:null;
+}
+export function materialShells(groups,ctx){
+ const shells=groups.map(rows=>{ctx.consume(rows.length);const volume=closedMaterialVolume(rows);if(!Number.isFinite(volume)||Math.abs(volume)<=ctx.eps**3)throw Error('Input shell has unresolved material volume');return {rows,volume,bounds:shellBounds(rows),parent:null};});
+ // Order large containing shells first. A strict material-volume ordering
+ // holds for nonintersecting nested closed surfaces.
+ shells.sort((a,b)=>Math.abs(b.volume)-Math.abs(a.volume));
+ for(let j=0;j<shells.length;j++){
+  const child=shells[j];for(let i=j-1;i>=0;i--){
+   ctx.consume(1);const parent=shells[i];if(!contains(parent.bounds,child.bounds,ctx.eps))continue;
+   const vertices=new Set();let state;
+   for(const {points} of child.rows)for(const p of points){
+    const key=p.join(',');if(vertices.has(key))continue;vertices.add(key);
+    const result=inside(p,parent.rows,ctx);
+    if(result===null||state!==undefined&&state!==result)throw Error('Intersecting or ambiguous nested shell boundary; source geometry retained');
+    state=result;
+   }
+   if(state){child.parent=parent;break;}
+  }
+  if(child.parent&&Math.sign(child.volume)===Math.sign(child.parent.volume))throw Error('Nested shell has inconsistent cavity winding; source geometry retained');
+ }
+ const normalized=[],total=sum();
+ for(const shell of shells){
+  let root=shell;while(root.parent)root=root.parent;const sign=Math.sign(root.volume);
+  total.add(shell.volume*sign);
+  normalized.push(...(sign<0?shell.rows.map(({points})=>({points:points.slice().reverse()})):shell.rows));
+ }
+ return {rows:normalized,volume:total.get(),bounds:shellBounds(normalized)};
+}

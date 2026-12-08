@@ -1,24 +1,25 @@
 import {closedShellGroups} from './closed-shell-containment.js';
-import {booleanBoundaryPolygons,signedTrianglesVolume} from './mesh-boolean-bsp.js';
-import {conformBooleanBoundary,orientedClosedIndices} from './mesh-boolean-output.js';
+import {materialShells,closedMaterialVolume,separatedShellBounds} from './material-shell-topology.js';
+import {booleanBoundaryPolygons} from './mesh-boolean-bsp.js';
+import {conformBooleanBoundary,orientedClosedIndices,indexClosedTriangles} from './mesh-boolean-output.js';
 const local=(rows,origin)=>rows.map(({points})=>({points:points.map(p=>p.map((v,i)=>v-origin[i]))}));
-const orient=rows=>signedTrianglesVolume(rows)<0?rows.map(r=>({points:r.points.slice().reverse()})):rows;
 const unresolved=warning=>({complete:false,warning,positions:[],indices:[],volumeM3:null});
 export function solidMeshBoolean(a,b,operation,{tolerance=1e-7,maxWork=2000000}={}){
  if(!['union','intersection','difference'].includes(operation))return unresolved('Unknown Boolean operation');
  if(!(tolerance>0&&Number.isFinite(tolerance)&&maxWork>0))return unresolved('Invalid numerical tolerance or work limit');
  const groupsA=closedShellGroups(a,tolerance),groupsB=closedShellGroups(b,tolerance);
  if(!groupsA||!groupsB)return unresolved('Input boundary is open or inconsistently oriented; source geometry retained');
- const origin=a[0].points[0],left=orient(local(groupsA.flat(),origin)),right=orient(local(groupsB.flat(),origin));let work=0;
- const av=signedTrianglesVolume(left),bv=signedTrianglesVolume(right),ctx={eps:tolerance,consume(n){work+=n;if(work>maxWork)throw Error('Configured Boolean work limit reached; source geometry retained');}};
- if(!(av>tolerance**3&&bv>tolerance**3))return unresolved('Input shell has unresolved material volume');
+ const origin=a[0].points[0];let work=0;
+ const ctx={eps:tolerance,consume(n){work+=n;if(work>maxWork)throw Error('Configured Boolean work limit reached; source geometry retained');}};
  try{
-  const polygons=booleanBoundaryPolygons(left,right,operation,ctx),mesh=conformBooleanBoundary(polygons,ctx);
+  const A=materialShells(groupsA.map(g=>local(g,origin)),ctx),B=materialShells(groupsB.map(g=>local(g,origin)),ctx),left=A.rows,right=B.rows,av=A.volume,bv=B.volume;
+  if(!(av>tolerance**3&&bv>tolerance**3))return unresolved('Input shell has unresolved material volume');
+  const disjoint=separatedShellBounds(A.bounds,B.bounds,tolerance),mesh=disjoint?indexClosedTriangles(operation==='intersection'?[]:operation==='difference'?left:[...left,...right],ctx):conformBooleanBoundary(booleanBoundaryPolygons(left,right,operation,ctx),ctx);
   if(!orientedClosedIndices(mesh.indices))return unresolved('Boolean boundary did not resolve to a closed oriented mesh; source geometry retained');
   const faces=[];for(let i=0;i<mesh.indices.length;i+=3)faces.push({points:mesh.indices.slice(i,i+3).map(id=>mesh.points[id])});
-  const volume=signedTrianglesVolume(faces),limit=operation==='union'?av+bv:operation==='difference'?av:Math.min(av,bv),roundoff=Math.max(tolerance**3,limit*1e-7);
+  const volume=closedMaterialVolume(faces),limit=operation==='union'?av+bv:operation==='difference'?av:Math.min(av,bv),roundoff=Math.max(tolerance**3,limit*1e-7);
   if(!Number.isFinite(volume)||volume< -roundoff||volume>limit+roundoff)return unresolved('Boolean material volume inconsistent with source shells');
-  return {complete:true,positions:mesh.points.flatMap(p=>p.map((v,i)=>v+origin[i])),indices:mesh.indices,volumeM3:Math.max(0,volume),work,basis:'oriented BSP tessellated boundary; metres, scene XYZ; multiple shells retain relative winding',inputShells:[groupsA.length,groupsB.length]};
+  return {complete:true,positions:mesh.points.flatMap(p=>p.map((v,i)=>v+origin[i])),indices:mesh.indices,volumeM3:Math.max(0,volume),work,basis:disjoint?'disjoint oriented closed boundaries; metres, scene XYZ':'oriented BSP tessellated boundary; metres, scene XYZ; normalized exterior and authored cavity winding',inputShells:[groupsA.length,groupsB.length]};
  }catch(e){return unresolved(e.message);}
 }
 export function booleanMeshObj(result,operation){

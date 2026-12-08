@@ -352,3 +352,17 @@ test('IR repeated immutable specification projections preserve override, null, d
  const [a,b]=compactProjection(route);assert.notEqual(a.attributes,b.attributes);assert.notEqual(a.geometry.reducerAxis,b.geometry.reducerAxis);a.attributes.TAG='occurrence';a.geometry.reducerAxis.x=9;assert.equal(b.attributes.TAG,'shared');assert.equal(b.geometry.reducerAxis.x,1);
  const mutable=routeSegmentToComponent(route,route.segments[0],{a:route.nodes[0],b:route.nodes[1]});route.spec.odMm=168.3;assert.equal(routeSegmentToComponent(route,route.segments[0],{a:route.nodes[0],b:route.nodes[1]}).geometry.odMm,168.3);assert.equal(mutable.geometry.odMm,114.3);
 });
+
+test('C01/C02 independent reversed exterior shells normalize without cancelling material; nested cavity polarity is retained',()=>{
+ const left=c04Box(0,0,0,2,2,2),right=c04Box(4,0,0,5,1,1),reversed=right.map(({points})=>({points:points.slice().reverse()})),outside=c04Box(10,0,0,11,1,1);
+ const near=(r,v)=>{assert.equal(r.complete,true,r.warning);assert.ok(orientedClosedIndices(r.indices));assert.ok(Math.abs(r.volumeM3-v)<1e-7,String(r.volumeM3));};
+ near(solidMeshBoolean([...left,...reversed],outside,'union'),10);
+ near(solidMeshBoolean([...left,...reversed],c04Box(3,-1,-1,6,2,2),'intersection'),1);
+ const hole=c04Box(.5,.5,.5,1.5,1.5,1.5),cavity=hole.map(({points})=>({points:points.slice().reverse()}));
+ near(solidMeshBoolean([...left,...cavity,...reversed],outside,'difference'),8);
+ const wrong=solidMeshBoolean([...left,...hole],outside,'union');assert.equal(wrong.complete,false);assert.match(wrong.warning,/cavity winding/);
+ const touch=c04Box(2,0,0,3,2,2);near(solidMeshBoolean(left,touch,'union'),12);near(solidMeshBoolean(left,touch,'intersection'),0);
+ const translated=rows=>rows.map(({points})=>({points:points.map(p=>p.map(v=>v+1000000))}));
+ near(solidMeshBoolean(translated([...left,...cavity]),translated(outside),'union'),8);
+ assert.equal(solidMeshBoolean(left.slice(1),outside,'union').complete,false);
+});
