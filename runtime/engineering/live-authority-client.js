@@ -34,7 +34,7 @@ export class LiveEngineeringAuthorityClient{
   if(this.pending)return Promise.reject(transportError('Authority request already active'));
   const queuedAt=performance.now();
   return new Promise((resolve,reject)=>{
-   const id=++this.seq,job=this.pending={id,resolve,reject,release:null,cancel:null,timer:null};
+   const id=++this.seq,job=this.pending={id,resolve,reject,release:null,cancel:null,timer:null,state,operation};
    const dispatch=release=>{
     const policy=this.settings?.get();job.timeoutMs=policy?.authorityTimeoutMs??this.timeoutMs;job.chunkSize=policy?.hydrationChunkSize??this.hydrationChunkSize;job.streamThreshold=policy?.hydrationThreshold??this.streamThreshold;job.window=this.hydrationPacing==='timer'?1:policy?.hydrationWindow??this.hydrationWindow;
     job.release=release;job.operation=operation;job.state=state;job.queueMs=performance.now()-queuedAt;job.dispatchedAt=performance.now();
@@ -90,10 +90,28 @@ export class LiveEngineeringAuthorityClient{
  relinquish(reason='Pipe changed during preparation; repeat the requested edit'){
   const e=reason instanceof Error?reason:Error(reason);if(e.authorityTransport&&!this.closed){this.lastTransportError=e.message;this.retryAt=performance.now()+(this.settings?.get().authorityRetryDelayMs??15000);try{this.warn(e.message);}catch{}}this.worker?.terminate();this.worker=null;this.replica=null;this.snapshot=null;this.owner=null;this.revision=0;this.finish(e);
  }
- async warm(state){
-  if(this.closed||this.pending||this.isOwner(state)||!this.retryAvailable())return false;
-  const pending=this.request(state,null,{background:true});this.warming=pending.then(receipt=>{this.lastWarmTiming={complete:true,...receipt.timing};return true;},error=>{this.lastWarmTiming={complete:false,error:error.message};return false;});
-  try{return await this.warming;}finally{this.warming=null;}
+ // An identical queued or active seed is a dependency of the arriving edit,
+ // not obsolete background work. Promote its existing scheduler lease.
+ warmMatches(state){return !!this.pending&&!this.pending.operation&&this.pending.state.model===state.model&&!!this.warming;}
+ async warm(state,{foreground=false}={}){
+  if(this.closed)return false;
+  if(this.pending){
+   if(!this.warmMatches(state))return false;
+   if(foreground){this.scheduler?.markInteractive();this.pending.cancel?.promote?.();}
+   return this.warming;
+  }
+  if(this.isOwner(state))return true;
+  if(!this.retryAvailable())return false;
+  const pending=this.request(state,null,{background:!foreground});
+  const warm=pending.then(receipt=>{if(this.warming===warm)this.lastWarmTiming={complete:true,...receipt.timing};return true;},error=>{if(this.warming===warm)this.lastWarmTiming={complete:false,error:error.message};return false;});
+  this.warming=warm;
+  try{return await warm;}finally{if(this.warming===warm)this.warming=null;}
+ }
+ resetProject(){
+  // Discard timing and promise ownership before rejecting the previous
+  // generation so its asynchronous completion cannot replace new telemetry.
+  this.warming=null;this.lastWarmTiming=null;this.retryAt=0;this.lastTransportError=null;
+  this.relinquish();
  }
  dispose(){this.closed=true;this.relinquish(transportError('Engineering authority disposed'));}
 }

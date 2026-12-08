@@ -89,15 +89,15 @@ export function createRouteEngine(options = {}) {
   }
   async function authoritative(operation,current,fallback){
     if(!authority)return fallback();
-    clearTimeout(warmTimer);warmTimer=null;const before=getState(),start=performance.now();
-    // Cancel a queued background hydration when a real edit is requested.
+    clearTimeout(warmTimer);warmTimer=null;let before=getState();const start=performance.now();
+    // Reuse both queued and running hydration for the same immutable model.
+    // Selection changes during the wait are synchronized from the latest state.
     if(authority.pending&&!authority.pending.operation){
-      // Selection/reference-only changes do not invalidate geometry hydration;
-      // the next request synchronizes the new selection and source descriptor.
-      if(authority.pending.release&&authority.replica===before.model&&authority.warming)await authority.warming;
+      if(authority.warmMatches(before))await authority.warm(before,{foreground:true});
       else authority.relinquish();
       if(!current())return null;
       if(getState().model!==before.model)throw Error('Pipe changed during preparation; repeat the requested edit');
+      before=getState();
     }
     if(!authority.retryAvailable()){notifyTrace('ENGINEERING_AUTHORITY_LOCAL_FALLBACK',{message:authority.lastTransportError,retryDeferred:true},false);return fallback(true);}
     let receipt;
@@ -131,7 +131,7 @@ export function createRouteEngine(options = {}) {
   const historyAsync=action=>mutations.run(current=>authoritative({kind:action},current,()=>store[action]()));
   // Source bytes remain owned by the UI/I/O layer. Order descriptor changes
   // behind durable edits instead of revoking a pending worker receipt.
-  function setReference(reference){authority?.beforeCompatibilityMutation();const state=getState();if(state.model.reference===reference)return;const model={...state.model};if(reference)model.reference=reference;else delete model.reference;store.setState({...state,model});return getState();}
+  function setReference(reference){const state=getState();if(state.model.reference===reference)return;authority?.beforeCompatibilityMutation();const model={...state.model};if(reference)model.reference=reference;else delete model.reference;store.setState({...state,model});return getState();}
   const run = (type, payload, meta = {}, ret = () => getActiveRoute()) => { execute(createCommand(type, payload, meta)); return ret(); };
   const startRoute = (point, spec = {}, meta = {}) => {
     const p = normalizePoint(point);
@@ -187,7 +187,7 @@ export function createRouteEngine(options = {}) {
     scheduleWarmActiveRoute(){clearTimeout(warmTimer);const route=getActiveRoute(),policy=options.liveAuthority?.settings?.get()||options.preparation?.settings?.get();if(disposed||mutations.pending||!route||route.nodes.length+route.segments.length+(route.engineering?.length||0)>(policy?.warmRouteRecords??10000))return;warmTimer=setTimeout(()=>{warmTimer=null;if(!disposed&&getActiveRoute()===route&&!mutations.pending){const count=getRoutes().reduce((n,r)=>n+r.nodes.length+r.segments.length+(r.engineering?.length||0),0);if(authority){if(count<=(policy?.warmModelRecords??250000))authority.warm(getState()).catch(()=>{});}else preparation.warm(route).catch(()=>{});}},policy?.warmIdleDelayMs??300);},
     setReference,
     setReferenceAsync:reference=>mutations.run(()=>setReference(reference)),
-    replaceProject(project){mutations.invalidate();authority?.relinquish();const {reference,...source}=useBinaryProjectReference(project).model,model=clone(source);if(reference)model.reference=reference;store.setState({...createInitialEditorState(),model,selection:clone(project.selection||{ids:[]}),history:project.history?clone(project.history):createInitialHistoryState()});},
+    replaceProject(project){mutations.invalidate();clearTimeout(warmTimer);warmTimer=null;authority?.resetProject();const {reference,...source}=useBinaryProjectReference(project).model,model=clone(source);if(reference)model.reference=reference;store.setState({...createInitialEditorState(),model,selection:clone(project.selection||{ids:[]}),history:project.history?clone(project.history):createInitialHistoryState()});},
     undo:()=>{authority?.beforeCompatibilityMutation();return store.undo();},redo:()=>{authority?.beforeCompatibilityMutation();return store.redo();},undoAsync:()=>historyAsync('undo'),redoAsync:()=>historyAsync('redo'),
     dispose(){disposed=true;mutations.dispose();clearTimeout(warmTimer);authority?.dispose();preparation.dispose();listeners.clear();},
     createGuide,

@@ -559,3 +559,35 @@ test('IR actual PCF serialization and parser preserve authored ID, unknown upstr
  const [c]=irParsePcf(text,log);assert.equal(c.id,'line-r');assert.equal(c.geometry.ep1,null);assert.deepEqual(c.geometry.ep2,{x:200,y:0,z:0});assert.equal(c.geometry.outletBore,100);assert.equal(c.geometry.odMm,168.3);assert.equal(c.geometry.reducerSmallWallThicknessMm,6);
  const [s]=irParsePcf('SUPPORT\n    ENGINEERING-ID support-a\n',log);assert.equal(s.geometry.origin,null);assert.ok(s.metadata.warnings.includes('SOURCE_COORDINATES_UNRESOLVED'));
 });
+
+test('queued real authority warm joins identical requests and promotes without replacing its seed',async()=>{
+ const settings=createRuntimeSettings();settings.update({maxWorkers:2,reservedWorkers:1,maxBackground:1});
+ const scheduler=new ConfigurableScheduler({settings,cores:4,memoryGB:8});
+ let starts=0,release;const occupying=scheduler.acquire({background:true,service:'occupied-background'},done=>{release=done;});
+ const e=createRouteEngine({liveAuthority:{settings,scheduler,workerFactory:()=>{starts++;return liveWorker();},streamThreshold:1,hydrationChunkSize:16}});
+ try{
+  const id=e.createPolyline(Array.from({length:101},(_,i)=>({x:i*100,y:0,z:0}))),node=e.getActiveRoute().nodes[50].id;
+  const first=e.warmActiveRoute(),second=e.warmActiveRoute();
+  assert.equal(scheduler.snapshot().queued,1);assert.equal(starts,0);
+  e.setReference(undefined); // same source descriptor must not revoke hydration
+  const edit=e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:id,nodeId:node,dz:40}}]);
+  assert.equal(await first,true);assert.equal(await second,true);await edit;
+  assert.equal(starts,1);assert.equal(e.getActiveRoute().nodes[50].z,40);
+  assert.equal(e.getLastProfile().authority,'worker');assert.equal(e.getLastProfile().hydrationMs,0);
+  assert.equal(await e.undoAsync(),true);assert.equal(e.getActiveRoute().nodes[50].z,0);
+ }finally{e.dispose();release?.();occupying();scheduler.dispose();}
+});
+test('project replacement cancels obsolete warm and never publishes its timing over the new project',async()=>{
+ let starts=0;const e=createRouteEngine({liveAuthority:{workerFactory:()=>{starts++;return liveWorker();},streamThreshold:1,hydrationChunkSize:1}});
+ try{
+  e.createPolyline(Array.from({length:101},(_,i)=>({x:i*100,y:0,z:0})));
+  const stale=e.warmActiveRoute();
+  const fresh={id:'fresh-project-route',nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:100,y:0,z:0}],segments:[{id:'s',from:'a',to:'b',kind:'PIPE'}],engineering:[],spec:{size:'100'}};
+  e.replaceProject({model:{routes:[fresh],components:[],guides:[]},selection:{activeRouteId:fresh.id,ids:[fresh.id]}});
+  const current=e.warmActiveRoute();
+  assert.equal(await stale,false);assert.equal(await current,true);
+  assert.equal(e.getAuthorityWarmProfile()?.complete,true);assert.equal(starts,2);
+  await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:fresh.id,nodeId:'b',dz:30}}]);
+  assert.equal(e.getActiveRoute().nodes[1].z,30);assert.equal(starts,2);
+ }finally{e.dispose();}
+});
