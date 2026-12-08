@@ -459,3 +459,17 @@ test('F02 fitting LOD revisits only dirty or protected occurrences when camera s
   cam.zoom=100;cam.updateProjectionMatrix();update(['b']);assert.equal(view.stats.lodScanned,start+8);assert.equal(d.layers.mask,1);
  }finally{view.clear();scene.traverse(n=>{n.geometry?.dispose();n.material?.dispose();});}
 });
+
+test('F04 fitting spatial candidates retain exact hidden geometry ray hits and update on removal and replacement',()=>{
+ const scene=new FittingThree.Scene(),view=new FittingOverview(scene),camera=new FittingThree.OrthographicCamera(-1000,1000,1000,-1000,.01,1000);
+ const roots=[],make=(id,x)=>{const mesh=new FittingThree.Mesh(new FittingThree.BoxGeometry(.1,.1,.1),new FittingThree.MeshStandardMaterial());mesh.position.x=x;mesh.userData.compId=id;scene.add(mesh);view.add({id,type:'SUPPORT',attributes:{}},mesh,null);roots.push(mesh);return mesh;};
+ try{
+  for(let i=0;i<100;i++)make('p'+i,i*2);view.update(camera,600,{threshold:2});scene.updateMatrixWorld(true);
+  const ray=new FittingThree.Raycaster(new FittingThree.Vector3(20,0,10),new FittingThree.Vector3(0,0,-1));ray.layers.enable(FITTING_DETAIL_LAYER);
+  const hits=objects=>ray.intersectObjects(objects,true).map(h=>[h.object.userData.compId,h.distance]);
+  const candidates=[...view.pickCandidates(ray.ray,.05)];assert.equal(candidates.length,1);assert.deepEqual(hits(candidates),hits(roots));assert.ok(hits(candidates).length);
+  view.remove('p10');scene.remove(roots[10]);assert.equal(view.pickCandidates(ray.ray,.05).size,0);
+  const replacement=make('p10',21);assert.equal(view.pickCandidates(ray.ray,.05).size,0);const changed=new FittingThree.Raycaster(new FittingThree.Vector3(21,0,10),new FittingThree.Vector3(0,0,-1));assert.ok(view.pickCandidates(changed.ray,.05).has(replacement));
+  view.clear();assert.equal(view.pickIndex.leaves.size,0);
+ }finally{view.clear();for(const root of roots){root.geometry.dispose();root.material.dispose();}}
+});

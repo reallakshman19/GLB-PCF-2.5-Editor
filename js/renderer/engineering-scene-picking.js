@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {hasIdentityWorld} from './engineering-page-ray-index.js';
 import {FITTING_DETAIL_LAYER} from './engineering-fitting-overview.js';
 import {rankEngineeringLineHit} from './engineering-line-pick.js';
 
@@ -13,8 +14,15 @@ export function pickSceneComponent(renderer,ndcX,ndcY) {
     raycaster.params.Points.threshold = threshold;
     renderer._camera.updateMatrixWorld();raycaster.setFromCamera({x:ndcX,y:ndcY},renderer._camera);
     renderer._pipeBatches.flushBounds();const candidates=renderer._pipeBatches.pickCandidates?.(raycaster);
-    const meshRoots=candidates?renderer._meshGroup.children.filter(root=>!root.userData?.engineeringPipeOverview&&(!renderer._pipeBatches.byMesh.has(root)||candidates.has(root))):renderer._meshGroup.children;
-    const intersects = raycaster.intersectObjects([...meshRoots, ...renderer._symbolGroup.children], true);
+    const fittings=renderer._componentRoots?.overview,policy=renderer._engineeringSettings?.get();
+    // Keep native CAD, externally transformed groups and unmanaged objects
+    // on their original exact raycast path. The index only rejects static
+    // production fitting bounds, including the line/point tolerance.
+    const fittingCandidates=policy?.fittingSpatialPicking!==0&&fittings?.entries.size&&!renderer._isCadMode&&renderer._visualProfile==='3d'&&hasIdentityWorld(renderer._meshGroup)&&hasIdentityWorld(renderer._symbolGroup)?fittings.pickCandidates(raycaster.ray,threshold):null;
+    const fits=root=>!fittingCandidates||!fittings.pickRoots.has(root)||fittingCandidates.has(root);
+    const meshRoots=renderer._meshGroup.children.filter(root=>!root.userData?.engineeringPipeOverview&&(!candidates||!renderer._pipeBatches.byMesh.has(root)||candidates.has(root))&&fits(root));
+    const symbolRoots=fittingCandidates?renderer._symbolGroup.children.filter(fits):renderer._symbolGroup.children;
+    const intersects = raycaster.intersectObjects([...meshRoots, ...symbolRoots], true);
     if (intersects.length > 0) {
       const first=!renderer._isCadMode&&renderer._visualProfile!=='3d'&&renderer._pipeBatches.size?rankEngineeringLineHit(intersects,raycaster.ray):intersects[0];
       const instance=renderer._pipeBatches.hit(first);if(instance)return instance;
