@@ -1,4 +1,4 @@
-import {routeAppendChange} from './route-append-change.js';
+import {routeAppendChange,appendRouteCollections} from './route-append-change.js';
 import {localRouteChange,routeDependencies,recordLocalRouteChange} from './route-dependencies.js';
 import {replaceFixedRecords} from '../../editor/fixed-collection-change.js';
 const collections=['nodes','segments','engineering'];
@@ -32,8 +32,10 @@ export function applyRouteRecordDelta(before,delta){
   if(!routeAppendChange(route,before))throw Error('Invalid reverse append delta');return route;
  }
  if(delta.appendOnly&&Object.keys(delta.fields).length===0&&delta.unset.length===0){
-  const index=routeDependencies(before);for(const [k,d] of Object.entries(delta.records)){const positions=k==='nodes'?index.nodes:k==='segments'?index.segments:null;if(!positions||d.removed.length||d.order||d.unset||d.append?.length!==d.upserts.length)throw Error('Invalid append delta');const seen=new Set();for(let i=0;i<d.upserts.length;i++){const v=d.upserts[i];if(!v||v.id!==d.append[i]||positions.has(v.id)||seen.has(v.id))throw Error('Invalid appended identity');seen.add(v.id);}route[k]=before[k].concat(d.upserts);}
-  if(!routeAppendChange(before,route))throw Error('Invalid appended route');return route;
+  const index=routeDependencies(before),added={nodes:[],segments:[]};
+  for(const [k,d] of Object.entries(delta.records)){const positions=k==='nodes'?index.nodes:k==='segments'?index.segments:null;if(!positions||d.removed.length||d.order||d.unset||d.append?.length!==d.upserts.length)throw Error('Invalid append delta');const seen=new Set();for(let i=0;i<d.upserts.length;i++){const v=d.upserts[i];if(!v||v.id!==d.append[i]||positions.has(v.id)||seen.has(v.id))throw Error('Invalid appended identity');seen.add(v.id);}added[k]=d.upserts;}
+  if(!added.segments.length)throw Error('Invalid appended route');
+  return appendRouteCollections(before,added.nodes,added.segments);
  }
  if(delta.fixedTopology&&Object.keys(delta.fields).length===0&&delta.unset.length===0){
   const index=routeDependencies(before),changed={nodes:[],segments:[],attachments:[]};

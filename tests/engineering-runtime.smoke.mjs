@@ -305,3 +305,5 @@ test('G01B geometry-only edit shares unchanged segment collection and exact prio
 import './engineering-g01-command.smoke.mjs';
 
 import './engineering-g01-history.smoke.mjs';
+
+import './engineering-g01-append.smoke.mjs';

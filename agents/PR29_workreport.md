@@ -9,16 +9,16 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | 34f1f610cc2de56eb5094dcc2db94555642cef1 |
-| Current stage | G01 Stage 5 — worker-private reversible history |
-| Last completed stage | G01 Stage 4 |
+| Reviewed HEAD | deb19e22a27ad87244dcfd80707ab0f471dd4d08 |
+| Current stage | G01 Stage 6 — persistent append dependency indexes |
+| Last completed stage | G01 Stage 5 runtime |
 | Engineering | G01 implementation in progress |
-| Validation | Stage 4 exact head: 236/236, 4/4 workflows, actual Windows success and DXF success. Stage 5 CI pending. |
+| Validation | Stage 4: 236/236, 4/4 workflows. Stage 5: 240/240 and DXF, Windows pending at review. Stage 6 CI pending. |
 | Current blocker | None; local repository network unavailable, use existing GitHub CI |
-| Exact next action | Reconcile Stage 5 exact-head CI; continue immutable collection ownership and byte-budgeted transfer |
+| Exact next action | Reconcile Stage 5/6 exact-head CI; continue authority migration and byte-budgeted history transport |
 
 ### Handover in 60 seconds
-Stages 2–4 verified. Stage 5 introduces worker-private compact reversible route history; old project/UI history remains unchanged. Ordinary local edits retain only changed records; localized split/insert/delete stores exact field changes and middle splices. Worker hydration/sync retain compact history and replay just one record. Highest risk: mixed compact and legacy history through actual worker sync and undo/redo. Next: exact-head CI and remaining immutable array/transport migration.
+Stages 2–4 fully verified; Stage 5 runtime 240/240, Windows pending at inspection. Stage 6 adds immutable append index updates and trusted append receipts across authority, topology, projection and publication. Prior route indices remain immutable. Public arrays still copied on append and general topology changes rebuild. Highest risk: branch incidence and corner index parity over repeated edits. Next: exact-head CI and remaining authority/transport migration.
 
 ## 1. Mission and engineering intent
 Preserve physical connectivity and deterministic transactions while eliminating unnecessary work during local edits at large model scale. Reuse current authority, command kernels, dependency hints and history contract; retain legacy input compatibility until callers are reconciled. Do not invent engineering dimensions, add operational gates, or change CI requirements. No merge authorization.
@@ -26,7 +26,7 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 ## 2. Mission status
 | Work item | Priority | Status | Stage | Evidence |
 |---|---|---|---|---|
-| G01-A/B fixed-order mutation path | P0 | IN_PROGRESS | 3 | Stage 2 passed; Stage 3 index changes implemented, CI pending |
+| G01-A/B fixed-order mutation path | P0 | IN_PROGRESS | 6 | Stage 3 verified; Stage 6 persistent append dependency indexes, CI pending |
 | G01-C/D command parity | P0 | IN_PROGRESS | 4 | Implicit route command parity and scoped auxiliary commands; legacy synchronous API remains |
 | G01-E history/hydration | P0 | IN_PROGRESS | 5 | Worker-private compact history implemented, CI pending; public UI history remains legacy |
 | G01-F byte-aware scheduling | P0 | NOT_STARTED | 1 | Existing scheduler retained |
@@ -82,3 +82,14 @@ Stage 4 candidate 34f1f610cc2de56eb5094dccd2db94555642cef1: 182/182 engineering,
 | IMP-006 | Improvement | P0 | IMPLEMENTED | Worker owns reversible local records and identity-scoped topology splices |
 | RISK-004 | Risk | P0 | IN_PROGRESS | Exact mixed history and live sync/replay, unknown field presence |
 The worker now retains compact local/append history and worker-private reversible general route deltas, using existing immutable record conventions. Exact fields and positional/splice edits preserve arbitrary extensions; no general JSON-equality substitution. Only the selected history record is expanded for replay. Worker receipt uses transient uncompressed commit delta, not the retained history encoding. Public UI/project and IndexedDB recovery format remain unchanged; direct legacy recovery still expands on request. Four new tests exercise 50k-node repeated history, local topology splice, hydration and actual authority sync/replay. No new operational gate, default or mock. Full record-native mutable store and public UI history optimization remain; no memory/time improvement claimed until measurement.
+
+
+## 8. G01 Stage 6 — persistent append dependency ownership
+Stage 5 candidate deb19e22a27ad87244dcfd80707ab0f471dd4d08: 186/186 engineering, 54/54 renderer, independent DXF passed, other three workflows passed, Windows step pending at inspection. [Runtime](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48089895936/job/147560361103).
+| ID | Type | Priority | Status | Summary |
+|---|---|---|---|---|
+| ISS-006 | Defect | P0 | IMPLEMENTED | Simple append rebuilt all route node/segment/incidence/corner maps |
+| IMP-007 | Improvement | P0 | IMPLEMENTED | Persistent shared base lookup with binary merged append runs |
+| IMP-008 | Improvement | P0 | IMPLEMENTED | Trusted append receipt constructed by actual append, consumed in publication and projections |
+| RISK-005 | Risk | P0 | IN_PROGRESS | Old revision and branch/corner parity, deletion fallback |
+No duplicate record store. Persistent read indexes share original base and immutable update layers; ordinary append updates only node/segment/incident/corner keys and reuses attachment indices. Full rebuild remains for arbitrary topology edits, absent predecessor or external imports. Existing route arrays and project serialization remain unchanged; no claim of full record-native ownership or measured speedup. Three new production falsifiers cover 10k segments/64 edits, actual append receipt/geometry/metrics, deletion/reorder. No new operational gate/default or mock.

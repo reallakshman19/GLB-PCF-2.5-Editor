@@ -1,4 +1,5 @@
 import {appendTee} from './route-append-tee.js';
+import {appendRouteCollections} from '../core/engineering/route-append-change.js';
 import {routeDependencies} from '../core/engineering/route-dependencies.js';
 import {trimSegmentEndpoint} from '../core/engineering/pipe-attachments.js';
 import {physicalGeometryFields} from '../core/engineering/physical-dimensions.js';
@@ -28,9 +29,10 @@ export function appendRouteRecord(route,command,lookup=null){
  if(index.nodes.has(b.id)||index.segments.has(segment.id))throw Error('Duplicate route record identity');
  const incident=index.incident.get(a.id)||[],incoming=incident.map(id=>get('segments',id)).filter(s=>s.to===a.id),prior=incoming.length===1?incoming[0]:null;
  const props=segmentProperties(route,prior,p.properties);if(props)segment.properties=props;
- const next={...route,nodes:[...route.nodes,b],segments:[...route.segments,segment]},warnings=[];
+ const warnings=[];
+ if(!p.bend&&!p.tee)return {route:appendRouteCollections(route,[b],[segment]),warnings};
+ const next={...route,nodes:[...route.nodes,b],segments:[...route.segments,segment]};
  if(p.tee)return appendTee(route,next,p,{a,b,prior,props,index,get,incident});
- if(!p.bend)return {route:next,warnings};
  // Retain the requested fitting and actual corner when a physical trim is
  // unresolved. No geometry or dimensional defaults are substituted.
  next.engineering=(route.engineering||[]).slice();next.convertedBendNodes=[...new Set([...(route.convertedBendNodes||[]),a.id])];

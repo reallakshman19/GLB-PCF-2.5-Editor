@@ -1,4 +1,4 @@
-import {routeAppendChange} from '../core/engineering/route-append-change.js';
+import {routeAppendChange,appendPredecessor} from '../core/engineering/route-append-change.js';
 import {ProjectionRecords} from './persistent-projection-records.js';
 import {routeSegmentToComponent,routeCornerToElbow,routeAttachmentToComponent,isTurnBetween,segmentSpecificationProjection} from './route-engine-utils.js';
 import {routeDependencies,localRouteChange,localRoutePredecessor,routeNode} from '../core/engineering/route-dependencies.js';
@@ -51,7 +51,7 @@ function appended(route,before,prior,change){
 }
 function entry(route,previous=null){
  let result=entries.get(route);if(result)return result;
- const before=previous||localRoutePredecessor(route),prior=before&&entries.get(before),change=before&&localRouteChange(before,route),append=prior&&routeAppendChange(before,route);
+ const before=previous||localRoutePredecessor(route)||appendPredecessor(route),prior=before&&entries.get(before),change=before&&localRouteChange(before,route),append=prior&&!change&&routeAppendChange(before,route);
  result=prior&&change?incremental(route,before,prior,change):append?appended(route,before,prior,append):full(route);
  entries.set(route,result);return result;
 }
