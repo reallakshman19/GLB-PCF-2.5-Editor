@@ -1,5 +1,6 @@
 import {applyRouteDefaults} from '../core/engineering/project-defaults.js';
 import {recordPosition,replaceFixedRecords} from './fixed-collection-change.js';
+import {uid} from './route-engine-utils.js';
 import {routeRecords,connectionRecords,componentRecords} from '../core/engineering/network-record-index.js';
 import {fittingRefs} from '../core/engineering/legacy-fitting-ports.js';
 import { registerDefaultRouteHandlers } from './route-engine-handlers.js';
@@ -13,12 +14,12 @@ const editing=new Set([CommandTypes.ROUTE_SEGMENT_ADD,CommandTypes.ROUTE_SEGMENT
 
 export function captureRouteCommand(state,commands,{getRoute}={}){
   if(!commands.length)throw Error('Empty route transaction');
-  const first=commands[0],id=first.payload.routeId||state.selection?.activeRouteId;
+  const first=commands[0],id=first.payload.routeId||(creating.has(first.type)?uid('route'):state.selection?.activeRouteId);
   if(!id)throw Error('Route ID required for prepared operation');
-  if(!commands.every((c,i)=>c.payload.routeId===id&&(editing.has(c.type)||(i===0&&creating.has(c.type)))))throw Error('Unsupported scoped route transaction');
+  if(!commands.every((c,i)=>(!c.payload.routeId||c.payload.routeId===id)&&(editing.has(c.type)||(i===0&&creating.has(c.type)))))throw Error('Unsupported scoped route transaction');
   const original=getRoute?getRoute(id):routeRecords(state.model.routes).get(id)||null;
   if(creating.has(first.type)?original:!original)throw Error(creating.has(first.type)?'Route already exists':'Route not found');
-  const prepared=structuredClone(commands.map(c=>applyRouteDefaults(c,state.model.projectDefaults)));
+  const prepared=structuredClone(commands.map(c=>applyRouteDefaults({...c,payload:{...c.payload,routeId:id}},state.model.projectDefaults)));
   for(const c of prepared)protectFittingCommand(state,c,id);
 
   return {id,original,commands:prepared};

@@ -1,4 +1,5 @@
 import {createCommand,CommandTypes} from '../editor/command-types.js';
+import {recordPositions} from '../editor/fixed-collection-change.js';
 import {registerEngineeringAttachmentMacros} from './macro-engineering-attachments.js';
 import {ASYNC_ROUTE_CONTEXT} from './macro-prepared-route.js';
 import {
@@ -150,9 +151,9 @@ export async function executeMacroAsync(line,context={}){
   if(!components.length||!engine?.executeAsync)return result;
   // Preserve the exact authored records (including text, guides and source
   // geometry). They belong to the project, not the imported reference layer.
-  const ids=new Set(engine.getInlineComponents().map(c=>c.id)),aliases=new Map();
+  const existing=recordPositions(engine.getInlineComponents()),ids=new Set(),aliases=new Map();
   const authored=components.map(c=>{
-   let id=c.id;while(ids.has(id))id=c.id+'-'+(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random());ids.add(id);aliases.set(c.id,id);return id===c.id?c:{...c,id};
+   let id=c.id;while(existing.has(id)||ids.has(id))id=c.id+'-'+(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random());ids.add(id);aliases.set(c.id,id);return id===c.id?c:{...c,id};
   });
   const committed=await engine.executeAsync(createCommand(CommandTypes.ADD_AUTHORED_COMPONENTS,{components:authored},{source:'macro-authored'}));
   if(!committed)throw Error('Macro component transaction cancelled');

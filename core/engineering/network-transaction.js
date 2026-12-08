@@ -170,3 +170,16 @@ export function mergeNetworkTransaction(state,capture,result){
   components:result.components.length?replaceRecordsById(componentRows,result.components):model.components,connections:['link','unlink'].includes(capture.command.type)?result.connections:model.connections,...(result.specifications?{specifications:result.specifications}:{}),...(result.projectDefaults?{projectDefaults:result.projectDefaults}:{}),...(result.propertySchema?{propertySchema:result.propertySchema}:{}),...(result.materials?{materials:result.materials}:{})},
   diagnostics:{...state.diagnostics,networkWarnings:result.warnings}};
 }
+
+
+// Pure preparation of these operations never mutates the connection list.
+// Keep its original identity in the committing client, not in the message.
+const unchangedConnectionOps=new Set(['nodeEdit','rotateNodes','translate','rotateNetwork','bulkProperty','saveSpecification','assignSpecification','detachSpecification','applyMaterial','setProjectDefaults','setPropertySchema','setMaterialRegistry']);
+export function networkPreparationInput(capture){
+ if(capture.kind!=='network'||!unchangedConnectionOps.has(capture.command.type))return capture;
+ const {localConnections,...rest}=capture;
+ return {...rest,connections:localConnections??[]};
+}
+export function restoreNetworkPreparationResult(capture,result){
+ return capture.kind==='network'&&unchangedConnectionOps.has(capture.command.type)&&result?.kind==='network'?{...result,connections:capture.connections}:result;
+}

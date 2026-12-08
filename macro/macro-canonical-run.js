@@ -1,9 +1,10 @@
 import {createCommand,CommandTypes} from '../editor/command-types.js';
+import {routeRecords} from '../core/engineering/network-record-index.js';
 import {buildPipelineSpec} from './macro-draft-parity.js';
 import {uid,routeSegmentToComponent,routeAttachmentToComponent} from '../editor/route-engine-utils.js';
 import {routeDependencies,routeNode,routeSegment} from '../core/engineering/route-dependencies.js';
 export async function canonicalRun(engine,ctx,delta,opts,macroInput){
- const rs=ctx.routeState,existing=rs.routeId&&engine.getRoutes().find(r=>r.id===rs.routeId);
+ const rs=ctx.routeState,existing=rs.routeId&&routeRecords(engine.getRoutes()).get(rs.routeId);
  // Re-resolve the actual endpoint after intervening edits. An undone run
  // must not be resurrected from cached session coordinates.
  const from=existing?routeNode(existing,rs.endNodeId):rs.routeId?null:rs.lastPoint;

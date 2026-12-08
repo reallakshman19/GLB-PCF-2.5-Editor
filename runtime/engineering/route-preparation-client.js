@@ -1,7 +1,7 @@
 import {prepareAuxiliaryCommand} from '../../editor/auxiliary-engineering-command.js';
 import {applyRouteRecordDelta} from '../../core/engineering/route-record-delta.js';
 import {prepareRouteCommand} from '../../editor/scoped-route-command.js';
-import {prepareNetworkTransaction} from '../../core/engineering/network-transaction.js';
+import {prepareNetworkTransaction,networkPreparationInput,restoreNetworkPreparationResult} from '../../core/engineering/network-transaction.js';
 
 /** Pure preparation tasks, never mutations. A failed or slow worker may safely
  * be replaced by the same local function. One in-flight request and FIFO edits.
@@ -41,7 +41,7 @@ export class RoutePreparationClient{
           if(m.error==='Preparation cache miss'){this.fallback(m.error);return;}
           if(m.error){this.finish(Error(m.error));return;}
           try{
-            const result=m.result?.routeDelta?{id:m.result.id,warnings:m.result.warnings,route:applyRouteRecordDelta(job.capture.original,m.result.routeDelta)}:m.result;
+            const result=m.result?.routeDelta?{id:m.result.id,warnings:m.result.warnings,route:applyRouteRecordDelta(job.capture.original,m.result.routeDelta)}:restoreNetworkPreparationResult(job.capture,m.result);
             if(result?.route&&m.cacheToken!=null)this.cached.set(result.route,m.cacheToken);
             this.finish(null,result);
           }catch(e){this.fallback(e.message);}
@@ -51,7 +51,7 @@ export class RoutePreparationClient{
       }
       this.timer=setTimeout(()=>this.fallback('Route preparation timed out'),this.settings?.get().preparationTimeoutMs??this.timeoutMs);
       const token=job.capture.original?this.cached.get(job.capture.original):null;
-      this.worker.postMessage({id:job.id,prime:job.prime===true,capture:token!=null?{...job.capture,original:null}:job.capture,reuseToken:token??null});
+      this.worker.postMessage({id:job.id,prime:job.prime===true,capture:token!=null?{...job.capture,original:null}:networkPreparationInput(job.capture),reuseToken:token??null});
     }catch(e){this.fallback(e.message);}
     };
     try{if(this.scheduler){if(!job.prime)this.scheduler.markInteractive();job.cancelLease=this.scheduler.acquire({priority:job.prime?5:0,background:job.prime===true,service:'route-preparation'},dispatch);}else dispatch(()=>{});}catch(e){this.fallback(e.message);}

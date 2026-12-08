@@ -301,3 +301,5 @@ test('G01B geometry-only edit shares unchanged segment collection and exact prio
  assert.notEqual(angled.segments,edited.segments);
  assert.equal(edited.segments[0].orientation,'VERTICAL');
 });
+
+import './engineering-g01-command.smoke.mjs';

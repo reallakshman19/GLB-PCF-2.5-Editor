@@ -2,6 +2,8 @@ import {CommandTypes} from './command-types.js';
 import {registerDefaultRouteHandlers} from './route-engine-handlers.js';
 import {getCommandHandler} from './command-handlers.js';
 import {routeRecordDelta,applyRouteRecordDelta} from '../core/engineering/route-record-delta.js';
+import {recordPositions,recordsByIds,replaceFixedRecords} from './fixed-collection-change.js';
+import {routeRecords} from '../core/engineering/network-record-index.js';
 const guides=new Set([CommandTypes.GUIDE_CREATE,CommandTypes.GUIDE_MOVE,CommandTypes.GUIDE_DELETE]);
 const inline=new Set([CommandTypes.INSERT_COMPONENT,CommandTypes.DELETE_COMPONENT,CommandTypes.ADD_AUTHORED_COMPONENTS,CommandTypes.TRANSFORM_DERIVED_SOLID]);
 const fittings=new Set([CommandTypes.AUTO_BEND,CommandTypes.AUTO_TEE]);
@@ -9,12 +11,17 @@ const kinds=['routes','components','guides'];
 export function isAuxiliaryCommand(type){return guides.has(type)||inline.has(type)||fittings.has(type)||type===CommandTypes.ROUTE_DELETE||type===CommandTypes.RECOVER_LEGACY_FITTINGS;}
 export function captureAuxiliaryCommand(state,command){
  if(!isAuxiliaryCommand(command.type))throw Error('Unsupported auxiliary engineering command');
- const {model,selection}=state,id=command.payload.routeId||selection?.activeRouteId,route=(model.routes||[]).find(r=>r.id===id);
+ const {model,selection}=state,id=command.payload.routeId||selection?.activeRouteId,route=routeRecords(model.routes).get(id);
  const scoped={routes:[],components:[],guides:[]},full=[];
- if(guides.has(command.type)){scoped.guides=model.guides||[];full.push('guides');}
- else if(command.type===CommandTypes.DELETE_COMPONENT||command.type===CommandTypes.TRANSFORM_DERIVED_SOLID){scoped.components=(model.components||[]).filter(c=>c.id===command.payload.id);}
+ if(guides.has(command.type)){
+  const rows=model.guides||[],ids=Array.isArray(command.payload.id)?command.payload.id:[command.payload.id];
+  scoped.guides=recordsByIds(rows,ids);
+  // Preserve the legacy full-order path for an explicitly colliding creation.
+  if(command.type===CommandTypes.GUIDE_CREATE&&scoped.guides.length){scoped.guides=rows;full.push('guides');}
+ }
+ else if(command.type===CommandTypes.DELETE_COMPONENT||command.type===CommandTypes.TRANSFORM_DERIVED_SOLID){scoped.components=recordsByIds(model.components||[],[command.payload.id]);}
  else if(command.type===CommandTypes.INSERT_COMPONENT){if(route)scoped.routes=[route];}
- else if(command.type===CommandTypes.ADD_AUTHORED_COMPONENTS){const ids=new Set((command.payload.components||[]).map(c=>c.id));scoped.components=(model.components||[]).filter(c=>ids.has(c.id));}
+ else if(command.type===CommandTypes.ADD_AUTHORED_COMPONENTS){const ids=new Set((command.payload.components||[]).map(c=>c.id));scoped.components=recordsByIds(model.components||[],ids);}
  else if(command.type===CommandTypes.ROUTE_DELETE){if(route)scoped.routes=[route];}
  else if(command.type===CommandTypes.RECOVER_LEGACY_FITTINGS){scoped.routes=model.routes||[];scoped.components=model.components||[];full.push('routes','components');}
  else if(fittings.has(command.type)){
@@ -43,7 +50,14 @@ export function mergeAuxiliaryCommand(state,capture,result){
  if(state.model!==capture.model)throw Error('Engineering model changed during operation; repeat the requested edit');
  const model={...state.model};
  for(const [k,d] of Object.entries(result.collections)){
-  const old=model[k]||[],index=new Map(old.map(v=>[v.id,v])),existingIds=new Set(index.keys());
+  const old=model[k]||[],positions=recordPositions(old);
+  if(!d.order&&!d.removed.length){
+   const replacements=[],appended=[];
+   for(const e of d.upserts){const i=positions.get(e.id),v=e.delta?applyRouteRecordDelta(old[i],e.delta):e.value;if(i===undefined)appended.push(v);else replacements.push([i,v]);}
+   const updated=replaceFixedRecords(old,replacements);
+   model[k]=appended.length?updated.concat(appended):updated;continue;
+  }
+  const index=new Map(old.map(v=>[v.id,v])),existingIds=new Set(index.keys());
   for(const id of d.removed)index.delete(id);
   for(const e of d.upserts)index.set(e.id,e.delta?applyRouteRecordDelta(index.get(e.id),e.delta):e.value);
   const order=d.order||[...old.filter(v=>index.has(v.id)).map(v=>v.id),...d.upserts.filter(e=>!existingIds.has(e.id)).map(e=>e.id)];

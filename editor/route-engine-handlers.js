@@ -1,4 +1,5 @@
 import {transformDerivedSolid} from '../core/engineering/derived-solid-transform.js';
+import {recordPosition,replaceFixedRecords} from './fixed-collection-change.js';
 import {appendRouteRecord} from './route-append-record.js';
 import {protectFittingCommand} from './scoped-route-command.js';
 import {splitRouteRecord,editTopologyRecord,deleteRouteRecords} from './local-topology-command.js';
@@ -76,9 +77,9 @@ export function registerDefaultRouteHandlers() {
   });
   registerCommandHandler(CommandTypes.GUIDE_CREATE, (state, command) => ({ model: { ...(state.model || {}), guides: [...(state.model?.guides || []), { id: command.payload.id || uid('guide'), type: command.payload.guideType || 'LINE', points: (command.payload.points || []).map((p) => normalizePoint(p)), attributes: { SOURCE: 'guide-layer' } }] } }));
   registerCommandHandler(CommandTypes.GUIDE_MOVE, (state, command) => {
-    const guides = clone(state.model?.guides || []), guide = guides.find((g) => g.id === command.payload.id), delta = normalizeAxisDelta(command.payload);
-    if (guide) guide.points = guide.points.map((p) => ({ x: p.x + delta.dx, y: p.y + delta.dy, z: p.z + delta.dz }));
-    return { model: { ...(state.model || {}), guides } };
+    const rows=state.model?.guides||[],i=recordPosition(rows,command.payload.id),delta=normalizeAxisDelta(command.payload);
+    const guides=i<0?rows:replaceFixedRecords(rows,[[i,{...rows[i],points:rows[i].points.map(p=>({x:p.x+delta.dx,y:p.y+delta.dy,z:p.z+delta.dz}))}]]);
+    return {model:{...(state.model||{}),guides}};
   });
   registerCommandHandler(CommandTypes.GUIDE_DELETE, (state, command) => {
     const idList = Array.isArray(command.payload.id) ? command.payload.id : [command.payload.id];
@@ -138,7 +139,7 @@ export function registerDefaultRouteHandlers() {
   });
   registerCommandHandler(CommandTypes.INSERT_COMPONENT, (state, command) => modelPatch(state, [...(state.model?.routes || [])], [...(state.model?.components || []), normalizeInlineComponent(command.payload, state)], command.payload.routeId || state.selection?.activeRouteId || null, command.type));
   registerCommandHandler(CommandTypes.TRANSFORM_DERIVED_SOLID,(state,command)=>{
-    const rows=state.model.components||[],i=rows.findIndex(c=>c.id===command.payload.id);if(i<0)throw Error('Derived solid no longer exists');const updated=transformDerivedSolid(rows[i],command.payload),components=rows.slice();components[i]=updated;return {model:{...state.model,components},diagnostics:buildDiagnostics(state,state.selection?.activeRouteId,command.type)};
+    const rows=state.model.components||[],i=recordPosition(rows,command.payload.id);if(i<0)throw Error('Derived solid no longer exists');const updated=transformDerivedSolid(rows[i],command.payload),components=replaceFixedRecords(rows,[[i,updated]]);return {model:{...state.model,components},diagnostics:buildDiagnostics(state,state.selection?.activeRouteId,command.type)};
   });
   registerCommandHandler(CommandTypes.DELETE_COMPONENT, (state, command) => modelPatch(state, [...(state.model?.routes || [])], (state.model?.components || []).filter((item) => item.id !== command.payload.id), command.payload.routeId || state.selection?.activeRouteId || null, command.type));
   registerCommandHandler(CommandTypes.AUTO_BEND, (state, command) => {
