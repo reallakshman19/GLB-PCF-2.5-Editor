@@ -206,6 +206,8 @@ export function componentToGeometryView(component, graph) {
     cp: raw.cp || null,
     bp: raw.bp || null,
     bore: toNumberOrNull(derived.bore ?? attributes.BORE ?? attributes.OD ?? null),
+    outletBore: toNumberOrNull(derived.outletBore),
+    branchBore: toNumberOrNull(derived.branchBore),
     size: null,
   };
   if (Array.isArray(raw.points) && raw.points.length) {
@@ -255,10 +257,10 @@ export function graphToGenericComponents(graph) {
           componentId: component.id,
           anchorIds: Array.isArray(component.anchorIds) ? [...component.anchorIds] : [],
         },
-        squareText: null,
-        squarePos: null,
-        circleText: null,
-        circleCoord: null,
+        squareText: component.derived?.sourceAnnotations?.squareText ?? null,
+        squarePos: component.derived?.sourceAnnotations?.squarePos ?? null,
+        circleText: component.derived?.sourceAnnotations?.circleText ?? null,
+        circleCoord: component.derived?.sourceAnnotations?.circleCoord ?? null,
         warnings: [...derivedView.warnings, ...diagnostics],
       },
     };

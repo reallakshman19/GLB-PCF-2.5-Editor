@@ -84,9 +84,17 @@ export function pcfComponentsToCeg(components, options) {
       rawAttributes: { ...(component.metadata?.source || {}) },
       derived: {
         bore: component.geometry?.bore ?? null,
+        outletBore: component.geometry?.outletBore ?? component.geometry?.ep2?.bore ?? null,
+        branchBore: component.geometry?.branchBore ?? component.geometry?.bp?.bore ?? null,
         sourceAnchorRolesExplicit: true,
         // Catalog enrichment must not replace authored physical dimensions.
         engineeringGeometry: physicalGeometryFields(component.geometry || {}),
+        sourceAnnotations: {
+          squareText:component.metadata?.squareText ?? null,
+          squarePos:component.metadata?.squarePos ?? null,
+          circleText:component.metadata?.circleText ?? null,
+          circleCoord:component.metadata?.circleCoord ?? null
+        },
       },
       diagnostics: [...(component.metadata?.warnings || []), ...(anchorSpecs.length ? [] : ['SOURCE_COORDINATES_UNRESOLVED'])],
       capabilities: defaultCapabilities(component.type),

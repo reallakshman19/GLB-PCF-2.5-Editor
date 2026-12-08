@@ -1,3 +1,5 @@
+import {physicalGeometryFields} from './engineering/physical-dimensions.js';
+
 /**
  * core/component-model.js
  * Defines the GenericComponent shape shared by all domain plugins.
@@ -39,27 +41,43 @@
  * @returns {GenericComponent}
  */
 export function toGenericComponent(comp) {
+  const warnings=[...(comp.warnings||[])],attributes={...(comp.attributes||{})};
+  function extension(key){
+    if(!attributes[key])return {};
+    try{const value=JSON.parse(attributes[key]);if(!value||typeof value!=='object'||Array.isArray(value))throw Error('not an object');return value;}
+    catch{warnings.push(key+' is invalid; original source retained');return {};}
+  }
+  // Typed attributes can restore authored values when their native text agrees.
+  // A changed native field is not silently overwritten by an old extension.
+  for(const [key,value] of Object.entries(extension('ENGINEERING-ATTRIBUTES'))){
+    if(['__proto__','constructor','prototype'].includes(key))continue;
+    if(!Object.hasOwn(attributes,key)||String(attributes[key])===String(value))Object.defineProperty(attributes,key,{value,writable:true,enumerable:true,configurable:true});
+  }
+  const dimensions=physicalGeometryFields(extension('ENGINEERING-GEOMETRY'));
   return {
     id:    comp.id,
     type:  comp.type,
     label: `${comp.type} ${comp.id}`,
     geometry: {
-      origin: comp.coOrds || comp.ep1 || comp.cp || { x: 0, y: 0, z: 0 },
+      origin: comp.coOrds || comp.ep1 || comp.cp || comp.ep2 || comp.squarePos || null,
       ep1:    comp.ep1    || null,
       ep2:    comp.ep2    || null,
       cp:     comp.cp     || null,
       bp:     comp.bp     || null,
       bore:   comp.bore   || null,
+      outletBore: comp.ep2?.bore || null,
+      branchBore: comp.bp?.bore || null,
+      ...dimensions,
       size:   null,
     },
-    attributes: comp.attributes || {},
+    attributes,
     metadata: {
       source:      comp.raw        || {},
       squareText:  comp.squareText  || null,
       squarePos:   comp.squarePos   || null,
       circleText:  comp.circleText  || null,
       circleCoord: comp.circleCoord || null,
-      warnings:    [],
+      warnings,
     },
   };
 }

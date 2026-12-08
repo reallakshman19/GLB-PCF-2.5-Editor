@@ -551,3 +551,11 @@ test('IR explicit physical geometry survives CEG projection; unresolved reducer 
  const file=irWritePcf(r.graph);assert.match(file.text,/END-POINT 200 0 0\n/);assert.ok(file.warnings.some(w=>w.includes('outlet bore unavailable')));
  r.graph.components.r.attributes.BRANCH_SIZE='100';assert.match(irWritePcf(r.graph).text,/END-POINT 200 0 0 100\n/);
 });
+
+import {parsePcf as irParsePcf} from '../domains/piping/parser.js';
+test('IR actual PCF serialization and parser preserve authored ID, unknown upstream port and reducer dimensions',()=>{
+ const r=irPcfCeg([{id:'line-r',type:'REDUCER',geometry:{ep2:{x:200,y:0,z:0},bore:150,odMm:168.3,wallThicknessMm:7.11,reducerSmallOdMm:114.3,reducerSmallWallThicknessMm:6,outletBore:100}}]);
+ const text=irWritePcf(r.graph).text,log={info(){},warn(){},error(){},count(){return 0;}};
+ const [c]=irParsePcf(text,log);assert.equal(c.id,'line-r');assert.equal(c.geometry.ep1,null);assert.deepEqual(c.geometry.ep2,{x:200,y:0,z:0});assert.equal(c.geometry.outletBore,100);assert.equal(c.geometry.odMm,168.3);assert.equal(c.geometry.reducerSmallWallThicknessMm,6);
+ const [s]=irParsePcf('SUPPORT\n    ENGINEERING-ID support-a\n',log);assert.equal(s.geometry.origin,null);assert.ok(s.metadata.warnings.includes('SOURCE_COORDINATES_UNRESOLVED'));
+});
