@@ -340,3 +340,15 @@ test('IR-F02 visible physical geometry runs beside occupied maintenance without 
   release();release=null;const second=await pending;assert.equal(second.value.records[0].id,component.id);
  }finally{release?.();client.dispose();scheduler.dispose();}
 });
+
+import {immutableSegmentSpecification} from '../editor/immutable-route-projection.js';
+import {segmentSpecificationProjection,routeSegmentToComponent} from '../editor/route-engine-utils.js';
+test('IR repeated immutable specification projections preserve override, null, density and occurrence ownership semantics',()=>{
+ const spec={size:'100',odMm:114.3,wallThicknessMm:6,material:'CS',materialDensityKgM3:7850,custom:{TAG:'shared',insulationThickness:0},reducerAxis:{x:1,y:0,z:0}},override={material:'SS',wallThicknessMm:null,custom:{TAG:'override'}};
+ const base=immutableSegmentSpecification(spec),changed=immutableSegmentSpecification(spec,override);
+ assert.equal(base,immutableSegmentSpecification(spec));assert.equal(changed,immutableSegmentSpecification(spec,override));assert.deepEqual(changed,segmentSpecificationProjection(spec,override));assert.notEqual(immutableSegmentSpecification({...spec}),base);
+ assert.equal(changed.attributes.MATERIAL,'SS');assert.equal(changed.attributes['MATERIAL-DENSITY-KG-M3'],undefined);assert.equal(changed.physical.wallThicknessMm,undefined);assert.equal(changed.attributes.TAG,'override');
+ const route={id:'props',spec,nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:100,y:0,z:0},{id:'c',x:200,y:0,z:0}],segments:[{id:'s1',from:'a',to:'b',kind:'PIPE'},{id:'s2',from:'b',to:'c',kind:'PIPE'}],engineering:[]};
+ const [a,b]=compactProjection(route);assert.notEqual(a.attributes,b.attributes);assert.notEqual(a.geometry.reducerAxis,b.geometry.reducerAxis);a.attributes.TAG='occurrence';a.geometry.reducerAxis.x=9;assert.equal(b.attributes.TAG,'shared');assert.equal(b.geometry.reducerAxis.x,1);
+ const mutable=routeSegmentToComponent(route,route.segments[0],{a:route.nodes[0],b:route.nodes[1]});route.spec.odMm=168.3;assert.equal(routeSegmentToComponent(route,route.segments[0],{a:route.nodes[0],b:route.nodes[1]}).geometry.odMm,168.3);assert.equal(mutable.geometry.odMm,114.3);
+});

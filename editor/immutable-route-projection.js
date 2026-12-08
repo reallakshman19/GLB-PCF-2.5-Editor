@@ -1,10 +1,20 @@
 import {routeAppendChange} from '../core/engineering/route-append-change.js';
 import {ProjectionRecords} from './persistent-projection-records.js';
-import {routeSegmentToComponent,routeCornerToElbow,routeAttachmentToComponent,isTurnBetween} from './route-engine-utils.js';
+import {routeSegmentToComponent,routeCornerToElbow,routeAttachmentToComponent,isTurnBetween,segmentSpecificationProjection} from './route-engine-utils.js';
 import {routeDependencies,localRouteChange,localRoutePredecessor,routeNode} from '../core/engineering/route-dependencies.js';
 const entries=new WeakMap(),points=new WeakMap(),emptyWarnings=Object.freeze([]);
 function immutablePoint(node){if(!node)return null;let point=points.get(node);if(!point){point=Object.freeze({x:node.x,y:node.y,z:node.z});points.set(node,point);}return point;}
-function projectPipe(route,segment,nodes){return routeSegmentToComponent(route,segment,nodes,{point:immutablePoint,warnings:emptyWarnings});}
+const specifications=new WeakMap(),emptySpec=Object.freeze({});
+// Cache only immutable source identities. Each occurrence still owns its
+// attributes and geometry; mutable compatibility callers compute fresh.
+export function immutableSegmentSpecification(spec,properties){
+ const key=spec&&typeof spec==='object'?spec:emptySpec;let row=specifications.get(key);if(!row){row={base:null,overrides:new WeakMap()};specifications.set(key,row);}
+ if(!properties)return row.base??=(segmentSpecificationProjection(spec,properties));
+ if(typeof properties!=='object')return segmentSpecificationProjection(spec,properties);
+ let value=row.overrides.get(properties);if(!value){value=segmentSpecificationProjection(spec,properties);row.overrides.set(properties,value);}return value;
+}
+const projectionOptions={point:immutablePoint,warnings:emptyWarnings,specification:immutableSegmentSpecification};
+function projectPipe(route,segment,nodes){return routeSegmentToComponent(route,segment,nodes,projectionOptions);}
 function context(route,index){
  // Proxy implements just the indexed node read used by the existing pure
  // geometry helpers. No full node object normalization on local edits.

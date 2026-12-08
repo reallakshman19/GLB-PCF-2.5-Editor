@@ -14,7 +14,7 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
  const [piping,save,open,recover,file,label]=nodes;
  if(nodes.some(n=>!n))return {dispose(){},isPiping:()=>false};
  const disposeSettings=runtimeSettings?attachRuntimeSettings(piping,runtimeSettings,status):()=>{};
- const disposeProjectDefaults=attachProjectDefaults(piping,engine,status),disposePropertySchema=attachPropertySchema(piping,engine,status),disposeMaterials=attachMaterialRegistry(piping,engine,status);
+ const disposeProjectDefaults=attachProjectDefaults(piping,engine,status),disposePropertySchema=attachPropertySchema(piping,engine,status,runtimeSettings),disposeMaterials=attachMaterialRegistry(piping,engine,status);
  let active=false,closed=false,epoch=0;
  const client=new EngineeringProjectClient({deferWrites:true,scheduler,settings:runtimeSettings,onStatus:s=>{
   label.textContent=s.state==='saved'?(s.recoveryWarning?'Recovery copy saved r':'Recovery saved r')+s.revision:s.state==='pending'?'Recovery saving…':'Recovery unavailable — use Save project';

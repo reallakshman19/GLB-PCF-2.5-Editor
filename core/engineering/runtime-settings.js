@@ -29,6 +29,7 @@ export const RUNTIME_SETTINGS=Object.freeze({
  liveGeometryWorkers:{label:'Live fitting geometry workers (1 enabled, 0 local)',initial:1,min:0,max:1},
  maxGeometryWorkers:{label:'Maximum geometry computation workers',initial:2,min:1,max:16},
  geometryWorkerIdleMs:{label:'Idle geometry worker retention (ms)',initial:30000,min:0,max:600000},
+ propertyEditorPageSize:{label:'Property definition editor rows per page',initial:50,min:5,max:1000},
  inventoryReportPageSize:{label:'Inventory / support report rows per page',initial:100,min:10,max:1000},
  inventoryBatchRecords:{label:'Inventory records per initial transfer',initial:20000,min:100,max:1000000},
  inventoryTimeoutMs:{label:'Inventory response timeout (ms)',initial:30000,min:100,max:600000},
