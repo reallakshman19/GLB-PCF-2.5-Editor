@@ -132,3 +132,13 @@ test('explicit pipe insulation is a separate annular instanced display layer; no
  batch.update({...c,attributes:{SOURCE:'route-engine'}});assert.equal(batch.insulation.size,0);assert.equal(batch.size,1);batch.remove(c.id);assert.equal(batch.size,0);
  }finally{batch.clear();}
 });
+
+test('last pipe of each wall profile releases cached buffers while detached export owns its geometry',()=>{
+ const group=new FittingThree.Group(),batch=new EngineeringPipeBatches(group,{showInsulation:true});
+ const c={id:'p',type:'PIPE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:1000,y:0,z:0},odMm:200,wallThicknessMm:10},attributes:{SOURCE:'route-engine','INSULATION-THICKNESS':25}};
+ try{batch.add(c);const source=batch.entries.get(c.id).page.shape.near;let disposed=0;source.addEventListener('dispose',()=>disposed++);
+ const exported=batch.exportGroup(),exportedGeometry=exported.group.children[0].geometry;assert.notEqual(exportedGeometry,source);
+ batch.remove(c.id);assert.equal(disposed,1);assert.equal(batch.shapes.size,0);assert.equal(batch.insulation.shapes.size,0);assert.ok(exportedGeometry.attributes.position.count>0);
+ exported.dispose();batch.clear();batch.add(c);assert.equal(batch.insulationRoot.parent,group);assert.equal(batch.insulation.size,1);
+ }finally{batch.clear();}
+});
