@@ -6,8 +6,8 @@ import {pipeShapeKey,unitPipeGeometry} from '../../geometry/hollow-pipe-geometry
 import {canBatchPipe,pipeInstanceMatrix} from './engineering-pipe-batches.js';
 // Collect detached, actual production solid geometry only when analysis is
 // explicitly requested. Copy live GLB attributes; never transfer live buffers.
-export async function captureSolidContactSnapshot(components,domain,referenceRoot,{isCurrent=()=>true,geometryClient=null,policy={},engineeringModel=null}={}){
- const topology=createContactTopology(engineeringModel);
+export async function captureSolidContactSnapshot(components,domain,referenceRoot,{isCurrent=()=>true,geometryClient=null,policy={},engineeringModel=null,sharedTopology=null,insulationIds=null}={}){
+ const topology=sharedTopology||createContactTopology(engineeringModel);
  const geometries=[],entities=[],excluded=[],geometryIds=new WeakMap(),jacketCache=new Map(),usedIds=new Set(components.map(c=>c.id));
  const referenceParts=[];
  // Capture reference transforms before yielding to edits or profile changes.
@@ -46,7 +46,7 @@ export async function captureSolidContactSnapshot(components,domain,referenceRoo
    }else excluded.push({id:c.id,reason:'Non-solid or unsupported component type'});
    if(policy.analyzePhysicalInsulation!==0&&Number(c.attributes?.['INSULATION-THICKNESS'])>0){
     const solid=insulationSolid(c,policy,jacketCache);
-    if(solid){const geometry=recordGeometry(solid.geometry);if(geometry!==null)entities.push({id:insulationRecordId(c,usedIds),ownerId:c.id,type:'INSULATION',routeId,ports,volumeEligible:true,geometryBasis:solid.geometry.userData.geometryBasis||'authored insulation jacket',parts:[{geometry,matrix:solid.matrix.elements.slice()}]});if(!solid.shared)solid.geometry.dispose();}
+    if(solid){const geometry=recordGeometry(solid.geometry);if(geometry!==null)entities.push({id:insulationIds?.get(c.id)||insulationRecordId(c,usedIds),ownerId:c.id,type:'INSULATION',routeId,ports,volumeEligible:true,geometryBasis:solid.geometry.userData.geometryBasis||'authored insulation jacket',parts:[{geometry,matrix:solid.matrix.elements.slice()}]});if(!solid.shared)solid.geometry.dispose();}
     else excluded.push({id:c.id,reason:'Authored insulation geometry unresolved or unsupported; original specification retained'});
    }
    if(i%32===0)await new Promise(r=>setTimeout(r,0));

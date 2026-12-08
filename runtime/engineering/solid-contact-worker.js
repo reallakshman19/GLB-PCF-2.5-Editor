@@ -3,7 +3,8 @@ import {createDerivedSolid} from '../../core/engineering/derived-solid.js';
 import {solidMeshBoolean,booleanMeshObj} from '../../core/engineering/solid-mesh-boolean.js';
 import {SolidContactIndex} from '../../core/engineering/solid-contact-index.js';
 import {RUNTIME_SETTINGS} from '../../core/engineering/runtime-settings.js';
-let snapshot=null,index=null;
+import {SnapshotDeltaStore} from '../../core/engineering/solid-snapshot-delta.js';
+let snapshot=null,index=null,store=new SnapshotDeltaStore();
 self.onmessage=async({data:m})=>{
  try{
   if(m.kind==='boolean'){
@@ -17,7 +18,7 @@ self.onmessage=async({data:m})=>{
     self.postMessage({id:m.id,component,volumeM3:result.volumeM3,triangles:result.indices.length/3});
    }else self.postMessage({id:m.id,obj:booleanMeshObj(result,m.operation),volumeM3:result.volumeM3,triangles:result.indices.length/3});return;
   }
-  snapshot=m.snapshot;
+  if(m.delta)snapshot=store.apply(m.delta);else{snapshot=m.snapshot;store=new SnapshotDeltaStore();}
   const cellSize=Number.isFinite(m.cellSize)&&m.cellSize>0?m.cellSize:RUNTIME_SETTINGS.solidContactCellMm.initial/1000;
   if(!index||index.grid.cellSize!==cellSize)index=new SolidContactIndex(cellSize);
   const result=await index.analyze(snapshot,{...m.options,reset:m.reset,yieldControl:()=>new Promise(r=>setTimeout(r,0))});self.postMessage({id:m.id,result});

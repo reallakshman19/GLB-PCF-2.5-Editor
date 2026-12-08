@@ -41,6 +41,8 @@ export const RUNTIME_SETTINGS=Object.freeze({
  geometryTimeoutMs:{label:'Geometry response timeout (ms)',initial:30000,min:100,max:600000},
  solidBooleanToleranceMicrometres:{label:'Solid Boolean welding tolerance (µm)',initial:1,min:1,max:1000},
  solidBooleanMaxWork:{label:'Solid Boolean work budget',initial:2000000,min:1000,max:100000000},
+ solidContactCaptureCacheMiB:{label:'Retained contact capture cache (MiB, 0 disables)',initial:64,min:0,max:4096},
+ solidContactClearanceMm:{label:'Physical surface clearance search distance (mm, 0 contact only)',initial:0,min:0,max:100000},
  solidContactCellMm:{label:'Physical contact 3D spatial cell width (mm)',initial:20000,min:100,max:1000000},
  solidContactIncludePipePairs:{label:'Include pipe-to-pipe physical wall contacts (1 enabled, 0 analytic screen only)',initial:1,min:0,max:1},
  solidContactToleranceTenthsMicrometre:{label:'Physical contact tolerance (0.1 µm units)',initial:1,min:1,max:10000},

@@ -24,7 +24,7 @@ export async function runBatchCApplication(context,address){
   try{await row.waitFor({state:'visible',timeout:60000});}catch(e){console.log('C04_LIVE_UI_FAILURE '+JSON.stringify({error:e.message,panel:await dialog.innerText().catch(()=>null),pageErrors:errors}));throw e;}
   const firstText=await dialog.innerText();assert.match(firstText,/0 reused \/ [1-9]\d* recomputed pairs/);
   await contactButton.click();await row.waitFor({state:'visible',timeout:60000});
-  const cachedText=await dialog.innerText();assert.match(cachedText,/[1-9]\d* reused \/ 0 recomputed pairs/);
+  const cachedText=await dialog.innerText();assert.match(cachedText,/[1-9]\d* reused \/ 0 recomputed pairs/);assert.match(cachedText,/[1-9]\d* capture reused \/ 0 captured components/);assert.match(cachedText,/0 mesh bytes transferred · 0 changed occurrences/);
   await dialog.getByLabel('Rebuild all pairs').check();await contactButton.click();await row.waitFor({state:'visible',timeout:60000});
   const rebuiltText=await dialog.innerText();assert.match(rebuiltText,/0 reused \/ [1-9]\d* recomputed pairs/);
   const [download]=await Promise.all([page.waitForEvent('download',{timeout:60000}),row.getByRole('button',{name:'Export OBJ'}).click()]);

@@ -61,7 +61,7 @@ export class SolidContactIndex{
   if(!this.complete)for(const id of this.records.keys())dirty.add(id);
   const reusedPairs=this.results.size,reusedRows=[...this.rows.values()],counts={...this.counts},stats={...this.stats};
   const maxRows=options.maxRows??2000,maxPairs=options.maxPairs??100000,staged=[];
-  const report=await analyzeMeshContacts(snapshot,{...options,yieldControl,maxPairs:Math.max(0,maxPairs-reusedPairs),maxRows:Math.max(0,maxRows-reusedRows.length),candidatePairs:this.candidates(dirty,options.tolerance??1e-7,options.includePipePairs),preparedObjectCount:this.records.size,onPair:p=>staged.push(p)});
+  const report=await analyzeMeshContacts(snapshot,{...options,yieldControl,maxPairs:Math.max(0,maxPairs-reusedPairs),maxRows:Math.max(0,maxRows-reusedRows.length),candidatePairs:this.candidates(dirty,Math.max(options.tolerance??1e-7,options.clearance??0),options.includePipePairs),preparedObjectCount:this.records.size,onPair:p=>staged.push(p)});
   for(const [k,v] of Object.entries(report.counts))counts[k]=(counts[k]||0)+v;
   for(const k of Object.keys(stats))stats[k]+=report[k];
   if(report.partial||report.omittedRows)this.clearResults();else{for(const p of staged)this.addPair(p);this.complete=true;}

@@ -497,3 +497,13 @@ test('G03E physical pipe-to-pipe wall contact uses production captured tessellat
  const result=await analyzeMeshContacts(snapshot,{includePipePairs:true,maxVolumePairs:0,maxEstimatePairs:0});
  assert.equal(result.rows.length,1);assert.equal(result.rows[0].code,'MESH_SURFACE_CONTACT');assert.equal(result.rows[0].type,'PIPE');assert.equal(result.rows[0].otherType,'PIPE');
 });
+
+import {SolidCaptureSession} from '../js/renderer/solid-capture-session.js';
+test('G03E2 production capture reuses unchanged solids, detects mutation and policy change, preserves shared insulation identities',async()=>{
+ const domain={name:'piping'},session=new SolidCaptureSession(),make=(id,y)=>({id,type:'PIPE',geometry:{ep1:{x:0,y,z:0},ep2:{x:1000,y,z:0},odMm:100,wallThicknessMm:5},attributes:{SOURCE:'route-engine','INSULATION-THICKNESS':10}});
+ const a=make('a',0),b=make('b',200),policy={solidContactCaptureCacheMiB:64,solidContactPipeRadialSegments:16};
+ let s=await session.capture([a,b],domain,null,{policy});assert.equal(s.captureStats.capturedComponents,2);const first=s.geometries[s.entities.find(e=>e.id==='a').parts[0].geometry];
+ s=await session.capture([a,b],domain,null,{policy});assert.equal(s.captureStats.reusedComponents,2);assert.equal(s.geometries[s.entities.find(e=>e.id==='a').parts[0].geometry],first);
+ b.geometry.ep2.y=250;s=await session.capture([a,b],domain,null,{policy});assert.equal(s.captureStats.capturedComponents,1);assert.equal(s.captureStats.reusedComponents,1);
+ s=await session.capture([a,b],domain,null,{policy:{...policy,solidContactPipeRadialSegments:32}});assert.equal(s.captureStats.capturedComponents,2);assert.ok(s.entities.some(e=>e.id==='insulation:b'));
+});
