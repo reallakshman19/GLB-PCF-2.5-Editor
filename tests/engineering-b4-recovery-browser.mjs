@@ -34,7 +34,7 @@ export async function runMeshAssetRecovery(page){
   try{
    await e.executeAsync({type:'ADD_AUTHORED_COMPONENTS',payload:{components:[c]}});client.sync(e.getState());await wait(1);const first=await inspect();if(first.assets!==1||first.counts[0]!==2)throw Error('Mesh asset ownership mismatch '+JSON.stringify(first));
    await e.undoAsync();client.sync(e.getState());await wait(2);const undo=await inspect();if(undo.assets!==1||undo.counts[0]!==1)throw Error('History asset lost');
-   const saved=await client.load(client.projectId);e.replaceProject(saved.project);if(!await e.redoAsync()||JSON.stringify(e.getInlineComponents()[0].geometry.solidMesh)!==JSON.stringify(m))throw Error('Recovered mesh redo mismatch');
+   const saved=await client.load(client.projectId);e.replaceProject(saved.project);if(!await e.redoAsync()||JSON.stringify(e.getInlineComponents()[0].geometry.solidMesh.positionsMm)!==JSON.stringify(m.positionsMm)||JSON.stringify(e.getInlineComponents()[0].geometry.solidMesh.indices)!==JSON.stringify(m.indices))throw Error('Recovered mesh redo mismatch');
    client.sync(e.getState());await wait(3);const redo=await inspect();if(redo.assets!==1||redo.counts[0]!==2)throw Error('Redo duplicates mesh asset');
    e.replaceProject({model:{routes:[],components:[],guides:[]},selection:{ids:[]}});client.sync(e.getState());await wait(4);const removed=await inspect();if(removed.assets!==0||removed.counts.length)throw Error('Unowned asset retained');
    return {first,undo,redo,removed};

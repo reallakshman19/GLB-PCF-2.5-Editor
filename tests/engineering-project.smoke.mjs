@@ -142,3 +142,18 @@ test('D02 asset ownership deduplicates equal geometry across component and immut
  const assets=[...packed.assets].map(([id,bytes])=>({id,bytes})),restored=await hydrateMeshRecords(packed.changes,assets);assert.deepEqual(restored.records.map(r=>r.value),source.map(r=>r.value));assert.equal(restored.records[0].value.geometry.solidMesh.positionsMm,restored.records[1].value.patch.model.components[0].after.v.geometry.solidMesh.positionsMm);
  const damaged=assets[0].bytes.slice(0);new Uint8Array(damaged)[10]^=1;const bad=await hydrateMeshRecords(packed.changes,[{id:assets[0].id,bytes:damaged}]);assert.equal(bad.records.length,1);assert.equal(bad.records[0].value.id,'m');assert.equal(bad.warnings.length,1);
 });
+
+import {cegToUxmlXml,uxmlToCeg} from '../formats/uxml/ceg-uxml-bridge.js';
+import {DxfDocumentParser} from '../formats/dxf/parser/dxf-document-parser.js';
+import {DxfDocumentWriter} from '../formats/dxf/writer/dxf-document-writer.js';
+import {meshMetrics,meshTopology} from '../geometry/cad/native-mesh.js';
+test('D01/D04 native DXF MESH and UXML preserve derived geometry and support metadata',()=>{
+ const m={version:1,operation:'intersection',operands:['source-a','source-b'],positionsMm:[0,0,0,100,0,0,0,100,0,0,0,100],indices:[0,2,1,0,1,3,1,2,3,0,3,2],basis:'derived tetrahedron'};
+ const c={id:'solid',type:'DERIVED-SOLID',geometry:{origin:{x:12345,y:67,z:89},solidMesh:m},attributes:{'BOOLEAN-OPERANDS':JSON.stringify(m.operands)}};
+ const support={id:'source-a',type:'SUPPORT',geometry:{origin:{x:1,y:2,z:3},supportProfile:'BOX_ASSEMBLY',supportPlateAzimuthDeg:0,supportAssemblySections:'0,0,0,100,200,10'},attributes:{},metadata:{restraints:[{kind:'REST',gap:0,load:-50}],attachment:{segmentId:'host',fraction:.25}}};
+ const snapshot={model:{routes:[],components:[c,support],guides:[]}},graph=buildEngineeringExportGraph(snapshot),xml=cegToUxmlXml(graph),round=uxmlToCeg(xml,{idNamespace:'import'});
+ const solid=round.components.find(x=>x.id==='import:solid'),s=round.components.find(x=>x.id==='import:source-a');
+ assert.equal(solid.type,c.type);assert.deepEqual(solid.geometry.origin,c.geometry.origin);assert.deepEqual(solid.geometry.solidMesh,{...m,operands:['import:source-a','source-b']});assert.deepEqual(s.metadata.restraints,support.metadata.restraints);assert.deepEqual(s.metadata.attachment,support.metadata.attachment);
+ const d=serializeEngineeringExport('dxf',snapshot),native=DxfDocumentParser.parse(d.text),entity=native.entities.find(x=>x.type==='MESH');assert.ok(entity);assert.equal(native.units.insunits,4);assert.equal(entity.geometry.faces.length,4);assert.deepEqual(entity.geometry.vertices[0],c.geometry.origin);assert.equal(meshMetrics(meshTopology(entity)).closed,true);
+ const parsed=DxfDocumentParser.parse(DxfDocumentWriter.writeBytes(native)),copy=parsed.entities.find(x=>x.type==='MESH');assert.deepEqual(copy.geometry,entity.geometry);
+});

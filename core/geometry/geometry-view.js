@@ -245,6 +245,7 @@ export function graphToGenericComponents(graph) {
   return components.map((component) => {
     const derivedView = componentToGeometryView(component, graph);
     const sourceRef = safeObj(component.sourceRef);
+    const engineeringMetadata={};for(const [key,field] of [['ENGINEERING-RESTRAINTS','restraints'],['ENGINEERING-PORTS','ports'],['ENGINEERING-PORT-REFS','portRefs'],['ENGINEERING-ATTACHMENT','attachment']]){const value=component.attributes?.[key];if(typeof value==='string')try{const parsed=JSON.parse(value);if(parsed&&typeof parsed==='object')engineeringMetadata[field]=parsed;}catch{}}
     const diagnostics = Array.isArray(component.diagnostics) ? component.diagnostics.map((item) => String(item)) : [];
     return {
       id: String(component.id),
@@ -263,6 +264,7 @@ export function graphToGenericComponents(graph) {
         circleText: component.derived?.sourceAnnotations?.circleText ?? null,
         circleCoord: component.derived?.sourceAnnotations?.circleCoord ?? null,
         warnings: [...derivedView.warnings, ...diagnostics],
+        ...engineeringMetadata,
         ...(links.has(component.id)?{engineeringPortLinks:links.get(component.id)}:{}),
       },
     };

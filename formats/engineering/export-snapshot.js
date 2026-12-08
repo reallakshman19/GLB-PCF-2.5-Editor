@@ -40,6 +40,6 @@ export function serializeEngineeringExport(kind,snapshot){
  const graph=buildEngineeringExportGraph(snapshot);
  if(kind==='pcf'){const result=writeEngineeringPcf(graph);return {...result,filename:'engineering.pcf',mime:'text/plain',warning:'PCF component conversion; '+result.warnings.length+' warnings. Use native project for full editable fidelity.'};}
  if(kind==='uxml')return {text:cegToUxmlXml(graph),filename:'engineering.uxml',mime:'application/xml',warning:'UXML conversion; use Save project for editable route and attachment fidelity'};
- if(kind==='dxf')return {text:cegToDxf(graph,{engineering:true}),filename:'engineering.dxf',mime:'application/dxf',warning:'DXF centerline conversion; use Save project for full engineering properties and attachment fidelity'};
+ if(kind==='dxf')return {text:cegToDxf(graph,{engineering:true}),filename:'engineering.dxf',mime:'application/dxf',warning:'DXF millimetre centerlines and native derived-solid MESH boundaries; use Save project for full engineering properties, source operands and attachment fidelity'};
  throw Error('Unsupported engineering export');
 }

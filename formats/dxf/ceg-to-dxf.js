@@ -13,8 +13,11 @@
  * @param {Object} graph Canonical Edit Graph.
  * @returns {string} DXF file contents.
  */
+import {derivedMeshRecord} from '../../core/engineering/derived-solid.js';
+import {writeMeshTags} from './mesh-tags.js';
 export function cegToDxf(graph,{engineering=false}={}) {
   const lines = [];
+  if(engineering)lines.push('0','SECTION','2','HEADER','9','$ACADVER','1','AC1027','9','$INSUNITS','70','4','0','ENDSEC');
   lines.push('0', 'SECTION', '2', 'ENTITIES');
 
   for (const compId of Object.keys(graph.components)) {
@@ -23,6 +26,16 @@ export function cegToDxf(graph,{engineering=false}={}) {
     const layer   = comp.layerId || '0';
 
     switch (comp.type) {
+      case 'DERIVED-SOLID': {
+        const m=derivedMeshRecord(comp.derived?.engineeringGeometry?.solidMesh),origin=(comp.anchorIds||[]).map(id=>anchors[id]).find(a=>a?.role==='ORIGIN')?.point;
+        if(!m||!origin||![origin.x,origin.y,origin.z].every(Number.isFinite))break;
+        const vertices=[],faces=[],edges=new Map();
+        for(let i=0;i<m.positionsMm.length;i+=3)vertices.push({x:origin.x+m.positionsMm[i],y:origin.y+m.positionsMm[i+1],z:origin.z+m.positionsMm[i+2]});
+        for(let i=0;i<m.indices.length;i+=3){const face=m.indices.slice(i,i+3);faces.push(face);for(let k=0;k<3;k++){const a=face[k],b=face[(k+1)%3],key=Math.min(a,b)+':'+Math.max(a,b);if(!edges.has(key))edges.set(key,[Math.min(a,b),Math.max(a,b)]);}}
+        lines.push('0','MESH','100','AcDbEntity','8',layer,'100','AcDbSubDMesh');
+        writeMeshTags({vertices,faces,edges:[...edges.values()],creases:[]},{},(code,value)=>lines.push(String(code),String(value)));
+        break;
+      }
       case 'LINE':
       case 'PIPE': {
         const [a1Id, a2Id] = comp.anchorIds || [];
@@ -108,7 +121,7 @@ export function cegToDxf(graph,{engineering=false}={}) {
     }
   }
 
-  lines.push('0','ENDSEC','0','EOF');
+  lines.push('0','ENDSEC','0','EOF','');
   return lines.join('\n');
 }
 
