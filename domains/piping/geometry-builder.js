@@ -1,3 +1,4 @@
+import {buildSupportPlate} from '../../geometry/support-plate-mesh.js';
 import * as THREE from 'three';
 import { toThree, SCALE } from '../../geometry/pipe-geometry.js';
 import {
@@ -307,7 +308,7 @@ const MESH_DISPATCH = {
   'STRAINER':            buildGenericDraft,
   'FILTER':              buildGenericDraft,
   'INSTRUMENT':          buildGenericDraft,
-  'SUPPORT':             null,           // handled by buildSymbol
+  'SUPPORT':             buildSupportPlate, // optional authored physical plate; symbol remains independent
   'MESSAGE-CIRCLE':      null,           // label-only
   'MESSAGE-SQUARE':      null,           // label-only
   'PROXY_DXF_ENTITY':    null,           // unsupported DXF entity — no geometry to show

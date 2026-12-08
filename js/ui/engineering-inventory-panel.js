@@ -17,7 +17,7 @@ export function attachInventoryPanel(button,engine,scheduler,status,settings){
   try{
    const result=await client.report(snapshot);if(closed||id!==epoch)return;
    message.textContent=result.componentCount+' items · '+(result.pipeLengthMm/1000).toFixed(3)+' m pipe · '+result.unresolved+' warnings · '+result.source+(result.warning?' · '+result.warning:'')+(engine.getState().model!==snapshot?' · Snapshot: model has since changed':'');
-   body.append(el('p','Quantity values are known-item subtotals, not complete totals unless coverage equals count. Straight pipes, circular elbows and dimensioned reducers use analytic geometry. Other fittings require explicit dry mass in kg. Reducer insulation with nonzero thickness is not quantified. Blank density or dimensions remain unknown. Contents and insulation zero must be explicitly supplied.'));
+   body.append(el('p','Quantity values are known-item subtotals, not complete totals unless coverage equals count. Straight pipes, circular elbows and dimensioned reducers use analytic geometry. Dimensioned support plates also have calculable metal volume; other unsupported fittings require explicit dry mass in kg. Reducer insulation with nonzero thickness is not quantified. Blank density or dimensions remain unknown. Contents and insulation zero must be explicitly supplied.'));
    const table=el('table'),head=el('tr');for(const [,label] of columns)head.append(el('th',label));table.append(head);
    const renderRows=(start=0)=>{const end=Math.min(start+(settings?.get().inventoryReportPageSize??100),result.rows.length);for(let i=start;i<end;i++){const tr=el('tr');for(const [key] of columns)tr.append(el('td',display(result.rows[i],key)));table.append(tr);}return end;};
    body.append(table);

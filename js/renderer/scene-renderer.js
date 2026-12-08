@@ -1,3 +1,4 @@
+import {pipeBatchOptions} from './engineering-insulation.js';
 import {LiveFittingGeometry} from './live-fitting-geometry.js';
 import {GlbReferenceScene} from './glb-reference-scene.js';
 import {EngineeringCameraRevision} from './engineering-camera-revision.js';
@@ -114,7 +115,7 @@ export class SceneRenderer {
     });
   }
 
-  setEngineeringGeometryClient(client,settings){this._liveFittings?.dispose();this._liveFittings=client?new LiveFittingGeometry(this,client,settings):null;}
+  setEngineeringGeometryClient(client,settings){this._engineeringSettings=settings;this._liveFittings?.dispose();this._liveFittings=client?new LiveFittingGeometry(this,client,settings):null;}
 
   _addComponentToScene(comp, domain) {
     this._renderDirty=true;if(domain.name==='piping'&&this._pipeBatches.add(comp)){this._compIndex.set(comp.id,comp);return;}
@@ -179,7 +180,7 @@ export class SceneRenderer {
     this._lastCadModel = null;
     this._lastComponents = components;
     this._lastDomain = domain;
-    this.clear({keepReference:true});this._pipeBatches=this._visualProfile==='3d'?new EngineeringPipeBatches(this._meshGroup,{theme:this._theme}):new EngineeringLineBatches(this._meshGroup,this._visualProfile,{theme:this._theme});
+    this.clear({keepReference:true});this._pipeBatches=this._visualProfile==='3d'?new EngineeringPipeBatches(this._meshGroup,pipeBatchOptions(this._theme,this._engineeringSettings)):new EngineeringLineBatches(this._meshGroup,this._visualProfile,{theme:this._theme});
     this._applyControlsForProfile(this._visualProfile);
     this._glbReference.attach();this.addComponents(components, domain, autoFit);if(this._activeHeatmapField!=='none')this._pipeBatches.setHeatmap(this._activeHeatmapField,components);
   }
@@ -244,7 +245,7 @@ export class SceneRenderer {
       if (next !== '3d') this.setView(this._isCadMode ? 'plan' : 'front');
       return;
     }
-    if(!this._pipeBatches.size){this._pipeBatches.clear();this._pipeBatches=next==='3d'?new EngineeringPipeBatches(this._meshGroup,{theme:this._theme}):new EngineeringLineBatches(this._meshGroup,next,{theme:this._theme});}
+    if(!this._pipeBatches.size){this._pipeBatches.clear();this._pipeBatches=next==='3d'?new EngineeringPipeBatches(this._meshGroup,pipeBatchOptions(this._theme,this._engineeringSettings)):new EngineeringLineBatches(this._meshGroup,next,{theme:this._theme});}
     this.fitAll();
     if (next !== '3d') this.setView(this._isCadMode ? 'plan' : 'front');
   }

@@ -1,4 +1,4 @@
-export const PHYSICAL_DIMENSION_FIELDS=Object.freeze(['flangeOdMm','flangeThicknessMm','flangeBoreMm','faceToFaceMm','branchOdMm','wallThicknessMm','branchWallThicknessMm','reducerSmallOdMm','reducerSmallWallThicknessMm','flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm','flangeBoltCircleMm','flangeBoltHoleMm','flangeBoltCount','valveBodyOdMm','valveBoreMm','valveEndOdMm','valveBodyLengthMm','valveEndLengthMm']);
+export const PHYSICAL_DIMENSION_FIELDS=Object.freeze(['flangeOdMm','flangeThicknessMm','flangeBoreMm','faceToFaceMm','branchOdMm','wallThicknessMm','branchWallThicknessMm','reducerSmallOdMm','reducerSmallWallThicknessMm','flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm','flangeBoltCircleMm','flangeBoltHoleMm','flangeBoltCount','valveBodyOdMm','valveBoreMm','valveEndOdMm','valveBodyLengthMm','valveEndLengthMm','supportPlateLengthMm','supportPlateWidthMm','supportPlateThicknessMm']);
 const own=(o,k)=>Object.hasOwn(o||{},k);
 const positive=v=>{const n=Number(v);return Number.isFinite(n)&&n>0?n:null;};
 export function explicitOutsideDiameter(values={}){
@@ -16,6 +16,8 @@ export function physicalGeometryFields(values={}){
   const value=positive(own(values,key)&&values[key]===null?null:values[key]??values.custom?.[key]);if(value!==null)out[key]=value;
  }
  const clock=values.flangeBoltClockDeg??values.custom?.flangeBoltClockDeg;if(clock!==null&&clock!==undefined&&clock!==''&&Number.isFinite(Number(clock)))out.flangeBoltClockDeg=Number(clock);
+ for(const k of ['supportPlateOffsetMm','supportPlateAzimuthDeg']){const v=own(values,k)?values[k]:values.custom?.[k];if(v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v)))out[k]=Number(v);}
+ if((values.supportProfile??values.custom?.supportProfile)==='RECTANGULAR_PLATE')out.supportProfile='RECTANGULAR_PLATE';
  if(values.valveProfile==='AXISYMMETRIC')out.valveProfile=values.valveProfile;
  const axis=values.reducerAxis;if(axis&&[axis.x,axis.y,axis.z].every(Number.isFinite)&&Math.hypot(axis.x,axis.y,axis.z)>0)out.reducerAxis={x:axis.x,y:axis.y,z:axis.z};
  return out;

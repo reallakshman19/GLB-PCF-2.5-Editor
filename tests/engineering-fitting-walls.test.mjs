@@ -111,3 +111,24 @@ test('eccentric reducer requires real perpendicular center offset and explicit p
  assert.ok(Math.abs(wallVolume(mesh.geometry)-expected)/expected<.02);
  assert.notEqual(buildReducerDraft({...c,geometry:{...g,ep2:{x:200,y:0,z:0}}},'NavisDark').geometry?.userData.physicalWall,true);
 });
+
+import {buildSupportPlate} from '../geometry/support-plate-mesh.js';
+import {componentQuantities} from '../core/engineering/engineering-quantities.js';
+test('physical support plate requires all dimensions and explicit placement, and agrees with analytic quantities',()=>{
+ const c={id:'plate-support',type:'SUPPORT',geometry:{origin:{x:100,y:200,z:300},supportProfile:'RECTANGULAR_PLATE',supportPlateLengthMm:300,supportPlateWidthMm:200,supportPlateThicknessMm:20,supportPlateOffsetMm:-150,supportPlateAzimuthDeg:90},attributes:{'MATERIAL-DENSITY-KG-M3':7850}};
+ const mesh=buildSupportPlate(c,'NavisDark');assert.equal(mesh.geometry.userData.physicalSolid,true);assert.deepEqual(mesh.position.toArray(),fittingPoint({x:100,y:200,z:150}).toArray());
+ mesh.updateMatrixWorld(true);const box=new FittingThree.Box3().setFromObject(mesh),size=box.getSize(new FittingThree.Vector3());assert.ok(Math.abs(size.x-.3)<1e-7&&Math.abs(size.y-.02)<1e-7&&Math.abs(size.z-.2)<1e-7);
+ const q=componentQuantities(c);assert.equal(q.metalVolumeM3,.0012);assert.equal(q.dryMassKg,9.42);assert.equal(buildSupportPlate({...c,geometry:{...c.geometry,supportPlateAzimuthDeg:undefined}},'NavisDark'),null);
+ assert.equal(componentQuantities({...c,geometry:{...c.geometry,supportPlateOffsetMm:undefined}}).metalVolumeM3,null);
+});
+
+import {EngineeringPipeBatches} from '../js/renderer/engineering-pipe-batches.js';
+test('explicit pipe insulation is a separate annular instanced display layer; no synthetic jacket for missing thickness',()=>{
+ const group=new FittingThree.Group(),batch=new EngineeringPipeBatches(group,{showInsulation:true});
+ const c={id:'insulated',type:'PIPE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:1000,y:0,z:0},odMm:200,wallThicknessMm:10},attributes:{SOURCE:'route-engine','INSULATION-THICKNESS':25}};
+ try{assert.equal(batch.add(c),true);assert.equal(batch.insulation.size,1);const e=batch.insulation.entries.get(c.id);assert.equal(e.comp.geometry.odMm,250);assert.equal(e.comp.geometry.wallThicknessMm,25);
+ const hit=batch.hit({object:e.page.mesh,instanceId:e.slot});assert.equal(hit.comp,c);batch.select([c.id]);assert.ok(batch.insulation.selected.has(c.id));
+ const exported=batch.exportGroup();assert.equal(exported.group.children.length,1);exported.dispose();
+ batch.update({...c,attributes:{SOURCE:'route-engine'}});assert.equal(batch.insulation.size,0);assert.equal(batch.size,1);batch.remove(c.id);assert.equal(batch.size,0);
+ }finally{batch.clear();}
+});

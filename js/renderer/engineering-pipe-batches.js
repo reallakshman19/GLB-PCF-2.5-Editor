@@ -1,3 +1,4 @@
+import {insulationComponent} from './engineering-insulation.js';
 import {pipeShapeKey,unitPipeGeometry} from '../../geometry/hollow-pipe-geometry.js';
 import {componentOutsideDiameter} from '../../core/engineering/physical-dimensions.js';
 import * as THREE from 'three';
@@ -20,12 +21,13 @@ function upload(attribute,start,count){
  attribute.needsUpdate=true;
 }
 export class EngineeringPipeBatches{
- constructor(group,{capacity=512,theme='NavisDark'}={}){
-  this.group=group;this.capacity=capacity;this.theme=theme;this.pages=new Set();this.available=new Map();this.entries=new Map();this.byMesh=new WeakMap();this.selected=new Set();this.hover=null;this.field='none';this.range=null;this.lastLod=0;this.dirty=new Set();this.shapes=new Map();
+ constructor(group,{capacity=512,theme='NavisDark',showInsulation=false,insulationOpacity=.35,jacket=false}={}){
+  this.group=group;this.capacity=capacity;this.theme=theme;this.pages=new Set();this.available=new Map();this.entries=new Map();this.byMesh=new WeakMap();this.selected=new Set();this.hover=null;this.field='none';this.range=null;this.lastLod=0;this.dirty=new Set();this.shapes=new Map();this.jacket=jacket;this.insulationOpacity=insulationOpacity;
+  if(showInsulation&&!jacket){this.insulationRoot=new THREE.Group();this.insulationRoot.userData.engineeringInsulationLayer=true;group.add(this.insulationRoot);this.insulation=new EngineeringPipeBatches(this.insulationRoot,{capacity,theme,jacket:true,insulationOpacity});}
  }
  get size(){return this.entries.size;}
  resources(c){
-  if(!this.material)this.material=new THREE.MeshStandardMaterial({color:0xffffff});
+  if(!this.material)this.material=new THREE.MeshStandardMaterial({color:0xffffff,...(this.jacket?{transparent:true,opacity:this.insulationOpacity,depthWrite:false}:{})});
   const key=pipeShapeKey(c);let shape=this.shapes.get(key);
   if(!shape){shape={near:unitPipeGeometry(c,16),far:unitPipeGeometry(c,8)};this.shapes.set(key,shape);}return shape;
  }
@@ -52,7 +54,7 @@ export class EngineeringPipeBatches{
  }
  markAvailable(page){if(!this.available.has(page.key))this.available.set(page.key,new Set());this.available.get(page.key).add(page);}
  markFull(page){const pages=this.available.get(page.key);pages?.delete(page);if(!pages?.size)this.available.delete(page.key);}
- baseColor(c){return this.field==='none'?themeColor(this.theme,'pipe'):componentHeatmapColor(c,this.field,this.range);}
+ baseColor(c){if(this.jacket)return themeColor(this.theme,'generic');return this.field==='none'?themeColor(this.theme,'pipe'):componentHeatmapColor(c,this.field,this.range);}
  color(entry){
   const {page,slot,comp}=entry,hex=this.selected.has(comp.id)?0xf59e0b:this.hover===comp.id?0x38bdf8:this.baseColor(comp);
   page.mesh.setColorAt(slot,new THREE.Color(hex));page.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);upload(page.mesh.instanceColor,slot*3,3);
@@ -62,26 +64,27 @@ export class EngineeringPipeBatches{
   page.mesh.setMatrixAt(slot,pipeInstanceMatrix(comp,page.mesh.position));upload(page.mesh.instanceMatrix,slot*16,16);
   page.maxRadius=Math.max(page.maxRadius,radius(comp));page.mesh.boundingBox=null;page.mesh.boundingSphere=null;this.dirty.add(page);this.color(entry);
  }
+ syncInsulation(comp){if(!this.insulation)return;const shell=insulationComponent(comp);if(shell){this.insulation.add(shell);if(this.selected.has(comp.id))this.insulation.select([...this.selected]);if(this.hover===comp.id)this.insulation.setHover(comp.id);}else this.insulation.remove(comp.id);}
  add(comp){
   if(!canBatchPipe(comp))return false;
   if(this.entries.has(comp.id))return this.update(comp);
   const page=this.page(comp),slot=page.items.length;if(slot===page.allocated)this.grow(page);const entry={comp,page,slot,handle:{engineeringInstanceId:comp.id,userData:{compId:comp.id}}};
   page.items.push(entry);page.mesh.count=page.items.length;this.entries.set(comp.id,entry);
   if(page.items.length===this.capacity)this.markFull(page);
-  this.write(entry);return true;
+  this.write(entry);this.syncInsulation(comp);return true;
  }
  update(comp){
   const entry=this.entries.get(comp.id);if(!entry||!canBatchPipe(comp))return false;
   if(entry.page.key!==this.pageKey(comp)){
    const selected=this.selected.has(comp.id),hover=this.hover===comp.id;this.remove(comp.id);this.add(comp);
-   if(selected)this.selected.add(comp.id);if(hover)this.hover=comp.id;this.color(this.entries.get(comp.id));return true;
+   if(selected)this.selected.add(comp.id);if(hover)this.hover=comp.id;this.color(this.entries.get(comp.id));if(this.insulation){this.insulation.select([...this.selected]);this.insulation.setHover(this.hover);}return true;
   }
   entry.comp=comp;this.write(entry);return true;
  }
  remove(id){
   const entry=this.entries.get(id);if(!entry)return false;
   const {page,slot}=entry,last=page.items.pop();
-  this.entries.delete(id);this.selected.delete(id);if(this.hover===id)this.hover=null;
+  this.insulation?.remove(id);this.entries.delete(id);this.selected.delete(id);if(this.hover===id)this.hover=null;
   if(last!==entry){page.items[slot]=last;last.slot=slot;this.write(last);}
   page.mesh.count=page.items.length;
   if(!page.items.length){this.group.remove(page.mesh);page.mesh.dispose?.();this.pages.delete(page);this.markFull(page);this.dirty.delete(page);this.byMesh.delete(page.mesh);}
@@ -90,18 +93,18 @@ export class EngineeringPipeBatches{
  }
  hit(intersection){
   const page=this.byMesh.get(intersection.object),entry=page?.items[intersection.instanceId];
-  return entry?{comp:entry.comp,mesh:entry.handle}:null;
+  if(entry)return {comp:entry.comp,mesh:entry.handle};const jacket=this.insulation?.hit(intersection),original=jacket&&this.entries.get(jacket.comp.id);return original?{comp:original.comp,mesh:original.handle}:null;
  }
  select(ids=[]){
   const old=this.selected;this.selected=new Set(ids.filter(id=>this.entries.has(id)));
   for(const id of new Set([...old,...this.selected])){const e=this.entries.get(id);if(e)this.color(e);}
-  return this.selected.size;
+  this.insulation?.select(ids);return this.selected.size;
  }
- setHover(id){const old=this.hover;this.hover=this.entries.has(id)?id:null;for(const key of new Set([old,this.hover])){const e=this.entries.get(key);if(e)this.color(e);}return this.hover?1:0;}
+ setHover(id){const old=this.hover;this.hover=this.entries.has(id)?id:null;for(const key of new Set([old,this.hover])){const e=this.entries.get(key);if(e)this.color(e);}this.insulation?.setHover(id);return this.hover?1:0;}
  setHeatmap(field,components){this.field=field||'none';this.range=this.field==='none'?null:buildHeatmapRange(components||[],this.field);for(const e of this.entries.values())this.color(e);}
- flushBounds(){for(const page of this.dirty){page.mesh.computeBoundingSphere();page.mesh.computeBoundingBox();}this.dirty.clear();}
+ flushBounds(){this.insulation?.flushBounds();for(const page of this.dirty){page.mesh.computeBoundingSphere();page.mesh.computeBoundingBox();}this.dirty.clear();}
  updateLod(camera,height,now=performance.now(),force=false){
-  this.flushBounds();if(!camera||(!force&&now-this.lastLod<150))return;this.lastLod=now;
+  this.insulation?.updateLod(camera,height,now,force);this.flushBounds();if(!camera||(!force&&now-this.lastLod<150))return;this.lastLod=now;
   for(const page of this.pages){
    const sphere=page.mesh.boundingSphere,center=sphere.center.clone().add(page.mesh.position);
    const span=camera.isOrthographicCamera?(camera.top-camera.bottom)/Math.max(camera.zoom,1e-6):2*Math.max(0.001,camera.position.distanceTo(center)-sphere.radius)*Math.tan(camera.fov*Math.PI/360);
@@ -113,7 +116,7 @@ export class EngineeringPipeBatches{
  // Detached export objects never replace the live instance scene.
  exportGroup(){
   const group=new THREE.Group();
-  for(const child of this.group.children)if(!this.byMesh.has(child))group.add(child.clone(true));
+  for(const child of this.group.children)if(child!==this.insulationRoot&&!this.byMesh.has(child))group.add(child.clone(true));
   const materials=new Map();
   for(const {comp,page} of this.entries.values()){
    const hex=this.baseColor(comp);let material=materials.get(hex);
@@ -123,6 +126,7 @@ export class EngineeringPipeBatches{
   return {group,dispose:()=>{for(const m of materials.values())m.dispose();}};
  }
  clear(){
+  this.insulation?.clear();if(this.insulationRoot)this.group.remove(this.insulationRoot);
   for(const p of this.pages){this.group.remove(p.mesh);p.mesh.dispose?.();}
   this.pages.clear();this.available.clear();this.entries.clear();this.selected.clear();this.hover=null;this.byMesh=new WeakMap();this.dirty.clear();for(const shape of this.shapes.values()){shape.near.dispose();shape.far.dispose();}this.shapes.clear();this.material?.dispose();this.material=null;
  }

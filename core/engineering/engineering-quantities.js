@@ -1,3 +1,4 @@
+import {supportPlateProfile} from './support-plate.js';
 import {reducerProfile} from '../../geometry/annular-wall-kernel.js';
 // Engineering quantities in explicit SI units. Unknown is null, never zero.
 // Pipe centerline length is actual XYZ distance; nominal bore is not OD or ID.
@@ -41,6 +42,8 @@ export function componentQuantities(c){
     if(thickness!==null&&radius>od/2+thickness){const t=thickness/1000;q.insulationVolumeM3=Math.PI/4*((d+2*t)**2-d*d)*l;}
    }
   }
+ }else if(c.type==='SUPPORT'){
+  const plate=supportPlateProfile(c);if(plate){const {length:l,width:w,thickness:t}=plate;q.metalVolumeM3=l*w*t/1e9;q.externalAreaM2=2*(l*w+l*t+w*t)/1e6;}
  }
  if(density!==null&&q.metalVolumeM3!==null)q.dryMassKg=q.metalVolumeM3*density;
  if(fluid!==null&&q.capacityM3!==null)q.contentsMassKg=q.capacityM3*fluid;
