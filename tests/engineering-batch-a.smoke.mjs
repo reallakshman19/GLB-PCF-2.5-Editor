@@ -155,3 +155,24 @@ test('C04 identical, disjoint, contained and rotated large-coordinate Boolean me
  const transform=t=>t.map(({points})=>({points:points.map(([x,y,z])=>[1e5+(x-y)/Math.SQRT2,2e5+(x+y)/Math.SQRT2,3e5+z])}));
  near(solidMeshBoolean(transform(a),transform(c04Box(1,1,1,3,3,3)),'intersection'),1);
 });
+
+test('C02 cross-route explicit edits share one history record; compatible and conflicting displacements are preserved',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:batchBLiveWorker}});try{
+ const a=e.createPolyline([{x:0,y:0,z:0},{x:1000,y:0,z:0}]),b=e.createPolyline([{x:1000,y:0,z:0},{x:2000,y:0,z:0}]);
+ const ra=e.getRoutes().find(r=>r.id===a),rb=e.getRoutes().find(r=>r.id===b),pa={routeId:a,nodeId:ra.nodes[1].id},pb={routeId:b,nodeId:rb.nodes[0].id};
+ await e.executeNetwork({type:'link',a:pa,b:pb,toleranceMm:0});
+ const edit=(p,dz)=>({type:'ROUTE_NODE_MOVE',payload:{...p,dz}}),before=e.getRoutes(),history=e.getState().history.undoStack.length;
+ await e.executePrepared([edit(pa,50),edit(pb,50)]);assert.equal(e.getRoutes()[0].nodes[1].z,50);assert.equal(e.getRoutes()[1].nodes[0].z,50);assert.equal(e.getState().history.undoStack.length,history+1);
+ await e.undoAsync();assert.deepEqual(e.getRoutes(),before);
+ await e.executePrepared([edit(pa,20),edit(pb,80)]);assert.equal(e.getRoutes()[0].nodes[1].z,20);assert.equal(e.getRoutes()[1].nodes[0].z,80);assert.match(e.getState().diagnostics.networkWarnings.join(';'),/incompatible/);
+ assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getRoutes(),before);
+ }finally{e.dispose();}
+});
+test('C01 repeated START begins a distinct route and RUN does not flatten entire model',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:batchBLiveWorker}}),ctx={getRouteEngine:()=>e};
+ try{
+ e.getDerivedComponents=()=>{throw Error('Unexpected full model materialization');};
+ const report=await executeMacroScriptReportAsync('ROUTE OD=100 WALL=5\nSTART 0,0,0\nRUN 1000,0,0\nSTART 0,2000,0\nRUN 1000,0,0\nEND',ctx);
+ assert.equal(report.ok,true,JSON.stringify(report.results.filter(x=>!x.ok)));assert.equal(e.getRoutes().length,2);assert.equal(e.getRoutes()[1].nodes[0].y,2000);assert.equal(ctx.lastEntities.length,1);
+ }finally{e.dispose();}
+});

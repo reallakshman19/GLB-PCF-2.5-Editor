@@ -50,7 +50,10 @@ export function captureNetworkTransaction(state,command){
  else if(command.type==='link'||command.type==='joinRoutes'){
   if(command.a?.routeId===command.b?.routeId)throw Error('Choose endpoints on different routes');
   ids=new Set([command.a?.routeId,command.b?.routeId]);
- }else if(command.type==='translate'||command.type==='rotateNetwork'||command.type==='rotateNodes'||command.type==='bulkProperty'||command.type==='nodeEdit'||command.type==='copyNetwork')ids=indexedNetworkRouteIds(connections,model.components,root);
+ }else if(command.type==='nodeEdit'){
+  const roots=new Set([root,...(command.commands||[]).map(c=>c.payload?.routeId||root)]);ids=new Set();
+  for(const id of roots){if(!routeRecords(model.routes).has(id))throw Error('Selected route no longer exists: '+id);for(const rid of indexedNetworkRouteIds(connections,model.components,id))ids.add(rid);}
+ }else if(command.type==='translate'||command.type==='rotateNetwork'||command.type==='rotateNodes'||command.type==='bulkProperty'||command.type==='copyNetwork')ids=indexedNetworkRouteIds(connections,model.components,root);
  else if(command.type==='unlink'||command.type==='setProjectDefaults'||command.type==='setPropertySchema'||command.type==='setMaterialRegistry')ids=new Set();
  else throw Error('Unknown network operation');
  const originals=model.routes.filter(r=>ids.has(r.id));
@@ -93,9 +96,12 @@ export function prepareNetworkTransaction(capture){
  if(command.type==='rotateNetwork')return rotateNetwork(capture);
  if(command.type==='rotateNodes')return rotateConnectedNodes(capture);
  if(command.type==='nodeEdit'){
-  const original=routeOf(originals,command.routeId);
-  const prepared=prepareRouteCommand({id:command.routeId,original,commands:command.commands});
-  const edited=originals.map(r=>r.id===prepared.id?prepared.route:r);
+  const groups=new Map(),changes=new Map();
+  for(const c of command.commands||[]){const id=c.payload.routeId||command.routeId;if(!groups.has(id))groups.set(id,[]);groups.get(id).push({...c,payload:{...c.payload,routeId:id}});}
+  if(!groups.size)throw Error('No endpoint edits requested');
+  for(const [id,commands] of groups){const original=routeOf(originals,id);if(!original)throw Error('Selected route no longer exists: '+id);
+   const prepared=prepareRouteCommand({id,original,commands});changes.set(id,prepared.route);}
+  const edited=originals.map(r=>changes.get(r.id)||r);
   const result=propagateConnectedNodes(originals,edited,connections,components),fittings=translateBoundFittings(components,originals,result.routes);
   return {kind:'network',routes:result.routes.filter((r,i)=>r!==originals[i]),components:fittings.updated,connections,warnings:[...result.warnings,...fittings.warnings]};
  }
@@ -134,7 +140,7 @@ export function mergeNetworkTransaction(state,capture,result){
  const components=new Map((model.components||[]).map(c=>[c.id,c]));
  for(const original of capture.components)if(components.get(original.id)!==original)throw Error('Connected component changed; repeat operation');
  // Detect inline components inserted while a network transform was preparing.
- if(['translate','rotateNetwork','rotateNodes','copyNetwork','joinRoutes'].includes(capture.command.type)){
+ if(['translate','rotateNetwork','rotateNodes','copyNetwork','joinRoutes','nodeEdit'].includes(capture.command.type)){
   const ids=new Set(capture.originals.map(r=>r.id));
   if((model.components||[]).filter(c=>ids.has(c.attributes?.ROUTE_ID||c.metadata?.source?.routeId)||ids.has(c.attributes?.BRANCH_ROUTE_ID||c.metadata?.source?.branchRouteId)||fittingRefs(c).some(r=>ids.has(r.routeId))).length!==capture.components.length)throw Error('Connected component list changed; repeat operation');
  }

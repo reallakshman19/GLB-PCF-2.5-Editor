@@ -45,6 +45,9 @@ export function routeStart(ctx, pt) {
   const rs = requireActiveRoute(ctx);
   rs.start = pt;
   rs.lastPoint = pt;
+  // A new START explicitly begins a new continuation, not the cached end
+  // of a previously committed run.
+  rs.routeId=null;rs.endNodeId=null;rs.prevDir=null;rs.pendingElbow=null;
   ctx.lastPoint = pt;
   return pt;
 }

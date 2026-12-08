@@ -208,7 +208,7 @@ export function buildPipelineSpec(opts = {}, ctx = {}) {
     odMm: explicitPositive(opts.OD??opts.OD_MM),
     wallThicknessMm: explicitPositive(opts.WALL??opts.WT??opts.WALL_THICKNESS_MM),
     materialDensityKgM3: explicitPositive(opts.DENSITY),
-    insulationThickness: opts.INSULATION_THICKNESS==null?undefined:Math.max(0,Number(opts.INSULATION_THICKNESS)),
+    insulationThickness: opts.INSULATION_THICKNESS!=null&&opts.INSULATION_THICKNESS!==''&&Number.isFinite(Number(opts.INSULATION_THICKNESS))&&Number(opts.INSULATION_THICKNESS)>=0?Number(opts.INSULATION_THICKNESS):undefined,
   });
 }
 
