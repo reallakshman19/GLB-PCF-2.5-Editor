@@ -1,3 +1,4 @@
+import {routeAppendChange} from '../core/engineering/route-append-change.js';
 import {localRouteChange,routeDependencies} from '../core/engineering/route-dependencies.js';
 const top=['routes','components','guides','connections','specifications'],children=['nodes','segments','engineering'];
 // A single worker-owned record table. Immutable compatibility projections
@@ -5,9 +6,10 @@ const top=['routes','components','guides','connections','specifications'],childr
 // The order vector is independent of the record IDs.
 class RecordTable{
  constructor(){this.records=new Map();this.order=[];this.projection=null;}
- replace(rows,changed=null,positions=null){
+ replace(rows,changed=null,positions=null,appendStart=null){
   if(this.projection===rows)return;
-  if(changed&&this.projection&&rows.length===this.order.length){
+  if(appendStart!==null&&this.projection&&appendStart===this.order.length){for(let i=appendStart;i<rows.length;i++){const row=rows[i];if(this.records.has(row.id))throw Error('Duplicate appended record');this.records.set(row.id,row);this.order.push(row.id);}}
+  else if(changed&&this.projection&&rows.length===this.order.length){
    for(const id of changed){const i=positions.get(id),row=rows[i];if(!row||row.id!==id||this.order[i]!==id)throw Error('Invalid fixed topology record');this.records.set(id,row);}
   }else{
    this.records=new Map(rows.map(row=>[row.id,row]));this.order=rows.map(row=>row.id);
@@ -22,12 +24,12 @@ class RouteRecord{
  constructor(route){this.tables=new Map();this.route=null;this.replace(route);}
  replace(route){
   if(this.route===route)return;
-  const local=localRouteChange(this.route,route),index=local?routeDependencies(route):null;
+  const local=localRouteChange(this.route,route),append=routeAppendChange(this.route,route),index=local?routeDependencies(route):null;
   for(const key of children){
    const rows=route[key];if(!Array.isArray(rows)){this.tables.delete(key);continue;}
    let table=this.tables.get(key);if(!table){table=new RecordTable();this.tables.set(key,table);}
    const hint=key==='engineering'?'attachments':key;
-   table.replace(rows,local?.[hint],index?.[hint]);
+   table.replace(rows,local?.[hint],index?.[hint],append&&key!=='engineering'?(key==='nodes'?append.nodeStart:append.segmentStart):null);
   }
   this.header=Object.fromEntries(Object.entries(route).filter(([k])=>!children.includes(k)));
   this.route=route;

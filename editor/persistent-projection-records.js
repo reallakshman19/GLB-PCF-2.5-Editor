@@ -21,5 +21,9 @@ export class ProjectionRecords{
   for(const page of copied)if(!pages[page].some(v=>v!=null))delete pages[page];
   return new ProjectionRecords(this.length,pages,copied.size);
  }
+ append(length,read){
+  if(length<this.length)throw Error('Cannot shrink appended projection');if(length===this.length)return this;
+  const pages=this.pages.slice(),copied=new Set();for(let i=this.length;i<length;i++){const page=i>>SHIFT;if(!copied.has(page)){pages[page]=pages[page]?.slice()||[];copied.add(page);}const value=read(i);if(value!=null)pages[page][i&MASK]=value;}return new ProjectionRecords(length,pages,copied.size);
+ }
  *[Symbol.iterator](){for(const page of this.pages)if(page)for(const value of page)if(value!=null)yield value;}
 }

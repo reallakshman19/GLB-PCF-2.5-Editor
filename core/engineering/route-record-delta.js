@@ -1,9 +1,12 @@
+import {routeAppendChange} from './route-append-change.js';
 import {localRouteChange,routeDependencies,recordLocalRouteChange} from './route-dependencies.js';
 const collections=['nodes','segments','engineering'];
 const same=(a,b)=>a===b||JSON.stringify(a)===JSON.stringify(b);
 export function routeRecordDelta(before,after){
  if(!before||before.id!==after.id)throw Error('Route delta identity mismatch');
  const fields={},unset=[],records={};
+ const appended=routeAppendChange(before,after);
+ if(appended){for(const [k,start] of [['nodes',appended.nodeStart],['segments',appended.segmentStart]]){const upserts=after[k].slice(start);if(upserts.length)records[k]={upserts,removed:[],append:upserts.map(v=>v.id)};}return {id:after.id,fields,unset,records,appendOnly:true};}
  const local=localRouteChange(before,after);
  if(local){const index=routeDependencies(after);for(const [k,ids,positions] of [['nodes',local.nodes,index.nodes],['segments',local.segments,index.segments],['engineering',local.attachments,index.attachments]]){const upserts=ids.map(id=>after[k]?.[positions.get(id)]).filter(v=>v&&v!==before[k]?.[positions.get(v.id)]);if(upserts.length)records[k]={upserts,removed:[]};}return {id:after.id,fields,unset,records,fixedTopology:true};}
  for(const k of Object.keys(before))if(!collections.includes(k)&&!Object.hasOwn(after,k))unset.push(k);
@@ -24,6 +27,10 @@ export function routeRecordDelta(before,after){
 export function applyRouteRecordDelta(before,delta){
  if(!before||before.id!==delta.id)throw Error('Route delta identity mismatch');
  const route={...before,...delta.fields};
+ if(delta.appendOnly&&Object.keys(delta.fields).length===0&&delta.unset.length===0){
+  const index=routeDependencies(before);for(const [k,d] of Object.entries(delta.records)){const positions=k==='nodes'?index.nodes:k==='segments'?index.segments:null;if(!positions||d.removed.length||d.order||d.unset||d.append?.length!==d.upserts.length)throw Error('Invalid append delta');const seen=new Set();for(let i=0;i<d.upserts.length;i++){const v=d.upserts[i];if(!v||v.id!==d.append[i]||positions.has(v.id)||seen.has(v.id))throw Error('Invalid appended identity');seen.add(v.id);}route[k]=before[k].concat(d.upserts);}
+  if(!routeAppendChange(before,route))throw Error('Invalid appended route');return route;
+ }
  if(delta.fixedTopology&&Object.keys(delta.fields).length===0&&delta.unset.length===0){
   const index=routeDependencies(before),changed={nodes:[],segments:[],attachments:[]};
   for(const [k,d] of Object.entries(delta.records)){

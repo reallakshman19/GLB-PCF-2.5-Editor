@@ -1,6 +1,7 @@
 import {supportScheduleRecord} from './support-schedule.js';
 import {componentQuantities,QUANTITY_FIELDS} from './engineering-quantities.js';
 import {streamRouteComponents} from './inventory-projection.js';
+import {routeAppendChange} from './route-append-change.js';
 import {localRouteChange} from './route-dependencies.js';
 import {applyRouteRecordDelta} from './route-record-delta.js';
 const present=v=>v!==undefined&&v!==null&&v!=='';
@@ -34,8 +35,9 @@ export class EngineeringInventory{
   this.groups.set(id,rows);this.accumulate(this.buckets,rows,1);
  }
  updateRoute(route){
-  const before=this.routes.get(route.id),key='route:'+route.id,change=localRouteChange(before,route);
-  if(change){
+  const before=this.routes.get(route.id),key='route:'+route.id,change=localRouteChange(before,route),append=routeAppendChange(before,route);
+  if(append){const supports=this.supportGroups.get(key)||new Map(),next=this.contribution(streamRouteComponents(route,append),supports);this.supportGroups.set(key,supports);this.accumulate(this.groups.get(key),next,1);this.accumulate(this.buckets,next,1);this.work.deltaRoutes++;}
+  else if(change){
    const supports=this.supportGroups.get(key)||new Map();this.supportGroups.set(key,supports);
    const old=this.contribution(streamRouteComponents(before,change),supports,true),next=this.contribution(streamRouteComponents(route,change),supports),group=this.groups.get(key);
    this.accumulate(group,old,-1);this.accumulate(this.buckets,old,-1);this.accumulate(group,next,1);this.accumulate(this.buckets,next,1);this.work.deltaRoutes++;

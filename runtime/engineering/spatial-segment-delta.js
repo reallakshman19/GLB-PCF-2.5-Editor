@@ -1,3 +1,4 @@
+import {routeAppendChange} from '../../core/engineering/route-append-change.js';
 import {localRouteChange,routeDependencies,routeNode} from '../../core/engineering/route-dependencies.js';
 const point=n=>n&&[n.x,n.y,n.z].every(Number.isFinite)?{x:n.x,y:n.y,z:n.z}:null;
 const eq=(a,b)=>a.x===b.x&&a.y===b.y&&a.z===b.z;
@@ -20,7 +21,7 @@ export function diffSpatialSegments(previous,next){
 }
 
 export function updateLocalSpatialSegments(previousRoute,route,published){
- const change=localRouteChange(previousRoute,route);if(!change)return null;
+ const change=localRouteChange(previousRoute,route)||routeAppendChange(previousRoute,route);if(!change)return null;
  const index=routeDependencies(route),upserts=[],removedSegments=[];
  for(const id of change.segments){
   const s=route.segments[index.segments.get(id)],a=point(routeNode(route,s.from,index)),b=point(routeNode(route,s.to,index)),old=published.get(id);

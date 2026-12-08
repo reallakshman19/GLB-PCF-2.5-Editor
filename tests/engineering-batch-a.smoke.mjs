@@ -201,3 +201,17 @@ test('C04-R Boolean consumes disjoint oriented shells and nested cavity boundary
  assertVolume(solidMeshBoolean([...a,...b],c04Box(1,0,0,5,2,2),'intersection'),8);
  assert.equal(solidMeshBoolean([...a,...b.slice(1)],probe,'union').complete,false);
 });
+
+import {routeRecordDelta as appendDelta,applyRouteRecordDelta as applyAppendDelta} from '../core/engineering/route-record-delta.js';
+import {EngineeringInventory as AppendInventory} from '../core/engineering/inventory.js';
+import {RouteGroupReconciler as AppendReconciler} from '../js/renderer/route-group-reconciler.js';
+import {routeSegmentRecords,updateLocalSpatialSegments} from '../runtime/engineering/spatial-segment-delta.js';
+test('C06 append transport, inventory, renderer and spatial publication retain unchanged records',()=>{
+ const before={id:'append',spec:{odMm:100,wallThicknessMm:5},nodes:Array.from({length:1001},(_,i)=>({id:'n'+i,x:i*100,y:0,z:0})),segments:Array.from({length:1000},(_,i)=>({id:'s'+i,from:'n'+i,to:'n'+(i+1),kind:'PIPE'})),engineering:[]};
+ const after={...before,nodes:[...before.nodes,{id:'n1001',x:100100,y:0,z:0}],segments:[...before.segments,{id:'s1000',from:'n1000',to:'n1001',kind:'PIPE'}]};
+ const delta=appendDelta(before,after);assert.equal(delta.appendOnly,true);assert.equal(delta.records.nodes.upserts.length,1);assert.equal(delta.records.segments.upserts.length,1);
+ const replica=applyAppendDelta(before,delta);assert.equal(replica.nodes[0],before.nodes[0]);assert.equal(replica.segments[0],before.segments[0]);assert.deepEqual(replica,after);
+ const inventory=new AppendInventory();inventory.updateRoute(before);const work=inventory.result().work.projectedComponents;inventory.updateRouteDelta(delta);const report=inventory.result();assert.equal(report.componentCount,1001);assert.equal(report.pipeLengthMm,100100);assert.equal(report.work.projectedComponents-work,1);
+ const model={routes:[before],components:[],guides:[]},renderer=new AppendReconciler();renderer.reset(model);const diff=renderer.diff({...model,routes:[replica]});assert.equal(diff.added.length,1);assert.equal(diff.updated.length,0);assert.equal(diff.removedIds.length,0);
+ const spatial=updateLocalSpatialSegments(before,replica,routeSegmentRecords(before));assert.equal(spatial.upserts.length,1);assert.equal(spatial.removedSegments.length,0);
+});

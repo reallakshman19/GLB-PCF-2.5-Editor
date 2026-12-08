@@ -1,3 +1,4 @@
+import {routeAppendChange} from '../core/engineering/route-append-change.js';
 import {ProjectionRecords} from './persistent-projection-records.js';
 import {routeSegmentToComponent,routeCornerToElbow,routeAttachmentToComponent,isTurnBetween} from './route-engine-utils.js';
 import {routeDependencies,localRouteChange,localRoutePredecessor,routeNode} from '../core/engineering/route-dependencies.js';
@@ -30,10 +31,16 @@ function incremental(route,before,prior,change){
  for(const i of change.corners){if(i<=0||i>=route.segments.length)continue;const next=cornerAt(route,i,nodes,prior.converted);replace(prior.corners.get(i),next);cornerChanges.push([i,next]);}
  return {pipes:prior.pipes.withChanges(pipeChanges),attachments:prior.attachments.withChanges(attachmentChanges),corners:prior.corners.withChanges(cornerChanges),converted:prior.converted,diff:{added,updated,removedIds},before:new WeakRef(before)};
 }
-function entry(route){
+function appended(route,before,prior,change){
+ const index=routeDependencies(route),{nodes}=context(route,index),added=[];
+ const pipes=prior.pipes.append(route.segments.length,i=>{const c=routeSegmentToComponent(route,route.segments[i],nodes);added.push(c);return c;});
+ const corners=prior.corners.append(route.segments.length,i=>{const c=i?cornerAt(route,i,nodes,prior.converted):null;if(c)added.push(c);return c;});
+ return {pipes,corners,attachments:prior.attachments,converted:prior.converted,diff:{added,updated:[],removedIds:[]},before:new WeakRef(before)};
+}
+function entry(route,previous=null){
  let result=entries.get(route);if(result)return result;
- const before=localRoutePredecessor(route),prior=before&&entries.get(before),change=before&&localRouteChange(before,route);
- result=prior&&change?incremental(route,before,prior,change):full(route);
+ const before=previous||localRoutePredecessor(route),prior=before&&entries.get(before),change=before&&localRouteChange(before,route),append=prior&&routeAppendChange(before,route);
+ result=prior&&change?incremental(route,before,prior,change):append?appended(route,before,prior,append):full(route);
  entries.set(route,result);return result;
 }
 export function projectImmutableRoute(route){
@@ -42,5 +49,5 @@ export function projectImmutableRoute(route){
  return e.values;
 }
 export function localProjectionDiff(before,after){
- const e=entry(after);return e.before?.deref()===before?e.diff:null;
+ const e=entry(after,before);return e.before?.deref()===before?e.diff:null;
 }
