@@ -366,3 +366,16 @@ test('C01/C02 independent reversed exterior shells normalize without cancelling 
  near(solidMeshBoolean(translated([...left,...cavity]),translated(outside),'union'),8);
  assert.equal(solidMeshBoolean(left.slice(1),outside,'union').complete,false);
 });
+
+import {analyzeMeshContacts as shellContact} from '../core/engineering/mesh-surface-contact.js';
+test('C02R multi-shell contact and volume detect partial containment without filling a cavity',async()=>{
+ const outer=c04Box(0,0,0,2,2,2),hole=c04Box(.5,.5,.5,1.5,1.5,1.5).map(({points})=>({points:points.slice().reverse()})),remote=c04Box(4,0,0,5,1,1).map(({points})=>({points:points.slice().reverse()}));
+ const probe=c04Box(.1,.1,.1,.3,.3,.3),voidProbe=c04Box(.75,.75,.75,1.25,1.25,1.25),far=c04Box(8,0,0,9,1,1);
+ const source=[...outer,...hole,...remote],multi=[...probe,...far],geom=rows=>{const positions=rows.flatMap(r=>r.points.flat());const bounds=[...([0,1,2].map(k=>Math.min(...rows.flatMap(r=>r.points.map(p=>p[k]))))),...([0,1,2].map(k=>Math.max(...rows.flatMap(r=>r.points.map(p=>p[k])))))];return {positions,indices:null,bounds};};
+ const entities=[{id:'assembly',type:'VALVE',parts:[{geometry:0,matrix:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}]},{id:'probe',type:'VALVE',parts:[{geometry:1,matrix:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}]}];
+ const result=await shellContact({entities,geometries:[geom(source),geom(multi)]},{maxSignedVolumeWork:5000000});
+ assert.equal(result.rows.length,1);assert.equal(result.rows[0].code,'MESH_PARTIAL_CONTAINMENT');assert.equal(result.rows[0].containedId,'probe');
+ const actual=await signedShellIntersectionVolume(source,multi,{budget:{remaining:5000000}});assert.ok(actual!==null&&Math.abs(actual-.008)<1e-8,String(actual));
+ const cavity=await shellContact({entities,geometries:[geom(source),geom(voidProbe)]});assert.equal(cavity.rows.length,0);assert.equal(await signedShellIntersectionVolume(source,voidProbe,{budget:{remaining:5000000}}),0);
+ assert.equal(await signedShellIntersectionVolume([...outer,...hole.map(({points})=>({points:points.slice().reverse()}))],probe),null);
+});

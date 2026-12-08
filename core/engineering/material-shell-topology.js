@@ -45,11 +45,13 @@ export function materialShells(groups,ctx){
   }
   if(child.parent&&Math.sign(child.volume)===Math.sign(child.parent.volume))throw Error('Nested shell has inconsistent cavity winding; source geometry retained');
  }
- const normalized=[],total=sum();
+ const normalized=[],boundaries=[],total=sum();
  for(const shell of shells){
   let root=shell;while(root.parent)root=root.parent;const sign=Math.sign(root.volume);
   total.add(shell.volume*sign);
-  for(const row of shell.rows)normalized.push(sign<0?{points:row.points.slice().reverse()}:row);
+  const rows=sign<0?shell.rows.map(row=>({points:row.points.slice().reverse()})):shell.rows;
+  for(const row of rows)normalized.push(row);
+  boundaries.push({rows,bounds:shell.bounds,materialVolume:shell.volume*sign});
  }
- return {rows:normalized,volume:total.get(),bounds:shellBounds(normalized)};
+ return {rows:normalized,boundaries,volume:total.get(),bounds:shellBounds(normalized)};
 }

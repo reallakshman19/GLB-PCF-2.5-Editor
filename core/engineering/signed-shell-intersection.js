@@ -1,4 +1,5 @@
-import {closedTriangleShell} from './closed-shell-containment.js';
+import {materialShells,separatedShellBounds} from './material-shell-topology.js';
+import {closedShellGroups} from './closed-shell-containment.js';
 import {tetrahedronCell,convexCellIntersectionVolume} from './convex-solid-intersection.js';
 const sub=(a,b)=>a.map((v,i)=>v-b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),axes=[0,1,2];
 const bounds=points=>[...axes.map(k=>Math.min(...points.map(p=>p[k]))),...axes.map(k=>Math.max(...points.map(p=>p[k])))];
@@ -25,8 +26,12 @@ function cells(triangles,origin,eps,budget){
 // mesh is implied. Ill-conditioned, incomplete or over-budget work falls
 // through to the existing bounded estimate instead of returning a false zero.
 export async function signedShellIntersectionVolume(a,b,{tolerance=1e-7,budget={remaining:250000},yieldControl=async()=>{}}={}){
- if(!a.length||!b.length||budget.remaining<=0||!closedTriangleShell(a,tolerance)||!closedTriangleShell(b,tolerance))return null;
- const origin=a[0].points[0],aa=cells(a,origin,tolerance,budget),bb=cells(b,origin,tolerance,budget);
+ if(!a.length||!b.length||budget.remaining<=0)return null;
+ const groupsA=closedShellGroups(a,tolerance),groupsB=closedShellGroups(b,tolerance);if(!groupsA||!groupsB)return null;
+ let A,B;const ctx={eps:tolerance,consume(n){if((budget.remaining-=n)<0)throw Error('Shell topology work exhausted');}};
+ try{A=materialShells(groupsA,ctx);B=materialShells(groupsB,ctx);}catch{return null;}
+ if(separatedShellBounds(A.bounds,B.bounds,tolerance))return 0;
+ const origin=a[0].points[0],aa=cells(A.rows,origin,tolerance,budget),bb=cells(B.rows,origin,tolerance,budget);
  if(!aa||!bb)return null;
  const sum=compensated(),magnitude=compensated();let tested=0;
  for(const x of aa.cells)for(const y of bb.cells){

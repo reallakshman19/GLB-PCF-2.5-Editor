@@ -1,7 +1,8 @@
 import {signedShellIntersectionVolume} from './signed-shell-intersection.js';
 import {estimateNonconvexOverlap} from './nonconvex-overlap-estimate.js';
 import {convexIntersectionVolume} from './convex-solid-intersection.js';
-import {closedTriangleShell,pointInClosedShell,containsBounds} from './closed-shell-containment.js';
+import {materialShells} from './material-shell-topology.js';
+import {closedShellGroups,pointInClosedShell,containsBounds} from './closed-shell-containment.js';
 // Exact separating-axis test on the supplied tessellated triangles, not on
 // nominal bore or bounding boxes alone. Scene coordinates are metres.
 const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
@@ -76,12 +77,23 @@ export async function analyzeMeshContacts(snapshot,{tolerance=1e-7,maxPairs=1000
   return value;
  }
  async function consume(){if(++triangleTests>maxTriangleTests){partial=true;return false;}if(triangleTests%4096===0)await yieldControl();return true;}
- function closed(tree){return tree.closed??=(closedTriangleShell(tree.triangles,tolerance));}
+ function topology(tree){
+  if(Object.hasOwn(tree,'topology'))return tree.topology;
+  const groups=closedShellGroups(tree.triangles,tolerance);if(!groups)return tree.topology=null;
+  try{return tree.topology=materialShells(groups,{eps:tolerance,consume(n){triangleTests+=n;if(triangleTests>maxTriangleTests){partial=true;throw Error('Contact work budget exhausted');}}});}catch{return tree.topology=null;}
+ }
  async function enclosed(outer,inner){
-  if(!containsBounds(outer.bounds,inner.bounds,tolerance))return false;
-  if(!closed(outer)||!closed(inner)){containmentUnchecked++;return false;}
-  const result=await pointInClosedShell(inner.triangles[0].points[0],outer.triangles,{tolerance,consume});
-  if(result===null)containmentUnchecked++;return result===true;
+  // A disconnected inner assembly can overlap an exterior shell even
+  // when its aggregate bounding box extends outside the other object.
+  if(!overlap(outer.bounds,inner.bounds,tolerance))return null;
+  const a=topology(outer),b=topology(inner);if(!a||!b){containmentUnchecked++;return null;}
+  let inside=0,unknown=0;
+  for(const shell of b.boundaries){
+   if(!containsBounds(a.bounds,shell.bounds,tolerance))continue;
+   const result=await pointInClosedShell(shell.rows[0].points[0],a.rows,{tolerance,consume});
+   if(result===null){unknown++;containmentUnchecked++;}else if(result)inside++;
+  }
+  return inside?{all:inside===b.boundaries.length&&!unknown}:null;
  }
  async function contact(a,b){
   const pending=[[a,b]];
@@ -109,7 +121,7 @@ export async function analyzeMeshContacts(snapshot,{tolerance=1e-7,maxPairs=1000
    const ta=treeFor(a),tb=treeFor(b),surface=await contact(ta,tb);
    let code=null,containedId=null;
    if(surface)code=connected(a,b)?'CONNECTED_SURFACE_CONTACT':'MESH_SURFACE_CONTACT';
-   else if(!partial){if(await enclosed(ta,tb)){code='MESH_CONTAINMENT';containedId=b.id;}else if(!partial&&await enclosed(tb,ta)){code='MESH_CONTAINMENT';containedId=a.id;}}
+   else if(!partial){const ab=await enclosed(ta,tb);if(ab){code=ab.all?'MESH_CONTAINMENT':'MESH_PARTIAL_CONTAINMENT';containedId=b.id;}else if(!partial){const ba=await enclosed(tb,ta);if(ba){code=ba.all?'MESH_CONTAINMENT':'MESH_PARTIAL_CONTAINMENT';containedId=a.id;}}}
    if(code){const physical=a.volumeEligible!==false&&b.volumeEligible!==false;if(!physical)code='SCHEMATIC_ENVELOPE_CONTACT';counts[code]=(counts[code]||0)+1;let intersectionVolumeM3=null,intersectionBasis=null;if(physical&&volumePairs<maxVolumePairs&&volumeBudget.remaining>0){volumePairs++;intersectionVolumeM3=convexIntersectionVolume(ta.triangles,tb.triangles,{tolerance,budget:volumeBudget});if(intersectionVolumeM3!==null)intersectionBasis='convex tessellation clipping';else if(signedBudget.remaining>0){intersectionVolumeM3=await signedShellIntersectionVolume(ta.triangles,tb.triangles,{tolerance,budget:signedBudget,yieldControl});if(intersectionVolumeM3!==null)intersectionBasis='signed tetrahedral tessellation integration';}}let intersectionEstimate=null;if(physical&&intersectionVolumeM3===null&&estimatePairs<maxEstimatePairs&&estimateBudget.remaining>0){estimatePairs++;intersectionEstimate=await estimateNonconvexOverlap(ta.triangles,tb.triangles,{tolerance,budget:estimateBudget,yieldControl});}if(intersectionVolumeM3===null&&!intersectionEstimate)volumeUnchecked++;if(rows.length<maxRows)rows.push({code,entityId:a.id,otherId:b.id,type:a.type,otherType:b.type,...(containedId?{containedId}:{}),intersectionVolumeM3,...(!physical?{volumeReason:'Physical material dimensions unresolved; display-envelope contact only'}:{}),...(intersectionBasis?{intersectionBasis}:{}),...(intersectionEstimate?{intersectionEstimate}:{})});else omittedRows++;}
    if(partial)break outer;
   }

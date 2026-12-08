@@ -1,4 +1,5 @@
-import {closedTriangleShell,pointInClosedShell} from './closed-shell-containment.js';
+import {materialShells} from './material-shell-topology.js';
+import {closedShellGroups,pointInClosedShell} from './closed-shell-containment.js';
 const axes=[0,1,2],volume=b=>axes.reduce((v,k)=>v*Math.max(0,b[k+3]-b[k]),1);
 const overlaps=(a,b,t)=>axes.every(k=>a[k]<=b[k+3]+t&&b[k]<=a[k+3]+t);
 function bounds(triangles){const b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(const t of triangles)for(const p of t.points)for(const k of axes){b[k]=Math.min(b[k],p[k]);b[k+3]=Math.max(b[k+3],p[k]);}return b;}
@@ -19,7 +20,10 @@ function boundary(t,b,eps,budget){
 // Unresolved boundary cells contribute to the upper estimate, not the lower.
 // Assumes valid non-self-intersecting closed shells; not a certified Boolean.
 export async function estimateNonconvexOverlap(a,b,{tolerance=1e-7,maxDepth=6,maxCells=4096,budget={remaining:500000},yieldControl=async()=>{}}={}){
- if(a.length>4096||b.length>4096||budget.remaining<=0||!closedTriangleShell(a,tolerance)||!closedTriangleShell(b,tolerance))return null;
+ if(a.length>4096||b.length>4096||budget.remaining<=0)return null;
+ const ga=closedShellGroups(a,tolerance),gb=closedShellGroups(b,tolerance);if(!ga||!gb)return null;
+ const ctx={eps:tolerance,consume(n){if((budget.remaining-=n)<0)throw Error('Shell topology work exhausted');}};
+ try{a=materialShells(ga,ctx).rows;b=materialShells(gb,ctx).rows;}catch{return null;}
  const ta=tree(a),tb=tree(b),root=[...axes.map(k=>Math.max(ta.b[k],tb.b[k])),...axes.map(k=>Math.min(ta.b[k+3],tb.b[k+3]))];
  const total=volume(root);if(!total)return {lowerM3:0,upperM3:0,cells:0,limited:false};
  const queue=[{b:root,depth:0}];let lower=0,upper=total,cells=0,limited=false;
