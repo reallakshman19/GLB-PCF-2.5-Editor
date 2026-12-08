@@ -49,7 +49,7 @@ export function materialShells(groups,ctx){
  for(const shell of shells){
   let root=shell;while(root.parent)root=root.parent;const sign=Math.sign(root.volume);
   total.add(shell.volume*sign);
-  normalized.push(...(sign<0?shell.rows.map(({points})=>({points:points.slice().reverse()})):shell.rows));
+  for(const row of shell.rows)normalized.push(sign<0?{points:row.points.slice().reverse()}:row);
  }
  return {rows:normalized,volume:total.get(),bounds:shellBounds(normalized)};
 }

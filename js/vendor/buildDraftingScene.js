@@ -212,7 +212,7 @@ export function buildFlangeDraft(comp, theme) {
 
 export function buildValveDraft(comp, theme) {
   const g=comp.geometry||{};
-  if(g.ep1&&g.ep2&&['AXISYMMETRIC','SECTIONED'].includes(g.valveProfile)){
+  if(g.ep1&&g.ep2&&['AXISYMMETRIC','SECTIONED','ELLIPTICAL_SECTIONED'].includes(g.valveProfile)){
    const geo=wallGeometry(valveBuffers(comp,fittingPolicy.valveRadialSegments));
    if(geo){geo.userData.geometryBasis||='explicit axisymmetric through-bore valve body profile; internal trim and actuator not modeled';const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'valve')}));setUserData(mesh,comp);return mesh;}
   }

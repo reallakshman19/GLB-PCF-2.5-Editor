@@ -347,3 +347,18 @@ test('C03R blind plate with optional authored bolts, and unbolted integral hub s
  const translated={...blind,geometry:{...blind.geometry,ep1:{x:12345,y:12345,z:12345},ep2:{x:12345,y:12345,z:12375}}};
  assert.equal(translatedFittingShape(translated,{}).key,translatedFittingShape(blind,{}).key);
 });
+
+test('C04R explicit elliptical valve body and independent sleeve preserve clock, clearance and material topology',()=>{
+ const c={id:'ellipse',type:'VALVE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:300,y:0,z:0},faceToFaceMm:300,valveProfile:'ELLIPTICAL_SECTIONED',valveSectionClockDeg:0,valveSections:'0,200,160,100,80;150,240,180,110,90;300,200,160,100,80'}};
+ const trim='50,60,40;250,60,40',withTrim={...c,geometry:{...c.geometry,valveTrimSections:trim}};
+ const mesh=buildValveDraft(c,'NavisDark'),complete=buildValveDraft(withTrim,'NavisDark'),packet=buildSolidGeometryPacket([withTrim],{}, {render:true}).records[0];
+ assert.equal(complete.geometry.userData.physicalWall,true);assert.match(packet.geometryBasis,/separate authored through-bore internal sleeve/);assert.deepEqual(packet.geometries[0].positions,complete.geometry.attributes.position.array);assert.deepEqual(packet.geometries[0].indices,complete.geometry.index.array);
+ const expected=Math.PI*(30**2-20**2)*200*1e-9;assert.ok(Math.abs(wallVolume(complete.geometry)-wallVolume(mesh.geometry)-expected)/expected<.02);
+ const ray=(x,y)=>new FittingThree.Raycaster(new FittingThree.Vector3(x,y,-1),new FittingThree.Vector3(0,0,1));complete.updateMatrixWorld(true);assert.equal(ray(0,0).intersectObject(complete).length,0);assert.ok(ray(.025,0).intersectObject(complete).length>0);
+ const rotated=buildValveDraft({...c,geometry:{...c.geometry,valveSectionClockDeg:90}},'NavisDark');mesh.geometry.computeBoundingBox();rotated.geometry.computeBoundingBox();assert.ok(Math.abs(mesh.geometry.boundingBox.max.x-rotated.geometry.boundingBox.max.y)<1e-6);assert.ok(Math.abs(mesh.geometry.boundingBox.max.y-rotated.geometry.boundingBox.max.x)<1e-6);
+ for(const g of [{valveSectionClockDeg:undefined},{valveSections:'0,100,60,80,70;300,100,60,80,70'},{valveTrimSections:'50,85,40;250,85,40'},{valveTrimSections:'50,84,40;150,95,40;250,84,40'},{valveTrimSections:'50,60,70;250,60,40'}]){
+  const malformed={...c,geometry:{...c.geometry,...g}};assert.equal(buildSolidGeometryPacket([malformed],{}, {render:true}).records[0].fallback,true);
+ }
+ const properties={};editPhysicalProperty(properties,'valveProfile','ELLIPTICAL_SECTIONED');editPhysicalProperty(properties,'valveSectionClockDeg',0);editPhysicalProperty(properties,'valveSections',c.geometry.valveSections);editPhysicalProperty(properties,'valveTrimSections',trim);assert.equal(editedPhysicalFields(properties).valveSectionClockDeg,0);assert.equal(editedPhysicalFields(properties).valveTrimSections,trim);assert.equal(editedPhysicalFields(properties).valveProfile,'ELLIPTICAL_SECTIONED');
+ for(const m of [mesh,complete,rotated]){m.geometry.dispose();m.material.dispose();}
+});

@@ -1,4 +1,4 @@
-import {parseValveSections} from './valve-section-profile.js';
+import {parseValveSections,parseEllipticalValveSections,valveTrimFits} from './valve-section-profile.js';
 import {hubFlangeBuffers} from './hub-flange-buffers.js';
 import {perpendicularTeeBuffers} from './perpendicular-tee-buffers.js';
 import {componentOutsideDiameter,pipeInnerRatio} from '../core/engineering/physical-dimensions.js';
@@ -18,11 +18,11 @@ function frame(a,b,axis){
  return {dir,u,v:cross(dir,u),length:length(d)};
 }
 export function annularSweepBuffers(rings,radialSegments){
- if(rings.length<2||!Number.isInteger(radialSegments)||radialSegments<3||rings.some(r=>!(r.outer>r.inner&&r.inner>0)))return null;
+ if(rings.length<2||!Number.isInteger(radialSegments)||radialSegments<3||rings.some(r=>!(r.outer>r.inner&&r.inner>0&&(r.outerV??r.outer)>(r.innerV??r.inner)&&(r.innerV??r.inner)>0)))return null;
  const positions=[],indices=[],n=radialSegments,m=rings.length;
  for(const r of rings){
-  for(const radius of [r.outer,r.inner])for(let i=0;i<n;i++){
-   const a=2*Math.PI*i/n,c=radius*Math.cos(a),s=radius*Math.sin(a);positions.push(...['x','y','z'].map(k=>r.center[k]+r.u[k]*c+r.v[k]*s));
+  for(const [radius,radiusV] of [[r.outer,r.outerV??r.outer],[r.inner,r.innerV??r.inner]])for(let i=0;i<n;i++){
+   const a=2*Math.PI*i/n,c=radius*Math.cos(a),s=radiusV*Math.sin(a);positions.push(...['x','y','z'].map(k=>r.center[k]+r.u[k]*c+r.v[k]*s));
   }
  }
  const idx=(j,inner,i)=>j*2*n+(inner?n:0)+i%n;
@@ -65,13 +65,29 @@ export function reducerBuffers(comp,n){const r=reducerProfile(comp);return r?tap
 }
 export function valveBuffers(comp,n){
  const g=comp.geometry||{};if(!finite(g.ep1)||!finite(g.ep2))return null;
- if(g.valveProfile==='SECTIONED'){
-  const a=scene(g.ep1),b=scene(g.ep2),f=frame(a,b),face=Number(g.faceToFaceMm),rows=parseValveSections(g.valveSections,face);
+ if(['SECTIONED','ELLIPTICAL_SECTIONED'].includes(g.valveProfile)){
+  const a=scene(g.ep1),b=scene(g.ep2),f=frame(a,b),face=Number(g.faceToFaceMm),elliptical=g.valveProfile==='ELLIPTICAL_SECTIONED';
+  const rows=elliptical?parseEllipticalValveSections(g.valveSections,face):parseValveSections(g.valveSections,face);
   if(!f||!rows||Math.abs(face*.001-f.length)>1e-6)return null;
-  const out=annularSweepBuffers(rows.map(r=>({center:add(a,f.dir,r.station*.001),u:f.u,v:f.v,outer:r.od*.0005,inner:r.id*.0005})),n);
-  if(out)out.basis='explicit axial section table: valve body and bore only; bonnet, actuator and trim not inferred';return out;
+  let u=f.u,v=f.v;
+  if(elliptical){
+   const raw=g.valveSectionClockDeg;if(raw===null||raw===undefined||raw===''||!Number.isFinite(Number(raw)))return null;
+   const angle=Number(raw)*Math.PI/180;u=add(add({x:0,y:0,z:0},f.u,Math.cos(angle)),f.v,Math.sin(angle));v=cross(f.dir,u);
+  }
+  const sweep=sections=>annularSweepBuffers(sections.map(r=>({center:add(a,f.dir,r.station*.001),u,v,outer:r.od*.0005,inner:r.id*.0005,outerV:(r.odV??r.od)*.0005,innerV:(r.idV??r.id)*.0005})),n);
+  const out=sweep(rows);if(!out)return null;
+  out.basis=elliptical?'explicit clocked elliptical axial section table: valve body and bore':'explicit axial section table: valve body and bore';
+  if(g.valveTrimSections!==undefined&&g.valveTrimSections!==null&&g.valveTrimSections!==''){
+   const trim=parseValveSections(g.valveTrimSections,face,{partial:true});if(!trim||!valveTrimFits(rows,trim))return null;
+   const sleeve=sweep(trim);if(!sleeve)return null;
+   const positions=new Float32Array(out.positions.length+sleeve.positions.length),indices=new Uint32Array(out.indices.length+sleeve.indices.length),offset=out.positions.length/3;
+   positions.set(out.positions);positions.set(sleeve.positions,out.positions.length);indices.set(out.indices);
+   for(let i=0;i<sleeve.indices.length;i++)indices[out.indices.length+i]=sleeve.indices[i]+offset;
+   return {positions,indices,basis:out.basis+'; separate authored through-bore internal sleeve; other internals not inferred'};
+  }
+  out.basis+=' only; bonnet, actuator and trim not inferred';return out;
  }
- if(g.valveProfile!=='AXISYMMETRIC')return null;
+ if(g.valveProfile!=='AXISYMMETRIC'||(g.valveTrimSections!==undefined&&g.valveTrimSections!==null&&g.valveTrimSections!==''))return null;
  return axialValveBuffers(scene(g.ep1),scene(g.ep2),{body:Number(g.valveBodyOdMm)*.001,bore:Number(g.valveBoreMm)*.001,end:Number(g.valveEndOdMm)*.001,bodyLength:Number(g.valveBodyLengthMm)*.001,endLength:Number(g.valveEndLengthMm)*.001,face:Number(g.faceToFaceMm)*.001},n);
 }
 // Tangent intersection, not the circle center. Construct exact circular

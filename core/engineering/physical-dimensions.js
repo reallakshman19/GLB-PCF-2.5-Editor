@@ -19,8 +19,9 @@ export function physicalGeometryFields(values={}){
  for(const k of ['supportPlateOffsetMm','supportPlateAzimuthDeg']){const v=own(values,k)?values[k]:values.custom?.[k];if(v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v)))out[k]=Number(v);}
  if((values.supportProfile??values.custom?.supportProfile)==='RECTANGULAR_PLATE')out.supportProfile='RECTANGULAR_PLATE';
  const profile=own(values,'valveProfile')?values.valveProfile:values.custom?.valveProfile;
- if(['AXISYMMETRIC','SECTIONED'].includes(profile))out.valveProfile=profile;
- const sections=own(values,'valveSections')?values.valveSections:values.custom?.valveSections;if(typeof sections==='string'&&sections.trim())out.valveSections=sections;
+ if(['AXISYMMETRIC','SECTIONED','ELLIPTICAL_SECTIONED'].includes(profile))out.valveProfile=profile;
+ for(const key of ['valveSections','valveTrimSections']){const sections=own(values,key)?values[key]:values.custom?.[key];if(typeof sections==='string'&&sections.trim())out[key]=sections;}
+ const valveClock=own(values,'valveSectionClockDeg')?values.valveSectionClockDeg:values.custom?.valveSectionClockDeg;if(valveClock!==null&&valveClock!==undefined&&valveClock!==''&&Number.isFinite(Number(valveClock)))out.valveSectionClockDeg=Number(valveClock);
  const axis=values.reducerAxis;if(axis&&[axis.x,axis.y,axis.z].every(Number.isFinite)&&Math.hypot(axis.x,axis.y,axis.z)>0)out.reducerAxis={x:axis.x,y:axis.y,z:axis.z};
  return out;
 }
