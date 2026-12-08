@@ -22,7 +22,7 @@ test('chunked solid pipe batches preserve selection, partial matrix updates and 
 });
 test('LOD lowers radial detail at distant orthographic view and restores near geometry',()=>{
  const group=new THREE.Group(),b=new EngineeringPipeBatches(group);
- try{b.add(pipe('p',0));const cam=new THREE.OrthographicCamera(-100,100,100,-100);b.updateLod(cam,600,200);assert.equal(group.children[0].geometry.parameters.radialSegments,8);cam.zoom=100;b.updateLod(cam,600,400);assert.equal(group.children[0].geometry.parameters.radialSegments,16);}finally{b.clear();}
+ try{b.add(pipe('p',0));const cam=new THREE.OrthographicCamera(-100,100,100,-100);b.updateLod(cam,600,200);assert.equal(group.children[0].geometry.parameters.radialSegments,4);cam.zoom=4;b.updateLod(cam,600,300);assert.equal(group.children[0].geometry.parameters.radialSegments,8);cam.zoom=100;b.updateLod(cam,600,400);assert.equal(group.children[0].geometry.parameters.radialSegments,16);}finally{b.clear();}
 });
 
 test('large batches use bounded scene objects and maintain raycast instance identity',()=>{
@@ -82,4 +82,20 @@ import {heatmapValue,buildHeatmapRange as irRange} from '../geometry/component-h
 test('IR OD heatmap separates nominal bore from actual diameter',()=>{
  const a={geometry:{bore:150,odMm:168.3}},b={geometry:{bore:150,odMm:177.8}},unknown={geometry:{bore:150}};
  assert.deepEqual(irRange([a,b,unknown],'OD'),{min:168.3,max:177.8});assert.equal(heatmapValue(unknown,'OD'),null);assert.equal(heatmapValue(unknown,'bore'),150);
+});
+
+
+test('IR subpixel overview reduces rendered triangles but retains physical picking and full-detail export',()=>{
+ const root=new THREE.Group(),b=new EngineeringPipeBatches(root);
+ try{
+ const c=pipe('wall',0);Object.assign(c.geometry,{odMm:100,wallThicknessMm:5});b.add(c);
+ const page=b.entries.get(c.id).page,cam=new THREE.OrthographicCamera(-100,100,100,-100);b.updateLod(cam,600);
+ const view=page.mesh.geometry;assert.equal(view.userData.renderOnlyOverview,true);
+ assert.ok(view.index.count<page.shape.far.index.count);assert.equal(view.index.count/3,8);
+ root.updateMatrixWorld(true);
+ const ray=new THREE.Raycaster(new THREE.Vector3(.5,1,0),new THREE.Vector3(0,-1,0));
+ ray.intersectObject(page.mesh);assert.equal(page.mesh.geometry,view);
+ const exp=b.exportGroup();assert.equal(exp.group.children[0].geometry.userData.physicalWall,true);assert.equal(exp.group.children[0].geometry.parameters.radialSegments,16);exp.dispose();
+ cam.zoom=100;b.updateLod(cam,600);assert.equal(page.mesh.geometry,page.shape.near);
+ }finally{b.clear();}
 });

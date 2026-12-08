@@ -221,8 +221,18 @@ export class SceneRenderer {
 
   renderNow() {
     if (this._contextLost) return;
-    this._pipeBatches.updateLod(this._camera,this._container.clientHeight,performance.now());this._renderer?.render?.(this._scene, this._camera);this._renderDirty=false;this._engineeringFrames++;this._cameraRevision.capture(this._camera);
-    this._css2dRenderer?.render?.(this._scene, this._camera);
+    const start=performance.now();
+    this._pipeBatches.updateLod(this._camera,this._container.clientHeight,start);
+    const lodEnd=performance.now();
+    this._renderer?.render?.(this._scene, this._camera);
+    const submitEnd=performance.now();
+    this._renderDirty=false;this._engineeringFrames++;this._cameraRevision.capture(this._camera);
+    // Engineering component labels are owned by the dedicated label group.
+    // Keep native CAD and external overlay traversal unchanged.
+    const labelRoot=!this._isCadMode&&!this._externalOverlays.size&&this._lastDomain?.name==='piping'?this._labelGroup:this._scene;
+    this._css2dRenderer?.render?.(labelRoot, this._camera);
+    const end=performance.now(),info=this._renderer?.info?.render;
+    this._lastFrameProfile={frame:this._engineeringFrames,lodMs:lodEnd-start,webglSubmissionMs:submitEnd-lodEnd,labelAndCameraMs:end-submitEnd,totalCpuMs:end-start,triangles:info?.triangles??null,lines:info?.lines??null,drawCalls:info?.calls??null};
   }
 
   _applyCameraForProfile(profileName) {

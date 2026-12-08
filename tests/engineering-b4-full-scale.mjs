@@ -9,6 +9,8 @@ export async function runFullApplicationScale(context,address){
   const result=await page.evaluate(async()=>{
    const shell=window.__viewerShell,e=shell.getRouteEngine(),r=shell.renderer,out=[];
    const frame=()=>new Promise(requestAnimationFrame),now=()=>performance.now();
+   const gl=r._renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');
+   const environment={userAgent:navigator.userAgent,cores:navigator.hardwareConcurrency,webgl:gl.getParameter(gl.VERSION),gpuVendor:ext?gl.getParameter(ext.UNMASKED_VENDOR_WEBGL):null,gpuRenderer:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):null};
    for(const count of [10000,50000]){
     const routes=Array.from({length:count/1000},(_,j)=>({id:'scale-route-'+j,spec:{size:'100',odMm:100,wallThicknessMm:5},nodes:Array.from({length:1001},(_,i)=>({id:'n'+i,x:i*100,y:j*1000,z:0})),segments:Array.from({length:1000},(_,i)=>({id:'s'+i,from:'n'+i,to:'n'+(i+1),kind:'PIPE'})),engineering:[]}));
     const model={routes,components:[],guides:[],connections:[]};
@@ -20,10 +22,10 @@ export async function runFullApplicationScale(context,address){
     for(let i=0;i<4;i++){
      const before=e.getRoutes()[1],t=now();await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:routes[0].id,nodeId:'n500',dz:i%2?-50:50}}]);const commitMs=now()-t,profile=e.getLastProfile();await frame();await frame();
      if(e.getRoutes()[1]!==before||r._pipeBatches.size!==count||e.getRoutes()[0].nodes[500].z!==(i%2?0:50))throw Error('Full application local edit changed unrelated route or count');
-     edits.push({commitMs,publishedFrameMs:now()-t,profile});
+     edits.push({commitMs,publishedFrameMs:now()-t,profile,frameProfile:r._lastFrameProfile});
     }
     if(!await e.undoAsync()||e.getRoutes()[0].nodes[500].z!==50||!await e.redoAsync()||e.getRoutes()[0].nodes[500].z!==0)throw Error('Full scale history mismatch');
-    out.push({count,load2dMs,load3dMs,warmMs,edits,pages:r._pipeBatches.pages.size,drawCalls:r._renderer.info.render.calls});
+    out.push({count,environment,load2dMs,load3dMs,warmMs,edits,pages:r._pipeBatches.pages.size,drawCalls:r._renderer.info.render.calls,triangles:r._renderer.info.render.triangles});
    }
    return out;
   });
