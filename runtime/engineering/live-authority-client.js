@@ -12,7 +12,7 @@ function seedFor(state){
 }
 export class LiveEngineeringAuthorityClient{
  constructor({workerFactory=()=>new Worker(new URL('./live-authority-worker.js',import.meta.url),{type:'module'}),scheduler=null,timeoutMs=15000,maxHistory=200,onWarning=()=>{},hydrationChunkSize=2048,streamThreshold=4096,hydrationPacing='ack',hydrationWindow=1,settings=null}={}){
-  this.settings=settings;this.hydrationChunkSize=hydrationChunkSize;this.streamThreshold=streamThreshold;this.hydrationPacing=hydrationPacing;this.hydrationWindow=hydrationWindow;this.factory=workerFactory;this.scheduler=scheduler;this.timeoutMs=timeoutMs;this.maxHistory=maxHistory;this.warn=onWarning;this.worker=null;this.owner=null;this.replica=null;this.snapshot=null;this.revision=0;this.seq=0;this.pending=null;this.closed=false;this.retryAt=0;this.lastTransportError=null;
+  this.settings=settings;this.hydrationChunkSize=hydrationChunkSize;this.streamThreshold=streamThreshold;this.hydrationPacing=hydrationPacing;this.hydrationWindow=hydrationWindow;this.factory=workerFactory;this.scheduler=scheduler;this.timeoutMs=timeoutMs;this.maxHistory=maxHistory;this.warn=onWarning;this.worker=null;this.owner=null;this.replica=null;this.snapshot=null;this.revision=0;this.seq=0;this.pending=null;this.closed=false;this.retryAt=0;this.lastTransportError=null;this.lastWarmTiming=null;
  }
  retryAvailable(){return performance.now()>=this.retryAt;}
  isOwner(state){return this.worker&&this.replica===state.model;}
@@ -92,7 +92,7 @@ export class LiveEngineeringAuthorityClient{
  }
  async warm(state){
   if(this.closed||this.pending||this.isOwner(state)||!this.retryAvailable())return false;
-  const pending=this.request(state,null,{background:true});this.warming=pending.then(()=>true,()=>false);
+  const pending=this.request(state,null,{background:true});this.warming=pending.then(receipt=>{this.lastWarmTiming={complete:true,...receipt.timing};return true;},error=>{this.lastWarmTiming={complete:false,error:error.message};return false;});
   try{return await this.warming;}finally{this.warming=null;}
  }
  dispose(){this.closed=true;this.relinquish(transportError('Engineering authority disposed'));}
