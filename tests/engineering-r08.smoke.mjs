@@ -126,3 +126,11 @@ test('A01 local edits publish a small delta without reading complete snapshot; u
  e.undo();assert.ok(group.diff(e.getState().model).changed);assert.deepEqual(e.getDerivedComponents(),old.read());
  }finally{e.dispose();}
 });
+
+import {ProjectionRecords} from '../editor/persistent-projection-records.js';
+test('A05 large immutable projection shares untouched pages and preserves sparse corner order',()=>{
+ const length=50000,base=ProjectionRecords.build(length,i=>({id:i})),old=base.get(100),next=base.withChanges([[300,{id:'changed'}],[301,null],[49999,{id:'last'}]]);
+ assert.equal(next.changedPages,2);assert.equal(next.pages[0],base.pages[0]);assert.equal(next.get(100),old);assert.equal(base.get(300).id,300);assert.equal(next.get(300).id,'changed');assert.equal(next.get(301),undefined);assert.equal([...next].length,length-1);
+ const sparse=ProjectionRecords.build(length,i=>i===99||i===49999?i:null),updated=sparse.withChanges([[99,null],[256,256]]);
+ assert.deepEqual([...updated],[256,49999]);assert.deepEqual([...sparse],[99,49999]);
+});

@@ -576,3 +576,13 @@ test('A03 spatial background sync coalesces route scans and promotes queued upda
  worker.onmessage({data:{id:messages[1].id,revision:messages[1].revision,result:{hits:[]}}});assert.ok(await query);
  }finally{release?.();client.dispose();scheduler.dispose();}
 });
+
+test('A02 ordered source descriptor publication cannot discard a preceding durable route edit',async()=>{
+ const engine=createRouteEngine();try{
+ const id=engine.createPolyline([{x:0,y:0,z:0},{x:1000,y:0,z:0}],{size:'100'}),node=engine.getActiveRoute().nodes[1].id;
+ const edit=engine.executeAsync({type:'ROUTE_NODE_MOVE',payload:{routeId:id,nodeId:node,dz:30}});
+ const source={kind:'pcf',name:'source.pcf',components:[]};
+ await Promise.all([edit,engine.setReferenceAsync(source)]);
+ assert.equal(engine.getActiveRoute().nodes[1].z,30);assert.equal(engine.getState().model.reference,source);
+ }finally{engine.dispose();}
+});

@@ -128,6 +128,9 @@ export function createRouteEngine(options = {}) {
   const executeAsync=(command,{isCurrent=()=>true}={})=>mutations.run(current=>authoritative(isAuxiliaryCommand(command.type)?{kind:'auxiliary',command}:{kind:'route',commands:[command]},current,()=>prepareAndPublishAuxiliary(command,{isCurrent:current})),isCurrent);
   const executeNetwork=(command,{isCurrent=()=>true}={})=>mutations.run(current=>authoritative({kind:'network',command},current,()=>prepareAndPublishNetwork(command,{isCurrent:current})),isCurrent);
   const historyAsync=action=>mutations.run(current=>authoritative({kind:action},current,()=>store[action]()));
+  // Source bytes remain owned by the UI/I/O layer. Order descriptor changes
+  // behind durable edits instead of revoking a pending worker receipt.
+  function setReference(reference){authority?.beforeCompatibilityMutation();const state=getState();if(state.model.reference===reference)return;const model={...state.model};if(reference)model.reference=reference;else delete model.reference;store.setState({...state,model});return getState();}
   const run = (type, payload, meta = {}, ret = () => getActiveRoute()) => { execute(createCommand(type, payload, meta)); return ret(); };
   const startRoute = (point, spec = {}, meta = {}) => {
     const p = normalizePoint(point);
@@ -179,8 +182,9 @@ export function createRouteEngine(options = {}) {
     execute,
     executePrepared,executeNetwork,executeAsync,
     warmActiveRoute:()=>authority?authority.warm(getState()):preparation.warm(getActiveRoute()),
-    scheduleWarmActiveRoute(){clearTimeout(warmTimer);const route=getActiveRoute();if(disposed||mutations.pending||!route||route.nodes.length+route.segments.length+(route.engineering?.length||0)>10000)return;warmTimer=setTimeout(()=>{warmTimer=null;if(!disposed&&getActiveRoute()===route&&!mutations.pending){const count=getRoutes().reduce((n,r)=>n+r.nodes.length+r.segments.length+(r.engineering?.length||0),0);if(authority){if(count<=250000)authority.warm(getState()).catch(()=>{});}else preparation.warm(route).catch(()=>{});}},300);},
-    setReference(reference){authority?.beforeCompatibilityMutation();const state=getState();if(state.model.reference===reference)return;const model={...state.model};if(reference)model.reference=reference;else delete model.reference;store.setState({...state,model});},
+    scheduleWarmActiveRoute(){clearTimeout(warmTimer);const route=getActiveRoute(),policy=options.liveAuthority?.settings?.get()||options.preparation?.settings?.get();if(disposed||mutations.pending||!route||route.nodes.length+route.segments.length+(route.engineering?.length||0)>(policy?.warmRouteRecords??10000))return;warmTimer=setTimeout(()=>{warmTimer=null;if(!disposed&&getActiveRoute()===route&&!mutations.pending){const count=getRoutes().reduce((n,r)=>n+r.nodes.length+r.segments.length+(r.engineering?.length||0),0);if(authority){if(count<=(policy?.warmModelRecords??250000))authority.warm(getState()).catch(()=>{});}else preparation.warm(route).catch(()=>{});}},policy?.warmIdleDelayMs??300);},
+    setReference,
+    setReferenceAsync:reference=>mutations.run(()=>setReference(reference)),
     replaceProject(project){mutations.invalidate();authority?.relinquish();const {reference,...source}=useBinaryProjectReference(project).model,model=clone(source);if(reference)model.reference=reference;store.setState({...createInitialEditorState(),model,selection:clone(project.selection||{ids:[]}),history:project.history?clone(project.history):createInitialHistoryState()});},
     undo:()=>{authority?.beforeCompatibilityMutation();return store.undo();},redo:()=>{authority?.beforeCompatibilityMutation();return store.redo();},undoAsync:()=>historyAsync('undo'),redoAsync:()=>historyAsync('redo'),
     dispose(){disposed=true;mutations.dispose();clearTimeout(warmTimer);authority?.dispose();preparation.dispose();listeners.clear();},

@@ -1,4 +1,5 @@
-import {routeModelToComponents,routeSegmentToComponent,routeCornerToElbow,routeAttachmentToComponent,isTurnBetween} from './route-engine-utils.js';
+import {ProjectionRecords} from './persistent-projection-records.js';
+import {routeSegmentToComponent,routeCornerToElbow,routeAttachmentToComponent,isTurnBetween} from './route-engine-utils.js';
 import {routeDependencies,localRouteChange,localRoutePredecessor,routeNode} from '../core/engineering/route-dependencies.js';
 const entries=new WeakMap();
 function context(route,index){
@@ -14,21 +15,20 @@ function cornerAt(route,i,nodes,converted){
 }
 function full(route){
  const index=routeDependencies(route),{nodes,lookup}=context(route,index),converted=new Set(route.convertedBendNodes||[]);
- const pipes=route.segments.map(s=>routeSegmentToComponent(route,s,nodes));
- const attachments=(route.engineering||[]).map(e=>routeAttachmentToComponent(route,e,lookup)),corners=new Map();
- for(let i=1;i<route.segments.length;i++){const value=cornerAt(route,i,nodes,converted);if(value)corners.set(i,value);}
+ const pipes=ProjectionRecords.build(route.segments.length,i=>routeSegmentToComponent(route,route.segments[i],nodes));
+ const attachments=ProjectionRecords.build((route.engineering||[]).length,i=>routeAttachmentToComponent(route,route.engineering[i],lookup));
+ const corners=ProjectionRecords.build(route.segments.length,i=>i?cornerAt(route,i,nodes,converted):null);
  return {pipes,attachments,corners,converted,diff:null};
 }
 function incremental(route,before,prior,change){
  const index=routeDependencies(route),{nodes,lookup}=context(route,index);
- const pipes=change.segments.length?prior.pipes.slice():prior.pipes,attachments=change.attachments.length?prior.attachments.slice():prior.attachments;
- const corners=change.corners.length?new Map(prior.corners):prior.corners;
+ const pipeChanges=[],attachmentChanges=[],cornerChanges=[];
  const added=[],updated=[],removedIds=[];
  const replace=(old,next)=>{if(old&&next)updated.push(next);else if(next)added.push(next);else if(old)removedIds.push(old.id);};
- for(const id of change.segments){const i=index.segments.get(id),next=routeSegmentToComponent(route,route.segments[i],nodes);replace(pipes[i],next);pipes[i]=next;}
- for(const id of change.attachments){const i=index.attachments.get(id),next=routeAttachmentToComponent(route,route.engineering[i],lookup);replace(attachments[i],next);attachments[i]=next;}
- for(const i of change.corners){const next=cornerAt(route,i,nodes,prior.converted);replace(corners.get(i),next);if(next)corners.set(i,next);else corners.delete(i);}
- return {pipes,attachments,corners,converted:prior.converted,diff:{added,updated,removedIds},before:new WeakRef(before)};
+ for(const id of change.segments){const i=index.segments.get(id),next=routeSegmentToComponent(route,route.segments[i],nodes);replace(prior.pipes.get(i),next);pipeChanges.push([i,next]);}
+ for(const id of change.attachments){const i=index.attachments.get(id),next=routeAttachmentToComponent(route,route.engineering[i],lookup);replace(prior.attachments.get(i),next);attachmentChanges.push([i,next]);}
+ for(const i of change.corners){if(i<=0||i>=route.segments.length)continue;const next=cornerAt(route,i,nodes,prior.converted);replace(prior.corners.get(i),next);cornerChanges.push([i,next]);}
+ return {pipes:prior.pipes.withChanges(pipeChanges),attachments:prior.attachments.withChanges(attachmentChanges),corners:prior.corners.withChanges(cornerChanges),converted:prior.converted,diff:{added,updated,removedIds},before:new WeakRef(before)};
 }
 function entry(route){
  let result=entries.get(route);if(result)return result;
@@ -38,7 +38,7 @@ function entry(route){
 }
 export function projectImmutableRoute(route){
  const e=entry(route);
- if(!e.values)e.values=[...e.pipes,...e.attachments,...[...e.corners.entries()].sort((a,b)=>a[0]-b[0]).map(([,v])=>v)];
+ if(!e.values)e.values=[...e.pipes,...e.attachments,...e.corners];
  return e.values;
 }
 export function localProjectionDiff(before,after){

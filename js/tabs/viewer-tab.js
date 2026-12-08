@@ -167,7 +167,7 @@ async function openTextModel(textOrBytes, sourceName = 'text-model') {
       _cegGraph = pcfToUxmlCeg(components, sourceName);
       if (typeof window !== 'undefined') window.__cegGraph = _cegGraph;
     }
-    _sceneRenderer?.clearReferenceGLB();setComponents(components);_routeEngine?.setReference({kind:isUxml?'uxml':'pcf',name:sourceName,components,graph:_cegGraph});
+    _sceneRenderer?.clearReferenceGLB();setComponents(components);await _routeEngine?.setReferenceAsync({kind:isUxml?'uxml':'pcf',name:sourceName,components,graph:_cegGraph});
     setViewerMode(VIEWER_UI_MODES.draft2d);
     refreshScene('file-import', { sourceName, sourceType: isUxml ? 'uxml' : 'text' });
     selectComponent(null, null, 'file-import');
@@ -192,7 +192,7 @@ async function openGLBFile(file) {
     _cad.session?.clear?.();
     _cegGraph = null;
     if (typeof window !== 'undefined') window.__cegGraph = null;
-    setComponents([]);_routeEngine?.setReference(reference);setViewerMode(VIEWER_UI_MODES.mode3d);refreshScene('glb-reference',{sourceName:file.name,sourceType:'glb'});
+    setComponents([]);await _routeEngine?.setReferenceAsync(reference);setViewerMode(VIEWER_UI_MODES.mode3d);refreshScene('glb-reference',{sourceName:file.name,sourceType:'glb'});
     selectComponent(null, null, 'glb-import');
     _lastLoadMeta = buildLoadMeta('glb-import', { sourceName: file.name, sourceType: 'glb' });
     emit('model-loaded', _lastLoadMeta);
