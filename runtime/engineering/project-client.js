@@ -92,6 +92,18 @@ export class EngineeringProjectClient{
  }
  retry(){this.failed=false;this.schedule();}
  async export(kind,snapshot){try{return await this.request('export',{kind,snapshot});}catch{const {serializeEngineeringExport}=await import('../../formats/engineering/export-snapshot.js');return serializeEngineeringExport(kind,snapshot);}}
+ // Transfer an owned copy, keeping the caller's original bytes for a
+ // warning-bearing local retry if the file worker is unavailable.
+ async embedGlb(buffer,state){
+  const options={compact:(this.settings?.get().compactPortableProjects??1)===1},copy=buffer.slice(0);
+  try{return {buffer:await this.ioPool.run('embedGlb',{buffer:copy,state,options},[copy])};}
+  catch(e){const {embedEngineeringProject}=await import('../../formats/gltf/engineering-glb-project.js');return {buffer:embedEngineeringProject(buffer,state,options),warning:'GLB file worker unavailable; editable metadata encoded locally: '+e.message};}
+ }
+ async readGlb(buffer){
+  const copy=buffer.slice(0);
+  try{return await this.ioPool.run('readGlb',{buffer:copy},[copy]);}
+  catch(e){const {readEngineeringProject}=await import('../../formats/gltf/engineering-glb-project.js'),result=readEngineeringProject(buffer);if(result)result.warnings.push('GLB file worker unavailable; editable metadata read locally: '+e.message);return result;}
+ }
  list(){return this.request('list');}
  load(projectId){return this.request('load',{projectId});}
  async parse(text){try{return await this.request('parse',{text});}catch{return parseProject(text);}}

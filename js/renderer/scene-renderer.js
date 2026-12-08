@@ -497,15 +497,15 @@ export class SceneRenderer {
     return Number.isFinite(v.x) && Number.isFinite(v.y) ? { x: v.x, y: v.y } : null;
   }
 
-  async exportGLB(engineeringState=null) {
+  async exportGLB(engineeringState=null,encode=null) {
     try {
       this._liveFittings?.flushLocal();
       const detached=this._pipeBatches.size?this._pipeBatches.exportGroup():null;
       const policy=this._engineeringSettings?.get(),insulation=!this._isCadMode&&policy?.exportPhysicalInsulation!==0?buildInsulationExport(this._lastComponents||[],policy):null;
       const targets=[detached?.group||this._meshGroup,this._symbolGroup,insulation?.group].filter(g=>g?.children?.length>0);
-      const blob=await exportSceneToGLB(targets.length?targets:this._scene,engineeringState).finally(()=>{detached?.dispose();insulation?.dispose();});
+      const ioWarnings=[];const blob=await exportSceneToGLB(targets.length?targets:this._scene,engineeringState,{encode,compact:policy?.compactPortableProjects===1,onWarning:w=>ioWarnings.push(w)}).finally(()=>{detached?.dispose();insulation?.dispose();});
       triggerSafeBlobDownload(blob, 'scene.glb');
-      return { ok: true, size: blob?.size || 0,warnings:insulation?.warnings||[] };
+      return { ok: true, size: blob?.size || 0,warnings:[...(insulation?.warnings||[]),...ioWarnings] };
     } catch (err) {
       appLogger.error('GLB_EXPORT_FAIL', { message: err.message });
       return { ok: false, error: err?.message || String(err) };

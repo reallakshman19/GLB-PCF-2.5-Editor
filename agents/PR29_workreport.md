@@ -9,13 +9,13 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | a3afab6795a452a9b16a5c7df7f0e0cd56be3dce |
-| Current stage | G03 Stage 16A — perforated supports and nonincident shell crossings |
+| Reviewed HEAD | 0589b690d424ca690bc87525f3d89f3e229a8997 |
+| Current stage | G04 Stage 16B — compact editable GLB metadata via existing file I/O pool |
 | Last completed stage | G03 Stage 15B, 248/248 runtime, 59/59 renderer, all four workflows, Windows passed |
 | Engineering | Stage 15A delta capture/clearance; Stage 15B simple polygon prism, native export and separate area bases; general self-intersection and multi-material arbitrary unions remain |
-| Validation | Parent exact-head 307/307 tests and Windows passed; Stage 16A six isolated checks passed, integrated CI pending |
+| Validation | Stage 16A actual 253/253 runtime and 59/59 renderer; Windows pending at inspection; Stage 16B five integrated tests added, CI pending |
 | Current blocker | None; local repository network unavailable, use existing GitHub CI |
-| Exact next action | Reconcile Stage 16A exact-head CI; compact GLB engineering metadata and worker I/O; remaining incident-face topology and true model deltas |
+| Exact next action | Reconcile Stage 16B CI; worker-native contact delta ownership and remaining native I/O streaming |
 
 ### Handover in 60 seconds
 Stage 15B exact head 307/307 runtime/renderer, Windows and all four workflows passed. Stage 16A authored hole rings, shared vendor Earcut triangulation, explicit nonincident self-crossing detection in material and convex kernels. Integrated CI pending. Remaining: incident-face folds, heterogeneous arbitrary unions, full canonical deltas, bounded native I/O. No merge.
@@ -39,7 +39,8 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 | G03-D cross-shell topology | P0 | VALIDATED | 14 | Actual CF01–02 passed; single-shell self-intersection and arbitrary supports remain |
 | G03-E incremental contact pairs and delta mesh transfer | P0 | VALIDATED | 15A | Actual Windows repeated scan zero mesh bytes, 301/301 runtime/renderer; O(N) signature and topology scan remains |
 | G03-D simple polygon supports and area basis | P0 | VALIDATED | 15B | 307/307 integrated, Windows passed |
-| G03-D perforated support and nonincident crossings | P0 | IMPLEMENTED | 16A | Six isolated checks; integrated CI pending |
+| G03-D perforated support and nonincident crossings | P0 | VALIDATED | 16A | Five actual integrated tests and all 312 runtime/renderer passed; Windows pending |
+| G04 compact editable GLB I/O | P0 | IMPLEMENTED | 16B | Actual worker regressions added; CI pending |
 | G03-D/E remaining and G04–G05 | P0/P1 | NOT_STARTED | 13A | General physical junctions, area basis, incremental solid-contact analysis, bounded I/O and render ownership |
 
 ## 3. Engineering item register
@@ -224,3 +225,6 @@ Parent 040fda57fc072cd19a8f886f83384cc37c453df0 actual [runtime/renderer logs](h
 
 ## Stage 16A — perforated polygon supports and nonincident self-intersection
 Parent a3afab6795a452a9b16a5c7df7f0e0cd56be3dce [CI](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48121213156) actual 248/248 runtime, 59/59 renderer and Windows; four workflows passed. IMP-003: explicit supportPrismHoles field; each ring authored, | delimiter between rings. Validate strict containment, no touching/crossing/nested hole rings; existing vendored Earcut for cap tessellation; verify cap area and ring boundary incidence; reversed inner walls; exact analytical material and exposed area. Existing UI/macro and engineering geometry extension carry field. No new dependency. ISS-005: edge-manifold alone did not establish valid material. Reuse bounded triangle BVH and SAT for nonincident triangle crossings, including convex-volume path; invalid material returns unresolved, source retained. Shared-edge/vertex fold intersections remain incomplete; no claim universal self-intersection detection. Six isolated checks: [{"name":"CF01 nonincident folded cube detected","ok":true,"actual":{"v":[1,1,-1],"hit":[0,2]}},{"name":"CF02 normal cube no crossing","ok":true,"actual":null},{"name":"CF03 interior hole accepted","ok":true,"actual":true},{"name":"GF01 touching hole rejected","ok":true,"actual":false},{"name":"GF02 overlapping holes rejected","ok":true,"actual":false},{"name":"GF03 nested holes rejected","ok":true,"actual":false}]. Five new integrated tests (including native PCF/UXML/DXF hole semantics) pending CI. Remaining heterogeneous arbitrary union and full model delta ownership. No merge.
+
+## Stage 16B — compact GLB authored metadata and independent file worker
+Parent 0589b690d424ca690bc87525f3d89f3e229a8997 [runtime logs](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48123913204/job/147681645665) 253/253 runtime and 59/59 renderer, all five new G03D3 checks passed including native PCF/UXML/DXF hole roundtrip. Windows pending at inspection. G04: reuse existing portable-project exact mesh dedup and compact history in GLB asset.extras; compact setting existing Runtime settings controls format, v1 legacy and non-engineering GLB remain readable. Current GLB source reference remains EREF binary chunk; BIN and unrelated chunks retained. Existing project I/O pool handles metadata encode/decode with transferable output and current reference bytes; caller keeps original input buffer for nonblocking local retry with explicit warning. UI export and restore wired to shared pool. No claim of bounded full-file streaming: GLTFExporter visual creation, original/copy bytes and state structured clone still whole-file work. Five actual worker/native regression cases added: compact history/undo/redo and unchanged BIN; distinct historical EREF source; corrupt/missing asset recovery; legacy/plain input; reference replacement. Exact-head execution pending. No merge.

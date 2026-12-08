@@ -258,7 +258,7 @@ function buildViewerUiBindingsConfig() {
     onThemeChange: (theme) => _sceneRenderer?.setTheme?.(theme || 'NavisDark'),
     onExportGlb: async () => {
       setViewerStatus('Preparing GLB export...', 'active');
-      const res = await _sceneRenderer?.exportGLB?.(!_cad.hasDocument()&&(_routeEngine?.getRoutes().length||_routeEngine?.getInlineComponents().length||_routeEngine?.getState().model.guides?.length||_routeEngine?.getState().model.reference)?_routeEngine.getState():null);
+      const res = await _sceneRenderer?.exportGLB?.(!_cad.hasDocument()&&(_routeEngine?.getRoutes().length||_routeEngine?.getInlineComponents().length||_routeEngine?.getState().model.guides?.length||_routeEngine?.getState().model.reference)?_routeEngine.getState():null,_engineeringWorkspace?.encodeGlbProject);
       if (res?.ok) setViewerStatus('GLB download requested (scene.glb)'+(res.warnings?.length?' — '+res.warnings.slice(0,3).join('; '):''),res.warnings?.length?'active':'ok');
       else setViewerStatus(`GLB export failed: ${res?.error || 'no 3D geometry'}`, 'error');
     },
