@@ -21,7 +21,7 @@ export async function runBatchCApplication(context,address){
   const dialog=page.locator('dialog').filter({hasText:'Engineering connectivity and pipe clearance'});
   await dialog.getByRole('button',{name:'Detailed fitting / equipment contacts'}).click();
   const row=dialog.locator('tr').filter({hasText:'C04-plate-A'}).filter({hasText:'C04-plate-B'});
-  await row.waitFor({state:'visible',timeout:60000});
+  try{await row.waitFor({state:'visible',timeout:60000});}catch(e){console.log('C04_LIVE_UI_FAILURE '+JSON.stringify({error:e.message,panel:await dialog.innerText().catch(()=>null),pageErrors:errors}));throw e;}
   const [download]=await Promise.all([page.waitForEvent('download',{timeout:60000}),row.getByRole('button',{name:'Export OBJ'}).click()]);
   const file=await download.path(),obj=await readFile(file,'utf8'),vertices=obj.split('\n').filter(s=>s.startsWith('v ')).length,faces=obj.split('\n').filter(s=>s.startsWith('f ')).length,volume=Number(obj.match(/# Material volume m3: ([^\n]+)/)?.[1]);
   assert.ok(vertices>0&&faces>0);assert.ok(Math.abs(volume-.0004)<1e-9,'Boolean OBJ volume '+volume);

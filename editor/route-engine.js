@@ -5,7 +5,7 @@ import {networkEditForCommands} from './engineering-network-dispatch.js';
 import {LiveEngineeringAuthorityClient} from '../runtime/engineering/live-authority-client.js';
 import {applyPublishedModelDelta} from './published-model-delta.js';
 import {OrderedEngineeringMutations} from '../runtime/engineering/ordered-mutations.js';
-import {isAuxiliaryCommand,captureAuxiliaryCommand,mergeAuxiliaryCommand} from './auxiliary-engineering-command.js';
+import {isAuxiliaryCommand,captureAuxiliaryCommand,mergeAuxiliaryCommand,prepareAuxiliaryCommand} from './auxiliary-engineering-command.js';
 import { createInitialEditorState } from '../core/state.js';
 import { emit } from '../core/event-bus.js';
 import {createInitialHistoryState} from './history.js';
@@ -14,7 +14,7 @@ import {captureNetworkTransaction,mergeNetworkTransaction,prepareNetworkTransact
 import { createCommand, CommandTypes } from './command-types.js';
 import { executeEditorCommand } from './command-executor.js';
 import { createRouteProjectionCache, createRouteMetricsCache } from './route-projection-cache.js';
-import { captureRouteCommand, mergePreparedRoute } from './scoped-route-command.js';
+import { captureRouteCommand, mergePreparedRoute, prepareRouteCommand } from './scoped-route-command.js';
 import { RoutePreparationClient } from '../runtime/engineering/route-preparation-client.js';
 import { normalizeAxisDelta, normalizePoint } from './coordinate-normalizer.js';
 import { registerDefaultRouteHandlers } from './route-engine-handlers.js';
@@ -62,27 +62,27 @@ export function createRouteEngine(options = {}) {
     notifyTrace('COMMAND_EXECUTED', { commandType: command.type, routeId: command.payload?.routeId || getState().selection?.activeRouteId || null }, true);
     return applied;
   }
-  async function prepareAndPublish(commands,{isCurrent=()=>true}={}){
+  async function prepareAndPublish(commands,{isCurrent=()=>true,directLocal=false}={}){
     const started=performance.now();clearTimeout(warmTimer);warmTimer=null;
-    const network=networkEdit(commands);if(network){const result=await prepareAndPublishNetwork(network,{isCurrent});return result?getRoutes().find(r=>r.id===network.routeId):null;}
+    const network=networkEdit(commands);if(network){const result=await prepareAndPublishNetwork(network,{isCurrent,directLocal});return result?getRoutes().find(r=>r.id===network.routeId):null;}
     const capture=captureRouteCommand(getState(),commands),captured=performance.now();
-    const prepared=await preparation.prepare(capture),preparedAt=performance.now();
+    const prepared=directLocal?prepareRouteCommand(capture):await preparation.prepare(capture),preparedAt=performance.now();
     if(disposed||!isCurrent())return null;
     const patch=mergePreparedRoute(getState(),capture,prepared),merged=performance.now();
     const command=createCommand('ROUTE_PREPARED_TRANSACTION',{commands:capture.commands},{source:capture.commands[0].meta?.source||'worker'});
     store.applyPatch(patch,command);
-    profile('route-transaction',{captureMs:captured-started,preparationMs:preparedAt-captured,mergeMs:merged-preparedAt,publicationMs:performance.now()-merged,totalMs:performance.now()-started,...lastPublicationTiming});
+    profile('route-transaction',{captureMs:captured-started,preparationMs:preparedAt-captured,mergeMs:merged-preparedAt,publicationMs:performance.now()-merged,totalMs:performance.now()-started,authority:directLocal?'local-fallback':'preparation',...lastPublicationTiming});
     notifyTrace('ROUTE_PREPARED_COMMITTED',{routeId:capture.id,commandCount:commands.length},true);
     return prepared.route;
   }
-  async function prepareAndPublishAuxiliary(command,{isCurrent=()=>true}={}){
-    if(!isAuxiliaryCommand(command.type))return prepareAndPublish([command],{isCurrent});
-    const capture=captureAuxiliaryCommand(getState(),command),result=await preparation.prepare(capture.request);
+  async function prepareAndPublishAuxiliary(command,{isCurrent=()=>true,directLocal=false}={}){
+    if(!isAuxiliaryCommand(command.type))return prepareAndPublish([command],{isCurrent,directLocal});
+    const capture=captureAuxiliaryCommand(getState(),command),result=directLocal?prepareAuxiliaryCommand(capture.request):await preparation.prepare(capture.request);
     if(disposed||!isCurrent())return null;
     return store.applyPatch(mergeAuxiliaryCommand(getState(),capture,result),command);
   }
-  async function prepareAndPublishNetwork(command,{isCurrent=()=>true}={}){
-    const capture=captureNetworkTransaction(getState(),command),prepared=await preparation.prepare(capture);
+  async function prepareAndPublishNetwork(command,{isCurrent=()=>true,directLocal=false}={}){
+    const capture=captureNetworkTransaction(getState(),command),prepared=directLocal?prepareNetworkTransaction(capture):await preparation.prepare(capture);
     if(disposed||!isCurrent())return null;
     const patch=mergeNetworkTransaction(getState(),capture,prepared);
     store.applyPatch(patch,createCommand('NETWORK_TRANSACTION',command,{source:'engineering-network'}));return prepared;
@@ -99,13 +99,14 @@ export function createRouteEngine(options = {}) {
       if(!current())return null;
       if(getState().model!==before.model)throw Error('Pipe changed during preparation; repeat the requested edit');
     }
+    if(!authority.retryAvailable()){notifyTrace('ENGINEERING_AUTHORITY_LOCAL_FALLBACK',{message:authority.lastTransportError,retryDeferred:true},false);return fallback(true);}
     let receipt;
     try{receipt=await authority.request(before,operation);}
     catch(e){
       if(!current())return null;
       if(!e.authorityTransport||getState().model!==before.model)throw e;
       // Worker is terminated. Its unobserved state cannot affect the project.
-      notifyTrace('ENGINEERING_AUTHORITY_LOCAL_FALLBACK',{message:e.message},false);return fallback();
+      notifyTrace('ENGINEERING_AUTHORITY_LOCAL_FALLBACK',{message:e.message},false);return fallback(true);
     }
     if(disposed||!current()){authority.relinquish();return null;}
     if(getState().model!==before.model){authority.relinquish();throw Error('Pipe changed during preparation; repeat the requested edit');}
@@ -124,9 +125,9 @@ export function createRouteEngine(options = {}) {
       return getState();
     }catch(e){authority.relinquish();throw e;}
   }
-  const executePrepared=(commands,{isCurrent=()=>true}={})=>mutations.run(current=>authoritative({kind:'route',commands},current,()=>prepareAndPublish(commands,{isCurrent:current})),isCurrent);
-  const executeAsync=(command,{isCurrent=()=>true}={})=>mutations.run(current=>authoritative(isAuxiliaryCommand(command.type)?{kind:'auxiliary',command}:{kind:'route',commands:[command]},current,()=>prepareAndPublishAuxiliary(command,{isCurrent:current})),isCurrent);
-  const executeNetwork=(command,{isCurrent=()=>true}={})=>mutations.run(current=>authoritative({kind:'network',command},current,()=>prepareAndPublishNetwork(command,{isCurrent:current})),isCurrent);
+  const executePrepared=(commands,{isCurrent=()=>true}={})=>mutations.run(current=>authoritative({kind:'route',commands},current,directLocal=>prepareAndPublish(commands,{isCurrent:current,directLocal})),isCurrent);
+  const executeAsync=(command,{isCurrent=()=>true}={})=>mutations.run(current=>authoritative(isAuxiliaryCommand(command.type)?{kind:'auxiliary',command}:{kind:'route',commands:[command]},current,directLocal=>prepareAndPublishAuxiliary(command,{isCurrent:current,directLocal})),isCurrent);
+  const executeNetwork=(command,{isCurrent=()=>true}={})=>mutations.run(current=>authoritative({kind:'network',command},current,directLocal=>prepareAndPublishNetwork(command,{isCurrent:current,directLocal})),isCurrent);
   const historyAsync=action=>mutations.run(current=>authoritative({kind:action},current,()=>store[action]()));
   // Source bytes remain owned by the UI/I/O layer. Order descriptor changes
   // behind durable edits instead of revoking a pending worker receipt.

@@ -9,9 +9,9 @@ export class StatelessEngineeringPool{
  capacity(){return Math.max(1,Math.min(this.settings?.get()?.[this.capacityKey]??this.limit,this.scheduler?.capacity??Infinity));}
  get firstWorker(){return [...this.slots][0]?.worker||null;}
  snapshot(){return {workers:this.slots.size,busy:[...this.slots].filter(s=>s.job).length,queued:this.queue.length+this.reserved.size,capacity:this.capacity()};}
- run(type,payload={},transfer=[]){
+ run(type,payload={},transfer=[],options={}){
   if(this.closed)return Promise.reject(Error('Engineering worker pool closed'));
-  return new Promise((resolve,reject)=>{this.queue.push({id:++this.seq,type,payload,transfer,resolve,reject});this.pump();});
+  return new Promise((resolve,reject)=>{this.queue.push({id:++this.seq,type,payload,transfer,resolve,reject,options});this.pump();});
  }
  trim(){
   for(const s of [...this.slots])if(!s.job&&this.slots.size>this.capacity())this.retire(s);
@@ -38,7 +38,7 @@ export class StatelessEngineeringPool{
      s.worker.postMessage({...job.payload,type:job.type,id:job.id},job.transfer);
     }catch(e){if(s?.job===job)this.finish(s,e,null,true);else{release();job.reject(e);this.pump();}}
    };
-   try{if(this.scheduler){if(!this.background)this.scheduler.markInteractive();job.cancel=this.scheduler.acquire({priority:this.priority,background:this.background,service:this.service},dispatch);}else dispatch(()=>{});}
+   try{if(this.scheduler){const background=job.options.background??this.background,priority=job.options.priority??this.priority;if(!background)this.scheduler.markInteractive();job.cancel=this.scheduler.acquire({priority,background,service:this.service},dispatch);}else dispatch(()=>{});}
    catch(e){this.reserved.delete(job);job.reject(e);}
   }}finally{this.pumping=false;}
  }

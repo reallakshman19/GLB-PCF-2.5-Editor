@@ -6,6 +6,7 @@ export const RUNTIME_SETTINGS=Object.freeze({
  interactiveWindowMs:{label:'Interactive preference (ms)',initial:250,min:0,max:10000},
  backgroundMaxDelayMs:{label:'Maximum idle-preferred task deferral (ms)',initial:1000,min:0,max:60000},
  agingMs:{label:'Queue priority aging (ms)',initial:2000,min:1,max:60000},
+ authorityRetryDelayMs:{label:'Authority retry interval after transport failure (ms)',initial:15000,min:0,max:600000},
  authorityTimeoutMs:{label:'Authority response timeout (ms)',initial:15000,min:100,max:600000},
  preparationTimeoutMs:{label:'Preparation response timeout (ms)',initial:5000,min:100,max:600000},
  projectTimeoutMs:{label:'Project storage timeout (ms)',initial:10000,min:100,max:600000},

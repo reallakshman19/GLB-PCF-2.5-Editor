@@ -49,7 +49,7 @@ export async function captureSolidContactSnapshot(components,domain,referenceRoo
    }
    if(i%32===0)await new Promise(r=>setTimeout(r,0));
   }
-  if(deferred.length)for await(const batch of geometryClient.batches(deferred,{isCurrent})){
+  if(deferred.length)for await(const batch of geometryClient.batches(deferred,{isCurrent,interactive:true})){
    if(batch.warning){warnings.push('Geometry worker fallback: '+batch.warning);for(const c of batch.components){if(!isCurrent())throw Error('Solid contact analysis cancelled');local(c);await new Promise(r=>setTimeout(r,0));}continue;}
    const byId=new Map(batch.components.map(c=>[c.id,c]));
    for(const record of batch.records){const c=byId.get(record.id);if(!c)continue;if(record.fallback){local(c);continue;}if(!record.parts.length){excluded.push({id:c.id,reason:record.reason||'No static solid triangles'});continue;}const offset=geometries.length;geometries.push(...record.geometries);entities.push({...describe(c),volumeEligible:true,geometryBasis:record.geometryBasis||'dimensioned physical wall',parts:record.parts.map(p=>({...p,geometry:p.geometry+offset}))});}

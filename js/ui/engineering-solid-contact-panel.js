@@ -23,7 +23,7 @@ export function attachSolidContactAction(container,{getSnapshot,scheduler,isCurr
      worker.postMessage({id,snapshot},solidSnapshotTransfers(snapshot));
     }catch(e){finish();if(current())summary.textContent=e.message;}
    };
-   if(scheduler)cancel=scheduler.acquire({priority:6,background:true,service:'solid-contact'},dispatch);else dispatch(()=>{});
+   if(scheduler){scheduler.markInteractive();cancel=scheduler.acquire({priority:1,background:false,service:'solid-contact'},dispatch);}else dispatch(()=>{});
   }catch(e){if(current()){summary.textContent=e.message;button.disabled=false;busy=false;}}
  };
  function finish(keep=false){clearTimeout(timer);timer=null;if(!keep){worker?.terminate();worker=null;}release?.();release=null;cancel=null;busy=false;button.disabled=false;for(const b of booleanButtons)b.disabled=!worker;}
@@ -37,7 +37,7 @@ export function attachSolidContactAction(container,{getSnapshot,scheduler,isCurr
    timer=setTimeout(()=>{finish();if(current())status.textContent='Boolean response timed out; source model unchanged';},policy?.solidContactTimeoutMs??60000);
    worker.postMessage({id,kind:'boolean',operation,a:row.entityId,b:row.otherId,options:{tolerance:(policy?.solidBooleanToleranceMicrometres??1)*1e-6,maxWork:policy?.solidBooleanMaxWork??2000000}});
   }catch(e){finish();status.textContent=e.message;}};
-  if(scheduler)cancel=scheduler.acquire({priority:4,background:true,service:'solid-boolean'},dispatch);else dispatch(()=>{});
+  if(scheduler){scheduler.markInteractive();cancel=scheduler.acquire({priority:1,background:false,service:'solid-boolean'},dispatch);}else dispatch(()=>{});
  }
  function render(result){
   summary.textContent=result.objects+' solids · '+result.pairs+' candidate pairs · '+result.triangleTests+' triangle tests'+(result.partial?' · Partial scan: analysis budget reached':'')+' · '+result.excluded.length+' excluded entries';

@@ -265,3 +265,14 @@ test('C07 bounded pipelined authority hydration commits only after ordered batch
  assert.equal(e.getRoutes()[0].nodes[200].z,20);assert.equal(e.getLastProfile().authority,'worker');assert.ok(e.getLastProfile().hydrationBatchCount>4);assert.equal(e.getLastProfile().hydrationPeak,4);assert.equal(await e.undoAsync(),true);assert.equal(e.getRoutes()[0].nodes[200].z,0);
  }finally{e.dispose();}
 });
+
+test('C06 transport failure retains durable edits and history without repeating preparation-worker timeout',async()=>{
+ let starts=0,preparations=0;const traces=[];
+ const e=createRouteEngine({liveAuthority:{workerFactory:()=>{starts++;throw Error('worker denied');}},preparation:{workerFactory:()=>{preparations++;throw Error('second worker should not start');}},onTrace:t=>traces.push(t)});
+ try{
+ const id=e.createPolyline([{x:0,y:0,z:0},{x:1000,y:0,z:0}],{size:'100'}),node=e.getActiveRoute().nodes[1].id;
+ for(const dz of [20,30])await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:id,nodeId:node,dz}}]);
+ assert.equal(e.getActiveRoute().nodes[1].z,50);assert.equal(starts,1);assert.equal(preparations,0);assert.equal(e.getLastProfile().authority,'local-fallback');assert.ok(traces.some(t=>t.event==='ENGINEERING_AUTHORITY_LOCAL_FALLBACK'));
+ assert.equal(await e.undoAsync(),true);assert.equal(e.getActiveRoute().nodes[1].z,20);assert.equal(await e.redoAsync(),true);assert.equal(e.getActiveRoute().nodes[1].z,50);
+ }finally{e.dispose();}
+});

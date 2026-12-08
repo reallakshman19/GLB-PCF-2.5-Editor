@@ -12,8 +12,9 @@ function seedFor(state){
 }
 export class LiveEngineeringAuthorityClient{
  constructor({workerFactory=()=>new Worker(new URL('./live-authority-worker.js',import.meta.url),{type:'module'}),scheduler=null,timeoutMs=15000,maxHistory=200,onWarning=()=>{},hydrationChunkSize=2048,streamThreshold=4096,hydrationPacing='ack',hydrationWindow=1,settings=null}={}){
-  this.settings=settings;this.hydrationChunkSize=hydrationChunkSize;this.streamThreshold=streamThreshold;this.hydrationPacing=hydrationPacing;this.hydrationWindow=hydrationWindow;this.factory=workerFactory;this.scheduler=scheduler;this.timeoutMs=timeoutMs;this.maxHistory=maxHistory;this.warn=onWarning;this.worker=null;this.owner=null;this.replica=null;this.snapshot=null;this.revision=0;this.seq=0;this.pending=null;this.closed=false;
+  this.settings=settings;this.hydrationChunkSize=hydrationChunkSize;this.streamThreshold=streamThreshold;this.hydrationPacing=hydrationPacing;this.hydrationWindow=hydrationWindow;this.factory=workerFactory;this.scheduler=scheduler;this.timeoutMs=timeoutMs;this.maxHistory=maxHistory;this.warn=onWarning;this.worker=null;this.owner=null;this.replica=null;this.snapshot=null;this.revision=0;this.seq=0;this.pending=null;this.closed=false;this.retryAt=0;this.lastTransportError=null;
  }
+ retryAvailable(){return performance.now()>=this.retryAt;}
  isOwner(state){return this.worker&&this.replica===state.model;}
  acknowledge(state){this.replica=state.model;this.snapshot=state;}
  // An idle worker can retain its last acknowledged snapshot during an
@@ -50,7 +51,7 @@ export class LiveEngineeringAuthorityClient{
         if(this.hydrationPacing==='timer')p.nextPacket=setTimeout(()=>this.sendHydration(p),0);else this.sendHydration(p);return;}
        if(m.error){const e=Error(m.error);this.relinquish(e);return;}
        if(m.revision!==this.revision+(operationFor(this.pending)?1:0)){this.relinquish(transportError('Authority receipt revision mismatch'));return;}
-       const p=this.pending;this.revision=m.revision;if(!p.operation)this.acknowledge(p.state);this.finish(null,{...(m.result||{ready:true}),timing:{queueMs:p.queueMs,transportMs:performance.now()-p.dispatchedAt,workerMs:m.workerMs??null,hydrationMs:p.hydrationMs??0,hydrationBatchCount:p.hydrationBatchCount??0,hydrationPeak:p.hydrationPeak??0,hydrationWorkerMs:p.hydrationWorkerMs??0,hydrationPostMs:p.hydrationPostMs??0,syncMs:m.syncMs??0,syncBuildMs:p.syncBuildMs??0,operationPostMs:p.operationPostMs??0,workerReceiveDelayMs:Number.isFinite(m.receivedAt)?m.receivedAt-p.operationSentAt:null,workerReplyDelayMs:Number.isFinite(m.replyAt)?performance.timeOrigin+performance.now()-m.replyAt:null,workerInitMs:m.initMs??null}});
+       const p=this.pending;this.retryAt=0;this.lastTransportError=null;this.revision=m.revision;if(!p.operation)this.acknowledge(p.state);this.finish(null,{...(m.result||{ready:true}),timing:{queueMs:p.queueMs,transportMs:performance.now()-p.dispatchedAt,workerMs:m.workerMs??null,hydrationMs:p.hydrationMs??0,hydrationBatchCount:p.hydrationBatchCount??0,hydrationPeak:p.hydrationPeak??0,hydrationWorkerMs:p.hydrationWorkerMs??0,hydrationPostMs:p.hydrationPostMs??0,syncMs:m.syncMs??0,syncBuildMs:p.syncBuildMs??0,operationPostMs:p.operationPostMs??0,workerReceiveDelayMs:Number.isFinite(m.receivedAt)?m.receivedAt-p.operationSentAt:null,workerReplyDelayMs:Number.isFinite(m.replyAt)?performance.timeOrigin+performance.now()-m.replyAt:null,workerInitMs:m.initMs??null}});
       };
       w.onerror=e=>{if(this.worker===w)this.relinquish(transportError(e.message||'Authority worker failed'));};
       w.onmessageerror=()=>{if(this.worker===w)this.relinquish(transportError('Authority message failed'));};
@@ -87,10 +88,10 @@ export class LiveEngineeringAuthorityClient{
   const p=this.pending;if(!p)return;this.pending=null;clearTimeout(p.timer);clearTimeout(p.nextPacket);p.cancel?.();p.release?.();error?p.reject(error):p.resolve(result);
  }
  relinquish(reason='Pipe changed during preparation; repeat the requested edit'){
-  const e=reason instanceof Error?reason:Error(reason);this.worker?.terminate();this.worker=null;this.replica=null;this.snapshot=null;this.owner=null;this.revision=0;this.finish(e);
+  const e=reason instanceof Error?reason:Error(reason);if(e.authorityTransport&&!this.closed){this.lastTransportError=e.message;this.retryAt=performance.now()+(this.settings?.get().authorityRetryDelayMs??15000);try{this.warn(e.message);}catch{}}this.worker?.terminate();this.worker=null;this.replica=null;this.snapshot=null;this.owner=null;this.revision=0;this.finish(e);
  }
  async warm(state){
-  if(this.closed||this.pending||this.isOwner(state))return false;
+  if(this.closed||this.pending||this.isOwner(state)||!this.retryAvailable())return false;
   const pending=this.request(state,null,{background:true});this.warming=pending.then(()=>true,()=>false);
   try{return await this.warming;}finally{this.warming=null;}
  }
