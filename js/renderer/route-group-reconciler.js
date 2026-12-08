@@ -1,4 +1,4 @@
-import {projectImmutableRoute,localProjectionDiff} from '../../editor/immutable-route-projection.js';
+import {iterateImmutableRoute,localProjectionDiff} from '../../editor/immutable-route-projection.js';
 import {routeModelToComponents} from '../../editor/route-engine-utils.js';
 import {sameComponentRenderRecord} from './route-render-reconciler.js';
 // One group per immutable route, plus legacy inline components/guides. Only
@@ -35,7 +35,7 @@ export class RouteGroupReconciler{
       for(const id of old?.records.keys()||[])if(!records.has(id))removedIds.push(id);
       next.set(key,{source,records});
     };
-    for(const route of model.routes||[])reconcile('route:'+route.id,route,()=>projectImmutableRoute(route));
+    for(const route of model.routes||[])reconcile('route:'+route.id,route,()=>iterateImmutableRoute(route));
     reconcile('legacy:inline',model.components,()=>model.components||[]);
     reconcile('legacy:guides',model.guides,()=>routeModelToComponents([],[],model.guides||[]));
     for(const [key,old] of this.groups)if(!next.has(key))for(const id of old.records.keys())removedIds.push(id);

@@ -105,15 +105,15 @@ test('A04 subpixel centerline is render-only and follows physical edit, removal 
  try{
  const c=pipe('line',0);Object.assign(c.geometry,{odMm:100,wallThicknessMm:5});b.add(c);
  b.add(pipe('second',1000));const page=b.entries.get(c.id).page,cam=new THREE.OrthographicCamera(-100,100,100,-100);
- b.updateLod(cam,600);assert.equal(page.mesh.visible,false);assert.equal(page.overviewLine.visible,true);
- assert.equal(page.overviewLine.geometry.drawRange.count,2);root.updateMatrixWorld(true);
+ b.updateLod(cam,600);assert.equal(page.mesh.visible,false);const entry=b.entries.get(c.id),line=entry.overviewChunk.line;assert.equal(line.visible,true);
+ assert.equal(line.geometry.drawRange.count,4);root.updateMatrixWorld(true);
  const ray=new THREE.Raycaster(new THREE.Vector3(0,1,.5),new THREE.Vector3(0,-1,0));
  assert.ok(ray.intersectObjects(root.children).some(h=>b.hit(h)?.comp.id==='line'));
  const out=b.exportGroup();assert.equal(out.group.children.length,2);assert.ok(out.group.children.find(x=>x.userData.compId==='line').geometry.userData.physicalWall);out.dispose();
  const moved={...c,geometry:{...c.geometry,ep2:{x:1000,y:0,z:50}}};b.update(moved);b.select(['line']);b.updateLod(cam,600);
- const attrs=page.overviewLine.geometry.attributes;assert.ok(Math.abs(attrs.position.getY(1)-.05)<1e-6);assert.equal(new THREE.Color().fromBufferAttribute(attrs.color,0).getHex(),0xf59e0b);
- cam.zoom=100;b.updateLod(cam,600);assert.equal(page.mesh.visible,true);assert.equal(page.overviewLine.visible,false);
- b.remove('line');assert.ok(!root.children.includes(page.overviewLine));assert.equal(b.size,1);
+ const attrs=line.geometry.attributes,k=entry.overviewSlot*2;assert.ok(Math.abs(attrs.position.getY(k+1)-.05)<1e-6);assert.equal(new THREE.Color().fromBufferAttribute(attrs.color,k).getHex(),0xf59e0b);
+ cam.zoom=100;b.updateLod(cam,600);assert.equal(page.mesh.visible,true);assert.equal(entry.overviewChunk,undefined);assert.ok(!root.children.includes(line));
+ b.remove('line');assert.ok(!root.children.includes(line));assert.equal(b.size,1);
  }finally{b.clear();}assert.equal(root.children.length,0);
 });
 import {upload as markBufferRange} from '../js/renderer/buffer-update-ranges.js';
@@ -122,4 +122,26 @@ test('A04 contiguous GPU buffer writes merge while sparse edits retain separate 
  for(let i=0;i<10;i++)markBufferRange(attr,i*3,3);
  assert.deepEqual(attr.updateRanges,[{start:0,count:30}]);
  markBufferRange(attr,90,3);assert.deepEqual(attr.updateRanges,[{start:0,count:30},{start:90,count:3}]);
+});
+
+test('IR grouped centerlines share buffers across wall shapes and physical pages; local deltas preserve identity and bounds',()=>{
+ const root=new THREE.Group(),b=new EngineeringPipeBatches(root,{capacity:4,cellSize:20,overviewCapacity:64,overviewCellSize:200});
+ try{
+  for(let i=0;i<36;i++){const c=pipe('g'+i,1000000+i*1000,0,i%2?100:150);c.geometry.odMm=i%2?114.3:168.3;c.geometry.wallThicknessMm=i%2?6:8;b.add(c);}
+  const cam=new THREE.OrthographicCamera(-1000,1000,1000,-1000);b.updateLod(cam,600);
+  assert.ok(b.pages.size>4);assert.equal(b.overview.chunks.size,1);
+  const chunk=[...b.overview.chunks][0],g=chunk.line.geometry;assert.equal(g.drawRange.count,72);assert.equal(chunk.allocated,64);assert.ok(g.boundingBox.min.z>=0&&g.boundingBox.max.z<=36.001);
+  const writes=b.overview.stats.positionWrites;b.updateLod(cam,600);assert.equal(b.overview.stats.positionWrites,writes);
+  const entry=b.entries.get('g0');b.select(['g0']);assert.equal(new THREE.Color().fromBufferAttribute(g.attributes.color,entry.overviewSlot*2).getHex(),0xf59e0b);
+  b.remove('g1');b.updateLod(cam,600);assert.equal(g.drawRange.count,70);assert.ok(b.overview.stats.positionWrites<=writes+2);
+  for(const e of b.entries.values()){
+   const pos=new THREE.Vector3().fromBufferAttribute(g.attributes.position,e.overviewSlot*2).add(chunk.line.position);
+   assert.ok(Math.abs(pos.z-e.comp.geometry.ep1.x/1000)<1e-5);assert.equal(b.hit({object:e.page.mesh,instanceId:e.slot}).comp.id,e.comp.id);
+  }
+  const exported=b.exportGroup();assert.equal(exported.group.children.length,35);assert.ok(exported.group.children.every(m=>m.geometry.userData.physicalWall));exported.dispose();
+  cam.zoom=1000;b.updateLod(cam,600);assert.equal(b.overview.chunks.size,0);assert.ok([...b.pages].every(p=>p.mesh.visible));
+  cam.zoom=1;b.updateLod(cam,600);assert.equal(b.overview.chunks.size,1);
+  b.update({...entry.comp,geometry:{...entry.comp.geometry,ep1:{x:1500000,y:0,z:0},ep2:{x:1501000,y:0,z:0}}});b.updateLod(cam,600);
+  assert.equal(b.overview.chunks.size,2);assert.ok(b.selected.has('g0'));
+ }finally{b.clear();}assert.equal(root.children.length,0);
 });

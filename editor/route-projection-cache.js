@@ -1,4 +1,4 @@
-import {projectImmutableRoute} from './immutable-route-projection.js';
+import {iterateImmutableRoute} from './immutable-route-projection.js';
 import {routeModelToComponents} from './route-engine-utils.js';
 import {cachedRouteMetrics} from './incremental-route-metrics.js';
 import {boundsFromPoints} from './coordinate-normalizer.js';
@@ -11,14 +11,11 @@ export function createRouteProjectionCache(){
   function get(routes,inline=empty,guides=empty){
     if(routes===lastRoutes&&inline===lastInline&&guides===lastGuides&&derived)return derived;
     if(inline!==lastInline||guides!==lastGuides||!legacy)legacy=routeModelToComponents([],inline,guides);
-    const groups=routes.map(projectImmutableRoute);
-    // Concatenate in bounded groups, avoiding per-component JS push and
-    // avoiding function argument limits for very large route counts.
-    // Allocate once: repeated concat of growing prefixes is quadratic for
-    // many short routes. Retain immutable per-route component references.
-    const total=groups.reduce((n,g)=>n+g.length,legacy.length),out=new Array(total);let i=0;
-    for(const group of groups)for(const comp of group)out[i++]=comp;
-    for(const comp of legacy)out[i++]=comp;
+    // Consume persistent leaf records directly rather than retaining one
+    // flattened array per route in addition to the compatibility result.
+    const out=[];
+    for(const route of routes)for(const comp of iterateImmutableRoute(route))out.push(comp);
+    for(const comp of legacy)out.push(comp);
     lastRoutes=routes;lastInline=inline;lastGuides=guides;derived=out;
     return out;
   }
