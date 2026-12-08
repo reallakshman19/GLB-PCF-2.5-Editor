@@ -7,6 +7,7 @@ import {EngineeringCameraRevision} from './engineering-camera-revision.js';
 import {rankEngineeringLineHit} from './engineering-line-pick.js';
 import {EngineeringLineBatches} from './engineering-line-batches.js';
 import {EngineeringPipeBatches} from './engineering-pipe-batches.js';
+import {FITTING_DETAIL_LAYER} from './engineering-fitting-overview.js';
 import {ComponentRootIndex,attachComponentRoots} from './component-root-index.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -419,7 +420,7 @@ export class SceneRenderer {
   }
 
   pick(ndcX, ndcY) {
-    const raycaster = new THREE.Raycaster();
+    const raycaster = new THREE.Raycaster();raycaster.layers.enable(FITTING_DETAIL_LAYER);
     const zoom = Math.max(this._camera?.zoom || 1, 1e-6);
     const pixelSize = this._camera?.isOrthographicCamera
       ? ((this._camera.top - this._camera.bottom) / (Math.max(this._container?.clientHeight || 600, 1) * zoom))

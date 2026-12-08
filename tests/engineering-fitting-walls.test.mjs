@@ -221,3 +221,15 @@ test('C03-R explicit valve axial section table shares physical body geometry wit
  const properties={valveBodyOdMm:180,custom:{valveBodyOdMm:170}};editPhysicalProperty(properties,'valveBodyOdMm',220);assert.equal(editedPhysicalFields(properties).valveBodyOdMm,220);assert.equal(properties.custom.valveBodyOdMm,undefined);
  editPhysicalProperty(properties,'valveProfile','SECTIONED');editPhysicalProperty(properties,'valveSections',c.geometry.valveSections);assert.equal(editedPhysicalFields(properties).valveSections,c.geometry.valveSections);
 });
+
+import {FittingOverview,FITTING_DETAIL_LAYER} from '../js/renderer/engineering-fitting-overview.js';
+test('C07 fitting overview coalesces display only; exact geometry stays pickable and detail restores',()=>{
+ const scene=new FittingThree.Scene(),view=new FittingOverview(scene),camera=new FittingThree.OrthographicCamera(-100,100,100,-100,.01,1000);
+ camera.position.set(0,0,10);camera.lookAt(0,0,0);camera.updateProjectionMatrix();
+ const mesh=new FittingThree.Mesh(new FittingThree.BoxGeometry(.2,.2,.2),new FittingThree.MeshBasicMaterial({color:0x123456}));scene.add(mesh);view.add({id:'fit',type:'VALVE'},mesh,null);
+ view.update(camera,600,{threshold:2});assert.equal(view.visibleCount,1);assert.equal(mesh.layers.isEnabled(FITTING_DETAIL_LAYER),true);assert.equal(mesh.visible,true);assert.equal(view.points.geometry.attributes.position.count,1);
+ const ray=new FittingThree.Raycaster(new FittingThree.Vector3(0,0,10),new FittingThree.Vector3(0,0,-1));ray.layers.enable(FITTING_DETAIL_LAYER);assert.ok(ray.intersectObject(mesh).length>0);assert.equal(ray.intersectObject(view.points).length,0);
+ view.update(camera,600,{threshold:2,isProtected:id=>id==='fit'});assert.equal(view.visibleCount,0);assert.equal(mesh.layers.mask,1);assert.equal(view.points,null);
+ view.update(camera,600,{threshold:2});camera.zoom=100;camera.updateProjectionMatrix();view.update(camera,600,{threshold:2});assert.equal(view.visibleCount,0);assert.equal(mesh.layers.mask,1);
+ view.clear();mesh.geometry.dispose();mesh.material.dispose();
+});

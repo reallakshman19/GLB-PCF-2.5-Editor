@@ -31,7 +31,7 @@ export async function runMixedApplicationScale(context,address){
     const s=now();r.applyVisualProfile('3d');r.renderNow();const load3dMs=now()-s;
     if(r._pipeBatches.size!==count||r._compIndex.size!==expected)throw Error('Mixed 3D publication mismatch');
     const ready=now();while(r._liveFittings?.running||r._liveFittings?.pending.size){if(now()-ready>120000)throw Error('Fitting publication did not finish within measurement window');await new Promise(resolve=>setTimeout(resolve,100));}
-    const fittingReadyMs=now()-ready;r.renderNow();
+    const fittingReadyMs=now()-ready;r.renderNow();const fittingOverview=r._componentRoots.overview?.visibleCount??0;
     const warmStart=now(),warm=await e.warmActiveRoute(),warmMs=now()-warmStart,edits=[];
     for(let i=0;i<4;i++){
      const other=e.getRoutes()[1],base=shell.getScenePublicationStats(),t=now();
@@ -42,7 +42,7 @@ export async function runMixedApplicationScale(context,address){
      edits.push({commitMs,publishedFrameMs:now()-t,authority:profile?.authority,sceneMaterializations:shell.getScenePublicationStats().materializations-base.materializations});
     }
     const undo=await e.undoAsync(),redo=await e.redoAsync();if(!undo||!redo||e.getRoutes()[0].nodes[500].z!==0)throw Error('Mixed history mismatch');
-    return {pipeCount:count,expectedComponents:expected,actualComponents:r._compIndex.size,routeCount:routes.length,authoredSupports:routes.length*3,authoredFittings:components.length,load2dMs,load3dMs,fittingReadyMs,warm,warmMs,edits,heapBefore:beforeHeap,heapAfter:heap(),drawCalls:r._renderer.info.render.calls,triangles:r._renderer.info.render.triangles,lines:r._renderer.info.render.lines,undo,redo};
+    return {pipeCount:count,expectedComponents:expected,actualComponents:r._compIndex.size,routeCount:routes.length,authoredSupports:routes.length*3,authoredFittings:components.length,load2dMs,load3dMs,fittingReadyMs,fittingOverview,warm,warmMs,edits,heapBefore:beforeHeap,heapAfter:heap(),drawCalls:r._renderer.info.render.calls,triangles:r._renderer.info.render.triangles,lines:r._renderer.info.render.lines,undo,redo};
    },count);
    if(errors.length)throw Error('Mixed application errors '+JSON.stringify(errors));
    console.log('C07_MIXED_SCALE '+JSON.stringify(result));results.push({count,complete:true,...result});
