@@ -445,3 +445,17 @@ test('C08 support precision and malformed-column falsifiers retain real edge-tou
  const edge={...c,geometry:{...c.geometry,supportAssemblySections:'0,0,0,10,10,10;10,10,0,10,10,10'}},actual=buildSupportPlate(edge,'NavisDark');
  assert.ok(actual);assert.equal(actual.geometry.userData.physicalSolid,false);assert.match(actual.geometry.userData.geometryBasis,/non-manifold/);assert.ok(Math.abs(componentQuantities(edge).metalVolumeM3-2e-6)<1e-12);actual.geometry.dispose();actual.material.dispose();
 });
+
+test('F02 fitting LOD revisits only dirty or protected occurrences when camera scale is unchanged',()=>{
+ const scene=new FittingThree.Scene(),view=new FittingOverview(scene),cam=new FittingThree.OrthographicCamera(-100,100,100,-100,.01,1000);
+ const make=id=>{const mesh=new FittingThree.Mesh(new FittingThree.BoxGeometry(.1,.1,.1),new FittingThree.MeshStandardMaterial());scene.add(mesh);view.add({id,type:'SUPPORT',attributes:{}},mesh,null);return mesh;};
+ const a=make('a'),b=make('b'),c=make('c'),update=(ids=[])=>{const protectedIds=new Set(ids);view.update(cam,600,{threshold:2,protectedIds,isProtected:id=>protectedIds.has(id)});};
+ try{
+  update();assert.equal(view.stats.lodScanned,3);const start=view.stats.lodScanned;update();assert.equal(view.stats.lodScanned,start);
+  cam.position.x=10;update();assert.equal(view.stats.lodScanned,start);
+  update(['a']);assert.equal(view.stats.lodScanned,start+1);assert.equal(a.layers.mask,1);
+  update(['b']);assert.equal(view.stats.lodScanned,start+3);assert.equal(a.layers.mask,1<<FITTING_DETAIL_LAYER);assert.equal(b.layers.mask,1);
+  const d=make('d');update(['b']);assert.equal(view.stats.lodScanned,start+4);
+  cam.zoom=100;cam.updateProjectionMatrix();update(['b']);assert.equal(view.stats.lodScanned,start+8);assert.equal(d.layers.mask,1);
+ }finally{view.clear();scene.traverse(n=>{n.geometry?.dispose();n.material?.dispose();});}
+});

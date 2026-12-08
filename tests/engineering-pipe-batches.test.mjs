@@ -162,3 +162,12 @@ test('F01 exact compact overview merges collinear spans without losing bends, ga
   cam.zoom=1000;b.updateLod(cam,600);assert.equal(b.overview.chunks.size,0);assert.ok([...b.pages].every(p=>p.mesh.visible));
  }finally{b.clear();}
 });
+
+test('F03 live overview policy changes retain complete physical records and exact rendered color boundaries',()=>{
+ const root=new THREE.Group(),b=new EngineeringPipeBatches(root,{capacity:64,overviewCompact:true,overviewCapacity:64,cellSize:200}),cam=new THREE.OrthographicCamera(-1000,1000,1000,-1000);
+ try{for(let i=0;i<40;i++){const c=pipe('f'+i,i*1000);c.attributes.ROUTE_ID='R';b.add(c);}b.updateLod(cam,600);
+  assert.equal(b.entries.get('f3').handle,null);const entry=b.entries.get('f3'),first=b.hit({object:entry.page.mesh,instanceId:entry.slot});assert.equal(b.hit({object:entry.page.mesh,instanceId:entry.slot}).mesh,first.mesh);
+  b.overview.setCompact(false);assert.equal(b.overview.stats.renderedSegments,40);assert.equal(b.overview.stats.allocatedBytes,64*48);b.select(['f3']);b.updateLod(cam,600);
+  b.overview.setCompact(true);assert.equal(b.overview.stats.renderedSegments,3);assert.equal(b.overview.stats.sourceSegments,40);assert.equal(b.entries.size,40);assert.ok(b.overview.stats.allocatedBytes<64*48);
+ }finally{b.clear();}
+});

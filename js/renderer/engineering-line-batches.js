@@ -63,7 +63,7 @@ export class EngineeringLineBatches{
  add(comp){
   if(!canBatchPipe(comp))return false;if(this.entries.has(comp.id))return this.update(comp);
   const p=this.makePage(comp),slot=p.items.length;if(slot===p.allocated)this.grow(p);
-  const e={comp,page:p,slot,handle:{engineeringInstanceId:comp.id,userData:{compId:comp.id}}};p.items.push(e);this.entries.set(comp.id,e);
+  const e={comp,page:p,slot,handle:null};p.items.push(e);this.entries.set(comp.id,e);
   if(p.items.length===this.capacity)this.markFull(p);
   this.setRanges(p);this.write(e);return true;
  }
@@ -94,7 +94,7 @@ export class EngineeringLineBatches{
  updateLod(){this.flushBounds();}
  hit(intersection){
   const hit=this.byMesh.get(intersection.object);if(!hit||!Number.isInteger(intersection.index))return null;
-  const slot=Math.floor(intersection.index/hit.layer.vertices),e=hit.page.items[slot];return e?{comp:e.comp,mesh:e.handle}:null;
+  const slot=Math.floor(intersection.index/hit.layer.vertices),e=hit.page.items[slot];return e?{comp:e.comp,mesh:e.handle||=({engineeringInstanceId:e.comp.id,userData:{compId:e.comp.id}})}:null;
  }
  select(ids=[]){const previous=this.selected;this.selected=new Set(ids.filter(id=>this.entries.has(id)));for(const id of new Set([...previous,...this.selected])){const e=this.entries.get(id);if(e)this.color(e);}return this.selected.size;}
  setHover(id){const old=this.hover;this.hover=this.entries.has(id)?id:null;for(const key of new Set([old,this.hover])){const e=this.entries.get(key);if(e)this.color(e);}return this.hover?1:0;}

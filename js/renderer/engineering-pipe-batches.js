@@ -52,14 +52,14 @@ export class EngineeringPipeBatches{
   const shape=this.resources(c);
   const allocated=Math.min(32,this.capacity),mesh=new THREE.InstancedMesh(shape.near,this.material,allocated);
   mesh.count=0;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  mesh.position.set(...key.split('|')[0].split(',').map(v=>Number(v)*grid));mesh.userData.engineeringPipeBatch=true;this.configureRaycast(mesh,shape);
+  mesh.position.set(...key.split('|')[0].split(',').map(v=>Number(v)*grid));mesh.updateMatrix();mesh.matrixAutoUpdate=false;mesh.userData.engineeringPipeBatch=true;this.configureRaycast(mesh,shape);
   shape.users++;page={key,mesh,shape,items:[],maxRadius:0,allocated};this.group.add(mesh);this.pages.add(page);this.markAvailable(page);this.byMesh.set(mesh,page);
   return page;
  }
  grow(page){
   const old=page.mesh,capacity=Math.min(this.capacity,page.allocated*2);
   if(capacity<=page.allocated)throw Error('Instance page is full');
-  const mesh=new THREE.InstancedMesh(old.geometry,this.material,capacity);mesh.count=old.count;mesh.position.copy(old.position);mesh.userData.engineeringPipeBatch=true;this.configureRaycast(mesh,page.shape);
+  const mesh=new THREE.InstancedMesh(old.geometry,this.material,capacity);mesh.count=old.count;mesh.position.copy(old.position);mesh.updateMatrix();mesh.matrixAutoUpdate=false;mesh.userData.engineeringPipeBatch=true;this.configureRaycast(mesh,page.shape);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.instanceMatrix.array.set(old.instanceMatrix.array.subarray(0,old.count*16));mesh.instanceMatrix.needsUpdate=true;
   if(old.instanceColor){mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(capacity*3),3);mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);mesh.instanceColor.array.set(old.instanceColor.array.subarray(0,old.count*3));mesh.instanceColor.needsUpdate=true;}
   this.byMesh.delete(old);this.group.remove(old);old.dispose?.();page.mesh=mesh;page.allocated=capacity;this.byMesh.set(mesh,page);this.group.add(mesh);this.dirty.add(page);this.lodDirty.add(page);
@@ -80,7 +80,7 @@ export class EngineeringPipeBatches{
  add(comp){
   if(!canBatchPipe(comp))return false;
   if(this.entries.has(comp.id))return this.update(comp);
-  const page=this.page(comp),slot=page.items.length;if(slot===page.allocated)this.grow(page);const entry={comp,page,slot,handle:{engineeringInstanceId:comp.id,userData:{compId:comp.id}}};
+  const page=this.page(comp),slot=page.items.length;if(slot===page.allocated)this.grow(page);const entry={comp,page,slot,handle:null};
   page.items.push(entry);page.mesh.count=page.items.length;this.entries.set(comp.id,entry);
   if(page.items.length===this.capacity)this.markFull(page);
   this.write(entry);if(page.overviewActive)this.overview.add(entry);this.syncInsulation(comp);return true;
@@ -105,7 +105,7 @@ export class EngineeringPipeBatches{
  }
  hit(intersection){
   const page=this.byMesh.get(intersection.object),entry=page?.items[intersection.instanceId];
-  if(entry)return {comp:entry.comp,mesh:entry.handle};const jacket=this.insulation?.hit(intersection),original=jacket&&this.entries.get(jacket.comp.id);return original?{comp:original.comp,mesh:original.handle}:null;
+  if(entry)return {comp:entry.comp,mesh:entry.handle||=( {engineeringInstanceId:entry.comp.id,userData:{compId:entry.comp.id}} )};const jacket=this.insulation?.hit(intersection),original=jacket&&this.entries.get(jacket.comp.id);return original?{comp:original.comp,mesh:original.handle||=( {engineeringInstanceId:original.comp.id,userData:{compId:original.comp.id}} )}:null;
  }
  select(ids=[]){
   const old=this.selected;this.selected=new Set(ids.filter(id=>this.entries.has(id)));

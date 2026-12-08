@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {FittingDetailInstances} from './engineering-fitting-instances.js';
 import {RUNTIME_SETTINGS} from '../../core/engineering/runtime-settings.js';
 import {insulationSolid} from './engineering-insulation-solid.js';
+import {FittingLodRevision} from './fitting-lod-revision.js';
 import {upload} from './buffer-update-ranges.js';
 // Render-only layer. The physical objects retain their geometry, world
 // transforms, identities and original visibility for export and ray picking.
@@ -10,8 +11,8 @@ const types=new Set(['ELBOW','BEND','TEE','EQUAL-TEE','REDUCING-TEE','FLANGE','B
 export class FittingOverview{
  constructor(scene){
   this.scene=scene;this.instances=new FittingDetailInstances(scene,FITTING_DETAIL_LAYER);this.entries=new Map();this.points=null;this.dirty=true;this.visibleCount=0;
-  this.active=[];this.dirtySlots=new Set();this.capacity=0;
-  this.stats={boundsMs:0,bufferAllocations:0,pointWrites:0,passes:0};
+  this.active=[];this.dirtySlots=new Set();this.capacity=0;this.lodRevision=new FittingLodRevision();this.lodDirty=new Set();
+  this.stats={boundsMs:0,bufferAllocations:0,pointWrites:0,passes:0,lodScanned:0,lodSkipped:0};
  }
  add(comp,mesh,symbol,policy={}){
   if(!types.has(comp.type)||!mesh&&!symbol)return;
@@ -31,7 +32,7 @@ export class FittingOverview{
   if(!Number.isFinite(sphere.radius)||sphere.radius<=0){this.disposeJacket(jacket);return;}
   const color=new THREE.Color(0x8899aa);let found=false;
   for(const root of roots)root.traverse(node=>{const m=Array.isArray(node.material)?node.material[0]:node.material;if(!found&&m?.color){color.copy(m.color);found=true;}});
-  this.entries.set(comp.id,{roots,mesh,jacket,sphere,color,overview:false,slot:-1,originalMasks:new Map()});this.dirty=true;
+  this.entries.set(comp.id,{roots,mesh,jacket,sphere,color,overview:false,slot:-1,originalMasks:new Map()});this.lodDirty.add(comp.id);this.dirty=true;
  }
  setOverview(entry,active){
   if(entry.overview===active)return false;
@@ -46,14 +47,14 @@ export class FittingOverview{
   }
   entry.overview=active;this.dirty=true;return true;
  }
- refreshColors(){for(const e of this.entries.values()){let found=false;for(const root of e.roots)root.traverse(node=>{const m=Array.isArray(node.material)?node.material[0]:node.material;if(!found&&m?.color){if(!e.color.equals(m.color)){e.color.copy(m.color);if(e.overview){this.dirtySlots.add(e.slot);this.dirty=true;}}found=true;}});}}
+ refreshColors(){for(const [id,e] of this.entries){this.lodDirty.add(id);{let found=false;for(const root of e.roots)root.traverse(node=>{const m=Array.isArray(node.material)?node.material[0]:node.material;if(!found&&m?.color){if(!e.color.equals(m.color)){e.color.copy(m.color);if(e.overview){this.dirtySlots.add(e.slot);this.dirty=true;}}found=true;}});}}}
  disposeJacket(jacket){if(jacket){this.scene.remove(jacket);jacket.geometry.dispose();jacket.material.dispose();}}
- remove(id){this.instances.remove(id);const e=this.entries.get(id);if(!e)return;this.setOverview(e,false);this.disposeJacket(e.jacket);this.entries.delete(id);this.dirty=true;}
- update(camera,height,{threshold=2,enabled=true,isProtected=()=>false,policy={}}={}){
+ remove(id){this.instances.remove(id);const e=this.entries.get(id);if(!e)return;this.setOverview(e,false);this.disposeJacket(e.jacket);this.entries.delete(id);this.lodDirty.delete(id);this.dirty=true;}
+ update(camera,height,{threshold=2,enabled=true,isProtected=()=>false,protectedIds=null,policy={}}={}){
   if(!camera||!height)return;
-  camera.updateMatrixWorld(true);const scale=Math.abs(camera.projectionMatrix.elements[5])*height/2,center=new THREE.Vector3();
-  this.stats.passes++;this.instances.configure(policy);
-  for(const [id,e] of this.entries){
+  const ids=this.lodRevision.update(camera,height,{threshold,enabled,policy,protectedIds},this.lodDirty,this.entries),scale=Math.abs(camera.projectionMatrix.elements[5])*height/2,center=new THREE.Vector3();
+  this.stats.passes++;this.instances.configure(policy);let scanned=0;
+  for(const id of ids){const e=this.entries.get(id);if(!e)continue;scanned++;
    let small=false;
    if(enabled&&threshold>0&&!isProtected(id)&&e.roots.some(r=>r.visible)){
     center.copy(e.sphere.center).applyMatrix4(camera.matrixWorldInverse);
@@ -64,7 +65,7 @@ export class FittingOverview{
    this.setOverview(e,small);
    this.instances.update(id,e.mesh,enabled&&!small&&!isProtected(id)&&(policy.fittingDetailInstancing??RUNTIME_SETTINGS.fittingDetailInstancing.initial)===1);
   }
-  this.instances.flush();
+  this.stats.lodScanned+=scanned;if(!scanned)this.stats.lodSkipped++;this.lodDirty.clear();this.instances.flush();
   if(this.dirty)this.publishPoints();
  }
  disposePoints(){
@@ -93,5 +94,5 @@ export class FittingOverview{
   }
   g.setDrawRange(0,count);this.dirtySlots.clear();
  }
- clear(){this.instances.clear();for(const e of this.entries.values()){this.setOverview(e,false);this.disposeJacket(e.jacket);}this.entries.clear();this.active.length=0;this.dirtySlots.clear();this.disposePoints();this.visibleCount=0;this.dirty=true;}
+ clear(){this.instances.clear();for(const e of this.entries.values()){this.setOverview(e,false);this.disposeJacket(e.jacket);}this.entries.clear();this.active.length=0;this.dirtySlots.clear();this.disposePoints();this.visibleCount=0;this.dirty=true;this.lodDirty.clear();this.lodRevision.clear();}
 }

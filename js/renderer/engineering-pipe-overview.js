@@ -22,8 +22,8 @@ export class PipeOverviewChunks{
   const key=this.key(entry);let chunk=this.available.get(key)?.values().next().value;if(chunk)return chunk;
   this.material ||= new THREE.LineBasicMaterial({vertexColors:true});
   const allocated=Math.min(32,this.capacity),line=new THREE.LineSegments(this.geometry(allocated),this.material);
-  line.position.set(...key.split(',').map(v=>Number(v)*this.cellSize));line.userData.engineeringPipeOverview=true;line.raycast=()=>{};
-  chunk={key,line,allocated,items:[]};this.group.add(line);this.chunks.add(chunk);this.markAvailable(chunk);return chunk;
+  line.position.set(...key.split(',').map(v=>Number(v)*this.cellSize));line.updateMatrix();line.matrixAutoUpdate=false;line.userData.engineeringPipeOverview=true;line.raycast=()=>{};
+  chunk={key,line,allocated,items:[],published:{source:0,rendered:0,bytes:0}};this.group.add(line);this.chunks.add(chunk);this.markAvailable(chunk);return chunk;
  }
  add(entry){
   if(entry.overviewChunk)return;
@@ -44,12 +44,18 @@ export class PipeOverviewChunks{
  remove(entry){
   const chunk=entry.overviewChunk;if(!chunk)return;const slot=entry.overviewSlot,last=chunk.items.pop();delete entry.overviewChunk;delete entry.overviewSlot;
   if(last!==entry){chunk.items[slot]=last;last.overviewSlot=slot;this.writePosition(last);last.page.mesh.getColorAt(last.slot,this.scratch);this.writeColor(last,this.scratch);}
-  if(!chunk.items.length){this.group.remove(chunk.line);chunk.line.geometry.dispose();this.chunks.delete(chunk);this.dirty.delete(chunk);this.markFull(chunk);this.stats.sourceSegments-=1;this.stats.renderedSegments-=chunk.line.geometry.drawRange.count/2;this.stats.allocatedBytes-=chunk.allocated*48;}
+  if(!chunk.items.length){this.group.remove(chunk.line);chunk.line.geometry.dispose();this.chunks.delete(chunk);this.dirty.delete(chunk);this.markFull(chunk);this.stats.sourceSegments-=chunk.published.source;this.stats.renderedSegments-=chunk.published.rendered;this.stats.allocatedBytes-=chunk.published.bytes;}
   else{this.markAvailable(chunk);this.dirty.add(chunk);}
  }
  setPage(page,active){
   if(!!page.overviewActive===active)return;page.overviewActive=active;
   for(const entry of page.items)active?this.add(entry):this.remove(entry);
+ }
+ setCompact(enabled){
+  enabled=!!enabled;if(this.compact===enabled)return;this.compact=enabled;
+  for(const chunk of this.chunks){const old=chunk.line.geometry;chunk.allocated=Math.min(this.capacity,Math.max(1,2**Math.ceil(Math.log2(enabled?1:chunk.items.length))));chunk.line.geometry=this.geometry(chunk.allocated);old.dispose();this.dirty.add(chunk);
+   if(!enabled)for(const e of chunk.items){this.writePosition(e);e.page.mesh.getColorAt(e.slot,this.scratch);this.writeColor(e,this.scratch);}}
+  this.flush();
  }
  rebuildCompact(chunk){
   const runs=compactOverviewRuns(chunk.items,chunk.line.position),required=Math.min(this.capacity,Math.max(1,2**Math.ceil(Math.log2(Math.max(1,runs.count)))));
@@ -65,8 +71,8 @@ export class PipeOverviewChunks{
    g.setDrawRange(0,count);const box=g.boundingBox||new THREE.Box3();box.makeEmpty();
    for(let k=0;k<count;k++)box.expandByPoint(v.fromBufferAttribute(a,k));
    g.boundingBox=box;g.boundingSphere=box.getBoundingSphere(g.boundingSphere||new THREE.Sphere());this.stats.boundsUpdates++;
+   const next={source:chunk.items.length,rendered:count/2,bytes:chunk.allocated*48};this.stats.sourceSegments+=next.source-chunk.published.source;this.stats.renderedSegments+=next.rendered-chunk.published.rendered;this.stats.allocatedBytes+=next.bytes-chunk.published.bytes;chunk.published=next;
   }
-  if(this.dirty.size){this.stats.sourceSegments=0;this.stats.renderedSegments=0;this.stats.allocatedBytes=0;for(const c of this.chunks){this.stats.sourceSegments+=c.items.length;this.stats.renderedSegments+=c.line.geometry.drawRange.count/2;this.stats.allocatedBytes+=c.allocated*48;}}
   this.dirty.clear();
  }
  clear(){
