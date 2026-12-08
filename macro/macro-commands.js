@@ -1,4 +1,5 @@
 import {canonicalRun} from './macro-canonical-run.js';
+import {liveEngineeringMacro,macroNominalBore,macroPhysicalFields,macroEngineeringAttributes,macroSpec,positiveMacroNumber,currentMacroLast} from './macro-physical-options.js';
 import {createCommand,CommandTypes} from '../editor/command-types.js';
 import {ASYNC_ROUTE_CONTEXT} from './macro-prepared-route.js';
 import {afterRouteOperation,createMacroPolyline,dispatchMacroRouteEdit} from './macro-prepared-route.js';
@@ -49,11 +50,27 @@ function mirrorPt(pt, plane) {
 function mapGeometry(comp, ctx, mapper) {
   const cp = clone(comp);
   cp.id = nextId(ctx, String(comp.type || 'item').toLowerCase());
-  for (const key of ['origin', 'ep1', 'ep2', 'cp', 'bp']) cp.geometry[key] = mapper(cp.geometry[key]);
+  for (const key of ['origin', 'ep1', 'ep2', 'cp', 'bp','supportCoord','center']) if(cp.geometry[key])cp.geometry[key] = mapper(cp.geometry[key]);
+  if(Array.isArray(cp.geometry.points))cp.geometry.points=cp.geometry.points.map(mapper);
+  if(liveEngineeringMacro(ctx)){
+   // Copies are detached authored geometry, not aliases of source route ports.
+   for(const k of ['ROUTE_ID','SEGMENT_ID','ENGINEERING_ATTACHMENT_ID','PREV_SEGMENT_ID','NEXT_SEGMENT_ID','BRANCH_ROUTE_ID'])delete cp.attributes?.[k];
+   if(cp.attributes)cp.attributes.SOURCE='macro-authored';
+   cp.metadata={...cp.metadata,source:{macro:'1',copiedFrom:comp.id}};for(const k of ['ports','portRefs','attachment'])delete cp.metadata[k];
+   for(const k of ['squarePos','circleCoord'])if(cp.metadata[k])cp.metadata[k]=mapper(cp.metadata[k]);
+  }
   return cp;
 }
 const withOffset = (comp, offset, ctx) => mapGeometry(comp, ctx, (pt) => translatePt(pt, offset));
-const withMirror = (comp, plane, ctx) => mapGeometry(comp, ctx, (pt) => mirrorPt(pt, plane));
+const withMirror = (comp, plane, ctx) => {
+ const copy=mapGeometry(comp,ctx,pt=>mirrorPt(pt,plane));
+ if(liveEngineeringMacro(ctx)){
+  for(const k of ['pipeAxis','reducerAxis','branchDirection','direction','normal','axisX','axisY'])if(copy.geometry[k])copy.geometry[k]=mirrorPt(copy.geometry[k],plane);
+  if(Number.isFinite(copy.geometry.supportPlateAzimuthDeg)){const a=copy.geometry.supportPlateAzimuthDeg;copy.geometry.supportPlateAzimuthDeg=plane==='YZ'?180-a:plane==='XZ'?-a:a;}
+  if(plane==='XY'&&Number.isFinite(copy.geometry.supportPlateOffsetMm))copy.geometry.supportPlateOffsetMm=-copy.geometry.supportPlateOffsetMm;
+ }
+ return copy;
+};
 function componentBase(type, ctx, label) {
   return {
     id: nextId(ctx, type.toLowerCase()), type, label: label || type,
@@ -62,12 +79,12 @@ function componentBase(type, ctx, label) {
     metadata: { source: { macro: '1' }, squareText: null, squarePos: null, circleText: null, circleCoord: null, warnings: [] },
   };
 }
-const resolveBore = (opts, ctx, keys = ['OD', 'BORE']) => Number(keys.map((key) => opts[key]).find((v) => v != null) ?? ctx.defaultOD ?? 168.3);
-const pipeAttrs = (opts, ctx, extra = {}) => ({ 'PIPELINE-REFERENCE': opts.PIPELINE || ctx.pipeline || '', MATERIAL: opts.MAT || ctx.defaultMat || 'CS', ...extra });
+const resolveBore = (opts, ctx, keys = ['OD', 'BORE']) => liveEngineeringMacro(ctx)?macroNominalBore(opts,ctx):Number(keys.map((key) => opts[key]).find((v) => v != null) ?? ctx.defaultOD ?? 168.3);
+const pipeAttrs = (opts, ctx, extra = {}) => liveEngineeringMacro(ctx)?macroEngineeringAttributes(opts,ctx,extra):({ 'PIPELINE-REFERENCE': opts.PIPELINE || ctx.pipeline || '', MATERIAL: opts.MAT || ctx.defaultMat || 'CS', ...extra });
 function registerCompResult(comp, ctx, message, extra = {}) {
   ctx.lastPoint = comp.geometry.ep2 || comp.geometry.origin || ctx.lastPoint || null;
   ctx.lastEntities = [clone(comp)];
-  return { comp, comps: [comp], message, ...extra };
+  return { comp, comps: [comp], message, ...(liveEngineeringMacro(ctx)&&comp.metadata?.warnings?.length?{warnings:comp.metadata.warnings}:{}),...extra };
 }
 function registerCompsResult(comps, ctx, message, extra = {}) {
   if (comps.length) {
@@ -75,7 +92,7 @@ function registerCompsResult(comps, ctx, message, extra = {}) {
     ctx.lastPoint = last.geometry.ep2 || last.geometry.origin || ctx.lastPoint || null;
     ctx.lastEntities = comps.map(clone);
   }
-  return { comps, message, ...extra };
+  const warnings=liveEngineeringMacro(ctx)?comps.flatMap(c=>c.metadata?.warnings||[]):[];return { comps, message,...(warnings.length?{warnings}:{}),...extra };
 }
 const routeSegmentRefs = (route) => (route?.segments || []).map((seg) => ({ id: seg.id, type: 'PIPE', routeId: route.id, segmentId: seg.id }));
 function updateRouteMacroContext(ctx, points, route = null) {
@@ -121,24 +138,25 @@ function directPipe(args, ctx) {
   requireArgs(args, 2, 'PIPE x1,y1,z1 x2,y2,z2 [OD=n] [MAT=CS]');
   const ep1 = parseXYZ(args[0], ctx), ep2 = parseXYZ(args[1], ctx), opts = parseKV(args.slice(2)), bore = resolveBore(opts, ctx);
   const comp = componentBase('PIPE', ctx, `PIPE ${bore}mm`);
-  comp.geometry = { origin: ep1, ep1, ep2, cp: null, bp: null, bore, size: null };
+  comp.geometry = { origin: ep1, ep1, ep2, cp: null, bp: null, bore, size: null,...macroPhysicalFields(opts,ctx) };
   comp.attributes = pipeAttrs(opts, ctx, { BORE: String(bore) });
-  return registerCompResult(comp, ctx, `PIPE created: ${comp.id} (${formatDistance(ep1, ep2)}mm, OD=${bore})`);
+  if(liveEngineeringMacro(ctx)&&(!comp.geometry.odMm||!comp.geometry.wallThicknessMm))comp.metadata.warnings.push('Pipe OD or wall thickness unresolved; centerline retained');
+  return registerCompResult(comp, ctx, `PIPE created: ${comp.id} (${formatDistance(ep1, ep2)}mm, OD=${liveEngineeringMacro(ctx)?comp.geometry.odMm??'unknown':bore})`);
 }
 function directElbow(args, ctx) {
   requireArgs(args, 3, 'ELBOW x1,y1,z1 xc,yc,zc x2,y2,z2 [OD=n] [R=long/short]');
   const ep1 = parseXYZ(args[0], ctx), cp = parseXYZ(args[1], ctx), ep2 = parseXYZ(args[2], ctx), opts = parseKV(args.slice(3)), bore = resolveBore(opts, ctx);
   const comp = componentBase('ELBOW', ctx, `ELBOW ${bore}mm`);
-  comp.geometry = { origin: cp, ep1, ep2, cp, bp: null, bore, size: null };
-  comp.attributes = pipeAttrs(opts, ctx, { BORE: String(bore), 'RADIUS-TYPE': String(opts.R || 'LONG').toUpperCase() });
+  comp.geometry = { origin: cp, ep1, ep2, cp, bp: null, bore, size: null,...macroPhysicalFields(opts,ctx) };
+  comp.attributes = pipeAttrs(opts, ctx, { BORE: String(bore), 'RADIUS-TYPE': String(opts.R || (liveEngineeringMacro(ctx)?'':'LONG')).toUpperCase() });
   return registerCompResult(comp, ctx, `ELBOW created: ${comp.id}`);
 }
 function directTee(args, ctx) {
   requireArgs(args, 3, 'TEE x1,y1,z1 x2,y2,z2 xb,yb,zb [OD=n] [BRANCH-OD=n]');
   const ep1 = parseXYZ(args[0], ctx), ep2 = parseXYZ(args[1], ctx), bp = parseXYZ(args[2], ctx), opts = parseKV(args.slice(3));
-  const bore = resolveBore(opts, ctx), branchBore = Number(opts['BRANCH-OD'] || opts.BRANCH_OD || bore);
+  const bore = resolveBore(opts, ctx), branchBore = liveEngineeringMacro(ctx)?positiveMacroNumber(opts['BRANCH-BORE']):Number(opts['BRANCH-OD'] || opts.BRANCH_OD || bore);
   const comp = componentBase('TEE', ctx, `TEE ${bore}/${branchBore}`);
-  comp.geometry = { origin: ep1, ep1, ep2, cp: null, bp: { ...bp, bore: branchBore }, bore, size: null };
+  comp.geometry = { origin: ep1, ep1, ep2, cp: null, bp: { ...bp, bore: branchBore }, bore, size: null,...macroPhysicalFields(opts,ctx) };
   comp.attributes = pipeAttrs(opts, ctx, { BORE: String(bore), 'BRANCH-BORE': String(branchBore) });
   return registerCompResult(comp, ctx, `TEE created: ${comp.id}`);
 }
@@ -239,6 +257,12 @@ export function registerBuiltinCommands() {
     if (ctx.routeState?.active && args[0] && String(args[0]).toUpperCase().startsWith('BRANCH-OD')) {
       const opts = parseKV(args), rs = requireActiveRoute(ctx);
       if (!rs.lastPoint) throw new Error('TEE in ROUTE mode requires an active last point');
+      if(liveEngineeringMacro(ctx)){
+       const point=rs.lastPoint,delta=opts.BRANCH?parseXYZ(opts.BRANCH,ctx,'route-delta'):null,comp=componentBase('TEE',ctx,'Unresolved route tee');
+       comp.geometry={origin:point,ep1:null,ep2:null,cp:null,bp:delta?{x:point.x+delta.x,y:point.y+delta.y,z:point.z+delta.z}:null,bore:resolveBore(opts,ctx),size:null,...macroPhysicalFields(opts,ctx)};
+       comp.attributes=pipeAttrs(opts,ctx,{});comp.metadata.warnings.push('Tee run-face dimensions/station unresolved; use PIPE_ATTACHMENT to place a connected tee on a pipe span');
+       rs.createdIds.push(comp.id);return registerCompResult(comp,ctx,'Tee request retained at actual route point');
+      }
       const branchDelta = parseXYZ(String(opts.BRANCH || '0,1000,0'), ctx, 'route-delta');
       const bp = { x: rs.lastPoint.x + branchDelta.x, y: rs.lastPoint.y + branchDelta.y, z: rs.lastPoint.z + branchDelta.z };
       const bore = Number(opts.OD || ctx.defaultOD || 168.3), branchBore = Number(opts['BRANCH-OD'] || opts.BRANCH_OD || bore);
@@ -253,21 +277,24 @@ export function registerBuiltinCommands() {
   register('FLANGE', (args, ctx) => pointComponent('FLANGE', 'FLANGE x,y,z [OD=n] [RATING=150]', args, ctx, (origin, opts) => {
     const bore = resolveBore(opts, ctx), comp = componentBase('FLANGE', ctx, `FLANGE ${bore}mm`);
     comp.geometry = { origin, ep1: null, ep2: null, cp: null, bp: null, bore, size: null };
-    comp.attributes = pipeAttrs(opts, ctx, { BORE: String(bore), RATING: String(opts.RATING || '150'), TYPE: String(opts.TYPE || 'WN').toUpperCase() });
+    comp.attributes = pipeAttrs(opts, ctx, { BORE: String(bore), RATING: String(opts.RATING || (liveEngineeringMacro(ctx)?macroSpec(opts,ctx).rating||'':'150')), TYPE: String(opts.TYPE || (liveEngineeringMacro(ctx)?'':'WN')).toUpperCase() });
+    if(liveEngineeringMacro(ctx))comp.metadata.warnings.push('Flange face locations not authored; point component retained as schematic');
     return registerCompResult(comp, ctx, `FLANGE created: ${comp.id} (RATING=${comp.attributes.RATING})`);
   }));
   register('VALVE', (args, ctx) => pointComponent('VALVE', 'VALVE x,y,z [OD=n] [TYPE=GATE/BALL/CHECK]', args, ctx, (origin, opts) => {
     const bore = resolveBore(opts, ctx), comp = componentBase('VALVE', ctx, `VALVE ${bore}mm`);
     comp.geometry = { origin, ep1: null, ep2: null, cp: null, bp: null, bore, size: null };
-    comp.attributes = pipeAttrs(opts, ctx, { BORE: String(bore), 'VALVE-TYPE': String(opts.TYPE || 'GATE').toUpperCase() });
+    comp.attributes = pipeAttrs(opts, ctx, { BORE: String(bore), 'VALVE-TYPE': String(opts.TYPE || (liveEngineeringMacro(ctx)?'':'GATE')).toUpperCase() });
+    if(liveEngineeringMacro(ctx))comp.metadata.warnings.push('Valve face locations and body profile not authored; point component retained as schematic');
     return registerCompResult(comp, ctx, `VALVE created: ${comp.id} (${comp.attributes['VALVE-TYPE']})`);
   }));
   register('REDUCER', (args, ctx) => {
     requireArgs(args, 2, 'REDUCER x1,y1,z1 x2,y2,z2 [OD1=n] [OD2=n]');
     const ep1 = parseXYZ(args[0], ctx), ep2 = parseXYZ(args[1], ctx), opts = parseKV(args.slice(2));
-    const od1 = Number(opts.OD1 || ctx.defaultOD || 168.3), od2 = Number(opts.OD2 || opts.OD || od1 / 2), comp = componentBase('REDUCER', ctx, `REDUCER ${od1}/${od2}`);
-    comp.geometry = { origin: ep1, ep1, ep2, cp: null, bp: null, bore: od1, size: null };
-    comp.attributes = pipeAttrs(opts, ctx, { OD1: String(od1), OD2: String(od2), TYPE: String(opts.TYPE || 'CONCENTRIC').toUpperCase() });
+    const live=liveEngineeringMacro(ctx),od1=live?macroPhysicalFields(opts,ctx).odMm??null:Number(opts.OD1 || ctx.defaultOD || 168.3),od2=live?positiveMacroNumber(opts.OD2):Number(opts.OD2 || opts.OD || od1 / 2),comp=componentBase('REDUCER',ctx,`REDUCER ${od1??'?'}/${od2??'?'}`);
+    comp.geometry = { origin: ep1, ep1, ep2, cp: null, bp: null, bore: live?resolveBore(opts,ctx):od1, size: null,...macroPhysicalFields(opts,ctx) };
+    comp.attributes = pipeAttrs(opts, ctx, { OD1: String(od1), OD2: String(od2), TYPE: String(opts.TYPE || (live?'':'CONCENTRIC')).toUpperCase() });
+    if(live&&(!od1||!od2||!comp.geometry.wallThicknessMm||!comp.geometry.reducerSmallWallThicknessMm))comp.metadata.warnings.push('Reducer end dimensions unresolved; original endpoints retained');
     return registerCompResult(comp, ctx, `REDUCER created: ${comp.id} (${od1}→${od2})`);
   });
   register('SUPPORT', (args, ctx) => pointComponent('SUPPORT', 'SUPPORT x,y,z [KIND=REST/GUIDE/ANCHOR] [NAME=S-01]', args, ctx, (origin, opts) => {
@@ -320,8 +347,8 @@ export function registerBuiltinCommands() {
     requireArgs(args, 3, 'ARRAY LAST n dx,dy,dz');
     if (String(args[0]).toUpperCase() !== 'LAST') throw new Error('ARRAY currently supports only LAST');
     const count = Number(args[1]);
-    if (!Number.isFinite(count) || count < 1) throw new Error('ARRAY count must be >= 1');
-    const delta = parseXYZ(args[2], ctx, 'route-delta'), base = ctx.lastEntities || [];
+    if (!Number.isInteger(count) || count < 1) throw new Error('ARRAY count must be >= 1');
+    const delta = parseXYZ(args[2], ctx, 'route-delta'), base = currentMacroLast(ctx);
     if (!base.length) throw new Error('No LAST entity available for ARRAY');
     const comps = [];
     for (let i = 1; i <= count; i++) base.forEach((comp) => comps.push(withOffset(comp, { x: delta.x * i, y: delta.y * i, z: delta.z * i }, ctx)));
@@ -332,7 +359,7 @@ export function registerBuiltinCommands() {
     if (String(args[0]).toUpperCase() !== 'LAST') throw new Error('MIRROR currently supports only LAST');
     const plane = String(parseKV(args.slice(1)).PLANE || '').toUpperCase();
     if (!['XY', 'XZ', 'YZ'].includes(plane)) throw new Error('MIRROR requires PLANE=XY/XZ/YZ');
-    const base = ctx.lastEntities || [];
+    const base = currentMacroLast(ctx);
     if (!base.length) throw new Error('No LAST entity available for MIRROR');
     const comps = base.map((comp) => withMirror(comp, plane, ctx));
     return registerCompsResult(comps, ctx, `MIRROR created: ${comps.length} mirrored component(s)`);

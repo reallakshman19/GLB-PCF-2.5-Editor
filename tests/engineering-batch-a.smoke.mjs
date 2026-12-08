@@ -176,3 +176,18 @@ test('C01 repeated START begins a distinct route and RUN does not flatten entire
  assert.equal(report.ok,true,JSON.stringify(report.results.filter(x=>!x.ok)));assert.equal(e.getRoutes().length,2);assert.equal(e.getRoutes()[1].nodes[0].y,2000);assert.equal(ctx.lastEntities.length,1);
  }finally{e.dispose();}
 });
+
+test('C01 live direct macro preserves explicit OD and unknown bore/material, consumes only configured defaults, and copies current route geometry detached',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:batchBLiveWorker}}),ctx={getRouteEngine:()=>e,defaultOD:168.3,defaultMat:'CS'};
+ try{
+ const unknown=await executeMacroAsync('PIPE 0,0,0 1000,0,0',ctx);assert.equal(unknown.comp.geometry.odMm,undefined);assert.equal(unknown.comp.geometry.bore,null);assert.equal(unknown.comp.attributes.MATERIAL,undefined);assert.ok(unknown.warnings.length);
+ await e.executeNetwork({type:'setProjectDefaults',values:{size:'100',odMm:114.3,wallThicknessMm:6,material:'SS'}});
+ const known=await executeMacroAsync('PIPE 0,1000,0 1000,1000,0',ctx);assert.equal(known.comp.geometry.odMm,114.3);assert.equal(known.comp.geometry.wallThicknessMm,6);assert.equal(known.comp.attributes.MATERIAL,'SS');
+ const reducer=await executeMacroAsync('REDUCER 0,2000,0 300,2000,0 OD1=200',ctx);assert.equal(reducer.comp.geometry.reducerSmallOdMm,undefined);assert.equal(reducer.comp.attributes.OD2,undefined);
+ const created=await executeMacroAsync('POLYLINE 0,3000,0 1000,3000,0 OD=114.3 WALL=6',ctx),route=e.getRoutes().find(r=>r.id===created.routeId);
+ await e.executeAsync({type:'ROUTE_NODE_MOVE',payload:{routeId:route.id,nodeId:route.nodes[1].id,dz:100}});
+ const copied=await executeMacroAsync('ARRAY LAST 1 0,500,0',ctx),c=copied.comps[0];
+ assert.equal(c.geometry.ep2.z,100);assert.equal(c.geometry.ep2.y,3500);assert.equal(c.geometry.odMm,114.3);assert.equal(c.attributes.ROUTE_ID,undefined);assert.equal(c.attributes.SEGMENT_ID,undefined);assert.equal(c.attributes.SOURCE,'macro-authored');
+ assert.equal(e.getRoutes().length,1);
+ }finally{e.dispose();}
+});

@@ -142,7 +142,9 @@ export function stripComments(line) {
 // Ordered async entry point used by the live terminal. Legacy callers retain
 // the synchronous API; only explicitly migrated route commands await workers.
 export async function executeMacroAsync(line,context={}){
- const previous=context[ASYNC_ROUTE_CONTEXT];context[ASYNC_ROUTE_CONTEXT]=true;
+ const previous=context[ASYNC_ROUTE_CONTEXT],engineBefore=context.getRouteEngine?.(),modelBefore=engineBefore?.getState().model;
+ const sessionBefore={lastPoint:context.lastPoint,lastEntities:context.lastEntities,activeRouteId:context.activeRouteId,macroActiveRouteId:context.macroActiveRouteId,routeState:context.routeState?{...context.routeState,createdIds:context.routeState.createdIds.slice()}:context.routeState};
+ context[ASYNC_ROUTE_CONTEXT]=true;
  try{
   const result=await executeMacro(line,context),engine=context.getRouteEngine?.(),components=result?.comps||(result?.comp?[result.comp]:[]);
   if(!components.length||!engine?.executeAsync)return result;
@@ -157,6 +159,9 @@ export async function executeMacroAsync(line,context={}){
   if(context.lastEntities)context.lastEntities=context.lastEntities.map(c=>aliases.has(c.id)?{...c,id:aliases.get(c.id)}:c);
   if(context.routeState?.createdIds)context.routeState.createdIds=context.routeState.createdIds.map(id=>aliases.get(id)||id);
   return {...result,comps:authored,...(result.comp?{comp:authored[0]}:{}),committedToEngineering:true};
+ }catch(error){
+  // A rejected pre-commit command must not advance the terminal session.
+  if(engineBefore&&engineBefore.getState().model===modelBefore)Object.assign(context,sessionBefore);throw error;
  }
  finally{if(previous===undefined)delete context[ASYNC_ROUTE_CONTEXT];else context[ASYNC_ROUTE_CONTEXT]=previous;}
 }
