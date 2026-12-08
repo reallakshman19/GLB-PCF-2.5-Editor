@@ -43,7 +43,7 @@ test('G01R2 concurrent direct macro calls and script share ordered actual worker
   assert.equal(report.ok,true);assert.equal(report.results.length,2);
   const routes=e.getRoutes();assert.equal(routes.length,3);
   assert.deepEqual(routes.map(r=>[r.nodes[0].x,r.nodes[1].x]),[[0,100],[100,200],[200,300]]);
-  assert.equal(ctx.activeRouteId,result.routeId);assert.equal(ctx.lastPoint.x,300);
+  assert.equal(e.getState().selection.activeRouteId,result.routeId);assert.equal((await executeMacroAsync('CURRENT_ROUTE',ctx)).routeId,result.routeId);assert.equal(ctx.lastPoint.x,300);
   assert.equal(e.getState().history.undoStack.length,3);
  }finally{e.dispose();}
 });

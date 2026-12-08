@@ -9,11 +9,11 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | 4ea6262cb9d2c2456f216817a4c8725f8387322b |
+| Reviewed HEAD | 1b35978a195a9cb76c4fff403bbb8089593e486b |
 | Current stage | G01 Stage 8 — atomic macro authority |
 | Last completed stage | G01 Stage 7 |
 | Engineering | G01 implementation in progress |
-| Validation | Stage 7 exact head: 247/247, actual Windows Chromium and independent DXF passed; Stage 8 CI pending. |
+| Validation | Stage 7: 247/247 and actual Windows passed. Stage 8 initial: 196/197; incorrect assertion of explicit macro route override corrected, exact-head CI pending. |
 | Current blocker | None; local repository network unavailable, use existing GitHub CI |
 | Exact next action | Reconcile Stage 8 exact-head CI and proceed to G02 connected engineering |
 
@@ -115,3 +115,6 @@ Stage 7 candidate 4ea6262cb9d2c2456f216817a4c8725f8387322b: 193/193 engineering,
 | IMP-011 | Improvement | P1 | IMPLEMENTED | Shared atomic support handler, scoped capture, worker receipt lookup and session ordering |
 | RISK-007 | Risk | P0 | IN_PROGRESS | Actual worker undo/redo, legacy metadata and cancellation parity |
 New compound command uses existing split and component normalization kernels, retains legacy inline support fields and adds explicit support port. Existing named support occurrences are preserved; conflicting new placement receives unique ID and warning. No new dimensional defaults. Existing floating support missing-segment behavior unchanged. Async macro sessions serialized at public boundary; promise cancellation cannot be reported as committed. Existing sync APIs retained for benchmark and legacy consumers, not claimed retired. Four new tests actual worker and legacy, including actual worker cancellation. Remaining: arbitrary record-native storage, global worker byte policy, full response transport, UI compatibility consumers. Stage 8 CI pending.
+
+### Stage 8 validation correction
+Candidate 1b35978a195a9cb76c4fff403bbb8089593e486b: runtime 196/197, one failure at tests/engineering-g01-authority-macro.smoke.mjs:46. All three ordered route geometries, script completion, atomic support, duplicate preservation, and canceled transaction assertions passed. The failing assertion expected LINE to set ctx.activeRouteId, which is the independent explicit USE_ROUTE override; existing updateRouteMacroContext sets lastPoint and lastEntities, and CURRENT_ROUTE resolves explicit override or actual editor selection. Corrected assertion independently checks both actual editor active identity and public CURRENT_ROUTE; geometry, counts and session assertions retained. No production semantics changed or regression test disabled. [Failure evidence](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48094286380/job/147576074957). Latest CI pending.
