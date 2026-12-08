@@ -161,3 +161,76 @@ test('spatial delta updates leave unaffected index records unchanged',()=>{
   assert.equal(i.query({x:10,y:0,z:1000},{mode:'3d',tolerance:1}).hits[0].station,1000);
   i.removeSegment('a','s');assert.equal(i.records.size,1);
 });
+
+
+import {fixedCollectionChange,replaceFixedRecords} from '../editor/fixed-collection-change.js';
+import {NormalizedModelStore} from '../editor/normalized-model-store.js';
+import {makeHistoryDelta,applyHistoryDelta} from '../editor/route-history-delta.js';
+import {publishedModelDelta,applyPublishedModelDelta} from '../editor/published-model-delta.js';
+import {reconcileRemovedEndpoints} from '../editor/reconcile-topology.js';
+import {copyRouteNodes} from '../editor/route-copy-on-write.js';
+import {mergePreparedRoute} from '../editor/scoped-route-command.js';
+
+test('G01 fixed-position edits preserve index ownership, immutable predecessor and unrelated record identity',()=>{
+ const routes=Array.from({length:10000},(_,i)=>route('r'+i)),model={routes,components:[],guides:[]};
+ const index=new NormalizedModelStore(model),positions=index.tables.get('routes').positions,old=routes[5000];
+ const next=copyRouteNodes(old,['b'],n=>({...n,z:3200}));
+ const state={model,selection:{},diagnostics:{}};
+ const patch=mergePreparedRoute(state,{id:old.id,original:old,commands:[{type:'ROUTE_NODE_MOVE'}]},{id:old.id,route:next},{getPosition:id=>index.getCollectionPosition('routes',id)});
+ assert.deepEqual(fixedCollectionChange(routes,patch.model.routes),[5000]);
+ index.publish(patch.model);
+ assert.equal(index.tables.get('routes').positions,positions);
+ assert.equal(index.getRoute(old.id),next);
+ assert.equal(index.getRecord(old.id,'nodes','b').z,3200);
+ assert.equal(old.nodes[1].z,3000);
+ assert.equal(index.getRoute('r4999'),routes[4999]);
+ const reordered=[...patch.model.routes].reverse();index.publish({...patch.model,routes:reordered});
+ assert.notEqual(index.tables.get('routes').positions,positions);
+ assert.equal(index.getCollectionPosition('routes','r5000'),4999);
+});
+
+test('G01 worker receipt and history replay share exact changed records in both directions',()=>{
+ const a=route('a'),b=route('b'),next=copyRouteNodes(a,['b'],n=>({...n,z:3200}));
+ const before={model:{routes:[a,b]},selection:{ids:[]},diagnostics:{}};
+ const after={...before,model:{routes:replaceFixedRecords(before.model.routes,[[0,next]])}};
+ const history=makeHistoryDelta(before,after);
+ assert.deepEqual(history.model.routes.map(c=>c.id),['a']);
+ assert.deepEqual(publishedModelDelta(before,after,history),publishedModelDelta(before,after));
+ const receipt=structuredClone(publishedModelDelta(before,after,history));
+ const replica=applyPublishedModelDelta(before,receipt);
+ assert.deepEqual(replica.model,after.model);
+ assert.equal(replica.model.routes[1],b);
+ assert.deepEqual(fixedCollectionChange(before.model.routes,replica.model.routes),[0]);
+ const undone=applyHistoryDelta(after,history,'before');
+ assert.deepEqual(undone.model,before.model);
+ assert.equal(undone.model.routes[0],a);
+ const redone=applyHistoryDelta(undone,history,'after');
+ assert.equal(redone.model.routes[0],next);
+ assert.equal(redone.model.routes[1],b);
+ assert.deepEqual(fixedCollectionChange(undone.model.routes,redone.model.routes),[0]);
+});
+
+test('G01 fixed topology cannot suppress actual endpoint deletion or erase imported unresolved fittings',()=>{
+ const a=route('a'),b=route('b'),ref={routeId:'a',nodeId:'b'};
+ const fitting={id:'valve',metadata:{portRefs:{in:ref}}},link={id:'l',a:ref,b:{routeId:'b',nodeId:'a'}};
+ const state={model:{routes:[a,b],connections:[link],components:[fitting]},diagnostics:{}};
+ const moved=copyRouteNodes(a,['b'],n=>({...n,z:3300}));
+ const patch={model:{...state.model,routes:replaceFixedRecords(state.model.routes,[[0,moved]])}};
+ assert.equal(reconcileRemovedEndpoints(state,patch),patch);
+ const deleted={...a,nodes:[a.nodes[0]],segments:[]};
+ const removed=reconcileRemovedEndpoints(state,{model:{...state.model,routes:replaceFixedRecords(state.model.routes,[[0,deleted]])}});
+ assert.deepEqual(removed.model.connections,[]);
+ assert.equal(removed.model.components[0].id,'valve');
+ assert.match(removed.model.components[0].metadata.warnings[0],/Fitting port deleted/);
+ assert.equal(state.model.connections[0],link);
+});
+
+test('G01 arbitrary collection reorder, addition and removal retain exact history ordering',()=>{
+ const routes=[route('a'),route('b'),route('c')],before={model:{routes},selection:{}};
+ const after={...before,model:{routes:[routes[2],route('d'),routes[0]]}};
+ assert.equal(fixedCollectionChange(routes,after.model.routes),null);
+ const delta=makeHistoryDelta(before,after);
+ assert.deepEqual(applyHistoryDelta(after,delta,'before').model,before.model);
+ assert.deepEqual(applyHistoryDelta(before,delta,'after').model,after.model);
+ assert.throws(()=>replaceFixedRecords(routes,[[0,routes[1]]]),/Invalid fixed collection replacement/);
+});

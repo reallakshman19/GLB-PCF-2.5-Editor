@@ -1,9 +1,16 @@
 import {fittingRefs} from '../core/engineering/legacy-fitting-ports.js';
+import {localRouteChange} from '../core/engineering/route-dependencies.js';
+import {fixedCollectionChange} from './fixed-collection-change.js';
 // Only remove connections whose endpoints were deleted by this edit. Existing
 // unresolved imports remain advisory findings rather than blocking other work.
 export function reconcileRemovedEndpoints(before,patch){
  if(!patch.model?.routes||patch.model.routes===before.model.routes)return patch;
- const old=new Map(before.model.routes.map(r=>[r.id,r])),next=new Map(patch.model.routes.map(r=>[r.id,r])),removed=new Map();
+ // A fixed-topology edit cannot delete a port. Inspect only the known
+ // changed routes; arbitrary replacements, deletes and topology edits retain
+ // the original exact reconciliation below.
+ const prior=before.model.routes,current=patch.model.routes,positions=fixedCollectionChange(prior,current);
+ if(positions&&positions.every(i=>prior[i].nodes===current[i].nodes||localRouteChange(prior[i],current[i])))return patch;
+ const old=new Map(prior.map(r=>[r.id,r])),next=new Map(current.map(r=>[r.id,r])),removed=new Map();
  function disappeared(ref){
   const prior=old.get(ref.routeId),current=next.get(ref.routeId);
   if(!prior||prior===current)return false;

@@ -1,4 +1,5 @@
 import {routeDependencies} from '../core/engineering/route-dependencies.js';
+import {fixedCollectionChange} from './fixed-collection-change.js';
 const top=['routes','components','guides','connections','specifications'],children=['nodes','segments','engineering'];
 // The immutable model arrays own records and order. A single positional
 // index is sufficient; do not keep a parallel Map of record references,
@@ -7,7 +8,7 @@ class RecordTable{
  constructor(){this.positions=new Map();this.rows=null;}
  replace(rows){
   if(this.rows===rows)return;
-  this.positions=new Map();for(let i=0;i<rows.length;i++)this.positions.set(rows[i].id,i);
+  if(!fixedCollectionChange(this.rows,rows)){this.positions=new Map();for(let i=0;i<rows.length;i++)this.positions.set(rows[i].id,i);}
   this.rows=rows;
  }
  get(id){return this.rows?.[this.positions.get(id)];}
@@ -31,4 +32,5 @@ export class NormalizedModelStore{
   const positions=routeDependencies(route)[kind==='engineering'?'attachments':kind];return route[kind]?.[positions.get(id)];
  }
  getCollectionRecord(kind,id){return this.tables.get(kind)?.get(id);}
+ getCollectionPosition(kind,id){return this.tables.get(kind)?.positions.get(id)??-1;}
 }

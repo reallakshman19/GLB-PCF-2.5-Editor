@@ -1,4 +1,5 @@
 import {applyRouteDefaults} from '../core/engineering/project-defaults.js';
+import {replaceFixedRecords} from './fixed-collection-change.js';
 import {fittingRefs} from '../core/engineering/legacy-fitting-ports.js';
 import { registerDefaultRouteHandlers } from './route-engine-handlers.js';
 import { getCommandHandler } from './command-handlers.js';
@@ -36,12 +37,11 @@ export function prepareRouteCommand({id,original,commands}){
   return {id,route,warnings:state.diagnostics?.networkWarnings};
 }
 
-export function mergePreparedRoute(state,capture,prepared){
+export function mergePreparedRoute(state,capture,prepared,{getPosition}={}){
   if(prepared.id!==capture.id||prepared.route?.id!==capture.id)throw Error('Prepared route identity mismatch');
-  const routes=state.model.routes,idx=routes.findIndex(r=>r.id===capture.id);
+  const routes=state.model.routes,idx=getPosition?getPosition(capture.id):routes.findIndex(r=>r.id===capture.id);
   if((idx<0?null:routes[idx])!==capture.original)throw Error('Pipe changed during preparation; repeat the requested edit');
-  const next=routes.slice();
-  if(idx<0)next.push(prepared.route);else next[idx]=prepared.route;
+  const next=idx<0?[...routes,prepared.route]:replaceFixedRecords(routes,[[idx,prepared.route]]);
   return {model:{...state.model,routes:next},selection:{...state.selection,activeRouteId:capture.id,ids:[capture.id]},
     diagnostics:{...state.diagnostics,...(prepared.warnings?{networkWarnings:prepared.warnings}:{}),metrics:{...state.diagnostics?.metrics,lastRouteId:capture.id,lastCommandType:capture.commands.at(-1).type}}};
 }

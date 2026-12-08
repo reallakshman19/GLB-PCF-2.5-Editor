@@ -13,6 +13,7 @@ export function createEditorStore(seedState, maxHistory=200,{adoptSeed=false,nor
   return {
     getState: () => state,
     getRoute(id){return normalized?normalized.getRoute(id):(state.model.routes||[]).find(r=>r.id===id)||null;},
+    getRoutePosition(id){return normalized?normalized.getCollectionPosition('routes',id):(state.model.routes||[]).findIndex(r=>r.id===id);},
     getRecord(routeId,kind,id){return normalized?normalized.getRecord(routeId,kind,id):this.getRoute(routeId)?.[kind]?.find(r=>r.id===id);},
     setState(nextState) { publish(nextState); listeners.forEach((fn) => fn(state)); },
     applyPatch(patch, command, recordHeader=null,{published=false}={}) {

@@ -36,7 +36,7 @@ function execute(operation){
    const topology=capture.original&&capture.commands.length===1&&localTopologyTypes.has(capture.commands[0].type);
    const lookup=(kind,id)=>store.getRecord(capture.id,kind,id);
    const prepared=local?{id:capture.id,route:editLocalNodes(capture.original,capture.commands[0],lookup)}:topology?{id:capture.id,...editTopologyRecord(capture.original,capture.commands[0],lookup)}:prepareRouteCommand(capture);
-   patch=mergePreparedRoute(before,capture,prepared);command=createCommand('ROUTE_PREPARED_TRANSACTION',{commands:capture.commands},{source:capture.commands[0].meta?.source||'worker'});result={kind:'route',routeId:capture.id};
+   patch=mergePreparedRoute(before,capture,prepared,{getPosition:id=>store.getRoutePosition(id)});command=createCommand('ROUTE_PREPARED_TRANSACTION',{commands:capture.commands},{source:capture.commands[0].meta?.source||'worker'});result={kind:'route',routeId:capture.id};
   }
  }else if(operation.kind==='auxiliary'){
   const capture=captureAuxiliaryCommand(before,operation.command),prepared=prepareAuxiliaryCommand(capture.request);
@@ -46,7 +46,7 @@ function execute(operation){
  }else throw Error('Unknown live engineering transaction');
  const next=store.applyPatch(patch,command),record=next.history.undoStack.at(-1);
  const header=record&&record!==before.history.undoStack.at(-1)?{id:record.id,ts:record.ts,meta:record.meta}:null;
- return {delta:publishedModelDelta(before,next),command,header,result};
+ return {delta:publishedModelDelta(before,next,header?record.patch:undefined),command,header,result};
 }
 self.onmessage=({data:m})=>{
  const receivedAt=performance.timeOrigin+performance.now(),initStart=performance.now();
