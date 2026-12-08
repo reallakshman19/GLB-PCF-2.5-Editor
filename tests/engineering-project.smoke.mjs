@@ -211,3 +211,20 @@ test('E02 full history command audit mesh is deduplicated with its patch and res
  const recovered=await hydrateMeshRecords(packed.changes,[...packed.assets].map(([id,bytes])=>({id,bytes})));assert.deepEqual(recovered.records.map(r=>r.value),source.map(r=>r.value));
  assert.equal(recovered.records[1].value.command.payload.components[0].geometry.solidMesh.positionsMm,recovered.records[0].value.geometry.solidMesh.positionsMm);
 });
+
+test('E02 compact portable project stores one mesh payload, preserves exact audit and replay, and supports legacy files',async()=>{
+ const e=createRouteEngine();try{
+ const m={version:1,operation:'union',operands:['a','b'],positionsMm:[],indices:[],basis:'fixture'};
+ for(let i=0;i<500;i++){const x=i*300,k=i*4;m.positionsMm.push(x,0,0,x+100,0,0,x,100,0,x,0,100);m.indices.push(...[0,2,1,0,1,3,1,2,3,0,3,2].map(j=>j+k));}
+ const id=e.createPolyline(Array.from({length:1001},(_,i)=>({x:100*i,y:0,z:0})),{size:'100'}),r=e.getActiveRoute();
+ await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:id,nodeId:r.nodes[500].id,dz:15}}]);
+ await e.executeAsync({type:'ADD_AUTHORED_COMPONENTS',payload:{components:[{id:'m',type:'DERIVED-SOLID',geometry:{origin:{x:0,y:0,z:0},solidMesh:m}}]}});
+ await e.executeAsync({type:'TRANSFORM_DERIVED_SOLID',payload:{id:'m',operation:'translate',delta:{x:1,y:2,z:3}}});
+ const project=createProject(e.getState()),legacy=serializePortableProject(project),compact=serializePortableProject(project,{compact:true}),raw=JSON.parse(compact);
+ assert.equal(raw.version,2);assert.equal(raw.meshAssets.length,1);assert.ok(compact.length<legacy.length*.6);
+ const decoded=parseProject(compact);assert.deepEqual(decoded.warnings,[]);assert.deepEqual(decoded.project,parseProject(legacy).project);
+ const broken=JSON.parse(compact);broken.meshAssets=[];const damaged=parseProject(JSON.stringify(broken));assert.equal(damaged.project.model.components.length,1);assert.equal(damaged.project.history,undefined);assert.ok(damaged.warnings.some(w=>/mesh/i.test(w)));
+ e.replaceProject(decoded.project);assert.equal(await e.undoAsync(),true);assert.equal(e.getInlineComponents()[0].geometry.origin.x,0);assert.equal(await e.redoAsync(),true);assert.equal(e.getInlineComponents()[0].geometry.origin.x,1);
+ console.log('E02_PORTABLE_SIZE '+JSON.stringify({legacyBytes:Buffer.byteLength(legacy),compactBytes:Buffer.byteLength(compact),assets:raw.meshAssets.length,nodes:1001,vertices:m.positionsMm.length/3}));
+ }finally{e.dispose();}
+});

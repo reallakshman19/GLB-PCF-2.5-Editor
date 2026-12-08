@@ -52,6 +52,7 @@ export async function runMeshAssetRecovery(page){
    await e.executeAsync({type:'DELETE_COMPONENT',payload:{id:c.id}});
    const different={...c,id:'current-mesh',geometry:{...c.geometry,solidMesh:{...m,positionsMm:m.positionsMm.map(v=>v*2)}}};
    await e.executeAsync({type:'ADD_AUTHORED_COMPONENTS',payload:{components:[different]}});client.sync(e.getState());await wait(1);
+   const portable=await client.serialize(e.getState()),portableRaw=JSON.parse(portable),round=await client.parse(portable);if(portableRaw.version!==2||portableRaw.meshAssets.length!==2||!equalMesh(round.project.model.components[0].geometry.solidMesh,different.geometry.solidMesh))throw Error('Compact portable worker roundtrip failed');
    const prior=await inspect();if(prior.assets!==2)throw Error('History-only asset fixture incomplete');
    const tr=db.transaction(['records','assets'],'readwrite'),live=await get(tr.objectStore('records').get([client.projectId,'components',different.id])),allAssets=await get(tr.objectStore('assets').getAll()),historyAsset=allAssets.find(a=>a.projectId===client.projectId&&a.id.startsWith('mesh-sha256-')&&!live.assetIds.includes(a.id));
    new Uint8Array(historyAsset.bytes)[10]^=1;tr.objectStore('assets').put(historyAsset);await new Promise((resolve,reject)=>{tr.oncomplete=resolve;tr.onerror=()=>reject(tr.error);});

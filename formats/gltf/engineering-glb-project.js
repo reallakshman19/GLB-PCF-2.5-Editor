@@ -1,5 +1,5 @@
 import {binaryGlbReference,glbReferenceBytes} from '../../core/engineering/glb-reference.js';
-import {createProject,validateProject} from '../../core/engineering/project-format.js';
+import {createProject,validateProject,portableProjectHistory} from '../../core/engineering/project-format.js';
 const MAGIC=0x46546c67,JSON_CHUNK=0x4e4f534a,REFERENCE_CHUNK=0x46455245; // EREF, optional GLB application chunk
 const decoder=new TextDecoder(),encoder=new TextEncoder();
 function read(buffer){
@@ -11,7 +11,7 @@ function read(buffer){
  return {bytes,end,chunks,json:JSON.parse(decoder.decode(bytes.subarray(20,end)))};
 }
 export function embedEngineeringProject(buffer,state){
- const {chunks,json}=read(buffer);let project=createProject(state),asset=null;
+ const {chunks,json}=read(buffer);let project=createProject(state),asset=null;if(project.history)project={...project,history:portableProjectHistory(project.history)};
  if(project.model.reference?.kind==='glb'){const ref=project.model.reference;asset=glbReferenceBytes(ref);project={...project,model:{...project.model,reference:{kind:'glb',name:ref.name,chunk:'EREF',byteLength:asset.byteLength}}};}
  // Persist the authored project and its independent source reference record.
  json.asset||={version:'2.0'};json.asset.extras={...json.asset.extras,engineeringProject:project};

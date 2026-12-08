@@ -1,3 +1,4 @@
+import {packPortableProject,unpackPortableProject} from './portable-project-encoding.js';
 import {derivedMeshRecord} from './derived-solid.js';
 import {validGlbReference,portableGlbReference,binaryGlbReference,glbReferenceBytes} from './glb-reference.js';
 import {routeAppendChange} from './route-append-change.js';
@@ -52,15 +53,15 @@ export function validateProject(project){
 export function createProject(state,name='Piping project'){
  return {format:PROJECT_FORMAT,version:PROJECT_VERSION,name,model:state.model,selection:state.selection||{ids:[]},...(state.history?{history:state.history}:{})};
 }
-export function serializeProject(project){
- const {project:valid}=validateProject(project);
- // A GLB can occur in a historical value as well as the live reference.
- // Convert only reference envelopes, not arbitrary typed arrays.
- const reference=portableGlbReference(valid.model.reference);
- const history=valid.history?{...valid.history,...Object.fromEntries(['undoStack','redoStack'].map(k=>[k,valid.history[k].map(r=>{const change=r.patch?.values?.reference;if(!change)return r;return {...r,patch:{...r.patch,values:{...r.patch.values,reference:{before:portableGlbReference(change.before),after:portableGlbReference(change.after)}}}};})]))}:undefined;
- return JSON.stringify({...valid,model:{...valid.model,reference},...(history?{history}:{})});
+export function portableProjectHistory(history){
+ if(!history)return history;
+ return {...history,...Object.fromEntries(['undoStack','redoStack'].map(k=>[k,history[k].map(r=>{const change=r.patch?.values?.reference;if(!change)return r;return {...r,patch:{...r.patch,values:{...r.patch.values,reference:{before:portableGlbReference(change.before),after:portableGlbReference(change.after)}}}};})]))};
 }
-export function parseProject(text){return validateProject(JSON.parse(text));}
+export function serializeProject(project,{compact=false}={}){
+ const {project:valid}=validateProject(project),reference=portableGlbReference(valid.model.reference),history=portableProjectHistory(valid.history),portable={...valid,model:{...valid.model,reference},...(history?{history}:{})};
+ return JSON.stringify(compact?packPortableProject(portable):portable);
+}
+export function parseProject(text){const decoded=unpackPortableProject(JSON.parse(text)),result=validateProject(decoded.project);result.warnings.push(...decoded.warnings);return result;}
 export function useBinaryProjectReference(project){const ref=project.model.reference;if(ref?.kind!=='glb'||ref.bytes instanceof ArrayBuffer)return project;return {...project,model:{...project.model,reference:binaryGlbReference(ref.name,glbReferenceBytes(ref))}};}
 export function projectChangeSet(previous,next,{compact=false}={}){
  const changes=[];

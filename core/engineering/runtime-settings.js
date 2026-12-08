@@ -52,6 +52,7 @@ export const RUNTIME_SETTINGS=Object.freeze({
  ioTimeoutMs:{label:'Import/export response timeout (ms)',initial:10000,min:100,max:600000},
  spatialSyncDelayMs:{label:'Spatial background synchronization delay (ms)',initial:0,min:0,max:1000},
  spatialTimeoutMs:{label:'Spatial worker response timeout (ms)',initial:15000,min:100,max:600000},
+ compactPortableProjects:{label:'Compact portable project file (1 v2 shared assets/history, 0 legacy v1)',initial:1,min:0,max:1},
  recoveryMeshChunkValues:{label:'Recovery mesh numeric values per worker message',initial:32768,min:128,max:262144},
  recoveryBatchRecords:{label:'Recovery route records per worker message',initial:8192,min:100,max:65536},
  recoveryDelayMs:{label:'Recovery write debounce (ms)',initial:50,min:0,max:60000},

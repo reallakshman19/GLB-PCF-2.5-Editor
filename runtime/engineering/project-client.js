@@ -97,8 +97,9 @@ export class EngineeringProjectClient{
  async parse(text){try{return await this.request('parse',{text});}catch{return parseProject(text);}}
  async serialize(state){
   const project=createProject(state,this.name);
-  try{return await this.request('serialize',{project});}
-  catch{return serializeProject(project);}
+  const options={compact:(this.settings?.get().compactPortableProjects??1)===1};
+  try{return await this.request('serialize',{project,options});}
+  catch{return serializeProject(project,options);}
  }
  fork(name='Piping project',parent=null){this.projectId=uid();this.name=name;this.ack=0;this.saved=null;this.latest=null;this.failed=false;this.recoveryWarning=null;this.lineage=parent?{parentProjectId:parent.projectId,parentRevision:parent.revision,sessionId:this.sessionId,reason:'restore-copy'}:null;}
  resume({project,recovery}){if(!recovery?.projectId||!Number.isSafeInteger(recovery.revision))throw Error('Saved recovery identity missing');this.projectId=recovery.projectId;this.name=project.name;this.ack=recovery.revision;this.saved=project;this.latest=project;this.failed=false;this.recoveryWarning=null;this.lineage=recovery.lineage??null;}

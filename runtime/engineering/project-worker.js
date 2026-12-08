@@ -19,7 +19,7 @@ self.onmessage=({data:m})=>{
    else if(m.type==='load')result=await loadProject(await db(),m.projectId);
    else if(m.type==='export'){const {serializeEngineeringExport}=await import('../../formats/engineering/export-snapshot.js');result=serializeEngineeringExport(m.kind,m.snapshot);}
    else if(m.type==='parse')result=parseProject(m.text);
-   else if(m.type==='serialize')result=serializeProject(m.project);
+   else if(m.type==='serialize')result=serializeProject(m.project,m.options);
    else throw Error('Unknown project task');
    self.postMessage({id:m.id,result});
   }catch(e){self.postMessage({id:m.id,error:String(e.message||e)});}
