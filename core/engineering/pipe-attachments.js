@@ -149,7 +149,7 @@ export function extendTeeBranch(route,{id,dx,dy,dz,nodeId,segmentId},access=null
   if(![delta.x,delta.y,delta.z].every(Number.isFinite)||mag(delta)<=EPS)throw Error('Enter a nonzero XYZ branch displacement');
   const p=add(a,delta,1),b=createRouteNode(nodeId||uid(),p.x,p.y,p.z);
   const segment=createRouteSegment(segmentId||uid(),a.id,b.id,'PIPE',classifySegmentOrientation(a,b));
-  if(record.payload.branchSize)segment.properties={size:record.payload.branchSize,odMm:record.payload.branchOdMm??null,wallThicknessMm:record.payload.branchWallThicknessMm??null};
+  segment.properties={size:record.payload.branchSize??null,odMm:record.payload.branchOdMm??null,wallThicknessMm:record.payload.branchWallThicknessMm??null};
   route.nodes.push(b);route.segments.push(segment);
   return segment;
 }

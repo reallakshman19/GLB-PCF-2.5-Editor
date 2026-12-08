@@ -276,3 +276,15 @@ test('C06 transport failure retains durable edits and history without repeating 
  assert.equal(await e.undoAsync(),true);assert.equal(e.getActiveRoute().nodes[1].z,20);assert.equal(await e.redoAsync(),true);assert.equal(e.getActiveRoute().nodes[1].z,50);
  }finally{e.dispose();}
 });
+
+test('C08 live route tee trims real straight faces and supports explicit branch continuation and undo',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:batchBLiveWorker}}),ctx={getRouteEngine:()=>e};
+ try{
+ const report=await executeMacroScriptReportAsync('ROUTE SIZE=150 OD=168.3 WALL=7\nSTART 0,0,0\nRUN 1000,0,0\nTEE BRANCH-OD=114.3 BRANCH-WALL=6 BRANCH-SIZE=100 LENGTH=200 BRANCH=0,150,0 ID=T1\nRUN 1000,0,0\nEND\nTEE_BRANCH ID=T1 DELTA=0,500,0',ctx);
+ assert.equal(report.ok,true,JSON.stringify(report.results.filter(x=>!x.ok)));const route=e.getRoutes()[0],c=e.getDerivedComponents().find(c=>c.id==='T1');
+ assert.equal(route.segments.length,3);assert.equal(e.getInlineComponents().length,0);assert.deepEqual(c.geometry.ep1,{x:900,y:0,z:0});assert.deepEqual(c.geometry.ep2,{x:1100,y:0,z:0});assert.deepEqual(c.geometry.bp,{x:1000,y:150,z:0});
+ const branch=route.segments.at(-1);assert.equal(branch.from,route.engineering[0].ports.branch);assert.equal(branch.properties.odMm,114.3);assert.equal(branch.properties.wallThicknessMm,6);assert.equal(branch.properties.size,'100');assert.equal(await e.undoAsync(),true);assert.equal(e.getRoutes()[0].segments.length,2);
+ const invalid=await executeMacroScriptReportAsync('ROUTE OD=100 WALL=5\nSTART 0,1000,0\nRUN 1000,0,0\nTEE BRANCH-OD=50 ID=unresolved\nRUN 1000,0,0\nEND',ctx);
+ assert.equal(invalid.ok,true);const last=e.getRoutes().at(-1);assert.equal(last.engineering[0].ports,undefined);assert.match(last.engineering[0].warning,/retained/);
+ }finally{e.dispose();}
+});

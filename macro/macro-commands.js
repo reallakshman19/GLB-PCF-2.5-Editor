@@ -1,3 +1,4 @@
+import {uid} from '../editor/route-engine-utils.js';
 import {canonicalRun} from './macro-canonical-run.js';
 import {liveEngineeringMacro,macroNominalBore,macroPhysicalFields,macroEngineeringAttributes,macroSpec,positiveMacroNumber,currentMacroLast} from './macro-physical-options.js';
 import {createCommand,CommandTypes} from '../editor/command-types.js';
@@ -17,6 +18,7 @@ export function getCommandHandler(name) { return _commands.get(String(name || ''
 getCommandHandler.register = function register(name, handler) { _commands.set(String(name || '').toUpperCase(), handler); };
 export function listRegisteredCommandNames() { return [..._commands.keys()].sort((a, b) => a.localeCompare(b)); }
 const register = (name, handler) => _commands.set(String(name || '').toUpperCase(), handler);
+const physicalGeometryFieldsForTee=p=>Object.fromEntries(['branchOdMm','branchWallThicknessMm'].filter(k=>p[k]>0).map(k=>[k,p[k]]));
 const clone = (obj) => JSON.parse(JSON.stringify(obj));
 const requireArgs = (args, count, usage) => { if (args.length < count) throw new Error(`Usage: ${usage}`); };
 const parseKV = (tokens) => Object.fromEntries((tokens || []).map((t) => {
@@ -254,10 +256,11 @@ export function registerBuiltinCommands() {
     return directElbow(args, ctx);
   });
   register('TEE', (args, ctx) => {
-    if (ctx.routeState?.active && args[0] && String(args[0]).toUpperCase().startsWith('BRANCH-OD')) {
+    if (ctx.routeState?.active && args[0] && (String(args[0]).toUpperCase().startsWith('BRANCH-OD')||liveEngineeringMacro(ctx)&&args.every(a=>String(a).includes('=')))) {
       const opts = parseKV(args), rs = requireActiveRoute(ctx);
       if (!rs.lastPoint) throw new Error('TEE in ROUTE mode requires an active last point');
       if(liveEngineeringMacro(ctx)){
+       if(rs.routeId&&rs.endNodeId&&!rs.pendingElbow&&!rs.pendingTee){const id=opts.ID||uid('tee'),branchDelta=opts.BRANCH?parseXYZ(opts.BRANCH,ctx,'route-delta'):null;rs.pendingTee={id,length:positiveMacroNumber(opts.LENGTH??opts.FACE_TO_FACE),branchDelta,branchSize:opts['BRANCH-SIZE']??opts.BRANCH_SIZE??null,branchOdMm:positiveMacroNumber(opts['BRANCH-OD']??opts.BRANCH_OD),branchWallThicknessMm:positiveMacroNumber(opts['BRANCH-WALL']??opts.BRANCH_WALL)};return {message:'TEE '+id+' queued at run endpoint; next RUN resolves its actual straight faces',attachmentId:id};}
        const point=rs.lastPoint,delta=opts.BRANCH?parseXYZ(opts.BRANCH,ctx,'route-delta'):null,comp=componentBase('TEE',ctx,'Unresolved route tee');
        comp.geometry={origin:point,ep1:null,ep2:null,cp:null,bp:delta?{x:point.x+delta.x,y:point.y+delta.y,z:point.z+delta.z}:null,bore:resolveBore(opts,ctx),size:null,...macroPhysicalFields(opts,ctx)};
        comp.attributes=pipeAttrs(opts,ctx,{});comp.metadata.warnings.push('Tee run-face dimensions/station unresolved; use PIPE_ATTACHMENT to place a connected tee on a pipe span');
@@ -390,7 +393,7 @@ export function registerBuiltinCommands() {
     const result = runRouteDelta(ctx, delta, opts, macroInput);
     return registerCompsResult(result.comps, ctx, `RUN created: ${result.pipe.id} (${formatDistance(result.run.start, result.run.end)}mm)`);
   });
-  register('END', (_args, ctx) => { const summary = routeEnd(ctx); return { message: `ROUTE ended: ${summary.count} component(s) from route state` }; });
+  register('END', (_args, ctx) => { const pending=ctx.routeState?.pendingTee,summary = routeEnd(ctx); if(pending&&liveEngineeringMacro(ctx)){const comp=componentBase('TEE',ctx,'Unresolved terminal tee');comp.id=pending.id;comp.geometry={origin:summary.end,ep1:null,ep2:null,bp:null,cp:null,bore:null,...physicalGeometryFieldsForTee(pending)};comp.metadata.warnings.push('No following RUN supplied; requested tee retained unresolved');return registerCompResult(comp,ctx,'ROUTE ended; terminal tee retained unresolved');}return { message: `ROUTE ended: ${summary.count} component(s) from route state` }; });
   register('LIST', (args, ctx) => {
     const wanted = args[0] ? String(args[0]).toUpperCase() : null;
     const comps = (ctx.getComponents?.() || []).filter((comp) => !wanted || String(comp.type).toUpperCase() === wanted);

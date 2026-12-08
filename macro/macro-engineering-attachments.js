@@ -29,4 +29,5 @@ export function registerEngineeringAttachmentMacros(register){
  };
  register('PIPE_ATTACHMENT',(args,ctx)=>insert(args,ctx));
  register('PIPE_SUPPORT',(args,ctx)=>insert(args,ctx,true));
+ register('TEE_BRANCH',(args,ctx)=>{const {opts,values}=parseMacroRouteKv(args),engine=routeEngineOrThrow(ctx),routeId=routeIdFromOptsOrActive(engine,opts,'TEE_BRANCH',ctx),id=opts.ID||values[0],raw=opts.DELTA||values[1];if(!id||!raw)throw Error('Usage: TEE_BRANCH ID=tee-id DELTA=dx,dy,dz');const d=String(raw).split(',').map(Number);if(d.length!==3||d.some(v=>!Number.isFinite(v)))throw Error('Specify finite XYZ branch displacement');const command=createCommand(CommandTypes.EXTEND_TEE_BRANCH,{routeId,id,dx:d[0],dy:d[1],dz:d[2],nodeId:uid('node'),segmentId:uid('segment')},{source:'macro-tee-branch'});return afterRouteOperation(ctx[ASYNC_ROUTE_CONTEXT]?engine.executePrepared([command]):engine.execute(command),route=>({message:'Tee branch extended: '+id,routeId,attachmentId:id,segmentId:command.payload.segmentId}));});
 }

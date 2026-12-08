@@ -27,7 +27,7 @@ export function beginRoute(ctx, opts = {}) {
     start: null,
     lastPoint: null,
     prevDir: null,
-    pendingElbow: null,
+    pendingElbow: null,pendingTee:null,
     createdIds: [],
   };
   if (opts.OD && !ctx.defaultOD) ctx.defaultOD = Number(opts.OD);
@@ -47,7 +47,7 @@ export function routeStart(ctx, pt) {
   rs.lastPoint = pt;
   // A new START explicitly begins a new continuation, not the cached end
   // of a previously committed run.
-  rs.routeId=null;rs.endNodeId=null;rs.prevDir=null;rs.pendingElbow=null;
+  rs.routeId=null;rs.endNodeId=null;rs.prevDir=null;rs.pendingElbow=null;rs.pendingTee=null;
   ctx.lastPoint = pt;
   return pt;
 }
@@ -66,6 +66,7 @@ export function routeRunDelta(ctx, delta) {
 
 export function routeQueueElbow(ctx, angleToken, dirToken) {
   const rs = requireActiveRoute(ctx);
+  if(rs.pendingTee)throw Error('A tee is already queued at this endpoint; complete its RUN first');
   rs.pendingElbow = {
     angle: Number(angleToken || 90),
     dirToken: String(dirToken || '').toUpperCase(),
