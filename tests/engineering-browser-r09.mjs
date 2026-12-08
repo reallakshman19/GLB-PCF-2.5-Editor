@@ -110,6 +110,20 @@ try{
    require(JSON.stringify(Array.from(remote.geometries[0].positions))===JSON.stringify(Array.from(direct.geometries[0].positions)),'Worker geometry differs from production renderer');
    require(JSON.stringify(remote.entities[0].parts)===JSON.stringify(direct.entities[0].parts),'Worker transforms differ');
    console.log('B3_GEOMETRY_WORKER_PARITY '+JSON.stringify({vertices:remote.geometries[0].positions.length/3,indices:remote.geometries[0].indices.length}));
+   renderer.applyVisualProfile('3d');renderer.setEngineeringGeometryClient(geometryClient);
+   const revised={...fitting,geometry:{...fitting.geometry,ep2:{x:20750,y:0,z:0}}},deleted={...fitting,id:'deleted-before-reply'};
+   renderer.addComponent(fitting,domain,false);renderer.replaceComponent(revised,domain,false);renderer.addComponent(deleted,domain,false);renderer.removeComponentById(deleted.id);
+   const deadline=performance.now()+15000;while(renderer._liveFittings.pending.size&&performance.now()<deadline)await new Promise(r=>setTimeout(r,10));
+   const live=[...(renderer._componentRoots.roots.get(fitting.id)||[])].find(n=>n.isMesh),expected=domain.buildMesh(revised,'NavisDark',{visualProfile:'3d'});
+   require(live?.userData.engineeringGeometrySource==='worker','Live renderer did not use actual worker geometry');require(renderer._compIndex.get(fitting.id)===revised&&!renderer._compIndex.has(deleted.id),'Stale fitting identity published');
+   require(JSON.stringify(Array.from(live.geometry.attributes.position.array))===JSON.stringify(Array.from(expected.geometry.attributes.position.array)),'Live worker vertex mismatch');
+   require(live.geometry.attributes.normal.array.every((v,i)=>Math.abs(v-expected.geometry.attributes.normal.array[i])<1e-5),'Live worker normal mismatch');
+   expected.geometry.dispose();expected.material.dispose();
+   const exportPending={...fitting,id:'pending-export'};renderer.addComponent(exportPending,domain,false);renderer._liveFittings.flushLocal();
+   require(renderer._componentRoots.roots.get(exportPending.id)?.size>0&&!renderer._liveFittings.pending.size,'Export drain lost fitting');
+   renderer.removeComponentById(fitting.id);renderer.removeComponentById(exportPending.id);renderer.setEngineeringGeometryClient(null);
+   console.log('B4_LIVE_GEOMETRY '+JSON.stringify({worker:true,staleDiscarded:true,exportFallback:true}));
+
   }finally{geometryClient.dispose();}
   const snapshot=await captureSolidContactSnapshot([makePipe('crossing',modelPoint(8,2,3),modelPoint(12,2,3)),makePipe('clear',modelPoint(8,8,3),modelPoint(12,8,3))],domain,root);
   const solidWorker=new Worker('/runtime/engineering/solid-contact-worker.js',{type:'module'});

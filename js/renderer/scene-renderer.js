@@ -1,3 +1,4 @@
+import {LiveFittingGeometry} from './live-fitting-geometry.js';
 import {GlbReferenceScene} from './glb-reference-scene.js';
 import {EngineeringCameraRevision} from './engineering-camera-revision.js';
 import {rankEngineeringLineHit} from './engineering-line-pick.js';
@@ -113,9 +114,17 @@ export class SceneRenderer {
     });
   }
 
+  setEngineeringGeometryClient(client,settings){this._liveFittings?.dispose();this._liveFittings=client?new LiveFittingGeometry(this,client,settings):null;}
+
   _addComponentToScene(comp, domain) {
     this._renderDirty=true;if(domain.name==='piping'&&this._pipeBatches.add(comp)){this._compIndex.set(comp.id,comp);return;}
+    if(this._liveFittings?.accept(comp,domain))return;
     const mesh = domain.buildMesh(comp, this._theme, { lineDiagram: this._lineDiagram, visualProfile: this._visualProfile });
+    this._attachComponentRoots(comp,domain,mesh);
+  }
+
+  _attachComponentRoots(comp,domain,mesh){
+    this._renderDirty=true;
     const symbol = domain.buildSymbol(comp);
     const label = domain.buildLabel(comp);
     if (mesh) {
@@ -150,7 +159,7 @@ export class SceneRenderer {
     if (autoFit) this.fitAll();
   }
 
-  removeComponentById(compId) { this._renderDirty=true;if(this._pipeBatches.remove(compId)){this._compIndex.delete(compId);return 1;}return compId?this._componentRoots.remove(compId,this):0; }
+  removeComponentById(compId) { this._liveFittings?.cancel(compId);this._renderDirty=true;if(this._pipeBatches.remove(compId)){this._compIndex.delete(compId);return 1;}return compId?this._componentRoots.remove(compId,this):0; }
 
   replaceComponent(comp, domain, autoFit = false) {
     if (!comp?.id || !domain) return false;
@@ -318,6 +327,7 @@ export class SceneRenderer {
   async loadReferenceGLB(reference){const ok=await this._glbReference.load(reference);if(ok){this._isCadMode=false;this.fitAll();}return ok;}
   clearReferenceGLB(){this._glbReference.clear();}
   clear({keepReference=false}={}) {
+    this._liveFittings?.clear();
     if(keepReference)this._glbReference.detach();else this._glbReference.clear();
     this._renderDirty=true;this._lastHudPreviewState=null;this._pipeBatches.clear();this._hoverHighlighter?.clear();
     this._highlighter?.clear();
@@ -416,7 +426,7 @@ export class SceneRenderer {
       if (box) { this.fitBox(box, 0.04); return; }
     }
     this._fitCameraToSphere(this._sceneBoundsSphere() || new THREE.Sphere(new THREE.Vector3(0, 0, 0), 500));
-    this.updateGrid();
+    this.updateGrid();this._liveFittings?.markFit();
   }
 
   pick(ndcX, ndcY) {
@@ -516,6 +526,7 @@ export class SceneRenderer {
 
   async exportGLB(engineeringState=null) {
     try {
+      this._liveFittings?.flushLocal();
       const detached=this._pipeBatches.size?this._pipeBatches.exportGroup():null;
       const targets=[detached?.group||this._meshGroup,this._symbolGroup].filter(g=>g?.children?.length>0);
       const blob=await exportSceneToGLB(targets.length?targets:this._scene,engineeringState).finally(()=>detached?.dispose());
@@ -543,6 +554,7 @@ export class SceneRenderer {
   }
 
   dispose() {
+    this._liveFittings?.dispose();
     if (this._animId) cancelAnimationFrame(this._animId);
     this._detachContextRecovery?.(); this._cadTextAtlas?.dispose?.();
     this._controls.dispose(); this._renderer.dispose();
