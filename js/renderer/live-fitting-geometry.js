@@ -24,7 +24,7 @@ export class LiveFittingGeometry{
   this.pending.delete(entry.comp.id);
   const r=this.renderer,c=entry.comp,started=performance.now();let mesh;
   if(geometry){
-   const hex=themeColor(r._theme,c.type.includes('VALVE')?'valve':c.type.includes('FLANGE')?'flange':'pipe');mesh=this.shapes.mesh(geometry,this.materials.material(hex),origin);this.materials.retain(mesh,hex);setUserData(mesh,c);mesh.userData.engineeringGeometrySource='worker';this.stats.worker++;
+   const hex=themeColor(r._theme,c.type.includes('VALVE')?'valve':c.type.includes('FLANGE')?'flange':c.type==='SUPPORT'?'generic':'pipe');mesh=this.shapes.mesh(geometry,this.materials.material(hex),origin);this.materials.retain(mesh,hex);setUserData(mesh,c);mesh.userData.engineeringGeometrySource='worker';this.stats.worker++;
   }else{mesh=entry.domain.buildMesh(c,r._theme,{lineDiagram:r._lineDiagram,visualProfile:r._visualProfile});this.stats.local++;if(warning)appLogger.warn('LIVE_GEOMETRY_FALLBACK',{compId:c.id,message:warning});}
   const constructed=performance.now();this.stats.meshConstructionMs+=constructed-started;
   r._attachComponentRoots(c,entry.domain,mesh);this.stats.rootAttachmentMs+=performance.now()-constructed;return true;
@@ -58,9 +58,9 @@ export class LiveFittingGeometry{
      const timing=batch.timing;if(timing){this.stats.geometryQueueMs+=timing.queueMs??0;this.stats.geometryComputeMs+=timing.workerMs??0;this.stats.geometryPostMs+=timing.postMs??0;this.stats.geometryReplyMs+=timing.replyDelayMs??0;}
      const records=new Map((batch.records||[]).map(r=>[r.id,r]));
      for(const c of batch.components){
-      const group=byId.get(c.id);if(!group.entries.some(({entry})=>this.current(entry)))continue;const geometry=this.shapes.create(records.get(c.id));if(geometry){this.stats.workerShapes++;this.shapes.put(group.key,geometry,cacheLimit,cacheBytes);}
+      const group=byId.get(c.id);if(!group.entries.some(({entry})=>this.current(entry)))continue;const record=records.get(c.id),geometry=this.shapes.create(record),m=record?.parts?.[0]?.matrix,packetOrigin=m?{x:m[12],y:m[13],z:m[14]}:null;if(geometry){this.stats.workerShapes++;this.shapes.put(group.key,geometry,cacheLimit,cacheBytes);}
       let users=0;
-      for(const {entry,origin} of group.entries){try{if(this.publish(entry,geometry,origin,batch.warning)){if(users&&geometry)this.stats.reused++;users++;}}catch(e){if(this.pending.get(entry.comp.id)===entry)this.pending.delete(entry.comp.id);appLogger.error('LIVE_GEOMETRY_RENDER',{compId:entry.comp.id,message:e.message});}}
+      for(const {entry,origin} of group.entries){try{if(this.publish(entry,geometry,origin||packetOrigin,batch.warning)){if(users&&geometry)this.stats.reused++;users++;}}catch(e){if(this.pending.get(entry.comp.id)===entry)this.pending.delete(entry.comp.id);appLogger.error('LIVE_GEOMETRY_RENDER',{compId:entry.comp.id,message:e.message});}}
       if(geometry&&!users&&(!group.key||!this.shapes.shapes.has(group.key)))geometry.dispose();
      }
      awaiting=performance.now();

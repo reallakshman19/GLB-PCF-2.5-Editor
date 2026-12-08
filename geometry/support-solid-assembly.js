@@ -1,13 +1,23 @@
 import {supportPrism} from './support-polygon-prism.js';
 import {plateDirections,finiteVector} from '../core/engineering/physical-frame-transform.js';
+import {closedShellGroups} from '../core/engineering/closed-shell-containment.js';
+import {materialShells} from '../core/engineering/material-shell-topology.js';
+import {indexClosedTriangles} from '../core/engineering/mesh-boolean-output.js';
 import {solidMeshBoolean} from '../core/engineering/solid-mesh-boolean.js';
 import {createAssemblyMaterialAccounting} from './support-assembly-materials.js';
-// Explicit perforated prism parts in assembly-local XYZ (mm).
+// Explicit perforated prism or indexed closed mesh parts in assembly-local XYZ (mm).
 // Boolean partition owns each material cell once, including triple overlap.
 const positive=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
 const cross=(a,b)=>({x:a.y*b.z-a.z*b.y,y:a.z*b.x-a.x*b.z,z:a.x*b.y-a.y*b.x});
 const toRows=mesh=>Array.from({length:mesh.indices.length/3},(_,i)=>({points:Array.from(mesh.indices.slice(i*3,i*3+3),j=>Array.from(mesh.positions.slice(j*3,j*3+3)))}));
 const area=rows=>rows.reduce((sum,{points:[a,b,c]})=>{const u=b.map((v,i)=>v-a[i]),w=c.map((v,i)=>v-a[i]);return sum+Math.hypot(u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0])/2;},0);
+function meshPart(p){
+ const vertices=p.positionsMm,indices=p.indices,frame=plateDirections({supportPlateNormal:p.normal,supportPlateLengthDirection:p.direction});
+ if(!frame||!Array.isArray(vertices)||vertices.length<12||vertices.length%3||!vertices.every(Number.isFinite)||!Array.isArray(indices)||indices.length<12||indices.length%3||!indices.every(i=>Number.isSafeInteger(i)&&i>=0&&i<vertices.length/3))return null;
+ const width=cross(frame.normal,frame.direction),axes=[frame.direction,width,frame.normal],positions=new Float64Array(vertices.length);
+ for(let i=0;i<vertices.length;i+=3){const m=k=>axes.reduce((sum,v,j)=>sum+v[k]*vertices[i+j]*.001,0);positions[i]=m('y');positions[i+1]=m('z');positions[i+2]=m('x');}
+ return {positions,indices:Uint32Array.from(indices),metalVolumeM3:null,closed:true};
+}
 function sourceParts(c){
  const g=c.geometry||{},frame=plateDirections(g),maxWork=Number(g.supportUnionMaxWork),tolerance=Number(g.supportUnionToleranceUm)*1e-6;
  if(c.type!=='SUPPORT'||g.supportProfile!=='SOLID_ASSEMBLY'||!frame||!finiteVector(g.origin)||!Number.isSafeInteger(maxWork)||maxWork<=0||!positive(tolerance))return null;
@@ -15,8 +25,8 @@ function sourceParts(c){
  if(!Array.isArray(parts)||!parts.length)return null;
  const used=new Set(),width=cross(frame.normal,frame.direction),axes=[frame.direction,width,frame.normal],records=[];
  for(const p of parts){
-  if(!p||typeof p.id!=='string'||!p.id||used.has(p.id)||!finiteVector(p.originMm)||!finiteVector(p.normal)||!finiteVector(p.direction)||!positive(p.depthMm)||typeof p.offsetMm!=='number'||!Number.isFinite(p.offsetMm)||typeof p.material!=='string'||!(p.densityKgM3===null||positive(p.densityKgM3)))return null;
-  used.add(p.id);const b=supportPrism({type:'SUPPORT',geometry:{origin:{x:0,y:0,z:0},supportProfile:'POLYGON_PRISM',supportPrismVertices:p.outline,supportPrismHoles:p.holes,supportPlateThicknessMm:p.depthMm,supportPlateOffsetMm:p.offsetMm,supportPlateNormal:p.normal,supportPlateLengthDirection:p.direction},attributes:{}},{mesh:true,precision:Float64Array});
+  if(!p||typeof p.id!=='string'||!p.id||used.has(p.id)||!finiteVector(p.originMm)||!finiteVector(p.normal)||!finiteVector(p.direction)||(!['PRISM','MESH'].includes(p.kind??'PRISM'))||p.kind!=='MESH'&&(!positive(p.depthMm)||typeof p.offsetMm!=='number'||!Number.isFinite(p.offsetMm))||typeof p.material!=='string'||!(p.densityKgM3===null||positive(p.densityKgM3)))return null;
+  used.add(p.id);const b=p.kind==='MESH'?meshPart(p):supportPrism({type:'SUPPORT',geometry:{origin:{x:0,y:0,z:0},supportProfile:'POLYGON_PRISM',supportPrismVertices:p.outline,supportPrismHoles:p.holes,supportPlateThicknessMm:p.depthMm,supportPlateOffsetMm:p.offsetMm,supportPlateNormal:p.normal,supportPlateLengthDirection:p.direction},attributes:{}},{mesh:true,precision:Float64Array});
   if(!b?.closed)return null;
   const positions=new Float64Array(b.positions.length);
   for(let i=0;i<positions.length;i+=3){
@@ -39,9 +49,11 @@ function compute(p){
   if(!v.complete)throw Error(v.warning);remaining-=Math.max(1,v.work);
   return {...v,rows:toRows(v),volume:v.volumeM3};
  };
- let union=p.records[0],regions=[{...union,owners:[union]}];
+ const ctx={eps:p.tolerance,consume(n){remaining-=n;if(remaining<0)throw Error('Authored support union work budget exhausted');}};
+ const records=p.records.map(r=>{if(r.volume!==null)return r;const groups=closedShellGroups(r.rows,p.tolerance);if(!groups)throw Error('Authored mesh part '+r.id+' has open or inconsistent shell');const material=materialShells(groups,ctx),mesh=indexClosedTriangles(material.rows,ctx);if(!(material.volume>p.tolerance**3))throw Error('Authored mesh part '+r.id+' has unresolved volume');return {...r,mesh:{positions:Float64Array.from(mesh.points.flat()),indices:Uint32Array.from(mesh.indices)},rows:material.rows,volume:material.volume};});
+ let union=records[0],regions=[{...union,owners:[union]}];
  const eps=p.tolerance**3;
- for(const part of p.records.slice(1)){
+ for(const part of records.slice(1)){
   const next=[];let rest=part;
   for(const old of regions){
    if(!rest||rest.volume<=eps){next.push(old);continue;}
@@ -58,7 +70,7 @@ function compute(p){
  if(Math.abs(volume-union.volume)>Math.max(eps,union.volume*1e-7))throw Error('Support material partition does not reconcile with union boundary');
  const accounting=createAssemblyMaterialAccounting();for(const r of regions)accounting.add(r.owners,r.volume);
  const mesh=union.mesh||union;
- return {metalVolumeM3:union.volume,externalAreaM2:area(union.rows),...accounting.result(),parts:p.records.length,work:p.maxWork-remaining,origin:p.origin,positions:new Float32Array(mesh.positions),indices:new Uint32Array(mesh.indices),closed:true,basis:'authored heterogeneous perforated prism union; material partition owned once'};
+ return {metalVolumeM3:union.volume,externalAreaM2:area(union.rows),...accounting.result(),parts:p.records.length,work:p.maxWork-remaining,origin:p.origin,positions:new Float32Array(mesh.positions),indices:new Uint32Array(mesh.indices),closed:true,basis:'authored heterogeneous prism and indexed mesh union; material partition owned once'};
 }
 export function supportSolidAssembly(c,{mesh=false}={}){
  const p=sourceParts(c);if(!p)return null;

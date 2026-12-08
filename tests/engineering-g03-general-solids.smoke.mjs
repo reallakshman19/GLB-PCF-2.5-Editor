@@ -31,3 +31,15 @@ test('G03D4 GF02 heterogeneous profile retains authored JSON through PCF/UXML an
  const u=uxmlToCeg(cegToUxmlXml(graph)).components[0];assert.equal(u.geometry.supportSolidParts,c.geometry.supportSolidParts);close(componentQuantities(u).metalVolumeM3,.0003);
  const d=physicalDxfMesh(Object.values(graph.components)[0],graph,{});assert.ok(d?.indices.length&&!d.warning);
 });
+
+import {buildSolidGeometryPacket} from '../runtime/engineering/solid-geometry-packet.js';
+test('G03D4 GF03 arbitrary indexed tetrahedral mesh part preserves winding-normalized material volume and disjoint prism union',()=>{
+ const mesh={id:'tetra',kind:'MESH',positionsMm:[0,0,0,100,0,0,0,100,0,0,0,100],indices:[0,1,2,0,3,1,1,3,2,0,2,3],originMm:p(300),normal:p(0,0,1),direction:p(1,0,0),material:'AL',densityKgM3:2700};
+ const c=assembly([part('a',0),mesh]),a=supportSolidAssembly(c,{mesh:true});assert.ok(a.closed,a.materialWarnings.join('; '));close(a.metalVolumeM3,.0002+1/6000);close(a.modeledMetalMassKg,1.57+.45);
+ const invalid=assembly([part('a',0),{...mesh,indices:mesh.indices.slice(0,-3)}]),bad=supportSolidAssembly(invalid,{mesh:true});assert.equal(bad.closed,false);assert.equal(bad.metalVolumeM3,null);assert.ok(bad.positions.length>0);
+});
+test('G03D4 GF04 geometry packet uses actual solid assembly result, local origin and advisory unresolved source geometry',()=>{
+ const c=assembly([part('a',0),part('b',50,'AL',2700)]),r=buildSolidGeometryPacket([c],{}, {render:true}).records[0],s=supportSolidAssembly(c,{mesh:true});
+ assert.equal(r.volumeEligible,true);assert.deepEqual(r.geometries[0].positions,s.positions);assert.deepEqual(r.geometries[0].indices,s.indices);assert.deepEqual(r.parts[0].matrix.slice(12,15),[2,3,1]);
+ const bad=buildSolidGeometryPacket([assembly([part('a',0),part('b',50)],{supportUnionMaxWork:1})],{}, {render:true}).records[0];assert.equal(bad.volumeEligible,false);assert.ok(bad.geometries[0].positions.length);
+});

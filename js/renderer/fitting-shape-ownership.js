@@ -15,7 +15,7 @@ export class FittingShapeCache{
  get(key){const g=this.shapes.get(key);if(g){this.shapes.delete(key);this.shapes.set(key,g);this.hits++;}return g;}
  create(record){
   const g=record?.geometries?.[0];if(!(g?.positions instanceof Float32Array&&g.indices instanceof Uint32Array&&g.normals instanceof Float32Array&&record.parts?.length===1))return null;
-  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(g.positions,3));geometry.setAttribute('normal',new THREE.BufferAttribute(g.normals,3));geometry.setIndex(new THREE.BufferAttribute(g.indices,1));geometry.boundingBox=new THREE.Box3(new THREE.Vector3(...g.bounds.slice(0,3)),new THREE.Vector3(...g.bounds.slice(3)));geometry.userData.physicalWall=true;
+  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(g.positions,3));geometry.setAttribute('normal',new THREE.BufferAttribute(g.normals,3));geometry.setIndex(new THREE.BufferAttribute(g.indices,1));geometry.boundingBox=new THREE.Box3(new THREE.Vector3(...g.bounds.slice(0,3)),new THREE.Vector3(...g.bounds.slice(3)));geometry.userData.physicalWall=record.volumeEligible!==false;geometry.userData.physicalSolid=record.volumeEligible!==false;
   if(record.geometryBasis)geometry.userData.geometryBasis=record.geometryBasis;return geometry;
  }
  bytes(g){const buffers=new Set();for(const a of [...Object.values(g.attributes),g.index])if(a?.array?.buffer)buffers.add(a.array.buffer);return [...buffers].reduce((n,b)=>n+b.byteLength,0);}

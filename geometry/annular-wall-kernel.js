@@ -1,3 +1,4 @@
+import {supportSolidAssembly} from './support-solid-assembly.js';
 import {parseValveSections,parseEllipticalValveSections,valveTrimFits} from './valve-section-profile.js';
 import {hubFlangeBuffers,hubFlangeProfile} from './hub-flange-buffers.js';
 import {junctionFrame,junctionFits,junctionWallBuffers} from './physical-junction-surfaces.js';
@@ -148,8 +149,9 @@ export function flangePlateBuffers(c,policy){
 }
 
 const bends=new Set(['ELBOW','BEND']),tees=new Set(['TEE','EQUAL-TEE','REDUCING-TEE']),reducers=new Set(['REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER']),valves=new Set(['VALVE','CHECK-VALVE','CONTROL-VALVE','SAFETY-VALVE']);
-export const workerGeometryType=c=>bends.has(c.type)||tees.has(c.type)||reducers.has(c.type)||valves.has(c.type)||c.type==='FLANGE'||c.type==='BLIND-FLANGE';
+export const workerGeometryType=c=>c.type==='SUPPORT'&&c.geometry?.supportProfile==='SOLID_ASSEMBLY'||bends.has(c.type)||tees.has(c.type)||reducers.has(c.type)||valves.has(c.type)||c.type==='FLANGE'||c.type==='BLIND-FLANGE';
 export function componentWallBuffers(c,policy){
+ if(c.type==='SUPPORT'&&c.geometry?.supportProfile==='SOLID_ASSEMBLY')return supportSolidAssembly(c,{mesh:true});
  if(bends.has(c.type))return bendBuffers(c,policy);
  if(tees.has(c.type))return teeBuffers(c,policy);
  if(reducers.has(c.type))return reducerBuffers(c,policy.reducerRadialSegments);

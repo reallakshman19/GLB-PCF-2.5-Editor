@@ -529,3 +529,9 @@ test('G03E4 GF01 canonical policy change and structural change trigger complete 
  s=await session.capture({...model,components:[]},domain,{policy:{solidContactPipeRadialSegments:32}});assert.deepEqual(s.removedEntityIds,['p']);
  assert.equal(await session.capture({...model,components:[{...p,id:'insulation:p'}]},domain,{policy:{solidContactPipeRadialSegments:32}}),null);
 });
+
+test('G03D4 heterogeneous support actual renderer and contact worker geometry agree in authored local frame',async()=>{
+ const part=(id,x)=>({id,kind:'PRISM',outline:'0,0;100,0;100,100;0,100',depthMm:20,offsetMm:0,originMm:{x,y:0,z:0},normal:{x:0,y:0,z:1},direction:{x:1,y:0,z:0},material:'CS',densityKgM3:7850}),c={id:'mixed-render',type:'SUPPORT',geometry:{origin:{x:1000,y:2000,z:3000},supportProfile:'SOLID_ASSEMBLY',supportPlateAzimuthDeg:0,supportUnionMaxWork:20000000,supportUnionToleranceUm:.1,supportSolidParts:JSON.stringify([part('a',0),part('b',50)])},attributes:{}};
+ const mesh=buildPolygonSupport(c,'NavisDark'),packet=buildSolidGeometryPacket([c],{}, {render:true}).records[0];
+ try{assert.ok(mesh.geometry.userData.physicalSolid);assert.ok(Math.abs(wallVolume(mesh.geometry)-.0003)<1e-10);assert.deepEqual(mesh.geometry.attributes.position.array,packet.geometries[0].positions);assert.deepEqual(mesh.position.toArray(),packet.parts[0].matrix.slice(12,15));}finally{mesh.geometry.dispose();mesh.material.dispose();}
+});

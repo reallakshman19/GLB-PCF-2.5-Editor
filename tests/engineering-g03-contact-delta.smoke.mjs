@@ -95,6 +95,6 @@ test('G03E4 GF02 released worker accepts direct recaptured pair Boolean without 
  const w=liveWorker('../runtime/engineering/solid-contact-worker.js'),send=m=>new Promise((resolve,reject)=>{w.onmessage=({data})=>resolve(data);w.onerror=reject;w.postMessage(m);});
  try{const analysis=await send({id:1,snapshot,retainedMeshBytes:0,options:{includePipePairs:true}});assert.equal(analysis.result.releaseWorker,true);assert.equal(analysis.result.workerMeshBytes,points.byteLength+indices.byteLength);
  const pair=selectSolidContactPair(snapshot,'a','b');assert.equal(pair.entities.length,2);assert.equal(pair.geometries.length,1);
- const b=await send({id:2,kind:'boolean',snapshot:pair,a:'a',b:'b',operation:'intersection'});assert.equal(b.error,undefined);assert.equal(b.warning,undefined);close(b.volumeM3,.5);assert.throws(()=>selectSolidContactPair(snapshot,'a','missing'),/unavailable/);
+ const b=await send({id:2,kind:'boolean',snapshot:pair,a:'a',b:'b',operation:'intersection'});assert.equal(b.error,undefined);assert.equal(b.warning,undefined);close(b.volumeM3,.5);assert.throws(()=>selectSolidContactPair(snapshot,'a','missing'),/no longer uniquely available/);
  }finally{w.terminate();}
 });
