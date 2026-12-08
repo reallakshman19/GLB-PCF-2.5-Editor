@@ -473,3 +473,12 @@ test('F04 fitting spatial candidates retain exact hidden geometry ray hits and u
   view.clear();assert.equal(view.pickIndex.leaves.size,0);
  }finally{view.clear();for(const root of roots){root.geometry.dispose();root.material.dispose();}}
 });
+
+
+test('G03E production capture carries authored pipe identities and explicit cross-route links',async()=>{
+ const a={id:'p1',type:'PIPE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:1000,y:0,z:0},odMm:100,wallThicknessMm:5},attributes:{ROUTE_ID:'R',SEGMENT_ID:'p'}};
+ const model={routes:[{id:'R',nodes:[{id:'a'},{id:'b'}],segments:[{id:'p',from:'a',to:'b'}]},{id:'S',nodes:[{id:'c'}],segments:[]}],connections:[{a:{routeId:'R',nodeId:'b'},b:{routeId:'S',nodeId:'c'}}]};
+ const snapshot=await captureSolidContactSnapshot([a],{name:'piping'},null,{engineeringModel:model});
+ assert.deepEqual(snapshot.entities[0].portNodeKeys,['["R","a"]','["R","b"]']);
+ assert.deepEqual(snapshot.connectionPairs,[['["R","b"]','["S","c"]']]);
+});

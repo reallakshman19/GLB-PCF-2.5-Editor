@@ -9,16 +9,16 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | c7b5154b2601094d2d43b3c4ff0b792e25bd3324 |
-| Current stage | G03 Stage 12C — physical MTO browser integration |
-| Last completed stage | G02 Stage 11B |
-| Engineering | G03 implementation in progress; G01/G02 residual debt retained |
-| Validation | Stage 11B exact head: 265/265, four workflows, independent DXF and actual Windows passed. Stage 12A: 214/214 engineering, 54/54 renderer; actual Windows failed due to old UI fixture indexing. Stage 12B/C CI pending. |
+| Reviewed HEAD | 83e23e6232c73fee6dfbaba606f4f7278a08136d |
+| Current stage | G03 Stage 13A — explicit contact topology reconciliation |
+| Last completed stage | G03 Stage 12C (producer run; actual support and DXF log inspected) |
+| Engineering | Stage 13A corrective implementation; G03-D/E residuals and G01/G02 debt retained |
+| Validation | Parent actual logs contain DXF and Windows support benchmark; Stage 13A new falsifiers NOT_RUN pending candidate CI |
 | Current blocker | None; local repository network unavailable, use existing GitHub CI |
-| Exact next action | Reconcile Stage 12B exact-head CI; continue G03-D/E topology and spatial quantities |
+| Exact next action | Execute Stage 13A exact-head runtime/renderer/Windows regressions, then G03-D physical surfaces and G03-E incremental contacts |
 
 ### Handover in 60 seconds
-Stage 11B fully verified. Stage 12A/B adds heterogeneous support mass, actual-dimension/density MTO grouping, explicit fill fraction and fluid identity, circular valve/flange lateral area. Nominal summary preserved; CSV shows physical breakdown. Unknown overlap ownership/density remains unknown; no guessed values. Highest risk: incremental grouping parity and independent mass bases. Next: exact-head CI and G03-D/E.
+Stage 12C parent source and real DXF/Windows logs inspected. Stage 13A replaces coordinate-based contact connectivity with explicit shared node and direct connection identity, using the export resolver and captured canonical model. No engineering mutation or source topology rewrite. New regressions pending CI. Do not assume full physical contact coverage or incremental clash processing. Highest remaining risks: general junction geometry and whole-model solid snapshots. Next: exact-head CI, G03-D/E.
 
 ## 1. Mission and engineering intent
 Preserve physical connectivity and deterministic transactions while eliminating unnecessary work during local edits at large model scale. Reuse current authority, command kernels, dependency hints and history contract; retain legacy input compatibility until callers are reconciled. Do not invent engineering dimensions, add operational gates, or change CI requirements. No merge authorization.
@@ -34,7 +34,8 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 | G02-C/D | P0 | VALIDATED | 10 | 259/259, all workflows, actual Windows |
 | G02-E/F | P0 | VALIDATED | 11B | 265/265 and all four workflows |
 | G03-A/B/C | P0 | IN_PROGRESS | 12B | Heterogeneous support, detailed physical inventory, contents fraction and fitting lateral area; CI pending |
-| G03-D/E and G04–G05 | P0/P1 | NOT_STARTED | 12 | Subsequent batches |
+| G03-E explicit contact topology | P0 | IMPLEMENTED | 13A | Shared port resolver; new falsifiers NOT_RUN |
+| G03-D/E remaining and G04–G05 | P0/P1 | NOT_STARTED | 13A | General physical junctions, area basis, incremental solid-contact analysis, bounded I/O and render ownership |
 
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
@@ -45,6 +46,11 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 | RISK-001 | Risk | P0 | INVESTIGATING | Incorrect fast path may hide removed endpoints or lose replay order | Yes |
 | DEBT-001 | Debt | P0 | ACCEPTED | Immutable array copies and legacy synchronous command families remain | Yes |
 | QST-001 | Question | P0 | INVESTIGATING | Full persistent record-native representation versus ordered compatibility projection | Yes |
+| ISS-002 | Defect | P0 | IMPLEMENTED | Solid contact classification used coincident same-route ports rather than explicit node/link identity | Yes |
+| ISS-003 | Defect | P1 | INVESTIGATING | External area mixes fitting lateral and support exposed surfaces | Yes |
+| IMP-003 | Improvement | P0 | ACCEPTED | General junction geometry and common physical solid basis | Yes |
+| IMP-004 | Improvement | P0 | ACCEPTED | Persistent incremental solid-contact index and pair invalidation; pipe-pipe physical overlap coverage | Yes |
+| QST-002 | Question | P0 | INVESTIGATING | Repeated property substitution/template density and fill ownership | Yes |
 
 ### ISS-001 / IMP-001 / IMP-002
 Stage 1 source evidence: editor/reconcile-topology.js constructs old/next maps for every changed route array; editor/route-history-delta.js scans same-order collections and replays via filter/splice; editor/normalized-model-store.js rebuilds positions for each changed array; live-authority-worker.js computes publication from the same before/after states after recording history. Chosen strategy: trusted immutable fixed-position replacement receipts created by production mutators, reuse only when exact predecessor matches, fall back for arbitrary topology changes. Alternative full map rewrite rejected for this increment because existing ordered route APIs and durable format depend on arrays. Validate fixed edits, real deletion, arbitrary reorder, unrelated reference identity, exact worker receipt and legacy recovery. No performance speedup claimed before measurement.
@@ -184,3 +190,6 @@ Authored fill fraction is configurable in project defaults, specifications and p
 
 ## 17. Stage 12C — actual browser reconciliation
 Stage 12A commit 18bd74d: engineering 214/214, renderer 54/54, independent DXF passed. Actual Windows step failed despite workflow summary success: [browser log](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48103466202/job/147608739791). Existing browser fixture filled all inputs by flat index assuming six per row; added material/density fields misaddressed the second row. Corrected test selects actual geometry per row, retains independent original 0.000528 m³ and restraint checks, and adds explicit CS/AL 10.55 kg browser calculation. Production UI now exposes explicit part material/density override checkbox, preserving explicit blank density even when both material columns are blank; legacy six-column rows remain inherited. Detailed MTO distinguishes absent full-capacity basis and explicitly unknown fill fraction. Existing tests are not disabled. Latest exact-head CI pending. No merge.
+
+## 18. OnBoard IR Stage 2 — G03 Stage 13A contact topology
+Parent 83e23e6232c73fee6dfbaba606f4f7278a08136d matches live draft PR. R02 received 55,046 bytes; independently hashed SHA-256 8af38227b49fbe663697e40fa93f63167d86a837627be5bcf93f8c3f95fe2c8a. Prior Stage-1 conversation summary recovered, no sealed native return found; exposed source-grounded review, not cold independence. Prior Owner authorization for corrective programming recovered; no merge authority. Authored changes are SELF_REVIEW. Initial findings: ISS-002 same-route coordinate coincidence incorrectly labels contact connected; explicit cross-route topology missed. ISS-003 external-area definitions mixed; IMP-003 perpendicular tee only and eccentric/elliptical area unresolved; IMP-004 full snapshot, tree and worker recreation, pipe-pipe detailed contact omitted; QST-002 repeated density inheritance unresolved. DEBT-001 still relevant. Retain existing native export topology semantics, share its port-reference projection and consume exact model in contact capture. Alternative coordinate tolerance tuning rejected: it cannot prove identity. Do not infer adjacency from a transitive route/network connection. Insulation remains interference rather than a connected-port contact. Imported references without authoritative node mappings remain unclassified as connected. No editing/saving/export restrictions. Tests: three critical wrong-topology cases plus general removal and export parity, plus renderer capture integration. All NOT_RUN at publication; execute existing CI (node --test tests/engineering-runtime.smoke.mjs and tests/engineering-fitting-walls.test.mjs). No performance improvement claimed. Parent actual logs: Windows support 2 parts, 0.000528 m3, 1 restraint, 10.55 kg; independent ezdxf actual 3 meshes. Local Git clone unavailable (DNS). Remaining G03-D/E and G04/G05 unchanged.

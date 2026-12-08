@@ -1,3 +1,4 @@
+import {contactConnectionPredicate} from './authored-port-index.js';
 import {signedShellIntersectionVolume} from './signed-shell-intersection.js';
 import {estimateNonconvexOverlap} from './nonconvex-overlap-estimate.js';
 import {convexIntersectionVolume} from './convex-solid-intersection.js';
@@ -58,11 +59,8 @@ export function triangles(entity,geometries){
  }
  return out;
 }
-function connected(a,b){
- if(!a.routeId||a.routeId!==b.routeId)return false;
- return (a.ports||[]).some(p=>(b.ports||[]).some(q=>Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)<=.001));
-}
 export async function analyzeMeshContacts(snapshot,{tolerance=1e-7,maxPairs=100000,maxTriangleTests=2000000,maxRows=2000,maxCachedTriangles=250000,maxVolumePairs=128,maxVolumeWork=1000000,maxEstimatePairs=8,maxEstimateWork=500000,maxSignedVolumeWork=500000,yieldControl=async()=>{}}={}){
+ const connected=contactConnectionPredicate(snapshot.connectionPairs);
  const geometries=snapshot.geometries,entities=[],rows=[],counts={};
  for(const [i,e] of snapshot.entities.entries()){
   const bounds=empty();for(const part of e.parts)merge(bounds,transformBounds(geometries[part.geometry],part.matrix));

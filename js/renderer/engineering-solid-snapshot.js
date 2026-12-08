@@ -1,3 +1,4 @@
+import {createContactTopology} from '../../core/engineering/authored-port-index.js';
 import {pipeInnerRatio} from '../../core/engineering/physical-dimensions.js';
 import {insulationSolid,insulationRecordId} from './engineering-insulation-solid.js';
 import {workerGeometryType} from '../../geometry/annular-wall-kernel.js';
@@ -5,7 +6,8 @@ import {pipeShapeKey,unitPipeGeometry} from '../../geometry/hollow-pipe-geometry
 import {canBatchPipe,pipeInstanceMatrix} from './engineering-pipe-batches.js';
 // Collect detached, actual production solid geometry only when analysis is
 // explicitly requested. Copy live GLB attributes; never transfer live buffers.
-export async function captureSolidContactSnapshot(components,domain,referenceRoot,{isCurrent=()=>true,geometryClient=null,policy={}}={}){
+export async function captureSolidContactSnapshot(components,domain,referenceRoot,{isCurrent=()=>true,geometryClient=null,policy={},engineeringModel=null}={}){
+ const topology=createContactTopology(engineeringModel);
  const geometries=[],entities=[],excluded=[],geometryIds=new WeakMap(),jacketCache=new Map(),usedIds=new Set(components.map(c=>c.id));
  const referenceParts=[];
  // Capture reference transforms before yielding to edits or profile changes.
@@ -19,26 +21,26 @@ export async function captureSolidContactSnapshot(components,domain,referenceRoo
   const index=g.getIndex(),indices=index?Uint32Array.from(index.array):null,id=geometries.length;
   geometries.push({positions,indices,bounds});geometryIds.set(g,id);return id;
  };
- function collect(root,id,type,routeId=null,ports=[]){
+ function collect(root,id,type,routeId=null,ports=[],portNodeKeys=[]){
   const parts=[],bases=new Set();let physical=true;root.updateMatrixWorld(true);
   root.traverse(node=>{
    if(!node.isMesh)return;
    if(node.isSkinnedMesh||node.isInstancedMesh||node.morphTargetInfluences?.some(v=>v!==0)){excluded.push({id,reason:'Animated or instanced reference geometry not evaluated'});return;}
    const geometry=recordGeometry(node.geometry);if(geometry!==null){parts.push({geometry,matrix:node.matrixWorld.elements.slice()});physical&&=node.geometry.userData.physicalWall===true||node.geometry.userData.physicalSolid===true;if(node.geometry.userData.geometryBasis)bases.add(node.geometry.userData.geometryBasis);}
   });
-  if(parts.length)entities.push({id,type,routeId,ports,parts,volumeEligible:physical,geometryBasis:bases.size?[...bases].join('; '):physical?'dimensioned physical geometry':'schematic display envelope'});else excluded.push({id,reason:'No static solid triangles'});
+  if(parts.length)entities.push({id,type,routeId,ports,portNodeKeys,parts,volumeEligible:physical,geometryBasis:bases.size?[...bases].join('; '):physical?'dimensioned physical geometry':'schematic display envelope'});else excluded.push({id,reason:'No static solid triangles'});
  }
  const pipeIds=new Map();
  function pipeId(c){const key=pipeShapeKey(c);if(!pipeIds.has(key)){const g=unitPipeGeometry(c);try{pipeIds.set(key,recordGeometry(g));}finally{g.dispose();}}return pipeIds.get(key);}
  const supported=new Set(['PIPE','VALVE','FLANGE','FLANGE_PAIR','TEE','EQUAL-TEE','REDUCING-TEE','REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER','ELBOW','BEND','OLET','CAP','EQUIPMENT','SUPPORT','DERIVED-SOLID']);
  const deferred=[],warnings=[];
- function describe(c){const g=c.geometry||{};return {id:c.id,type:c.type,routeId:c.attributes?.ROUTE_ID||c.metadata?.routeId||null,ports:[g.ep1,g.ep2,g.bp].filter(p=>p&&[p.x,p.y,p.z].every(Number.isFinite))};}
- function local(c){const {id,type,routeId,ports}=describe(c);let root;try{root=domain.buildMesh(c,'NavisDark',{visualProfile:'3d'});if(root)collect(root,id,type,routeId,ports);else excluded.push({id,reason:'No solid builder'});}catch(e){excluded.push({id,reason:e.message});}finally{root?.traverse(n=>{n.geometry?.dispose?.();if(Array.isArray(n.material))n.material.forEach(m=>m.dispose?.());else n.material?.dispose?.();});}}
+ function describe(c){const g=c.geometry||{};return {id:c.id,type:c.type,routeId:c.attributes?.ROUTE_ID||c.metadata?.routeId||null,ports:[g.ep1,g.ep2,g.bp].filter(p=>p&&[p.x,p.y,p.z].every(Number.isFinite)),portNodeKeys:topology.keysFor(c)};}
+ function local(c){const {id,type,routeId,ports,portNodeKeys}=describe(c);let root;try{root=domain.buildMesh(c,'NavisDark',{visualProfile:'3d'});if(root)collect(root,id,type,routeId,ports,portNodeKeys);else excluded.push({id,reason:'No solid builder'});}catch(e){excluded.push({id,reason:e.message});}finally{root?.traverse(n=>{n.geometry?.dispose?.();if(Array.isArray(n.material))n.material.forEach(m=>m.dispose?.());else n.material?.dispose?.();});}}
  try{
   for(let i=0;i<components.length;i++){
    if(!isCurrent())throw Error('Solid contact analysis cancelled');
    const c=components[i],g=c.geometry||{},routeId=c.attributes?.ROUTE_ID||c.metadata?.routeId||null,ports=[g.ep1,g.ep2,g.bp].filter(p=>p&&[p.x,p.y,p.z].every(Number.isFinite));
-   if(canBatchPipe(c))entities.push({id:c.id,type:'PIPE',routeId,ports,volumeEligible:pipeInnerRatio(c)!==null,geometryBasis:pipeInnerRatio(c)!==null?'dimensioned pipe wall':'display envelope; wall unresolved',parts:[{geometry:pipeId(c),matrix:pipeInstanceMatrix(c).elements.slice()}]});
+   if(canBatchPipe(c))entities.push({id:c.id,type:'PIPE',routeId,ports,portNodeKeys:topology.keysFor(c),volumeEligible:pipeInnerRatio(c)!==null,geometryBasis:pipeInnerRatio(c)!==null?'dimensioned pipe wall':'display envelope; wall unresolved',parts:[{geometry:pipeId(c),matrix:pipeInstanceMatrix(c).elements.slice()}]});
    else if(supported.has(c.type)||domain.name==='piping'&&workerGeometryType(c)){
     if(geometryClient&&domain.name==='piping'&&workerGeometryType(c))deferred.push(c);else local(c);
    }else excluded.push({id:c.id,reason:'Non-solid or unsupported component type'});
@@ -63,6 +65,6 @@ export async function captureSolidContactSnapshot(components,domain,referenceRoo
    }
   }
  }finally{pipeIds.clear();for(const g of jacketCache.values())g.dispose();jacketCache.clear();}
- return {geometries,entities,excluded,warnings};
+ return {geometries,entities,excluded,warnings,connectionPairs:topology.connectionPairs};
 }
 export function solidSnapshotTransfers(snapshot){return snapshot.geometries.flatMap(g=>[g.positions.buffer,...(g.indices?[g.indices.buffer]:[])]);}
