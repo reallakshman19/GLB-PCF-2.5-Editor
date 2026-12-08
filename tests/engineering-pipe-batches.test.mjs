@@ -66,3 +66,14 @@ test('explicit pipe wall survives catalog roundtrip and shared physical geometry
   }finally{b.clear();}
  }finally{g.dispose();}
 });
+
+test('unchanged camera recalculates detail only for edited pages; scale changes refresh all',()=>{
+ const group=new THREE.Group(),b=new EngineeringPipeBatches(group,{capacity:4});
+ try{for(let i=0;i<100;i++)b.add(pipe('p'+i,i*1000));const cam=new THREE.OrthographicCamera(-100,100,100,-100);
+ b.updateLod(cam,600);const pages=b.pages.size,initial=b.lodWork.pages;assert.equal(initial,pages);
+ b.updateLod(cam,600);assert.equal(b.lodWork.pages,initial);
+ b.update(pipe('p1',1000,500));b.updateLod(cam,600);assert.equal(b.lodWork.pages,initial+1);
+ cam.position.x+=100;b.updateLod(cam,600);assert.equal(b.lodWork.pages,initial+1);
+ cam.zoom=100;b.updateLod(cam,600);assert.equal(b.lodWork.pages,initial+1+pages);
+ }finally{b.clear();}
+});

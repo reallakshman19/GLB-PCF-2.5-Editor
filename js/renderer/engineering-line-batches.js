@@ -10,11 +10,11 @@ function upload(attribute,offset,count){
 }
 const makeAttribute=(n,size)=>new THREE.BufferAttribute(new Float32Array(n*size),size).setUsage(THREE.DynamicDrawUsage);
 export class EngineeringLineBatches{
- constructor(group,profile,{capacity=256,theme='NavisDark'}={}){
-  this.group=group;this.profile=profile;this.capacity=capacity;this.theme=theme;this.pages=new Set();this.available=new Map();this.entries=new Map();this.byMesh=new WeakMap();this.selected=new Set();this.hover=null;this.dirty=new Set();this.field='none';
+ constructor(group,profile,{capacity=256,cellSize=20,theme='NavisDark'}={}){
+  this.group=group;this.profile=profile;this.capacity=capacity;this.cellSize=cellSize;this.theme=theme;this.pages=new Set();this.available=new Map();this.entries=new Map();this.byMesh=new WeakMap();this.selected=new Set();this.hover=null;this.dirty=new Set();this.field='none';
  }
  get size(){return this.entries.size;}
- key(c){const p=toThree(c.geometry.ep1);return [p.x,p.y,p.z].map(v=>Math.floor(v/20)).join(',');}
+ key(c){const p=toThree(c.geometry.ep1);return [p.x,p.y,p.z].map(v=>Math.floor(v/this.cellSize)).join(',');}
  resources(){
   if(this.edgeMaterial)return;
   this.edgeMaterial=new THREE.LineBasicMaterial({vertexColors:true,depthTest:true,depthWrite:false});
@@ -31,7 +31,7 @@ export class EngineeringLineBatches{
  }
  makePage(c){
   const key=this.key(c),old=this.available.get(key)?.values().next().value;if(old)return old;
-  this.resources();const p={key,origin:new THREE.Vector3(...key.split(',').map(v=>Number(v)*20)),items:[],allocated:Math.min(16,this.capacity),layers:[]};
+  this.resources();const p={key,origin:new THREE.Vector3(...key.split(',').map(v=>Number(v)*this.cellSize)),items:[],allocated:Math.min(16,this.capacity),layers:[]};
   p.layers.push(this.createLayer(p,this.profile==='draft2d'?8:2,this.edgeMaterial));
   if(this.dashMaterial)p.layers.push(this.createLayer(p,2,this.dashMaterial,true));
   this.pages.add(p);this.markAvailable(p);return p;

@@ -6,4 +6,6 @@ export function insulationComponent(c){
  if(c.type!=='PIPE'||od===null||!Number.isFinite(t)||t<=0)return null;
  return {...c,geometry:{...c.geometry,odMm:od+2*t,wallThicknessMm:t}};
 }
-export function pipeBatchOptions(theme,settings){const policy=settings?.get();return {theme,showInsulation:policy?.showPipeInsulation===1,insulationOpacity:(policy?.insulationOpacityPercent??35)/100};}
+export function pipeBatchOptions(theme,settings){const policy=settings?.get();return {theme,capacity:policy?.pipeInstanceCapacity??512,cellSize:(policy?.pipeSpatialCellMm??20000)/1000,showInsulation:policy?.showPipeInsulation===1,insulationOpacity:(policy?.insulationOpacityPercent??35)/100};}
+
+export function pipeLineOptions(theme,settings){const policy=settings?.get();return {theme,capacity:policy?.pipeLineCapacity??256,cellSize:(policy?.pipeSpatialCellMm??20000)/1000};}

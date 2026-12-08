@@ -21,9 +21,9 @@ function upload(attribute,start,count){
  attribute.needsUpdate=true;
 }
 export class EngineeringPipeBatches{
- constructor(group,{capacity=512,theme='NavisDark',showInsulation=false,insulationOpacity=.35,jacket=false}={}){
-  this.group=group;this.capacity=capacity;this.theme=theme;this.pages=new Set();this.available=new Map();this.entries=new Map();this.byMesh=new WeakMap();this.selected=new Set();this.hover=null;this.field='none';this.range=null;this.lastLod=0;this.dirty=new Set();this.shapes=new Map();this.jacket=jacket;this.insulationOpacity=insulationOpacity;
-  if(showInsulation&&!jacket){this.insulationRoot=new THREE.Group();this.insulationRoot.userData.engineeringInsulationLayer=true;group.add(this.insulationRoot);this.insulation=new EngineeringPipeBatches(this.insulationRoot,{capacity,theme,jacket:true,insulationOpacity});}
+ constructor(group,{capacity=512,cellSize=20,theme='NavisDark',showInsulation=false,insulationOpacity=.35,jacket=false}={}){
+  this.group=group;this.capacity=capacity;this.cellSize=cellSize;this.theme=theme;this.pages=new Set();this.available=new Map();this.entries=new Map();this.byMesh=new WeakMap();this.selected=new Set();this.hover=null;this.field='none';this.range=null;this.lastLod=0;this.dirty=new Set();this.lodDirty=new Set();this.lodSignature=null;this.lodWork={passes:0,pages:0};this.shapes=new Map();this.jacket=jacket;this.insulationOpacity=insulationOpacity;
+  if(showInsulation&&!jacket){this.insulationRoot=new THREE.Group();this.insulationRoot.userData.engineeringInsulationLayer=true;group.add(this.insulationRoot);this.insulation=new EngineeringPipeBatches(this.insulationRoot,{capacity,cellSize,theme,jacket:true,insulationOpacity});}
  }
  get size(){return this.entries.size;}
  resources(c){
@@ -31,10 +31,10 @@ export class EngineeringPipeBatches{
   const key=pipeShapeKey(c);let shape=this.shapes.get(key);
   if(!shape){shape={key,users:0,near:unitPipeGeometry(c,16),far:unitPipeGeometry(c,8)};this.shapes.set(key,shape);}return shape;
  }
- pageKey(c){const p=toThree(c.geometry.ep1);return [p.x,p.y,p.z].map(v=>Math.floor(v/20)).join(',')+'|'+pipeShapeKey(c);}
+ pageKey(c){const p=toThree(c.geometry.ep1);return [p.x,p.y,p.z].map(v=>Math.floor(v/this.cellSize)).join(',')+'|'+pipeShapeKey(c);}
  page(c){
   // Spatially local origins retain precision for plant-scale coordinates.
-  const key=this.pageKey(c),grid=20;
+  const key=this.pageKey(c),grid=this.cellSize;
   let page=this.available.get(key)?.values().next().value;
   if(page)return page;
   const shape=this.resources(c);
@@ -50,7 +50,7 @@ export class EngineeringPipeBatches{
   const mesh=new THREE.InstancedMesh(old.geometry,this.material,capacity);mesh.count=old.count;mesh.position.copy(old.position);mesh.userData.engineeringPipeBatch=true;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.instanceMatrix.array.set(old.instanceMatrix.array.subarray(0,old.count*16));mesh.instanceMatrix.needsUpdate=true;
   if(old.instanceColor){mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(capacity*3),3);mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);mesh.instanceColor.array.set(old.instanceColor.array.subarray(0,old.count*3));mesh.instanceColor.needsUpdate=true;}
-  this.byMesh.delete(old);this.group.remove(old);old.dispose?.();page.mesh=mesh;page.allocated=capacity;this.byMesh.set(mesh,page);this.group.add(mesh);this.dirty.add(page);
+  this.byMesh.delete(old);this.group.remove(old);old.dispose?.();page.mesh=mesh;page.allocated=capacity;this.byMesh.set(mesh,page);this.group.add(mesh);this.dirty.add(page);this.lodDirty.add(page);
  }
  markAvailable(page){if(!this.available.has(page.key))this.available.set(page.key,new Set());this.available.get(page.key).add(page);}
  markFull(page){const pages=this.available.get(page.key);pages?.delete(page);if(!pages?.size)this.available.delete(page.key);}
@@ -87,7 +87,7 @@ export class EngineeringPipeBatches{
   this.insulation?.remove(id);this.entries.delete(id);this.selected.delete(id);if(this.hover===id)this.hover=null;
   if(last!==entry){page.items[slot]=last;last.slot=slot;this.write(last);}
   page.mesh.count=page.items.length;
-  if(!page.items.length){this.group.remove(page.mesh);page.mesh.dispose?.();this.pages.delete(page);this.markFull(page);this.dirty.delete(page);this.byMesh.delete(page.mesh);if(--page.shape.users===0){page.shape.near.dispose();page.shape.far.dispose();this.shapes.delete(page.shape.key);}}
+  if(!page.items.length){this.group.remove(page.mesh);page.mesh.dispose?.();this.pages.delete(page);this.markFull(page);this.dirty.delete(page);this.lodDirty.delete(page);this.byMesh.delete(page.mesh);if(--page.shape.users===0){page.shape.near.dispose();page.shape.far.dispose();this.shapes.delete(page.shape.key);}}
   else{this.markAvailable(page);page.mesh.boundingBox=null;page.mesh.boundingSphere=null;this.dirty.add(page);}
   return true;
  }
@@ -104,13 +104,21 @@ export class EngineeringPipeBatches{
  setHeatmap(field,components){this.field=field||'none';this.range=this.field==='none'?null:buildHeatmapRange(components||[],this.field);for(const e of this.entries.values())this.color(e);}
  flushBounds(){this.insulation?.flushBounds();for(const page of this.dirty){page.mesh.computeBoundingSphere();page.mesh.computeBoundingBox();}this.dirty.clear();}
  updateLod(camera,height,now=performance.now(),force=false){
-  this.insulation?.updateLod(camera,height,now,force);this.flushBounds();if(!camera||(!force&&now-this.lastLod<150))return;this.lastLod=now;
-  for(const page of this.pages){
+  this.insulation?.updateLod(camera,height,now,force);this.flushBounds();if(!camera)return;
+  // Orthographic detail depends on projected scale, not pan or orbit. A
+  // perspective view depends on distance from each page; rotation alone
+  // does not alter that distance. New/edited pages always receive current LOD.
+  const signature=camera.isOrthographicCamera?['ortho',camera.top,camera.bottom,camera.zoom,height]:['perspective',camera.fov,camera.position.x,camera.position.y,camera.position.z,height];
+  const changed=force||!this.lodSignature||signature.some((v,i)=>v!==this.lodSignature[i]);
+  const pages=changed?this.pages:this.lodDirty;if(!pages.size)return;
+  this.lodSignature=signature;this.lastLod=now;this.lodWork.passes++;this.lodWork.pages+=pages.size;
+  for(const page of pages){
    const sphere=page.mesh.boundingSphere,center=sphere.center.clone().add(page.mesh.position);
    const span=camera.isOrthographicCamera?(camera.top-camera.bottom)/Math.max(camera.zoom,1e-6):2*Math.max(0.001,camera.position.distanceTo(center)-sphere.radius)*Math.tan(camera.fov*Math.PI/360);
    const pixels=2*page.maxRadius*height/Math.max(span,1e-6);
    page.mesh.geometry=pixels<3?page.shape.far:page.shape.near;
   }
+  this.lodDirty.clear();
  }
  // Export normal individual objects with IDs and full-detail geometry.
  // Detached export objects never replace the live instance scene.
@@ -129,6 +137,6 @@ export class EngineeringPipeBatches{
  clear(){
   this.insulation?.clear();if(this.insulationRoot)this.group.remove(this.insulationRoot);
   for(const p of this.pages){this.group.remove(p.mesh);p.mesh.dispose?.();}
-  this.pages.clear();this.available.clear();this.entries.clear();this.selected.clear();this.hover=null;this.byMesh=new WeakMap();this.dirty.clear();for(const shape of this.shapes.values()){shape.near.dispose();shape.far.dispose();}this.shapes.clear();this.material?.dispose();this.material=null;
+  this.pages.clear();this.available.clear();this.entries.clear();this.selected.clear();this.hover=null;this.byMesh=new WeakMap();this.dirty.clear();this.lodDirty.clear();this.lodSignature=null;for(const shape of this.shapes.values()){shape.near.dispose();shape.far.dispose();}this.shapes.clear();this.material?.dispose();this.material=null;
  }
 }

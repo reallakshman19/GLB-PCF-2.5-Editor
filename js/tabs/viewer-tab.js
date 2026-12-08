@@ -486,9 +486,9 @@ export function initViewerTab() {
   configureFittingResolution(runtimeSettings.get());
   let previousFittingPolicy=runtimeSettings.get(),fittingEpoch=0,closedFittingPolicy=false;
   const unsubscribeFittings=runtimeSettings.subscribe(next=>{
-    const viewChanged=['showPipeInsulation','insulationOpacityPercent'].some(k=>next[k]!==previousFittingPolicy[k]);
+    const viewChanged=['showPipeInsulation','insulationOpacityPercent','pipeInstanceCapacity','pipeLineCapacity','pipeSpatialCellMm'].some(k=>next[k]!==previousFittingPolicy[k]);
     const changed=['bendRadialSegments','bendLongitudinalSegments','reducerRadialSegments','teeRadialSegments','flangeRadialSegments','valveRadialSegments'].some(k=>next[k]!==previousFittingPolicy[k]);
-    previousFittingPolicy=next;if(viewChanged&&_sceneRenderer?._visualProfile==='3d'&&!_cad.hasDocument()){_sceneRenderer.loadComponents(getSceneComponents(),getDomain(),false);}
+    previousFittingPolicy=next;if(viewChanged&&_sceneRenderer&&!_cad.hasDocument()){_sceneRenderer.loadComponents(getSceneComponents(),getDomain(),false);}
     if(!changed)return;configureFittingResolution(next);
     const epoch=++fittingEpoch,ids=getSceneComponents().filter(c=>['ELBOW','BEND','REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER','TEE','EQUAL-TEE','REDUCING-TEE','FLANGE','VALVE'].includes(c.type)).map(c=>c.id),domain=getDomain();
     // Only affected fitting meshes are regenerated; yield between bounded units.
