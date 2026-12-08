@@ -294,3 +294,15 @@ test('C07 warm profile records acknowledged physical-worker hydration stages sep
  e.createPolyline(Array.from({length:41},(_,i)=>({x:i*100,y:0,z:0})),{size:'100'});assert.equal(await e.warmActiveRoute(),true);const p=e.getAuthorityWarmProfile();assert.equal(p.complete,true);assert.ok(p.hydrationBatchCount>2);assert.equal(p.hydrationPeak,2);assert.ok(Number.isFinite(p.hydrationWorkerMs));assert.ok(Number.isFinite(p.hydrationPostMs));assert.equal(await e.warmActiveRoute(),false);assert.equal(e.getAuthorityWarmProfile(),p);
  }finally{e.dispose();}
 });
+
+import {RouteGroupReconciler as CompactReconciler} from '../js/renderer/route-group-reconciler.js';
+import {projectImmutableRoute as compactProjection} from '../editor/immutable-route-projection.js';
+test('PERF-03 immutable endpoint projections share coordinates and render index stores no redundant fingerprints',()=>{
+ const e=createRouteEngine();try{
+ const id=e.createPolyline(Array.from({length:1001},(_,i)=>({x:i*100,y:0,z:0})),{size:'100'}),r=e.getActiveRoute(),components=compactProjection(r),reconciler=new CompactReconciler();reconciler.reset(e.getState().model);
+ assert.equal(components[0].geometry.ep2,components[1].geometry.ep1);assert.ok(Object.isFrozen(components[0].geometry.ep2));assert.equal(components[0].metadata.warnings,components[1].metadata.warnings);
+ assert.equal(reconciler.groups.get('route:'+id).records.get(components[0].id),components[0]);
+ e.moveNode(id,r.nodes[500].id,{dz:0.0000001});const next=compactProjection(e.getActiveRoute()),diff=reconciler.diff(e.getState().model);assert.equal(diff.updated.length,2);assert.equal(next[0],components[0]);assert.notEqual(next[499].geometry.ep2,components[499].geometry.ep2);assert.equal(components[499].geometry.ep2.z,0);
+ const c={id:'inline',type:'VALVE',geometry:{},metadata:{warnings:['a']}},m={routes:[],components:[c],guides:[]};reconciler.reset(m);assert.equal(reconciler.diff({...m,components:[{...c,metadata:{warnings:['b']}}]}).updated.length,1);
+ }finally{e.dispose();}
+});
