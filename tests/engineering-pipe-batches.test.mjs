@@ -171,3 +171,17 @@ test('F03 live overview policy changes retain complete physical records and exac
   b.overview.setCompact(true);assert.equal(b.overview.stats.renderedSegments,3);assert.equal(b.overview.stats.sourceSegments,40);assert.equal(b.entries.size,40);assert.ok(b.overview.stats.allocatedBytes<64*48);
  }finally{b.clear();}
 });
+
+test('F03 packed affine page bounds enclose actual rotated tessellation and preserve ray hits at plant coordinates',()=>{
+ const root=new THREE.Group(),b=new EngineeringPipeBatches(root,{capacity:32,cellSize:200,overviewCompact:true}),cam=new THREE.OrthographicCamera(-1000,1000,1000,-1000);
+ try{
+  const a=pipe('diagonal',1e9);a.geometry.ep2={x:1e9+15000,y:3000,z:-7000};a.geometry.odMm=168.3;a.geometry.wallThicknessMm=7.1;
+  const c=pipe('straight',1e9+20000);c.geometry.odMm=168.3;c.geometry.wallThicknessMm=7.1;b.add(a);b.add(c);b.updateLod(cam,600);root.updateMatrixWorld(true);
+  const page=b.entries.get('diagonal').page,computed=page.mesh.boundingBox.clone(),sphere=page.mesh.boundingSphere.clone(),display=page.mesh.geometry;
+  page.mesh.geometry=page.shape.near;page.mesh.computeBoundingBox();const baseline=page.mesh.boundingBox.clone();page.mesh.geometry=display;page.mesh.boundingBox=computed;page.mesh.boundingSphere=sphere;
+  assert.ok(computed.containsBox(baseline));assert.ok(computed.min.distanceTo(baseline.min)<1e-8&&computed.max.distanceTo(baseline.max)<1e-8);
+  const mat=new THREE.Matrix4(),v=new THREE.Vector3(),attr=page.shape.near.attributes.position;
+  for(let i=0;i<page.items.length;i++){page.mesh.getMatrixAt(i,mat);for(let j=0;j<attr.count;j++){v.fromBufferAttribute(attr,j).applyMatrix4(mat);assert.ok(computed.containsPoint(v));assert.ok(sphere.distanceToPoint(v)<=1e-8);}}
+  const ray=new THREE.Raycaster(new THREE.Vector3(0,1,1000020.5),new THREE.Vector3(0,-1,0));assert.ok([...b.pickCandidates(ray)].some(mesh=>ray.intersectObject(mesh).some(h=>b.hit(h)?.comp.id==='straight')));
+ }finally{b.clear();}
+});

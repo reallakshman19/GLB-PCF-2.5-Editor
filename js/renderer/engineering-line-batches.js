@@ -23,7 +23,7 @@ export class EngineeringLineBatches{
  createLayer(p,vertices,material,dashed=false){
   const g=new THREE.BufferGeometry();g.setAttribute('position',makeAttribute(p.allocated*vertices,3));g.setAttribute('color',makeAttribute(p.allocated*vertices,3));
   if(dashed)g.setAttribute('lineDistance',makeAttribute(p.allocated*vertices,1));
-  g.setDrawRange(0,0);const mesh=new THREE.LineSegments(g,material);mesh.position.copy(p.origin);
+  g.setDrawRange(0,0);const mesh=new THREE.LineSegments(g,material);mesh.position.copy(p.origin);mesh.updateMatrix();mesh.matrixAutoUpdate=false;
   mesh.userData.engineeringPipeBatch=true;this.group.add(mesh);const layer={mesh,vertices,dashed};
   this.byMesh.set(mesh,{page:p,layer});return layer;
  }

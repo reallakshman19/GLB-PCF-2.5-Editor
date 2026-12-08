@@ -1,3 +1,4 @@
+import {updatePipePageBounds} from './pipe-page-bounds.js';
 import {EngineeringPageRayIndex,hasIdentityWorld} from './engineering-page-ray-index.js';
 import {upload} from './buffer-update-ranges.js';
 import {PipeOverviewChunks} from './engineering-pipe-overview.js';
@@ -115,10 +116,7 @@ export class EngineeringPipeBatches{
  setHover(id){const old=this.hover;this.hover=this.entries.has(id)?id:null;for(const key of new Set([old,this.hover])){const e=this.entries.get(key);if(e)this.color(e);}this.insulation?.setHover(id);return this.hover?1:0;}
  setHeatmap(field,components){this.field=field||'none';this.range=this.field==='none'?null:buildHeatmapRange(components||[],this.field);for(const e of this.entries.values())this.color(e);}
  flushBounds(){this.insulation?.flushBounds();for(const page of this.dirty){
-  const display=page.mesh.geometry;
-  try{page.mesh.geometry=page.shape.near;page.mesh.computeBoundingSphere();page.mesh.computeBoundingBox();}
-  finally{page.mesh.geometry=display;}
-  page.maxRadius=0;for(const e of page.items)page.maxRadius=Math.max(page.maxRadius,radius(e.comp));this.rayIndex.set(page,page.mesh.boundingBox.clone().translate(page.mesh.position));
+  const bounds=updatePipePageBounds(page,radius);this.rayIndex.set(page,bounds.clone().translate(page.mesh.position));
  }this.dirty.clear();this.overview.flush();}
  pickCandidates(raycaster){if(!hasIdentityWorld(this.group))return null;this.flushBounds();return new Set(this.rayIndex.query(raycaster.ray).map(page=>page.mesh));}
  updateLod(camera,height,now=performance.now(),force=false){

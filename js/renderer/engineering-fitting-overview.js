@@ -47,7 +47,7 @@ export class FittingOverview{
   }
   entry.overview=active;this.dirty=true;return true;
  }
- refreshColors(){for(const [id,e] of this.entries){this.lodDirty.add(id);{let found=false;for(const root of e.roots)root.traverse(node=>{const m=Array.isArray(node.material)?node.material[0]:node.material;if(!found&&m?.color){if(!e.color.equals(m.color)){e.color.copy(m.color);if(e.overview){this.dirtySlots.add(e.slot);this.dirty=true;}}found=true;}});}}}
+ refreshColors(){for(const [id,e] of this.entries){this.lodDirty.add(id);let found=false;for(const root of e.roots)root.traverse(node=>{const m=Array.isArray(node.material)?node.material[0]:node.material;if(!found&&m?.color){if(!e.color.equals(m.color)){e.color.copy(m.color);if(e.overview){this.dirtySlots.add(e.slot);this.dirty=true;}}found=true;}});}}
  disposeJacket(jacket){if(jacket){this.scene.remove(jacket);jacket.geometry.dispose();jacket.material.dispose();}}
  remove(id){this.instances.remove(id);const e=this.entries.get(id);if(!e)return;this.setOverview(e,false);this.disposeJacket(e.jacket);this.entries.delete(id);this.lodDirty.delete(id);this.dirty=true;}
  update(camera,height,{threshold=2,enabled=true,isProtected=()=>false,protectedIds=null,policy={}}={}){
