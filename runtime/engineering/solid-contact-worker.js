@@ -2,6 +2,7 @@ import {triangles} from '../../core/engineering/mesh-surface-contact.js';
 import {createDerivedSolid} from '../../core/engineering/derived-solid.js';
 import {solidMeshBoolean,booleanMeshObj} from '../../core/engineering/solid-mesh-boolean.js';
 import {SolidContactIndex} from '../../core/engineering/solid-contact-index.js';
+import {RUNTIME_SETTINGS} from '../../core/engineering/runtime-settings.js';
 let snapshot=null,index=null;
 self.onmessage=async({data:m})=>{
  try{
@@ -17,7 +18,8 @@ self.onmessage=async({data:m})=>{
    }else self.postMessage({id:m.id,obj:booleanMeshObj(result,m.operation),volumeM3:result.volumeM3,triangles:result.indices.length/3});return;
   }
   snapshot=m.snapshot;
-  if(!index||index.grid.cellSize!==m.cellSize)index=new SolidContactIndex(m.cellSize);
+  const cellSize=Number.isFinite(m.cellSize)&&m.cellSize>0?m.cellSize:RUNTIME_SETTINGS.solidContactCellMm.initial/1000;
+  if(!index||index.grid.cellSize!==cellSize)index=new SolidContactIndex(cellSize);
   const result=await index.analyze(snapshot,{...m.options,reset:m.reset,yieldControl:()=>new Promise(r=>setTimeout(r,0))});self.postMessage({id:m.id,result});
  }catch(e){self.postMessage({id:m.id,error:String(e.message||e)});}
 };

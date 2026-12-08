@@ -19,14 +19,19 @@ export async function runBatchCApplication(context,address){
   assert.equal(macro.segments,2);assert.equal(macro.od,114.3);assert.deepEqual(macro.ports,['runIn','runOut','center']);assert.ok(Math.abs(macro.ep1.x-850)<1e-8&&Math.abs(macro.ep2.z-150)<1e-8);
   await page.locator('#hifi-btn-engineering-diagnostics').click();
   const dialog=page.locator('dialog').filter({hasText:'Engineering connectivity and pipe clearance'});
-  await dialog.getByRole('button',{name:'Detailed fitting / equipment contacts'}).click();
+  const contactButton=dialog.getByRole('button',{name:'Detailed physical contacts'});await contactButton.click();
   const row=dialog.locator('tr').filter({hasText:'C04-plate-A'}).filter({hasText:'C04-plate-B'});
   try{await row.waitFor({state:'visible',timeout:60000});}catch(e){console.log('C04_LIVE_UI_FAILURE '+JSON.stringify({error:e.message,panel:await dialog.innerText().catch(()=>null),pageErrors:errors}));throw e;}
+  const firstText=await dialog.innerText();assert.match(firstText,/0 reused \/ [1-9]\d* recomputed pairs/);
+  await contactButton.click();await row.waitFor({state:'visible',timeout:60000});
+  const cachedText=await dialog.innerText();assert.match(cachedText,/[1-9]\d* reused \/ 0 recomputed pairs/);
+  await dialog.getByLabel('Rebuild all pairs').check();await contactButton.click();await row.waitFor({state:'visible',timeout:60000});
+  const rebuiltText=await dialog.innerText();assert.match(rebuiltText,/0 reused \/ [1-9]\d* recomputed pairs/);
   const [download]=await Promise.all([page.waitForEvent('download',{timeout:60000}),row.getByRole('button',{name:'Export OBJ'}).click()]);
   const file=await download.path(),obj=await readFile(file,'utf8'),vertices=obj.split('\n').filter(s=>s.startsWith('v ')).length,faces=obj.split('\n').filter(s=>s.startsWith('f ')).length,volume=Number(obj.match(/# Material volume m3: ([^\n]+)/)?.[1]);
   assert.ok(vertices>0&&faces>0);assert.ok(Math.abs(volume-.0004)<1e-9,'Boolean OBJ volume '+volume);
   assert.equal(await page.evaluate(()=>window.__viewerShell.getRouteEngine().getInlineComponents().filter(c=>c.id.startsWith('C04-plate')).length),2);
   assert.deepEqual(errors,[]);
-  return {macro,boolean:{vertices,faces,volume,filename:download.suggestedFilename(),sourceComponentsRetained:2}};
+  return {macro,contactCache:{first:firstText.match(/\d+ reused \/ \d+ recomputed pairs/)?.[0],cached:cachedText.match(/\d+ reused \/ \d+ recomputed pairs/)?.[0],rebuilt:rebuiltText.match(/\d+ reused \/ \d+ recomputed pairs/)?.[0]},boolean:{vertices,faces,volume,filename:download.suggestedFilename(),sourceComponentsRetained:2}};
  }finally{await page.close();}
 }
