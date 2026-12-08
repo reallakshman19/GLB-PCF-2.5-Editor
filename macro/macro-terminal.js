@@ -82,7 +82,7 @@ export function initMacroTerminal(options) {
     lastPoint: null,
     lastEntities: [],
     routeState: null,
-    getComponents,
+    getComponents:()=>{const engine=getRouteEngine?.();return engine?[...getComponents(),...engine.getDerivedComponents()]:getComponents();},
     getDomain,
     getRouteEngine,
     getCadCoordinator,
@@ -117,7 +117,7 @@ export function initMacroTerminal(options) {
       emit('debug:trace', { scope: 'macro-terminal', event: 'CAD_COMMAND_EXECUTED', ok: true, timestamp: Date.now(), details: { line, createdCount: result.cadEntities.length } });
     }
     const newComps = result.comps || (result.comp ? [result.comp] : []);
-    if (newComps.length) {
+    if (newComps.length && !result.committedToEngineering) {
       if (typeof addComponents === 'function') addComponents(newComps);
       else {
         const merged = [...getComponents(), ...newComps];
@@ -342,10 +342,7 @@ export function initMacroTerminal(options) {
   const runScriptAsync=(script,options={})=>enqueueUi(async()=>{
     const opts=normalizeMacroScriptRunOptions({...options,sourceName:options.sourceName||'macro-terminal-script'});
     const lintReport=opts.lintBeforeRun?lintScript(script,{sourceName:opts.sourceName+'-preflight',enforceKnownCommands:true}):null;
-    if(!shouldRunMacroScriptAfterLint(lintReport,opts).ok){
-      // Existing opt-in lint policy remains unchanged.
-      return runScript(script,options);
-    }
+    if(lintReport&&!lintReport.ok)log('Lint findings are advisory; executing the script with the selected runtime error policy.','#fbbf24');
     setStatus('active','Executing macro script…');
     const report=await executeMacroScriptReportAsync(script,ctx,{...opts,onResult:entry=>{
       log('> ['+entry.line+'] '+entry.command,'#94a3b8');
@@ -404,9 +401,12 @@ export function initMacroTerminal(options) {
         log(res ? `↶ ${msg}` : `• ${msg}`, res ? '#fbbf24' : '#94a3b8');
         setStatus('idle', msg);
       } else {
-        const res = undoLast({ getComponents, setComponents, getDomain, renderer });
-        if (res.ok) { log(`↶ ${res.message}`, '#fbbf24'); setStatus('idle', res.message); }
-        else log(`• ${res.message}`, '#94a3b8');
+        enqueueUi(async()=>{
+          const engine=getRouteEngine?.(),committed=engine?.getState()?.history?.undoStack?.length;
+          if(committed){const ok=await engine.undoAsync();const message=ok?'Undo applied':'Nothing to undo';log(message,ok?'#fbbf24':'#94a3b8');setStatus('idle',message);}
+          else{const res=undoLast({getComponents,setComponents,getDomain,renderer});log(res.message,res.ok?'#fbbf24':'#94a3b8');if(res.ok)setStatus('idle',res.message);}
+          updateBadges();
+        }).catch(e=>{log(e.message,'#ef4444');setStatus('error',e.message);});
       }
       updateBadges();
     }

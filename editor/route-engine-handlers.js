@@ -137,6 +137,11 @@ export function registerDefaultRouteHandlers() {
     routes[index]=next;
     return patchStateWithRoute(state,routes,route.id,command.type);
   });
+  registerCommandHandler(CommandTypes.ADD_AUTHORED_COMPONENTS,(state,command)=>{
+    const rows=command.payload.components||[],existing=state.model.components||[],used=new Set(existing.map(c=>c.id));
+    for(const c of rows){if(!c?.id||!c.type||used.has(c.id))throw Error('Invalid or duplicate authored component identity: '+c?.id);used.add(c.id);}
+    return {model:{...state.model,components:[...existing,...rows]},diagnostics:buildDiagnostics(state,state.selection?.activeRouteId,command.type)};
+  });
   registerCommandHandler(CommandTypes.INSERT_COMPONENT, (state, command) => modelPatch(state, [...(state.model?.routes || [])], [...(state.model?.components || []), normalizeInlineComponent(command.payload, state)], command.payload.routeId || state.selection?.activeRouteId || null, command.type));
   registerCommandHandler(CommandTypes.DELETE_COMPONENT, (state, command) => modelPatch(state, [...(state.model?.routes || [])], (state.model?.components || []).filter((item) => item.id !== command.payload.id), command.payload.routeId || state.selection?.activeRouteId || null, command.type));
   registerCommandHandler(CommandTypes.AUTO_BEND, (state, command) => {

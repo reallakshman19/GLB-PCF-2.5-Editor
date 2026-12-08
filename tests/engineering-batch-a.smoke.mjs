@@ -92,3 +92,24 @@ test('B06 signed closed-shell intersection resolves a concave L prism and rotate
  close(await signedShellIntersectionVolume(l,b.map(f=>({points:f.points.slice().reverse()}))),.75);
  assert.equal(await signedShellIntersectionVolume(l.slice(1),b),null);assert.equal(await signedShellIntersectionVolume(l,b,{budget:{remaining:1}}),null);
 });
+
+import {executeMacroAsync,executeMacroScriptReportAsync} from '../macro/macro-engine.js';
+import {createProject,serializeProject,parseProject} from '../core/engineering/project-format.js';
+import {Worker} from 'node:worker_threads';
+function batchBLiveWorker(){
+ const w=new Worker(new URL('./engineering-worker-thread.mjs',import.meta.url),{workerData:{module:new URL('../runtime/engineering/live-authority-worker.js',import.meta.url).href}});
+ const a={postMessage:m=>w.postMessage(m),terminate:()=>w.terminate()};w.on('message',data=>a.onmessage?.({data}));w.on('error',e=>a.onerror?.(e));return a;
+}
+test('B07 live macro authored components commit atomically, persist, undo and report real errors',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:batchBLiveWorker}}),ctx={getRouteEngine:()=>e,getComponents:()=>e.getDerivedComponents(),defaultOD:100,defaultMat:'CS'};
+ try{
+ const first=await executeMacroAsync('PIPE 0,0,0 1000,0,0 OD=100 MAT=CS',ctx);
+ assert.equal(first.committedToEngineering,true);assert.equal(e.getInlineComponents()[0].id,first.comp.id);
+ const report=await executeMacroScriptReportAsync('ARRAY LAST 2 0,100,0\nUNKNOWN_COMMAND\nLABEL 0,0,0 "tag"',ctx,{stopOnError:false});
+ assert.equal(report.results.length,3);assert.equal(report.results[0].ok,true);assert.equal(report.results[1].ok,false);assert.equal(report.results[2].ok,true);
+ assert.equal(e.getInlineComponents().length,4);assert.equal(new Set(e.getInlineComponents().map(c=>c.id)).size,4);
+ const saved=parseProject(serializeProject(createProject(e.getState()))).project;assert.deepEqual(saved.model.components,e.getInlineComponents());
+ assert.equal(await e.undoAsync(),true);assert.equal(e.getInlineComponents().length,3);assert.equal(await e.undoAsync(),true);assert.equal(e.getInlineComponents().length,1);
+ assert.equal(await e.redoAsync(),true);assert.equal(e.getInlineComponents().length,3);
+ }finally{e.dispose();}
+});

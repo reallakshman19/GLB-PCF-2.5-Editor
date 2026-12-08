@@ -1,3 +1,4 @@
+import {createCommand,CommandTypes} from '../editor/command-types.js';
 import {registerEngineeringAttachmentMacros} from './macro-engineering-attachments.js';
 import {ASYNC_ROUTE_CONTEXT} from './macro-prepared-route.js';
 import {
@@ -142,7 +143,21 @@ export function stripComments(line) {
 // the synchronous API; only explicitly migrated route commands await workers.
 export async function executeMacroAsync(line,context={}){
  const previous=context[ASYNC_ROUTE_CONTEXT];context[ASYNC_ROUTE_CONTEXT]=true;
- try{return await executeMacro(line,context);}
+ try{
+  const result=await executeMacro(line,context),engine=context.getRouteEngine?.(),components=result?.comps||(result?.comp?[result.comp]:[]);
+  if(!components.length||!engine?.executeAsync)return result;
+  // Preserve the exact authored records (including text, guides and source
+  // geometry). They belong to the project, not the imported reference layer.
+  const ids=new Set(engine.getInlineComponents().map(c=>c.id)),aliases=new Map();
+  const authored=components.map(c=>{
+   let id=c.id;while(ids.has(id))id=c.id+'-'+(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random());ids.add(id);aliases.set(c.id,id);return id===c.id?c:{...c,id};
+  });
+  const committed=await engine.executeAsync(createCommand(CommandTypes.ADD_AUTHORED_COMPONENTS,{components:authored},{source:'macro-authored'}));
+  if(!committed)throw Error('Macro component transaction cancelled');
+  if(context.lastEntities)context.lastEntities=context.lastEntities.map(c=>aliases.has(c.id)?{...c,id:aliases.get(c.id)}:c);
+  if(context.routeState?.createdIds)context.routeState.createdIds=context.routeState.createdIds.map(id=>aliases.get(id)||id);
+  return {...result,comps:authored,...(result.comp?{comp:authored[0]}:{}),committedToEngineering:true};
+ }
  finally{if(previous===undefined)delete context[ASYNC_ROUTE_CONTEXT];else context[ASYNC_ROUTE_CONTEXT]=previous;}
 }
 export async function executeMacroScriptReportAsync(script,context={},options={}){
