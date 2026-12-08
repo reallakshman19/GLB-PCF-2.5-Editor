@@ -10,7 +10,7 @@ import {appLogger} from '../debug/logger.js';
 // by component identity; no stale surface or speculative mesh is substituted.
 // Save/export never waits on a worker: drain with the same local builder.
 export class LiveFittingGeometry{
- constructor(renderer,client,settings){this.renderer=renderer;this.client=client;this.settings=settings;this.pending=new Map();this.running=false;this.scheduled=false;this.closed=false;this.fit=null;this.shapes=new FittingShapeCache();this.stats={worker:0,local:0,discarded:0,workerShapes:0,reused:0};}
+ constructor(renderer,client,settings){this.renderer=renderer;this.client=client;this.settings=settings;this.pending=new Map();this.running=false;this.scheduled=false;this.closed=false;this.fit=null;this.shapes=new FittingShapeCache();this.stats={worker:0,local:0,discarded:0,workerShapes:0,reused:0,shapeKeyMs:0,geometryAwaitMs:0,geometryQueueMs:0,geometryComputeMs:0,geometryPostMs:0,geometryReplyMs:0,meshConstructionMs:0,rootAttachmentMs:0,publicationYieldMs:0,publicationYields:0};}
  accept(comp,domain){
   if(this.closed||this.renderer._visualProfile!=='3d'||domain.name!=='piping'||!workerGeometryType(comp)||this.settings?.get().liveGeometryWorkers===0)return false;
   this.pending.set(comp.id,{comp,domain});this.renderer._compIndex.set(comp.id,comp);this.schedule();return true;
@@ -23,11 +23,12 @@ export class LiveFittingGeometry{
  publish(entry,geometry,origin,warning){
   if(!this.current(entry)){this.stats.discarded++;return false;}
   this.pending.delete(entry.comp.id);
-  const r=this.renderer,c=entry.comp;let mesh;
+  const r=this.renderer,c=entry.comp,started=performance.now();let mesh;
   if(geometry){
    mesh=this.shapes.mesh(geometry,new THREE.MeshStandardMaterial({color:themeColor(r._theme,c.type.includes('VALVE')?'valve':c.type==='FLANGE'?'flange':'pipe')}),origin);setUserData(mesh,c);mesh.userData.engineeringGeometrySource='worker';this.stats.worker++;
   }else{mesh=entry.domain.buildMesh(c,r._theme,{lineDiagram:r._lineDiagram,visualProfile:r._visualProfile});this.stats.local++;if(warning)appLogger.warn('LIVE_GEOMETRY_FALLBACK',{compId:c.id,message:warning});}
-  r._attachComponentRoots(c,entry.domain,mesh);return true;
+  const constructed=performance.now();this.stats.meshConstructionMs+=constructed-started;
+  r._attachComponentRoots(c,entry.domain,mesh);this.stats.rootAttachmentMs+=performance.now()-constructed;return true;
  }
  finish(){
   const r=this.renderer,fit=this.fit;this.fit=null;
@@ -36,7 +37,7 @@ export class LiveFittingGeometry{
   if(r._activeHeatmapField!=='none')r.setHeatmap(r._activeHeatmapField,r._lastComponents);
  }
  async drain(){
-  if(this.running||this.closed)return;this.running=true;
+  if(this.running||this.closed)return;this.running=true;let sliceStart=performance.now();
   try{
    while(this.pending.size&&!this.closed){
     const policy=normalizeRuntimeSettings(this.settings?.get()),size=policy.geometryBatchSize,entries=[],limit=size*this.client.pool.capacity(),cacheLimit=policy.fittingShapeCacheEntries;
@@ -45,13 +46,17 @@ export class LiveFittingGeometry{
     const groups=new Map(),byId=new Map();
     for(const entry of entries){
      if(!this.current(entry))continue;
-     const shape=cacheLimit?translatedFittingShape(entry.comp,policy):null,key=shape?.key??null,cached=key&&this.shapes.get(key);
+     const keyStart=performance.now(),shape=cacheLimit?translatedFittingShape(entry.comp,policy):null,key=shape?.key??null,cached=key&&this.shapes.get(key);
+     this.stats.shapeKeyMs+=performance.now()-keyStart;
      if(cached){try{if(this.publish(entry,cached,shape.origin))this.stats.reused++;}catch(e){this.pending.delete(entry.comp.id);appLogger.error('LIVE_GEOMETRY_RENDER',{compId:entry.comp.id,message:e.message});}continue;}
      const groupKey=key??entry.comp.id;let group=groups.get(groupKey);
      if(!group){group={key,component:shape?.component||entry.comp,entries:[]};groups.set(groupKey,group);byId.set(group.component.id,group);this.shapes.misses++;}
      group.entries.push({entry,origin:shape?.origin});
     }
+    let awaiting=performance.now();
     try{if(groups.size)for await(const batch of this.client.batches([...groups.values()].map(g=>g.component),{render:true,isCurrent:()=>!this.closed,policy})){
+     const arrived=performance.now();this.stats.geometryAwaitMs+=arrived-awaiting;sliceStart=arrived;
+     const timing=batch.timing;if(timing){this.stats.geometryQueueMs+=timing.queueMs??0;this.stats.geometryComputeMs+=timing.workerMs??0;this.stats.geometryPostMs+=timing.postMs??0;this.stats.geometryReplyMs+=timing.replyDelayMs??0;}
      const records=new Map((batch.records||[]).map(r=>[r.id,r]));
      for(const c of batch.components){
       const group=byId.get(c.id);if(!group.entries.some(({entry})=>this.current(entry)))continue;const geometry=this.shapes.create(records.get(c.id));if(geometry){this.stats.workerShapes++;this.shapes.put(group.key,geometry,cacheLimit);}
@@ -59,15 +64,25 @@ export class LiveFittingGeometry{
       for(const {entry,origin} of group.entries){try{if(this.publish(entry,geometry,origin,batch.warning)){if(users&&geometry)this.stats.reused++;users++;}}catch(e){if(this.pending.get(entry.comp.id)===entry)this.pending.delete(entry.comp.id);appLogger.error('LIVE_GEOMETRY_RENDER',{compId:entry.comp.id,message:e.message});}}
       if(geometry&&!users&&(!group.key||!this.shapes.shapes.has(group.key)))geometry.dispose();
      }
+     awaiting=performance.now();
     }}catch(e){for(const entry of entries)if(this.current(entry))this.publish(entry,null,null,e.message);}
-    // Do not monopolize the UI when multiple batches become ready together.
-    if(this.pending.size)await new Promise(resolve=>setTimeout(resolve,0));
+    // Cache hits need no worker turn. Coalesce cheap publication batches
+    // until the configurable UI slice is exhausted instead of forcing a
+    // complete browser render opportunity after every fixed-size group.
+    if(this.pending.size&&performance.now()-sliceStart>=policy.fittingPublicationBudgetMs){
+     const yielding=performance.now();this.stats.publicationYields++;await new Promise(resolve=>setTimeout(resolve,0));
+     this.stats.publicationYieldMs+=performance.now()-yielding;sliceStart=performance.now();
+    }
    }
   }finally{this.running=false;if(!this.closed&&!this.pending.size)this.finish();else if(this.pending.size)this.schedule();}
  }
  flushLocal(){
   if(!this.pending.size)return;
-  for(const entry of [...this.pending.values()])if(this.current(entry))this.publish(entry,null);
+  const policy=normalizeRuntimeSettings(this.settings?.get());
+  for(const entry of [...this.pending.values()])if(this.current(entry)){
+   const shape=policy.fittingShapeCacheEntries?translatedFittingShape(entry.comp,policy):null,cached=shape&&this.shapes.get(shape.key);
+   if(cached){if(this.publish(entry,cached,shape.origin))this.stats.reused++;}else this.publish(entry,null);
+  }
   this.finish();
  }
  dispose(){this.closed=true;this.clear();}

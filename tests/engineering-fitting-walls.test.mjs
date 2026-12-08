@@ -247,3 +247,22 @@ test('PERF-01 translated physical fittings share exact local geometry and indepe
  assert.equal(m1.geometry,m2.geometry);assert.deepEqual(m2.position.toArray(),[1.2,3,500]);assert.ok(wallVolume(geometry)>0);
  cache.clear();assert.equal(disposals,0);assert.equal(releaseFittingMeshGeometry(m1),true);assert.equal(disposals,0);assert.equal(releaseFittingMeshGeometry(m2),true);assert.equal(disposals,1);m1.material.dispose();m2.material.dispose();
 });
+
+test('IR-F02 overview publication retains buffers and stable physical occurrence ownership through sparse changes',()=>{
+ const scene=new FittingThree.Scene(),view=new FittingOverview(scene),camera=new FittingThree.OrthographicCamera(-100,100,100,-100,.01,1000);
+ camera.position.set(0,0,10);camera.lookAt(0,0,0);camera.updateProjectionMatrix();
+ const geometry=new FittingThree.BoxGeometry(.2,.2,.2),material=new FittingThree.MeshBasicMaterial({color:0x123456});
+ const meshes=[0,1,2].map(x=>{const mesh=new FittingThree.Mesh(geometry,material);mesh.position.x=x;scene.add(mesh);view.add({id:'fit-'+x,type:'VALVE'},mesh,null);return mesh;});
+ try{
+  view.update(camera,600,{threshold:2});const points=view.points,buffer=points.geometry;
+  assert.equal(view.visibleCount,3);assert.equal(buffer.drawRange.count,3);assert.equal(view.stats.bufferAllocations,1);
+  const writes=view.stats.pointWrites;view.update(camera,600,{threshold:2});assert.equal(view.stats.pointWrites,writes);
+  view.update(camera,600,{threshold:2,isProtected:id=>id==='fit-1'});assert.equal(view.points,points);assert.equal(view.points.geometry,buffer);assert.equal(buffer.drawRange.count,2);assert.equal(meshes[1].layers.mask,1);
+  assert.deepEqual(Array.from(buffer.attributes.position.array.slice(0,6)),[0,0,0,2,0,0]);
+  view.remove('fit-0');view.update(camera,600,{threshold:2,isProtected:id=>id==='fit-1'});
+  assert.equal(view.points,points);assert.equal(buffer.drawRange.count,1);assert.deepEqual(Array.from(buffer.attributes.position.array.slice(0,3)),[2,0,0]);assert.equal(meshes[0].layers.mask,1);
+  assert.equal(meshes[2].geometry,geometry);assert.equal(meshes[2].layers.isEnabled(FITTING_DETAIL_LAYER),true);
+  view.update(camera,600,{threshold:2});assert.equal(view.points,points);assert.equal(buffer.drawRange.count,2);
+ }finally{view.clear();geometry.dispose();material.dispose();}
+ assert.equal(view.points,null);assert.ok(meshes.every(m=>m.layers.mask===1));
+});

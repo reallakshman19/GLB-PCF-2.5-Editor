@@ -9,11 +9,14 @@ export class EngineeringGeometryClient{
   // Bound in-flight snapshots. Never enqueue a full plant worth of jobs.
   for(let offset=0;offset<components.length;offset+=size*capacity){
    if(!isCurrent())throw Error('Geometry computation cancelled');
-   const jobs=[];for(let i=offset;i<Math.min(components.length,offset+size*capacity);i+=size)jobs.push(this.pool.run(render?'renderGeometry':'solidGeometry',{components:components.slice(i,i+size),policy},[],interactive?{background:false,priority:1}:{}));
+   const jobs=[],timings=[];for(let i=offset;i<Math.min(components.length,offset+size*capacity);i+=size){
+    const index=jobs.length;const options={...(interactive?{background:false,priority:1}:{}),...(render?{onTiming:t=>{timings[index]=t;}}:{})};
+    jobs.push(this.pool.run(render?'renderGeometry':'solidGeometry',{components:components.slice(i,i+size),policy},[],options));
+   }
    const results=await Promise.allSettled(jobs);
    if(!isCurrent())throw Error('Geometry computation cancelled');
    for(let i=0;i<results.length;i++){const result=results[i],batch=components.slice(offset+i*size,offset+(i+1)*size);
-    yield result.status==='fulfilled'?{records:result.value,components:batch}:{components:batch,warning:String(result.reason?.message||result.reason)};
+    yield result.status==='fulfilled'?{records:result.value,components:batch,timing:timings[i]}:{components:batch,warning:String(result.reason?.message||result.reason),timing:timings[i]};
    }
   }
  }

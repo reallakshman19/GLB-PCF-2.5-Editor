@@ -11,7 +11,7 @@ export class StatelessEngineeringPool{
  snapshot(){return {workers:this.slots.size,busy:[...this.slots].filter(s=>s.job).length,queued:this.queue.length+this.reserved.size,capacity:this.capacity()};}
  run(type,payload={},transfer=[],options={}){
   if(this.closed)return Promise.reject(Error('Engineering worker pool closed'));
-  return new Promise((resolve,reject)=>{this.queue.push({id:++this.seq,type,payload,transfer,resolve,reject,options});this.pump();});
+  return new Promise((resolve,reject)=>{this.queue.push({id:++this.seq,type,payload,transfer,resolve,reject,options,queuedAt:performance.now()});this.pump();});
  }
  trim(){
   for(const s of [...this.slots])if(!s.job&&this.slots.size>this.capacity())this.retire(s);
@@ -19,7 +19,7 @@ export class StatelessEngineeringPool{
  retire(s){clearTimeout(s.idleTimer);s.worker.terminate();this.slots.delete(s);}
  createSlot(){
   const worker=this.factory(),s={worker,job:null,idleTimer:null};this.slots.add(s);
-  worker.onmessage=({data:m})=>{if(s.job?.id===m.id)this.finish(s,m.error?Error(m.error):null,m.result);};
+  worker.onmessage=({data:m})=>{if(s.job?.id===m.id)this.finish(s,m.error?Error(m.error):null,m.result,false,m.timing);};
   worker.onerror=e=>this.finish(s,Error(e.message||'Engineering stateless worker failed'),null,true);
   worker.onmessageerror=()=>this.finish(s,Error('Engineering stateless message failed'),null,true);
   return s;
@@ -33,18 +33,19 @@ export class StatelessEngineeringPool{
     this.reserved.delete(job);if(this.closed){release();job.reject(Error('Engineering worker pool closed'));return;}
     let s;
     try{
-     s=[...this.slots].find(x=>!x.job)||this.createSlot();clearTimeout(s.idleTimer);s.job=job;job.release=release;
+     s=[...this.slots].find(x=>!x.job)||this.createSlot();clearTimeout(s.idleTimer);s.job=job;job.release=release;job.dispatchedAt=performance.now();
      job.timer=setTimeout(()=>this.finish(s,Error('Engineering stateless worker timed out'),null,true),this.settings?.get()?.[this.timeoutKey]??this.timeoutMs);
-     s.worker.postMessage({...job.payload,type:job.type,id:job.id},job.transfer);
+     const posting=performance.now();s.worker.postMessage({...job.payload,type:job.type,id:job.id},job.transfer);job.postMs=performance.now()-posting;
     }catch(e){if(s?.job===job)this.finish(s,e,null,true);else{release();job.reject(e);this.pump();}}
    };
    try{if(this.scheduler){const background=job.options.background??this.background,priority=job.options.priority??this.priority;if(!background)this.scheduler.markInteractive();job.cancel=this.scheduler.acquire({priority,background,service:this.service},dispatch);}else dispatch(()=>{});}
    catch(e){this.reserved.delete(job);job.reject(e);}
   }}finally{this.pumping=false;}
  }
- finish(s,error,result,retire=false){
+ finish(s,error,result,retire=false,workerTiming=null){
   const job=s.job;if(!job){if(retire&&this.slots.has(s))this.retire(s);return;}
   s.job=null;clearTimeout(job.timer);
+  if(job.options.onTiming){const received=performance.now();try{job.options.onTiming({queueMs:job.dispatchedAt-job.queuedAt,transportMs:received-job.dispatchedAt,postMs:job.postMs??0,workerMs:workerTiming?.workerMs??null,replyDelayMs:Number.isFinite(workerTiming?.replyAt)?Math.max(0,performance.timeOrigin+received-workerTiming.replyAt):null});}catch{}}
   if(retire||this.closed||this.slots.size>this.capacity())this.retire(s);
   else{s.idleTimer=setTimeout(()=>{if(!s.job&&this.slots.has(s))this.retire(s);},this.settings?.get()?.[this.idleKey]??this.idleMs);s.idleTimer?.unref?.();}
   job.release?.();error?job.reject(error):job.resolve(result);this.pump();

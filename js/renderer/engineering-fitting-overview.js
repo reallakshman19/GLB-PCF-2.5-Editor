@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {upload} from './buffer-update-ranges.js';
 // Render-only layer. The physical objects retain their geometry, world
 // transforms, identities and original visibility for export and ray picking.
 export const FITTING_DETAIL_LAYER=28;
@@ -6,30 +7,40 @@ const types=new Set(['ELBOW','BEND','TEE','EQUAL-TEE','REDUCING-TEE','FLANGE','B
 export class FittingOverview{
  constructor(scene){
   this.scene=scene;this.entries=new Map();this.points=null;this.dirty=true;this.visibleCount=0;
+  this.active=[];this.dirtySlots=new Set();this.capacity=0;
+  this.stats={boundsMs:0,bufferAllocations:0,pointWrites:0,passes:0};
  }
  add(comp,mesh,symbol){
   if(!types.has(comp.type)||!mesh&&!symbol)return;
   this.remove(comp.id);
-  const roots=[mesh,symbol].filter(Boolean),box=new THREE.Box3();
-  for(const root of roots){root.updateMatrixWorld(true);box.union(new THREE.Box3().setFromObject(root));}
+  const started=performance.now(),roots=[mesh,symbol].filter(Boolean),box=new THREE.Box3();
+  for(const root of roots){root.updateWorldMatrix(true,false);box.expandByObject(root);}
+  this.stats.boundsMs+=performance.now()-started;
   if(box.isEmpty())return;
   const sphere=box.getBoundingSphere(new THREE.Sphere());
   if(!Number.isFinite(sphere.radius)||sphere.radius<=0)return;
   const color=new THREE.Color(0x8899aa);let found=false;
   for(const root of roots)root.traverse(node=>{const m=Array.isArray(node.material)?node.material[0]:node.material;if(!found&&m?.color){color.copy(m.color);found=true;}});
-  this.entries.set(comp.id,{roots,sphere,color,overview:false,originalMasks:new Map()});this.dirty=true;
+  this.entries.set(comp.id,{roots,sphere,color,overview:false,slot:-1,originalMasks:new Map()});this.dirty=true;
  }
  setOverview(entry,active){
   if(entry.overview===active)return false;
-  if(active){for(const root of entry.roots)root.traverse(node=>{entry.originalMasks.set(node,node.layers.mask);node.layers.set(FITTING_DETAIL_LAYER);});}
-  else{for(const [node,mask] of entry.originalMasks)node.layers.mask=mask;entry.originalMasks.clear();}
-  entry.overview=active;return true;
+  if(active){
+   for(const root of entry.roots)root.traverse(node=>{entry.originalMasks.set(node,node.layers.mask);node.layers.set(FITTING_DETAIL_LAYER);});
+   entry.slot=this.active.length;this.active.push(entry);this.dirtySlots.add(entry.slot);
+  }else{
+   for(const [node,mask] of entry.originalMasks)node.layers.mask=mask;entry.originalMasks.clear();
+   const slot=entry.slot,last=this.active.pop();
+   if(last!==entry){this.active[slot]=last;last.slot=slot;this.dirtySlots.add(slot);}
+   entry.slot=-1;
+  }
+  entry.overview=active;this.dirty=true;return true;
  }
  remove(id){const e=this.entries.get(id);if(!e)return;this.setOverview(e,false);this.entries.delete(id);this.dirty=true;}
  update(camera,height,{threshold=2,enabled=true,isProtected=()=>false}={}){
   if(!camera||!height)return;
   camera.updateMatrixWorld(true);const scale=Math.abs(camera.projectionMatrix.elements[5])*height/2,center=new THREE.Vector3();
-  let changed=this.dirty,count=0;
+  this.stats.passes++;
   for(const [id,e] of this.entries){
    let small=false;
    if(enabled&&threshold>0&&!isProtected(id)&&e.roots.some(r=>r.visible)){
@@ -37,16 +48,35 @@ export class FittingOverview{
     const denominator=camera.isPerspectiveCamera?Math.max(0,-center.z-e.sphere.radius):1;
     small=denominator>0&&2*e.sphere.radius*scale/denominator<threshold;
    }
-   changed=this.setOverview(e,small)||changed;if(small)count++;
+   this.setOverview(e,small);
   }
-  if(!changed)return;this.dirty=false;this.visibleCount=count;
-  if(this.points){this.scene.remove(this.points);this.points.geometry.dispose();this.points.material.dispose();this.points=null;}
-  if(!count)return;
-  const positions=new Float32Array(count*3),colors=new Float32Array(count*3);let i=0;
-  for(const e of this.entries.values())if(e.overview){e.sphere.center.toArray(positions,i);e.color.toArray(colors,i);i+=3;}
-  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
-  const material=new THREE.PointsMaterial({size:2.5,sizeAttenuation:false,vertexColors:true});
-  const points=this.points=new THREE.Points(geometry,material);points.userData.engineeringFittingOverview=true;points.raycast=()=>{};this.scene.add(points);
+  if(this.dirty)this.publishPoints();
  }
- clear(){for(const e of this.entries.values())this.setOverview(e,false);this.entries.clear();if(this.points){this.scene.remove(this.points);this.points.geometry.dispose();this.points.material.dispose();this.points=null;}this.visibleCount=0;this.dirty=true;}
+ disposePoints(){
+  if(this.points){this.scene.remove(this.points);this.points.geometry.dispose();this.points.material.dispose();this.points=null;}
+  this.capacity=0;
+ }
+ publishPoints(){
+  const count=this.active.length;this.visibleCount=count;this.dirty=false;
+  if(!count){this.disposePoints();this.dirtySlots.clear();return;}
+  // Dense display-only point slots: retain buffers when visibility or an
+  // occurrence changes. Unused slots are excluded by drawRange, not drawn.
+  if(!this.points||count>this.capacity){
+   this.disposePoints();this.capacity=2**Math.ceil(Math.log2(count));
+   const geometry=new THREE.BufferGeometry();
+   for(const key of ['position','color'])geometry.setAttribute(key,new THREE.BufferAttribute(new Float32Array(this.capacity*3),3).setUsage(THREE.DynamicDrawUsage));
+   const material=new THREE.PointsMaterial({size:2.5,sizeAttenuation:false,vertexColors:true});
+   const points=this.points=new THREE.Points(geometry,material);
+   points.userData.engineeringFittingOverview=true;points.raycast=()=>{};points.frustumCulled=false;this.scene.add(points);
+   this.stats.bufferAllocations++;
+   this.dirtySlots.clear();for(let i=0;i<count;i++)this.dirtySlots.add(i);
+  }
+  const g=this.points.geometry,p=g.getAttribute('position'),c=g.getAttribute('color');
+  for(const i of [...this.dirtySlots].sort((a,b)=>a-b)){
+   if(i>=count)continue;const e=this.active[i];e.sphere.center.toArray(p.array,i*3);e.color.toArray(c.array,i*3);
+   upload(p,i*3,3);upload(c,i*3,3);this.stats.pointWrites++;
+  }
+  g.setDrawRange(0,count);this.dirtySlots.clear();
+ }
+ clear(){for(const e of this.entries.values())this.setOverview(e,false);this.entries.clear();this.active.length=0;this.dirtySlots.clear();this.disposePoints();this.visibleCount=0;this.dirty=true;}
 }

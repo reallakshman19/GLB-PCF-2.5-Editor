@@ -35,6 +35,7 @@ export const RUNTIME_SETTINGS=Object.freeze({
  solidContactTimeoutMs:{label:'Solid contact / Boolean response timeout (ms)',initial:60000,min:1000,max:600000},
  fittingShapeCacheEntries:{label:'Reusable detailed fitting shapes (0 disabled)',initial:256,min:0,max:4096},
  geometryBatchSize:{label:'Components per geometry job',initial:64,min:1,max:1024},
+ fittingPublicationBudgetMs:{label:'Fitting publication UI slice (ms)',initial:12,min:1,max:100},
  maxIoWorkers:{label:'Maximum independent file I/O workers',initial:2,min:1,max:16},
  ioWorkerIdleMs:{label:'Idle file worker retention (ms)',initial:30000,min:0,max:600000},
  ioTimeoutMs:{label:'Import/export response timeout (ms)',initial:10000,min:100,max:600000},
