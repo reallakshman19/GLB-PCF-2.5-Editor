@@ -193,6 +193,7 @@ export function routeEngineOrThrow(ctx = {}) {
   return routeEngine;
 }
 
+const explicitPositive=v=>v!=null&&Number.isFinite(Number(v))&&Number(v)>0?Number(v):undefined;
 export function buildPipelineSpec(opts = {}, ctx = {}) {
   return withoutEmptyValues({
     pipelineRef: opts.PIPELINE || opts.PIPELINE_REF || ctx.pipeline || '',
@@ -204,6 +205,10 @@ export function buildPipelineSpec(opts = {}, ctx = {}) {
     rating: opts.RATING || opts.CLASS,
     class: opts.CLASS || opts.RATING,
     material: opts.MAT || opts.MATERIAL || ctx.defaultMat || '',
+    odMm: explicitPositive(opts.OD??opts.OD_MM),
+    wallThicknessMm: explicitPositive(opts.WALL??opts.WT??opts.WALL_THICKNESS_MM),
+    materialDensityKgM3: explicitPositive(opts.DENSITY),
+    insulationThickness: opts.INSULATION_THICKNESS==null?undefined:Math.max(0,Number(opts.INSULATION_THICKNESS)),
   });
 }
 

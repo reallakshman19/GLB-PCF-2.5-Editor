@@ -1,3 +1,4 @@
+import {canonicalRun} from './macro-canonical-run.js';
 import {createCommand,CommandTypes} from '../editor/command-types.js';
 import {ASYNC_ROUTE_CONTEXT} from './macro-prepared-route.js';
 import {afterRouteOperation,createMacroPolyline,dispatchMacroRouteEdit} from './macro-prepared-route.js';
@@ -32,7 +33,7 @@ function parseXYZ(token, ctx, mode = 'standard') {
   const isRelative = String(token).startsWith('@');
   const raw = isRelative ? String(token).slice(1) : String(token);
   const parts = raw.split(',').map((v) => Number(v.trim()));
-  if (parts.length !== 3 || parts.some(Number.isNaN)) throw new Error(`Invalid coordinate: ${token}`);
+  if (parts.length !== 3 || parts.some(v=>!Number.isFinite(v))) throw new Error(`Invalid coordinate: ${token}`);
   const base = mode === 'route-delta' ? { x: 0, y: 0, z: 0 } : (isRelative ? (ctx.lastPoint || { x: 0, y: 0, z: 0 }) : (ctx.workingOrigin || { x: 0, y: 0, z: 0 }));
   return { x: base.x + parts[0], y: base.y + parts[1], z: base.z + parts[2] };
 }
@@ -357,7 +358,9 @@ export function registerBuiltinCommands() {
       delta = parsed.delta;
       macroInput = parsed.commandText;
     }
-    const result = runRouteDelta(ctx, delta, parseKV(args.slice(1)), macroInput);
+    const opts=parseKV(args.slice(1)),engine=ctx.getRouteEngine?.();
+    if(ctx[ASYNC_ROUTE_CONTEXT]&&engine?.executePrepared)return canonicalRun(engine,ctx,delta,opts,macroInput);
+    const result = runRouteDelta(ctx, delta, opts, macroInput);
     return registerCompsResult(result.comps, ctx, `RUN created: ${result.pipe.id} (${formatDistance(result.run.start, result.run.end)}mm)`);
   });
   register('END', (_args, ctx) => { const summary = routeEnd(ctx); return { message: `ROUTE ended: ${summary.count} component(s) from route state` }; });

@@ -112,6 +112,7 @@ export function initMacroTerminal(options) {
   function applyResult(result, line) {
     if (!result) return;
     if (Array.isArray(result.lines)) result.lines.forEach((item) => log(item, '#cbd5e1'));
+    for(const warning of result.warnings||[])log('! '+warning,'#fbbf24');
     if (result.message) log(`✓ ${result.message}`, '#4ade80');
     if (Array.isArray(result.cadEntities) && result.cadEntities.length) {
       emit('debug:trace', { scope: 'macro-terminal', event: 'CAD_COMMAND_EXECUTED', ok: true, timestamp: Date.now(), details: { line, createdCount: result.cadEntities.length } });

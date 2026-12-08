@@ -1,3 +1,4 @@
+import {appendRouteRecord} from './route-append-record.js';
 import {protectFittingCommand} from './scoped-route-command.js';
 import {splitRouteRecord,editTopologyRecord,deleteRouteRecords} from './local-topology-command.js';
 import {editLocalNodes} from './local-node-command.js';
@@ -27,18 +28,10 @@ export function registerDefaultRouteHandlers() {
     route.nodes.push(createRouteNode(command.payload.nodeId || uid('node'), point.x, point.y, point.z));
     return patchStateWithRoute(state, [...(state.model?.routes || []), route], route.id, command.type);
   });
-  registerCommandHandler(CommandTypes.ROUTE_SEGMENT_ADD, (state, command) => {
-    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = {...route,nodes:route.nodes.slice(),segments:route.segments.slice()};
-    const lastNode = nextRoute.nodes[nextRoute.nodes.length - 1], target = resolveTargetPoint(nextRoute, command.payload);
-    if (pointsEqual(lastNode, target)) throw new Error('Route segment target matches last node');
-    const nextNode = createRouteNode(command.payload.nodeId || uid('node'), target.x, target.y, target.z);
-    nextRoute.nodes.push(nextNode);
-    const segment=createRouteSegment(command.payload.segmentId || uid('segment'),lastNode.id,nextNode.id,command.payload.kind||'PIPE',classifySegmentOrientation(lastNode,nextNode));
-    const tail=nextRoute.segments.at(-1),prior=tail?.to===lastNode.id?tail:nextRoute.segments.find(s=>s.to===lastNode.id);
-    if(prior?.properties)segment.properties=clone(prior.properties);
-    nextRoute.segments.push(segment);
-    nextRoutes[index] = nextRoute;
-    return patchStateWithRoute(state, nextRoutes, nextRoute.id, command.type);
+  registerCommandHandler(CommandTypes.ROUTE_SEGMENT_ADD,(state,command)=>{
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice();
+    protectFittingCommand(state,command,route.id);const result=appendRouteRecord(route,command);routes[index]=result.route;
+    const patch=patchStateWithRoute(state,routes,route.id,command.type);if(result.warnings.length)patch.diagnostics.networkWarnings=result.warnings;return patch;
   });
   registerCommandHandler(CommandTypes.ROUTE_SEGMENT_EDIT, (state,command)=>{
     const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice();

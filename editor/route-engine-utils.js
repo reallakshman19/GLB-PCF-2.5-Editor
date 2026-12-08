@@ -34,8 +34,8 @@ export function patchStateWithRoute(state, nextRoutes, routeId, commandType, ext
     diagnostics: buildDiagnostics({ ...state, model: { ...(state.model || {}), routes: nextRoutes } }, routeId, commandType),
   };
 }
-export function resolveTargetPoint(route, payload = {}) {
-  const lastNode = route.nodes[route.nodes.length - 1];
+export function resolveTargetPoint(route, payload = {}, fromNode = null) {
+  const lastNode = fromNode||route.nodes[route.nodes.length - 1];
   if (!lastNode) throw new Error('Route has no nodes');
   if (payload.to && typeof payload.to === 'object') return normalizePoint(payload.to);
   if (payload.absolute && typeof payload.absolute === 'object') return normalizePoint(payload.absolute);
@@ -220,7 +220,7 @@ export function routeCornerToElbow(route, prevSeg, nextSeg, nodeIndex) {
   return { id: `route:${route.id}:elbow:${prevSeg.id}:${nextSeg.id}`, type: 'ELBOW', label: `ELBOW ${route.id}`, geometry: { origin: clonePoint(cornerNode), ep1: elbow.ep1, ep2: elbow.ep2, cp: elbow.cp, bp: null, bore, size: null }, attributes: { ...engineeringAttributes(route.spec), SOURCE: 'route-engine', ROUTE_ID: route.id, PREV_SEGMENT_ID: prevSeg.id, NEXT_SEGMENT_ID: nextSeg.id, 'PIPELINE-REFERENCE': route.spec?.pipeline || route.spec?.pipelineRef || 'ROUTE-AUTHORED' }, metadata: { source: { routeId: route.id, nodeId: prevSeg.to }, squareText: null, squarePos: null, circleText: null, circleCoord: null, warnings: [] } };
 }
 export function routeAttachmentToComponent(route,record,attachmentLookup){
-  const g=resolvePipeAttachment(route,record,attachmentLookup),p={...route.spec,...record.payload,...record.properties,custom:{...route.spec?.custom,...record.payload?.custom,...record.properties?.custom},point:g.origin,ep1:g.ep1,ep2:g.ep2,bp:g.bp,routeId:route.id};
+  const g=resolvePipeAttachment(route,record,attachmentLookup),p={...route.spec,...record.payload,...record.properties,custom:{...route.spec?.custom,...record.payload?.custom,...record.properties?.custom},point:g.origin,ep1:g.ep1,ep2:g.ep2,cp:g.cp,bp:g.bp,routeId:route.id};
   if(!Object.hasOwn(record.payload||{},'dryMassKg')&&!Object.hasOwn(record.properties||{},'dryMassKg'))delete p.dryMassKg;
   const comp=normalizeInlineComponent(p,{model:{routes:[route]},selection:{activeRouteId:route.id}});
   comp.attributes={...comp.attributes,...engineeringAttributes(route.spec,{...record.payload,...record.properties}),ENGINEERING_ATTACHMENT_ID:record.id};

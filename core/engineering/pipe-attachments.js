@@ -204,6 +204,9 @@ export function resolvePipeAttachment(route,record,lookup=createAttachmentLookup
   const nodes=lookup.nodes;
   if(record.ports){
     const a=nodes.get(record.ports.runIn),b=nodes.get(record.ports.runOut),branch=nodes.get(record.ports.branch);
+    if(a&&b&&record.type==='ELBOW'){
+      const cp=nodes.get(record.ports.center);return cp?{origin:xyz(cp),ep1:xyz(a),ep2:xyz(b),cp:xyz(cp),warning:record.warning}:{origin:record.lastPoint,warning:'Elbow tangent center reference missing'};
+    }
     if(a&&b){
       const origin=add(a,sub(b,a),0.5),axis=record.payload.reducerAxis?unit(record.payload.reducerAxis):null,actual=axis?dot(sub(b,a),axis):mag(sub(b,a)),nominal=Number(record.payload.length);
       const warning=[record.warning,Math.abs(actual-nominal)>1e-4?'Fitting port separation differs from nominal length':null].filter(Boolean).join('; ')||undefined;

@@ -113,3 +113,22 @@ test('B07 live macro authored components commit atomically, persist, undo and re
  assert.equal(await e.redoAsync(),true);assert.equal(e.getInlineComponents().length,3);
  }finally{e.dispose();}
 });
+
+test('C01 live macro RUN creates one connected route with physical tangent trim, actual dimensions and undo',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:batchBLiveWorker}}),ctx={getRouteEngine:()=>e};
+ try{
+ const report=await executeMacroScriptReportAsync('ROUTE SIZE=100 OD=114.3 WALL=6 MAT=CS\nSTART 0,0,0\nRUN 1000,0,0\nELBOW 90 UP\nRUN 0,0,1000 RADIUS=150\nRUN 0,0,500\nEND',ctx,{stopOnError:false});
+ assert.equal(report.ok,true,JSON.stringify(report.results.filter(x=>!x.ok)));assert.equal(e.getRoutes().length,1);assert.equal(e.getInlineComponents().length,0);
+ const r=e.getRoutes()[0],components=e.getDerivedComponents(),bend=components.find(c=>c.type==='ELBOW');
+ assert.equal(r.segments.length,3);assert.equal(r.engineering.length,1);assert.deepEqual(bend.geometry.ep1,{x:850,y:0,z:0});assert.deepEqual(bend.geometry.ep2,{x:1000,y:0,z:150});assert.deepEqual(bend.geometry.cp,{x:1000,y:0,z:0});assert.equal(bend.geometry.odMm,114.3);
+ assert.equal(components.filter(c=>c.type==='PIPE').reduce((sum,c)=>sum+Math.hypot(c.geometry.ep2.x-c.geometry.ep1.x,c.geometry.ep2.y-c.geometry.ep1.y,c.geometry.ep2.z-c.geometry.ep1.z),0),2200);
+ assert.equal(await e.undoAsync(),true);assert.equal(e.getRoutes()[0].segments.length,2);assert.equal(await e.undoAsync(),true);assert.equal(e.getRoutes()[0].segments.length,1);assert.equal(e.getRoutes()[0].engineering?.length||0,0);
+ }finally{e.dispose();}
+});
+test('C02 explicit node continuation is independent of array tail; unknown elbow radius preserves full centerline',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:batchBLiveWorker}});try{
+ const id=e.createPolyline([{x:0,y:0,z:0},{x:1000,y:0,z:0},{x:2000,y:0,z:0}],{size:'100',odMm:114.3,wallThicknessMm:6}),r=e.getActiveRoute();
+ const next=await e.executeAsync({type:'ROUTE_SEGMENT_ADD',payload:{routeId:id,fromNodeId:r.nodes[1].id,to:{x:1000,y:400,z:0},bend:{id:'unknown'}}});
+ assert.equal(next.segments.at(-1).from,r.nodes[1].id);assert.equal(next.segments[0],r.segments[0]);assert.equal(next.segments[1],r.segments[1]);assert.equal(next.engineering[0].ports,undefined);assert.match(next.engineering[0].warning,/retained/);
+ }finally{e.dispose();}
+});
