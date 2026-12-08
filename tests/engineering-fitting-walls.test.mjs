@@ -476,9 +476,16 @@ test('F04 fitting spatial candidates retain exact hidden geometry ray hits and u
 
 
 test('G03E production capture carries authored pipe identities and explicit cross-route links',async()=>{
- const a={id:'p1',type:'PIPE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:1000,y:0,z:0},odMm:100,wallThicknessMm:5},attributes:{ROUTE_ID:'R',SEGMENT_ID:'p'}};
+ const a={id:'p1',type:'PIPE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:1000,y:0,z:0},odMm:100,wallThicknessMm:5},attributes:{SOURCE:'route-engine',ROUTE_ID:'R',SEGMENT_ID:'p'}};
  const model={routes:[{id:'R',nodes:[{id:'a'},{id:'b'}],segments:[{id:'p',from:'a',to:'b'}]},{id:'S',nodes:[{id:'c'}],segments:[]}],connections:[{a:{routeId:'R',nodeId:'b'},b:{routeId:'S',nodeId:'c'}}]};
  const snapshot=await captureSolidContactSnapshot([a],{name:'piping'},null,{engineeringModel:model});
  assert.deepEqual(snapshot.entities[0].portNodeKeys,['["R","a"]','["R","b"]']);
  assert.deepEqual(snapshot.connectionPairs,[['["R","b"]','["S","c"]']]);
+});
+
+test('G03D oblique tee production renderer and worker share indexed wall geometry',()=>{
+ const c={id:'oblique',type:'TEE',geometry:{ep1:{x:-400,y:0,z:0},ep2:{x:400,y:0,z:0},cp:{x:0,y:0,z:0},bp:{x:220,y:220,z:0},odMm:200,wallThicknessMm:10,branchOdMm:100,branchWallThicknessMm:5}};
+ configureFittingResolution({teeRadialSegments:96});
+ const mesh=buildTeeDraft(c,'NavisDark'),packet=buildSolidGeometryPacket([c],{teeRadialSegments:96},{render:true}).records[0];
+ assert.equal(mesh.geometry?.userData.physicalWall,true);assert.deepEqual(mesh.geometry.attributes.position.array,packet.geometries[0].positions);assert.deepEqual(mesh.geometry.index.array,packet.geometries[0].indices);mesh.geometry.dispose();mesh.material.dispose();
 });

@@ -4,6 +4,7 @@ import {isValve} from '../../geometry/fitting-insulation-kernel.js';
 import {supportAssembly} from '../../geometry/support-assembly-kernel.js';
 import {supportPlateProfile} from './support-plate.js';
 import {reducerProfile} from '../../geometry/annular-wall-kernel.js';
+import {eccentricLateralArea} from '../../geometry/physical-junction-surfaces.js';
 // Engineering quantities in explicit SI units. Unknown is null, never zero.
 // Pipe centerline length is actual XYZ distance; nominal bore is not OD or ID.
 const positive=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))&&Number(v)>0?Number(v):null;
@@ -32,10 +33,9 @@ export function componentQuantities(c){
   if(r){
    const cone=(a,b)=>Math.PI*r.axialLength*(a*a+a*b+b*b)/3;
    q.metalVolumeM3=cone(r.outerA,r.outerB)-cone(r.innerA,r.innerB);q.capacityM3=cone(r.innerA,r.innerB);
-   if(!r.eccentric){
-    const area=(a,b)=>Math.PI*(a+b)*Math.hypot(r.axialLength,a-b);q.externalAreaM2=area(r.outerA,r.outerB);
-    if(thickness===0)q.insulationVolumeM3=0;
-   }else if(thickness===0)q.insulationVolumeM3=0;
+   const offset=Math.sqrt(Math.max(0,(r.b.x-r.a.x)**2+(r.b.y-r.a.y)**2+(r.b.z-r.a.z)**2-r.axialLength**2));
+   q.externalAreaM2=eccentricLateralArea(r.outerA,r.outerB,r.axialLength,r.eccentric?offset:0);
+   if(thickness===0)q.insulationVolumeM3=0;
   }
  }else if(['ELBOW','BEND'].includes(c.type)){
   const od=positive(g.odMm),wall=positive(g.wallThicknessMm),l1=distance(g.ep1,g.cp),l2=distance(g.cp,g.ep2);

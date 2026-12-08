@@ -1,7 +1,6 @@
-import {bendBuffers,flangePlateBuffers,reducerBuffers,valveBuffers} from '../../geometry/annular-wall-kernel.js';
+import {bendBuffers,flangePlateBuffers,reducerBuffers,valveBuffers,teeBuffers} from '../../geometry/annular-wall-kernel.js';
 import {wallGeometry} from '../../geometry/annular-fitting-geometry.js';
 import {axialValveBody,hubFlange} from '../../geometry/dimensioned-fitting-bodies.js';
-import {perpendicularTeeWall} from '../../geometry/perpendicular-tee-wall.js';
 import {normalizeRuntimeSettings} from '../../core/engineering/runtime-settings.js';
 import {circularBendWall,taperedWall} from '../../geometry/annular-fitting-geometry.js';
 import {unitPipeGeometry} from '../../geometry/hollow-pipe-geometry.js';
@@ -121,11 +120,8 @@ export function buildBendDraft(comp, theme) {
 
 export function buildTeeDraft(comp, theme) {
   if (!comp.geometry.ep1 || !comp.geometry.ep2) return buildGenericDraft(comp, theme);
-  const g=comp.geometry,od=componentOutsideDiameter(comp),ratio=pipeInnerRatio(comp),branchOD=Number(g.branchOdMm),branchWall=Number(g.branchWallThicknessMm);
-  if(g.bp&&od!==null&&ratio!==null&&branchOD>0&&branchWall>0&&branchWall<branchOD/2){
-    const geo=perpendicularTeeWall(toVec3(g.ep1),toVec3(g.ep2),toVec3(g.bp),mmToScene(od/2),mmToScene(od/2)*ratio,mmToScene(branchOD/2),mmToScene(branchOD/2-branchWall),fittingPolicy.teeRadialSegments);
-    if(geo){const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'pipe')}));setUserData(mesh,comp);return mesh;}
-  }
+  const geo=wallGeometry(teeBuffers(comp,fittingPolicy));
+  if(geo){const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'pipe')}));setUserData(mesh,comp);return mesh;}
 
   const group = new THREE.Group();
   const run = buildPipeDraft(comp, theme);
@@ -134,7 +130,7 @@ export function buildTeeDraft(comp, theme) {
   if (comp.geometry.bp) {
     const ep1V = toVec3(comp.geometry.ep1);
     const ep2V = toVec3(comp.geometry.ep2);
-    const midV = ep1V.clone().add(ep2V).multiplyScalar(0.5);
+    const midV = comp.geometry.cp&&[comp.geometry.cp.x,comp.geometry.cp.y,comp.geometry.cp.z].every(Number.isFinite)?toVec3(comp.geometry.cp):ep1V.clone().add(ep2V).multiplyScalar(0.5);
     const bpV = toVec3(comp.geometry.bp);
     const dir = bpV.clone().sub(midV);
     const len = dir.length();

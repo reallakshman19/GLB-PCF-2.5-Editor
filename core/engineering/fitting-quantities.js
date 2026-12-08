@@ -1,5 +1,6 @@
 import {flangePhysicalProfile,teePhysicalProfile,valveBodyProfile} from '../../geometry/annular-wall-kernel.js';
 import {teeUnion,isFlange,isTee,isValve} from '../../geometry/fitting-insulation-kernel.js';
+import {ellipticalLateralArea,junctionLateralArea} from '../../geometry/physical-junction-surfaces.js';
 // Analytic integral of π*a(z)*b(z) for linearly interpolated semiaxes.
 // The authored sleeve contributes material once and removes only its
 // material from the modeled internal void, not its through bore.
@@ -13,9 +14,8 @@ function axialVolume(rows,outer){
 }
 // External lateral skin, excluding bore, end faces and bolt holes.
 const frustumArea=(r,s,l)=>Math.PI*(r+s)*Math.hypot(l,r-s);
-function circularValveArea(rows){
- if(rows.some(r=>r.odV!==undefined&&r.odV!==r.od))return null;
- let area=0;for(let i=1;i<rows.length;i++){const a=rows[i-1],b=rows[i];area+=frustumArea(a.od*.0005,b.od*.0005,(b.station-a.station)*.001);}return area;
+function valveLateralArea(rows){
+ let area=0;for(let i=1;i<rows.length;i++){const a=rows[i-1],b=rows[i],v=ellipticalLateralArea(a.od*.0005,(a.odV??a.od)*.0005,b.od*.0005,(b.odV??b.od)*.0005,(b.station-a.station)*.001);if(v===null)return null;area+=v;}return area;
 }
 export function fittingQuantities(c){
  if(isFlange(c)){
@@ -25,13 +25,13 @@ export function fittingQuantities(c){
   return {metalVolumeM3:plate+hub,capacityM3:Math.PI*p.r*p.r*(p.plate+p.hubLength),externalAreaM2:2*Math.PI*p.R*p.plate+(p.flatPlate?0:frustumArea(p.H,p.h,p.hubLength))};
  }
  if(isTee(c)){
-  const p=teePhysicalProfile(c);if(!p)return null;const outer=teeUnion(p.R,p.r,p.L,p.height),inner=teeUnion(p.I,p.j,p.L,p.height);
-  return {metalVolumeM3:outer-inner,capacityM3:inner};
+  const p=teePhysicalProfile(c);if(!p)return null;const outer=teeUnion(p.R,p.r,p.L,p.height,p.frame.sine),inner=teeUnion(p.I,p.j,p.L,p.height,p.frame.sine);
+  return {metalVolumeM3:outer-inner,capacityM3:inner,externalAreaM2:junctionLateralArea(p.R,p.r,p.L,p.height,p.frame.sine)};
  }
  if(isValve(c)){
   const p=valveBodyProfile(c);if(!p)return null;
   const outer=axialVolume(p.rows,true),inner=axialVolume(p.rows,false),trim=p.trim?axialVolume(p.trim,true)-axialVolume(p.trim,false):0;
-  return {metalVolumeM3:outer-inner+trim,capacityM3:inner-trim,externalAreaM2:circularValveArea(p.rows)};
+  return {metalVolumeM3:outer-inner+trim,capacityM3:inner-trim,externalAreaM2:valveLateralArea(p.rows)};
  }
  return null;
 }

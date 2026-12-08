@@ -1,6 +1,6 @@
 import {parseValveSections,parseEllipticalValveSections,valveTrimFits} from './valve-section-profile.js';
 import {hubFlangeBuffers,hubFlangeProfile} from './hub-flange-buffers.js';
-import {perpendicularTeeBuffers} from './perpendicular-tee-buffers.js';
+import {junctionFrame,junctionFits,junctionWallBuffers} from './physical-junction-surfaces.js';
 import {componentOutsideDiameter,pipeInnerRatio} from '../core/engineering/physical-dimensions.js';
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
 const sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z});
@@ -121,13 +121,13 @@ export function bendBuffers(c,policy){
 export function teePhysicalProfile(c){
  const g=c.geometry||{},od=componentOutsideDiameter(c),ratio=pipeInnerRatio(c),branch=Number(g.branchOdMm),wall=Number(g.branchWallThicknessMm);
  if(!finite(g.ep1)||!finite(g.ep2)||!finite(g.bp)||od===null||ratio===null||!(branch>0&&wall>0&&wall<branch/2))return null;
- const a=scene(g.ep1),b=scene(g.ep2),p=scene(g.bp),d=sub(b,a),L=length(d),axis=unit(d);if(!axis)return null;
- const station=dot(sub(p,a),axis),height=length(add(sub(p,a),axis,-station)),R=od*.0005,r=branch*.0005,I=R*ratio,j=(branch/2-wall)*.001;
- if(!(r<=R&&j<=I&&station>r&&L-station>r&&height>R))return null;
- return {a,b,p,R,r,I,j,L,height};
+ if(g.cp!=null&&!finite(g.cp))return null;
+ const a=scene(g.ep1),b=scene(g.ep2),p=scene(g.bp),frame=junctionFrame(a,b,p,g.cp==null?null:scene(g.cp)),R=od*.0005,r=branch*.0005,I=R*ratio,j=(branch/2-wall)*.001;
+ if(!junctionFits(frame,R,r)||!junctionFits(frame,I,j))return null;
+ return {a,b,p,R,r,I,j,L:frame.L,height:frame.h,frame};
 }
 export function teeBuffers(c,policy){
- const p=teePhysicalProfile(c);return p?perpendicularTeeBuffers(p.a,p.b,p.p,p.R,p.I,p.r,p.j,policy.teeRadialSegments):null;
+ const p=teePhysicalProfile(c);return p?junctionWallBuffers(p.frame,p.R,p.I,p.r,p.j,policy.teeRadialSegments):null;
 }
 export function flangePhysicalProfile(c){
  const g=c.geometry||{},od=Number(g.flangeOdMm),thickness=Number(g.flangeThicknessMm),blind=c.type==='BLIND-FLANGE'||String(c.attributes?.SUBTYPE||'').toUpperCase().includes('BLIND');
