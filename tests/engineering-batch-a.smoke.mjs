@@ -255,3 +255,13 @@ test('C08 PCF stable explicit topology and subtype roundtrip, including noncoinc
  const guide=c08Ceg([{id:'guide',type:'GUIDE',geometry:{points:[{x:1,y:2,z:3},{x:4,y:5,z:6},{x:7,y:8,z:9}]}},{id:'unknown',type:'UNKNOWN',geometry:{}}]);
  assert.equal(guide.components[0].geometry.points.length,3);const dxf=c08Dxf(guide.graph,{engineering:true});assert.equal(dxf.split('\n').filter(s=>s==='LINE').length,2);assert.ok(!dxf.includes('UNSUPPORTED:unknown'));
 });
+
+test('C07 bounded pipelined authority hydration commits only after ordered batch acknowledgments',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:batchBLiveWorker,streamThreshold:1,hydrationChunkSize:32,hydrationWindow:4}});
+ try{
+ const route={id:'pipelined',nodes:Array.from({length:401},(_,i)=>({id:'n'+i,x:i*100,y:0,z:0})),segments:Array.from({length:400},(_,i)=>({id:'s'+i,from:'n'+i,to:'n'+(i+1),kind:'PIPE'})),engineering:[],spec:{size:'100'}};
+ e.replaceProject({model:{routes:[route],components:[],guides:[]},selection:{activeRouteId:route.id,ids:[]}});
+ await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:route.id,nodeId:'n200',dz:20}}]);
+ assert.equal(e.getRoutes()[0].nodes[200].z,20);assert.equal(e.getLastProfile().authority,'worker');assert.ok(e.getLastProfile().hydrationBatchCount>4);assert.equal(e.getLastProfile().hydrationPeak,4);assert.equal(await e.undoAsync(),true);assert.equal(e.getRoutes()[0].nodes[200].z,0);
+ }finally{e.dispose();}
+});
