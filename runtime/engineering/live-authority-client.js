@@ -57,7 +57,7 @@ export class LiveEngineeringAuthorityClient{
      if(job.packets)this.sendHydration(job);else this.sendOperation(job,seed);
     }catch(e){this.relinquish(transportError(e.message));}
    };
-   try{if(this.scheduler){if(!background)this.scheduler.markInteractive();job.cancel=this.scheduler.acquire({priority:background?5:0,background,service:'live-engineering-authority'},dispatch);}else dispatch(()=>{});}
+   try{if(this.scheduler){if(!background)this.scheduler.markInteractive();job.cancel=this.scheduler.acquire({priority:background?5:0,background,idlePreferred:background,service:'live-engineering-authority'},dispatch);}else dispatch(()=>{});}
    catch(e){this.relinquish(transportError(e.message));}
   });
  }

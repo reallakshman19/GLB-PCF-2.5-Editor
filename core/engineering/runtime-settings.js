@@ -4,6 +4,7 @@ export const RUNTIME_SETTINGS=Object.freeze({
  reservedWorkers:{label:'Interactive lanes reserved',initial:1,min:0,max:31},
  maxBackground:{label:'Concurrent background jobs',initial:1,min:1,max:32},
  interactiveWindowMs:{label:'Interactive preference (ms)',initial:250,min:0,max:10000},
+ backgroundMaxDelayMs:{label:'Maximum idle-preferred task deferral (ms)',initial:1000,min:0,max:60000},
  agingMs:{label:'Queue priority aging (ms)',initial:2000,min:1,max:60000},
  authorityTimeoutMs:{label:'Authority response timeout (ms)',initial:15000,min:100,max:600000},
  preparationTimeoutMs:{label:'Preparation response timeout (ms)',initial:5000,min:100,max:600000},

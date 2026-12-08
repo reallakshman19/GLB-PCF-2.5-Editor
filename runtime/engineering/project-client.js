@@ -58,7 +58,7 @@ export class EngineeringProjectClient{
     const delta=projectChangeSet(saved?.model,target.model,{compact:true}),history=historyChangeSet(saved?.history,target.history,{compact:true});
     return this.request('persist',{projectId,baseRevision,revision:baseRevision+1,name:target.name,selection:target.selection,...delta,changes:[...delta.changes,...history.changes],historyManifest:history.manifest,recoveryLineage:this.lineage});
    };
-   const result=this.scheduler?await new Promise((resolve,reject)=>{this.rejectLease=reject;this.cancelLease=this.scheduler.acquire({priority:5,background:true,service:'project-recovery'},release=>{this.rejectLease=null;persist().then(resolve,reject).finally(release);});}):await persist();
+   const result=this.scheduler?await new Promise((resolve,reject)=>{this.rejectLease=reject;this.cancelLease=this.scheduler.acquire({priority:5,background:true,idlePreferred:true,service:'project-recovery'},release=>{this.rejectLease=null;persist().then(resolve,reject).finally(release);});}):await persist();
    if(result&&this.projectId===projectId){this.ack=result.revision;this.saved=target;this.status({state:this.latest===target?'saved':'pending',revision:this.ack,updatedAt:result.updatedAt});}
   }catch(e){
    if(!this.closed&&this.projectId===projectId){
