@@ -158,10 +158,9 @@ export function buildTeeDraft(comp, theme) {
 }
 
 export function buildFlangeDraft(comp, theme) {
-  const g=comp.geometry,bore=g.bore,outer=Number(g.flangeOdMm),plateThickness=Number(g.flangeThicknessMm),hole=Number(g.flangeBoreMm);
-  // Explicit plate dimensions only: no assumption that nominal bore is ID.
-  // A blind flange is not a through-bore flange.
-  if(comp.type!=='BLIND-FLANGE'&&!String(comp.attributes?.SUBTYPE||'').toUpperCase().includes('BLIND')&&outer>hole&&hole>0&&plateThickness>0&&g.ep1&&g.ep2){
+  const g=comp.geometry,bore=g.bore;
+  // The shared kernel distinguishes explicit blind, annular and hub geometry.
+  if(g.ep1&&g.ep2){
    const geo=wallGeometry(flangePlateBuffers(comp,fittingPolicy));
    if(geo){const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'flange')}));setUserData(mesh,comp);return mesh;}
   }

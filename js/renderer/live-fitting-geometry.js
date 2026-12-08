@@ -24,7 +24,7 @@ export class LiveFittingGeometry{
   this.pending.delete(entry.comp.id);
   const r=this.renderer,c=entry.comp,started=performance.now();let mesh;
   if(geometry){
-   const hex=themeColor(r._theme,c.type.includes('VALVE')?'valve':c.type==='FLANGE'?'flange':'pipe');mesh=this.shapes.mesh(geometry,this.materials.material(hex),origin);this.materials.retain(mesh,hex);setUserData(mesh,c);mesh.userData.engineeringGeometrySource='worker';this.stats.worker++;
+   const hex=themeColor(r._theme,c.type.includes('VALVE')?'valve':c.type.includes('FLANGE')?'flange':'pipe');mesh=this.shapes.mesh(geometry,this.materials.material(hex),origin);this.materials.retain(mesh,hex);setUserData(mesh,c);mesh.userData.engineeringGeometrySource='worker';this.stats.worker++;
   }else{mesh=entry.domain.buildMesh(c,r._theme,{lineDiagram:r._lineDiagram,visualProfile:r._visualProfile});this.stats.local++;if(warning)appLogger.warn('LIVE_GEOMETRY_FALLBACK',{compId:c.id,message:warning});}
   const constructed=performance.now();this.stats.meshConstructionMs+=constructed-started;
   r._attachComponentRoots(c,entry.domain,mesh);this.stats.rootAttachmentMs+=performance.now()-constructed;return true;

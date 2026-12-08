@@ -95,27 +95,27 @@ export function teeBuffers(c,policy){
  return perpendicularTeeBuffers(scene(g.ep1),scene(g.ep2),scene(g.bp),od*.0005,od*.0005*ratio,branch*.0005,(branch/2-wall)*.001,policy.teeRadialSegments);
 }
 export function flangePlateBuffers(c,policy){
- const g=c.geometry||{},od=Number(g.flangeOdMm),id=Number(g.flangeBoreMm),thickness=Number(g.flangeThicknessMm);
- if(c.type==='BLIND-FLANGE'||String(c.attributes?.SUBTYPE||'').toUpperCase().includes('BLIND')||!finite(g.ep1)||!finite(g.ep2)||!(od>id&&id>0&&thickness>0))return null;
- const a=scene(g.ep1),b=scene(g.ep2);
+ const g=c.geometry||{},od=Number(g.flangeOdMm),thickness=Number(g.flangeThicknessMm),blind=c.type==='BLIND-FLANGE'||String(c.attributes?.SUBTYPE||'').toUpperCase().includes('BLIND');
  const supplied=key=>g[key]!==undefined&&g[key]!==null&&g[key]!=='';
- const hasHub=['flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm'].some(supplied);
+ const id=blind&&!supplied('flangeBoreMm')?0:Number(g.flangeBoreMm);
+ if(!finite(g.ep1)||!finite(g.ep2)||!(od>id&&thickness>0)||(blind?id!==0:!(id>0)))return null;
+ const a=scene(g.ep1),b=scene(g.ep2),hasHub=['flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm'].some(supplied);
  const hasBolts=['flangeBoltCircleMm','flangeBoltHoleMm','flangeBoltCount','flangeBoltClockDeg'].some(supplied);
- // Explicit bolt-only data describes a flat plate, not an incomplete hub.
- // Any partial hub remains unresolved; never substitute a flat plate for it.
- if(hasHub||hasBolts)return hubFlangeBuffers(a,b,{od:od*.001,bore:id*.001,plate:thickness*.001,hubBase:Number(g.flangeHubBaseOdMm)*.001,hubEnd:Number(g.flangeHubEndOdMm)*.001,hubLength:Number(g.flangeHubLengthMm)*.001,boltCircle:Number(g.flangeBoltCircleMm)*.001,boltHole:Number(g.flangeBoltHoleMm)*.001,boltCount:Number(g.flangeBoltCount),clock:supplied('flangeBoltClockDeg')?Number(g.flangeBoltClockDeg):NaN},policy.flangeRadialSegments,{flatPlate:!hasHub});
- // An explicitly dimensioned simple plate has no inferred hub or bolt holes.
+ if(blind&&hasHub)return null;
+ // Absence of an optional profile is not permission to fabricate it.
+ // Partial supplied hub or bolt patterns remain unresolved.
+ if(blind||hasHub||hasBolts)return hubFlangeBuffers(a,b,{od:od*.001,bore:id*.001,plate:thickness*.001,hubBase:Number(g.flangeHubBaseOdMm)*.001,hubEnd:Number(g.flangeHubEndOdMm)*.001,hubLength:Number(g.flangeHubLengthMm)*.001,boltCircle:Number(g.flangeBoltCircleMm)*.001,boltHole:Number(g.flangeBoltHoleMm)*.001,boltCount:Number(g.flangeBoltCount),clock:supplied('flangeBoltClockDeg')?Number(g.flangeBoltClockDeg):NaN},policy.flangeRadialSegments,{flatPlate:!hasHub,blind,bolted:hasBolts});
  if(Math.abs(length(sub(a,b))-thickness*.001)>1e-6*Math.max(1,thickness*.001))return null;
  const out=taperedWallBuffers(a,b,od*.0005,id*.0005,od*.0005,id*.0005,policy.flangeRadialSegments);
  if(out)out.basis='dimensioned annular flange plate; hub and bolt holes not inferred';return out;
 }
 const bends=new Set(['ELBOW','BEND']),tees=new Set(['TEE','EQUAL-TEE','REDUCING-TEE']),reducers=new Set(['REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER']),valves=new Set(['VALVE','CHECK-VALVE','CONTROL-VALVE','SAFETY-VALVE']);
-export const workerGeometryType=c=>bends.has(c.type)||tees.has(c.type)||reducers.has(c.type)||valves.has(c.type)||c.type==='FLANGE';
+export const workerGeometryType=c=>bends.has(c.type)||tees.has(c.type)||reducers.has(c.type)||valves.has(c.type)||c.type==='FLANGE'||c.type==='BLIND-FLANGE';
 export function componentWallBuffers(c,policy){
  if(bends.has(c.type))return bendBuffers(c,policy);
  if(tees.has(c.type))return teeBuffers(c,policy);
  if(reducers.has(c.type))return reducerBuffers(c,policy.reducerRadialSegments);
- if(c.type==='FLANGE')return flangePlateBuffers(c,policy);
+ if(c.type==='FLANGE'||c.type==='BLIND-FLANGE')return flangePlateBuffers(c,policy);
  if(valves.has(c.type)){const out=valveBuffers(c,policy.valveRadialSegments);if(out&&!out.basis)out.basis='explicit axisymmetric through-bore valve body profile; internal trim and actuator not modeled';return out;}
  return null;
 }

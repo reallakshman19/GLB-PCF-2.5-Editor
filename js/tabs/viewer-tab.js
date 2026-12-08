@@ -487,7 +487,7 @@ export function initViewerTab() {
     const changed=['bendRadialSegments','bendLongitudinalSegments','reducerRadialSegments','teeRadialSegments','flangeRadialSegments','valveRadialSegments'].some(k=>next[k]!==previousFittingPolicy[k]);
     previousFittingPolicy=next;_sceneRenderer?.invalidatePresentation();if(viewChanged&&_sceneRenderer&&!_cad.hasDocument()){_sceneRenderer.loadComponents(getSceneComponents(),getDomain(),false);}
     if(!changed)return;configureFittingResolution(next);
-    const epoch=++fittingEpoch,ids=getSceneComponents().filter(c=>['ELBOW','BEND','REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER','TEE','EQUAL-TEE','REDUCING-TEE','FLANGE','VALVE'].includes(c.type)).map(c=>c.id),domain=getDomain();
+    const epoch=++fittingEpoch,ids=getSceneComponents().filter(c=>['ELBOW','BEND','REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER','TEE','EQUAL-TEE','REDUCING-TEE','FLANGE','BLIND-FLANGE','VALVE','CHECK-VALVE','CONTROL-VALVE','SAFETY-VALVE'].includes(c.type)).map(c=>c.id),domain=getDomain();
     // Only affected fitting meshes are regenerated; yield between bounded units.
     // A current component is looked up at execution, never overwrite newer edits.
     const rebuild=async()=>{for(const id of ids){if(closedFittingPolicy||epoch!==fittingEpoch||_cad.hasDocument()||!_sceneRenderer||!domain)return;

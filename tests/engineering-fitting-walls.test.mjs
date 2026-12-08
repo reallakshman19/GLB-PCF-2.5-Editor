@@ -326,3 +326,24 @@ test('IR exact fitting instance buffers retain independent physical meshes, sele
  }finally{view.clear();cache.clear();for(const mesh of meshes){releaseFittingMeshGeometry(mesh);mesh.material.dispose();}}
  assert.equal(disposed,1);
 });
+
+test('C03R blind plate with optional authored bolts, and unbolted integral hub share physical geometry and retain holes',()=>{
+ const blind={id:'blind',type:'BLIND-FLANGE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:0,y:0,z:30},flangeOdMm:300,flangeThicknessMm:30}};
+ const bolts={flangeBoltCircleMm:240,flangeBoltHoleMm:20,flangeBoltCount:8,flangeBoltClockDeg:0};
+ const hub={id:'hub-no-bolts',type:'FLANGE',geometry:{...blind.geometry,ep2:{x:0,y:0,z:80},flangeBoreMm:100,flangeHubBaseOdMm:160,flangeHubEndOdMm:120,flangeHubLengthMm:50}};
+ const ray=(mesh,x)=>{mesh.updateMatrixWorld(true);return new FittingThree.Raycaster(new FittingThree.Vector3(x,-1,0),new FittingThree.Vector3(0,1,0)).intersectObject(mesh).length;};
+ for(const [c,expected,center,bolt] of [
+ [blind,Math.PI*150**2*30*1e-9,true,true],
+ [{...blind,geometry:{...blind.geometry,...bolts}},Math.PI*(150**2-8*10**2)*30*1e-9,true,false],
+ [hub,Math.PI*((150**2-50**2)*30+50*((80**2+80*60+60**2)/3-50**2))*1e-9,false,true]
+ ]){
+  const mesh=buildFlangeDraft(c,'NavisDark'),record=buildSolidGeometryPacket([c],{}, {render:true}).records[0];
+  assert.equal(mesh.geometry.userData.physicalWall,true);assert.deepEqual(record.geometries[0].positions,mesh.geometry.attributes.position.array);assert.deepEqual(record.geometries[0].indices,mesh.geometry.index.array);
+  assert.ok(Math.abs(wallVolume(mesh.geometry)-expected)/expected<.025);assert.equal(ray(mesh,0)>0,center);assert.equal(ray(mesh,.12)>0,bolt);mesh.geometry.dispose();mesh.material.dispose();
+ }
+ for(const g of [{flangeBoreMm:100},{flangeBoltCount:8},{flangeHubLengthMm:20},{ep2:{x:0,y:0,z:40}}]){
+  const malformed={...blind,geometry:{...blind.geometry,...g}};assert.equal(buildSolidGeometryPacket([malformed],{}, {render:true}).records[0].fallback,true);
+ }
+ const translated={...blind,geometry:{...blind.geometry,ep1:{x:12345,y:12345,z:12345},ep2:{x:12345,y:12345,z:12375}}};
+ assert.equal(translatedFittingShape(translated,{}).key,translatedFittingShape(blind,{}).key);
+});
