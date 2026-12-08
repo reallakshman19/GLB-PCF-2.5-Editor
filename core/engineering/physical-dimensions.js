@@ -1,3 +1,4 @@
+import {derivedMeshRecord} from './derived-solid.js';
 export const PHYSICAL_DIMENSION_FIELDS=Object.freeze(['flangeOdMm','flangeThicknessMm','flangeBoreMm','faceToFaceMm','branchOdMm','wallThicknessMm','branchWallThicknessMm','reducerSmallOdMm','reducerSmallWallThicknessMm','flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm','flangeBoltCircleMm','flangeBoltHoleMm','flangeBoltCount','valveBodyOdMm','valveBoreMm','valveEndOdMm','valveBodyLengthMm','valveEndLengthMm','supportPlateLengthMm','supportPlateWidthMm','supportPlateThicknessMm']);
 const own=(o,k)=>Object.hasOwn(o||{},k);
 const positive=v=>{const n=Number(v);return Number.isFinite(n)&&n>0?n:null;};
@@ -25,6 +26,7 @@ export function physicalGeometryFields(values={}){
  for(const key of ['valveSections','valveTrimSections']){const sections=own(values,key)?values[key]:values.custom?.[key];if(typeof sections==='string'&&sections.trim())out[key]=sections;}
  const valveClock=own(values,'valveSectionClockDeg')?values.valveSectionClockDeg:values.custom?.valveSectionClockDeg;if(valveClock!==null&&valveClock!==undefined&&valveClock!==''&&Number.isFinite(Number(valveClock)))out.valveSectionClockDeg=Number(valveClock);
  for(const key of ['reducerAxis','fittingRadialReference','supportPlateNormal','supportPlateLengthDirection']){const axis=own(values,key)?values[key]:values.custom?.[key];if(axis&&[axis.x,axis.y,axis.z].every(Number.isFinite)&&Math.hypot(axis.x,axis.y,axis.z)>0)out[key]={x:axis.x,y:axis.y,z:axis.z};}
+ const solid=derivedMeshRecord(values.solidMesh);if(solid)out.solidMesh=solid;
  return out;
 }
 

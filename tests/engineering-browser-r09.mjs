@@ -243,6 +243,25 @@ try{
    return {vertices,triangles:jacket.geometry.index.count/3,exportedJackets:jackets.length,analysisJackets:snapshot.entities.filter(e=>e.type==='INSULATION').length};
   }finally{renderer.dispose();client.dispose();}
  });console.log('C05_LIVE_JACKET '+JSON.stringify(jacketRun));
+ const solidRun=await page.evaluate(async()=>{
+  const {SceneRenderer}=await import('/js/renderer/scene-renderer.js'),{buildMesh,buildLabel}=await import('/domains/piping/geometry-builder.js'),{captureSolidContactSnapshot,solidSnapshotTransfers}=await import('/js/renderer/engineering-solid-snapshot.js'),{createRouteEngine}=await import('/editor/route-engine.js'),{attachSolidContactAction}=await import('/js/ui/engineering-solid-contact-panel.js'),{exportSceneToGLB}=await import('/js/glb/exportSceneToGLB.js');
+  const engine=createRouteEngine({liveAuthority:{}}),renderer=new SceneRenderer(document.getElementById('canvas')),domain={name:'piping',buildMesh,buildLabel,buildSymbol:()=>null},host=document.createElement('div');document.body.append(host);
+  const make=(id,x)=>({id,type:'SUPPORT',geometry:{origin:{x,y:0,z:0},supportProfile:'BOX_ASSEMBLY',supportPlateAzimuthDeg:0,supportAssemblySections:'0,0,0,200,200,200'},attributes:{},metadata:{}});
+  const source=[make('support-a',0),make('support-b',100)];
+  let dispose;const wait=async predicate=>{const until=performance.now()+15000;while(!predicate()&&performance.now()<until)await new Promise(r=>setTimeout(r,20));if(!predicate())throw Error('Derived solid UI publication timed out: '+host.textContent);};
+  try{
+   await engine.executeAsync({type:'ADD_AUTHORED_COMPONENTS',payload:{components:source},meta:{source:'browser-test'}});
+   dispose=attachSolidContactAction(host,{getSnapshot:current=>captureSolidContactSnapshot(engine.getInlineComponents(),domain,null,{isCurrent:current}),getModel:()=>engine.getState().model,isCurrent:()=>true,commitSolid:(component,isCurrent)=>engine.executeAsync({type:'ADD_AUTHORED_COMPONENTS',payload:{components:[component]},meta:{source:'solid-boolean'}},{isCurrent})});
+   host.querySelector('button').click();await wait(()=>[...host.querySelectorAll('button')].some(b=>b.textContent==='Add derived solid'&&!b.disabled));
+   [...host.querySelectorAll('button')].find(b=>b.textContent==='Add derived solid').click();await wait(()=>engine.getInlineComponents().length===3);
+   const c=engine.getInlineComponents()[2];if(c.type!=='DERIVED-SOLID')throw Error('Wrong derived object type');
+   renderer.applyVisualProfile('3d');renderer.loadComponents(engine.getInlineComponents(),domain,true);renderer.renderNow();const root=[...renderer._componentRoots.roots.get(c.id)].find(n=>n.isMesh);if(!root?.geometry.userData.physicalSolid)throw Error('Derived solid not physical in real viewer');
+   const blob=await exportSceneToGLB([renderer._meshGroup]),buf=await blob.arrayBuffer(),view=new DataView(buf),json=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,view.getUint32(12,true))));if(!json.nodes.some(n=>n.extras?.compId===c.id))throw Error('Derived solid missing GLB export');
+   if(!await engine.undoAsync()||engine.getInlineComponents().length!==2||!await engine.redoAsync()||engine.getInlineComponents().length!==3)throw Error('Derived solid history failed');
+   return {operands:2,derived:1,triangles:root.geometry.index.count/3,glbBytes:blob.size};
+  }finally{dispose?.();host.remove();renderer.dispose();engine.dispose();}
+ });console.log('C10_LIVE_DERIVED_SOLID '+JSON.stringify(solidRun));
+
 
  const propertyPages=await page.evaluate(async()=>{
   const {createRouteEngine}=await import('/editor/route-engine.js'),{attachPropertySchema}=await import('/js/ui/engineering-property-schema.js'),{createRuntimeSettings}=await import('/core/engineering/runtime-settings.js');const engine=createRouteEngine(),settings=createRuntimeSettings();settings.update({propertyEditorPageSize:10});const anchor=document.createElement('button');document.body.append(anchor);let dispose;

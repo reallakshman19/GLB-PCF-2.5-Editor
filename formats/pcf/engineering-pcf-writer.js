@@ -22,6 +22,7 @@ export function writeEngineeringPcf(graph){
   if(!runBore&&['PIPE','TEE','VALVE','FLANGE','REDUCER','ELBOW','BEND'].includes(type))warnings.push(c.id+': bore unavailable');
   if(type==='TEE'&&(!branch||!branchBore))warnings.push(c.id+': branch geometry or bore unavailable');
   if(attrs['ENGINEERING-WARNING'])warnings.push(c.id+': '+attrs['ENGINEERING-WARNING']);
+  if(originalType==='DERIVED-SOLID')warnings.push(c.id+': derived solid stored in application ENGINEERING-GEOMETRY extension; external PCF readers may not reconstruct mesh');
   const entry=[type],add=(k,v)=>{if(v!==null&&v!==undefined&&v!=='')entry.push('    '+k+' '+clean(v));};
   // Preserve actual coordinates and never synthesize an absent endpoint.
   if(a)add('END-POINT',point(a)+(runBore?' '+runBore:''));

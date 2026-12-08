@@ -7,7 +7,7 @@ import {applyRouteRecordDelta} from './route-record-delta.js';
 const present=v=>v!==undefined&&v!==null&&v!=='';
 function addComponent(buckets,c){
  const a=c.attributes||{},g=c.geometry||{},type=String(c.type||'UNKNOWN');
- if(type==='GUIDE'||type==='LINE_GUIDE'||type==='SPLINE_GUIDE')return;
+ if(type==='GUIDE'||type==='LINE_GUIDE'||type==='SPLINE_GUIDE'||type==='DERIVED-SOLID')return;
  const row={type,size:a.SIZE??a.BORE??g.bore??'',schedule:a.SCHEDULE??'',pipingClass:a['PIPING-CLASS']??'',material:a.MATERIAL??'',insulation:a['INSULATION-SPEC']??'',preset:a['SUPPORT-KIND']??a.SUBTYPE??''};
  const key=JSON.stringify(Object.values(row));
  let current=buckets.get(key);

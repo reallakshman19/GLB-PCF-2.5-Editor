@@ -1,9 +1,9 @@
 import {solidSnapshotTransfers} from '../renderer/engineering-solid-snapshot.js';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
-export function attachSolidContactAction(container,{getSnapshot,scheduler,isCurrent,settings}){
+export function attachSolidContactAction(container,{getSnapshot,scheduler,isCurrent,settings,commitSolid,getModel}){
  if(!getSnapshot)return ()=>{};
  const button=el('button','Detailed fitting / equipment contacts'),summary=el('p',''),body=el('div');
- container.append(button,summary,body);let worker=null,cancel=null,release=null,closed=false,epoch=0,timer=null,busy=false,booleanButtons=[];
+ container.append(button,summary,body);let worker=null,cancel=null,release=null,closed=false,epoch=0,timer=null,busy=false,booleanButtons=[],capturedModel=null;
  const dispose=()=>{closed=true;epoch++;clearTimeout(timer);worker?.terminate();worker=null;cancel?.();release?.();};
  button.onclick=async()=>{
   if(busy||closed)return;
@@ -11,7 +11,7 @@ export function attachSolidContactAction(container,{getSnapshot,scheduler,isCurr
   const id=++epoch,current=()=>!closed&&id===epoch&&isCurrent();
   button.disabled=true;summary.textContent='Preparing solid geometry snapshot…';body.replaceChildren();
   try{
-   const snapshot=await getSnapshot(current);if(!current())return;
+   capturedModel=getModel?.();const snapshot=await getSnapshot(current);if(!current())return;
    const snapshotWarnings=snapshot.warnings||[];summary.textContent='Analyzing actual tessellated solid surfaces…';
    const dispatch=done=>{
     release=done;
@@ -27,15 +27,16 @@ export function attachSolidContactAction(container,{getSnapshot,scheduler,isCurr
   }catch(e){if(current()){summary.textContent=e.message;button.disabled=false;busy=false;}}
  };
  function finish(keep=false){clearTimeout(timer);timer=null;if(!keep){worker?.terminate();worker=null;}release?.();release=null;cancel=null;busy=false;button.disabled=false;for(const b of booleanButtons)b.disabled=!worker;}
- function exportBoolean(row,operation,status){
+ function exportBoolean(row,operation,status,addToModel=false){
   if(busy||!worker||closed)return;busy=true;button.disabled=true;for(const b of booleanButtons)b.disabled=true;
   const id=++epoch,current=()=>!closed&&id===epoch&&isCurrent(),policy=settings?.get();status.textContent='Computing '+operation+' on the captured physical pair…';
   const dispatch=done=>{release=done;try{
-   worker.onmessage=({data:m})=>{if(!current()||m.id!==id)return;finish(!m.error);if(m.error||m.warning){status.textContent=m.error||m.warning;return;}
-    const url=URL.createObjectURL(new Blob([m.obj],{type:'text/plain'})),a=el('a');a.href=url;a.download='solid-'+operation+'.obj';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);status.textContent='Export requested: '+m.triangles+' triangles · '+m.volumeM3.toPrecision(6)+' m³; source model unchanged';};
+   worker.onmessage=async({data:m})=>{if(!current()||m.id!==id)return;if(m.error||m.warning){finish(!m.error);status.textContent=m.error||m.warning;return;}
+    if(addToModel){try{const stale=!!getModel&&getModel()!==capturedModel;if(stale)m.component.metadata.warnings.push('Source model changed since capture; retained captured geometry');const saved=await commitSolid(m.component,current);if(current())status.textContent=saved?'Added independent derived solid: '+m.triangles+' triangles · '+m.volumeM3.toPrecision(6)+' m³; operands retained'+(stale?' · Captured earlier model':''):'Derived solid not added';}catch(e){if(current())status.textContent=e.message;}finally{finish(true);}return;}
+    finish(true);const url=URL.createObjectURL(new Blob([m.obj],{type:'text/plain'})),a=el('a');a.href=url;a.download='solid-'+operation+'.obj';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);status.textContent='Export requested: '+m.triangles+' triangles · '+m.volumeM3.toPrecision(6)+' m³; source model unchanged';};
    worker.onerror=e=>{finish();if(current())status.textContent=e.message||'Boolean worker unavailable';};
    timer=setTimeout(()=>{finish();if(current())status.textContent='Boolean response timed out; source model unchanged';},policy?.solidContactTimeoutMs??60000);
-   worker.postMessage({id,kind:'boolean',operation,a:row.entityId,b:row.otherId,options:{tolerance:(policy?.solidBooleanToleranceMicrometres??1)*1e-6,maxWork:policy?.solidBooleanMaxWork??2000000}});
+   worker.postMessage({id,kind:'boolean',operation,a:row.entityId,b:row.otherId,...(addToModel?{output:'component',componentId:'solid-'+crypto.randomUUID()}:{}),options:{tolerance:(policy?.solidBooleanToleranceMicrometres??1)*1e-6,maxWork:policy?.solidBooleanMaxWork??2000000}});
   }catch(e){finish();status.textContent=e.message;}};
   if(scheduler){scheduler.markInteractive();cancel=scheduler.acquire({priority:1,background:false,service:'solid-boolean'},dispatch);}else dispatch(()=>{});
  }
@@ -43,10 +44,10 @@ export function attachSolidContactAction(container,{getSnapshot,scheduler,isCurr
   summary.textContent=result.objects+' solids · '+result.pairs+' candidate pairs · '+result.triangleTests+' triangle tests'+(result.partial?' · Partial scan: analysis budget reached':'')+' · '+result.excluded.length+' excluded entries';
   body.append(el('p','Surface-contact and closed-shell containment screening of rendered tessellation. Connected contacts may be intentional. Open, non-manifold or ambiguous shells cannot establish containment. Closed convex solids use clipped intersection volume; supported non-convex closed tessellations use signed tetrahedral integration. Unresolved volumes may report a bounded cell estimate; unresolved boundary cells remain in the upper estimate. Assumes valid non-self-intersecting tessellation, not certified engineering clearance.'));
   body.append(el('p',Object.entries(result.counts).map(([k,v])=>k+': '+v).join(' · ')||'No surface contacts found in checked pairs'));
-  const operation=el('select'),status=el('p','Boolean result is a separate OBJ in scene metres; operands are not modified.');
+  const operation=el('select'),status=el('p','Export OBJ or add an independent, undoable derived solid. Original operands remain unchanged; derived copies are excluded from piping material inventory.');
   for(const [value,label] of [['intersection','Intersection'],['union','Union'],['difference','Component minus other component']]){const o=el('option',label);o.value=value;operation.append(o);}body.append(operation,status);
   const table=el('table'),header=el('tr');for(const h of ['Finding','Component','Other component','Intersection volume (m³)','Boolean output'])header.append(el('th',h));table.append(header);body.append(table);
-  let offset=0;const more=el('button','Show next 100');const add=()=>{for(const row of result.rows.slice(offset,offset+100)){const tr=el('tr');for(const k of ['code','entityId','otherId'])tr.append(el('td',String(row[k])));tr.append(el('td',row.intersectionVolumeM3==null?(row.intersectionEstimate?row.intersectionEstimate.lowerM3.toPrecision(4)+' – '+row.intersectionEstimate.upperM3.toPrecision(4)+' (estimate)':(row.volumeReason||'Not quantified')):row.intersectionVolumeM3.toPrecision(6)+(row.intersectionBasis?' ('+row.intersectionBasis+')':'')));const action=el('td');if(!row.volumeReason){const exportBtn=el('button','Export OBJ');exportBtn.onclick=()=>exportBoolean(row,operation.value,status);booleanButtons.push(exportBtn);exportBtn.disabled=busy||!worker;action.append(exportBtn);}else action.textContent='Physical dimensions unresolved';tr.append(action);table.append(tr);}offset+=100;more.hidden=offset>=result.rows.length;};more.onclick=add;add();body.append(more);
+  let offset=0;const more=el('button','Show next 100');const add=()=>{for(const row of result.rows.slice(offset,offset+100)){const tr=el('tr');for(const k of ['code','entityId','otherId'])tr.append(el('td',String(row[k])));tr.append(el('td',row.intersectionVolumeM3==null?(row.intersectionEstimate?row.intersectionEstimate.lowerM3.toPrecision(4)+' – '+row.intersectionEstimate.upperM3.toPrecision(4)+' (estimate)':(row.volumeReason||'Not quantified')):row.intersectionVolumeM3.toPrecision(6)+(row.intersectionBasis?' ('+row.intersectionBasis+')':'')));const action=el('td');if(!row.volumeReason){const exportBtn=el('button','Export OBJ');exportBtn.onclick=()=>exportBoolean(row,operation.value,status);booleanButtons.push(exportBtn);exportBtn.disabled=busy||!worker;action.append(exportBtn);if(commitSolid){const addBtn=el('button','Add derived solid');addBtn.onclick=()=>exportBoolean(row,operation.value,status,true);booleanButtons.push(addBtn);addBtn.disabled=busy||!worker;action.append(addBtn);}}else action.textContent='Physical dimensions unresolved';tr.append(action);table.append(tr);}offset+=100;more.hidden=offset>=result.rows.length;};more.onclick=add;add();body.append(more);
   if(result.volumeUnchecked)body.append(el('p',result.volumeUnchecked+' intersection volumes unquantified (unresolved dimensions, non-convex/open shell or analysis budget)'));
   if(result.containmentUnchecked)body.append(el('p',result.containmentUnchecked+' containment checks inconclusive (open/non-manifold or ambiguous shell)'));
   if(result.omittedRows)body.append(el('p',result.omittedRows+' additional contact pairs not listed'));

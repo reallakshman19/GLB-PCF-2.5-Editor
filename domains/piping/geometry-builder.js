@@ -1,3 +1,4 @@
+import {buildDerivedSolid} from '../../geometry/derived-solid-mesh.js';
 import {buildSupportPlate} from '../../geometry/support-plate-mesh.js';
 import * as THREE from 'three';
 import { toThree, SCALE } from '../../geometry/pipe-geometry.js';
@@ -317,6 +318,7 @@ const MESH_DISPATCH = {
 };
 
 export function buildMesh(comp, theme, options = {}) {
+  if(comp.type==='DERIVED-SOLID')return buildDerivedSolid(comp,theme);
   const visualProfile = resolveVisualProfile({
     visualProfile: options.visualProfile,
     lineDiagram: options.lineDiagram,

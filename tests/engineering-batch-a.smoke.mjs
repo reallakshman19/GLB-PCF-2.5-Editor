@@ -421,3 +421,21 @@ test('C06 transformed physical frames survive native PCF without re-deriving wor
  const rows=c08Parse(c08Write(c08Ceg([c,support]).graph).text,{info(){},warn(){},error(){},count(){return 0;}});
  for(const fixture of [c,support]){const actual=rows.find(r=>r.id===fixture.id);assert.ok(actual);for(const [k,v] of Object.entries(fixture.geometry))assert.deepEqual(actual.geometry[k],v,k);}
 });
+
+import {createDerivedSolid,derivedSolidVolume} from '../core/engineering/derived-solid.js';
+import {createProject as solidProject,serializeProject as serializeSolid,parseProject as parseSolid} from '../core/engineering/project-format.js';
+test('C10 independent Boolean solid is undoable, portable and excluded from piping inventory',async()=>{
+ const result=solidMeshBoolean(c04Box(10000,10000,10000,10002,10002,10002),c04Box(10001,10001,10001,10003,10003,10003),'intersection');
+ const c=createDerivedSolid(result,{id:'derived-1',operation:'intersection',a:'a',b:'b'});assert.ok(c);assert.ok(Math.abs(derivedSolidVolume(c.geometry.solidMesh)-1)<1e-8);
+ const e=createRouteEngine({liveAuthority:{workerFactory:batchBLiveWorker}});try{
+  e.createPolyline([{x:0,y:0,z:0},{x:1000,y:0,z:0}],{odMm:100,wallThicknessMm:5});const before=e.getState().model;
+  await e.executeAsync({type:'ADD_AUTHORED_COMPONENTS',payload:{components:[c]},meta:{source:'test'}});
+  assert.equal(e.getRoutes()[0],before.routes[0]);assert.deepEqual(e.getInlineComponents()[0],c);
+  const restored=parseSolid(serializeSolid(solidProject(e.getState()))).project.model;assert.deepEqual(restored.components[0],c);
+  const rows=c08Parse(c08Write(c08Ceg([c]).graph).text,{info(){},warn(){},error(){},count(){return 0;}});assert.equal(rows[0].type,'DERIVED-SOLID');assert.deepEqual(rows[0].geometry.solidMesh,c.geometry.solidMesh);assert.deepEqual(rows[0].geometry.origin,c.geometry.origin);
+  const inventory=new AppendInventory();inventory.updateRoute(before.routes[0]);inventory.updateInline([c]);assert.equal(inventory.result().componentCount,1);
+  assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,before);assert.equal(await e.redoAsync(),true);assert.deepEqual(e.getInlineComponents()[0],c);
+ }finally{e.dispose();}
+ assert.equal(createDerivedSolid(solidMeshBoolean(c04Box(0,0,0,1,1,1),c04Box(2,2,2,3,3,3),'intersection'),{id:'empty',a:'a',b:'b',operation:'intersection'}),null);
+ assert.equal(derivedSolidVolume({...c.geometry.solidMesh,indices:c.geometry.solidMesh.indices.slice(3)}),null);
+});

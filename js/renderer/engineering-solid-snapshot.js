@@ -30,7 +30,7 @@ export async function captureSolidContactSnapshot(components,domain,referenceRoo
  }
  const pipeIds=new Map();
  function pipeId(c){const key=pipeShapeKey(c);if(!pipeIds.has(key)){const g=unitPipeGeometry(c);try{pipeIds.set(key,recordGeometry(g));}finally{g.dispose();}}return pipeIds.get(key);}
- const supported=new Set(['PIPE','VALVE','FLANGE','FLANGE_PAIR','TEE','EQUAL-TEE','REDUCING-TEE','REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER','ELBOW','BEND','OLET','CAP','EQUIPMENT','SUPPORT']);
+ const supported=new Set(['PIPE','VALVE','FLANGE','FLANGE_PAIR','TEE','EQUAL-TEE','REDUCING-TEE','REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER','ELBOW','BEND','OLET','CAP','EQUIPMENT','SUPPORT','DERIVED-SOLID']);
  const deferred=[],warnings=[];
  function describe(c){const g=c.geometry||{};return {id:c.id,type:c.type,routeId:c.attributes?.ROUTE_ID||c.metadata?.routeId||null,ports:[g.ep1,g.ep2,g.bp].filter(p=>p&&[p.x,p.y,p.z].every(Number.isFinite))};}
  function local(c){const {id,type,routeId,ports}=describe(c);let root;try{root=domain.buildMesh(c,'NavisDark',{visualProfile:'3d'});if(root)collect(root,id,type,routeId,ports);else excluded.push({id,reason:'No solid builder'});}catch(e){excluded.push({id,reason:e.message});}finally{root?.traverse(n=>{n.geometry?.dispose?.();if(Array.isArray(n.material))n.material.forEach(m=>m.dispose?.());else n.material?.dispose?.();});}}
