@@ -88,7 +88,7 @@ export class SceneRenderer {
     this._lastCadModel = null;
     this._activeHeatmapField = 'none';
     this._selectedEntityIds = [];
-    this._previewOwner = 'hud';this._renderDirty=true;this._lastHudPreviewState=null;this._externalOverlays=new Set();this._engineeringFrames=0;this._cameraRevision=new EngineeringCameraRevision();
+    this._previewOwner = 'hud';this._renderDirty=true;this._lastHudPreviewState=null;this._externalOverlays=new Set();this._cadOnlyOverlays=new Set();this._engineeringFrames=0;this._cameraRevision=new EngineeringCameraRevision();
     this._contextLost = false; this._lastViewportW = 0; this._lastViewportH = 0;
     this._cadTextAtlas = new CadTextAtlas(THREE, { maxTextureSize: this._renderer?.capabilities?.maxTextureSize || 4096 });
     this._detachContextRecovery = attachWebGLContextRecovery(this._renderer.domElement, {
@@ -183,7 +183,7 @@ export class SceneRenderer {
   }
 
   loadComponents(components, domain, autoFit = true) {
-    this._isCadMode = false;
+    this._isCadMode = false;this._syncCadOverlays();
     this._lastCadModel = null;
     this._lastComponents = components;
     this._lastDomain = domain;
@@ -257,7 +257,7 @@ export class SceneRenderer {
   }
 
   async loadGLB(url) {
-    this._isCadMode = false;
+    this._isCadMode = false;this._syncCadOverlays();
     this._applyControlsForProfile(this._visualProfile);
     return new Promise((resolve, reject) => {
       new GLTFLoader().load(url, (gltf) => {
@@ -284,7 +284,7 @@ export class SceneRenderer {
 
   renderCadModel(renderModel, options = {}) {
     this.clear({keepReference:true});
-    this._isCadMode = true;
+    this._isCadMode = true;this._syncCadOverlays();
     this._lastCadModel = renderModel;
     this._lastComponents = null;
     this._lastDomain = null;
@@ -316,7 +316,7 @@ export class SceneRenderer {
     return cadGroup;
   }
 
-  async loadReferenceGLB(reference){const ok=await this._glbReference.load(reference);if(ok){this._isCadMode=false;this.fitAll();}return ok;}
+  async loadReferenceGLB(reference){const ok=await this._glbReference.load(reference);if(ok){this._isCadMode=false;this._syncCadOverlays();this.fitAll();}return ok;}
   clearReferenceGLB(){this._glbReference.clear();}
   clear({keepReference=false}={}) {
     this._liveFittings?.clear();
@@ -542,8 +542,12 @@ export class SceneRenderer {
   setGridVisible(visible) { this._renderDirty=true;this._grid.setVisible(visible); }
   getLastCadModel() { return this._lastCadModel; }
   getThree() { return THREE; }
-  addOverlayGroup(group) { if(group?.isObject3D){this._externalOverlays.add(group);this._scene.add(group);this._renderDirty=true;} }
-  removeOverlayGroup(group) { if(group?.isObject3D){this._externalOverlays.delete(group);this._scene.remove(group);this._renderDirty=true;} }
+  // CAD-owned WebGL overlays do not require continuous piping frames or CSS label traversal.
+  addOverlayGroup(group,{cadOnly=false}={}) {if(group?.isObject3D){this._externalOverlays.add(group);if(cadOnly){this._cadOnlyOverlays.add(group);group.visible=this._isCadMode;}this._scene.add(group);this.invalidatePresentation();}}
+  removeOverlayGroup(group) {if(group?.isObject3D){this._externalOverlays.delete(group);this._cadOnlyOverlays.delete(group);this._scene.remove(group);this.invalidatePresentation();}}
+  _syncCadOverlays(){for(const group of this._cadOnlyOverlays)group.visible=this._isCadMode;}
+  hasPipingOverlays(){return this._externalOverlays.size>this._cadOnlyOverlays.size;}
+  invalidatePresentation(){this._renderDirty=true;this._labelPublication.invalidate();}
 
   updateHudPreview(hudState) {
     if(this._lastHudPreviewState===hudState&&this._previewOwner!=='cad-draft')return;
@@ -568,7 +572,7 @@ export class SceneRenderer {
       this.updateHudPreview(hudState);
     }
     // Preserve continuous rendering for native CAD, imported-only scenes and external overlays.
-    const demandDriven=!this._isCadMode&&this._pipeBatches.size>0&&!this._externalOverlays.size&&this._previewOwner!=='cad-draft';
+    const demandDriven=!this._isCadMode&&this._pipeBatches.size>0&&!this.hasPipingOverlays()&&this._previewOwner!=='cad-draft';
     if(!demandDriven||this._renderDirty||cameraChanged)this.renderNow();
   }
 }

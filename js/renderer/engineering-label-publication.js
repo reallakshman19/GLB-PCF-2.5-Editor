@@ -12,7 +12,7 @@ export class EngineeringLabelPublication{
  invalidate(){this.dirty=true;}
  clear(dispose){for(const label of this.supports.values())if(label.parent!==this.group)dispose(label);this.supports.clear();this.active.clear();this.camera.invalidate();this.dirty=true;this.policy=null;this.stats.mounted=0;}
  update(renderer,protectedIds){
-  const dedicated=!renderer._isCadMode&&!renderer._externalOverlays.size&&renderer._lastDomain?.name==='piping';
+  const dedicated=!renderer._isCadMode&&!renderer.hasPipingOverlays()&&renderer._lastDomain?.name==='piping';
   const camera=renderer._camera,w=renderer._lastViewportW,h=renderer._lastViewportH,visible=this.group.visible;
   const spacing=renderer._engineeringSettings?.get().supportLabelSpacingPx??RUNTIME_SETTINGS.supportLabelSpacingPx.initial;
   const previous=this.policy,changed=!previous||previous.dedicated!==dedicated||previous.w!==w||previous.h!==h||previous.visible!==visible||previous.spacing!==spacing||previous.ids.size!==protectedIds.size||[...protectedIds].some(id=>!previous.ids.has(id));
