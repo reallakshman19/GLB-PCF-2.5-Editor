@@ -9,16 +9,16 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | bb43ed9d1cafe8c1898d9003338dd212534679d3 (tested parent; this commit adds IR01 correction) |
-| Current stage | G03-D4/E4 Stage 17D — ownership review corrective test |
-| Last completed stage | Stage 17C production runtime/renderer 338/338; prior Windows original OBJ test passed; extended Windows test rerun pending |
-| Engineering | Incident folds, heterogeneous indexed mesh/prism unions, canonical local delta capture, configurable retained worker memory and selected pair recapture implemented |
-| Validation | bb43ed9d 276/276 runtime + 62/62 renderer; extended browser pending; this correction pending exact-head CI |
-| Current blocker | No operational blocker; distinct IR reviewer not yet assigned; absolute peak heap not measured |
-| Exact next action | Reconcile exact-head CI; separate reviewer Stage 1 cold return then Stage 2 candidate review; stress peak memory and native streaming |
+| Reviewed HEAD | 1c0f8b081a9b3fa7faa0ee699e4a9f7be4c75580 (producer code inspected; subsequent report-only commit preserves code) |
+| Current stage | OnBoard IR Stage 2 — independent candidate reconciliation, corrective scope identified |
+| Last completed stage | Stage 1 native return #issuecomment-7528214617; Stage 2 exact-head source-function numerical replay |
+| Engineering | Four priority streams reconciled; incident tolerance halo and mutable mesh transport defect survive; structural locality, peak memory and shared union reuse incomplete |
+| Validation | Exact producer head runtime/Windows/CAD/Phase/package checks successful; independent direct module cases below; full application independent replay NOT_RUN |
+| Current blocker | No operational gate; production corrections require separate Owner authorization per Stage 2 assignment; independent full-app checkout unavailable in current sandbox |
+| Exact next action | Owner authorizes cohesive A/B and C/D corrective batches on PR29; execute full three-level and mixed-model benchmarks, no merge |
 
 ### Handover in 60 seconds
-G03-D4/E4 production code implemented. 08ec8d3 runtime and renderer 338/338; 08ec8d3 extended Windows failed because diagnostics overlaid Runtime settings. bb43ed9d corrects test navigation, 338/338, Windows pending at inspection. Stage 17D source review found missing last-reference retirement check; corrective regression added. Model/edit/save/export remain available, numerical uncertainty advisory. Do not infer full application O(delta), peak heap cap or independent acceptance. Highest remaining risk: initial capture memory and arbitrary mixed-solid numerical robustness. Separate OnBoard IR reviewer must derive Stage 1 from original source before opening candidate. No merge.
+Stage 1 was recorded before candidate inspection. Exact producer head 1c0f8b08 remains open; original crossing shell and independently derived heterogeneous union cases pass direct function replay, but the 8× tolerance halo misses a real crossing and same-object geometry mutation sends stale worker coordinates. Canonical transport supports sparse deltas; structural topology and inline group changes can still scan/rebuild widely. Worker release bounds retained raw mesh after analysis, not peak memory. Next: Owner-authorized production corrections to geometry semantics, asset versions, dependency publication and bounded working memory. No new operational gate or merge. Full browser/native/scaling verification remains unexecuted independently.
 
 ## 1. Mission and engineering intent
 Preserve physical connectivity and deterministic transactions while eliminating unnecessary work during local edits at large model scale. Reuse current authority, command kernels, dependency hints and history contract; retain legacy input compatibility until callers are reconciled. Do not invent engineering dimensions, add operational gates, or change CI requirements. No merge authorization.
@@ -277,3 +277,67 @@ Hand arithmetic reconciliation: two 100×100×20 mm plates, offset 50 mm, union 
 For the Owner to send to a different reviewer without this report, implementation diff, candidate results or expected values: follow Common skills/agent-work/onboard-ir. Scope G03-D4/E4, baseline 0f23eabc75e7cb8c59878d0498adb923c1ce9147, original Owner R02 source (verify custody/hash), explicit no-merge instruction. Stage 1: derive topology, multi-material union ownership, canonical invalidation and memory lifetime from baseline and original source; choose at least 3 critical and 2 general falsifiers with independent expected results per workstream. Return sealed Stage 1 in PR #29 before requesting candidate exposure. Stage 2: review actual latest head against sealed expectations, all three levels, actual browser and native outputs, preserve contradictory evidence and classify gaps. Reviewer must declare prior exposure and independence. No independent verdict claimed until actual distinct reviewer return.
 
 Next actions: (1) exact-head CI + distinct reviewer 4 workstreams × 3 levels, at least 20 independently derived checks; (2) peak-work memory/streamed I/O and 10k/100k/500k/1m scale with p95 and actual heap measurement rather than more feature additions. No merge.
+
+
+## OnBoard IR Stage 2 — 2026-12-08, source-first reconciliation
+**Independent expectation record:** https://github.com/reallakshman19/GLB-PCF-2.5-Editor/pull/29#issuecomment-7528214617 (recovered before candidate inspection). Original R02 raw SHA-256 independently rechecked: 8af38227b49fbe663697e40fa93f63167d86a837627be5bcf93f8c3f95fe2c8a. Candidate exact head 1c0f8b081a9b3fa7faa0ee699e4a9f7be4c75580, branch work/engineering-e00-e04-runtime, base da3d65508b654a30d6d787ca9f219bb78349c164, 299 changed files, open. Prior contextual exposure disclosed, not a certified separate-principal cold review. Read-only production code at this stage; this work-report update is documentation only. Owner authorization for production fixes not inferred from conditional assignment. No merge.
+
+### Independent executed checks (actual pinned production modules, import/export bindings adapted for isolated execution)
+Numerical expectations are analytical geometry, not producer fixtures. Tolerance for assembly comparisons 1e-6 relative to max(1, expected); incident tests weld eps 1e-7 m. No mock of numerical kernels. PASS means only specified function observation; not application integration.
+| ID | Expected | Actual | Result |
+|---|---|---|---|
+| A-C1 | crossing six-face bipyramid rejected | rejected | PASS |
+| A-C2 | coplanar shared-vertex overlap detected | true | PASS |
+| A-C3 | transverse shared-vertex crossing detected | true | PASS |
+| A-G1 | legal shared edge exempt | false (no excess) | PASS |
+| IR-A02 / A-X1 | crossing extends 4.24 eps beyond shared vertex | false | FAIL |
+| A-G2 open | missing cube face rejected | null | PASS |
+| IR-A03 / A-X2 | collapsed extra face diagnosed or repair provenance | silently accepted one shell | FAIL (diagnostic contract; material volume may remain valid) |
+| A-G2 cavity | 26 m³ | 26 | PASS |
+| B binary | union 12 m³, 32 m² | 12,32.000000000000014 | PASS |
+| B-C1 | 12 m³,32 m²,42200 kg known,4 m³ conflict | matched, total null | PASS |
+| B-C1 reverse | same | matched | PASS |
+| B-C2 | 3 m³,14 m²,9200 kg known,1.5 m³ conflict | matched | PASS |
+| B-C3 | 12 m³,32 m²,94200 kg | matched | PASS |
+| B-G1 isolated rotation | 2 m³,10 m²,15700 kg | matched | PASS |
+| B-G2 cavity | 26 m³,60 m² total boundary,204100 kg | matched | PASS (external-accessible area not separate) |
+| B-X unknown density | null total,8 m³ unknown | matched | PASS |
+| B-G1 perforated | 8 m³,32 m²,62800 kg | matched | PASS |
+| B-G1 concave | 3 m³,14 m²,23550 kg | matched | PASS |
+| B-X rotated intersect | two centered 2x2x1 prisms, 45°: overlap 8(sqrt2-1)=3.313708499, union 4.686291501, area 18.745166004, known 7240.375336 kg | matched | PASS |
+| B-X rotated reverse | same | matched | PASS |
+| IR-C02 / C-C2 | same geometry object mutated coordinate 1→2 | worker 1; zero bytes | FAIL (conditional on in-place mutation) |
+| C-G1 first delete | shared asset retained | 1 | PASS |
+| C-G1 last delete | asset retired | 0 | PASS |
+| C-G2 stale replay | reject | rejected | PASS |
+| C-X unowned added asset | reject | rejected | PASS |
+| C-C3 explicit link predicate | false,true,false | false,true,false | PASS (predicate only) |
+| D-C1 | raw transfer 3600000 bytes | 3600000 | PASS |
+| D-G pair subset | 2 occurrences,1 shared asset | 2,1 | PASS |
+| D-G1 registry 100 cycles | final refs/assets zero | 200 revisions, max 1 asset, final 0 refs and assets both sides | PASS (not heap) |
+| D-X ambiguous pair | reject duplicate ID | rejected | PASS |
+Additional transport-only 1k/10k/50k/100k cases: full enumeration N, explicit partial input one scanned occurrence, one upsert, 0 new mesh bytes. Not end-to-end capture or wall-clock performance. 30 individually observed checks above, 27 PASS / 3 FAIL; four additional scale observations. Stage-1 case coverage incomplete for C-C1, C-C3 integration, C-G2 integration, D-C2 peak, D-C3 cancellation and D-G2 dense workload; NOT_RUN. Do not count partial predicate/registry evidence as complete 20-case integrated review.
+
+### Findings register (preserve earlier ISS-017 and Stage 1 verdict)
+| ID | Severity | State | Evidence and disposition |
+|---|---|---|---|
+| IR-A01 | Critical | VALIDATED bounded | original bipyramid + coplanar/transverse + legal edge controls now pass; retain candidate implementation as foundation |
+| IR-A02 | Critical | INVESTIGATING | incident-triangle-intersection.js L38: 8× weld halo ignores crossing extending 4.24 eps. A=[(0,0,0),(2e-6,0,0),(0,2e-6,0)], B=[(0,0,0),(3e-7,3e-7,1e-6),(3e-7,3e-7,-1e-6)], eps=1e-7 m; observed false, correct true. Separate welding uncertainty from intersection extent; use scale-aware roundoff on welded simplex, no blanket halo. Test acute/sliver valid cases and large-coordinate transforms. |
+| IR-A03 | Major | INVESTIGATING | closed-shell-containment.js L17 silently discards collapsed faces; explicit diagnostic/repair provenance and vertex-link manifold validation; solid-mesh-boolean.js L18–21 only checks output edge incidence + volume bounds, not self-intersection/cavity geometry. Do not reject valid cleaned source without reason. |
+| IR-B01 | Major | IMPLEMENTED, partial validation | support-solid-assembly.js L44–73 general disjoint partition works on independent 2/3-part, rotated, concave, perforated, cavity and density controls. Per-part contributor sets discarded by material aggregation; externalAreaM2 sums cavity boundary as well. Preserve region ownership and separate outside-accessible vs total boundary. |
+| IR-B02 | Major | INVESTIGATING | supportSolidAssembly recomputes sourceParts + compute every invocation (L75–78); engineering-quantities.js L55 and support-schedule.js L12 plus renderer/export consume same geometry independently. Share immutable version-keyed union geometry/quantity result with bounded caching, rather than second solver. |
+| IR-C01 | Major | IMPLEMENTED, partial | canonical-solid-capture.js L11–18 enumerates all routes/dependency identities, resets whole capture on structural changes; route-group-reconciler.js L28–41 scans changed inline group and all routes. L27 reports changed length as scanned, omitting upstream work. Full topology connectionPairs and exclusions still sent. Reuse authoritative change sets, explicit structural/link deltas and truthful measured upstream counts. Imported fallback remains correct but broad. |
+| IR-C02 | Critical conditional | INVESTIGATING | solid-snapshot-delta.js L12–20 retains WeakMap asset identity; direct same-object changed coordinate remains stale. Production mutability occurrence unestablished. Enforce immutable ownership or explicit asset revision and invalidation; preserve immutable fast path. |
+| IR-D01 | Major | IMPLEMENTED, partial | solid-contact-worker.js L24–27 measures mesh bytes and releases after analysis, not peak initial capture or indexes/scratch; UI release works by design. Retain release feature. Add bounded chunk transport and paged/evictable asset/index ownership, actual peak measurement. |
+| IR-D02 | Major | INVESTIGATING | solid-contact-worker.js L9–16 synchronous Boolean; work scheduler limits active jobs not total allocation; cancellation/peak working memory not independently tested. Implement bounded work units and cancellation/recovery, no edit/save/export gate. |
+| IR-D03 | Major | INVESTIGATING | viewer-tab.js L505 passes getSceneComponents() to captureSolidPairCandidates; full occurrence projection precedes selected-pair capture. Resolve via canonical ID/owner lookup incl insulation and reference namespace, preserve source revision/provenance. |
+
+### R02 and three-level status
+E00 baseline inventory present; E01 scheduler exists, peak/cancel gaps; E02–03 indexed immutable records, worker authority and publication exist but compatibility arrays/paths remain; E04 spatial worker exists, broad topology and overflow costs; E05–06 3D geometry/network transactions present, full authoring parity NOT_RUN; E07 indexed property infrastructure, unknown/fill semantics need runtime reconciliation; E08 support attachment/assembly physical kernels, tested union subset; E09 renderer group diff and instancing, broad traversal persists; E10 viewer integration L505, direct UI replay NOT_RUN; E11 atomic IndexedDB persistence/asset ownership, recovery runtime NOT_RUN; E12 native PCF/UXML/DXF/GLB snapshot paths, third-party output and streaming NOT_RUN; E13 contact, union and MTO functions, defects above; E14 macro/connected edit compatibility paths remain, runtime parity NOT_RUN; E15 retained-memory release and sparse transport improved, peak/lifecycle/scaling NOT_RUN. W01 single live authority; W02 geometry client pooled; W03 spatial worker; W04 property inheritance; W05 support kernels; W06 renderer preparation; W07 contact/inventory workers; W08 project/native IO; W09 project DB/worker; W10 native CAD authority; W11 diagnostics. Logical existence is not performance proof. UI/native L1: source integration and producer Windows check verified; independent running app NOT_RUN (sandbox GitHub DNS unavailable although Chromium installed). L2: direct transport/refcount and identity challenges above; saved/reopened data parity NOT_RUN. L3: analytical numerical checks above; mixed full-app 1k/10k/50k/100k/500k/1m metrics, p95 frame/command/pick, peak memory and cancel NOT_RUN. Original R02 16.7/50/30ms targets unchanged.
+
+### Exact-head producer CI
+https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48135375498 confirmed head 1c0f8b081a9b3fa7faa0ee699e4a9f7be4c75580, completed success; Windows 147722321556 and runtime 147722322181 success. Commit checks: runtime, static packaging, Windows, cad-contracts, Phase 0 success; Pages publish skipped. 277/277 +62/62 counts supplied by producer, not independently executed or log-recounted. Documentation-only update creates new head; these checks remain attached to producer code head, not new report commit.
+
+### Next two substantive engineering tasks
+1. With Owner authorization, A/B cohesive correction: incident robust predicate, explicit degenerate/output topology semantics, contributor-level material ownership and shared versioned union result; rerun all 12+ independent geometry/ownership challenges including acute and large-coordinate cases. Prefer reuse existing kernels to duplicate Boolean engine or tolerance inflation.
+2. C/D cohesive correction: canonical transaction delta through contact capture, link/asset version semantics, direct pair lookup, bounded transport/worker working memory/cancellation. Validate 6 model scales, 100-cycle retention, 3 review levels and exact-head CI; prefer actual integrated performance to more isolated test counts. New reviewer changes are SELF_REVIEW, not independent acceptance. No new PR, no merge.
