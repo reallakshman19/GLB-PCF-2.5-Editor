@@ -22,6 +22,7 @@ export class LiveEngineeringAuthorityClient{
  beforeCompatibilityMutation(){if(this.pending)this.relinquish();}
  syncEnvelope(state){
   if(!this.snapshot||this.snapshot===state)return null;
+  if(this.snapshot.model===state.model&&this.snapshot.history===state.history&&this.snapshot.selection===state.selection)return null;
   const strip=s=>{const {reference,...model}=s.model;return {...s,model};};
   const delta=publishedModelDelta(strip(this.snapshot),strip(state)),history=this.snapshot.history===state.history?null:historyChangeSet(this.snapshot.history,state.history,{compact:true});
   if(!history&&this.snapshot.selection===state.selection&&!Object.keys(delta.collections).length&&!Object.keys(delta.fields).length&&!delta.unset.length)return null;

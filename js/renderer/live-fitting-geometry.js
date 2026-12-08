@@ -39,7 +39,7 @@ export class LiveFittingGeometry{
   if(this.running||this.closed)return;this.running=true;
   try{
    while(this.pending.size&&!this.closed){
-    const size=this.settings?.get().geometryBatchSize??64,entries=[...this.pending.values()].slice(0,size*this.client.pool.capacity()),byId=new Map(entries.map(e=>[e.comp.id,e]));
+    const size=this.settings?.get().geometryBatchSize??64,entries=[],limit=size*this.client.pool.capacity();for(const entry of this.pending.values()){entries.push(entry);if(entries.length>=limit)break;}const byId=new Map(entries.map(e=>[e.comp.id,e]));
     try{for await(const batch of this.client.batches(entries.map(e=>e.comp),{render:true,isCurrent:()=>!this.closed})){
      const records=new Map((batch.records||[]).map(r=>[r.id,r]));
      for(const c of batch.components){const entry=byId.get(c.id);try{this.publish(entry,records.get(c.id),batch.warning);}catch(e){if(this.pending.get(c.id)===entry)this.pending.delete(c.id);appLogger.error('LIVE_GEOMETRY_RENDER',{compId:c.id,message:e.message});}}
