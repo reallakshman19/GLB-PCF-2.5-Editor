@@ -38,7 +38,7 @@ export class StatelessEngineeringPool{
      const posting=performance.now();s.worker.postMessage({...job.payload,type:job.type,id:job.id},job.transfer);job.postMs=performance.now()-posting;
     }catch(e){if(s?.job===job)this.finish(s,e,null,true);else{release();job.reject(e);this.pump();}}
    };
-   try{if(this.scheduler){const background=job.options.background??this.background,priority=job.options.priority??this.priority;if(!background)this.scheduler.markInteractive();job.cancel=this.scheduler.acquire({priority,background,service:this.service},dispatch);}else dispatch(()=>{});}
+   try{if(this.scheduler){const background=job.options.background??this.background,priority=job.options.priority??this.priority;if(!background&&job.options.markInteractive!==false)this.scheduler.markInteractive();job.cancel=this.scheduler.acquire({priority,background,service:this.service},dispatch);}else dispatch(()=>{});}
    catch(e){this.reserved.delete(job);job.reject(e);}
   }}finally{this.pumping=false;}
  }

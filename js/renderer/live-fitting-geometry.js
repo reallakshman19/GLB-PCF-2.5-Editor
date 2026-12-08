@@ -54,7 +54,7 @@ export class LiveFittingGeometry{
      group.entries.push({entry,origin:shape?.origin});
     }
     let awaiting=performance.now();
-    try{if(groups.size)for await(const batch of this.client.batches([...groups.values()].map(g=>g.component),{render:true,isCurrent:()=>!this.closed,policy})){
+    try{if(groups.size)for await(const batch of this.client.batches([...groups.values()].map(g=>g.component),{render:true,visible:true,isCurrent:()=>!this.closed,policy})){
      const arrived=performance.now();this.stats.geometryAwaitMs+=arrived-awaiting;sliceStart=arrived;
      const timing=batch.timing;if(timing){this.stats.geometryQueueMs+=timing.queueMs??0;this.stats.geometryComputeMs+=timing.workerMs??0;this.stats.geometryPostMs+=timing.postMs??0;this.stats.geometryReplyMs+=timing.replyDelayMs??0;}
      const records=new Map((batch.records||[]).map(r=>[r.id,r]));

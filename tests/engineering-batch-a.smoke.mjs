@@ -320,3 +320,23 @@ test('PERF-03 spatial revisions retain canonical route references and authority 
  const removed={...b,segments:b.segments.slice(1)};assert.deepEqual(diffSpatialRouteRecords(b,removed).removedSegments,[{routeId:id,segmentId:b.segments[0].id}]);
  }finally{e.dispose();}
 });
+
+
+import {EngineeringGeometryClient as VisibleGeometryClient} from '../runtime/engineering/geometry-client.js';
+test('IR-F02 visible physical geometry runs beside occupied maintenance without fabricating interaction', {timeout:10000}, async()=>{
+ const settings=createRuntimeSettings(),scheduler=new ConfigurableScheduler({cores:4,memoryGB:8,settings});
+ settings.update({maxWorkers:2,reservedWorkers:1,maxBackground:1,maxGeometryWorkers:2});
+ const workerFactory=()=>{const w=new Worker(new URL('./engineering-worker-thread.mjs',import.meta.url),{workerData:{module:new URL('../runtime/engineering/solid-geometry-worker.js',import.meta.url).href}});const adapter={postMessage:(m,transfer)=>w.postMessage(m,transfer),terminate:()=>w.terminate()};w.on('message',data=>adapter.onmessage?.({data}));w.on('error',error=>adapter.onerror?.(error));return adapter;};
+ const client=new VisibleGeometryClient({scheduler,settings,workerFactory});let release;
+ scheduler.acquire({background:true,service:'recovery'},r=>{release=r;});
+ try{
+  const component={id:'visible-reducer',type:'REDUCER',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:300,y:0,z:0},odMm:200,wallThicknessMm:10,reducerSmallOdMm:100,reducerSmallWallThicknessMm:5}};
+  const maintenance=client.batches([component]);const pending=maintenance.next();
+  assert.equal(scheduler.snapshot().queued,1);assert.deepEqual(scheduler.snapshot().services,['recovery']);
+  const interaction=scheduler.interactiveUntil;
+  const visible=client.batches([component],{render:true,visible:true});const first=await visible.next();
+  assert.equal(first.value.records[0].id,component.id);assert.ok(first.value.records[0].geometries[0].positions.length>0);
+  assert.equal(scheduler.interactiveUntil,interaction);assert.equal(scheduler.snapshot().queued,1);assert.deepEqual(scheduler.snapshot().services,['recovery']);
+  release();release=null;const second=await pending;assert.equal(second.value.records[0].id,component.id);
+ }finally{release?.();client.dispose();scheduler.dispose();}
+});
