@@ -1,4 +1,3 @@
-import {FittingOverview} from './engineering-fitting-overview.js';
 // Direct ownership of authored component roots. Imported GLB/CAD objects may
 // not have this index and continue to use the existing tree lookup.
 export function treeHasComponent(root,id){
@@ -50,6 +49,6 @@ export function attachComponentRoots(renderer,comp,domain,mesh){
     }
     if (label) renderer._labelGroup.add(label);
     for(const root of [mesh,symbol,label])renderer._componentRoots.add(comp.id,root);
-    if(domain.name==='piping'&&renderer._visualProfile==='3d'){renderer._componentRoots.overview||=new FittingOverview(renderer._scene);renderer._componentRoots.overview.add(comp,mesh,symbol);}
+    if(domain.name==='piping'&&renderer._visualProfile==='3d')renderer._componentRoots.overview?.add(comp,mesh,symbol);
   }
 
