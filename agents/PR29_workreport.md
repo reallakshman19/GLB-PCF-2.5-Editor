@@ -9,16 +9,16 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | 1b35978a195a9cb76c4fff403bbb8089593e486b |
-| Current stage | G01 Stage 8 — atomic macro authority |
-| Last completed stage | G01 Stage 7 |
-| Engineering | G01 implementation in progress |
-| Validation | Stage 7: 247/247 and actual Windows passed. Stage 8 initial: 196/197; incorrect assertion of explicit macro route override corrected, exact-head CI pending. |
+| Reviewed HEAD | 3c2c17cebb686a94f37407c83b121849248e8a9d |
+| Current stage | G02 Stage 9 — branch translation and replacement |
+| Last completed stage | G01 Stage 8 |
+| Engineering | G02 implementation in progress; G01 residual debt retained |
+| Validation | Stage 8 exact head: 251/251, all four workflows, actual Windows and independent DXF passed. Stage 9 CI pending. |
 | Current blocker | None; local repository network unavailable, use existing GitHub CI |
-| Exact next action | Reconcile Stage 8 exact-head CI and proceed to G02 connected engineering |
+| Exact next action | Reconcile Stage 9 exact-head CI, then continue oriented fittings and property/restraint propagation |
 
 ### Handover in 60 seconds
-Stage 7 runtime and actual Windows verified. Stage 8 atomic node-support placement shares one command in live and legacy paths, records explicit support port, and orders direct asynchronous macro sessions and scripts. Public ordered arrays and explicitly synchronous compatibility API remain. Highest risk: legacy BM1 metadata parity and undo/redo of compound support placement. Next: exact-head CI and connected engineering G02.
+Stage 8 fully verified. Stage 9 adds connected branch translation bounded by a selected span and in-place replacement retaining existing pipe/port identities. Cycles move the explicit endpoint/rigid group with warning; incompatible nominal dimensions remain warnings. Highest risk: port connectivity and exact history across real worker publication. Next: exact-head CI and G02 oriented fitting/property work.
 
 ## 1. Mission and engineering intent
 Preserve physical connectivity and deterministic transactions while eliminating unnecessary work during local edits at large model scale. Reuse current authority, command kernels, dependency hints and history contract; retain legacy input compatibility until callers are reconciled. Do not invent engineering dimensions, add operational gates, or change CI requirements. No merge authorization.
@@ -30,7 +30,8 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 | G01-C/D command parity | P0 | IN_PROGRESS | 8 | Atomic macro support and ordered async sessions, legacy synchronous API remains |
 | G01-E history/hydration | P0 | IN_PROGRESS | 5 | Worker-private compact history implemented, CI pending; public UI history remains legacy |
 | G01-F byte-aware scheduling | P0 | IN_PROGRESS | 7 | Authority transport estimated-byte backpressure implemented; other worker services remain |
-| G02–G05 | P0/P1 | DEFERRED | 1 | R02 reconciliation; subsequent batches |
+| G02-A/B | P0 | IN_PROGRESS | 9 | Physical branch movement and replacement implemented; CI pending |
+| G02-C/F and G03–G05 | P0/P1 | NOT_STARTED | 9 | Subsequent batches |
 
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
@@ -118,3 +119,13 @@ New compound command uses existing split and component normalization kernels, re
 
 ### Stage 8 validation correction
 Candidate 1b35978a195a9cb76c4fff403bbb8089593e486b: runtime 196/197, one failure at tests/engineering-g01-authority-macro.smoke.mjs:46. All three ordered route geometries, script completion, atomic support, duplicate preservation, and canceled transaction assertions passed. The failing assertion expected LINE to set ctx.activeRouteId, which is the independent explicit USE_ROUTE override; existing updateRouteMacroContext sets lastPoint and lastEntities, and CURRENT_ROUTE resolves explicit override or actual editor selection. Corrected assertion independently checks both actual editor active identity and public CURRENT_ROUTE; geometry, counts and session assertions retained. No production semantics changed or regression test disabled. [Failure evidence](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48094286380/job/147576074957). Latest CI pending.
+
+## 11. G02 Stage 9 — physical branch translation and fitting replacement
+Stage 8 exact candidate 3c2c17cebb686a94f37407c83b121849248e8a9d: 197/197 engineering, 54/54 renderer, actual Windows and independent DXF success, all four workflows passed. [Runtime](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48094525453/job/147576903138), [Windows](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48094525453/job/147576903564).
+| ID | Type | Priority | Status | Summary |
+|---|---|---|---|---|
+| IMP-012 | Improvement | P0 | IMPLEMENTED | Move one connected branch using explicit pipe and fitting graph |
+| IMP-013 | Improvement | P0 | IMPLEMENTED | Replace fitting definition at existing ports, retain adjacent pipe and occurrence identity |
+| DEC-001 | Decision | P0 | ACCEPTED | Cycles move selected rigid endpoint group with warning; no automatic loop closure inference |
+| RISK-008 | Risk | P0 | IN_PROGRESS | In-place replacement dimensions, open branch retention and exact history |
+New branch command wired to existing network inspector and acknowledged authority; uses selected span as stretch boundary, traverses explicit route/pipe/port edges, preserves existing gaps and unrelated records. Replacement inspector submits explicit dimensions; type change clears prior fitting-specific geometry/mass, preserves common fields and authored port IDs. Tee removal retains existing branch as open endpoint; new branch requires explicit coordinates or is unresolved with warning. Replacement does not automatically resize or relocate surrounding pipe; reducer transition and mismatched face-to-face are advisory. Four real-worker tests exercise graph scope, loop, replacement and undo/redo. No mock or new operational gate. CI pending.

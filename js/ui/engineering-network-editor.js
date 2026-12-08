@@ -63,6 +63,7 @@ export function appendEngineeringNetworkEditor(container,component,engine,{onCha
   const d=delta();try{const result=await engine.executeAsync(createCommand(CommandTypes.ROUTE_SEGMENT_ADD,{routeId,fromNodeId:sourceNode().id,...d},{source:'network-endpoint-extension'}),{isCurrent});
   if(result&&isCurrent()){status.textContent=engine.getState().diagnostics.networkWarnings?.join('; ')||'Pipe extended';onChange();}}catch(e){status.textContent=e.message;}
  }));
+ root.append(button('Move selected branch (stretch selected span)',()=>run({type:'moveBranch',routeId,segmentId,nodeId:sourceNode().id,...delta()})));
  root.append(button('Move connected routes',()=>run({type:'translate',routeId,dx:controls[0].value,dy:controls[1].value,dz:controls[2].value})),button('Copy connected routes',()=>run({type:'copyNetwork',routeId,dx:controls[0].value,dy:controls[1].value,dz:controls[2].value})));
  root.append(button('Split route at selected straight endpoint',()=>run({type:'splitRoute',routeId,nodeId:sourceNode().id,segmentId})));
  const rotationAxis=el('select'),rotationAngle=el('input'),customAxis=el('div');for(const axis of ['X','Y','Z','Custom XYZ'])rotationAxis.append(option(axis,axis));rotationAxis.value='Z';rotationAngle.type='number';rotationAngle.value='90';

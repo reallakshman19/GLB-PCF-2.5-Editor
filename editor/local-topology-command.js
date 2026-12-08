@@ -1,4 +1,5 @@
 import {appendRouteRecord} from './route-append-record.js';
+import {replacePipeFitting} from '../core/engineering/replace-pipe-fitting.js';
 import {preserveStation} from '../core/engineering/attachment-station-remap.js';
 import {insertPipeAttachment,extendTeeBranch,removePipeAttachment,resolvePipeAttachment} from '../core/engineering/pipe-attachments.js';
 import {routeDependencies} from '../core/engineering/route-dependencies.js';
@@ -7,7 +8,7 @@ import {classifySegmentOrientation} from './route-metrics.js';
 import {normalizePoint} from './coordinate-normalizer.js';
 import {CommandTypes} from './command-types.js';
 import {uid} from './route-engine-utils.js';
-export const localTopologyTypes=new Set([CommandTypes.ROUTE_SEGMENT_ADD,CommandTypes.ROUTE_BREAK,CommandTypes.ROUTE_SPLIT_SEGMENT,CommandTypes.ROUTE_REPLACE_SPAN,CommandTypes.INSERT_PIPE_ATTACHMENT,CommandTypes.DELETE_PIPE_ATTACHMENT,CommandTypes.EXTEND_TEE_BRANCH]);
+export const localTopologyTypes=new Set([CommandTypes.ROUTE_SEGMENT_ADD,CommandTypes.ROUTE_BREAK,CommandTypes.ROUTE_SPLIT_SEGMENT,CommandTypes.ROUTE_REPLACE_SPAN,CommandTypes.INSERT_PIPE_ATTACHMENT,CommandTypes.DELETE_PIPE_ATTACHMENT,CommandTypes.EXTEND_TEE_BRANCH,CommandTypes.REPLACE_PIPE_FITTING]);
 // One kernel for compatibility, preparation and live authority. Only the
 // immutable changed records are created; the ordered arrays are publication views.
 export function splitRouteRecord(route,command,lookup=null){
@@ -57,6 +58,7 @@ export function editTopologyRecord(route,command,lookup=null){
  if(type===CommandTypes.ROUTE_SEGMENT_ADD)return appendRouteRecord(route,command,lookup);
  if(type===CommandTypes.ROUTE_BREAK||type===CommandTypes.ROUTE_SPLIT_SEGMENT)return {route:splitRouteRecord(route,command,lookup)};
  if(type===CommandTypes.ROUTE_REPLACE_SPAN)return replaceSpan(route,command,access);
+ if(type===CommandTypes.REPLACE_PIPE_FITTING)return replacePipeFitting(route,p);
  if(type===CommandTypes.INSERT_PIPE_ATTACHMENT){
   const next=cloneAffected(route,access,[p.segmentId]),record=insertPipeAttachment(next,p,access);return {route:next,warnings:record.warning?[record.warning]:[]};
  }

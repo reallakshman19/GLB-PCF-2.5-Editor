@@ -1,5 +1,6 @@
 import {createCommand,CommandTypes} from '../../editor/command-types.js';
 import {appendEngineeringNetworkEditor} from './engineering-network-editor.js';
+import {appendFittingReplacement} from './engineering-fitting-replacement.js';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 function input(label,type='number',value=''){
  const wrap=el('label',label+' '),control=el('input');control.type=type;control.value=String(value??'');control.style.width='100%';wrap.append(control);return {wrap,control};
@@ -22,6 +23,7 @@ export function appendEngineeringAttachmentEditor(container,component,engine,{on
   const v=['X','Y','Z'].map(k=>input(k,'number',0));v.forEach(f=>root.append(f.wrap));
   root.append(button('Connect branch pipe',()=>run(CommandTypes.EXTEND_TEE_BRANCH,{dx:v[0].control.value,dy:v[1].control.value,dz:v[2].control.value})));
  }
+ appendFittingReplacement(root,record,run);
  if(record.ports)root.append(button('Remove fitting and heal straight pipe',()=>run(CommandTypes.DELETE_PIPE_ATTACHMENT,{heal:true,removeOnHealFailure:true})));
  if(record.type==='SUPPORT'){
   root.append(el('div','Support restraints'));
