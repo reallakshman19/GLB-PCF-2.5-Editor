@@ -46,3 +46,10 @@ test('G03DE GF02 3D overflow, partial scan recovery, schematic versus physical p
  let r=await ix.analyze(snap([a,b,c]),{...options,maxPairs:1});assert.equal(r.partial,true);
  r=await ix.analyze(snap([a,b,c]),options);assert.equal(r.partial,false);assert.equal(r.recomputedPairs,3);assert.equal(r.rows.find(x=>x.entityId==='a'&&x.otherId==='b').code,'SCHEMATIC_ENVELOPE_CONTACT');
 });
+
+test('G03E empty complete contact index does not dirty unchanged disconnected solids',async()=>{
+ const ix=new SolidContactIndex(2),a=entity('a',0),b=entity('b',10);
+ let r=await ix.analyze(snap([a,b]),options);assert.equal(r.changedObjects,2);assert.equal(r.pairs,0);
+ r=await ix.analyze(snap([a,b]),options);assert.equal(r.changedObjects,0);assert.equal(r.recomputedPairs,0);
+ r=await ix.analyze(snap([a,entity('b',.2)]),options);assert.equal(r.changedObjects,1);assert.equal(r.rows.length,1);
+});

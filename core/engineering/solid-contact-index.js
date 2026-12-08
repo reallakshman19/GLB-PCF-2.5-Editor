@@ -26,8 +26,8 @@ export class SolidContactGrid{
  *query(bounds,tolerance){const keys=this.keys(bounds,tolerance),ids=keys?new Set(this.overflow):this.records.keys();if(keys)for(const k of keys)for(const id of this.cells.get(k)||[])ids.add(id);for(const id of ids)if(overlapBounds(bounds,this.records.get(id).bounds,tolerance))yield id;}
 }
 export class SolidContactIndex{
- constructor(cellSize){this.grid=new SolidContactGrid(cellSize);this.records=new Map();this.links=new Set();this.results=new Map();this.memberships=new Map();this.rows=new Map();this.counts={};this.stats={containmentUnchecked:0,volumeUnchecked:0,volumePairs:0};this.policy=null;}
- clearResults(){this.results.clear();this.memberships.clear();this.rows.clear();this.counts={};this.stats={containmentUnchecked:0,volumeUnchecked:0,volumePairs:0};}
+ constructor(cellSize){this.grid=new SolidContactGrid(cellSize);this.records=new Map();this.links=new Set();this.results=new Map();this.memberships=new Map();this.rows=new Map();this.counts={};this.stats={containmentUnchecked:0,volumeUnchecked:0,volumePairs:0};this.policy=null;this.complete=false;}
+ clearResults(){this.complete=false;this.results.clear();this.memberships.clear();this.rows.clear();this.counts={};this.stats={containmentUnchecked:0,volumeUnchecked:0,volumePairs:0};}
  removePair(key){const p=this.results.get(key);if(!p)return;for(const id of [p.a,p.b]){const m=this.memberships.get(id);m?.delete(key);if(!m?.size)this.memberships.delete(id);}if(p.row){this.rows.delete(key);if(--this.counts[p.row.code]===0)delete this.counts[p.row.code];}for(const k of Object.keys(this.stats))this.stats[k]-=p[k];this.results.delete(key);}
  invalidate(id){for(const key of this.memberships.get(id)||[])this.removePair(key);}
  addPair(p){const key=pairKey(p.a,p.b);this.removePair(key);this.results.set(key,p);for(const id of [p.a,p.b]){if(!this.memberships.has(id))this.memberships.set(id,new Set());this.memberships.get(id).add(key);}if(p.row){this.rows.set(key,p.row);this.counts[p.row.code]=(this.counts[p.row.code]||0)+1;}for(const k of Object.keys(this.stats))this.stats[k]+=p[k];}
@@ -57,14 +57,14 @@ export class SolidContactIndex{
   const policy=JSON.stringify(options);if(reset||policy!==this.policy){this.clearResults();this.policy=policy;}
   const dirty=await this.reconcile(snapshot,yieldControl);
   if(dirty===null){this.clearResults();this.records.clear();this.grid=new SolidContactGrid(this.grid.cellSize);this.links.clear();this.policy=null;const report=await analyzeMeshContacts(snapshot,{...options,yieldControl});return {...report,cacheWarning:'Duplicate solid identity; full analysis used without pair reuse'};}
-  // Empty result cache may follow a partial scan or changed analysis settings.
-  if(!this.results.size)for(const id of this.records.keys())dirty.add(id);
+  // A valid empty scan is not an invalidated cache.
+  if(!this.complete)for(const id of this.records.keys())dirty.add(id);
   const reusedPairs=this.results.size,reusedRows=[...this.rows.values()],counts={...this.counts},stats={...this.stats};
   const maxRows=options.maxRows??2000,maxPairs=options.maxPairs??100000,staged=[];
   const report=await analyzeMeshContacts(snapshot,{...options,yieldControl,maxPairs:Math.max(0,maxPairs-reusedPairs),maxRows:Math.max(0,maxRows-reusedRows.length),candidatePairs:this.candidates(dirty,options.tolerance??1e-7,options.includePipePairs),preparedObjectCount:this.records.size,onPair:p=>staged.push(p)});
   for(const [k,v] of Object.entries(report.counts))counts[k]=(counts[k]||0)+v;
   for(const k of Object.keys(stats))stats[k]+=report[k];
-  if(report.partial||report.omittedRows)this.clearResults();else for(const p of staged)this.addPair(p);
+  if(report.partial||report.omittedRows)this.clearResults();else{for(const p of staged)this.addPair(p);this.complete=true;}
   return {...report,...stats,rows:[...reusedRows,...report.rows],counts,pairs:reusedPairs+report.pairs,reusedPairs,recomputedPairs:report.pairs,changedObjects:dirty.size};
  }
 }

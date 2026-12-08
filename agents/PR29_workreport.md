@@ -9,11 +9,11 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | a6c6dd8fc999556ae77e9c0576c5136e3822ddb1 |
+| Reviewed HEAD | 4a0d87013abc937435a65780047b3af1f78bcdf8 |
 | Current stage | G03 Stage 14 — shell boundary and incremental contact ownership |
 | Last completed stage | G03 Stage 13C, 232/232 runtime, 56/56 renderer, 4/4 workflows, Windows passed |
 | Engineering | Stage 14 cross-shell validation, persistent 3D contact index and physical pipe pairs implemented; remaining snapshot and support work |
-| Validation | Parent 288/288 runtime and renderer, real Windows/DXF; Stage 14 seven isolated checks, integrated tests pending CI |
+| Validation | Stage 14 first candidate runtime 237/237, renderer 57/57; Windows pending; empty-cache correction exact-head CI pending |
 | Current blocker | None; local repository network unavailable, use existing GitHub CI |
 | Exact next action | Reconcile Stage 14 exact-head CI; integrate true capture deltas, non-box support and area basis |
 
@@ -34,8 +34,10 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 | G02-C/D | P0 | VALIDATED | 10 | 259/259, all workflows, actual Windows |
 | G02-E/F | P0 | VALIDATED | 11B | 265/265 and all four workflows |
 | G03-A/B/C | P0 | IN_PROGRESS | 12B | Heterogeneous support, detailed physical inventory, contents fraction and fitting lateral area; CI pending |
-| G03-E explicit contact topology | P0 | VALIDATED | 13B | Five runtime falsifiers passed; renderer capture regression still needs exact-head rerun |
-| G03-D authored oblique command/projection | P0 | IMPLEMENTED | 13C | 5 isolated checks passed; 5 integrated regressions added, CI pending |
+| G03-E explicit contact topology | P0 | VALIDATED | 13C | Five runtime falsifiers and renderer capture passed |
+| G03-D authored oblique command/projection | P0 | VALIDATED | 13C | 5 integrated regressions passed; 288/288 runtime and renderer, Windows |
+| G03-D cross-shell topology | P0 | VALIDATED | 14 | Actual CF01–02 passed; single-shell self-intersection and arbitrary supports remain |
+| G03-E incremental contact pairs | P0 | IMPLEMENTED | 14 | Actual CF03/GF01–02 and pipe capture passed; complete-empty cache fix pending CI; capture transfer remains full |
 | G03-D/E remaining and G04–G05 | P0/P1 | NOT_STARTED | 13A | General physical junctions, area basis, incremental solid-contact analysis, bounded I/O and render ownership |
 
 ## 3. Engineering item register
@@ -207,3 +209,5 @@ IMP-003: HUD/macro use the same branchDirection field with explicit AXIS: prefix
 Parent a6c6dd8fc999556ae77e9c0576c5136e3822ddb1: [runtime and renderer](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48116806493/job/147656320292) 232/232 + 56/56; [Windows](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48116806493/job/147656320938) passed; four workflows successful. Stage 13C integrated oblique editing five tests and Stage 13A renderer capture passed.
 ISS-004: nonnested overlapping shells passed material normalization and double counted material. Reuse exact triangle SAT in bounded cross-shell BVH; reject intersecting/ambiguous authored shell sets as unquantified, retain sources; explicit two-operand Boolean still works. Connected single-shell self-intersection remains unresolved. IMP-004: persistent 3D index with overflow and exact geometry/transform/port comparison, stable pair identities and local invalidation (including link changes); cache only complete row/pair scans, reuse valid existing pair results; per-pass volume budgets remain, force full rescan offered. Worker retained across scans within open dialog; full capture/transfer and comparison still O(N), no claim of fully incremental renderer transport. Physical pipe pairs enabled in UI configurable settings; schematic envelopes remain distinguished. Clearance distance and asynchronous multi-revision capture still pending. Alternative full-scan BVH rebuild rejected; 3D grid uses configured cell width and bounded per-object membership, long objects use overflow. New settings visible through existing runtime editor. No operational gate or mock.
 Executed isolated same-function tests: [{"name":"CF01 crossing nonnested shells","ok":true,"value":true},{"name":"CF02 nested disjoint boundaries","ok":true,"value":false},{"name":"CF03 separate shell boundary","ok":true,"value":false},{"name":"GF01 elevation-aware query","ok":true,"value":["A","C"]},{"name":"GF02 moved/deleted candidates removed","ok":true,"value":[]},{"name":"scale 10000","ok":true,"value":["1","0"]},{"name":"scale 100000","ok":true,"value":["1","0"]}]; synthetic spatial index measurements [{"objects":10000,"initialMs":51,"localMs":1,"candidates":2},{"objects":100000,"initialMs":1059,"localMs":0,"candidates":2}]. These are not whole-model application benchmarks. Added three critical/two general production tests and physical pipe capture regression; pending CI. General non-box supports and consistent surface area still open. No merge.
+
+Stage 14 follow-up: 4a0d87013abc937435a65780047b3af1f78bcdf8 [runtime job](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48118507507/job/147662371112) actual 237/237 and renderer 57/57, all six new tests passed. Windows still running at inspection. Empty successful contact scan was incorrectly treated as invalidated when there were no AABB candidates; retain explicit complete flag, including zero-pair result. Added actual negative-control test. No unrelated production changes; candidate CI pending.
