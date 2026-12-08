@@ -39,8 +39,8 @@ export class LiveFittingGeometry{
   if(this.running||this.closed)return;this.running=true;let sliceStart=performance.now();
   try{
    while(this.pending.size&&!this.closed){
-    const policy=normalizeRuntimeSettings(this.settings?.get()),size=policy.geometryBatchSize,entries=[],limit=size*this.client.pool.capacity(),cacheLimit=policy.fittingShapeCacheEntries;
-    this.shapes.trim(cacheLimit);
+    const policy=normalizeRuntimeSettings(this.settings?.get()),size=policy.geometryBatchSize,entries=[],limit=size*this.client.pool.capacity(),cacheLimit=policy.fittingShapeCacheEntries,cacheBytes=policy.fittingShapeCacheMiB*1024*1024;
+    this.shapes.trim(cacheLimit,cacheBytes);
     for(const entry of this.pending.values()){entries.push(entry);if(entries.length>=limit)break;}
     const groups=new Map(),byId=new Map();
     for(const entry of entries){
@@ -58,7 +58,7 @@ export class LiveFittingGeometry{
      const timing=batch.timing;if(timing){this.stats.geometryQueueMs+=timing.queueMs??0;this.stats.geometryComputeMs+=timing.workerMs??0;this.stats.geometryPostMs+=timing.postMs??0;this.stats.geometryReplyMs+=timing.replyDelayMs??0;}
      const records=new Map((batch.records||[]).map(r=>[r.id,r]));
      for(const c of batch.components){
-      const group=byId.get(c.id);if(!group.entries.some(({entry})=>this.current(entry)))continue;const geometry=this.shapes.create(records.get(c.id));if(geometry){this.stats.workerShapes++;this.shapes.put(group.key,geometry,cacheLimit);}
+      const group=byId.get(c.id);if(!group.entries.some(({entry})=>this.current(entry)))continue;const geometry=this.shapes.create(records.get(c.id));if(geometry){this.stats.workerShapes++;this.shapes.put(group.key,geometry,cacheLimit,cacheBytes);}
       let users=0;
       for(const {entry,origin} of group.entries){try{if(this.publish(entry,geometry,origin,batch.warning)){if(users&&geometry)this.stats.reused++;users++;}}catch(e){if(this.pending.get(entry.comp.id)===entry)this.pending.delete(entry.comp.id);appLogger.error('LIVE_GEOMETRY_RENDER',{compId:entry.comp.id,message:e.message});}}
       if(geometry&&!users&&(!group.key||!this.shapes.shapes.has(group.key)))geometry.dispose();

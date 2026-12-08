@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {FittingDetailInstances} from './engineering-fitting-instances.js';
+import {RUNTIME_SETTINGS} from '../../core/engineering/runtime-settings.js';
 import {upload} from './buffer-update-ranges.js';
 // Render-only layer. The physical objects retain their geometry, world
 // transforms, identities and original visibility for export and ray picking.
@@ -6,7 +8,7 @@ export const FITTING_DETAIL_LAYER=28;
 const types=new Set(['ELBOW','BEND','TEE','EQUAL-TEE','REDUCING-TEE','FLANGE','BLIND-FLANGE','VALVE','CHECK-VALVE','CONTROL-VALVE','SAFETY-VALVE','REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER','SUPPORT']);
 export class FittingOverview{
  constructor(scene){
-  this.scene=scene;this.entries=new Map();this.points=null;this.dirty=true;this.visibleCount=0;
+  this.scene=scene;this.instances=new FittingDetailInstances(scene,FITTING_DETAIL_LAYER);this.entries=new Map();this.points=null;this.dirty=true;this.visibleCount=0;
   this.active=[];this.dirtySlots=new Set();this.capacity=0;
   this.stats={boundsMs:0,bufferAllocations:0,pointWrites:0,passes:0};
  }
@@ -21,7 +23,7 @@ export class FittingOverview{
   if(!Number.isFinite(sphere.radius)||sphere.radius<=0)return;
   const color=new THREE.Color(0x8899aa);let found=false;
   for(const root of roots)root.traverse(node=>{const m=Array.isArray(node.material)?node.material[0]:node.material;if(!found&&m?.color){color.copy(m.color);found=true;}});
-  this.entries.set(comp.id,{roots,sphere,color,overview:false,slot:-1,originalMasks:new Map()});this.dirty=true;
+  this.entries.set(comp.id,{roots,mesh,sphere,color,overview:false,slot:-1,originalMasks:new Map()});this.dirty=true;
  }
  setOverview(entry,active){
   if(entry.overview===active)return false;
@@ -37,11 +39,11 @@ export class FittingOverview{
   entry.overview=active;this.dirty=true;return true;
  }
  refreshColors(){for(const e of this.entries.values()){let found=false;for(const root of e.roots)root.traverse(node=>{const m=Array.isArray(node.material)?node.material[0]:node.material;if(!found&&m?.color){if(!e.color.equals(m.color)){e.color.copy(m.color);if(e.overview){this.dirtySlots.add(e.slot);this.dirty=true;}}found=true;}});}}
- remove(id){const e=this.entries.get(id);if(!e)return;this.setOverview(e,false);this.entries.delete(id);this.dirty=true;}
- update(camera,height,{threshold=2,enabled=true,isProtected=()=>false}={}){
+ remove(id){this.instances.remove(id);const e=this.entries.get(id);if(!e)return;this.setOverview(e,false);this.entries.delete(id);this.dirty=true;}
+ update(camera,height,{threshold=2,enabled=true,isProtected=()=>false,policy={}}={}){
   if(!camera||!height)return;
   camera.updateMatrixWorld(true);const scale=Math.abs(camera.projectionMatrix.elements[5])*height/2,center=new THREE.Vector3();
-  this.stats.passes++;
+  this.stats.passes++;this.instances.configure(policy);
   for(const [id,e] of this.entries){
    let small=false;
    if(enabled&&threshold>0&&!isProtected(id)&&e.roots.some(r=>r.visible)){
@@ -49,8 +51,11 @@ export class FittingOverview{
     const denominator=camera.isPerspectiveCamera?Math.max(0,-center.z-e.sphere.radius):1;
     small=denominator>0&&2*e.sphere.radius*scale/denominator<threshold;
    }
+   if(small)this.instances.remove(id);
    this.setOverview(e,small);
+   this.instances.update(id,e.mesh,enabled&&!small&&!isProtected(id)&&(policy.fittingDetailInstancing??RUNTIME_SETTINGS.fittingDetailInstancing.initial)===1);
   }
+  this.instances.flush();
   if(this.dirty)this.publishPoints();
  }
  disposePoints(){
@@ -79,5 +84,5 @@ export class FittingOverview{
   }
   g.setDrawRange(0,count);this.dirtySlots.clear();
  }
- clear(){for(const e of this.entries.values())this.setOverview(e,false);this.entries.clear();this.active.length=0;this.dirtySlots.clear();this.disposePoints();this.visibleCount=0;this.dirty=true;}
+ clear(){this.instances.clear();for(const e of this.entries.values())this.setOverview(e,false);this.entries.clear();this.active.length=0;this.dirtySlots.clear();this.disposePoints();this.visibleCount=0;this.dirty=true;}
 }

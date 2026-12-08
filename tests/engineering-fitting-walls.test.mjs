@@ -304,3 +304,25 @@ test('IR shared fitting base material detaches independently for selection and h
   assert.equal(releaseFittingMeshMaterial(a),false);assert.equal(releaseFittingMeshMaterial(b),false);
  }finally{for(const mesh of meshes)if(mesh.material!==shared)mesh.material.dispose();geometry.dispose();}
 });
+
+test('IR exact fitting instance buffers retain independent physical meshes, selected details and shape cache byte ownership',()=>{
+ const scene=new FittingThree.Scene(),view=new FittingOverview(scene),camera=new FittingThree.OrthographicCamera(-10,10,10,-10,.01,1000);camera.position.z=10;camera.lookAt(0,0,0);
+ const comp={id:'shape',type:'REDUCER',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:300,y:0,z:0},odMm:200,wallThicknessMm:10,reducerSmallOdMm:100,reducerSmallWallThicknessMm:5}};
+ const cache=new FittingShapeCache(),g=cache.create(buildSolidGeometryPacket([comp],{}, {render:true}).records[0]);assert.ok(g);let disposed=0;g.addEventListener('dispose',()=>disposed++);
+ const bytes=cache.bytes(g);cache.put('physical',g,8,bytes);assert.equal(cache.cachedBytes,bytes);
+ const meshes=Array.from({length:40},(_,i)=>{const mesh=cache.mesh(g,new FittingThree.MeshStandardMaterial({color:0x123456}),{x:i*.3,y:0,z:0});mesh.userData.engineeringGeometrySource='worker';mesh.userData.compId='fit'+i;scene.add(mesh);view.add({id:'fit'+i,type:'REDUCER'},mesh,null);return mesh;});
+ const policy={fittingDetailInstancing:1,fittingInstanceCapacity:64,fittingInstanceCellMm:200000};
+ try{
+  view.update(camera,600,{threshold:0,policy});assert.equal(view.instances.entries.size,40);assert.equal(view.instances.pages.size,1);
+  const page=[...view.instances.pages][0];assert.equal(page.mesh.geometry,g);assert.equal(page.mesh.count,40);assert.equal(meshes[0].layers.mask,1<<FITTING_DETAIL_LAYER);
+  const matrix=new FittingThree.Matrix4();page.mesh.getMatrixAt(25,matrix);assert.ok(Math.abs(matrix.elements[12]-7.5)<1e-6);
+  const writes=view.instances.stats.matrixWrites;view.update(camera,600,{threshold:0,policy});assert.equal(view.instances.stats.matrixWrites,writes);
+  view.update(camera,600,{threshold:0,policy,isProtected:id=>id==='fit25'});assert.equal(meshes[25].layers.mask,1);assert.equal(page.mesh.count,39);
+  meshes[1].material.color.setHex(0xff0000);view.update(camera,600,{threshold:0,policy,isProtected:id=>id==='fit25'});const e=view.instances.entries.get('fit1'),color=new FittingThree.Color();e.page.mesh.getColorAt(e.slot,color);assert.equal(color.getHex(),0xff0000);
+  cache.trim(8,0);assert.equal(cache.cachedBytes,0);assert.equal(disposed,0);
+  view.update(camera,600,{threshold:1000,policy});assert.equal(view.instances.entries.size,0);assert.equal(view.visibleCount,40);
+  view.update(camera,600,{threshold:0,policy});assert.equal(view.visibleCount,0);assert.equal(view.instances.entries.size,40);
+  view.update(camera,600,{threshold:0,policy:{...policy,fittingDetailInstancing:0}});assert.equal(view.instances.entries.size,0);assert.ok(meshes.every(m=>m.layers.mask===1));
+ }finally{view.clear();cache.clear();for(const mesh of meshes){releaseFittingMeshGeometry(mesh);mesh.material.dispose();}}
+ assert.equal(disposed,1);
+});

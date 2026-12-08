@@ -2,7 +2,7 @@
 export function publishSceneFrame(renderer) {
     const start=performance.now();
     renderer._pipeBatches.updateLod(renderer._camera,renderer._container.clientHeight,start);
-    const selected=new Set(renderer._selectedEntityIds||[]);renderer._componentRoots?.overview?.update(renderer._camera,renderer._container.clientHeight,{threshold:renderer._engineeringSettings?.get().fittingOverviewThresholdPx??2,enabled:!renderer._isCadMode&&renderer._visualProfile==='3d',isProtected:id=>selected.has(id)||renderer._highlighter?.hasEntityId?.(id)||renderer._hoverHighlighter?.hasEntityId?.(id)});
+    const selected=new Set(renderer._selectedEntityIds||[]);renderer._componentRoots?.overview?.update(renderer._camera,renderer._container.clientHeight,{threshold:renderer._engineeringSettings?.get().fittingOverviewThresholdPx??2,enabled:!renderer._isCadMode&&renderer._visualProfile==='3d',isProtected:id=>selected.has(id)||renderer._highlighter?.hasEntityId?.(id)||renderer._hoverHighlighter?.hasEntityId?.(id),policy:renderer._engineeringSettings?.get()});
     const lodEnd=performance.now();
     renderer._renderer?.render?.(renderer._scene, renderer._camera);
     const submitEnd=performance.now();
