@@ -20,9 +20,11 @@ export async function runFullApplicationScale(context,address){
     if(r._pipeBatches.size!==count)throw Error('Full application 3D pipe count mismatch');
     t=now();await e.warmActiveRoute();const warmMs=now()-t,edits=[];
     for(let i=0;i<4;i++){
-     const before=e.getRoutes()[1],t=now();await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:routes[0].id,nodeId:'n500',dz:i%2?-50:50}}]);const commitMs=now()-t,profile=e.getLastProfile();await frame();await frame();
+     const before=e.getRoutes()[1],publicationBefore=shell.getScenePublicationStats(),t=now();await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:routes[0].id,nodeId:'n500',dz:i%2?-50:50}}]);const commitMs=now()-t,profile=e.getLastProfile();await frame();await frame();
      if(e.getRoutes()[1]!==before||r._pipeBatches.size!==count||e.getRoutes()[0].nodes[500].z!==(i%2?0:50))throw Error('Full application local edit changed unrelated route or count');
-     edits.push({commitMs,publishedFrameMs:now()-t,profile,frameProfile:r._lastFrameProfile});
+     const publicationAfter=shell.getScenePublicationStats();
+     if(publicationAfter.materializations!==publicationBefore.materializations)throw Error('Hidden-debug local edit materialized whole scene');
+     edits.push({commitMs,publishedFrameMs:now()-t,profile,frameProfile:r._lastFrameProfile,sceneMaterializations:publicationAfter.materializations-publicationBefore.materializations});
     }
     if(!await e.undoAsync()||e.getRoutes()[0].nodes[500].z!==50||!await e.redoAsync()||e.getRoutes()[0].nodes[500].z!==0)throw Error('Full scale history mismatch');
     out.push({count,environment,load2dMs,load3dMs,warmMs,edits,pages:r._pipeBatches.pages.size,drawCalls:r._renderer.info.render.calls,triangles:r._renderer.info.render.triangles});

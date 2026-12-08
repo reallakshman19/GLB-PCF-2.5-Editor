@@ -157,6 +157,8 @@ export class SceneRenderer {
     return true;
   }
 
+  get _lastComponents(){const snapshot=this._componentSnapshot;return typeof snapshot==='function'?snapshot():snapshot;}
+  set _lastComponents(snapshot){this._componentSnapshot=snapshot;}
   reconcileComponents(diff = {}, domain, options = {}) {
     if (!domain) return { added: 0, updated: 0, removed: 0, changed: false };
     const removedIds = diff.removedIds || [];
@@ -166,8 +168,8 @@ export class SceneRenderer {
     for (const compId of removedIds) removed += this.removeComponentById(compId);
     for (const comp of updated) if (this.replaceComponent(comp, domain, false)) updatedCount += 1;
     for (const comp of added) if (comp) { this.addComponent(comp, domain, false); addedCount += 1; }
-    if (Array.isArray(options.allComponents)) {
-      this._lastComponents = options.allComponents;
+    if (typeof options.componentSnapshot==='function'||Array.isArray(options.allComponents)) {
+      this._lastComponents = options.componentSnapshot||options.allComponents;
       this._lastDomain = domain;
     }
     const changed = removed > 0 || updatedCount > 0 || addedCount > 0;

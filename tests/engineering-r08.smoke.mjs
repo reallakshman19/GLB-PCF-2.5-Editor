@@ -99,3 +99,30 @@ test('authored scene removal does not scan unrelated object roots',()=>{
  const renderer={_meshGroup:{children:[unrelated]},_symbolGroup:{children:[unrelated]},_labelGroup:{children:[unrelated]},_previewGroup:{children:[]},_meshIndex:new Map([['target',{id:'A'}],['other',{id:'B'}]]),_compIndex:new Map([['A',{}],['B',{}]]),_disposeObjectTree:o=>disposed.push(o)};
  index.add('A',root);assert.equal(index.remove('A',renderer),1);assert.deepEqual(removed,[root]);assert.deepEqual(disposed,[root]);assert.equal(renderer._meshIndex.size,1);assert.ok(renderer._compIndex.has('B'));
 });
+
+import {createSceneSnapshotCache} from '../js/renderer/scene-component-snapshot.js';
+test('A01 scene revision snapshots are lazy, memoized and retain exact historical ordering',()=>{
+ const cache=createSceneSnapshotCache(),source=[{id:'imported'}],r1=[{id:'a'}],r2=[{id:'b'}],inline=[],guides=[];
+ const project=m=>m.routes;
+ const before=cache.capture(source,{routes:r1,components:inline,guides},project);
+ const after=cache.capture(source,{routes:r2,components:inline,guides},project);
+ assert.equal(cache.stats().materializations,0);
+ assert.equal(cache.capture(source,{routes:r2,components:inline,guides},project),after);
+ assert.deepEqual(after.read().map(c=>c.id),['imported','b']);
+ assert.deepEqual(before.read().map(c=>c.id),['imported','a']);
+ assert.equal(after.read(),after.read());assert.equal(cache.stats().materializations,2);
+});
+test('A01 local edits publish a small delta without reading complete snapshot; undo preserves identities',()=>{
+ const e=createRouteEngine(),cache=createSceneSnapshotCache(),group=new RouteGroupReconciler(),source=[];
+ try{
+ const id=e.createPolyline(Array.from({length:1001},(_,i)=>({x:i*100,y:0,z:0})));
+ const before=e.getState().model,old=cache.capture(source,before,e.getDerivedComponents);group.reset(before);
+ const beforeRoute=e.getActiveRoute();e.moveNode(id,beforeRoute.nodes[500].id,{dx:0,dy:0,dz:20});
+ const next=e.getState().model,latest=cache.capture(source,next,e.getDerivedComponents),delta=group.diff(next);
+ assert.ok(delta.changed);assert.ok(delta.updated.length+delta.added.length+delta.removedIds.length<10);
+ assert.equal(cache.stats().materializations,0);
+ assert.equal(group.diff({...next}).changed,false);
+ assert.deepEqual(latest.read(),routeModelToComponents(next.routes));assert.deepEqual(old.read(),routeModelToComponents(before.routes));
+ e.undo();assert.ok(group.diff(e.getState().model).changed);assert.deepEqual(e.getDerivedComponents(),old.read());
+ }finally{e.dispose();}
+});

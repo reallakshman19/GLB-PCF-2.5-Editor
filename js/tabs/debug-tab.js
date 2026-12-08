@@ -3,8 +3,9 @@ import { appLogger } from '../debug/logger.js';
 import { capabilities } from '../capabilities/capability-registry.js';
 import { DEBUG_UI_IDS, DEBUG_SECTION_ATTR, byId, queryAll } from '../ui/viewer-ui-contract.js';
 
+let readComponents=()=>[];
 const debugState = {
-  components: [],
+  get components(){return readComponents();},
   domain: null,
   selectedId: null,
   sourceName: '',
@@ -272,8 +273,11 @@ export function initDebugTab() {
     emit('debug:trace', { scope: 'debug-tab', event: 'EXPORT_LOG', ok: true, timestamp: Date.now() });
   });
 
-  on('model-loaded', ({ components, domain, sourceName, loadedAt, source, hudState, masterDb }) => {
-    debugState.components = Array.isArray(components) ? components : [];
+  on('model-loaded', payload => {
+    const { domain, sourceName, loadedAt, source, hudState, masterDb }=payload;
+    readComponents=()=>{const components=payload.components;return Array.isArray(components)?components:[];};
+    // Do not retain an obsolete full-scene array in a hidden debug tab.
+    validatedComponents=null;validatedDomain=null;validationCache=[];
     debugState.domain = domain || null;
     debugState.sourceName = sourceName || source || '';
     debugState.loadedAt = loadedAt || Date.now();

@@ -29,6 +29,7 @@ import { createViewerUiStore, VIEWER_UI_ACTIONS, VIEWER_UI_MODES } from '../ui/v
 import { VIEWER_UI_IDS, byId } from '../ui/viewer-ui-contract.js';
 import { summarizeRouteRenderDiff } from '../renderer/route-render-reconciler.js';
 import { RouteGroupReconciler } from '../renderer/route-group-reconciler.js';
+import { createSceneSnapshotCache } from '../renderer/scene-component-snapshot.js';
 import { EngineeringWorkScheduler } from '../../runtime/engineering/work-scheduler.js';
 import { createViewerCadCoordinator } from './viewer-cad-coordinator.js';
 import { autoBendRouteOp, autoTeeRouteOp, deleteSelectedRouteComponentOp } from './viewer-route-ops.js';
@@ -51,8 +52,9 @@ function getComponents() { return _components; }
 function getSelectedComponent() { return _selectedComponent; }
 function getLastLoadMeta() { return _lastLoadMeta; }
 function getRouteEngine() { return _routeEngine; }
-let combinedSource,combinedDerived,combinedScene;
-function getSceneComponents(){const derived=_routeEngine?.getDerivedComponents?.()||[];if(!_components.length)return derived;if(!derived.length)return _components;if(combinedSource!==_components||combinedDerived!==derived){combinedSource=_components;combinedDerived=derived;combinedScene=_components.concat(derived);}return combinedScene;}
+const sceneSnapshots=createSceneSnapshotCache();
+function captureSceneComponents(){return sceneSnapshots.capture(_components,_routeEngine?.getState().model,_routeEngine?.getDerivedComponents);}
+function getSceneComponents(){return captureSceneComponents().read();}
 function getEditorState() { return _routeEngine?.getState?.() || null; }
 function setViewerStatus(text, tone = 'idle') {
   const viewerStatus = byId(VIEWER_UI_IDS.statusInline);
@@ -75,8 +77,9 @@ function getMasterDbSummary() {
 }
 function buildLoadMeta(reason = 'refresh-scene', meta = {}) {
   const routeMetrics = _routeEngine?.getMetrics?.() || { routeCount: 0, totalLength: 0, perRoute: [] };
+  const snapshot=meta.snapshot||captureSceneComponents();
   return {
-    components: meta.components||getSceneComponents(), domain: getDomain(), reason,
+    get components(){return meta.components||snapshot.read();}, domain: getDomain(), reason,
     sourceName: meta.sourceName || reason, sourceType: meta.sourceType || null,
     selectedId: _selectedComponentId, loadedAt: Date.now(), routeMetrics, routeCount: routeMetrics.routeCount || 0,
     editorState: _routeEngine?.getState?.() || null, hudState: _hudApi?.getState?.() || null, masterDb: getMasterDbSummary(),
@@ -365,7 +368,7 @@ function destroyViewerTab() {
   _sceneRenderer?.dispose?.();
   _sceneRenderer = null;
   _cad.destroy();
-  _cegGraph = null;combinedSource=combinedDerived=combinedScene=null;
+  _cegGraph = null;sceneSnapshots.clear();_lastLoadMeta=null;
   _autoFitEnabled = false;
   _routeRenderSnapshot = new RouteGroupReconciler();
   if (typeof window !== 'undefined') {
@@ -394,6 +397,7 @@ export function getViewerShellApi() {
     getCegGraph: () => _cegGraph,
     getComponents,
     getSceneComponents,
+    getScenePublicationStats:sceneSnapshots.stats,
     getDomain,
     getSelectedComponent,
     getLastLoadMeta,
@@ -512,18 +516,17 @@ export function initViewerTab() {
   _masterDbStore.subscribe((state) => {
     emit('debug:trace', { scope: 'masterdb', event: 'STATE_CHANGE', ok: true, timestamp: Date.now(), details: { rowCount: (state.rows || []).length, open: Boolean(state.open), dirty: Boolean(state.dirty), lastResolution: state.lastResolution || null } });
   });
-  _routeEngine.subscribe(() => {
-    _routeSpatial?.sync(_routeEngine.getRoutes());
+  _routeEngine.subscribe(state => {
     const domain = getDomain();
-    if (!_sceneRenderer || !domain) return;
-    const diff = _routeRenderSnapshot.diff(_routeEngine.getState().model),components=getSceneComponents();
-    _routeEngine.scheduleWarmActiveRoute();
+    if (!_sceneRenderer || !domain) {_routeSpatial?.sync(state.model.routes||[]);return;}
+    const diff = _routeRenderSnapshot.diff(state.model),snapshot=captureSceneComponents();
     if (diff.changed) {
-      const result = _sceneRenderer.reconcileComponents?.(diff, domain, { allComponents: components, autoFit: _autoFitEnabled });
-      if (!result) { refreshScene('route-engine-reconcile-fallback', { sourceName: 'route-engine', sourceType: 'route' }); return; }
+      const result = _sceneRenderer.reconcileComponents?.(diff, domain, { componentSnapshot:snapshot.read, autoFit: _autoFitEnabled });
+      if (!result) { _routeSpatial?.sync(state.model.routes||[]);refreshScene('route-engine-reconcile-fallback', { sourceName: 'route-engine', sourceType: 'route' }); return; }
       emit('debug:trace', { scope: 'viewer', event: 'ROUTE_RENDER_RECONCILE', ok: true, timestamp: Date.now(), details: { diff: summarizeRouteRenderDiff(diff), result } });
     }
-    _lastLoadMeta = buildLoadMeta('route-engine-reconcile', { sourceName: 'route-engine', sourceType: 'route', components,reconcile: summarizeRouteRenderDiff(diff) });
+    _routeSpatial?.sync(state.model.routes||[]);_routeEngine.scheduleWarmActiveRoute();
+    _lastLoadMeta = buildLoadMeta('route-engine-reconcile', { sourceName: 'route-engine', sourceType: 'route', snapshot,reconcile: summarizeRouteRenderDiff(diff) });
     emit('model-loaded', _lastLoadMeta);
   });
   _exposeSceneRenderer(_sceneRenderer);

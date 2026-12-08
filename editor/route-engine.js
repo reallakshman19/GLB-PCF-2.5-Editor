@@ -208,7 +208,7 @@ export function createRouteEngine(options = {}) {
     getLastProfile:()=>lastProfile,
     getRoutes,
     getInlineComponents,
-    getDerivedComponents: () => projection.get(getRoutes(), getInlineComponents(), getState().model?.guides),
+    getDerivedComponents: (model=getState().model) => projection.get(model?.routes||[],model?.components||[],model?.guides),
     getMetrics: () => metrics(getRoutes()).routes,
     getActiveRoute,
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
