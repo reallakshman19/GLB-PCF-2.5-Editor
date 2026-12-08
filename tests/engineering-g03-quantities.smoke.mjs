@@ -38,3 +38,30 @@ test('G03C actual support editing roundtrips authored material parts and exact w
   assert.equal(await e.redoAsync(),true);close(componentQuantities(e.getDerivedComponents().find(c=>c.id==='S')).dryMassKg,10.55);
  }finally{e.dispose();}
 });
+
+import {EngineeringInventory} from '../core/engineering/inventory.js';
+import {engineeringAttributes} from '../core/engineering/engineering-properties.js';
+import {effectiveSpecification} from '../core/engineering/specification-registry.js';
+test('G03AB explicit contents fraction and changed fluid identity preserve independent mass bases',()=>{
+ const c={type:'PIPE',geometry:{ep1:pt(0),ep2:pt(1000),odMm:200,wallThicknessMm:10},attributes:{'MATERIAL-DENSITY-KG-M3':7850,'FLUID-DENSITY-KG-M3':1000,'FLUID-FILL-FRACTION':.25,'INSULATION-THICKNESS':20,'INSULATION-DENSITY-KG-M3':100}};
+ const q=componentQuantities(c),capacity=Math.PI*.09**2;
+ close(q.contentsMassKg,capacity*250);close(q.operatingMassKg,q.dryMassKg+capacity*250+q.insulationMassKg);
+ assert.equal(componentQuantities({...c,attributes:{...c.attributes,'FLUID-FILL-FRACTION':1.1}}).contentsMassKg,null);
+ assert.equal(componentQuantities({...c,attributes:{...c.attributes,'FLUID-FILL-FRACTION':null}}).contentsMassKg,null);
+ assert.equal(componentQuantities({...c,attributes:{'FLUID-FILL-FRACTION':0}}).contentsMassKg,0);
+ const base={fluid:'WATER',fluidDensityKgM3:1000};assert.equal(engineeringAttributes(base,{fluid:'GAS'})['FLUID-DENSITY-KG-M3'],undefined);assert.equal(effectiveSpecification(base,{fluid:'GAS'}).fluidDensityKgM3,undefined);
+ const s=support('0,0,0,100,100,100');const sq=componentQuantities({...s,attributes:{...s.attributes,'INSULATION-THICKNESS':0}});assert.equal(sq.capacityM3,0);assert.equal(sq.contentsMassKg,0);close(sq.operatingMassKg,7.85);
+});
+test('G03AB physical inventory separates wall and density variants without double counting nominal totals',()=>{
+ const make=(id,wall,density)=>({id,spec:{size:'150',schedule:'40',odMm:168.3,wallThicknessMm:wall,material:'CS',materialDensityKgM3:density,fluid:'WATER',fluidDensityKgM3:1000,fluidFillFraction:.5,insulationThickness:0},nodes:[{id:'a',...pt(0)},{id:'b',...pt(1000)}],segments:[{id:'s',from:'a',to:'b',kind:'PIPE'}]});
+ const a=make('a',7,7850),b=make('b',10,8000),inv=new EngineeringInventory();inv.updateRoute(a);inv.updateRoute(b);let result=inv.result();
+ assert.equal(result.rows.length,1);assert.equal(result.rows[0].count,2);assert.equal(result.physicalRows.length,2);assert.deepEqual(new Set(result.physicalRows.map(r=>r.actualWallMm)),new Set([7,10]));
+ close(result.quantities.dryMassKg.value,result.physicalRows.reduce((sum,r)=>sum+r.dryMassKg,0));
+ inv.updateRoute(make('b',7,7850));result=inv.result();assert.equal(result.physicalRows.length,1);assert.equal(result.physicalRows[0].count,2);inv.removeRoute('a');assert.equal(inv.result().componentCount,1);
+});
+test('G03A circular valve and flange lateral area follows authored physical sections, not nominal size',()=>{
+ const flange={type:'FLANGE',geometry:{ep1:pt(0),ep2:pt(30),flangeOdMm:300,flangeThicknessMm:30,flangeBoreMm:100},attributes:{}};
+ close(componentQuantities(flange).externalAreaM2,Math.PI*.3*.03);
+ const valve={type:'VALVE',geometry:{ep1:pt(0),ep2:pt(200),faceToFaceMm:200,valveProfile:'SECTIONED',valveSections:'0,100,80;100,200,80;200,200,80'},attributes:{}};
+ close(componentQuantities(valve).externalAreaM2,Math.PI*(.05+.1)*Math.hypot(.1,.05)+Math.PI*.2*.1);
+});

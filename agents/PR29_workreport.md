@@ -9,16 +9,16 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | 11466d394c7104d17ef09b49d1799605df2f78d7 |
-| Current stage | G03 Stage 12A — heterogeneous support quantities |
+| Reviewed HEAD | 18bd74d84c1243e453c9e3d2f17bd5359e77bf77 |
+| Current stage | G03 Stage 12B — physical MTO and contents accounting |
 | Last completed stage | G02 Stage 11B |
 | Engineering | G03 implementation in progress; G01/G02 residual debt retained |
-| Validation | Stage 11B exact head: 265/265, four workflows, independent DXF and actual Windows passed. Stage 12A CI pending. |
+| Validation | Stage 11B exact head: 265/265, four workflows, independent DXF and actual Windows passed. Stage 12A/B CI pending. |
 | Current blocker | None; local repository network unavailable, use existing GitHub CI |
-| Exact next action | Complete Stage 12B quantity grouping and material provenance; reconcile exact-head CI |
+| Exact next action | Reconcile Stage 12B exact-head CI; continue G03-D/E topology and spatial quantities |
 
 ### Handover in 60 seconds
-Stage 11B fully verified. Stage 12A uses exact orthogonal union cells for per-material support mass and known/unknown/conflicting volume; no guessed overlap ownership. Existing six-column parts preserved; optional authored material/density columns and schedule breakdown. Highest risk: legacy geometry/mesh compatibility and no double counting. Next: quantity grouping and density provenance, then exact-head CI.
+Stage 11B fully verified. Stage 12A/B adds heterogeneous support mass, actual-dimension/density MTO grouping, explicit fill fraction and fluid identity, circular valve/flange lateral area. Nominal summary preserved; CSV shows physical breakdown. Unknown overlap ownership/density remains unknown; no guessed values. Highest risk: incremental grouping parity and independent mass bases. Next: exact-head CI and G03-D/E.
 
 ## 1. Mission and engineering intent
 Preserve physical connectivity and deterministic transactions while eliminating unnecessary work during local edits at large model scale. Reuse current authority, command kernels, dependency hints and history contract; retain legacy input compatibility until callers are reconciled. Do not invent engineering dimensions, add operational gates, or change CI requirements. No merge authorization.
@@ -33,7 +33,7 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 | G02-A/B | P0 | VALIDATED | 9 | 255/255, all workflows, actual Windows |
 | G02-C/D | P0 | VALIDATED | 10 | 259/259, all workflows, actual Windows |
 | G02-E/F | P0 | VALIDATED | 11B | 265/265 and all four workflows |
-| G03-A/B/C | P0 | IN_PROGRESS | 12A | Heterogeneous support material mass; CI pending |
+| G03-A/B/C | P0 | IN_PROGRESS | 12B | Heterogeneous support, detailed physical inventory, contents fraction and fitting lateral area; CI pending |
 | G03-D/E and G04–G05 | P0/P1 | NOT_STARTED | 12 | Subsequent batches |
 
 ## 3. Engineering item register
@@ -171,3 +171,13 @@ Stage 11B 11466d394c7104d17ef09b49d1799605df2f78d7: 211 engineering + 54 rendere
 | IMP-020 | Improvement | P0 | IMPLEMENTED | Authored material and density per part, exact union volume, material-level mass and schedule |
 | RISK-012 | Risk | P0 | IN_PROGRESS | Conflicting overlap and missing density, legacy geometry and native roundtrip |
 Six-column rows retain component material/density; eight-column rows explicitly own material/density. Same material/density overlaps count once; conflicting ownership leaves overlap mass unresolved and geometry intact. Known partial mass and per-material quantities reported separately. Explicit authored dry mass retains priority. No catalog values inferred. Three new analytical and worker tests. No new operational gate. CI pending.
+
+## 16. G03 Stage 12B — physical MTO and contents accounting
+| ID | Type | Priority | Status | Summary |
+|---|---|---|---|---|
+| ISS-014 | Defect | P0 | IMPLEMENTED | Nominal MTO grouping conceals actual wall/density variants |
+| IMP-021 | Improvement | P0 | IMPLEMENTED | Detailed physical groups derived from same incremental quantities; nominal compatibility summary retained |
+| IMP-022 | Improvement | P0 | IMPLEMENTED | Explicit contents identity and fill fraction, stale density invalidation, structural support zero capacity |
+| IMP-023 | Improvement | P1 | IMPLEMENTED | Circular section valve and flange lateral external area |
+| RISK-013 | Risk | P0 | IN_PROGRESS | Known coverage, physical grouping incremental replacement and quantity basis |
+Authored fill fraction is configurable in project defaults, specifications and properties; absence retains the previously existing full-capacity calculation and is documented. Explicit null or invalid fraction produces unknown contents mass; explicit zero is empty. Fluid identity substitution invalidates inherited density. Physical grouping separates actual OD/wall, outlet dimensions and densities without changing original nominal rows or counting components twice. External area is lateral skin, excluding bore, end faces and bolt holes; arbitrary elliptical/eccentric fitting area and nonorthogonal tee topology remain outstanding. Support assemblies have no process capacity, insulation remains unknown unless explicitly specified. Six new tests across 12A/B. CI pending; no merge.

@@ -15,6 +15,9 @@ export function componentQuantities(c){
  const a=c.attributes||{},g=c.geometry||{},q=Object.fromEntries(QUANTITY_FIELDS.map(k=>[k,null]));
  const density=positive(a['MATERIAL-DENSITY-KG-M3']),fluid=nonnegative(a['FLUID-DENSITY-KG-M3']),insDensity=positive(a['INSULATION-DENSITY-KG-M3']),thickness=nonnegative(a['INSULATION-THICKNESS']);
  const explicitMass=nonnegative(a['DRY-MASS-KG']);let assembly=null;
+ const hasFill=Object.hasOwn(a,'FLUID-FILL-FRACTION'),fill=hasFill?nonnegative(a['FLUID-FILL-FRACTION']):1;
+ // Absent fill retains the existing full-capacity mass convention. An explicitly
+ // invalid or unknown fraction never silently reverts to full or empty.
  if(c.type==='PIPE'){
   const mm=distance(g.ep1,g.ep2),od=positive(g.odMm),wall=positive(g.wallThicknessMm);
   if(mm!==null&&mm>0&&od!==null){
@@ -58,7 +61,9 @@ export function componentQuantities(c){
   // Model metal mass is not a declaration of complete equipment dry mass.
   if(!isValve(c))q.dryMassKg=q.modeledMetalMassKg;
  }
- if(fluid!==null&&q.capacityM3!==null)q.contentsMassKg=q.capacityM3*fluid;
+ if(c.type==='SUPPORT'&&q.metalVolumeM3!==null){q.capacityM3=0;q.contentsMassKg=0;if(thickness===0)q.insulationVolumeM3=0;}
+ else if(fill===0)q.contentsMassKg=0;
+ else if(fill!==null&&fill<=1&&fluid!==null&&q.capacityM3!==null)q.contentsMassKg=q.capacityM3*fluid*fill;
  if(q.insulationVolumeM3===0)q.insulationMassKg=0;
  else if(insDensity!==null&&q.insulationVolumeM3!==null)q.insulationMassKg=q.insulationVolumeM3*insDensity;
  // Explicit engineering mass is independent of visual envelope and catalog

@@ -1,3 +1,4 @@
+import {physicalInventoryGroup,nominalFromPhysical} from './inventory-grouping.js';
 import {supportScheduleRecord} from './support-schedule.js';
 import {componentQuantities,QUANTITY_FIELDS} from './engineering-quantities.js';
 import {streamRouteComponents} from './inventory-projection.js';
@@ -8,7 +9,7 @@ const present=v=>v!==undefined&&v!==null&&v!=='';
 function addComponent(buckets,c){
  const a=c.attributes||{},g=c.geometry||{},type=String(c.type||'UNKNOWN');
  if(type==='GUIDE'||type==='LINE_GUIDE'||type==='SPLINE_GUIDE'||type==='DERIVED-SOLID')return;
- const row={type,size:a.SIZE??a.BORE??g.bore??'',schedule:a.SCHEDULE??'',pipingClass:a['PIPING-CLASS']??'',material:a.MATERIAL??'',insulation:a['INSULATION-SPEC']??'',preset:a['SUPPORT-KIND']??a.SUBTYPE??''};
+ const row=physicalInventoryGroup(c);
  const key=JSON.stringify(Object.values(row));
  let current=buckets.get(key);
  if(!current){current={...row,count:0,lengthMm:0,unresolved:0,...Object.fromEntries(QUANTITY_FIELDS.map(k=>[k,0])),known:Object.fromEntries(QUANTITY_FIELDS.map(k=>[k,0]))};buckets.set(key,current);}
@@ -48,9 +49,17 @@ export class EngineeringInventory{
  removeRoute(id){this.apply('route:'+id,null);this.routes.delete(id);this.supportGroups.delete('route:'+id);}
  updateInline(components){const supports=new Map();this.apply('inline',this.contribution(components,supports));this.supportGroups.set('inline',supports);}
  result(){
-  const rows=[...this.buckets.values()].map(r=>({...r,known:{...r.known},lengthMm:Math.max(0,r.lengthMm),...Object.fromEntries(QUANTITY_FIELDS.map(k=>[k,r.known[k]?Math.max(0,r[k]):null]))})).sort((a,b)=>a.type.localeCompare(b.type)||String(a.size).localeCompare(String(b.size)));
+  // Preserve the existing nominal summary contract while exposing a second,
+  // non-overlapping physical breakdown for engineering MTO and CSV.
+  const nominal=new Map();for(const r of this.buckets.values()){
+   const key=JSON.stringify(Object.values(nominalFromPhysical(r))),previous=nominal.get(key);
+   if(!previous)nominal.set(key,{...nominalFromPhysical(r),count:r.count,lengthMm:r.lengthMm,unresolved:r.unresolved,known:{...r.known},...Object.fromEntries(QUANTITY_FIELDS.map(k=>[k,r[k]]))});
+   else{previous.count+=r.count;previous.lengthMm+=r.lengthMm;previous.unresolved+=r.unresolved;for(const k of QUANTITY_FIELDS){previous[k]+=r[k];previous.known[k]+=r.known[k];}}
+  }
+  const finalize=source=>[...source.values()].map(r=>({...r,known:{...r.known},lengthMm:Math.max(0,r.lengthMm),...Object.fromEntries(QUANTITY_FIELDS.map(k=>[k,r.known[k]?Math.max(0,r[k]):null]))})).sort((a,b)=>a.type.localeCompare(b.type)||String(a.size).localeCompare(String(b.size)));
+  const rows=finalize(nominal),physicalRows=finalize(this.buckets);
   const quantities=Object.fromEntries(QUANTITY_FIELDS.map(k=>{const known=rows.reduce((n,r)=>n+r.known[k],0);return [k,{known,value:known?rows.reduce((n,r)=>n+(r[k]??0),0):null}];}));
   const supports=[...this.supportGroups.values()].flatMap(group=>[...group.values()]);
-  return {rows,quantities,supports,work:{...this.work},componentCount:rows.reduce((n,r)=>n+r.count,0),pipeLengthMm:rows.reduce((n,r)=>n+r.lengthMm,0),unresolved:rows.reduce((n,r)=>n+r.unresolved,0)};
+  return {rows,physicalRows,quantities,supports,work:{...this.work},componentCount:rows.reduce((n,r)=>n+r.count,0),pipeLengthMm:rows.reduce((n,r)=>n+r.lengthMm,0),unresolved:rows.reduce((n,r)=>n+r.unresolved,0)};
  }
 }
