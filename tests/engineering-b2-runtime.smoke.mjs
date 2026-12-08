@@ -76,3 +76,18 @@ test('reducer outlet propagates only along matching inherited pipe records and r
  }finally{e.dispose();}
 });
 
+
+test('join supports reverse-oriented plain chains and preserves support station, external link and undo',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:liveWorker}});try{
+ const a=e.createPolyline([{x:0,y:0,z:0},{x:1000,y:0,z:0}],{size:'100'}),b=e.createPolyline([{x:2000,y:0,z:0},{x:1000,y:0,z:0}],{size:'100'});
+ const ra=e.getRoutes().find(r=>r.id===a),rb=e.getRoutes().find(r=>r.id===b);
+ await e.executePrepared([{type:'INSERT_PIPE_ATTACHMENT',payload:{routeId:b,segmentId:rb.segments[0].id,id:'reverse-support',component:'SUPPORT',stationMm:250,supportType:'REST'}}]);
+ const before=e.getRoutes();const result=await e.executeNetwork({type:'joinRoutes',a:{routeId:a,nodeId:ra.nodes[1].id},b:{routeId:b,nodeId:rb.nodes[1].id},toleranceMm:0});
+ assert.equal(result.warnings.length,0);assert.equal(e.getRoutes().length,1);const r=e.getRoutes()[0];assert.equal(r.segments[0].to,r.segments[1].from);assert.equal(e.getDerivedComponents().find(c=>c.id==='reverse-support').geometry.origin.x,1750);assert.equal(r.engineering[0].anchor.fraction,.75);
+ assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getRoutes(),before);
+ // Directional fitting remains intact; exact endpoints can still be linked.
+ await e.executePrepared([{type:'INSERT_PIPE_ATTACHMENT',payload:{routeId:b,segmentId:rb.segments[0].id,id:'valve',component:'VALVE',stationMm:500,length:100}}]);
+ const current=e.getRoutes().find(r=>r.id===b),directional=await e.executeNetwork({type:'joinRoutes',a:{routeId:a,nodeId:ra.nodes[1].id},b:{routeId:b,nodeId:rb.nodes[1].id},toleranceMm:0});
+ assert.equal(e.getRoutes().length,2);assert.equal(e.getRoutes().find(r=>r.id===b),current);assert.match(directional.warnings.join(';'),/directional/);assert.equal(e.getState().model.connections.length,1);
+ }finally{e.dispose();}
+});
