@@ -44,7 +44,20 @@ export async function runMeshAssetRecovery(page){
    const repair=db.transaction('assets','readwrite');repair.objectStore('assets').put({...asset,bytes:original});await new Promise((resolve,reject)=>{repair.oncomplete=resolve;repair.onerror=()=>reject(repair.error);});
    let conflict=false;try{await persistProjectDelta(db,{projectId:client.projectId,baseRevision:1,revision:2,changes:[{kind:'components',id:'asset-solid',value:null}]});}catch(e){conflict=/another session/.test(e.message);}if(!conflict||(await inspect()).assets!==1)throw Error('Stale asset transaction affected acknowledged recovery');
    e.replaceProject({model:{routes:[],components:[],guides:[]},selection:{ids:[]}});client.sync(e.getState());await wait(4);const removed=await inspect();if(removed.assets!==0||removed.counts.length)throw Error('Unowned asset retained');
-   return {first,undo,redo,removed,vertices:m.positionsMm.length/3,indices:m.indices.length,corruptionWarning:true,staleWritePreserved:true};
+   // Real history-only damage: a deleted mesh remains owned only by the
+   // historical stack, while another live mesh must survive recovery.
+   client.fork('history-only-corruption');
+   await e.executeAsync({type:'ADD_AUTHORED_COMPONENTS',payload:{components:[c]}});
+   await e.executeAsync({type:'DELETE_COMPONENT',payload:{id:c.id}});
+   const different={...c,id:'current-mesh',geometry:{...c.geometry,solidMesh:{...m,positionsMm:m.positionsMm.map(v=>v*2)}}};
+   await e.executeAsync({type:'ADD_AUTHORED_COMPONENTS',payload:{components:[different]}});client.sync(e.getState());await wait(1);
+   const prior=await inspect();if(prior.assets!==2)throw Error('History-only asset fixture incomplete');
+   const tr=db.transaction(['records','assets'],'readwrite'),live=await get(tr.objectStore('records').get([client.projectId,'components',different.id])),allAssets=await get(tr.objectStore('assets').getAll()),historyAsset=allAssets.find(a=>a.projectId===client.projectId&&a.id.startsWith('mesh-sha256-')&&!live.assetIds.includes(a.id));
+   new Uint8Array(historyAsset.bytes)[10]^=1;tr.objectStore('assets').put(historyAsset);await new Promise((resolve,reject)=>{tr.oncomplete=resolve;tr.onerror=()=>reject(tr.error);});
+   const recovered=await client.load(client.projectId);if(recovered.project.history||!equalMesh(recovered.project.model.components[0].geometry.solidMesh,different.geometry.solidMesh))throw Error('History-only corruption changed live mesh');
+   client.resume(recovered);e.replaceProject(recovered.project);client.sync(e.getState());await wait(2);
+   const pruned=await inspect();if(pruned.assets!==1||pruned.counts[0]!==1)throw Error('Dropped history still owns mesh asset '+JSON.stringify(pruned));
+   return {first,undo,redo,removed,vertices:m.positionsMm.length/3,indices:m.indices.length,corruptionWarning:true,staleWritePreserved:true,historyOnlyCorruption:{prior,pruned}};
   }finally{db.close();e.dispose();client.dispose();}
  });
 }

@@ -186,3 +186,10 @@ test('D04 optional native physical DXF retains authored fitting and support boun
  for(const e of doc.entities.filter(e=>e.type==='MESH'))assert.equal(meshMetrics(meshTopology(e)).closed,true);
  const wall=doc.entities.find(e=>e.type==='MESH'&&e.geometry.vertices.length>8);assert.ok(Math.abs(Math.max(...wall.geometry.vertices.map(v=>v.x))-1e9-1000)<1e-4);
 });
+
+test('D04 DXF retains non-manifold support mesh with explicit warning and reports omitted components',()=>{
+ const c={id:'edge',type:'SUPPORT',geometry:{origin:{x:0,y:0,z:0},supportProfile:'BOX_ASSEMBLY',supportPlateAzimuthDeg:0,supportAssemblySections:'0,0,0,10,10,10;10,10,0,10,10,10'}};
+ const result=serializeEngineeringExport('dxf',{model:{routes:[],components:[c,{id:'unsupported',type:'UNSUPPORTED',geometry:{origin:{x:0,y:0,z:0}}}],guides:[]},policy:{exportDxfFittingMeshes:1}});
+ assert.equal(result.metrics.meshes,1);assert.equal(result.metrics.omitted,1);assert.ok(result.warnings.some(w=>/non-manifold/.test(w)));assert.ok(result.warnings.some(w=>/unsupported/.test(w)));
+ assert.equal(DxfDocumentParser.parse(result.text).entities.filter(e=>e.type==='MESH').length,1);
+});

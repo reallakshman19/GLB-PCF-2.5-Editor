@@ -18,7 +18,7 @@ import {normalizeRuntimeSettings} from '../../core/engineering/runtime-settings.
 export function cegToDxf(graph,{engineering=false,policy={},warnings=[],metrics=null}={}) {
   policy=normalizeRuntimeSettings(policy);
   const lines = [];
-  if(engineering)lines.push('0','SECTION','2','HEADER','9','$ACADVER','1','AC1027','9','$INSUNITS','70','4','0','ENDSEC');
+  if(engineering||Object.values(graph.components).some(c=>c.type==='DERIVED-SOLID')||policy.exportDxfFittingMeshes||policy.exportDxfPipeMeshes)lines.push('0','SECTION','2','HEADER','9','$ACADVER','1','AC1027','9','$INSUNITS','70','4','0','ENDSEC');
   lines.push('0', 'SECTION', '2', 'ENTITIES');
 
   for (const compId of Object.keys(graph.components)) {
@@ -28,7 +28,7 @@ export function cegToDxf(graph,{engineering=false,policy={},warnings=[],metrics=
 
     if(wantsPhysicalDxfMesh(comp,policy)){
       const mesh=physicalDxfMesh(comp,graph,policy);
-      if(mesh){appendDxfMesh(lines,mesh,layer);if(metrics)metrics.meshes++;continue;}
+      if(mesh){appendDxfMesh(lines,mesh,layer);if(metrics)metrics.meshes++;if(mesh.warning)warnings.push(comp.id+': '+mesh.warning);continue;}
       warnings.push(comp.id+': physical mesh unresolved; retained available centerline or point representation');
       if(metrics)metrics.unresolved++;
     }
@@ -118,7 +118,7 @@ export function cegToDxf(graph,{engineering=false,policy={},warnings=[],metrics=
         lines.push('0','TEXT','8',layer,'10','0','20','0','30','0','1',`PROXY:${comp.id}`);
         break;
       default:
-        if(engineering)break;
+        if(engineering){if(metrics)metrics.omitted=(metrics.omitted||0)+1;warnings.push(comp.id+': no native DXF representation for '+comp.type+'; use Save project to retain source');break;}
         lines.push('0','TEXT','8',layer,'10','0','20','0','30','0','1',`UNSUPPORTED:${comp.id}`);
         break;
     }

@@ -27,10 +27,19 @@ export async function persistProjectDelta(db,message){
   const previous=await req(metaStore.get(message.projectId));
   if((previous?.revision||0)!==message.baseRevision)throw Error('Project revision changed in another session');
   if(message.revision<=message.baseRevision)throw Error('Invalid project revision');
+  const changes=packed.changes.slice();
+  // A recovered project can intentionally omit an unreadable history stack.
+  // The previous durable manifest, not the client's incomplete baseline,
+  // owns its old records. Remove dropped owners in the same transaction.
+  if(Object.hasOwn(message,'historyManifest')){
+   const ids=manifest=>[...(Array.isArray(manifest?.undo)?manifest.undo:[]),...(Array.isArray(manifest?.redo)?manifest.redo:[])];
+   const wanted=new Set(ids(message.historyManifest)),explicit=new Set(changes.filter(c=>c.kind==='history').map(c=>c.id));
+   for(const id of new Set(ids(previous?.historyManifest)))if(!wanted.has(id)&&!explicit.has(id))changes.push({kind:'history',id,value:null});
+  }
   const assetCounts=new Map(Object.entries(previous?.meshAssetCounts||{}));
-  for(const c of packed.changes){
+  for(const c of changes){
    if(c.kind==='components'||c.kind==='history'){
-    const old=await req(recordStore.get([message.projectId,c.kind,c.id]));
+    const old=previous&&assetCounts.size?await req(recordStore.get([message.projectId,c.kind,c.id])):null;
     for(const id of old?.assetIds||[])assetCounts.set(id,(assetCounts.get(id)||0)-1);
     for(const id of c.assetIds||[])assetCounts.set(id,(assetCounts.get(id)||0)+1);
    }
@@ -51,7 +60,7 @@ export async function persistProjectDelta(db,message){
   for(const [id,count] of assetCounts){if(count<=0){assets.delete([message.projectId,id]);assetCounts.delete(id);}else if(!(previous?.meshAssetCounts?.[id]>0)){const bytes=packed.assets.get(id);if(!bytes)throw Error('Missing new mesh asset');assets.put({projectId:message.projectId,id,bytes});}}
   const meta={meshAssetCounts:Object.fromEntries(assetCounts),id:message.projectId,revision:message.revision,name:message.name,order:message.order,extra:message.extra,selection:message.selection,historyManifest:message.historyManifest,recoveryLineage:message.recoveryLineage??previous?.recoveryLineage??null,updatedAt:Date.now()};
   metaStore.put(meta);
-  journal.put({projectId:message.projectId,revision:message.revision,baseRevision:message.baseRevision,at:meta.updatedAt,changes:message.changes.map(({kind,id,value})=>({kind,id,removed:value===null}))});
+  journal.put({projectId:message.projectId,revision:message.revision,baseRevision:message.baseRevision,at:meta.updatedAt,changes:changes.map(({kind,id,value})=>({kind,id,removed:value===null}))});
   const prune=message.revision-200;if(prune>0)journal.delete(IDBKeyRange.bound([message.projectId,0],[message.projectId,prune]));
   await completion;return {revision:meta.revision,updatedAt:meta.updatedAt};
  }catch(e){try{t.abort();}catch{}await completion.catch(()=>{});throw e;}
