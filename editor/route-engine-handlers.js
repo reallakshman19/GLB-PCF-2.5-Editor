@@ -1,4 +1,5 @@
 import {transformDerivedSolid} from '../core/engineering/derived-solid-transform.js';
+import {editSupportRestraints} from '../core/engineering/support-restraints.js';
 import {attachNodeSupport} from './node-support-command.js';
 import {recordPosition,replaceFixedRecords} from './fixed-collection-change.js';
 import {appendRouteRecord} from './route-append-record.js';
@@ -119,6 +120,11 @@ export function registerDefaultRouteHandlers() {
     const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice(),result=editTopologyRecord(route,protectFittingCommand(state,{...command,payload:{...command.payload}}));
     routes[index]=result.route;const patch=patchStateWithRoute(state,routes,route.id,command.type);
     if(result.warnings?.length)patch.diagnostics.networkWarnings=result.warnings;return patch;
+  });
+  registerCommandHandler(CommandTypes.SET_INLINE_SUPPORT_RESTRAINT,(state,command)=>{
+    const rows=state.model.components||[],i=recordPosition(rows,command.payload.id),c=rows[i];if(c?.type!=='SUPPORT')throw Error('Support no longer exists');
+    const next={...c,metadata:{...c.metadata,restraints:editSupportRestraints(c.metadata?.restraints,command.payload)}};
+    return {model:{...state.model,components:replaceFixedRecords(rows,[[i,next]])},diagnostics:buildDiagnostics(state,command.payload.routeId,command.type)};
   });
   registerCommandHandler(CommandTypes.SET_SUPPORT_RESTRAINT,(state,command)=>{
     const {index,route}=getRouteOrThrow(state,command.payload.routeId),next=copyRouteForProperty(route,{id:command.payload.id}),routes=[...state.model.routes];

@@ -1,6 +1,7 @@
 import {createCommand,CommandTypes} from '../editor/command-types.js';
 import {recordPositions} from '../editor/fixed-collection-change.js';
 import {registerEngineeringAttachmentMacros} from './macro-engineering-attachments.js';
+import {registerConnectedEngineeringMacros} from './macro-connected-engineering.js';
 import {ASYNC_ROUTE_CONTEXT} from './macro-prepared-route.js';
 import {
   registerBuiltinCommands,
@@ -30,6 +31,7 @@ function ensureBuiltins() {
   registerMacroRouteBreakSupportCommands(getCommandHandler.register);
   registerMacroRouteFlangeCommands(getCommandHandler.register);
   registerEngineeringAttachmentMacros(getCommandHandler.register);
+  registerConnectedEngineeringMacros(getCommandHandler.register);
   registerCadMacroCommands(getCommandHandler.register, getCommandHandler);
   _bootstrapped = true;
 }

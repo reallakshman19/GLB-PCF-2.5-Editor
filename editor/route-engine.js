@@ -84,6 +84,10 @@ export function createRouteEngine(options = {}) {
     if(disposed||!isCurrent())return null;
     return store.applyPatch(mergeAuxiliaryCommand(getState(),capture,result),command);
   }
+  function executeNetworkSync(command){
+    authority?.beforeCompatibilityMutation();const state=getState(),capture=captureNetworkTransaction(state,command),result=prepareNetworkTransaction(capture);
+    store.applyPatch(mergeNetworkTransaction(state,capture,result),createCommand('NETWORK_TRANSACTION',command,{source:'engineering-network'}));return result;
+  }
   async function prepareAndPublishNetwork(command,{isCurrent=()=>true,directLocal=false}={}){
     const capture=captureNetworkTransaction(getState(),command),prepared=directLocal?prepareNetworkTransaction(capture):await preparation.prepare(capture);
     if(disposed||!isCurrent())return null;
@@ -191,7 +195,7 @@ export function createRouteEngine(options = {}) {
     version: ROUTE_ENGINE_VERSION,
     store,
     execute,
-    executePrepared,executeNetwork,executeAsync,
+    executePrepared,executeNetwork,executeNetworkSync,executeAsync,
     getAuthorityWarmProfile:()=>authority?.lastWarmTiming??null,
     warmActiveRoute:({foreground=true}={})=>authority?authority.warm(getState(),{foreground}):preparation.warm(getActiveRoute()),
     scheduleWarmActiveRoute(){clearTimeout(warmTimer);const route=getActiveRoute(),policy=options.liveAuthority?.settings?.get()||options.preparation?.settings?.get();if(disposed||mutations.pending||!route||route.nodes.length+route.segments.length+(route.engineering?.length||0)>(policy?.warmRouteRecords??10000))return;warmTimer=setTimeout(()=>{warmTimer=null;if(!disposed&&getActiveRoute()===route&&!mutations.pending){const count=getRoutes().reduce((n,r)=>n+r.nodes.length+r.segments.length+(r.engineering?.length||0),0);if(authority){if(count<=(policy?.warmModelRecords??250000))authority.warm(getState()).catch(()=>{});}else preparation.warm(route).catch(()=>{});}},policy?.warmIdleDelayMs??300);},
