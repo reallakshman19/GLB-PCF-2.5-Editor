@@ -37,3 +37,41 @@ test('G03E2 GF02 geometry transfer never detaches capture-owned buffers; exact r
  const replacement={...g,positions:new Float64Array(g.positions)};replacement.positions[3]=.5;
  const q=e.prepare(snap([entity('a')],[replacement]));s.apply(q.delta);q.commit();assert.equal(s.assets.size,1);assert.equal(q.delta.retired.length,1);assert.equal(s.entities.size,1);
 });
+
+test('G03E3 CF01 actual 10k occurrence worker registry scans one sparse change and never rematerializes full list',async()=>{
+ const encoder=new SnapshotDeltaEncoder(),store=new SnapshotDeltaStore(),ix=new SolidContactIndex(2),options={includePipePairs:true,maxVolumePairs:0,maxEstimatePairs:0};
+ const source=Array.from({length:10000},(_,i)=>entity('p'+i,i*3));
+ const publish=async list=>{const packet=encoder.prepare(snap(list)),view=store.apply(packet.delta);packet.commit();return ix.analyze(view,options);};
+ let result=await publish(source);assert.equal(result.objects,10000);assert.equal(result.scannedObjects,10000);assert.equal(store.work.entityMaterializations,1);
+ result=await publish(source);assert.equal(result.scannedObjects,0);assert.equal(result.recomputedPairs,0);assert.equal(store.work.entityMaterializations,1);
+ const next=source.slice();next[1]=entity('p1',.00000001);result=await publish(next);assert.equal(result.scannedObjects,1);assert.equal(result.changedObjects,1);assert.equal(result.rows.length,1);assert.equal(store.work.entityMaterializations,1);
+ assert.equal(store.references.get('mesh-1'),10000);
+});
+test('G03E3 CF02 topology-only edit uses port incidence without scanning occurrence records',async()=>{
+ const encoder=new SnapshotDeltaEncoder(),store=new SnapshotDeltaStore(),ix=new SolidContactIndex(2),options={includePipePairs:true,maxVolumePairs:0,maxEstimatePairs:0};
+ const source=[entity('a',0,{portNodeKeys:['A']}),entity('b',0,{portNodeKeys:['B']}),entity('other',30,{portNodeKeys:['OTHER']})];
+ const publish=async links=>{const packet=encoder.prepare({...snap(source),connectionPairs:links}),view=store.apply(packet.delta);packet.commit();return ix.analyze(view,options);};
+ let result=await publish([]);assert.equal(result.rows[0].code,'MESH_SURFACE_CONTACT');
+ result=await publish([['A','B']]);assert.equal(result.scannedObjects,0);assert.equal(result.changedObjects,2);assert.equal(result.recomputedPairs,1);assert.equal(result.rows[0].code,'CONNECTED_SURFACE_CONTACT');
+ result=await publish([]);assert.equal(result.scannedObjects,0);assert.equal(result.rows[0].code,'MESH_SURFACE_CONTACT');assert.equal(store.work.entityMaterializations,1);
+});
+test('G03E3 CF03 shared asset retirement rejected atomically; valid deletion frees last reference',()=>{
+ const encoder=new SnapshotDeltaEncoder(),store=new SnapshotDeltaStore(),first=encoder.prepare(snap([entity('a'),entity('b')]));
+ const old=store.apply(first.delta);first.commit();assert.equal(store.references.get('mesh-1'),2);
+ const second=encoder.prepare(snap([entity('b')]));assert.throws(()=>store.apply({...second.delta,retired:['mesh-1']}),/retired asset still in use/);
+ assert.equal(store.revision,1);assert.equal(store.references.get('mesh-1'),2);assert.ok(old.findEntity('a'));
+ const view=store.apply(second.delta);second.commit();assert.equal(store.references.get('mesh-1'),1);assert.equal(view.findEntity('a'),undefined);assert.throws(()=>old.findEntity('a'),/expired/);
+ const last=encoder.prepare(snap([]));store.apply(last.delta);last.commit();assert.equal(store.assets.size,0);assert.equal(store.references.size,0);
+});
+test('G03E3 GF01 invalid new occurrence cannot mutate existing asset and topology registry',()=>{
+ const encoder=new SnapshotDeltaEncoder(),store=new SnapshotDeltaStore(),p=encoder.prepare(snap([entity('a')]));store.apply(p.delta);p.commit();
+ const q=encoder.prepare(snap([entity('a'),entity('b')]));q.delta.upserts[0].parts[0].geometry='not-present';
+ assert.throws(()=>store.apply(q.delta),/missing mesh/);assert.equal(store.revision,1);assert.equal(store.entities.size,1);assert.equal(store.references.get('mesh-1'),1);
+});
+test('G03E3 GF02 force recalculation reuses worker registry and skipped revision triggers cold reconciliation',async()=>{
+ const encoder=new SnapshotDeltaEncoder(),store=new SnapshotDeltaStore(),ix=new SolidContactIndex(2),opts={includePipePairs:true,maxVolumePairs:0,maxEstimatePairs:0};
+ const publish=list=>{const p=encoder.prepare(snap(list)),v=store.apply(p.delta);p.commit();return v;},list=[entity('a'),entity('b')];
+ let result=await ix.analyze(publish(list),opts);assert.equal(result.scannedObjects,2);assert.equal(result.rows.length,1);
+ result=await ix.analyze(publish(list),{...opts,reset:true});assert.equal(result.scannedObjects,0);assert.equal(result.recomputedPairs,1);
+ publish([entity('a'),entity('b',5)]);result=await ix.analyze(publish([entity('a'),entity('b',5)]),opts);assert.equal(result.scannedObjects,2);assert.equal(result.rows.length,0);
+});

@@ -5,10 +5,13 @@ import {SolidContactIndex} from '../../core/engineering/solid-contact-index.js';
 import {RUNTIME_SETTINGS} from '../../core/engineering/runtime-settings.js';
 import {SnapshotDeltaStore} from '../../core/engineering/solid-snapshot-delta.js';
 let snapshot=null,index=null,store=new SnapshotDeltaStore();
-self.onmessage=async({data:m})=>{
+// One revision owns the registry until its analysis/Boolean completes.
+let pending=Promise.resolve();
+self.onmessage=({data:m})=>{pending=pending.then(()=>handle(m));};
+async function handle(m){
  try{
   if(m.kind==='boolean'){
-   const a=snapshot?.entities.find(e=>e.id===m.a),b=snapshot?.entities.find(e=>e.id===m.b);
+   const find=id=>snapshot?.findEntity?snapshot.findEntity(id):snapshot?.entities.find(e=>e.id===id),a=find(m.a),b=find(m.b);
    if(!a||!b||a.volumeEligible===false||b.volumeEligible===false)throw Error('Physical source pair unavailable; original model unchanged');
    const result=solidMeshBoolean(triangles(a,snapshot.geometries),triangles(b,snapshot.geometries),m.operation,m.options);
    if(!result.complete){self.postMessage({id:m.id,warning:result.warning});return;}
@@ -22,5 +25,5 @@ self.onmessage=async({data:m})=>{
   const cellSize=Number.isFinite(m.cellSize)&&m.cellSize>0?m.cellSize:RUNTIME_SETTINGS.solidContactCellMm.initial/1000;
   if(!index||index.grid.cellSize!==cellSize)index=new SolidContactIndex(cellSize);
   const result=await index.analyze(snapshot,{...m.options,reset:m.reset,yieldControl:()=>new Promise(r=>setTimeout(r,0))});self.postMessage({id:m.id,result});
- }catch(e){self.postMessage({id:m.id,error:String(e.message||e)});}
-};
+ }catch(e){index=null;self.postMessage({id:m.id,error:String(e.message||e)});}
+}

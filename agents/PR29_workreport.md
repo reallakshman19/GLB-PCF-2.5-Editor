@@ -9,16 +9,16 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | 0589b690d424ca690bc87525f3d89f3e229a8997 |
-| Current stage | G04 Stage 16B — compact editable GLB metadata via existing file I/O pool |
-| Last completed stage | G03 Stage 15B, 248/248 runtime, 59/59 renderer, all four workflows, Windows passed |
-| Engineering | Stage 15A delta capture/clearance; Stage 15B simple polygon prism, native export and separate area bases; general self-intersection and multi-material arbitrary unions remain |
-| Validation | Stage 16A actual 253/253 runtime and 59/59 renderer; Windows pending at inspection; Stage 16B five integrated tests added, CI pending |
+| Reviewed HEAD | f045faf4d7cb9081ca2310fbc347a76ee7f2744d |
+| Current stage | G03-E3 Stage 16C — worker-native occurrence deltas and asset ownership |
+| Last completed stage | Stage 16A 253/253 runtime, 59/59 renderer, Windows and four workflows passed |
+| Engineering | Stage 16A perforated profiles and nonincident crossings; Stage 16B compact GLB; Stage 16C incremental worker registry; remaining incident folds, general mixed unions and full canonical capture deltas |
+| Validation | Stage 16B 258/258 runtime and 59/59 renderer, Windows pending at inspection; 16C five isolated checks, integrated tests pending |
 | Current blocker | None; local repository network unavailable, use existing GitHub CI |
-| Exact next action | Reconcile Stage 16B CI; worker-native contact delta ownership and remaining native I/O streaming |
+| Exact next action | Reconcile Stage 16C exact-head CI; canonical capture deltas, mixed-material arbitrary unions, streaming native I/O |
 
 ### Handover in 60 seconds
-Stage 15B exact head 307/307 runtime/renderer, Windows and all four workflows passed. Stage 16A authored hole rings, shared vendor Earcut triangulation, explicit nonincident self-crossing detection in material and convex kernels. Integrated CI pending. Remaining: incident-face folds, heterogeneous arbitrary unions, full canonical deltas, bounded native I/O. No merge.
+Stage 16A all 312 runtime/renderer tests, Windows and four workflows passed. Stage 16B actual 317/317 runtime/renderer, GLB compact 50,740 bytes vs legacy 244,464, Windows pending. Stage 16C replaces whole-worker registry copy/validation with persistent refcounts, current-revision view, indexed occurrence/link updates, serialized worker requests. Integrated CI pending. Full renderer capture still scans source signatures, incident folds and heterogeneous arbitrary solid unions remain, native I/O not fully streamed. No merge.
 
 ## 1. Mission and engineering intent
 Preserve physical connectivity and deterministic transactions while eliminating unnecessary work during local edits at large model scale. Reuse current authority, command kernels, dependency hints and history contract; retain legacy input compatibility until callers are reconciled. Do not invent engineering dimensions, add operational gates, or change CI requirements. No merge authorization.
@@ -39,8 +39,9 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 | G03-D cross-shell topology | P0 | VALIDATED | 14 | Actual CF01–02 passed; single-shell self-intersection and arbitrary supports remain |
 | G03-E incremental contact pairs and delta mesh transfer | P0 | VALIDATED | 15A | Actual Windows repeated scan zero mesh bytes, 301/301 runtime/renderer; O(N) signature and topology scan remains |
 | G03-D simple polygon supports and area basis | P0 | VALIDATED | 15B | 307/307 integrated, Windows passed |
-| G03-D perforated support and nonincident crossings | P0 | VALIDATED | 16A | Five actual integrated tests and all 312 runtime/renderer passed; Windows pending |
-| G04 compact editable GLB I/O | P0 | IMPLEMENTED | 16B | Actual worker regressions added; CI pending |
+| G03-D perforated support and nonincident crossings | P0 | VALIDATED | 16A | Five actual integrated tests, 312/312 runtime/renderer, Windows and four workflows passed |
+| G04 compact editable GLB I/O | P0 | VALIDATED | 16B | 317/317 runtime/renderer, all five native/worker tests, Windows pending |
+| G03-E3 worker-native delta ownership | P0 | IMPLEMENTED | 16C | Five isolated checks, integrated 10k and browser tests pending |
 | G03-D/E remaining and G04–G05 | P0/P1 | NOT_STARTED | 13A | General physical junctions, area basis, incremental solid-contact analysis, bounded I/O and render ownership |
 
 ## 3. Engineering item register
@@ -228,3 +229,6 @@ Parent a3afab6795a452a9b16a5c7df7f0e0cd56be3dce [CI](https://github.com/reallaks
 
 ## Stage 16B — compact GLB authored metadata and independent file worker
 Parent 0589b690d424ca690bc87525f3d89f3e229a8997 [runtime logs](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48123913204/job/147681645665) 253/253 runtime and 59/59 renderer, all five new G03D3 checks passed including native PCF/UXML/DXF hole roundtrip. Windows pending at inspection. G04: reuse existing portable-project exact mesh dedup and compact history in GLB asset.extras; compact setting existing Runtime settings controls format, v1 legacy and non-engineering GLB remain readable. Current GLB source reference remains EREF binary chunk; BIN and unrelated chunks retained. Existing project I/O pool handles metadata encode/decode with transferable output and current reference bytes; caller keeps original input buffer for nonblocking local retry with explicit warning. UI export and restore wired to shared pool. No claim of bounded full-file streaming: GLTFExporter visual creation, original/copy bytes and state structured clone still whole-file work. Five actual worker/native regression cases added: compact history/undo/redo and unchanged BIN; distinct historical EREF source; corrupt/missing asset recovery; legacy/plain input; reference replacement. Exact-head execution pending. No merge.
+
+## Stage 16C — worker-native contact registry and port incidence deltas
+Parent f045faf4d7cb9081ca2310fbc347a76ee7f2744d [actual runtime](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48124387373/job/147683335502) 258/258 + 59/59, all five G04 tests passed; GLB fixture 244464 → 50740 bytes, one mesh asset, 2000 vertices; Windows pending at inspection. Stage 16A Windows completed successfully. IMP-004: eliminate whole-registry map copying/validation, maintain persistent reference counts, validate changed/retired assets atomically, current-revision view with lazy full list and direct Boolean lookup. Contact index uses acknowledged revision upserts/removals and reverse port membership for link-only edits; fallback full exact reconciliation on discontinuous revision, no change to authoritative editing. Serialize worker analysis/Boolean requests. Source component signature scan and initial capture remain O(N); connection set still scanned, geometry/candidate work retained in open dialog, no full app million claim. Tests include 10k sparse updates, topology-only, last-reference deletion, malformed delta and skipped revision; isolated store checks: [{"name":"CF01 shared mesh ownership","ok":true,"actual":2},{"name":"CF02 live retirement atomic","ok":true,"actual":1},{"name":"CF03 local deletion retains other occurrence","ok":true,"actual":1},{"name":"GF01 stale view cannot read newer registry","ok":true,"actual":true},{"name":"GF02 last reference removes asset","ok":true,"actual":0}]. Browser assertion verifies zero occurrence records scanned on repeated analysis. No new defaults or operational gates. No merge.
