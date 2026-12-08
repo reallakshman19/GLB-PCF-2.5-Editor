@@ -20,13 +20,13 @@ export async function captureSolidContactSnapshot(components,domain,referenceRoo
   geometries.push({positions,indices,bounds});geometryIds.set(g,id);return id;
  };
  function collect(root,id,type,routeId=null,ports=[]){
-  const parts=[];let physical=true;root.updateMatrixWorld(true);
+  const parts=[],bases=new Set();let physical=true;root.updateMatrixWorld(true);
   root.traverse(node=>{
    if(!node.isMesh)return;
    if(node.isSkinnedMesh||node.isInstancedMesh||node.morphTargetInfluences?.some(v=>v!==0)){excluded.push({id,reason:'Animated or instanced reference geometry not evaluated'});return;}
-   const geometry=recordGeometry(node.geometry);if(geometry!==null){parts.push({geometry,matrix:node.matrixWorld.elements.slice()});physical&&=node.geometry.userData.physicalWall===true||node.geometry.userData.physicalSolid===true;}
+   const geometry=recordGeometry(node.geometry);if(geometry!==null){parts.push({geometry,matrix:node.matrixWorld.elements.slice()});physical&&=node.geometry.userData.physicalWall===true||node.geometry.userData.physicalSolid===true;if(node.geometry.userData.geometryBasis)bases.add(node.geometry.userData.geometryBasis);}
   });
-  if(parts.length)entities.push({id,type,routeId,ports,parts,volumeEligible:physical,geometryBasis:physical?'dimensioned physical geometry':'schematic display envelope'});else excluded.push({id,reason:'No static solid triangles'});
+  if(parts.length)entities.push({id,type,routeId,ports,parts,volumeEligible:physical,geometryBasis:bases.size?[...bases].join('; '):physical?'dimensioned physical geometry':'schematic display envelope'});else excluded.push({id,reason:'No static solid triangles'});
  }
  const pipeIds=new Map();
  function pipeId(c){const key=pipeShapeKey(c);if(!pipeIds.has(key)){const g=unitPipeGeometry(c);try{pipeIds.set(key,recordGeometry(g));}finally{g.dispose();}}return pipeIds.get(key);}

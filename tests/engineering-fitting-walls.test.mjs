@@ -437,3 +437,11 @@ test('C09 modeled flange, tee and tapered valve volumes agree with actual high-r
   const mesh=jacketGeometry({positions:g.positions,indices:g.indices}),v=componentQuantities(c).metalVolumeM3;assert.ok(Math.abs(wallVolume(mesh)-v)/v<.02,c.type);mesh.dispose();
  }
 });
+
+test('C08 support precision and malformed-column falsifiers retain real edge-touch geometry without claiming closed manifold',()=>{
+ const c={id:'support-local',type:'SUPPORT',geometry:{origin:{x:1e9,y:1e9,z:1e9},supportProfile:'BOX_ASSEMBLY',supportPlateAzimuthDeg:0,supportAssemblySections:'0,0,0,1,2,3'},attributes:{}};
+ const mesh=buildSupportPlate(c,'NavisDark');assert.equal(mesh.position.x,1e6);assert.ok(Math.abs(wallVolume(mesh.geometry)-6e-9)<1e-12);assert.equal(mesh.geometry.userData.physicalSolid,true);mesh.geometry.dispose();mesh.material.dispose();
+ assert.equal(physicalAssembly({...c,geometry:{...c.geometry,supportAssemblySections:'0,,0,0,1,2,3'}}),null);
+ const edge={...c,geometry:{...c.geometry,supportAssemblySections:'0,0,0,10,10,10;10,10,0,10,10,10'}},actual=buildSupportPlate(edge,'NavisDark');
+ assert.ok(actual);assert.equal(actual.geometry.userData.physicalSolid,false);assert.match(actual.geometry.userData.geometryBasis,/non-manifold/);assert.ok(Math.abs(componentQuantities(edge).metalVolumeM3-2e-6)<1e-12);actual.geometry.dispose();actual.material.dispose();
+});

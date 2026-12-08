@@ -1,10 +1,11 @@
+import {orientedClosedIndices} from '../core/engineering/mesh-boolean-output.js';
 import {plateDirections,finiteVector} from '../core/engineering/physical-frame-transform.js';
 // Authored homogeneous-material orthogonal parts in the support local frame.
 // Each row: center length, width, normal offsets; length, width, thickness (mm).
 export function supportAssemblyProfile(c){
  const g=c.geometry||{},frame=plateDirections(g);
  if(c.type!=='SUPPORT'||g.supportProfile!=='BOX_ASSEMBLY'||!frame||!finiteVector(g.origin)||typeof g.supportAssemblySections!=='string')return null;
- const rows=g.supportAssemblySections.trim().split(/[;\n]+/).filter(s=>s.trim()).map(s=>s.trim().split(/[,\s]+/).map(Number));
+ const rows=g.supportAssemblySections.trim().split(/[;\n]+/).filter(s=>s.trim()).map(s=>(s.includes(',')?s.trim().split(','):s.trim().split(/\s+/)).map(v=>v.trim()===''?NaN:Number(v)));
  if(!rows.length||rows.some(r=>r.length!==6||!r.every(Number.isFinite)||r.slice(3).some(v=>v<=0)))return null;
  const boxes=rows.map(r=>({lo:r.slice(0,3).map((v,k)=>v-r[k+3]/2),hi:r.slice(0,3).map((v,k)=>v+r[k+3]/2)}));
  return {origin:g.origin,...frame,boxes};
@@ -24,7 +25,7 @@ export function supportAssembly(c,{mesh=false}={}){
  const positions=[],indices=[],vertices=new Map();
  function vertex(grid){
   const id=key(...grid);if(vertices.has(id))return vertices.get(id);
-  const offset=grid.map((v,k)=>coords[k][v]),model=['x','y','z'].map(k=>p.origin[k]+basis.reduce((sum,axis,j)=>sum+axis[k]*offset[j],0));
+  const offset=grid.map((v,k)=>coords[k][v]),model=['x','y','z'].map(k=>basis.reduce((sum,axis,j)=>sum+axis[k]*offset[j],0));
   const index=positions.length/3;positions.push(model[1]*.001,model[2]*.001,model[0]*.001);vertices.set(id,index);return index;
  }
  let volume=0,area=0;
@@ -39,5 +40,6 @@ export function supportAssembly(c,{mesh=false}={}){
    const A=vertex(face),B=vertex(b),C=vertex(e),D=vertex(d);indices.push(...(side>0?[A,B,C,A,C,D]:[A,C,B,A,D,C]));
   }
  }
- return {metalVolumeM3:volume*1e-9,externalAreaM2:area*1e-6,...(mesh?{positions:new Float32Array(positions),indices:new Uint32Array(indices),basis:'authored homogeneous orthogonal support assembly; union of boxes, no inferred joints or loads'}:{})};
+ const closed=mesh&&orientedClosedIndices(indices);
+ return {metalVolumeM3:volume*1e-9,externalAreaM2:area*1e-6,...(mesh?{origin:p.origin,positions:new Float32Array(positions),indices:new Uint32Array(indices),closed,basis:'authored homogeneous orthogonal support assembly; union of boxes, no inferred joints or loads'+(closed?'':'; non-manifold edge contact: display and material volume retained, solid boundary operations unresolved')}:{})};
 }

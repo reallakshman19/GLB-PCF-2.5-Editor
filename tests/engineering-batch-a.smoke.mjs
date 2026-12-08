@@ -439,3 +439,9 @@ test('C10 independent Boolean solid is undoable, portable and excluded from pipi
  assert.equal(createDerivedSolid(solidMeshBoolean(c04Box(0,0,0,1,1,1),c04Box(2,2,2,3,3,3),'intersection'),{id:'empty',a:'a',b:'b',operation:'intersection'}),null);
  assert.equal(derivedSolidVolume({...c.geometry.solidMesh,indices:c.geometry.solidMesh.indices.slice(3)}),null);
 });
+
+test('C08 native PCF roundtrip preserves multi-part support definition and rotated frame',()=>{
+ const c={id:'S-assembly-native',type:'SUPPORT',geometry:{origin:{x:100,y:200,z:300},supportProfile:'BOX_ASSEMBLY',supportPlateNormal:{x:1,y:0,z:0},supportPlateLengthDirection:{x:0,y:1,z:0},supportAssemblySections:'0,0,-10,200,100,20\n0,0,-50,40,40,100'},attributes:{'SUPPORT-NAME':'S-1'},metadata:{}};
+ const [row]=c08Parse(c08Write(c08Ceg([c]).graph).text,{info(){},warn(){},error(){},count(){return 0;}});
+ assert.equal(row.id,c.id);for(const [key,v] of Object.entries(c.geometry))assert.deepEqual(row.geometry[key],v,key);
+});
