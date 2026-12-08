@@ -50,7 +50,14 @@ export function validateProject(project){
 export function createProject(state,name='Piping project'){
  return {format:PROJECT_FORMAT,version:PROJECT_VERSION,name,model:state.model,selection:state.selection||{ids:[]},...(state.history?{history:state.history}:{})};
 }
-export function serializeProject(project){const {project:valid}=validateProject(project);const reference=portableGlbReference(valid.model.reference);return JSON.stringify(reference===valid.model.reference?valid:{...valid,model:{...valid.model,reference}});}
+export function serializeProject(project){
+ const {project:valid}=validateProject(project);
+ // A GLB can occur in a historical value as well as the live reference.
+ // Convert only reference envelopes, not arbitrary typed arrays.
+ const reference=portableGlbReference(valid.model.reference);
+ const history=valid.history?{...valid.history,...Object.fromEntries(['undoStack','redoStack'].map(k=>[k,valid.history[k].map(r=>{const change=r.patch?.values?.reference;if(!change)return r;return {...r,patch:{...r.patch,values:{...r.patch.values,reference:{before:portableGlbReference(change.before),after:portableGlbReference(change.after)}}}};})]))}:undefined;
+ return JSON.stringify({...valid,model:{...valid.model,reference},...(history?{history}:{})});
+}
 export function parseProject(text){return validateProject(JSON.parse(text));}
 export function useBinaryProjectReference(project){const ref=project.model.reference;if(ref?.kind!=='glb'||ref.bytes instanceof ArrayBuffer)return project;return {...project,model:{...project.model,reference:binaryGlbReference(ref.name,glbReferenceBytes(ref))}};}
 export function projectChangeSet(previous,next,{compact=false}={}){

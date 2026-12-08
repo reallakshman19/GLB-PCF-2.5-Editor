@@ -132,3 +132,13 @@ test('IR UXML roundtrip retains explicit connection identity, coincident disconn
  assert.ok(restored.anchorIds.every(id=>!id.includes('r3')));
  const c=result.components.find(c=>c.id.includes('r1'));assert.equal(c.attributes['TEST-COUNT'],42);assert.equal(c.geometry.odMm,168.3);assert.equal(c.geometry.wallThicknessMm,7.11);
 });
+
+import {packMeshChanges,hydrateMeshRecords} from '../core/engineering/project-mesh-assets.js';
+test('D02 asset ownership deduplicates equal geometry across component and immutable history and detects corrupted bytes',async()=>{
+ const mesh={version:1,operation:'union',operands:['a','b'],positionsMm:[0,0,0,1,0,0,0,1,0,0,0,1],indices:[0,2,1,0,1,3,1,2,3,0,3,2],basis:'authored'};
+ const c={id:'m',type:'DERIVED-SOLID',geometry:{origin:{x:0,y:0,z:0},solidMesh:mesh}},h={id:'h',patch:{model:{components:[{id:'m',before:null,after:{i:0,v:structuredClone(c)}}]}}};
+ const source=[{kind:'components',id:'m',value:c},{kind:'history',id:'h',value:h}],packed=await packMeshChanges(source);
+ assert.equal(packed.assets.size,1);assert.deepEqual(packed.changes[0].assetIds,packed.changes[1].assetIds);assert.equal(packed.changes[0].value.geometry.solidMesh.positionsMm,undefined);
+ const assets=[...packed.assets].map(([id,bytes])=>({id,bytes})),restored=await hydrateMeshRecords(packed.changes,assets);assert.deepEqual(restored.records.map(r=>r.value),source.map(r=>r.value));assert.equal(restored.records[0].value.geometry.solidMesh.positionsMm,restored.records[1].value.patch.model.components[0].after.v.geometry.solidMesh.positionsMm);
+ const damaged=assets[0].bytes.slice(0);new Uint8Array(damaged)[10]^=1;const bad=await hydrateMeshRecords(packed.changes,[{id:assets[0].id,bytes:damaged}]);assert.equal(bad.records.length,1);assert.equal(bad.records[0].value.id,'m');assert.equal(bad.warnings.length,1);
+});

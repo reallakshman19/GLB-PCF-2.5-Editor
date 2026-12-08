@@ -1,3 +1,4 @@
+import {packMeshChanges,hydrateMeshRecords} from '../../core/engineering/project-mesh-assets.js';
 import {glbReferenceBytes,binaryGlbReference} from '../../core/engineering/glb-reference.js';
 import {applyRouteRecordDelta} from '../../core/engineering/route-record-delta.js';
 import {assembleProject} from '../../core/engineering/project-format.js';
@@ -17,6 +18,7 @@ export async function openProjectDb(factory=globalThis.indexedDB){
 // Acknowledgement means all changed records, metadata and journal entry
 // committed atomically. Per-project revision rejects conflicting writers.
 export async function persistProjectDelta(db,message){
+ const packed=await packMeshChanges(message.changes);
  const t=db.transaction(['projects','records','journal','assets'],'readwrite'),completion=done(t);
  // prevent early rejection becoming an unhandled promise before the request settles
  completion.catch(()=>{});
@@ -25,7 +27,13 @@ export async function persistProjectDelta(db,message){
   const previous=await req(metaStore.get(message.projectId));
   if((previous?.revision||0)!==message.baseRevision)throw Error('Project revision changed in another session');
   if(message.revision<=message.baseRevision)throw Error('Invalid project revision');
-  for(const c of message.changes){
+  const assetCounts=new Map(Object.entries(previous?.meshAssetCounts||{}));
+  for(const c of packed.changes){
+   if(c.kind==='components'||c.kind==='history'){
+    const old=await req(recordStore.get([message.projectId,c.kind,c.id]));
+    for(const id of old?.assetIds||[])assetCounts.set(id,(assetCounts.get(id)||0)-1);
+    for(const id of c.assetIds||[])assetCounts.set(id,(assetCounts.get(id)||0)+1);
+   }
    if(c.kind==='reference'&&c.id==='source'){
     const assetId='source-glb';
     if(c.value?.kind==='glb'){
@@ -40,7 +48,8 @@ export async function persistProjectDelta(db,message){
    }else if(c.value===null)recordStore.delete([message.projectId,c.kind,c.id]);
    else recordStore.put({projectId:message.projectId,...c});
   }
-  const meta={id:message.projectId,revision:message.revision,name:message.name,order:message.order,extra:message.extra,selection:message.selection,historyManifest:message.historyManifest,recoveryLineage:message.recoveryLineage??previous?.recoveryLineage??null,updatedAt:Date.now()};
+  for(const [id,count] of assetCounts){if(count<=0){assets.delete([message.projectId,id]);assetCounts.delete(id);}else if(!(previous?.meshAssetCounts?.[id]>0)){const bytes=packed.assets.get(id);if(!bytes)throw Error('Missing new mesh asset');assets.put({projectId:message.projectId,id,bytes});}}
+  const meta={meshAssetCounts:Object.fromEntries(assetCounts),id:message.projectId,revision:message.revision,name:message.name,order:message.order,extra:message.extra,selection:message.selection,historyManifest:message.historyManifest,recoveryLineage:message.recoveryLineage??previous?.recoveryLineage??null,updatedAt:Date.now()};
   metaStore.put(meta);
   journal.put({projectId:message.projectId,revision:message.revision,baseRevision:message.baseRevision,at:meta.updatedAt,changes:message.changes.map(({kind,id,value})=>({kind,id,removed:value===null}))});
   const prune=message.revision-200;if(prune>0)journal.delete(IDBKeyRange.bound([message.projectId,0],[message.projectId,prune]));
@@ -54,9 +63,11 @@ export async function listProjects(db){
 }
 export async function loadProject(db,id){
  const t=db.transaction(['projects','records','assets'],'readonly'),completion=done(t);completion.catch(()=>{});
- const [meta,records,asset]=await Promise.all([req(t.objectStore('projects').get(id)),req(t.objectStore('records').index('project').getAll(id)),req(t.objectStore('assets').get([id,'source-glb']))]);await completion;
+ const [meta,rawRecords,asset]=await Promise.all([req(t.objectStore('projects').get(id)),req(t.objectStore('records').index('project').getAll(id)),req(t.objectStore('assets').get([id,'source-glb']))]);
+ const meshAssets=await Promise.all(Object.keys(meta?.meshAssetCounts||{}).map(key=>req(t.objectStore('assets').get([id,key]))));await completion;
+ const hydrated=await hydrateMeshRecords(rawRecords,meshAssets.filter(Boolean)),records=hydrated.records;
  if(!meta)throw Error('Saved engineering project not found');
  const reference=records.find(r=>r.kind==='reference'&&r.id==='source');let warning;
  if(reference?.value?.assetId){try{if(!asset?.bytes||asset.bytes.byteLength!==reference.value.byteLength)throw Error('Missing or incomplete binary reference asset');reference.value=binaryGlbReference(reference.value.name,asset.bytes);}catch(e){reference.value=null;warning='GLB reference unavailable; authored project retained: '+e.message;}}
- const result=assembleProject(meta,records);if(warning)result.warnings.push(warning);return {...result,recovery:{projectId:meta.id,revision:meta.revision,lineage:meta.recoveryLineage??null}};
+ const result=assembleProject(meta,records);if(warning)result.warnings.push(warning);result.warnings.push(...hydrated.warnings);return {...result,recovery:{projectId:meta.id,revision:meta.revision,lineage:meta.recoveryLineage??null}};
 }
