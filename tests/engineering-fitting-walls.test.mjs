@@ -195,3 +195,16 @@ test('C03 detailed hub flange shares worker tessellation and retains bolt holes;
  const bad={...c,geometry:{...c.geometry,ep2:{x:0,y:0,z:30},flangeBoltClockDeg:undefined}};
  assert.equal(buildSolidGeometryPacket([bad],{}, {render:true}).records[0].fallback,true);assert.notEqual(buildFlangeDraft(bad,'NavisDark').geometry?.userData.physicalWall,true);
 });
+
+test('C05 reducer and tee jackets share physical export and quantity basis; unsupported geometry stays unresolved',()=>{
+ const attrs={'INSULATION-THICKNESS':25,'INSULATION-DENSITY-KG-M3':120};
+ const r={id:'r',type:'REDUCER',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:300,y:0,z:0},odMm:200,reducerSmallOdMm:100},attributes:attrs};
+ const e={...r,id:'ecc',type:'ECCENTRIC-REDUCER',geometry:{...r.geometry,ep2:{x:300,y:0,z:50},reducerAxis:{x:1,y:0,z:0}}};
+ const t={id:'tee',type:'TEE',geometry:{ep1:{x:-400,y:0,z:0},ep2:{x:400,y:0,z:0},bp:{x:0,y:300,z:0},odMm:200,branchOdMm:100},attributes:attrs};
+ const bad={...t,id:'bad',geometry:{...t.geometry,bp:{x:0,y:110,z:0}}};
+ const out=buildInsulationExport([r,e,t,bad],{showPipeInsulation:0,reducerRadialSegments:96,teeRadialSegments:96});
+ try{assert.equal(out.group.children.length,3);assert.equal(out.warnings.length,1);
+ for(let i=0;i<3;i++){const q=componentQuantities([r,e,t][i]),v=wallVolume(out.group.children[i].geometry);assert.ok(q.insulationVolumeM3>0);assert.ok(Math.abs(v-q.insulationVolumeM3)/q.insulationVolumeM3<.03,String(v)+' vs '+q.insulationVolumeM3);assert.equal(q.insulationMassKg,q.insulationVolumeM3*120);}
+ assert.equal(componentQuantities(bad).insulationVolumeM3,null);assert.equal(componentQuantities({...r,attributes:{'INSULATION-THICKNESS':0}}).insulationVolumeM3,0);
+ }finally{out.dispose();}
+});

@@ -44,7 +44,7 @@ export async function captureSolidContactSnapshot(components,domain,referenceRoo
    }else excluded.push({id:c.id,reason:'Non-solid or unsupported component type'});
    if(policy.analyzePhysicalInsulation!==0&&Number(c.attributes?.['INSULATION-THICKNESS'])>0){
     const solid=insulationSolid(c,policy,jacketCache);
-    if(solid){const geometry=recordGeometry(solid.geometry);if(geometry!==null)entities.push({id:insulationRecordId(c,usedIds),ownerId:c.id,type:'INSULATION',routeId,ports,volumeEligible:true,geometryBasis:'authored insulation jacket',parts:[{geometry,matrix:solid.matrix.elements.slice()}]});if(!solid.shared)solid.geometry.dispose();}
+    if(solid){const geometry=recordGeometry(solid.geometry);if(geometry!==null)entities.push({id:insulationRecordId(c,usedIds),ownerId:c.id,type:'INSULATION',routeId,ports,volumeEligible:true,geometryBasis:solid.geometry.userData.geometryBasis||'authored insulation jacket',parts:[{geometry,matrix:solid.matrix.elements.slice()}]});if(!solid.shared)solid.geometry.dispose();}
     else excluded.push({id:c.id,reason:'Authored insulation geometry unresolved or unsupported; original specification retained'});
    }
    if(i%32===0)await new Promise(r=>setTimeout(r,0));

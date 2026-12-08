@@ -2,12 +2,14 @@ import * as THREE from 'three';
 import {insulationComponent} from './engineering-insulation.js';
 import {pipeInstanceMatrix} from './engineering-pipe-batches.js';
 import {unitPipeGeometry,pipeShapeKey} from '../../geometry/hollow-pipe-geometry.js';
+import {fittingInsulationBuffers,isReducer,isTee} from '../../geometry/fitting-insulation-kernel.js';
 import {bendBuffers} from '../../geometry/annular-wall-kernel.js';
 import {wallGeometry} from '../../geometry/annular-fitting-geometry.js';
 import {normalizeRuntimeSettings} from '../../core/engineering/runtime-settings.js';
 // Shared detached physical jacket geometry, independent of display LOD.
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
 export function insulationSolid(c,policy,pipeCache=null){
+ if(isReducer(c)||isTee(c)){const geometry=wallGeometry(fittingInsulationBuffers(c,normalizeRuntimeSettings(policy)));return geometry?{geometry,matrix:new THREE.Matrix4(),shared:false}:null;}
  const jacket=insulationComponent(c);if(!jacket)return null;
  if(c.type==='PIPE'){
   const {ep1:a,ep2:b}=jacket.geometry;
@@ -32,7 +34,7 @@ export function buildInsulationExport(components,policy){
   if(!solid){warnings.push(c.id+': authored insulation geometry unresolved or unsupported; original specification retained');continue;}
   const {geometry,matrix}=solid;geometries.add(geometry);
   const mesh=new THREE.Mesh(geometry,material),id=insulationRecordId(c,used);
-  mesh.name=id;mesh.userData={compId:id,componentType:'INSULATION',insulationOwnerId:c.id,geometryBasis:'authored OD and insulation thickness',thicknessMm:Number(raw)};
+  mesh.name=id;mesh.userData={compId:id,componentType:'INSULATION',insulationOwnerId:c.id,geometryBasis:geometry.userData.geometryBasis||'authored OD and insulation thickness',thicknessMm:Number(raw)};
   mesh.matrixAutoUpdate=false;mesh.matrix.copy(matrix);group.add(mesh);
  }
  return {group,warnings,dispose(){for(const g of geometries)g.dispose();material.dispose();}};
