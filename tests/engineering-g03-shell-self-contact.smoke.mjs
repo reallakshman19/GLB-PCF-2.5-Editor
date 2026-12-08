@@ -17,3 +17,6 @@ test('G03D3 GF01 valid shell retains exact volume and disjoint union, no adjacen
  const a=fixture(),b=fixture(false,5),result=solidMeshBoolean(a,b,'union');assert.equal(result.complete,true,result.warning);assert.ok(Math.abs(result.volumeM3-16)<1e-8);
  assert.ok(Math.abs(materialShells(closedShellGroups(a),{eps:1e-7,consume(){}}).volume-8)<1e-8);
 });
+
+import {incidentTrianglesCross} from '../core/engineering/incident-triangle-intersection.js';
+test('G03D4 incident crossing predicate distinguishes real shared vertex and edge from interior intersection',()=>{const a=[[0,0,0],[2,0,0],[0,2,0]];for(const [name,b,expected] of [["CF01 coplanar overlapping edge",[[0,0,0],[2,0,0],[1,1,0]],true],["CF02 shared vertex transverse intersection",[[0,0,0],[1,1,-1],[1,1,1]],true],["CF03 valid shared fold",[[0,0,0],[2,0,0],[0,0,2]],false],["GF01 opposite coplanar faces",[[0,0,0],[2,0,0],[0,-2,0]],false],["GF02 shared point only",[[0,0,0],[-1,0,1],[0,-1,1]],false]])assert.equal(incidentTrianglesCross(a,b,1e-7),expected,name);});

@@ -28,7 +28,7 @@ function inside(point,rows,ctx){
  return winding<1e-6?false:Math.abs(winding-1)<1e-6?true:null;
 }
 export function materialShells(groups,ctx){
- const shells=groups.map(rows=>{ctx.consume(rows.length);const volume=closedMaterialVolume(rows);if(!Number.isFinite(volume)||Math.abs(volume)<=ctx.eps**3)throw Error('Input shell has unresolved material volume');const tree=shellBoundaryTree(rows,ctx);if(shellSelfContact(tree,ctx))throw Error('Nonincident self-intersection in source shell; source geometry retained');return {rows,volume,bounds:tree.bounds,parent:null,tree};});
+ const shells=groups.map(rows=>{ctx.consume(rows.length);const volume=closedMaterialVolume(rows);if(!Number.isFinite(volume)||Math.abs(volume)<=ctx.eps**3)throw Error('Input shell has unresolved material volume');const tree=shellBoundaryTree(rows,ctx);if(shellSelfContact(tree,ctx))throw Error('Detected self-intersection in source shell (beyond legitimate shared incidence); source geometry retained');return {rows,volume,bounds:tree.bounds,parent:null,tree};});
  // Order large containing shells first. A strict material-volume ordering
  // holds for nonintersecting nested closed surfaces.
  shells.sort((a,b)=>Math.abs(b.volume)-Math.abs(a.volume));

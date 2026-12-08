@@ -1,3 +1,4 @@
+import {incidentTrianglesCross} from './incident-triangle-intersection.js';
 // Shared triangle SAT and bounded shell-boundary hierarchy (scene metres).
 export function overlapBounds(a,b,t=0){return [0,1,2].every(i=>a[i]<=b[i+3]+t&&b[i]<=a[i+3]+t);}
 export function boundsOf(points){const b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(const p of points)for(let k=0;k<3;k++){b[k]=Math.min(b[k],p[k]);b[k+3]=Math.max(b[k+3],p[k]);}return b;}
@@ -29,13 +30,12 @@ export function shellBoundariesContact(a,b,ctx){
  return false;
 }
 
-// Nonincident triangle crossings in one edge-connected shell. Shared vertex/edge
-// faces are left to the manifold checks; folded incident faces need a further predicate.
+// Detect crossings beyond the intended shared vertex/edge simplex, using the bounded spatial hierarchy.
 export function shellSelfContact(tree,ctx){
- const stack=[[tree,tree]],eps=ctx.eps,shared=(a,b)=>a.some(p=>b.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<=eps));
+ const stack=[[tree,tree]],eps=ctx.eps;
  while(stack.length){
   ctx.consume(1);const [x,y]=stack.pop();if(!overlapBounds(x.bounds,y.bounds,eps))continue;
-  if(x.items&&y.items){for(const p of x.items)for(const q of y.items){if(x===y&&p.index>=q.index)continue;ctx.consume(1);if(!overlapBounds(p.bounds,q.bounds,eps)||shared(p.points,q.points))continue;if(triangleContact(p.points,q.points,eps))return [p.index,q.index];}}
+  if(x.items&&y.items){for(const p of x.items)for(const q of y.items){if(x===y&&p.index>=q.index)continue;ctx.consume(1);if(!overlapBounds(p.bounds,q.bounds,eps)||!triangleContact(p.points,q.points,eps))continue;const incident=incidentTrianglesCross(p.points,q.points,eps);if(incident!==false)return [p.index,q.index];}}
   else if(x===y)stack.push([x.left,x.left],[x.left,x.right],[x.right,x.right]);
   else if(x.items)stack.push([x,y.left],[x,y.right]);else if(y.items)stack.push([x.left,y],[x.right,y]);else stack.push([x.left,y.left],[x.left,y.right],[x.right,y.left],[x.right,y.right]);
  }
