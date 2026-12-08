@@ -44,24 +44,24 @@ function execute(operation){
  }else if(operation.kind==='network'){
   ({patch,command,result}=network(before,operation.command));
  }else throw Error('Unknown live engineering transaction');
- const next=store.applyPatch(patch,command),record=next.history.undoStack.at(-1);
+ let historyDelta;const next=store.applyPatch(patch,command,null,{onHistoryDelta:delta=>{historyDelta=delta;}}),record=next.history.undoStack.at(-1);
  const header=record&&record!==before.history.undoStack.at(-1)?{id:record.id,ts:record.ts,meta:record.meta}:null;
- return {delta:publishedModelDelta(before,next,header?record.patch:undefined),command,header,result};
+ return {delta:publishedModelDelta(before,next,historyDelta),command,header,result};
 }
 self.onmessage=({data:m})=>{
  const receivedAt=performance.timeOrigin+performance.now(),initStart=performance.now();
  try{
   if(m.hydrate||m.hydrateBatch){
    const hydrationStart=performance.now();if(store)throw Error('Authority already initialized');
-   if(!hydration){hydration=new AuthorityHydration();owner=m.owner;}
+   if(!hydration){hydration=new AuthorityHydration({retainCompact:true});owner=m.owner;}
    if(owner!==m.owner)throw Error('Authority hydration owner mismatch');
    let seed=null;for(const packet of m.hydrateBatch||[m.hydrate])seed=hydration.accept(packet)||seed;
-   if(seed){store=createEditorStore(seed,m.maxHistory,{adoptSeed:true,normalizeModel:true});hydration=null;revision=0;}
+   if(seed){store=createEditorStore(seed,m.maxHistory,{adoptSeed:true,normalizeModel:true,compactHistory:true});hydration=null;revision=0;}
    self.postMessage({id:m.id,owner,revision:0,hydrationAck:true,hydrationSequence:m.hydrationSequence,hydrationWorkerMs:performance.now()-hydrationStart});return;
   }
   if(m.seed){
    if(store)throw Error('Authority already initialized');
-   owner=m.owner;store=createEditorStore(m.seed,m.maxHistory,{adoptSeed:true,normalizeModel:true});revision=0;
+   owner=m.owner;store=createEditorStore(m.seed,m.maxHistory,{adoptSeed:true,normalizeModel:true,compactHistory:true});revision=0;
   }
   if(!store||owner!==m.owner||revision!==m.expected)throw Error('Authority revision changed');
   const initMs=performance.now()-initStart,syncStart=performance.now();
@@ -69,7 +69,7 @@ self.onmessage=({data:m})=>{
    const state=store.getState(),patch=applyPublishedModelDelta(state,m.sync.delta);let history=state.history;
    if(m.sync.history){const records=new Map([...state.history.undoStack,...state.history.redoStack].map(value=>[value.id,{kind:'history',id:value.id,value}]));
     for(const c of m.sync.history.changes){if(c.value===null)records.delete(c.id);else records.set(c.id,c);}
-    history=assembleStoredHistory(m.sync.history.manifest,[...records.values()],patch.model);
+    history=assembleStoredHistory(m.sync.history.manifest,[...records.values()],patch.model,{retainCompact:true});
    }
    store.setState({...state,...patch,history});
   }

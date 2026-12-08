@@ -10,7 +10,7 @@ export function historyChangeSet(previous,next,{compact=false}={}){
  const manifest=next?{contractVersion:next.contractVersion,undo:(next.undoStack||[]).map(r=>r.id),redo:(next.redoStack||[]).map(r=>r.id)}:null;
  return {changes,manifest};
 }
-export function assembleStoredHistory(manifest,records,model=null){
+export function assembleStoredHistory(manifest,records,model=null,{retainCompact=false}={}){
  if(!manifest)return undefined;
  const index=new Map(records.filter(r=>r.kind===kind).map(r=>[r.id,r.value]));
  const seen=new Set();
@@ -18,7 +18,9 @@ export function assembleStoredHistory(manifest,records,model=null){
   if(!Array.isArray(ids)||ids.length>200)throw Error('Invalid history stack manifest');
   return ids.map(id=>{const v=index.get(id);if(!v||v.id!==id||seen.has(id))throw Error('Missing or duplicate history record');seen.add(id);return v;});
  }
- const undo=stack(manifest.undo),redo=stack(manifest.redo),compact=[...undo,...redo].some(r=>r.storageEncoding==='route-local-v1');
+ const undo=stack(manifest.undo),redo=stack(manifest.redo);
+ if(retainCompact)return {contractVersion:manifest.contractVersion,undoStack:undo,redoStack:redo,currentTransaction:null};
+ const compact=[...undo,...redo].some(r=>r.storageEncoding==='route-local-v1');
  if(compact&&!model)throw Error('Missing recovery model for compact history');
  return {contractVersion:manifest.contractVersion,undoStack:compact?decodeRecoveryStack(undo,model,'before'):undo,redoStack:compact?decodeRecoveryStack(redo,model,'after'):redo,currentTransaction:null};
 }

@@ -1,13 +1,13 @@
 import {routeAppendChange} from './route-append-change.js';
 import {localRouteChange,routeDependencies,recordLocalRouteChange} from './route-dependencies.js';
+import {replaceFixedRecords} from '../../editor/fixed-collection-change.js';
 const collections=['nodes','segments','engineering'];
 const same=(a,b)=>a===b||JSON.stringify(a)===JSON.stringify(b);
 export function routeRecordDelta(before,after){
  if(!before||before.id!==after.id)throw Error('Route delta identity mismatch');
  const fields={},unset=[],records={};
- const appended=routeAppendChange(before,after);
+ const local=localRouteChange(before,after),appended=local?null:routeAppendChange(before,after);
  if(appended){for(const [k,start] of [['nodes',appended.nodeStart],['segments',appended.segmentStart]]){const upserts=after[k].slice(start);if(upserts.length)records[k]={upserts,removed:[],append:upserts.map(v=>v.id)};}return {id:after.id,fields,unset,records,appendOnly:true};}
- const local=localRouteChange(before,after);
  if(local){const index=routeDependencies(after);for(const [k,ids,positions] of [['nodes',local.nodes,index.nodes],['segments',local.segments,index.segments],['engineering',local.attachments,index.attachments]]){const upserts=ids.map(id=>after[k]?.[positions.get(id)]).filter(v=>v&&v!==before[k]?.[positions.get(v.id)]);if(upserts.length)records[k]={upserts,removed:[]};}return {id:after.id,fields,unset,records,fixedTopology:true};}
  for(const k of Object.keys(before))if(!collections.includes(k)&&!Object.hasOwn(after,k))unset.push(k);
  for(const [k,v] of Object.entries(after))if(!collections.includes(k)&&!same(before[k],v))fields[k]=v;
@@ -40,9 +40,9 @@ export function applyRouteRecordDelta(before,delta){
   for(const [k,d] of Object.entries(delta.records)){
    const positions=k==='nodes'?index.nodes:k==='segments'?index.segments:k==='engineering'?index.attachments:null;
    if(!positions||d.unset||d.order||d.append||d.removed.length)throw Error('Invalid fixed topology delta');
-   const values=before[k].slice();
-   for(const v of d.upserts){const i=positions.get(v.id),old=values[i];if(i===undefined||!old)throw Error('Unknown fixed topology record');if(k==='segments'&&(old.from!==v.from||old.to!==v.to)||k==='engineering'&&(JSON.stringify(old.ports)!==JSON.stringify(v.ports)||old.anchor?.segmentId!==v.anchor?.segmentId))throw Error('Fixed topology dependency changed');values[i]=v;changed[k==='engineering'?'attachments':k].push(v.id);}
-   route[k]=values;
+   const edits=[];
+   for(const v of d.upserts){const i=positions.get(v.id),old=before[k][i];if(i===undefined||!old)throw Error('Unknown fixed topology record');if(k==='segments'&&(old.from!==v.from||old.to!==v.to)||k==='engineering'&&(JSON.stringify(old.ports)!==JSON.stringify(v.ports)||old.anchor?.segmentId!==v.anchor?.segmentId))throw Error('Fixed topology dependency changed');edits.push([i,v]);changed[k==='engineering'?'attachments':k].push(v.id);}
+   route[k]=replaceFixedRecords(before[k],edits);
   }
   return recordLocalRouteChange(before,route,changed);
  }

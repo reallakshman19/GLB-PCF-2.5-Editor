@@ -9,16 +9,16 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | 1c64c464c6d7799a0250099150fd24e003837f73 |
-| Current stage | G01 Stage 4 — scoped command transport |
-| Last completed stage | G01 Stage 3 runtime |
+| Reviewed HEAD | 34f1f610cc2de56eb5094dcc2db94555642cef1 |
+| Current stage | G01 Stage 5 — worker-private reversible history |
+| Last completed stage | G01 Stage 4 |
 | Engineering | G01 implementation in progress |
-| Validation | Stage 2: 228/228 and four workflows. Stage 3: 232/232 and independent DXF, actual Windows pending at review. Stage 4 CI pending. |
+| Validation | Stage 4 exact head: 236/236, 4/4 workflows, actual Windows success and DXF success. Stage 5 CI pending. |
 | Current blocker | None; local repository network unavailable, use existing GitHub CI |
-| Exact next action | Reconcile Stage 3 and Stage 4 exact-head CI; continue remaining synchronous families and byte-budgeted history transfer |
+| Exact next action | Reconcile Stage 5 exact-head CI; continue immutable collection ownership and byte-budgeted transfer |
 
 ### Handover in 60 seconds
-Stage 2 fully verified. Stage 3 runtime 232/232, Windows still executing at inspection. Stage 4 reduces unchanged connection transport and guide/auxiliary full-model work, supports implicit async route identity. Immutable arrays and synchronous compatibility remain. Highest risk: result connection identity after worker scope reduction and command selection/history parity. Next: exact-head CI and remaining authority/transport programming.
+Stages 2–4 verified. Stage 5 introduces worker-private compact reversible route history; old project/UI history remains unchanged. Ordinary local edits retain only changed records; localized split/insert/delete stores exact field changes and middle splices. Worker hydration/sync retain compact history and replay just one record. Highest risk: mixed compact and legacy history through actual worker sync and undo/redo. Next: exact-head CI and remaining immutable array/transport migration.
 
 ## 1. Mission and engineering intent
 Preserve physical connectivity and deterministic transactions while eliminating unnecessary work during local edits at large model scale. Reuse current authority, command kernels, dependency hints and history contract; retain legacy input compatibility until callers are reconciled. Do not invent engineering dimensions, add operational gates, or change CI requirements. No merge authorization.
@@ -28,7 +28,7 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 |---|---|---|---|---|
 | G01-A/B fixed-order mutation path | P0 | IN_PROGRESS | 3 | Stage 2 passed; Stage 3 index changes implemented, CI pending |
 | G01-C/D command parity | P0 | IN_PROGRESS | 4 | Implicit route command parity and scoped auxiliary commands; legacy synchronous API remains |
-| G01-E history/hydration | P0 | IN_PROGRESS | 3 | Fixed-order history/receipt verified; hydration remains |
+| G01-E history/hydration | P0 | IN_PROGRESS | 5 | Worker-private compact history implemented, CI pending; public UI history remains legacy |
 | G01-F byte-aware scheduling | P0 | NOT_STARTED | 1 | Existing scheduler retained |
 | G02–G05 | P0/P1 | DEFERRED | 1 | R02 reconciliation; subsequent batches |
 
@@ -72,3 +72,13 @@ Stage 3 exact candidate 1c64c464c6d7799a0250099150fd24e003837f73: 178/178 runtim
 | IMP-005 | Improvement | P1 | IMPLEMENTED | Scope guide/component mutations and macro lookup; preserve unchanged guide references |
 | RISK-003 | Risk | P0 | IN_PROGRESS | Worker connection roundtrip and implicit route history parity |
 Actual network preparation transport now sends local links for connected edits and restores original unchanged connection array on return; graph-changing operations retain full graph. Guide create/move/delete scoped by ID and order; fixed auxiliary receipt avoids whole collection indexing. Asynchronous route creation/edit accepts same implicit identity semantics as legacy calls; explicit mismatched route IDs still use existing unsupported transaction handling. Actual Node worker tests cover connection message scope, graph-changing unlink, guide identity, implicit route creation and history. No mock, default or new operational gate. Remaining complete single authority, persistent record-native array removal, byte-budgeted large history and global graph-changing I/O, large-project benchmark. No merge.
+
+
+## 7. G01 Stage 5 — persistent reversible history ownership
+Stage 4 candidate 34f1f610cc2de56eb5094dccd2db94555642cef1: 182/182 engineering, 54/54 renderer, independent DXF passed, four workflows and actual Windows step success. [Runtime](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48088333715/job/147554817614), [Windows](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48088333715/job/147554816554).
+| ID | Type | Priority | Status | Summary |
+|---|---|---|---|---|
+| ISS-005 | Defect | P0 | IMPLEMENTED | Worker hydration expands compact history to many full route versions |
+| IMP-006 | Improvement | P0 | IMPLEMENTED | Worker owns reversible local records and identity-scoped topology splices |
+| RISK-004 | Risk | P0 | IN_PROGRESS | Exact mixed history and live sync/replay, unknown field presence |
+The worker now retains compact local/append history and worker-private reversible general route deltas, using existing immutable record conventions. Exact fields and positional/splice edits preserve arbitrary extensions; no general JSON-equality substitution. Only the selected history record is expanded for replay. Worker receipt uses transient uncompressed commit delta, not the retained history encoding. Public UI/project and IndexedDB recovery format remain unchanged; direct legacy recovery still expands on request. Four new tests exercise 50k-node repeated history, local topology splice, hydration and actual authority sync/replay. No new operational gate, default or mock. Full record-native mutable store and public UI history optimization remain; no memory/time improvement claimed until measurement.

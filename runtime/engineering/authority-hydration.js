@@ -22,7 +22,7 @@ export function* authorityHydrationPackets(state,limit=2048){
  yield {kind:'finish'};
 }
 export class AuthorityHydration{
- constructor(){this.state=null;this.routes=new Map();this.finished=false;}
+ constructor({retainCompact=false}={}){this.state=null;this.routes=new Map();this.finished=false;this.retainCompact=retainCompact;}
  accept(packet){
   if(this.finished)throw Error('Authority hydration already complete');
   if(packet.kind==='begin'){
@@ -54,8 +54,8 @@ export class AuthorityHydration{
    if(!['undoStack','redoStack'].includes(packet.key))throw Error('Invalid history hydration packet');
    history[packet.key].push(packet.record);
   }else if(packet.kind==='finish'){
-   if(history.undoStack.some(r=>r.storageEncoding))history.undoStack=decodeRecoveryStack(history.undoStack,model,'before');
-   if(history.redoStack.some(r=>r.storageEncoding))history.redoStack=decodeRecoveryStack(history.redoStack,model,'after');
+   if(!this.retainCompact&&history.undoStack.some(r=>r.storageEncoding))history.undoStack=decodeRecoveryStack(history.undoStack,model,'before');
+   if(!this.retainCompact&&history.redoStack.some(r=>r.storageEncoding))history.redoStack=decodeRecoveryStack(history.redoStack,model,'after');
    this.finished=true;return this.state;
   }else throw Error('Unknown hydration packet');
   return null;
