@@ -145,3 +145,20 @@ test('IR grouped centerlines share buffers across wall shapes and physical pages
   assert.equal(b.overview.chunks.size,2);assert.ok(b.selected.has('g0'));
  }finally{b.clear();}assert.equal(root.children.length,0);
 });
+
+test('F01 exact compact overview merges collinear spans without losing bends, gaps, colors or physical identities',()=>{
+ const root=new THREE.Group(),b=new EngineeringPipeBatches(root,{capacity:64,overviewCompact:true,overviewCapacity:128,cellSize:200});
+ const cam=new THREE.OrthographicCamera(-1000,1000,1000,-1000);
+ const rows=Array.from({length:64},(_,i)=>{const c=pipe('c'+i,i*1000);c.attributes.ROUTE_ID='r';return c;});
+ try{
+  rows.forEach(c=>b.add(c));b.updateLod(cam,600);
+  const chunk=[...b.overview.chunks][0];assert.equal(chunk.line.geometry.drawRange.count,2);assert.equal(b.overview.stats.sourceSegments,64);assert.equal(b.overview.stats.renderedSegments,1);assert.ok(b.overview.stats.allocatedBytes<64*48);
+  b.select(['c30']);b.updateLod(cam,600);assert.equal(chunk.line.geometry.drawRange.count,6);assert.equal(new THREE.Color().fromBufferAttribute(chunk.line.geometry.attributes.color,2).getHex(),0xf59e0b);
+  b.select([]);b.updateLod(cam,600);assert.equal(chunk.line.geometry.drawRange.count,2);
+  const moved={...rows[30],geometry:{...rows[30].geometry,ep2:{x:31000,y:0,z:100}}};b.update(moved);b.updateLod(cam,600);assert.equal(chunk.line.geometry.drawRange.count,6);assert.ok(chunk.line.geometry.boundingBox.max.y>=.099999);
+  b.update(rows[30]);b.remove('c30');b.updateLod(cam,600);assert.ok(chunk.line.geometry.drawRange.count>=4);
+  for(const e of b.entries.values())assert.equal(b.hit({object:e.page.mesh,instanceId:e.slot}).comp.id,e.comp.id);
+  const exp=b.exportGroup();assert.equal(exp.group.children.length,63);exp.dispose();
+  cam.zoom=1000;b.updateLod(cam,600);assert.equal(b.overview.chunks.size,0);assert.ok([...b.pages].every(p=>p.mesh.visible));
+ }finally{b.clear();}
+});
