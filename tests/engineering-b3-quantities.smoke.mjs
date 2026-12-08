@@ -73,3 +73,26 @@ test('dimensioned reducer and tangent elbow quantities match independent analyti
  assert.equal(componentQuantities({...elbow,geometry:{...elbow.geometry,ep2:{x:1000,y:700,z:0}}}).metalVolumeM3,null);
  assert.equal(engineeringAttributes({dryMassKg:100},{size:'150'})['DRY-MASS-KG'],undefined);
 });
+
+test('material registry is explicit, undoable and preserves component overrides and unknown densities',async()=>{
+ const e=createRouteEngine();try{
+ const id=e.createPolyline([{x:0,y:0,z:0},{x:1000,y:0,z:0}],{material:'old',materialDensityKgM3:7850});
+ const original=e.getActiveRoute(),rows=[{id:'new',densityKgM3:8000,source:'authored datasheet'},{id:'unknown',densityKgM3:null}];
+ await e.executeNetwork({type:'setMaterialRegistry',rows});assert.equal(e.getActiveRoute(),original);
+ await e.executeNetwork({type:'applyMaterial',routeId:id,materialId:'new'});assert.equal(e.getActiveRoute().spec.materialDensityKgM3,8000);
+ await e.executeNetwork({type:'applyMaterial',routeId:id,materialId:'unknown'});assert.equal(e.getActiveRoute().spec.materialDensityKgM3,undefined);
+ assert.equal(await e.undoAsync(),true);assert.equal(e.getActiveRoute().spec.materialDensityKgM3,8000);
+ assert.equal(parseProject(serializeProject(createProject(e.getState()))).project.model.materials[0].source,'authored datasheet');
+ }finally{e.dispose();}
+});
+test('support schedule reports actual station and follows local edit/removal, retaining unresolved support',()=>{
+ const e=createRouteEngine();try{
+ const id=e.createPolyline([{x:0,y:0,z:0},{x:1000,y:0,z:0}],{size:'100',isonote:'ISO-01'}),r=e.getActiveRoute();
+ e.execute({type:'INSERT_PIPE_ATTACHMENT',payload:{routeId:id,segmentId:r.segments[0].id,id:'S',component:'SUPPORT',stationMm:250,supportType:'REST+GUIDE',supportName:'SP-1'}});
+ const before=e.getActiveRoute(),inv=new QuantityInventory();inv.updateRoute(before);
+ let s=inv.result().supports[0];assert.equal(s.tag,'SP-1');assert.equal(s.xMm,250);assert.equal(s.isonote,'ISO-01');assert.equal(s.restraints.length,2);
+ const next=copyRouteNodes(before,[r.nodes[1].id],n=>({...n,z:400}));inv.updateRoute(next);s=inv.result().supports[0];assert.equal(s.zMm,100);
+ inv.updateRoute({...next,engineering:next.engineering.map(x=>({...x,anchor:null,lastPoint:{x:250,y:0,z:100},warning:'Host removed'}))});assert.match(inv.result().supports[0].warning,/Host removed/);
+ inv.removeRoute(id);assert.equal(inv.result().supports.length,0);
+ }finally{e.dispose();}
+});

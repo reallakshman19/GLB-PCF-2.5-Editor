@@ -1,3 +1,4 @@
+import {supportScheduleRecord} from './support-schedule.js';
 import {componentQuantities,QUANTITY_FIELDS} from './engineering-quantities.js';
 import {streamRouteComponents} from './inventory-projection.js';
 import {localRouteChange} from './route-dependencies.js';
@@ -17,7 +18,7 @@ function addComponent(buckets,c){
 }
 function contribution(components){const result=new Map();for(const c of components)addComponent(result,c);return result;}
 export class EngineeringInventory{
- constructor(){this.groups=new Map();this.buckets=new Map();this.routes=new Map();this.work={fullRoutes:0,deltaRoutes:0,projectedComponents:0};}
+ constructor(){this.groups=new Map();this.buckets=new Map();this.routes=new Map();this.supportGroups=new Map();this.work={fullRoutes:0,deltaRoutes:0,projectedComponents:0};}
  accumulate(target,rows,sign){
   for(const [key,r] of rows){
    let old=target.get(key);if(!old){if(sign<0)throw Error('Missing inventory contribution');target.set(key,{...r,known:{...r.known}});continue;}
@@ -26,7 +27,7 @@ export class EngineeringInventory{
    if(!old.count)target.delete(key);
   }
  }
- contribution(components){const rows=new Map();for(const c of components){addComponent(rows,c);this.work.projectedComponents++;}return rows;}
+ contribution(components,supports=null,remove=false){const rows=new Map();for(const c of components){addComponent(rows,c);if(supports&&c.type==='SUPPORT'){if(remove)supports.delete(c.id);else supports.set(c.id,supportScheduleRecord(c));}this.work.projectedComponents++;}return rows;}
  apply(id,rows){
   const previous=this.groups.get(id);if(previous)this.accumulate(this.buckets,previous,-1);
   if(!rows){this.groups.delete(id);return;}
@@ -35,17 +36,19 @@ export class EngineeringInventory{
  updateRoute(route){
   const before=this.routes.get(route.id),key='route:'+route.id,change=localRouteChange(before,route);
   if(change){
-   const old=this.contribution(streamRouteComponents(before,change)),next=this.contribution(streamRouteComponents(route,change)),group=this.groups.get(key);
+   const supports=this.supportGroups.get(key)||new Map();this.supportGroups.set(key,supports);
+   const old=this.contribution(streamRouteComponents(before,change),supports,true),next=this.contribution(streamRouteComponents(route,change),supports),group=this.groups.get(key);
    this.accumulate(group,old,-1);this.accumulate(this.buckets,old,-1);this.accumulate(group,next,1);this.accumulate(this.buckets,next,1);this.work.deltaRoutes++;
-  }else{this.apply(key,this.contribution(streamRouteComponents(route)));this.work.fullRoutes++;}
+  }else{const supports=new Map();this.apply(key,this.contribution(streamRouteComponents(route),supports));this.supportGroups.set(key,supports);this.work.fullRoutes++;}
   this.routes.set(route.id,route);
  }
  updateRouteDelta(delta){const before=this.routes.get(delta.id);if(!before)throw Error('Missing inventory route for delta');this.updateRoute(applyRouteRecordDelta(before,delta));}
- removeRoute(id){this.apply('route:'+id,null);this.routes.delete(id);}
- updateInline(components){this.apply('inline',this.contribution(components));}
+ removeRoute(id){this.apply('route:'+id,null);this.routes.delete(id);this.supportGroups.delete('route:'+id);}
+ updateInline(components){const supports=new Map();this.apply('inline',this.contribution(components,supports));this.supportGroups.set('inline',supports);}
  result(){
   const rows=[...this.buckets.values()].map(r=>({...r,known:{...r.known},lengthMm:Math.max(0,r.lengthMm),...Object.fromEntries(QUANTITY_FIELDS.map(k=>[k,r.known[k]?Math.max(0,r[k]):null]))})).sort((a,b)=>a.type.localeCompare(b.type)||String(a.size).localeCompare(String(b.size)));
   const quantities=Object.fromEntries(QUANTITY_FIELDS.map(k=>{const known=rows.reduce((n,r)=>n+r.known[k],0);return [k,{known,value:known?rows.reduce((n,r)=>n+(r[k]??0),0):null}];}));
-  return {rows,quantities,work:{...this.work},componentCount:rows.reduce((n,r)=>n+r.count,0),pipeLengthMm:rows.reduce((n,r)=>n+r.lengthMm,0),unresolved:rows.reduce((n,r)=>n+r.unresolved,0)};
+  const supports=[...this.supportGroups.values()].flatMap(group=>[...group.values()]);
+  return {rows,quantities,supports,work:{...this.work},componentCount:rows.reduce((n,r)=>n+r.count,0),pipeLengthMm:rows.reduce((n,r)=>n+r.lengthMm,0),unresolved:rows.reduce((n,r)=>n+r.unresolved,0)};
  }
 }

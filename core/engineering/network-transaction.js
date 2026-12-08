@@ -1,3 +1,4 @@
+import {prepareMaterialTransaction} from './material-registry.js';
 import {normalizePropertySchema} from './property-schema.js';
 import {prepareRouteJoin} from './join-route-records.js';
 import {copyConnectedNetwork} from './copy-connected-network.js';
@@ -45,17 +46,17 @@ export function captureNetworkTransaction(state,command){
  const {model}=state,connections=model.connections||empty,root=command.routeId,specifications=model.specifications||empty;
  let ids;
  if(command.type==='saveSpecification')ids=new Set(model.routes.filter(r=>r.specTemplateId===command.specId).map(r=>r.id));
- else if(['assignSpecification','detachSpecification'].includes(command.type))ids=new Set([root]);
+ else if(['assignSpecification','detachSpecification','applyMaterial'].includes(command.type))ids=new Set([root]);
  else if(command.type==='link'||command.type==='joinRoutes'){
   if(command.a?.routeId===command.b?.routeId)throw Error('Choose endpoints on different routes');
   ids=new Set([command.a?.routeId,command.b?.routeId]);
  }else if(command.type==='translate'||command.type==='rotateNetwork'||command.type==='rotateNodes'||command.type==='bulkProperty'||command.type==='nodeEdit'||command.type==='copyNetwork')ids=indexedNetworkRouteIds(connections,model.components,root);
- else if(command.type==='unlink'||command.type==='setProjectDefaults'||command.type==='setPropertySchema')ids=new Set();
+ else if(command.type==='unlink'||command.type==='setProjectDefaults'||command.type==='setPropertySchema'||command.type==='setMaterialRegistry')ids=new Set();
  else throw Error('Unknown network operation');
  const originals=model.routes.filter(r=>ids.has(r.id));
  if(!originals.some(r=>r.id===root)&&['translate','rotateNetwork','rotateNodes','bulkProperty','nodeEdit','copyNetwork'].includes(command.type))throw Error('Selected route no longer exists');
  const components=(model.components||[]).filter(c=>ids.has(c.attributes?.ROUTE_ID||c.metadata?.source?.routeId)||ids.has(c.attributes?.BRANCH_ROUTE_ID||c.metadata?.source?.branchRouteId)||fittingRefs(c).some(r=>ids.has(r.routeId)));
- return {kind:'network',command:structuredClone(command),connections,originals,components,specifications,projectDefaults:model.projectDefaults,propertySchema:model.propertySchema};
+ return {kind:'network',command:structuredClone(command),connections,originals,components,specifications,projectDefaults:model.projectDefaults,propertySchema:model.propertySchema,materials:model.materials||empty};
 }
 const shifted=(p,d)=>p&&[p.x,p.y,p.z].every(Number.isFinite)?{...p,x:p.x+d.x,y:p.y+d.y,z:p.z+d.z}:p;
 function moveLegacyComponent(c,d){
@@ -70,6 +71,7 @@ function moveLegacyComponent(c,d){
 export function prepareNetworkTransaction(capture){
  const {command,connections,originals,components}=capture;
  if(['saveSpecification','assignSpecification','detachSpecification'].includes(command.type))return prepareSpecificationTransaction(capture);
+ if(['setMaterialRegistry','applyMaterial'].includes(command.type))return prepareMaterialTransaction(capture);
  if(command.type==='setPropertySchema')return {kind:'network',routes:[],components:[],connections,warnings:[],propertySchema:normalizePropertySchema(command.rows)};
  if(command.type==='setProjectDefaults')return {kind:'network',routes:[],components:[],connections,warnings:[],projectDefaults:normalizeProjectDefaults(command.values)};
  if(command.type==='joinRoutes')return prepareRouteJoin(capture);
@@ -122,6 +124,7 @@ export function prepareNetworkTransaction(capture){
 }
 export function mergeNetworkTransaction(state,capture,result){
  const model=state.model;
+ if(['setMaterialRegistry','applyMaterial'].includes(capture.command.type)&&(model.materials||empty)!==capture.materials)throw Error('Material registry changed; reopen editor');
  if(capture.command.type==='setPropertySchema'&&model.propertySchema!==capture.propertySchema)throw Error('Property definitions changed; reopen editor');
  if(capture.command.type==='setProjectDefaults'&&model.projectDefaults!==capture.projectDefaults)throw Error('Project defaults changed; reopen settings');
  if((model.connections||empty)!==capture.connections)throw Error('Connection graph changed; repeat operation');
@@ -148,6 +151,6 @@ export function mergeNetworkTransaction(state,capture,result){
  }
  const nextRoutes=new Map(result.routes.map(r=>[r.id,r])),nextComponents=new Map(result.components.map(c=>[c.id,c]));
  return {model:{...model,routes:result.routes.length?model.routes.map(r=>nextRoutes.get(r.id)||r):model.routes,
-  components:result.components.length?model.components.map(c=>nextComponents.get(c.id)||c):model.components,connections:['link','unlink'].includes(capture.command.type)?result.connections:model.connections,...(result.specifications?{specifications:result.specifications}:{}),...(result.projectDefaults?{projectDefaults:result.projectDefaults}:{}),...(result.propertySchema?{propertySchema:result.propertySchema}:{})},
+  components:result.components.length?model.components.map(c=>nextComponents.get(c.id)||c):model.components,connections:['link','unlink'].includes(capture.command.type)?result.connections:model.connections,...(result.specifications?{specifications:result.specifications}:{}),...(result.projectDefaults?{projectDefaults:result.projectDefaults}:{}),...(result.propertySchema?{propertySchema:result.propertySchema}:{}),...(result.materials?{materials:result.materials}:{})},
   diagnostics:{...state.diagnostics,networkWarnings:result.warnings}};
 }
