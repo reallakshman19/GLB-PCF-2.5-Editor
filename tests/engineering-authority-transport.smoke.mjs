@@ -98,3 +98,21 @@ test('IR columnar segment transport preserves orientation, extension records and
   assert.equal(table.getRoute('oriented'),null);assert.equal(table.getRecord('extended','segments','s'),reordered.routes[0].segments[0]);
  }finally{e.dispose();}
 });
+
+test('IR cold scoped worker edits a large unconnected model without full seed; subsequent authority and history reconcile',async()=>{
+ const settings=createRuntimeSettings();settings.update({coldScopedModelRecords:100,coldScopedRouteRecords:20,maxWorkers:2,reservedWorkers:1,maxBackground:1});
+ const scheduler=new ConfigurableScheduler({settings,cores:4,memoryGB:8});let liveStarts=0,prepStarts=0,release;
+ const occupied=scheduler.acquire({background:true,service:'maintenance'},r=>{release=r;});
+ const e=createRouteEngine({liveAuthority:{settings,scheduler,workerFactory:()=>{liveStarts++;return liveWorker();}},preparation:{settings,scheduler,workerFactory:()=>{prepStarts++;return liveWorker('../runtime/engineering/route-preparation-worker.js');}}});
+ try{
+  const routes=Array.from({length:60},(_,i)=>({id:'cold'+i,nodes:[{id:'a',x:0,y:i*100,z:0},{id:'b',x:100,y:i*100,z:0}],segments:[{id:'s',from:'a',to:'b',kind:'PIPE'}],engineering:[],spec:{size:'100'}}));
+  e.replaceProject({model:{routes,components:[],guides:[],connections:[]},selection:{activeRouteId:'cold0',ids:['cold0']}});
+  const before=e.getState(),warm=e.warmActiveRoute({foreground:false});assert.equal(scheduler.snapshot().queued,1);
+  await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:'cold0',nodeId:'b',dz:25}}]);assert.equal(await warm,false);
+  assert.equal(liveStarts,0);assert.equal(prepStarts,1);assert.equal(e.getLastProfile().authority,'cold-scoped-preparation');assert.equal(e.getLastProfile().routeRecords,3);assert.equal(e.getRoutes()[0].nodes[1].z,25);
+  assert.equal(e.getRoutes()[1],before.model.routes[1]);assert.equal(e.getRoutes()[0].nodes[0],before.model.routes[0].nodes[0]);
+  await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:'cold0',nodeId:'b',dz:25}}]);assert.equal(prepStarts,1);assert.equal(liveStarts,0);
+  assert.equal(await e.warmActiveRoute(),true);assert.equal(liveStarts,1);await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:'cold0',nodeId:'b',dz:25}}]);assert.equal(e.getLastProfile().authority,'worker');
+  assert.equal(e.getRoutes()[0].nodes[1].z,75);for(let i=0;i<3;i++)assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,before.model);for(let i=0;i<3;i++)assert.equal(await e.redoAsync(),true);assert.equal(e.getRoutes()[0].nodes[1].z,75);
+ }finally{e.dispose();release?.();occupied();scheduler.dispose();}
+});

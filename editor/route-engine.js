@@ -1,3 +1,4 @@
+import {coldScopedRoute} from './cold-scoped-route.js';
 import {applyRouteDefaults} from '../core/engineering/project-defaults.js';
 import {useBinaryProjectReference} from '../core/engineering/project-format.js';
 import {createEditorStore,ROUTE_ENGINE_VERSION} from './editor-state-store.js';
@@ -62,16 +63,16 @@ export function createRouteEngine(options = {}) {
     notifyTrace('COMMAND_EXECUTED', { commandType: command.type, routeId: command.payload?.routeId || getState().selection?.activeRouteId || null }, true);
     return applied;
   }
-  async function prepareAndPublish(commands,{isCurrent=()=>true,directLocal=false}={}){
+  async function prepareAndPublish(commands,{isCurrent=()=>true,directLocal=false,scopedProfile=null,validate=()=>{}}={}){
     const started=performance.now();clearTimeout(warmTimer);warmTimer=null;
     const network=networkEdit(commands);if(network){const result=await prepareAndPublishNetwork(network,{isCurrent,directLocal});return result?getRoutes().find(r=>r.id===network.routeId):null;}
     const capture=captureRouteCommand(getState(),commands),captured=performance.now();
     const prepared=directLocal?prepareRouteCommand(capture):await preparation.prepare(capture),preparedAt=performance.now();
     if(disposed||!isCurrent())return null;
-    const patch=mergePreparedRoute(getState(),capture,prepared),merged=performance.now();
+    validate();const patch=mergePreparedRoute(getState(),capture,prepared),merged=performance.now();
     const command=createCommand('ROUTE_PREPARED_TRANSACTION',{commands:capture.commands},{source:capture.commands[0].meta?.source||'worker'});
     store.applyPatch(patch,command);
-    profile('route-transaction',{captureMs:captured-started,preparationMs:preparedAt-captured,mergeMs:merged-preparedAt,publicationMs:performance.now()-merged,totalMs:performance.now()-started,authority:directLocal?'local-fallback':'preparation',...lastPublicationTiming});
+    profile('route-transaction',{captureMs:captured-started,preparationMs:preparedAt-captured,mergeMs:merged-preparedAt,publicationMs:performance.now()-merged,totalMs:performance.now()-started,authority:directLocal?'local-fallback':scopedProfile?'cold-scoped-preparation':'preparation',...scopedProfile,...lastPublicationTiming});
     notifyTrace('ROUTE_PREPARED_COMMITTED',{routeId:capture.id,commandCount:commands.length},true);
     return prepared.route;
   }
@@ -90,6 +91,13 @@ export function createRouteEngine(options = {}) {
   async function authoritative(operation,current,fallback){
     if(!authority)return fallback();
     clearTimeout(warmTimer);warmTimer=null;let before=getState();const start=performance.now();
+    const scoped=coldScopedRoute(before,authority,operation,options.liveAuthority?.settings?.get(),networkEdit);
+    if(scoped){
+      // Cancel only uncommitted background initialization; the current UI
+      // snapshot remains the sole durable owner. Preparation returns a delta.
+      if(authority.pending)authority.relinquish('Background full-model seed superseded by scoped edit');
+      return prepareAndPublish(operation.commands,{isCurrent:current,scopedProfile:scoped,validate:()=>{if(!sameAuthorityModel(before.model,getState().model))throw Error('Engineering model changed during scoped preparation; repeat the requested edit');}});
+    }
     // Reuse both queued and running hydration for the same immutable model.
     // Selection changes during the wait are synchronized from the latest state.
     if(authority.pending&&!authority.pending.operation){

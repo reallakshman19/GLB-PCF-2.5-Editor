@@ -43,7 +43,7 @@ export class LiveEngineeringAuthorityClient{
   if(this.pending)return Promise.reject(transportError('Authority request already active'));
   const queuedAt=performance.now();
   return new Promise((resolve,reject)=>{
-   const id=++this.seq,job=this.pending={id,resolve,reject,release:null,cancel:null,timer:null,state,operation};
+   const id=++this.seq,job=this.pending={id,resolve,reject,release:null,cancel:null,timer:null,state,operation,background};
    const dispatch=release=>{
     const policy=this.settings?.get();job.timeoutMs=policy?.authorityTimeoutMs??this.timeoutMs;job.chunkSize=policy?.hydrationChunkSize??this.hydrationChunkSize;job.streamThreshold=policy?.hydrationThreshold??this.streamThreshold;job.window=this.hydrationPacing==='timer'?1:policy?.hydrationWindow??this.hydrationWindow;job.hydrationSliceMs=policy?.hydrationPublicationBudgetMs??RUNTIME_SETTINGS.hydrationPublicationBudgetMs.initial;
     job.release=release;job.operation=operation;job.state=state;job.queueMs=performance.now()-queuedAt;job.dispatchedAt=performance.now();
@@ -112,7 +112,7 @@ export class LiveEngineeringAuthorityClient{
   if(this.closed)return false;
   if(this.pending){
    if(!this.warmMatches(state))return false;
-   if(foreground){this.scheduler?.markInteractive();this.pending.cancel?.promote?.();}
+   if(foreground){this.pending.background=false;this.scheduler?.markInteractive();this.pending.cancel?.promote?.();}
    return this.warming;
   }
   // Warm means ready, not "a new transport was performed". Retain the
