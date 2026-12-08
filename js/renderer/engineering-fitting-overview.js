@@ -36,6 +36,7 @@ export class FittingOverview{
   }
   entry.overview=active;this.dirty=true;return true;
  }
+ refreshColors(){for(const e of this.entries.values()){let found=false;for(const root of e.roots)root.traverse(node=>{const m=Array.isArray(node.material)?node.material[0]:node.material;if(!found&&m?.color){if(!e.color.equals(m.color)){e.color.copy(m.color);if(e.overview){this.dirtySlots.add(e.slot);this.dirty=true;}}found=true;}});}}
  remove(id){const e=this.entries.get(id);if(!e)return;this.setOverview(e,false);this.entries.delete(id);this.dirty=true;}
  update(camera,height,{threshold=2,enabled=true,isProtected=()=>false}={}){
   if(!camera||!height)return;

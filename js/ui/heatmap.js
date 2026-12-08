@@ -1,3 +1,4 @@
+import {writableFittingMaterial} from '../renderer/fitting-shape-ownership.js';
 import {buildHeatmapRange,componentHeatmapColor} from '../../geometry/component-heatmap.js';
 export {buildHeatmapRange,componentHeatmapColor};
 import * as THREE from 'three';
@@ -44,7 +45,7 @@ export function applyHeatmap(scene, field, components) {
 
     const colorHex=componentHeatmapColor(comp,field,range);
 
-    captureOriginalColor(obj);
+    writableFittingMaterial(obj);captureOriginalColor(obj);
     if (Array.isArray(obj.material)) obj.material.forEach(m => setMaterialColor(m, colorHex));
     else setMaterialColor(obj.material, colorHex);
   });

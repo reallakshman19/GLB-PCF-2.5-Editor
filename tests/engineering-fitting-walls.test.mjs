@@ -285,3 +285,22 @@ test('IR-F04 explicit flat flange bolts use physical closed plate without fabric
   assert.notEqual(buildFlangeDraft(malformed,'NavisDark').geometry?.userData.physicalWall,true);
  }
 });
+
+import {FittingMaterialPool,releaseFittingMeshMaterial,writableFittingMaterial} from '../js/renderer/fitting-shape-ownership.js';
+import {SceneSelectionHighlighter} from '../js/renderer/scene-selection-highlighter.js';
+import {applyHeatmap,clearHeatmap} from '../js/ui/heatmap.js';
+test('IR shared fitting base material detaches independently for selection and heatmap; final lease disposes once',()=>{
+ const pool=new FittingMaterialPool(),geometry=new FittingThree.BoxGeometry(1,1,1),scene=new FittingThree.Scene(),hex=0x789abc;
+ const meshes=['a','b','c'].map(id=>{const mesh=new FittingThree.Mesh(geometry,pool.material(hex));mesh.userData.compId=id;pool.retain(mesh,hex);scene.add(mesh);return mesh;});
+ const [a,b,c]=meshes,shared=c.material;let disposed=0;shared.addEventListener('dispose',()=>disposed++);
+ try{
+  assert.equal(a.material,b.material);assert.equal(b.material,c.material);assert.equal(pool.stats().materialAllocations,1);
+  const h=new SceneSelectionHighlighter();h.highlight(a);assert.notEqual(a.material,shared);assert.equal(b.material.emissive.getHex(),0);h.clear();assert.equal(a.material.emissive.getHex(),0);
+  applyHeatmap(scene,'OD',[{id:'b',geometry:{odMm:100}},{id:'a',geometry:{odMm:200}}]);
+  assert.notEqual(a.material.color.getHex(),b.material.color.getHex());assert.equal(c.material,shared);assert.equal(c.material.color.getHex(),hex);
+  clearHeatmap(scene);assert.equal(a.material.color.getHex(),hex);assert.equal(b.material.color.getHex(),hex);
+  assert.equal(disposed,0);assert.equal(pool.stats().materialDetachments,2);
+  assert.equal(releaseFittingMeshMaterial(c),true);assert.equal(disposed,1);assert.equal(pool.stats().sharedMaterials,0);
+  assert.equal(releaseFittingMeshMaterial(a),false);assert.equal(releaseFittingMeshMaterial(b),false);
+ }finally{for(const mesh of meshes)if(mesh.material!==shared)mesh.material.dispose();geometry.dispose();}
+});

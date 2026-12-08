@@ -1,7 +1,6 @@
-import * as THREE from 'three';
 import {translatedFittingShape} from '../../geometry/translated-fitting-shape.js';
 import {normalizeRuntimeSettings} from '../../core/engineering/runtime-settings.js';
-import {FittingShapeCache} from './fitting-shape-ownership.js';
+import {FittingShapeCache,FittingMaterialPool} from './fitting-shape-ownership.js';
 import {workerGeometryType} from '../../geometry/annular-wall-kernel.js';
 import {setUserData,themeColor} from '../vendor/buildDraftingScene.js';
 import {EngineeringCameraRevision} from './engineering-camera-revision.js';
@@ -10,7 +9,7 @@ import {appLogger} from '../debug/logger.js';
 // by component identity; no stale surface or speculative mesh is substituted.
 // Save/export never waits on a worker: drain with the same local builder.
 export class LiveFittingGeometry{
- constructor(renderer,client,settings){this.renderer=renderer;this.client=client;this.settings=settings;this.pending=new Map();this.running=false;this.scheduled=false;this.closed=false;this.fit=null;this.shapes=new FittingShapeCache();this.stats={worker:0,local:0,discarded:0,workerShapes:0,reused:0,shapeKeyMs:0,geometryAwaitMs:0,geometryQueueMs:0,geometryComputeMs:0,geometryPostMs:0,geometryReplyMs:0,meshConstructionMs:0,rootAttachmentMs:0,publicationYieldMs:0,publicationYields:0};}
+ constructor(renderer,client,settings){this.renderer=renderer;this.client=client;this.settings=settings;this.pending=new Map();this.running=false;this.scheduled=false;this.closed=false;this.fit=null;this.shapes=new FittingShapeCache();this.materials=new FittingMaterialPool();this.stats={worker:0,local:0,discarded:0,workerShapes:0,reused:0,shapeKeyMs:0,geometryAwaitMs:0,geometryQueueMs:0,geometryComputeMs:0,geometryPostMs:0,geometryReplyMs:0,meshConstructionMs:0,rootAttachmentMs:0,publicationYieldMs:0,publicationYields:0};}
  accept(comp,domain){
   if(this.closed||this.renderer._visualProfile!=='3d'||domain.name!=='piping'||!workerGeometryType(comp)||this.settings?.get().liveGeometryWorkers===0)return false;
   this.pending.set(comp.id,{comp,domain});this.renderer._compIndex.set(comp.id,comp);this.schedule();return true;
@@ -25,7 +24,7 @@ export class LiveFittingGeometry{
   this.pending.delete(entry.comp.id);
   const r=this.renderer,c=entry.comp,started=performance.now();let mesh;
   if(geometry){
-   mesh=this.shapes.mesh(geometry,new THREE.MeshStandardMaterial({color:themeColor(r._theme,c.type.includes('VALVE')?'valve':c.type==='FLANGE'?'flange':'pipe')}),origin);setUserData(mesh,c);mesh.userData.engineeringGeometrySource='worker';this.stats.worker++;
+   const hex=themeColor(r._theme,c.type.includes('VALVE')?'valve':c.type==='FLANGE'?'flange':'pipe');mesh=this.shapes.mesh(geometry,this.materials.material(hex),origin);this.materials.retain(mesh,hex);setUserData(mesh,c);mesh.userData.engineeringGeometrySource='worker';this.stats.worker++;
   }else{mesh=entry.domain.buildMesh(c,r._theme,{lineDiagram:r._lineDiagram,visualProfile:r._visualProfile});this.stats.local++;if(warning)appLogger.warn('LIVE_GEOMETRY_FALLBACK',{compId:c.id,message:warning});}
   const constructed=performance.now();this.stats.meshConstructionMs+=constructed-started;
   r._attachComponentRoots(c,entry.domain,mesh);this.stats.rootAttachmentMs+=performance.now()-constructed;return true;

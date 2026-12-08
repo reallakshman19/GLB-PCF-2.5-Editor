@@ -631,3 +631,23 @@ test('IR transferable hydration preserves Float64 coordinates and source extensi
   assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getRoutes()[0].nodes,before.model.routes[0].nodes);
  }finally{e.dispose();release?.();occupied();scheduler.dispose();}
 });
+
+test('IR columnar segment transport preserves orientation, extension records and worker topology across history',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:liveWorker,streamThreshold:1,hydrationChunkSize:3}});
+ try{
+  const routes=['plain','oriented','extended'].map(id=>({id,nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:100,y:0,z:0}],segments:[{id:'s',from:'a',to:'b',kind:'PIPE',...(id==='plain'?{}:id==='oriented'?{orientation:'HORIZONTAL'}:{orientation:'HORIZONTAL',properties:{custom:{source:'retained'}}})}],engineering:[],spec:{size:'100'}}));
+  e.replaceProject({model:{routes,components:[],guides:[]},selection:{activeRouteId:'plain',ids:['plain']}});
+  const before=e.getState(),receiver=new AuthorityHydration();let decoded,count=0;
+  for(const batch of authorityHydrationBatches(before,3)){
+   const packed=packAuthorityHydrationBatch(batch);count+=packed.packedSegments;
+   for(const packet of structuredClone(packed.packets,{transfer:packed.transfer}))decoded=receiver.accept(packet)||decoded;
+  }
+  assert.equal(count,2);assert.deepEqual(decoded.model,before.model);assert.equal(await e.warmActiveRoute(),true);assert.equal(e.getAuthorityWarmProfile().hydrationPackedSegments,2);
+  await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:'oriented',nodeId:'b',dz:25}}]);
+  assert.equal(e.getRoutes()[1].nodes[1].z,25);assert.equal(e.getRoutes()[2],before.model.routes[2]);
+  assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,before.model);
+  const table=new NormalizedModelStore(before.model);assert.equal(table.getRoute('extended'),before.model.routes[2]);assert.equal(table.getCollectionRecord('routes','extended'),before.model.routes[2]);
+  const reordered={...before.model,routes:[before.model.routes[2],before.model.routes[0]]};table.publish(reordered);
+  assert.equal(table.getRoute('oriented'),null);assert.equal(table.getRecord('extended','segments','s'),reordered.routes[0].segments[0]);
+ }finally{e.dispose();}
+});

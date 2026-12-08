@@ -43,6 +43,10 @@ export class AuthorityHydration{
    const route=this.routes.get(packet.id),{ids,xyz}=packet;
    if(!route||!Array.isArray(route.nodes)||!Array.isArray(ids)||!(xyz instanceof Float64Array)||xyz.length!==ids.length*3)throw Error('Invalid packed node hydration packet');
    for(let i=0;i<ids.length;i++)route.nodes.push({id:ids[i],x:xyz[i*3],y:xyz[i*3+1],z:xyz[i*3+2]});
+  }else if(packet.kind==='packedSegments'){
+   const route=this.routes.get(packet.id),{columns}=packet,keys=packet.orientation?['id','from','to','kind','orientation']:['id','from','to','kind'];
+   if(!route||!Array.isArray(route.segments)||!Array.isArray(columns)||columns.length!==keys.length||!columns.every(c=>Array.isArray(c)&&c.length===columns[0].length))throw Error('Invalid packed segment hydration packet');
+   for(let i=0;i<columns[0].length;i++){const row={id:columns[0][i],from:columns[1][i],to:columns[2][i],kind:columns[3][i]};if(packet.orientation)row.orientation=columns[4][i];route.segments.push(row);}
   }else if(packet.kind==='records'){
    if(!groups.slice(1).includes(packet.key)||!Array.isArray(model[packet.key]))throw Error('Invalid model hydration packet');
    for(const row of packet.records)model[packet.key].push(row);
@@ -79,8 +83,16 @@ export function* authorityHydrationBatches(state,limit=2048){
  * non-finite values and extended records retain the normal clone path. Buffers
  * are derived transport data, never the UI's authoritative coordinates. */
 export function packAuthorityHydrationBatch(batch){
- const transfer=[];let packedNodes=0,bytes=0;
+ const transfer=[];let packedNodes=0,packedSegments=0,bytes=0;
  const packets=batch.map(packet=>{
+  if(packet.kind==='routeRecords'&&packet.key==='segments'&&packet.records.length){
+   const rows=packet.records,orientation=Object.hasOwn(rows[0],'orientation'),keys=orientation?['id','from','to','kind','orientation']:['id','from','to','kind'];
+   // Plain homogeneous segment records can share a columnar envelope.
+   // Never discard optional fields, explicit undefined or source extensions.
+   if(rows.every(row=>row&&Object.keys(row).length===keys.length&&keys.every(k=>Object.hasOwn(row,k)&&typeof row[k]==='string'))){
+    const columns=keys.map(k=>rows.map(row=>row[k]));packedSegments+=rows.length;return {kind:'packedSegments',id:packet.id,orientation,columns};
+   }
+  }
   const rows=packet.kind==='routeRecords'&&packet.key==='nodes'?packet.records:null;
   if(!rows?.length||!rows.every(n=>n&&Object.keys(n).length===4&&['id','x','y','z'].every(key=>Object.hasOwn(n,key))&&typeof n.id==='string'&&Number.isFinite(n.x)&&Number.isFinite(n.y)&&Number.isFinite(n.z)))return packet;
   const ids=new Array(rows.length),xyz=new Float64Array(rows.length*3);
@@ -88,5 +100,5 @@ export function packAuthorityHydrationBatch(batch){
   transfer.push(xyz.buffer);packedNodes+=rows.length;bytes+=xyz.byteLength;
   return {kind:'packedNodes',id:packet.id,ids,xyz};
  });
- return {packets,transfer,packedNodes,bytes};
+ return {packets,transfer,packedNodes,packedSegments,bytes};
 }

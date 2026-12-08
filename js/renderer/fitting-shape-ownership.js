@@ -22,3 +22,27 @@ export class FittingShapeCache{
  clear(){for(const g of this.shapes.values())release(g);this.shapes.clear();}
  stats(){return {cachedShapes:this.shapes.size,cacheHits:this.hits,cacheMisses:this.misses,cacheEvictions:this.evictions};}
 }
+
+ // Shared immutable base materials are owned by live occurrences. Color or
+ // highlight changes detach only the edited occurrence, never its neighbors.
+ const materialLeases=new WeakMap();
+ export class FittingMaterialPool{
+  constructor(){this.entries=new Map();this.allocations=0;this.detached=0;}
+  material(hex){
+   let entry=this.entries.get(hex);if(!entry){entry={hex,material:new THREE.MeshStandardMaterial({color:hex}),users:0};this.entries.set(hex,entry);this.allocations++;}
+   return entry.material;
+  }
+  retain(mesh,hex){const entry=this.entries.get(hex);if(!entry||entry.material!==mesh.material)throw Error('Fitting material ownership mismatch');entry.users++;materialLeases.set(mesh,{pool:this,entry});}
+  release(entry){if(--entry.users===0){this.entries.delete(entry.hex);entry.material.dispose();}}
+  stats(){return {sharedMaterials:this.entries.size,materialAllocations:this.allocations,materialDetachments:this.detached};}
+ }
+ export function releaseFittingMeshMaterial(mesh){
+  const lease=materialLeases.get(mesh);if(!lease)return false;
+  materialLeases.delete(mesh);lease.pool.release(lease.entry);
+  return mesh.material===lease.entry.material;
+ }
+ export function writableFittingMaterial(mesh){
+  const lease=materialLeases.get(mesh);if(!lease)return mesh.material;
+  if(mesh.material===lease.entry.material){mesh.material=lease.entry.material.clone();lease.pool.detached++;}
+  releaseFittingMeshMaterial(mesh);return mesh.material;
+ }

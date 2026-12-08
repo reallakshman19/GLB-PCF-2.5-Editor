@@ -8,7 +8,7 @@ import {EngineeringCameraRevision} from './engineering-camera-revision.js';
 import {rankEngineeringLineHit} from './engineering-line-pick.js';
 import {EngineeringLineBatches} from './engineering-line-batches.js';
 import {EngineeringPipeBatches} from './engineering-pipe-batches.js';
-import {releaseFittingMeshGeometry} from './fitting-shape-ownership.js';
+import {releaseFittingMeshGeometry,releaseFittingMeshMaterial} from './fitting-shape-ownership.js';
 import {FITTING_DETAIL_LAYER,FittingOverview} from './engineering-fitting-overview.js';
 import {ComponentRootIndex,attachComponentRoots} from './component-root-index.js';
 import * as THREE from 'three';
@@ -116,7 +116,7 @@ export class SceneRenderer {
     root?.traverse?.((node) => {
       node.element?.remove?.();
       if(!releaseFittingMeshGeometry(node))node.geometry?.dispose?.();
-      this._disposeMaterial(node.material);
+      if(!releaseFittingMeshMaterial(node))this._disposeMaterial(node.material);
     });
   }
 
@@ -337,7 +337,7 @@ export class SceneRenderer {
   setHeatmap(field, components) {
     this._renderDirty=true;this._activeHeatmapField = field || 'none';this._pipeBatches.setHeatmap(this._activeHeatmapField,components||this._lastComponents||[]);
     if (this._activeHeatmapField === 'none') {
-      clearHeatmap(this._scene);
+      clearHeatmap(this._scene);this._componentRoots.overview?.refreshColors();
       this.renderNow();
       return { mode: 'none' };
     }
@@ -347,7 +347,7 @@ export class SceneRenderer {
       this.renderNow();
       return { mode: 'cad', field: this._activeHeatmapField, count };
     }
-    applyHeatmap(this._scene, this._activeHeatmapField, components);
+    applyHeatmap(this._scene, this._activeHeatmapField, components);this._componentRoots.overview?.refreshColors();
     return { mode: 'pcf', field: this._activeHeatmapField };
   }
 
@@ -496,7 +496,6 @@ export class SceneRenderer {
   highlight(mesh) {
     this._renderDirty=true;this._hoverHighlighter?.clear();this._pipeBatches.setHover(null);this._pipeBatches.select(mesh?.engineeringInstanceId?[mesh.engineeringInstanceId]:[]);
     this._highlighter?.highlight(mesh?.engineeringInstanceId?null:mesh);
-    this._selectedEntityIds=mesh?[mesh.engineeringInstanceId||mesh.userData?.compId||mesh.userData?.sourceEntityId].filter(Boolean):[];
   }
 
   highlightEntityIds(entityIds = []) {
