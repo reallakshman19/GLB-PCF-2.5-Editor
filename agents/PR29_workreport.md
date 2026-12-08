@@ -9,16 +9,16 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | deb19e22a27ad87244dcfd80707ab0f471dd4d08 |
-| Current stage | G01 Stage 6 — persistent append dependency indexes |
-| Last completed stage | G01 Stage 5 runtime |
+| Reviewed HEAD | 6356d64d67a443a24d47806cfc35749a93d17ff5 |
+| Current stage | G01 Stage 7 — bounded authority transport |
+| Last completed stage | G01 Stage 6 |
 | Engineering | G01 implementation in progress |
-| Validation | Stage 4: 236/236, 4/4 workflows. Stage 5: 240/240 and DXF, Windows pending at review. Stage 6 CI pending. |
+| Validation | Stage 6 exact head: 243/243, all four workflows, actual Windows Chromium and independent DXF passed. Stage 7 CI pending. |
 | Current blocker | None; local repository network unavailable, use existing GitHub CI |
-| Exact next action | Reconcile Stage 5/6 exact-head CI; continue authority migration and byte-budgeted history transport |
+| Exact next action | Reconcile Stage 7 exact-head CI; continue live command call-site migration |
 
 ### Handover in 60 seconds
-Stages 2–4 fully verified; Stage 5 runtime 240/240, Windows pending at inspection. Stage 6 adds immutable append index updates and trusted append receipts across authority, topology, projection and publication. Prior route indices remain immutable. Public arrays still copied on append and general topology changes rebuild. Highest risk: branch incidence and corner index parity over repeated edits. Next: exact-head CI and remaining authority/transport migration.
+Stage 6 fully verified. Stage 7 adds record-fragment transfer for large historical arrays and compatibility sync, estimated byte-aware acknowledged flow control, configurable policy. Oversized indivisible data is sent alone. Highest risk: lossless assembly and exactly-once staged sync with old history. Public arrays and legacy synchronous API remain. Next: exact-head CI and live call-site reconciliation.
 
 ## 1. Mission and engineering intent
 Preserve physical connectivity and deterministic transactions while eliminating unnecessary work during local edits at large model scale. Reuse current authority, command kernels, dependency hints and history contract; retain legacy input compatibility until callers are reconciled. Do not invent engineering dimensions, add operational gates, or change CI requirements. No merge authorization.
@@ -29,7 +29,7 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 | G01-A/B fixed-order mutation path | P0 | IN_PROGRESS | 6 | Stage 3 verified; Stage 6 persistent append dependency indexes, CI pending |
 | G01-C/D command parity | P0 | IN_PROGRESS | 4 | Implicit route command parity and scoped auxiliary commands; legacy synchronous API remains |
 | G01-E history/hydration | P0 | IN_PROGRESS | 5 | Worker-private compact history implemented, CI pending; public UI history remains legacy |
-| G01-F byte-aware scheduling | P0 | NOT_STARTED | 1 | Existing scheduler retained |
+| G01-F byte-aware scheduling | P0 | IN_PROGRESS | 7 | Authority transport estimated-byte backpressure implemented; other worker services remain |
 | G02–G05 | P0/P1 | DEFERRED | 1 | R02 reconciliation; subsequent batches |
 
 ## 3. Engineering item register
@@ -93,3 +93,14 @@ Stage 5 candidate deb19e22a27ad87244dcfd80707ab0f471dd4d08: 186/186 engineering,
 | IMP-008 | Improvement | P0 | IMPLEMENTED | Trusted append receipt constructed by actual append, consumed in publication and projections |
 | RISK-005 | Risk | P0 | IN_PROGRESS | Old revision and branch/corner parity, deletion fallback |
 No duplicate record store. Persistent read indexes share original base and immutable update layers; ordinary append updates only node/segment/incident/corner keys and reuses attachment indices. Full rebuild remains for arbitrary topology edits, absent predecessor or external imports. Existing route arrays and project serialization remain unchanged; no claim of full record-native ownership or measured speedup. Three new production falsifiers cover 10k segments/64 edits, actual append receipt/geometry/metrics, deletion/reorder. No new operational gate/default or mock.
+
+
+## 9. G01 Stage 7 — bounded history and sync transport
+Stage 6 exact candidate 6356d64d67a443a24d47806cfc35749a93d17ff5: 189/189 engineering, 54/54 renderer, independent DXF and actual Windows browser success, all four workflows passed. [Runtime](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48090536622/job/147562642291), [Windows](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48090536622/job/147562643106).
+| ID | Type | Priority | Status | Summary |
+|---|---|---|---|---|
+| ISS-007 | Defect | P0 | IMPLEMENTED | Large history and compatibility sync bypass bounded hydration messages |
+| IMP-009 | Improvement | P0 | IMPLEMENTED | Fragment history and sync arrays, including deleted-route records and audit payloads |
+| IMP-010 | Improvement | P0 | IMPLEMENTED | Configurable estimated-byte message and in-flight budgets using existing Runtime settings UI |
+| RISK-006 | Risk | P0 | IN_PROGRESS | Exact fragment assembly, replay, oversized data and atomic staged sync |
+The existing FIFO acknowledgement mechanism is reused for initial hydration and staged compatibility synchronization. No partial sync changes the worker store until the complete envelope is acknowledged and the operation is submitted. Record arrays split at the configured record/estimated byte budgets; indivisible objects and opaque cloneable values may exceed the estimate and travel alone. Estimates are not wire-size or heap measurements; full response/operation transport and other worker services are not yet covered. Four new tests exercise deleted-route history, sparse arrays/undefined, byte flow, and actual worker sync/replay. Runtime settings definitions are rendered by existing dynamic settings form. No new application action gate, no mock. Stage 7 CI pending. 

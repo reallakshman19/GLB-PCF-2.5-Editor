@@ -307,3 +307,5 @@ import './engineering-g01-command.smoke.mjs';
 import './engineering-g01-history.smoke.mjs';
 
 import './engineering-g01-append.smoke.mjs';
+
+import './engineering-g01-transport.smoke.mjs';

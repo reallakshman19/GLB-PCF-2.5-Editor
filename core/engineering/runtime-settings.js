@@ -65,6 +65,8 @@ export const RUNTIME_SETTINGS=Object.freeze({
  warmModelRecords:{label:'Background prewarm model record budget',initial:250000,min:1,max:2000000},
  hydrationPublicationBudgetMs:{label:'Authority hydration publication work slice (ms)',initial:12,min:1,max:100},
  hydrationWindow:{label:'Maximum unacknowledged hydration messages',initial:4,min:1,max:16},
+ hydrationMessageKiB:{label:'Authority transport estimated message budget (KiB)',initial:1024,min:16,max:65536},
+ hydrationInFlightMiB:{label:'Authority transport estimated unacknowledged budget (MiB)',initial:8,min:1,max:512},
  hydrationChunkSize:{label:'Hydration records per message',initial:8192,min:1,max:65536},
  hydrationThreshold:{label:'Stream hydration above records',initial:4096,min:1,max:1000000},
  bendRadialSegments:{label:'Elbow circumferential segments',initial:12,min:6,max:128},

@@ -3,6 +3,7 @@ import {editLocalNodes,localNodeTypes} from '../../editor/local-node-command.js'
 import {applyPublishedModelDelta} from '../../editor/published-model-delta.js';
 import {assembleStoredHistory} from '../../core/engineering/history-storage.js';
 import {AuthorityHydration} from './authority-hydration.js';
+import {AuthorityFragmentReceiver} from './authority-fragments.js';
 import {createEditorStore} from '../../editor/editor-state-store.js';
 import {registerDefaultRouteHandlers} from '../../editor/route-engine-handlers.js';
 import {networkEditForCommands} from '../../editor/engineering-network-dispatch.js';
@@ -11,7 +12,7 @@ import {captureNetworkTransaction,prepareNetworkTransaction,mergeNetworkTransact
 import {captureAuxiliaryCommand,prepareAuxiliaryCommand,mergeAuxiliaryCommand} from '../../editor/auxiliary-engineering-command.js';
 import {publishedModelDelta} from '../../editor/published-model-delta.js';
 import {createCommand} from '../../editor/command-types.js';
-let owner=null,store=null,revision=0,hydration=null;
+let owner=null,store=null,revision=0,hydration=null,syncStage=null;
 registerDefaultRouteHandlers();
 function network(state,command){
  const capture=captureNetworkTransaction(state,command),result=prepareNetworkTransaction(capture);
@@ -64,12 +65,29 @@ self.onmessage=({data:m})=>{
    owner=m.owner;store=createEditorStore(m.seed,m.maxHistory,{adoptSeed:true,normalizeModel:true,compactHistory:true});revision=0;
   }
   if(!store||owner!==m.owner||revision!==m.expected)throw Error('Authority revision changed');
+  if(m.syncBatch){
+   const start=performance.now();
+   for(const packet of m.syncBatch){
+    if(packet.kind==='syncStart'){
+     if(syncStage)throw Error('Authority sync already staged');syncStage={id:m.id,receiver:new AuthorityFragmentReceiver(packet.header,packet.arrays),complete:false};
+    }else{
+     if(!syncStage||syncStage.id!==m.id||syncStage.complete)throw Error('Invalid authority sync fragment');
+     if(packet.kind==='syncPart')syncStage.receiver.accept(packet);
+     else if(packet.kind==='syncEnd'){syncStage.value=syncStage.receiver.finish();syncStage.complete=true;}
+     else throw Error('Unknown authority sync fragment');
+    }
+   }
+   self.postMessage({id:m.id,owner,revision,hydrationAck:true,hydrationSequence:m.hydrationSequence,hydrationWorkerMs:performance.now()-start});return;
+  }
+  let sync=m.sync;
+  if(m.syncStaged){if(!syncStage?.complete||syncStage.id!==m.id||sync)throw Error('Incomplete authority staged sync');sync=syncStage.value;syncStage=null;}
+  else if(syncStage)throw Error('Unconsumed authority staged sync');
   const initMs=performance.now()-initStart,syncStart=performance.now();
-  if(m.sync){
-   const state=store.getState(),patch=applyPublishedModelDelta(state,m.sync.delta);let history=state.history;
-   if(m.sync.history){const records=new Map([...state.history.undoStack,...state.history.redoStack].map(value=>[value.id,{kind:'history',id:value.id,value}]));
-    for(const c of m.sync.history.changes){if(c.value===null)records.delete(c.id);else records.set(c.id,c);}
-    history=assembleStoredHistory(m.sync.history.manifest,[...records.values()],patch.model,{retainCompact:true});
+  if(sync){
+   const state=store.getState(),patch=applyPublishedModelDelta(state,sync.delta);let history=state.history;
+   if(sync.history){const records=new Map([...state.history.undoStack,...state.history.redoStack].map(value=>[value.id,{kind:'history',id:value.id,value}]));
+    for(const c of sync.history.changes){if(c.value===null)records.delete(c.id);else records.set(c.id,c);}
+    history=assembleStoredHistory(sync.history.manifest,[...records.values()],patch.model,{retainCompact:true});
    }
    store.setState({...state,...patch,history});
   }

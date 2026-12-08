@@ -1,4 +1,6 @@
 import {encodeRecoveryRecord,decodeRecoveryStack} from '../../core/engineering/compact-recovery-history.js';
+import {estimateTransportBytes,transportArrayChunks} from './authority-transport-budget.js';
+import {historyTransportPackets,AuthorityFragmentReceiver} from './authority-fragments.js';
 const groups=['routes','components','guides','connections','specifications'];
 const routeGroups=['nodes','segments','engineering'];
 export function authorityRecordCount(state){
@@ -7,7 +9,7 @@ export function authorityRecordCount(state){
 // Chunked initial ownership transfer. Route arrays are split even when a single
 // route contains hundreds of thousands of records. No large reference bytes
 // or diagnostics are transferred. History records are encoded separately.
-export function* authorityHydrationPackets(state,limit=2048){
+export function* authorityHydrationPackets(state,limit=2048,maxBytes=Infinity){
  const model=state.model,history=state.history;
  const header=Object.fromEntries(Object.entries(model).filter(([k])=>!groups.includes(k)&&k!=='reference'));
  const present=groups.filter(k=>Array.isArray(model[k]));
@@ -15,14 +17,14 @@ export function* authorityHydrationPackets(state,limit=2048){
  for(const route of model.routes||[]){
   const fields=Object.fromEntries(Object.entries(route).filter(([k])=>!routeGroups.includes(k)));
   yield {kind:'route',fields,present:routeGroups.filter(k=>Array.isArray(route[k]))};
-  for(const key of routeGroups){const rows=route[key]||[];for(let i=0;i<rows.length;i+=limit)yield {kind:'routeRecords',id:route.id,key,records:rows.slice(i,i+limit)};}
+  for(const key of routeGroups){const rows=route[key]||[];for(const {records} of transportArrayChunks(rows,limit,maxBytes))yield {kind:'routeRecords',id:route.id,key,records};}
  }
- for(const key of groups.slice(1)){const rows=model[key]||[];for(let i=0;i<rows.length;i+=limit)yield {kind:'records',key,records:rows.slice(i,i+limit)};}
- for(const key of ['undoStack','redoStack'])for(const record of history[key]||[])yield {kind:'history',key,record:encodeRecoveryRecord(record)};
+ for(const key of groups.slice(1)){const rows=model[key]||[];for(const {records} of transportArrayChunks(rows,limit,maxBytes))yield {kind:'records',key,records};}
+ for(const key of ['undoStack','redoStack'])for(const record of history[key]||[])yield* historyTransportPackets(key,encodeRecoveryRecord(record),limit,maxBytes);
  yield {kind:'finish'};
 }
 export class AuthorityHydration{
- constructor({retainCompact=false}={}){this.state=null;this.routes=new Map();this.finished=false;this.retainCompact=retainCompact;}
+ constructor({retainCompact=false}={}){this.state=null;this.routes=new Map();this.finished=false;this.retainCompact=retainCompact;this.historyFragment=null;}
  accept(packet){
   if(this.finished)throw Error('Authority hydration already complete');
   if(packet.kind==='begin'){
@@ -32,7 +34,15 @@ export class AuthorityHydration{
   }
   if(!this.state)throw Error('Missing hydration header');
   const {model,history}=this.state;
-  if(packet.kind==='route'){
+  if(this.historyFragment&&!['historyPart','historyEnd'].includes(packet.kind))throw Error('Incomplete authority history fragment');
+  if(packet.kind==='historyStart'){
+   if(!['undoStack','redoStack'].includes(packet.key))throw Error('Invalid history hydration packet');
+   this.historyFragment={key:packet.key,receiver:new AuthorityFragmentReceiver(packet.record,packet.arrays)};
+  }else if(packet.kind==='historyPart'){
+   if(!this.historyFragment)throw Error('Missing history fragment header');this.historyFragment.receiver.accept(packet);
+  }else if(packet.kind==='historyEnd'){
+   if(!this.historyFragment)throw Error('Missing history fragment header');history[this.historyFragment.key].push(this.historyFragment.receiver.finish());this.historyFragment=null;
+  }else if(packet.kind==='route'){
    const route={...packet.fields};if(this.routes.has(route.id))throw Error('Duplicate hydrated route');
    for(const key of packet.present)route[key]=[];
    this.routes.set(route.id,route);model.routes.push(route);
@@ -65,16 +75,17 @@ export class AuthorityHydration{
 // Group adjacent small packets into one bounded transport message. Retain
 // logical chunk boundaries and acknowledgments, avoiding one task per route
 // header and per collection of a short route.
-export function* authorityHydrationBatches(state,limit=2048){
- let batch=[],count=0;
- for(const p of authorityHydrationPackets(state,limit)){
+export function* authorityHydrationBatches(state,limit=2048,maxBytes=Infinity){
+ let batch=[],count=0,bytes=0;
+ for(const p of authorityHydrationPackets(state,limit,maxBytes)){
   // Large/non-local historical entries are sent separately.
-  if(p.kind==='history'||p.kind==='begin'||p.kind==='finish'){
-   if(batch.length)yield batch;batch=[];count=0;yield [p];continue;
+  if(p.kind.startsWith('history')||p.kind==='begin'||p.kind==='finish'){
+   if(batch.length)yield batch;batch=[];count=0;bytes=0;yield [p];continue;
   }
   const size=p.records?.length||1;
-  if(batch.length&&(count+size>limit||batch.length>=64)){yield batch;batch=[];count=0;}
-  batch.push(p);count+=size;
+  const estimate=Number.isFinite(maxBytes)?estimateTransportBytes(p):0;
+  if(batch.length&&(count+size>limit||batch.length>=64||bytes+estimate>maxBytes)){yield batch;batch=[];count=0;bytes=0;}
+  batch.push(p);count+=size;bytes+=estimate;
  }
  if(batch.length)yield batch;
 }
