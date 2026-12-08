@@ -133,7 +133,7 @@ export function flangePlateBuffers(c,policy){
  if(blind&&hasHub)return null;
  // Absence of an optional profile is not permission to fabricate it.
  // Partial supplied hub or bolt patterns remain unresolved.
- if(blind||hasHub||hasBolts)return hubFlangeBuffers(a,b,{od:od*.001,bore:id*.001,plate:thickness*.001,hubBase:Number(g.flangeHubBaseOdMm)*.001,hubEnd:Number(g.flangeHubEndOdMm)*.001,hubLength:Number(g.flangeHubLengthMm)*.001,boltCircle:Number(g.flangeBoltCircleMm)*.001,boltHole:Number(g.flangeBoltHoleMm)*.001,boltCount:Number(g.flangeBoltCount),clock:supplied('flangeBoltClockDeg')?Number(g.flangeBoltClockDeg):NaN},policy.flangeRadialSegments,{flatPlate:!hasHub,blind,bolted:hasBolts});
+ if(blind||hasHub||hasBolts)return hubFlangeBuffers(a,b,{od:od*.001,bore:id*.001,plate:thickness*.001,hubBase:Number(g.flangeHubBaseOdMm)*.001,hubEnd:Number(g.flangeHubEndOdMm)*.001,hubLength:Number(g.flangeHubLengthMm)*.001,boltCircle:Number(g.flangeBoltCircleMm)*.001,boltHole:Number(g.flangeBoltHoleMm)*.001,boltCount:Number(g.flangeBoltCount),clock:supplied('flangeBoltClockDeg')?Number(g.flangeBoltClockDeg):NaN,reference:g.fittingRadialReference?scene(g.fittingRadialReference):null},policy.flangeRadialSegments,{flatPlate:!hasHub,blind,bolted:hasBolts});
  if(Math.abs(length(sub(a,b))-thickness*.001)>1e-6*Math.max(1,thickness*.001))return null;
  const out=taperedWallBuffers(a,b,od*.0005,id*.0005,od*.0005,id*.0005,policy.flangeRadialSegments);
  if(out)out.basis='dimensioned annular flange plate; hub and bolt holes not inferred';return out;

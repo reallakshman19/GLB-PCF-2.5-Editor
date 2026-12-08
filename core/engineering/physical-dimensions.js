@@ -22,7 +22,7 @@ export function physicalGeometryFields(values={}){
  if(['AXISYMMETRIC','SECTIONED','ELLIPTICAL_SECTIONED'].includes(profile))out.valveProfile=profile;
  for(const key of ['valveSections','valveTrimSections']){const sections=own(values,key)?values[key]:values.custom?.[key];if(typeof sections==='string'&&sections.trim())out[key]=sections;}
  const valveClock=own(values,'valveSectionClockDeg')?values.valveSectionClockDeg:values.custom?.valveSectionClockDeg;if(valveClock!==null&&valveClock!==undefined&&valveClock!==''&&Number.isFinite(Number(valveClock)))out.valveSectionClockDeg=Number(valveClock);
- const axis=values.reducerAxis;if(axis&&[axis.x,axis.y,axis.z].every(Number.isFinite)&&Math.hypot(axis.x,axis.y,axis.z)>0)out.reducerAxis={x:axis.x,y:axis.y,z:axis.z};
+ for(const key of ['reducerAxis','fittingRadialReference','supportPlateNormal','supportPlateLengthDirection']){const axis=own(values,key)?values[key]:values.custom?.[key];if(axis&&[axis.x,axis.y,axis.z].every(Number.isFinite)&&Math.hypot(axis.x,axis.y,axis.z)>0)out[key]={x:axis.x,y:axis.y,z:axis.z};}
  return out;
 }
 

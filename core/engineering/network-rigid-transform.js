@@ -1,12 +1,16 @@
+import {transformPhysicalFields,rotateAttachmentProperties} from './physical-frame-transform.js';
+import {resolvePipeAttachment,createAttachmentLookup} from './pipe-attachments.js';
 import {classifySegmentOrientation} from '../../editor/route-metrics.js';
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
 export function rotationTransform(pivot,axis,angle){
- if(!finite(pivot)||!['X','Y','Z'].includes(axis)||!Number.isFinite(angle))throw Error('Rotation requires finite XYZ pivot, X/Y/Z axis and angle');
- const rad=angle*Math.PI/180,c=Math.cos(rad),s=Math.sin(rad);
+ const a=typeof axis==='string'?({X:{x:1,y:0,z:0},Y:{x:0,y:1,z:0},Z:{x:0,y:0,z:1}}[axis.toUpperCase()]):axis;
+ const length=finite(a)?Math.hypot(a.x,a.y,a.z):0;
+ if(!finite(pivot)||!(length>0)||!Number.isFinite(angle))throw Error('Rotation requires finite XYZ pivot, nonzero axis and angle');
+ const rad=angle*Math.PI/180,c=Math.cos(rad),s=Math.sin(rad),u={x:a.x/length,y:a.y/length,z:a.z/length};
  const vector=p=>{
   if(!finite(p))return p;
   const {x,y,z}=p;
-  return {...p,...(axis==='X'?{x,y:y*c-z*s,z:y*s+z*c}:axis==='Y'?{x:x*c+z*s,y,z:-x*s+z*c}:{x:x*c-y*s,y:x*s+y*c,z})};
+  const d=u.x*x+u.y*y+u.z*z;return {...p,x:x*c+(u.y*z-u.z*y)*s+u.x*d*(1-c),y:y*c+(u.z*x-u.x*z)*s+u.y*d*(1-c),z:z*c+(u.x*y-u.y*x)*s+u.z*d*(1-c)};
  };
  const point=p=>{
   if(!finite(p))return p;
@@ -15,28 +19,26 @@ export function rotationTransform(pivot,axis,angle){
  };
  return {point,vector};
 }
-function transformFields(target,keys,fn){if(target)for(const k of keys)if(target[k])target[k]=fn(target[k]);}
-const points=['origin','point','ep1','ep2','cp','bp','supportCoord','center'];
-const directions=['pipeAxis','branchDirection','direction','normal','axisX','axisY','reducerAxis'];
+
 export function rotateNetwork(capture){
  const {command,originals,components,connections}=capture;
- const {point,vector}=rotationTransform(command.pivot,String(command.axis).toUpperCase(),Number(command.angle));
+ const {point,vector}=rotationTransform(command.pivot,command.axis,Number(command.angle));
  const routes=originals.map(route=>{
   const r=structuredClone(route);r.nodes=r.nodes.map(point);
   const nodes=new Map(r.nodes.map(n=>[n.id,n]));
   r.segments=r.segments.map(s=>({...s,orientation:classifySegmentOrientation(nodes.get(s.from),nodes.get(s.to))}));
-  for(const e of r.engineering||[]){
+  const lookup=createAttachmentLookup(route);
+  for(const [i,e] of (r.engineering||[]).entries()){
+   const original=route.engineering[i],physical=rotateAttachmentProperties(route,original,resolvePipeAttachment(route,original,lookup),vector);
    e.lastPoint=point(e.lastPoint);e.branchDirection=vector(e.branchDirection);
-   transformFields(e.payload,points,point);transformFields(e.payload,directions,vector);
+   transformPhysicalFields(e.payload,point,vector);if(Object.keys(physical).length)e.properties={...e.properties,...physical};
   }
   return r;
  });
  const moved=components.map(c=>{
   const next=structuredClone(c),g=next.geometry||{};
-  transformFields(g,points,point);transformFields(g,directions,vector);
-  if(Array.isArray(g.points))g.points=g.points.map(point);
-  transformFields(next.metadata?.source,points,point);transformFields(next.metadata?.source,directions,vector);
-  transformFields(next.metadata,['squarePos','circleCoord'],point);
+  transformPhysicalFields(g,point,vector);transformPhysicalFields(next.metadata?.source,point,vector);
+  for(const key of ['squarePos','circleCoord'])if(next.metadata?.[key])next.metadata[key]=point(next.metadata[key]);
   return next;
  });
  return {kind:'network',routes,components:moved,connections,warnings:[]};

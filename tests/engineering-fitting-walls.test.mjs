@@ -385,3 +385,19 @@ test('C05 authored valve and flange radial jackets preserve metal, bore, bolt ho
  assert.equal(radialJacket({...flange,geometry:{...flange.geometry,flangeHubLengthMm:50}},policy),null);
  assert.equal(radialJacket({...valves[0],geometry:{...valves[0].geometry,valveTrimSections:'50,95,40;250,95,40'}},policy),null);
 });
+
+import {rotationTransform as rigidRotation,rotateNetwork as rigidNetwork} from '../core/engineering/network-rigid-transform.js';
+import {transformLegacyFitting as rotateLegacy} from '../core/engineering/legacy-fitting-ports.js';
+test('C06 arbitrary-axis rotation preserves flange bolt pattern, elliptical body clock and physical support plane',()=>{
+ const pivot={x:25,y:-50,z:100},rotation=rigidRotation(pivot,{x:1,y:2,z:3},67);
+ const fixtures=[{id:'bolts',type:'BLIND-FLANGE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:0,y:0,z:30},flangeOdMm:300,flangeThicknessMm:30,flangeBoltCircleMm:240,flangeBoltHoleMm:20,flangeBoltCount:8,flangeBoltClockDeg:23},attributes:{}},{id:'elliptic',type:'VALVE',geometry:{ep1:{x:0,y:0,z:0},ep2:{x:300,y:0,z:0},faceToFaceMm:300,valveProfile:'ELLIPTICAL_SECTIONED',valveSectionClockDeg:25,valveSections:'0,200,160,100,80;300,240,180,100,80'},attributes:{}},{id:'plate',type:'SUPPORT',geometry:{origin:{x:100,y:200,z:300},supportProfile:'RECTANGULAR_PLATE',supportPlateLengthMm:300,supportPlateWidthMm:200,supportPlateThicknessMm:20,supportPlateOffsetMm:-150,supportPlateAzimuthDeg:35},attributes:{}}];
+ const build=c=>c.type==='SUPPORT'?buildSupportPlate(c,'NavisDark'):c.type.includes('FLANGE')?buildFlangeDraft(c,'NavisDark'):buildValveDraft(c,'NavisDark');
+ for(const c of fixtures){
+  const moved=rotateLegacy(c,rotation.point,rotation.vector),a=build(c),b=build(moved);assert.ok(a&&b);a.updateMatrixWorld(true);b.updateMatrixWorld(true);
+  const pos=a.geometry.attributes.position,next=b.geometry.attributes.position;assert.equal(pos.count,next.count);
+  for(let i=0;i<pos.count;i++){const v=new FittingThree.Vector3().fromBufferAttribute(pos,i).applyMatrix4(a.matrixWorld),p=rotation.point({x:v.z*1000,y:v.x*1000,z:v.y*1000}),expected=fittingPoint(p),actual=new FittingThree.Vector3().fromBufferAttribute(next,i).applyMatrix4(b.matrixWorld);assert.ok(expected.distanceTo(actual)<2e-6,c.id+' vertex '+i+' '+expected.distanceTo(actual));}
+  if(c.type!=='SUPPORT')assert.ok(Math.abs(wallVolume(a.geometry)-wallVolume(b.geometry))<1e-7);a.geometry.dispose();b.geometry.dispose();a.material.dispose();b.material.dispose();
+ }
+ const route={id:'r',spec:{},nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:300,y:0,z:0}],segments:[{id:'p',from:'a',to:'b'}],engineering:[{id:'s',type:'SUPPORT',anchor:{segmentId:'p',fraction:.5},payload:{supportProfile:'RECTANGULAR_PLATE',supportPlateLengthMm:300,supportPlateWidthMm:200,supportPlateThicknessMm:20,supportPlateOffsetMm:-150,supportPlateAzimuthDeg:35}}]};
+ const moved=rigidNetwork({command:{pivot,axis:{x:1,y:2,z:3},angle:67},originals:[route],components:[],connections:[]}).routes[0];assert.deepEqual(moved.engineering[0].properties.supportPlateNormal,rotation.vector({x:0,y:0,z:1}));assert.equal(route.engineering[0].properties,undefined);
+});

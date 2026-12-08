@@ -8,5 +8,5 @@ export function buildSupportPlate(c,theme){
  const geo=new THREE.BoxGeometry(p.width*SCALE,p.thickness*SCALE,p.length*SCALE);
  geo.userData.geometryBasis='explicit rectangular support plate';geo.userData.physicalSolid=true;
  const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'generic')}));
- mesh.position.copy(toThree(p.center));mesh.rotation.y=p.azimuth*Math.PI/180;setUserData(mesh,c);return mesh;
+ mesh.position.copy(toThree(p.center));const z=toThree(p.direction).normalize(),y=toThree(p.normal).normalize(),x=y.clone().cross(z).normalize();mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));setUserData(mesh,c);return mesh;
 }

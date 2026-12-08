@@ -1,14 +1,14 @@
 import {Earcut} from '../vendor/earcut-r160/earcut.js';
 const sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z}),add=(a,b,k)=>({x:a.x+b.x*k,y:a.y+b.y*k,z:a.z+b.z*k}),dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
 const mag=v=>Math.hypot(v.x,v.y,v.z),unit=v=>{const m=mag(v);return m?add({x:0,y:0,z:0},v,1/m):null;},cross=(a,b)=>({x:a.y*b.z-a.z*b.y,y:a.z*b.x-a.x*b.z,z:a.x*b.y-a.y*b.x});
-function frame(a,b){
+function frame(a,b,reference){
  const delta=sub(b,a),length=mag(delta),axis=unit(delta);if(!axis)return null;
- const ref=Math.abs(axis.x)<.9?{x:1,y:0,z:0}:{x:0,y:1,z:0},u=unit(add(ref,axis,-dot(ref,axis)));return {axis,length,u,v:cross(axis,u)};
+ const ref=reference||(Math.abs(axis.x)<.9?{x:1,y:0,z:0}:{x:0,y:1,z:0}),u=unit(add(ref,axis,-dot(ref,axis)));return u?{axis,length,u,v:cross(axis,u)}:null;
 }
 // Plate with an integral tapered hub and through bolt holes. All cap
 // triangulations reuse the exact same vertex IDs as the adjacent walls.
 export function hubFlangeBuffers(a,b,p,n,{flatPlate=false,blind=false,bolted=true}={}){
- const f=frame(a,b);if(!f)return null;
+ const f=frame(a,b,p.reference);if(!f)return null;
  const {od,bore,plate,hubBase,hubEnd,hubLength,boltCircle,boltHole,boltCount,clock}=p;
  if(!Number.isInteger(n)||n<3||![od,plate].every(v=>Number.isFinite(v)&&v>0)||!Number.isFinite(bore)||!(od>bore)||!(blind?flatPlate&&bore===0:bore>0))return null;
  if(bolted&&(![boltCircle,boltHole].every(v=>Number.isFinite(v)&&v>0)||!Number.isInteger(boltCount)||boltCount<2||boltCount>128||!Number.isFinite(clock)))return null;

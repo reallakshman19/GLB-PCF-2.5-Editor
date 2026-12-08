@@ -1,3 +1,4 @@
+import {transformPhysicalFields} from './physical-frame-transform.js';
 import {routeNode} from './route-dependencies.js';
 // Explicit cross-route port identities for converted inline fittings. Existing
 // unbound records are not guessed from nearest geometry.
@@ -16,15 +17,11 @@ export function fittingRouteLinks(components){
 export function fittingClosureLinks(components,link){
  for(const c of components||[]){const refs=fittingRefs(c);for(let i=1;i<refs.length;i++)link(nodeKey(refs[0].routeId,refs[0].nodeId),nodeKey(refs[i].routeId,refs[i].nodeId));}
 }
-const pointKeys=['origin','point','ep1','ep2','cp','bp','supportCoord','center'];
-const vectorKeys=['pipeAxis','branchDirection','direction','normal','axisX','axisY','reducerAxis'];
-export function transformLegacyFitting(c,point,vector=p=>p){
+export function transformLegacyFitting(c,point,vector=null){
  const out=structuredClone(c);
  for(const target of [out.geometry,out.metadata?.source]){
-  if(!target)continue;
-  for(const k of pointKeys)if(target[k])target[k]=point(target[k]);
-  for(const k of vectorKeys)if(target[k])target[k]=vector(target[k]);
-  if(Array.isArray(target.points))target.points=target.points.map(point);
+  if(vector)transformPhysicalFields(target,point,vector);
+  else if(target){for(const k of ['origin','point','ep1','ep2','cp','bp','supportCoord','center'])if(target[k])target[k]=point(target[k]);if(Array.isArray(target.points))target.points=target.points.map(point);}
  }
  for(const k of ['squarePos','circleCoord'])if(out.metadata?.[k])out.metadata[k]=point(out.metadata[k]);
  return out;
