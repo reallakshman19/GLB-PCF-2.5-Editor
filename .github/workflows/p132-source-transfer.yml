@@ -1,0 +1,27 @@
+name: P132 exact source transfer
+on:
+  push:
+    branches: [diagnostics/p132-source-193e2d0]
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 193e2d004db15a38e6a2294911ef0af55208856d
+          persist-credentials: false
+      - name: Archive exact tracked source only
+        run: |
+          test "$(git rev-parse HEAD)" = "193e2d004db15a38e6a2294911ef0af55208856d"
+          git archive --format=zip --output="$RUNNER_TEMP/p132-source.zip" HEAD
+          git rev-parse HEAD > "$RUNNER_TEMP/p132-source-commit.txt"
+          sha256sum "$RUNNER_TEMP/p132-source.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p132-source-193e2d0
+          path: |
+            ${{ runner.temp }}/p132-source.zip
+            ${{ runner.temp }}/p132-source-commit.txt
+          retention-days: 1
