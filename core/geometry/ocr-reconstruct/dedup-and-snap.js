@@ -5,6 +5,8 @@
  * Pure JS: zero DOM, Three.js, or CEG dependencies.
  */
 
+import {OverlapSpatialIndex} from './overlap-spatial-index.js';
+import {adaptiveGap,chordLength} from './adaptive-tolerances.js';
 const TAU = Math.PI * 2;
 
 export function ptDist2D(a, b) {
@@ -32,6 +34,7 @@ export function snapAndFilterLines(entities, options = {}) {
     if (ptDist2D(s, e) < minLen) continue;
     raw.push({
       entity: ent,
+      localGap:options.toleranceMode==='local'?adaptiveGap(options,chordLength(ent)):gapTol,
       id: ent.id,
       s: { x: s.x, y: s.y, z: s.z || 0 },
       e: { x: e.x, y: e.y, z: e.z || 0 },
@@ -52,7 +55,7 @@ export function snapAndFilterLines(entities, options = {}) {
   const direction=p=>{const r=raw[p.segIdx],q=p.end==='s'?r.e:r.s;return {x:q.x-p.x,y:q.y-p.y};};
   const compatible=(p,q)=>{
     const distance=Math.hypot(p.x-q.x,p.y-q.y);
-    if(distance>gapTol)return false;
+    if(distance>Math.min(gapTol,raw[p.segIdx].localGap,raw[q.segIdx].localGap))return false;
     if(p.segIdx===q.segIdx)return distance===0;
     const u=direction(p),v=direction(q),a=Math.hypot(u.x,u.y),b=Math.hypot(v.x,v.y);
     const dot=(u.x*v.x+u.y*v.y)/(a*b),cross=Math.abs(u.x*v.y-u.y*v.x)/(a*b);
@@ -118,40 +121,20 @@ function lineParams(seg) {
 export function coalesceOverlappingSegments(segments, options = {}) {
   const dedupTol = Math.max(1e-4, Number(options.overlapDedupTol) || 0.03);
   const angleTolRad = ((Number(options.collinearAngleTolDeg) || 1.5) * Math.PI) / 180;
-  if (!segments.length) return { segments: [], coalescedCount: 0 };
+  if (!segments.length) return { segments: [], coalescedCount: 0,overlapCandidates:0,overlapIndexVisits:0 };
 
   const meta = segments.map((seg, idx) => ({ seg, idx, ...lineParams(seg), alive: true }));
-  const angleBinSize = Math.max(angleTolRad * 2, 0.04);
-  const perpBinSize = Math.max(dedupTol * 2, 0.02);
-  const bins = new Map();
-
-  for (let i = 0; i < meta.length; i++) {
-    const m = meta[i];
-    const key = `${Math.floor(m.angle / angleBinSize)}_${Math.floor(m.perp / perpBinSize)}`;
-    if (!bins.has(key)) bins.set(key, []);
-    bins.get(key).push(i);
-  }
-
-  let coalescedCount = 0;
-  const numAngleBins = Math.ceil(Math.PI / angleBinSize);
-
-  for (let i = 0; i < meta.length; i++) {
-    const a = meta[i];
-    if (!a.alive) continue;
-    const ab = Math.floor(a.angle / angleBinSize);
-    const pb = Math.floor(a.perp / perpBinSize);
-
-    let mergedAny = true;
-    while (mergedAny) {
-      mergedAny = false;
-      for (let da = -1; da <= 1; da++) {
-        const nab = ((ab + da) % numAngleBins + numAngleBins) % numAngleBins;
-        for (let dp = -1; dp <= 1; dp++) {
-          const list = bins.get(`${nab}_${pb + dp}`);
-          if (!list) continue;
-          for (const j of list) {
-            if (j === i || !meta[j].alive) continue;
-            const b = meta[j];
+  const index=new OverlapSpatialIndex(meta);
+  let coalescedCount=0;
+  for(let i=0;i<meta.length;i++){
+    const a=meta[i];if(!a.alive)continue;
+    let mergedAny=true;
+    while(mergedAny){
+      mergedAny=false;
+      const candidates=index.query(i,dedupTol);
+      for(const j of candidates){
+        if(!meta[j].alive)continue;
+        const b=meta[j];
             // Snap coincidence alone is not evidence of duplicate original tracks.
             const exactSamePair = (a.seg.ns === b.seg.ns && a.seg.ne === b.seg.ne) || (a.seg.ns === b.seg.ne && a.seg.ne === b.seg.ns);
             const original=a.seg.entity.geometry,other=b.seg.entity.geometry;
@@ -195,13 +178,11 @@ export function coalesceOverlappingSegments(segments, options = {}) {
             a.len = Math.max(1e-6, hi.t - lo.t);
             a.seg.sourceIds.push(...b.seg.sourceIds);
             b.alive = false;
+            index.refresh(j);index.refresh(i);
             coalescedCount++;
             mergedAny = true;
-          }
-        }
       }
     }
   }
-
-  return { segments: meta.filter((m) => m.alive).map((m) => m.seg), coalescedCount };
+  return {segments:meta.filter(m=>m.alive).map(m=>m.seg),coalescedCount,overlapCandidates:index.candidates,overlapIndexVisits:index.visits};
 }

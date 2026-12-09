@@ -9,6 +9,7 @@
  * Pure JS: zero DOM, Three.js, or CEG dependencies.
  */
 
+import {partitionOptions,pathOptions,effectiveTolerance,simplifyTolerance,toleranceModes} from './adaptive-tolerances.js';
 import { fitPartialEllipse } from './ordered-conic.js';
 import { measureSourceDeviation } from './source-deviation.js';
 import { reconstructSelectedPoints } from './selected-points.js';
@@ -20,6 +21,8 @@ import { groupAndRecognizeGlyphClusters } from './text-stroke-ocr.js';
 
 export const DEFAULT_OCR_OPTIONS = Object.freeze({
   endpointGapTol: 0.05,
+  toleranceMode:'fixed', // fixed | partition | local; exposed in OCR HUD
+  localScaleFraction:0.12, // fraction of original chord length, exposed in OCR HUD
   overlapDedupTol: 0.03,
   collinearAngleTolDeg: 1.5,
   collinearOffsetTol: 0.04,
@@ -84,21 +87,22 @@ function representativeMeta(segIndices, segments) {
  * Analyze DXF entities and return an undo-ready conversion plan without mutating the document.
  */
 function analyzePlanarPartition(docOrEntities, userOptions = {}) {
-  const opts = { ...DEFAULT_OCR_OPTIONS, ...(userOptions || {}) };
+  const requested = { ...DEFAULT_OCR_OPTIONS, ...(userOptions || {}) };
   const entities = Array.isArray(docOrEntities) ? docOrEntities : (docOrEntities?.entities || []);
   const inputLines = entities.filter((e) => e && !e.state?.deleted && e.type === 'LINE');
 
+  const opts=partitionOptions(requested,inputLines),byId=new Map(inputLines.map(e=>[e.id,e]));
   if (!inputLines.length) {
     return {
       sourceEntityIds: [],
       createdSpecs: [],
       textCandidates: [],
-      stats: { inputLineCount: 0, dedupSavedCount: 0, collinearMergedCount: 0, circles: 0, ellipses: 0, arcs: 0, hexagons: 0, polygons: 0, lines: 0, polylines: 0, textLabels: 0, outputEntityCount: 0, reductionPct: 0 },
+      stats: { inputLineCount: 0, overlapCandidates:0, overlapIndexVisits:0, dedupSavedCount: 0, collinearMergedCount: 0, circles: 0, ellipses: 0, arcs: 0, hexagons: 0, polygons: 0, lines: 0, polylines: 0, textLabels: 0, outputEntityCount: 0, reductionPct: 0 },
     };
   }
 
   const { segments: snapped, removedIds: zeroLenRemovedIds } = snapAndFilterLines(inputLines, opts);
-  const { segments, coalescedCount } = coalesceOverlappingSegments(snapped, opts);
+  const { segments, coalescedCount,overlapCandidates,overlapIndexVisits } = coalesceOverlappingSegments(snapped, opts);
   const { adj } = buildAdjacency(segments);
 
   const textMode = opts.textMode || 'ocr-labels';
@@ -124,6 +128,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
   const { closedLoops, openSmoothCurves, collinearRuns } = extractGeometricPaths(segments, adj, reservedFlags, opts);
 
   const createdSpecs = [];
+  const pushSpec=(spec,fitOpts)=>{spec.fitTolerance=effectiveTolerance(spec.type,fitOpts);createdSpecs.push(spec);};
   // Collapsed/short source fragments are retained rather than erased without a replacement.
   const consumedSourceIds = new Set();
   const markConsumed = (ids) => { for (const id of ids) consumedSourceIds.add(id); };
@@ -131,6 +136,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
   const stats = {
     inputLineCount: inputLines.length,
     dedupSavedCount: coalescedCount,
+    overlapCandidates,overlapIndexVisits,
     collinearMergedCount: 0,
     circles: 0, ellipses: 0, arcs: 0, hexagons: 0, polygons: 0, lines: 0, polylines: 0, textLabels: 0,
     outputEntityCount: 0,
@@ -139,13 +145,13 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
 
   // 1. Classify closed loops -> HEXAGON / POLYGON / CIRCLE / ELLIPSE / closed LWPOLYLINE
   for (const loop of closedLoops) {
-    const meta = representativeMeta(loop.segIndices, segments);
+    const meta = representativeMeta(loop.segIndices, segments),fitOpts=pathOptions(opts,meta.sourceIds,byId);
     const nSeg = loop.segIndices.length;
     const pts = loop.pts;
     let emitted = null;
 
     if (opts.enableHexagons && nSeg >= 3 && nSeg <= 16) {
-      const polyFit = fitRegularPolygon(pts, opts);
+      const polyFit = fitRegularPolygon(pts, fitOpts);
       if (polyFit) {
         emitted = {
           type: 'LWPOLYLINE',
@@ -167,7 +173,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
       const cCov = cFit ? angularCoverageRad(pts, cFit.cx, cFit.cy, 0, cFit.r, cFit.r) : 0;
       const circleAspectOk = cFit && eFit ? eFit.ratio >= 0.93 : true;
 
-      if (cFit && cFit.maxErr <= opts.circleFitTol && cCov >= (Math.PI * 1.55) && circleAspectOk) {
+      if (cFit && cFit.maxErr <= fitOpts.circleFitTol && cCov >= (Math.PI * 1.55) && circleAspectOk) {
         emitted = {
           type: 'CIRCLE',
           category: 'CIRCLE',
@@ -178,7 +184,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
           rmsErr: cFit.rmsErr,
         };
         stats.circles++;
-      } else if (eFit && eFit.maxErr <= opts.ellipseFitTol) {
+      } else if (eFit && eFit.maxErr <= fitOpts.ellipseFitTol) {
         const eCov = angularCoverageRad(pts, eFit.cx, eFit.cy, eFit.rotRad, eFit.a, eFit.b);
         if (eCov >= Math.PI * 1.5) {
           emitted = {
@@ -202,7 +208,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
     }
 
     if (!emitted) {
-      const simp = douglasPeucker(pts, Math.max(0.005, opts.overlapDedupTol * 0.5), true);
+      const simp = douglasPeucker(pts,simplifyTolerance(fitOpts),true);
       emitted = {
         type: 'LWPOLYLINE',
         category: 'POLYLINE',
@@ -215,16 +221,16 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
       stats.polylines++;
     }
 
-    createdSpecs.push(emitted);
+    pushSpec(emitted,fitOpts);
     markConsumed(meta.sourceIds);
   }
 
   // 2. Ordered open paths -> native circular/elliptic arc or open polyline
   for (const curve of openSmoothCurves) {
-    const meta = representativeMeta(curve.segIndices, segments);
-    const arcFit = opts.enableArcs ? fitCircularArc(curve.pts, opts) : null;
+    const meta = representativeMeta(curve.segIndices, segments),fitOpts=pathOptions(opts,meta.sourceIds,byId);
+    const arcFit = opts.enableArcs ? fitCircularArc(curve.pts, fitOpts) : null;
     if (arcFit) {
-      createdSpecs.push({
+      pushSpec({
         type: 'ARC',
         category: 'ARC',
         geometry: { center: { x: arcFit.cx, y: arcFit.cy, z: arcFit.z }, radius: arcFit.r, startAngle: arcFit.startAngle, endAngle: arcFit.endAngle },
@@ -232,15 +238,15 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
         ...meta,
         sourceCount: meta.sourceIds.length,
         rmsErr: arcFit.rmsErr,
-      });
+      },fitOpts);
       stats.arcs++;
-    } else if(opts.enableEllipses && (curve.ellipseFit=fitPartialEllipse(curve.pts,opts))) {
+    } else if(opts.enableEllipses && (curve.ellipseFit=fitPartialEllipse(curve.pts,fitOpts))) {
       const f=curve.ellipseFit;
-      createdSpecs.push({type:'ELLIPSE',category:'ELLIPSE',geometry:f.geometry,attributes:{},...meta,sourceCount:meta.sourceIds.length,rmsErr:f.rmsErr});
+      pushSpec({type:'ELLIPSE',category:'ELLIPSE',geometry:f.geometry,attributes:{},...meta,sourceCount:meta.sourceIds.length,rmsErr:f.rmsErr},fitOpts);
       stats.ellipses++;
     } else {
-      const simp = douglasPeucker(curve.pts, Math.max(0.005, opts.overlapDedupTol * 0.5), false);
-      createdSpecs.push({
+      const simp = douglasPeucker(curve.pts,simplifyTolerance(fitOpts),false);
+      pushSpec({
         type: 'LWPOLYLINE',
         category: 'POLYLINE',
         geometry: { vertices: simp.map((p) => ({ x: p.x, y: p.y, z: p.z || 0, bulge: 0 })), closed: false, elevation: simp[0]?.z || 0 },
@@ -248,7 +254,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
         ...meta,
         sourceCount: meta.sourceIds.length,
         rmsErr: 0,
-      });
+      },fitOpts);
       stats.polylines++;
     }
     markConsumed(meta.sourceIds);
@@ -256,7 +262,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
 
   // 3. Collinear straight & oblique LINE runs
   for (const run of collinearRuns) {
-    const meta = representativeMeta(run.segIndices, segments);
+    const meta = representativeMeta(run.segIndices, segments),fitOpts=pathOptions(opts,meta.sourceIds,byId);
     if (run.segIndices.length === 1 && meta.sourceIds.length === 1 && opts.replaceMode !== 'archive-layer') {
       const single = segments[run.segIndices[0]];
       const orig = single.entity;
@@ -265,8 +271,8 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
     }
     if (!opts.enableLines) continue;
     const fit = fitLineTLS(run.pts);
-    if (fit && fit.maxErr <= (Number(opts.collinearOffsetTol) || 0.08)) {
-      createdSpecs.push({
+    if (fit && fit.maxErr <= Number(fitOpts.collinearOffsetTol)) {
+      pushSpec({
         type: 'LINE',
         category: 'LINE',
         geometry: { start: fit.start, end: fit.end },
@@ -274,7 +280,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
         ...meta,
         sourceCount: meta.sourceIds.length,
         rmsErr: fit.rmsErr,
-      });
+      },fitOpts);
       stats.lines++;
       if (meta.sourceIds.length > 1) stats.collinearMergedCount += meta.sourceIds.length - 1;
       markConsumed(meta.sourceIds);
@@ -355,6 +361,8 @@ export function analyzeOcrConversion(docOrEntities,userOptions={}){
   for(const k of Object.keys(output.stats))if(k!=='reductionPct')output.stats[k]+=r.stats[k]||0;
  }
  const opts={...DEFAULT_OCR_OPTIONS,...userOptions};
+ output.stats.toleranceMode=toleranceModes.includes(opts.toleranceMode)?opts.toleranceMode:'fixed';
+ output.stats.localScaleFraction=opts.localScaleFraction;
  const pointResult=userOptions.selectedPointSet===true&&!lines.length?reconstructSelectedPoints(points,opts):{specs:[],retained:points.length};
  for(const spec of pointResult.specs){output.createdSpecs.push(spec);output.sourceEntityIds.push(...spec.sourceIds);if(spec.type==='LINE')output.stats.lines++;else if(spec.type==='CIRCLE')output.stats.circles++;else if(spec.type==='ELLIPSE')output.stats.ellipses++;}
  output.stats.inputLineCount=lines.length;

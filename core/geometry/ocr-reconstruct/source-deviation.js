@@ -60,7 +60,7 @@ export function measureSourceDeviation(specs,byId,opts){
    for(const p of samples){if(!p)continue;const d=dist(p);if(!Number.isFinite(d))continue;n++;ss+=d*d;m=Math.max(m,d);}
   }
   if(!n){unmeasured++;continue;}
-  const tolerance=spec.type==='LINE'?opts.collinearOffsetTol:spec.type==='CIRCLE'?opts.circleFitTol:spec.type==='ARC'?opts.arcFitTol:spec.type==='ELLIPSE'?opts.ellipseFitTol:opts.polygonFitTol;
+  const tolerance=spec.fitTolerance??(spec.type==='LINE'?opts.collinearOffsetTol:spec.type==='CIRCLE'?opts.circleFitTol:spec.type==='ARC'?opts.arcFitTol:spec.type==='ELLIPSE'?opts.ellipseFitTol:opts.polygonFitTol);
   const exceeded=m>tolerance;
   spec.sourceDeviation={sampleCount:n,max:m,rms:Math.sqrt(ss/n),tolerance,exceeded,basis:'original endpoints/points to finite output; conic projection upper bound; drawing units'};
   count+=n;sum+=ss;max=Math.max(max,m);if(exceeded)overTolerance++;

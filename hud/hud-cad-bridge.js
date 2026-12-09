@@ -128,6 +128,8 @@ export function createHudCadBridge({
     if (family === 'convert' && tool === 'OCR_CONVERT' && controller) {
       const o = controller.options || {};
       inputs.endpointGapTol = o.endpointGapTol ?? 0.05;
+      inputs.toleranceMode=o.toleranceMode;
+      inputs.localScaleFraction=o.localScaleFraction;
       inputs.collinearAngleTolDeg = o.collinearAngleTolDeg ?? 1.5;
       inputs.circleFitTol = o.circleFitTol ?? 0.08;
       inputs.textMode = o.textMode || 'ocr-labels';
@@ -314,6 +316,8 @@ export function createHudCadBridge({
       if (field === 'scope') { controller.setScope?.(value === 'Sel' ? 'selection' : 'all');sync({fromInput:true});return; }
       else if (field === 'replaceMode') controller.setOption?.('replaceMode', value === 'Archive' ? 'archive-layer' : 'replace');
       else if (field === 'textMode') controller.setOption?.('textMode', String(value || 'ocr-labels'));
+      else if(field==='toleranceMode'&&['fixed','partition','local'].includes(value))controller.setOption?.(field,value);
+      else if(field==='localScaleFraction'&&Number(value)>0&&Number(value)<=1)controller.setOption?.(field,Number(value));
       else if (field === 'shapeFilter') {
         const v = String(value || 'ALL');
         controller.setOption?.('enableCircles', v === 'ALL' || v === 'CURVES');

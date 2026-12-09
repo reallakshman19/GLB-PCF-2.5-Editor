@@ -14,7 +14,15 @@ const t=performance.now();session.loadDxf(raw,'P132.dxf');const doc=session.docu
 const describe=e=>({id:e.id,type:e.type,layerId:e.layerId,geometry:JSON.stringify(e.geometry)});
 const before=doc.entities.map(describe);
 const eligible=doc.entities.filter(e=>!e.state?.deleted&&!doc.getLayer(e.layerId)?.locked&&!doc.getLayer(e.layerId)?.frozen);
-const options=autoSuggestOcrOptions(eligible),a=performance.now(),plan=analyzeOcrConversion(eligible,options),analysisMs=performance.now()-a;
+const options=autoSuggestOcrOptions(eligible),comparisons=[];
+const mode=process.argv[3]||'fixed';
+assert.ok(['fixed','partition','local'].includes(mode),'Expected fixed, partition or local tolerance strategy');
+let plan,analysisMs;
+for(const strategy of ['fixed','partition','local']){
+ const a=performance.now(),candidate=analyzeOcrConversion(eligible,{...options,toleranceMode:strategy}),elapsed=performance.now()-a;
+ comparisons.push({strategy,analysisMs:elapsed,stats:candidate.stats,warnings:candidate.warnings});
+ if(strategy===mode){plan=candidate;analysisMs=elapsed;}
+}
 assert.equal(plan.stats.inputLineCount,16002);
 assert.equal(new Set(plan.sourceEntityIds).size,plan.sourceEntityIds.length);
 assert.equal(plan.stats.inputEntityCount-plan.sourceEntityIds.length+plan.createdSpecs.length,plan.stats.outputEntityCount);
@@ -24,4 +32,4 @@ const exportStart=performance.now(),out=DxfDocumentWriter.write(doc),exportMs=pe
 const reopened=DxfDocumentParser.parse(out,{fileName:'P132-converted.dxf'});
 const retainedSpline=before.filter(e=>e.type==='SPLINE').length;assert.equal(reopened.entities.filter(e=>e.type==='SPLINE').length,retainedSpline);
 session.undo();assert.equal(doc.entities.length,before.length);assert.deepEqual(doc.entities.map(describe),before);
-console.log(JSON.stringify({parseMs,analysisMs,applyMs,exportMs,stats:plan.stats,warnings:plan.warnings,retainedSpline,undoExact:true,exportBytes:Buffer.byteLength(out),reopenedCount:reopened.entities.length},null,2));
+console.log(JSON.stringify({mode,comparisons,parseMs,analysisMs,applyMs,exportMs,stats:plan.stats,warnings:plan.warnings,retainedSpline,undoExact:true,exportBytes:Buffer.byteLength(out),reopenedCount:reopened.entities.length},null,2));
