@@ -7,6 +7,8 @@
 
 import {OverlapSpatialIndex} from './overlap-spatial-index.js';
 import {adaptiveGap,chordLength} from './adaptive-tolerances.js';
+import {planarPartitionKey} from './source-partition.js';
+import {preserveNativeSource} from './native-source-policy.js';
 const TAU = Math.PI * 2;
 
 export function ptDist2D(a, b) {
@@ -25,20 +27,29 @@ export function snapAndFilterLines(entities, options = {}) {
   const gapTol = Math.max(1e-5, Number(options.endpointGapTol) || 0.05);
   const minLen = Math.max(1e-5, Number(options.minSegmentLen) || Math.min(gapTol * 0.3, 0.01));
 
-  const raw = [];
+  const raw = [], exact=new Map();
   for (const ent of entities || []) {
     if (!ent || ent.state?.deleted || ent.type !== 'LINE') continue;
     const s = ent.geometry?.start;
     const e = ent.geometry?.end;
     if (!s || !e || !Number.isFinite(s.x) || !Number.isFinite(s.y) || !Number.isFinite(e.x) || !Number.isFinite(e.y)) continue;
     if (ptDist2D(s, e) < minLen) continue;
-    raw.push({
+    // Exact undirected duplicates within the same native partition have
+    // identical compatibility tests. Keep a weighted representative and
+    // every original ID instead of repeating complete-link comparisons.
+    const a=JSON.stringify([s.x,s.y,s.z??0]),b=JSON.stringify([e.x,e.y,e.z??0]);
+    const key=preserveNativeSource(ent)?null:JSON.stringify([planarPartitionKey(ent,s.z??0),a<b?a:b,a<b?b:a]);
+    const prior=key===null?null:exact.get(key);
+    if(prior){prior.sourceIds.push(ent.id);continue;}
+    const row={
       entity: ent,
+      sourceIds:[ent.id],
       localGap:options.toleranceMode==='local'?adaptiveGap(options,chordLength(ent)):gapTol,
       id: ent.id,
       s: { x: s.x, y: s.y, z: s.z || 0 },
       e: { x: e.x, y: e.y, z: e.z || 0 },
-    });
+    };
+    raw.push(row);if(key!==null)exact.set(key,row);
   }
   if (!raw.length) return { segments: [], removedIds: [] };
 
@@ -74,11 +85,15 @@ export function snapAndFilterLines(entities, options = {}) {
     let best=null,bestDistance=Infinity;
     for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(const c of clusterGrid.get(quantKey(gx+dx,gy+dy))||[]){
       const distance=Math.hypot(p.x-c.x,p.y-c.y);
-      if(distance>gapTol||distance>bestDistance||!c.members.every(j=>compatible(p,points[j])))continue;
+      const coincident=c.uniform&&p.x===c.firstX&&p.y===c.firstY;
+      if(distance>gapTol||distance>bestDistance||(!coincident&&!c.members.every(j=>compatible(p,points[j]))))continue;
       if(distance<bestDistance||!best||c.id<best.id){best=c;bestDistance=distance;}
     }
-    if(!best){best={id:clusters.length,x:p.x,y:p.y,z:p.z,members:[]};clusters.push(best);const k=quantKey(gx,gy);if(!clusterGrid.has(k))clusterGrid.set(k,[]);clusterGrid.get(k).push(best);}
-    const n=best.members.length;best.x+=(p.x-best.x)/(n+1);best.y+=(p.y-best.y)/(n+1);best.members.push(i);p.cluster=best.id;
+    if(!best){best={id:clusters.length,x:p.x,y:p.y,z:p.z,firstX:p.x,firstY:p.y,uniform:true,weight:0,members:[]};clusters.push(best);const k=quantKey(gx,gy);if(!clusterGrid.has(k))clusterGrid.set(k,[]);clusterGrid.get(k).push(best);}
+    const weight=raw[p.segIdx].sourceIds.length,total=best.weight+weight;
+    best.x+=(p.x-best.x)*weight/total;best.y+=(p.y-best.y)*weight/total;
+    best.weight=total;best.uniform=best.uniform&&p.x===best.firstX&&p.y===best.firstY;
+    best.members.push(i);p.cluster=best.id;
   }
 
   const snapped = [];
@@ -87,13 +102,13 @@ export function snapAndFilterLines(entities, options = {}) {
     const cS = clusters[points[i * 2].cluster];
     const cE = clusters[points[i * 2 + 1].cluster];
     if (cS.id === cE.id || Math.hypot(cE.x - cS.x, cE.y - cS.y) < minLen) {
-      removedIds.push(raw[i].id);
+      for(const id of raw[i].sourceIds)removedIds.push(id);
       continue;
     }
     snapped.push({
       id: raw[i].id,
       entity: raw[i].entity,
-      sourceIds: [raw[i].id],
+      sourceIds: raw[i].sourceIds,
       s: { x: cS.x, y: cS.y, z: cS.z },
       e: { x: cE.x, y: cE.y, z: cE.z },
       ns: cS.id,
@@ -127,7 +142,7 @@ export function coalesceOverlappingSegments(segments, options = {}) {
 
   const meta = segments.map((seg, idx) => ({ seg, idx, ...lineParams(seg), alive: true }));
   const index=new OverlapSpatialIndex(meta);
-  let coalescedCount=0;
+  let coalescedCount=segments.reduce((n,s)=>n+s.sourceIds.length-1,0);
   for(let i=0;i<meta.length;i++){
     const a=meta[i];if(!a.alive)continue;
     let mergedAny=true;
@@ -178,7 +193,7 @@ export function coalesceOverlappingSegments(segments, options = {}) {
             a.tMin = lo.t;
             a.tMax = hi.t;
             a.len = Math.max(1e-6, hi.t - lo.t);
-            a.seg.sourceIds.push(...b.seg.sourceIds);
+            for(const id of b.seg.sourceIds)a.seg.sourceIds.push(id);
             b.alive = false;
             index.refresh(j);index.refresh(i);
             coalescedCount++;

@@ -46,9 +46,9 @@ export class CadOcrConvertController {
     this.analysisClient=workerFactory?new OcrAnalysisClient(workerFactory):null;
     this.analysisGeneration=0;this.planContext=null;this.pendingAnalysis=null;this.pendingContext=null;
     this.busy=false;this.executionMode=this.analysisClient?'worker':'direct';this.analysisWarning='';
-    this.applyPending=null;this.committing=false;
+    this.applyPending=null;this.committing=false;this.transcriptionContext=null;
     this.unsubscribeSession=cadSession?.subscribe?.(({reason})=>{
-      if(this.activeTool&&!this.committing&&['load','clear','execute','undo','redo'].includes(reason))this.invalidateAnalysis('Drawing changed; preview refreshed on next action');
+      if(this.activeTool&&!this.committing&&['load','clear','execute','undo','redo'].includes(reason)){this.clearTranscription();this.invalidateAnalysis('Drawing changed; preview refreshed on next action');}
     });
     this.THREE = renderer?.getThree?.() || (typeof window !== 'undefined' && window.THREE) || null;
     this._previewGroup = null;
@@ -88,6 +88,7 @@ export class CadOcrConvertController {
     const selCount = this.cadSession.selectionManager?.count || 0;
     this.scope = opts.scope || (selCount > 0 ? 'selection' : 'all');
     this.options = { ...DEFAULT_OCR_OPTIONS, ...(opts.options || {}) };
+    this.transcriptionContext=this.options.textTranscription?this._context():null;
     this.analyzePreview({auto:true,overrides:opts.options||{}});
     this.emit('debug:trace', { scope: 'cad-ocr', event: 'OCR_ACTIVATE', ok: true, stats: this.plan?.stats });
     return true;
@@ -98,13 +99,17 @@ export class CadOcrConvertController {
   }
 
   setScope(scope) {
-    this.scope = scope === 'selection' ? 'selection' : 'all';
+    const next=scope==='selection'?'selection':'all';
+    if(next!==this.scope)this.clearTranscription();
+    this.scope=next;
     return this.analyzePreview();
   }
 
   setOption(key, value) {
     if (!(key in this.options)) return null;
+    if(key==='textMode'&&value!==this.options.textMode)this.clearTranscription();
     this.options[key] = value;
+    if(key==='textTranscription')this.transcriptionContext=value?this._context():null;
     if (key === 'circleFitTol' && Number.isFinite(Number(value))) {
       this.options.arcFitTol = Number(value);
       this.options.polygonFitTol = Number(value);
@@ -126,8 +131,10 @@ export class CadOcrConvertController {
     if(message)this.onPromptChange(message);
   }
 
+  clearTranscription(){this.options.textTranscription='';this.transcriptionContext=null;}
+
   onSelectionChanged(){
-    if(this.activeTool&&this.scope==='selection'&&!this.committing)this.invalidateAnalysis('Selection changed; use Preview or Apply');
+    if(this.activeTool&&this.scope==='selection'&&!this.committing){this.clearTranscription();this.invalidateAnalysis('Selection changed; use Preview or Apply');}
   }
 
   _context(){return ocrContext(this.cadSession,this.scope);}
@@ -140,7 +147,7 @@ export class CadOcrConvertController {
     this._renderPreview(this.plan);
     const s=this.plan.stats;
     this.onPromptChange(
-      `OCR_CONVERT: ${s.inputEntityCount} fragments (${s.inputPointCount} POINT) -> ${s.outputEntityCount} (-${s.reductionPct}%) [O:${s.circles} E:${s.ellipses} A:${s.arcs} H:${s.hexagons} L:${s.lines} T:${s.textLabels}]${s.retainedNonPlanarCount?' · '+s.retainedNonPlanarCount+' nonplanar/invalid lines retained':''}${s.sourceDeviation?.max!=null?' · max source sample deviation '+s.sourceDeviation.max.toPrecision(3):''}${s.sourceDeviation?.overTolerance?' · '+s.sourceDeviation.overTolerance+' over tolerance':''}${s.retainedPointCount?' · '+s.retainedPointCount+' points retained':''}${s.textReviewCount?' · '+s.textReviewCount+' unverified text groups retained':''}${this.options.textMode==='ocr-labels'&&this.scope!=='selection'?' · Text recognition uses selected scope':''}${this.analysisWarning?' · '+this.analysisWarning:''}`,
+      `OCR_CONVERT: ${s.inputEntityCount} fragments (${s.inputPointCount} POINT) -> ${s.outputEntityCount} (-${s.reductionPct}%) [O:${s.circles} E:${s.ellipses} A:${s.arcs} H:${s.hexagons} L:${s.lines} T:${s.textLabels}]${s.retainedNonPlanarCount?' · '+s.retainedNonPlanarCount+' nonplanar/invalid lines retained':''}${s.continuousDeviation?.maxUpperBound!=null?' · max continuous bound '+s.continuousDeviation.maxUpperBound.toPrecision(3):''}${s.retainedProtectedCount?' · '+s.retainedProtectedCount+' protected native records retained':''}${s.sourceDeviation?.overTolerance?' · '+s.sourceDeviation.overTolerance+' over tolerance':''}${s.retainedPointCount?' · '+s.retainedPointCount+' points retained':''}${s.textReviewCount?' · '+s.textReviewCount+' unverified text groups retained':''}${this.options.textMode==='ocr-labels'&&this.scope!=='selection'?' · Text recognition uses selected scope':''}${this.plan.warnings?.length?' · '+this.plan.warnings.join(' · '):''}${this.analysisWarning?' · '+this.analysisWarning:''}`,
     );
     return this.plan;
   }
@@ -149,6 +156,7 @@ export class CadOcrConvertController {
     if(!this.cadSession?.hasDocument?.()||!this.activeTool)return null;
     this.invalidateAnalysis();
     const generation=this.analysisGeneration,context=this._context();
+    if(this.options.textTranscription&&!sameOcrContext(this.transcriptionContext,context))this.clearTranscription();
     const request={records:captureOcrRecords(this._getTargetEntities()),options:{...this.options,selectedPointSet:this.scope==='selection',selectedTextSet:this.scope==='selection'},auto,overrides};
     this.analysisWarning='';
     if(!this.analysisClient){
@@ -186,7 +194,9 @@ export class CadOcrConvertController {
   _commitPlan(p){
     if(!this.activeTool||p!==this.plan||!this._valid(this.planContext))return {ok:false,cancelled:true,error:'Analysis superseded by document or selection change'};
     if (!p || !p.sourceEntityIds.length || !p.createdSpecs.length) {
-      return { ok: false, error: 'Nothing matched conversion tolerances (adjust Gap/Fit tolerances and Preview)' };
+      const message=p?.warnings?.join(' · ')||'No replacement proposed; original geometry retained';
+      this.onPromptChange(message);
+      return {ok:true,noChange:true,stats:p?.stats,message};
     }
     const cmd = new ConvertOcrToNativeCommand({
       sourceEntityIds: p.sourceEntityIds,
@@ -287,15 +297,17 @@ export class CadOcrConvertController {
         }
       } else if (spec.type === 'MTEXT' && g.insertionPoint) {
         const x0 = g.insertionPoint.x, y0 = g.insertionPoint.y, h = spec.attributes?.height || 1.5, w = spec.attributes?.rectWidth || h * 2;
-        const y1 = y0 - h;
-        pushSeg(cat, x0, y0, x0 + w, y0); pushSeg(cat, x0 + w, y0, x0 + w, y1);
-        pushSeg(cat, x0 + w, y1, x0, y1); pushSeg(cat, x0, y1, x0, y0);
+        const dir=g.directionVector||{x:1,y:0},z=(g.insertionPoint.z??0)+1.5;
+        const corners=[[x0,y0],[x0+w*dir.x,y0+w*dir.y],[x0+w*dir.x+h*dir.y,y0+w*dir.y-h*dir.x],[x0+h*dir.y,y0-h*dir.x]];
+        for(let i=0;i<4;i++){const a=corners[i],b=corners[(i+1)%4];pushSeg(cat,a[0],a[1],b[0],b[1],z);}
       }
     }
 
     for(const word of plan.textCandidates||[]){
       if(word.status!=='retained')continue;
-      const {minX,minY,maxX,maxY}=word.bounds,z=(word.position.z||0)+1.5;
+      const z=(word.position.z||0)+1.5;
+      if(word.outline){for(let i=0;i<word.outline.length;i++){const a=word.outline[i],b=word.outline[(i+1)%word.outline.length];pushSeg('TEXT_REVIEW',a.x,a.y,b.x,b.y,z);}continue;}
+      const {minX,minY,maxX,maxY}=word.bounds;
       pushSeg('TEXT_REVIEW',minX,minY,maxX,minY,z);pushSeg('TEXT_REVIEW',maxX,minY,maxX,maxY,z);
       pushSeg('TEXT_REVIEW',maxX,maxY,minX,maxY,z);pushSeg('TEXT_REVIEW',minX,maxY,minX,minY,z);
     }

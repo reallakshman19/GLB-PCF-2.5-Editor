@@ -113,7 +113,11 @@ export function formatToolMacroPreview(snap = {}) {
       const fit = numOr(inputs.circleFitTol, 0.08);
       const tm = inputs.textMode || 'review';
       const rm = inputs.replaceMode === 'Archive' ? 'archive-layer' : 'replace';
-      return `OCR_CONVERT GAP=${gap} ANGLE=${ang} FIT=${fit} TEXT=${tm} MODE=${rm}`;
+      const scope=inputs.scope==='Sel'?'SEL':'ALL';
+      const args=[`OCR_CONVERT GAP=${gap} ANGLE=${ang} FIT=${fit} TEXT=${tm} MODE=${rm} SCOPE=${scope}`];
+      for(const [key,value] of [['OVERLAP',inputs.overlapDedupTol],['OFFSET',inputs.collinearOffsetTol],['ELLIPSEFIT',inputs.ellipseFitTol],['ARCFIT',inputs.arcFitTol],['POLYFIT',inputs.polygonFitTol],['TOLERANCE',inputs.toleranceMode],['CHORDFRAC',inputs.localScaleFraction],['CHORDANGLE',inputs.curveChordAngleTolDeg],['CONF',inputs.textConfidenceMin],['MARGIN',inputs.textMarginMin],['ROT',inputs.textRotationDeg],['SHAPES',inputs.shapeFilter]])if(value!=null)args.push(`${key}=${value}`);
+      if(scope==='SEL'&&tm==='ocr-labels'&&inputs.textTranscription)args.push('TRANSCRIPT='+encodeURIComponent(inputs.textTranscription).replace(/'/g,'%27'));
+      return args.join(' ');
     }
   }
   if (family === 'annotate') {
@@ -535,10 +539,14 @@ export function buildCadToolViewSpec(snap = {}) {
           {id:'localScaleFraction',label:'Chord fraction',type:'number',val:String(inputs.localScaleFraction??.12),min:.001,max:1,step:.01,flex:1},
         ],
         [
-          { id: 'textMode', label: 'Text Mode', type: 'select', opts: [{value:'review',label:'Review / preserve strokes'},{ value: 'ocr-labels', label: 'Recognize selected words' }, { value: 'group-poly', label: 'Group Poly' }, { value: 'skip', label: 'Keep Raw' }], val: inputs.textMode || 'review', flex: 2 },
+          { id: 'textMode', label: 'Text Mode', type: 'select', opts: [{value:'review',label:'Review / preserve strokes'},{ value: 'ocr-labels', label: 'Transcribe selected word' }, { value: 'group-poly', label: 'Group Poly' }, { value: 'skip', label: 'Keep Raw' }], val: inputs.textMode || 'review', flex: 2 },
           {id:'textMarginMin',label:'Margin',type:'number',val:String(inputs.textMarginMin??.05),min:0,max:1,step:.01,flex:1},
           { id: 'textConfidenceMin', label: 'Similarity', type: 'number', val: String(inputs.textConfidenceMin ?? 0.62), min: 0.1, max: 1, step: 0.05, flex: 1 },
         ],
+        ...(inputs.textMode==='ocr-labels'&&inputs.scope==='Sel'?[[
+          {id:'textTranscription',label:'Verified text (Sel)',type:'text',val:inputs.textTranscription||'',placeholder:'Enter actual word',flex:2},
+          {id:'textRotationDeg',label:'Baseline °',type:'number',val:String(inputs.textRotationDeg??0),min:-360,max:360,step:1,flex:1},
+        ]]:[]),
         [
           { id: 'replaceMode', label: 'Apply Mode', type: 'seg', opts: ['Replace', 'Archive'], val: inputs.replaceMode === 'Archive' ? 'Archive' : 'Replace', flex: 2 },
           { id: 'scope', label: 'Scope', type: 'seg', opts: ['All', 'Sel'], val: inputs.scope === 'Sel' ? 'Sel' : 'All', flex: 1 },
@@ -558,7 +566,9 @@ export function buildCadToolViewSpec(snap = {}) {
         'Retained strokes', st.retainedTextSourceCount??'—',
         'Curve fallback', st.curveFallbackCount??'—',
         'Retained path', st.retainedPathSourceCount??'—',
-        'Max dev.', st.sourceDeviation?.max==null?'—':st.sourceDeviation.max.toPrecision(3),
+        'Bound / verified', st.continuousDeviation?.maxUpperBound==null?'—':`${st.continuousDeviation.maxUpperBound.toPrecision(3)} / ${st.continuousDeviation.verifiedCount}`,
+        'Protected records',st.retainedProtectedCount??'—',
+        ...(inputs.textMode==='ocr-labels'?['Suggested text',snap.ocrSuggestion||'—','Text intent',inputs.scope==='Sel'?'Enter verified transcription':'Select word strokes first']:[]),
       ];
       actions = [
         { label: 'Preview', action: 'cad-ocr-preview' },

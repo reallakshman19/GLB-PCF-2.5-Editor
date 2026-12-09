@@ -317,7 +317,7 @@ export function createHudOverlay(container, handlers = {}) {
       const cs = state.cadToolState;
       const spec = buildCadToolViewSpec(cs);
       const blockSig = cs.tool === 'BLOCK' ? (cs.blockNames || []).join(',') : '';
-      const vKey = `cad:${cs.family}:${cs.tool}:${cs.inputs?.scaleMode || ''}:${cs.inputs?.arrayMode || ''}:${cs.inputs?.circleMode || ''}:${cs.inputs?.breakMode || ''}:${cs.inputs?.replaceMode || ''}:${cs.inputs?.scope || ''}:${blockSig}`;
+      const vKey = `cad:${cs.family}:${cs.tool}:${cs.inputs?.scaleMode || ''}:${cs.inputs?.arrayMode || ''}:${cs.inputs?.circleMode || ''}:${cs.inputs?.breakMode || ''}:${cs.inputs?.replaceMode || ''}:${cs.inputs?.scope || ''}:${cs.inputs?.textMode || ''}:${blockSig}`;
       patchHudRoot(root, vKey, () => renderCadSpecHtml(spec, state.errors || []), spec, state.errors || []);
       return;
     }

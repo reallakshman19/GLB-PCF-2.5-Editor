@@ -28,7 +28,7 @@ test('R04B GF01 known selected LV word becomes exact editable MTEXT, native expo
  const s=createCadDocumentSession();s.createBlankDocument('text.dxf');
  for(const e of word())s.executeCommand(new AddEntityCommand(new DxfEntity(e)));
  const before=s.document.entities.map(e=>({id:e.id,geometry:e.geometry}));
- const r=convert(s.document.entities,{selectedTextSet:true});assert.equal(r.stats.textLabels,1);assert.equal(r.createdSpecs[0].attributes.text,'LV');
+ const r=convert(s.document.entities,{selectedTextSet:true,textTranscription:'LV'});assert.equal(r.stats.textLabels,1);assert.equal(r.createdSpecs[0].attributes.text,'LV');
  s.executeCommand(new ConvertOcrToNativeCommand({sourceEntityIds:r.sourceEntityIds,createdSpecs:r.createdSpecs}));
  const mt=s.document.entities[0];assert.equal(mt.type,'MTEXT');s.executeCommand(new EditTextCommand(mt.id,{text:'LV-01',styleName:'STANDARD'}));
  assert.equal(DxfDocumentParser.parse(DxfDocumentWriter.write(s.document)).entities[0].attributes.text,'LV-01');

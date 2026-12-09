@@ -47,7 +47,7 @@ export function partitionGlyphCandidates(segments, adj, opts = {}) {
   const maxStroke = maxH * 1.4;
   const maxGlyphW = maxH * 1.8;
 
-  const visitedSeg = new Uint8Array(segments.length);
+  const visitedSeg = new Uint8Array(segments.length),visitedNodes=new Set();
   const glyphCompSegments = [];
   const glyphFlags = new Uint8Array(segments.length);
 
@@ -67,6 +67,7 @@ export function partitionGlyphCandidates(segments, adj, opts = {}) {
       minX = Math.min(minX, s.s.x, s.e.x); maxX = Math.max(maxX, s.s.x, s.e.x);
       minY = Math.min(minY, s.s.y, s.e.y); maxY = Math.max(maxY, s.s.y, s.e.y);
       for (const n of [s.ns, s.ne]) {
+        if(visitedNodes.has(n))continue;visitedNodes.add(n);
         for (const nb of adj.get(n) || []) {
           if (!visitedSeg[nb]) { visitedSeg[nb] = 1; stack.push(nb); }
         }
@@ -84,7 +85,7 @@ export function partitionGlyphCandidates(segments, adj, opts = {}) {
       && maxSegLen <= maxStroke
       && comp.length <= 45;
 
-    if (isGlyphIsland && (comp.length >= 2 || isTinyDot || minor > 0.05)) {
+    if (isGlyphIsland && (opts.selectedTextFrame===true || comp.length >= 2 || isTinyDot || minor > 0.05)) {
       // Avoid grabbing 16-48 edge circles/bolt holes even if under maxGlyphW when they form smooth closed loops!
       const nodesDeg = new Map();
       for (const idx of comp) {
@@ -157,9 +158,9 @@ export function extractGeometricPaths(segments, adj, reservedFlags, opts = {}) {
     const ids=[],seen=new Set(),pts=[];
     while(true){
       const edges=adj.get(node)||[];
+      if(ids.length&&edges.length!==2){complete=edges.length===1;break;}
       const next=edges.find(i=>i!==prev&&!used[i]);
       if(next==null){complete=edges.length===1&&ids.length>0;break;}
-      if(ids.length&&edges.length!==2)break;
       if(seen.has(next))break;
       const seg=segments[next],forward=seg.ns===node;
       if(!ids.length)pts.push(forward?seg.s:seg.e);

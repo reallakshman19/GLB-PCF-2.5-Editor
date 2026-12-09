@@ -13,6 +13,7 @@ import {partitionOptions,pathOptions,effectiveTolerance,simplifyTolerance,tolera
 import {classifyOpenPath} from './open-path-classifier.js';
 import {verifyFiniteReplacement} from './finite-deviation.js';
 import {preserveNativeSource} from './native-source-policy.js';
+import {analyzeSelectedText} from './selected-text.js';
 import { measureSourceDeviation } from './source-deviation.js';
 import { reconstructSelectedPoints } from './selected-points.js';
 import { partitionPlanarLines } from './source-partition.js';
@@ -38,6 +39,8 @@ export const DEFAULT_OCR_OPTIONS = Object.freeze({
   maxTextHeightMm: 8.5,
   minTextHeightMm: 0.6,
   textMode: 'review', // review | ocr-labels | group-poly | skip
+  textRotationDeg:0, // editable selected-word baseline angle
+  textTranscription:'', // never auto-populated from classifier scores
   textConfidenceMin: 0.62,
   textMarginMin: 0.05, // visible editable best-vs-runner-up similarity margin
   replaceMode: 'replace', // 'replace' | 'archive-layer'
@@ -76,7 +79,7 @@ export function autoSuggestOcrOptions(entities = []) {
 function representativeMeta(segIndices, segments) {
   const primary = segments[segIndices[0]]?.entity;
   const sourceIds = [];
-  for (const idx of segIndices) sourceIds.push(...segments[idx].sourceIds);
+  for (const idx of segIndices) for(const id of segments[idx].sourceIds)sourceIds.push(id);
   return {
     layerId: primary?.layerId || '0',
     space: primary?.space || 'model',
@@ -125,10 +128,20 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
   for(const word of textCandidates){
     const meta=representativeMeta(word.segIndices,segments);
     word.sourceIds=meta.sourceIds;
-    const accepted=textMode==='ocr-labels'&&opts.selectedTextSet===true&&word.credible;
+    const accepted=false; // recognition suggestions never authorize replacement
     const group=textMode==='group-poly';
     const review=!accepted&&!group&&(word.legacyConfidence>=opts.textConfidenceMin||word.credible||(opts.selectedTextSet===true&&word.confidence>=opts.textConfidenceMin));
-    if(!accepted&&!group&&!review)continue;
+    if(!accepted&&!group&&!review){
+      // A weak group average must not erase an individually reviewable glyph.
+      // Retain that glyph only, not unrelated neighbors in the weak group.
+      for(const glyph of word.glyphs){
+        if(glyph.legacy.confidence<opts.textConfidenceMin)continue;
+        const ids=glyph.segIndices,b=glyph.bounds,meta=representativeMeta(ids,segments);
+        for(const idx of ids)reservedFlags[idx]=1;
+        reviewWords.push({text:glyph.ch,confidence:glyph.confidence,legacyConfidence:glyph.legacy.confidence,glyphs:[glyph],reasons:['weak-group-individual-review'],credible:false,glyphCount:1,segIndices:ids,sourceIds:meta.sourceIds,bounds:b,position:{x:b.minX,y:b.maxY,z:segments[ids[0]].s.z??0},height:b.h,rectWidth:b.w,rotationDeg:0,accepted:false,status:'retained'});
+      }
+      continue;
+    }
     for(const idx of word.segIndices)reservedFlags[idx]=1;
     word.accepted=accepted;word.status=accepted?'recognized':group?'grouped':'retained';
     if(review)reviewWords.push(word);else handledWords.push(word);
@@ -278,32 +291,9 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
     }
   }
 
-  // 4. Text stroke clusters -> MTEXT ('ocr-labels' >= confidence) or traced stroke LWPOLYLINEs ('group-poly')
+  // 4. Explicit group-poly operation traces text-like source strokes.
   for (const word of handledWords) {
-    const accepted = word.accepted;
-    word.accepted = accepted;
-    const meta = representativeMeta(word.segIndices, segments);
-    if (accepted) {
-      createdSpecs.push({
-        type: 'MTEXT',
-        category: 'TEXT',
-        geometry: { insertionPoint: word.position, directionVector: { x: 1, y: 0, z: 0 } },
-        attributes: {
-          text: word.text,
-          height: Math.max(0.2, Number(word.height.toFixed(3))),
-          rectWidth: Math.max(0.5, Number(word.rectWidth.toFixed(3))),
-          attachmentPoint: 1,
-          drawingDir: 1,
-          rotation: 0,
-          styleName: 'STANDARD',
-        },
-        ...meta,
-        sourceCount: meta.sourceIds.length,
-        rmsErr: 1 - word.confidence,
-      });
-      stats.textLabels++;
-      markConsumed(meta.sourceIds);
-    } else if (textMode === 'group-poly') {
+    if (textMode === 'group-poly') {
       const subRes = extractGeometricPaths(segments, adj, (() => {
         const mask = new Uint8Array(segments.length);
         mask.fill(1);
@@ -379,13 +369,26 @@ export function analyzeOcrConversion(docOrEntities,userOptions={}){
  const points=entities.filter(e=>e&&!e.state?.deleted&&e.type==='POINT');
  const protectedLines=lines.filter(preserveNativeSource),protectedIds=new Set(protectedLines.map(e=>e.id));
  const {groups,retained}=partitionPlanarLines(lines.filter(e=>!protectedIds.has(e.id)));
+ const opts={...DEFAULT_OCR_OPTIONS,...userOptions};
  const output=analyzePlanarPartition([],userOptions);
+ if(opts.textMode==='ocr-labels'&&opts.selectedTextSet===true){
+  const compatible=groups.length===1&&!retained.length&&!protectedLines.length;
+  const r=compatible?analyzeSelectedText(groups[0],opts):{candidates:[],spec:null,reason:'Select one compatible planar word region; original strokes retained'};
+  if(r.spec){output.createdSpecs=[r.spec];output.sourceEntityIds=[...r.spec.sourceIds];}
+  output.textCandidates=r.candidates;
+  const count=lines.length+points.length;
+  Object.assign(output.stats,{inputLineCount:lines.length,inputPointCount:points.length,inputEntityCount:count,retainedPointCount:points.length,outputEntityCount:count-output.sourceEntityIds.length+output.createdSpecs.length,textLabels:r.spec?1:0,textReviewCount:r.candidates.length,retainedTextSourceCount:r.spec?0:lines.length,retainedProtectedCount:protectedLines.length+points.filter(preserveNativeSource).length,retainedNonPlanarCount:retained.length,partitionCount:groups.length,toleranceMode:opts.toleranceMode,localScaleFraction:opts.localScaleFraction,continuousDeviation:{verifiedCount:0,maxUpperBound:null},sourceDeviation:{sampleCount:0,max:null,rms:null,overTolerance:0,unmeasured:r.spec?1:0}});
+  output.stats.reductionPct=count?Number((100*(count-output.stats.outputEntityCount)/count).toFixed(1)):0;
+  output.retainedNonPlanarIds=retained;output.warnings=r.reason?[r.reason]:[];
+  return output;
+ }
  for(const group of groups){
   const r=analyzePlanarPartition(group,userOptions);
-  output.sourceEntityIds.push(...r.sourceEntityIds);output.createdSpecs.push(...r.createdSpecs);output.textCandidates.push(...r.textCandidates);
+  for(const id of r.sourceEntityIds)output.sourceEntityIds.push(id);
+  for(const spec of r.createdSpecs)output.createdSpecs.push(spec);
+  for(const candidate of r.textCandidates)output.textCandidates.push(candidate);
   for(const k of Object.keys(output.stats))if(k!=='reductionPct')output.stats[k]+=r.stats[k]||0;
  }
- const opts={...DEFAULT_OCR_OPTIONS,...userOptions};
  output.stats.toleranceMode=toleranceModes.includes(opts.toleranceMode)?opts.toleranceMode:'fixed';
  output.stats.localScaleFraction=opts.localScaleFraction;
  const pointResult=userOptions.selectedPointSet===true&&!lines.length&&!points.some(preserveNativeSource)?reconstructSelectedPoints(points,opts):{specs:[],retained:points.length};

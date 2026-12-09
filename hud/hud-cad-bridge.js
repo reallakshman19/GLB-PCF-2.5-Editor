@@ -133,7 +133,11 @@ export function createHudCadBridge({
       inputs.curveChordAngleTolDeg=o.curveChordAngleTolDeg;
       inputs.collinearAngleTolDeg = o.collinearAngleTolDeg ?? 1.5;
       inputs.circleFitTol = o.circleFitTol ?? 0.08;
+      for(const key of ['overlapDedupTol','collinearOffsetTol','ellipseFitTol','arcFitTol','polygonFitTol'])inputs[key]=o[key];
+      inputs.shapeFilter=o.enableCircles&&o.enableEllipses&&o.enableArcs?(o.enableLines?'ALL':'CURVES'):(o.enableHexagons?'HEX_LINES':'LINES');
       inputs.textMode = o.textMode || 'review';
+      inputs.textTranscription=o.textTranscription||'';
+      inputs.textRotationDeg=o.textRotationDeg??0;
       inputs.textConfidenceMin = o.textConfidenceMin ?? 0.62;
       inputs.textMarginMin=o.textMarginMin;
       inputs.replaceMode = o.replaceMode === 'archive-layer' ? 'Archive' : 'Replace';
@@ -141,6 +145,7 @@ export function createHudCadBridge({
       return {
         family, tool, inputs, activeLayer, selectionCount: selCount, prompt,
         ocrStats: controller.plan?.stats || null,
+        ocrSuggestion:controller.scope==='selection'?(controller.plan?.textCandidates||[]).map(w=>w.text).filter(Boolean).join(' / '):'',
         ocrExecutionMode: controller.executionMode,ocrBusy: controller.busy,
         stepLabel: controller.busy?'Analyzing':controller.plan?'Preview':'Ready',
       };
@@ -318,6 +323,8 @@ export function createHudCadBridge({
       if (field === 'scope') { controller.setScope?.(value === 'Sel' ? 'selection' : 'all');sync({fromInput:true});return; }
       else if (field === 'replaceMode') controller.setOption?.('replaceMode', value === 'Archive' ? 'archive-layer' : 'replace');
       else if (field === 'textMode') controller.setOption?.('textMode', String(value || 'review'));
+      else if(field==='textTranscription')controller.setOption?.(field,String(value));
+      else if(field==='textRotationDeg'&&String(value).trim()!==''&&Number.isFinite(Number(value)))controller.setOption?.(field,Number(value));
       else if(field==='toleranceMode'&&['fixed','partition','local'].includes(value))controller.setOption?.(field,value);
       else if(field==='curveChordAngleTolDeg'&&Number(value)>=0&&Number(value)<=180)controller.setOption?.(field,Number(value));
       else if(field==='localScaleFraction'&&Number(value)>0&&Number(value)<=1)controller.setOption?.(field,Number(value));

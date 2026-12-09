@@ -125,25 +125,28 @@ export function executeModifyMacroCommand(cmdName, _args, ctx, helpers) {
   }
 
   if (cmdName === 'OCR_CONVERT') {
-    const scopeSel = String(opts.SCOPE || '').toUpperCase() === 'SEL' ? (session.selectionManager?.getIds?.() || []) : [];
-    const targetEnts = scopeSel.length ? scopeSel.map((id) => doc.getEntity(id)).filter((e) => e && !e.state?.deleted) : doc.entities;
-    const baseOpts = autoSuggestOcrOptions(targetEnts);
-    const gap = Number(opts.GAP);
-    const ang = Number(opts.ANGLE);
-    const fit = Number(opts.FIT);
-    const conf = Number(opts.CONF);
-    const runOpts = {
-      ...baseOpts,
-      ...(Number.isFinite(gap) && gap > 0 ? { endpointGapTol: gap, overlapDedupTol: gap * 0.6, collinearOffsetTol: gap * 0.8 } : {}),
-      ...(Number.isFinite(ang) && ang > 0 ? { collinearAngleTolDeg: ang } : {}),
-      ...(Number.isFinite(fit) && fit > 0 ? { circleFitTol: fit, arcFitTol: fit, polygonFitTol: fit, ellipseFitTol: fit * 1.4 } : {}),
-      ...(opts.TEXT ? { textMode: String(opts.TEXT).toLowerCase() } : {}),
-      ...(Number.isFinite(conf) && conf > 0 ? { textConfidenceMin: conf } : {}),
-      replaceMode: String(opts.MODE || '').toLowerCase() === 'archive-layer' ? 'archive-layer' : 'replace',
-    };
+    const selected=String(opts.SCOPE||'').toUpperCase()==='SEL';
+    const ids=selected?(session.selectionManager?.getIds?.()||[]):[];
+    const isEditable=e=>e&&!e.state?.deleted&&!doc.getLayer(e.layerId||'0')?.locked&&!doc.getLayer(e.layerId||'0')?.frozen;
+    const targetEnts=(selected?ids.map(id=>doc.getEntity(id)):doc.entities).filter(isEditable);
+    const runOpts={...autoSuggestOcrOptions(targetEnts),selectedTextSet:selected,selectedPointSet:selected};
+    const positive=(key,value)=>{const n=Number(value);if(Number.isFinite(n)&&n>0)runOpts[key]=n;};
+    const finite=(key,value)=>{if(value!=null&&String(value).trim()!==''&&Number.isFinite(Number(value)))runOpts[key]=Number(value);};
+    if(Number(opts.GAP)>0){positive('endpointGapTol',opts.GAP);positive('overlapDedupTol',Math.max(.005,Number((Number(opts.GAP)*.6).toFixed(4))));positive('collinearOffsetTol',Math.max(.005,Number((Number(opts.GAP)*.8).toFixed(4))));}
+    if(Number(opts.FIT)>0){for(const key of ['circleFitTol','arcFitTol','polygonFitTol'])positive(key,opts.FIT);positive('ellipseFitTol',Math.max(.06,Number(opts.FIT)*1.4));}
+    for(const [key,value] of [['collinearAngleTolDeg',opts.ANGLE],['overlapDedupTol',opts.OVERLAP],['collinearOffsetTol',opts.OFFSET],['ellipseFitTol',opts.ELLIPSEFIT],['arcFitTol',opts.ARCFIT],['polygonFitTol',opts.POLYFIT],['localScaleFraction',opts.CHORDFRAC],['textConfidenceMin',opts.CONF]])positive(key,value);
+    finite('curveChordAngleTolDeg',opts.CHORDANGLE);finite('textMarginMin',opts.MARGIN);finite('textRotationDeg',opts.ROT);
+    if(['fixed','partition','local'].includes(opts.TOLERANCE))runOpts.toleranceMode=opts.TOLERANCE;
+    if(['review','ocr-labels','group-poly','skip'].includes(opts.TEXT))runOpts.textMode=opts.TEXT;
+    if(opts.TRANSCRIPT!=null){try{runOpts.textTranscription=decodeURIComponent(opts.TRANSCRIPT);}catch{throw new Error('OCR_CONVERT TRANSCRIPT must be URI encoded');}}
+    if(['ALL','CURVES','HEX_LINES','LINES'].includes(opts.SHAPES)){
+      const shape=opts.SHAPES;runOpts.enableCircles=runOpts.enableEllipses=runOpts.enableArcs=shape==='ALL'||shape==='CURVES';
+      runOpts.enableHexagons=shape==='ALL'||shape==='HEX_LINES';runOpts.enableLines=shape!=='CURVES';
+    }
+    runOpts.replaceMode=String(opts.MODE||'').toLowerCase()==='archive-layer'?'archive-layer':'replace';
     const plan = analyzeOcrConversion(targetEnts, runOpts);
     if (!plan.sourceEntityIds.length || !plan.createdSpecs.length) {
-      return { cadEntities: [], message: 'OCR_CONVERT: No fragments matched tolerances' };
+      return {cadEntities:[],stats:plan.stats,warnings:plan.warnings,message:'OCR_CONVERT: '+(plan.warnings?.join(' · ')||'No fragments matched tolerances')};
     }
     const cmd = new ConvertOcrToNativeCommand({
       sourceEntityIds: plan.sourceEntityIds,
@@ -157,7 +160,7 @@ export function executeModifyMacroCommand(cmdName, _args, ctx, helpers) {
     return {
       cadEntities: cmd.createdEntities,
       renderModel: res.renderModel,
-      stats: s,
+      stats: s,warnings:plan.warnings,
       message: `OCR_CONVERT: ${plan.sourceEntityIds.length} frags -> ${cmd.createdEntities.length} native (-${s.reductionPct}%) [O:${s.circles} E:${s.ellipses} A:${s.arcs} H:${s.hexagons} L:${s.lines} T:${s.textLabels}]`,
     };
   }

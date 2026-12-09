@@ -60,3 +60,8 @@ jobs:
       - name: Real WebGL renderer and recovery roundtrip on D-drive
         shell: pwsh
         run: node tests/engineering-browser-r09.mjs
+
+      - name: Advisory OCR desktop and mobile native workflows
+        continue-on-error: true
+        shell: pwsh
+        run: node tests/ocr-r05b-browser.mjs

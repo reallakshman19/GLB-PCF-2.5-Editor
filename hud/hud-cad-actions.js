@@ -117,7 +117,7 @@ export function executeHudCadAction(action, ctx) {
     if (action === 'cad-ocr-preview') return after(oc.analyzePreview(),()=>sync());
     if (action === 'cad-ocr-auto') return after(oc.resetAutoTolerances(),()=>sync());
     if (action === 'cad-ocr-apply') return after(oc.applyConversion(),res=>{
-      if(res?.cancelled){sync();return;}
+      if(res?.cancelled||res?.noChange){if(res?.message)setViewerStatus?.(res.message,'warn');sync();return;}
       if (!res?.ok) throw new Error(res?.error || 'OCR convert failed');
       coordinator._ctx?.clearActiveToolUi?.();
       coordinator._ctx?.syncCadTree?.();

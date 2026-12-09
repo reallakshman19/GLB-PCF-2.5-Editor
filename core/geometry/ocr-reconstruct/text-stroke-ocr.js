@@ -183,7 +183,7 @@ export function groupAndRecognizeGlyphClusters(segments, glyphComps, opts = {}) 
       maxX = Math.max(maxX, g.bounds.maxX); maxY = Math.max(maxY, g.bounds.maxY);
       allSegIndices.push(...g.segIndices);
       const rec = matchGlyph(segments, g.segIndices, g.bounds, 0);
-      chars.push(rec.ch);glyphs.push(rec);
+      chars.push(rec.ch);glyphs.push({...rec,segIndices:g.segIndices,bounds:g.bounds});
       confSum += rec.confidence;legacySum+=rec.legacy.confidence;
     }
     const text = chars.join('');
