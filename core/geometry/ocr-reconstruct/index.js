@@ -12,6 +12,7 @@
 import {partitionOptions,pathOptions,effectiveTolerance,simplifyTolerance,toleranceModes} from './adaptive-tolerances.js';
 import {classifyOpenPath} from './open-path-classifier.js';
 import {verifyFiniteReplacement} from './finite-deviation.js';
+import {junctionAnchors,requiredJunctions,explicitJunctionsPresent,junctionReplacement} from './junction-topology.js';
 import {preserveNativeSource} from './native-source-policy.js';
 import {collectNativeInboundHandles,hasNativeInboundReference} from '../../../formats/dxf/model/native-reference-index.js';
 import {analyzeSelectedText} from './selected-text.js';
@@ -19,9 +20,9 @@ import { measureSourceDeviation } from './source-deviation.js';
 import { reconstructSelectedPoints } from './selected-points.js';
 import { partitionPlanarLines } from './source-partition.js';
 import { snapAndFilterLines, coalesceOverlappingSegments } from './dedup-and-snap.js';
-import { buildAdjacency, partitionGlyphCandidates, extractGeometricPaths } from './graph-contours.js';
+import { buildAdjacency, extractGeometricPaths } from './graph-contours.js';
 import { fitLineTLS, fitCircleKasa, fitEllipseAlgebraic, fitRegularPolygon, angularCoverageRad, douglasPeucker } from './shape-fitters.js';
-import { groupAndRecognizeGlyphClusters } from './text-stroke-ocr.js';
+import { classifyReviewStrokes, retainReviewLineage } from './review-strokes.js';
 
 export const DEFAULT_OCR_OPTIONS = Object.freeze({
   endpointGapTol: 0.05,
@@ -105,50 +106,28 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
       sourceEntityIds: [],
       createdSpecs: [],
       textCandidates: [],
-      stats: { inputLineCount: 0, curveFallbackCount:0, retainedPathSourceCount:0, overlapCandidates:0, overlapIndexVisits:0, dedupSavedCount: 0, collinearMergedCount: 0, circles: 0, ellipses: 0, arcs: 0, hexagons: 0, polygons: 0, lines: 0, polylines: 0, textLabels: 0, textReviewCount:0, retainedTextSourceCount:0, outputEntityCount: 0, reductionPct: 0 },
+      stats: { inputLineCount: 0, curveFallbackCount:0, retainedPathSourceCount:0, overlapCandidates:0, overlapIndexVisits:0, endpointCandidateVisits:0,endpointPairChecks:0,junctionCount:0,junctionFallbackCount:0,retainedJunctionOverlaps:0, dedupSavedCount: 0, collinearMergedCount: 0, circles: 0, ellipses: 0, arcs: 0, hexagons: 0, polygons: 0, lines: 0, polylines: 0, textLabels: 0, textReviewCount:0, retainedTextSourceCount:0, outputEntityCount: 0, reductionPct: 0 },
     };
   }
 
-  const { segments: snapped, removedIds: zeroLenRemovedIds } = snapAndFilterLines(inputLines, opts);
-  const { segments, coalescedCount,overlapCandidates,overlapIndexVisits } = coalesceOverlappingSegments(snapped, opts);
+  const { segments: snapped, removedIds: zeroLenRemovedIds,endpointCandidateVisits=0,endpointPairChecks=0,avoidedJunctionSnaps=0 } = snapAndFilterLines(inputLines, opts);
+  const { segments, coalescedCount,overlapCandidates,overlapIndexVisits,retainedJunctionOverlaps=0,protectedJunctionNodes=new Set() } = coalesceOverlappingSegments(snapped, opts);
   const { adj } = buildAdjacency(segments);
+  const junctions=junctionAnchors(segments,adj,protectedJunctionNodes);
 
   const textMode = opts.textMode || 'review';
-  const { glyphFlags, glyphCompSegments } = textMode === 'skip'
-    ? { glyphFlags: new Uint8Array(segments.length), glyphCompSegments: [] }
-    : partitionGlyphCandidates(segments, adj, opts);
-
-  const textCandidates = textMode === 'skip'
-    ? []
-    : groupAndRecognizeGlyphClusters(segments, glyphCompSegments, opts);
-
-  // Review candidates retain exact source records. Recognition never consumes
-  // isolated/simple strokes, low-margin glyphs, or incompatible baselines.
-  // The rest of the drawing is converted normally, without approval gates.
-  const reservedFlags=new Uint8Array(segments.length),handledWords=[],reviewWords=[];
-  for(const word of textCandidates){
-    const meta=representativeMeta(word.segIndices,segments);
-    word.sourceIds=meta.sourceIds;
-    const accepted=false; // recognition suggestions never authorize replacement
-    const group=textMode==='group-poly';
-    const review=!accepted&&!group&&(word.legacyConfidence>=opts.textConfidenceMin||word.credible||(opts.selectedTextSet===true&&word.confidence>=opts.textConfidenceMin));
-    if(!accepted&&!group&&!review){
-      // A weak group average must not erase an individually reviewable glyph.
-      // Retain that glyph only, not unrelated neighbors in the weak group.
-      for(const glyph of word.glyphs){
-        if(glyph.legacy.confidence<opts.textConfidenceMin)continue;
-        const ids=glyph.segIndices,b=glyph.bounds,meta=representativeMeta(ids,segments);
-        for(const idx of ids)reservedFlags[idx]=1;
-        reviewWords.push({text:glyph.ch,confidence:glyph.confidence,legacyConfidence:glyph.legacy.confidence,glyphs:[glyph],reasons:['weak-group-individual-review'],credible:false,glyphCount:1,segIndices:ids,sourceIds:meta.sourceIds,bounds:b,position:{x:b.minX,y:b.maxY,z:segments[ids[0]].s.z??0},height:b.h,rectWidth:b.w,rotationDeg:0,accepted:false,status:'retained'});
-      }
-      continue;
-    }
-    for(const idx of word.segIndices)reservedFlags[idx]=1;
-    word.accepted=accepted;word.status=accepted?'recognized':group?'grouped':'retained';
-    if(review)reviewWords.push(word);else handledWords.push(word);
+  const {reservedFlags,handledWords,reviewWords}=classifyReviewStrokes(segments,adj,opts);
+  // Text evidence and geometry topology answer different questions. The
+  // previous unconstrained trace is read-only evidence, never a replacement
+  // path; preserve its review IDs when topology changes the glyph grouping.
+  if((textMode==='review'||textMode==='ocr-labels')&&(avoidedJunctionSnaps||retainedJunctionOverlaps)){
+    const priorSnap=snapAndFilterLines(inputLines,opts,false);
+    const prior=coalesceOverlappingSegments(priorSnap.segments,opts,false).segments;
+    const evidence=classifyReviewStrokes(prior,buildAdjacency(prior).adj,opts);
+    retainReviewLineage(evidence.reviewWords,segments,reservedFlags,reviewWords);
   }
 
-  const { closedLoops, openSmoothCurves, collinearRuns } = extractGeometricPaths(segments, adj, reservedFlags, opts);
+  const { closedLoops, openSmoothCurves, collinearRuns } = extractGeometricPaths(segments, adj, reservedFlags, opts,protectedJunctionNodes);
 
   const createdSpecs = [], fallbackPaths=new Map();
   const pushSpec=(spec,fitOpts)=>{spec.fitTolerance=effectiveTolerance(spec.type,fitOpts);createdSpecs.push(spec);};
@@ -160,7 +139,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
     inputLineCount: inputLines.length,
     curveFallbackCount:0,retainedPathSourceCount:0,
     dedupSavedCount: coalescedCount,
-    overlapCandidates,overlapIndexVisits,
+    overlapCandidates,overlapIndexVisits,endpointCandidateVisits,endpointPairChecks,junctionCount:junctions.count,junctionFallbackCount:0,retainedJunctionOverlaps,
     collinearMergedCount: 0,
     circles: 0, ellipses: 0, arcs: 0, hexagons: 0, polygons: 0, lines: 0, polylines: 0, textLabels: 0,
     textReviewCount:reviewWords.length,retainedTextSourceCount:new Set(reviewWords.flatMap(w=>w.sourceIds)).size,
@@ -286,6 +265,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
         sourceCount: meta.sourceIds.length,
         rmsErr: fit.rmsErr,
       },fitOpts);
+      fallbackPaths.set(createdSpecs[createdSpecs.length-1],{pts:run.pts,closed:false,opts:fitOpts});
       stats.lines++;
       if (meta.sourceIds.length > 1) stats.collinearMergedCount += meta.sourceIds.length - 1;
       markConsumed(meta.sourceIds);
@@ -300,7 +280,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
         mask.fill(1);
         for (const idx of word.segIndices) mask[idx] = 0;
         return mask;
-      })(), opts);
+      })(), opts,protectedJunctionNodes);
       for (const grp of [...subRes.closedLoops, ...subRes.openSmoothCurves, ...subRes.collinearRuns]) {
         const gMeta = representativeMeta(grp.segIndices, segments);
         if (grp.pts.length === 2) {
@@ -322,14 +302,22 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
   const verified=[];
   for(const candidate of createdSpecs){
     if(candidate.type==='MTEXT'){verified.push(candidate);continue;}
-    const tolerance=candidate.fitTolerance??effectiveTolerance(candidate.type,opts);
-    let spec=candidate,proof=verifyFiniteReplacement(spec,byId,tolerance);
+    const required=requiredJunctions(candidate,junctions.bySource);
+    let spec=candidate;
+    if(!explicitJunctionsPresent(spec,required)){
+      spec=junctionReplacement(candidate,fallbackPaths.get(candidate),required);
+      stats.junctionFallbackCount++;
+      if(!spec){stats.retainedPathSourceCount+=candidate.sourceIds.length;continue;}
+    }
+    const tolerance=spec.fitTolerance??effectiveTolerance(spec.type,opts);
+    let proof=verifyFiniteReplacement(spec,byId,tolerance);
     if(!proof.ok){
       const path=fallbackPaths.get(candidate);
       if(path){
         stats.curveFallbackCount++;
         for(const pts of [douglasPeucker(path.pts,simplifyTolerance(path.opts),path.closed),path.pts]){
           const fallback={...candidate,type:'LWPOLYLINE',category:'POLYLINE',geometry:{vertices:pts.map(p=>({x:p.x,y:p.y,z:p.z??0,bulge:0})),closed:path.closed,elevation:pts[0]?.z??0},attributes:{flags:path.closed?1:0},rmsErr:0,fitTolerance:path.opts.polygonFitTol};
+          if(!explicitJunctionsPresent(fallback,required))continue;
           const check=verifyFiniteReplacement(fallback,byId,fallback.fitTolerance);
           if(check.ok){spec=fallback;proof=check;break;}
         }
@@ -417,6 +405,7 @@ export function analyzeOcrConversion(docOrEntities,userOptions={}){
  if(retainedReferencedCount)output.warnings.push(retainedReferencedCount+' inbound-referenced native records retained unchanged');
  if(opts.textMode==='ocr-labels'&&!opts.selectedTextSet)output.warnings.push('Whole-drawing text recognition is review-only; use selected text scope for native labels');
  if(output.stats.textReviewCount)output.warnings.push(output.stats.textReviewCount+' unverified text candidates retained as original strokes');
+ if(output.stats.junctionFallbackCount)output.warnings.push(output.stats.junctionFallbackCount+' geometry proposals adjusted to preserve explicit junction vertices');
  if(output.stats.retainedPathSourceCount)output.warnings.push(output.stats.retainedPathSourceCount+' original fragments retained after continuous geometry verification');
  if(points.length&&pointResult.retained)output.warnings.push(pointResult.retained+' POINT records retained; select a single planar compatible point set for analytic reconstruction');
  const quality=measureSourceDeviation(output.createdSpecs,new Map([...lines,...points].map(e=>[e.id,e])),opts);

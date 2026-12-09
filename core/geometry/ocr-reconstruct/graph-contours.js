@@ -106,7 +106,7 @@ function segStartY(s) { return s.s.y; }
 /**
  * Extract pure closed cycles, smooth junction curves, collinear straight runs, and residual polylines.
  */
-export function extractGeometricPaths(segments, adj, reservedFlags, opts = {}) {
+export function extractGeometricPaths(segments, adj, reservedFlags, opts = {}, protectedNodes = new Set()) {
   const used = new Uint8Array(reservedFlags);
   const collinearAngleRad = ((Number(opts.collinearAngleTolDeg) || 1.5) * Math.PI) / 180;
   const curveTurnRad = ((Number(opts.maxCurveTurnDeg) || 28) * Math.PI) / 180;
@@ -115,6 +115,7 @@ export function extractGeometricPaths(segments, adj, reservedFlags, opts = {}) {
   const openSmoothCurves = [];
   const collinearRuns = [];
   const polyChains = [];
+  const branchNodes=new Set([...adj].filter(([node,incident])=>incident.length>2||protectedNodes.has(node)).map(([node])=>node));
 
   // 1. A failed degree-two walk cannot be a closed loop from another seed.
   // Remember it instead of rescanning the remaining open chain quadratically.
@@ -122,14 +123,14 @@ export function extractGeometricPaths(segments, adj, reservedFlags, opts = {}) {
   for (let i = 0; i < segments.length; i++) {
     if (used[i]||cycleVisited[i]) continue;
     const s0 = segments[i];
-    if ((adj.get(s0.ns)?.length || 0) !== 2 || (adj.get(s0.ne)?.length || 0) !== 2) continue;
+    if (branchNodes.has(s0.ns)||branchNodes.has(s0.ne)||(adj.get(s0.ns)?.length || 0) !== 2 || (adj.get(s0.ne)?.length || 0) !== 2) continue;
 
     const segList = [i];
     const pts = [s0.s, s0.e];
     used[i] = 1;
     let cur = s0.ne, prevSeg = i, closed = false;
 
-    while ((adj.get(cur)?.length || 0) === 2) {
+    while (!branchNodes.has(cur)&&(adj.get(cur)?.length || 0) === 2) {
       const nextIdx = adj.get(cur).find((idx) => idx !== prevSeg);
       if (nextIdx == null) break;
       if (nextIdx === i) { closed = true; break; }
@@ -158,7 +159,7 @@ export function extractGeometricPaths(segments, adj, reservedFlags, opts = {}) {
     const ids=[],seen=new Set(),pts=[];
     while(true){
       const edges=adj.get(node)||[];
-      if(ids.length&&edges.length!==2){complete=edges.length===1;break;}
+      if(ids.length&&(edges.length!==2||branchNodes.has(node))){complete=edges.length===1;break;}
       const next=edges.find(i=>i!==prev&&!used[i]);
       if(next==null){complete=edges.length===1&&ids.length>0;break;}
       if(seen.has(next))break;
@@ -174,19 +175,15 @@ export function extractGeometricPaths(segments, adj, reservedFlags, opts = {}) {
     openSmoothCurves.push({segIndices:ids,pts});
   }
 
-  // Star-only junctions have no continuation beyond a second edge. Preserve
-  // the authored junction endpoint: no conic path or straight contraction
-  // across it is needed, and scanning its incidence list per spoke is quadratic.
-  const starNodes=new Set();
-  for(const [node,incident] of adj)if(incident.length>2&&incident.every(i=>{
-    const s=segments[i],other=s.ns===node?s.ne:s.ns;return adj.get(other)?.length===1;
-  }))starNodes.add(node);
+  // Branches are explicit junction vertices, not degree-two continuation.
+  // Do not guess a pairing at a many-way intersection or repeatedly scan
+  // the entire incidence list for each spoke. Paths can end at the junction.
 
   // 2b. Smooth curvature-peeling walk across junctions for touching ellipses/circles/arcs
   for (let i = 0; i < segments.length; i++) {
     if (used[i]) continue;
     const s0 = segments[i];
-    if(starNodes.has(s0.ns)||starNodes.has(s0.ne))continue;
+    if(branchNodes.has(s0.ne)&&branchNodes.has(s0.ns))continue;
     const dir0 = segDir(s0, s0.ns);
     if (dir0.len > (Number(opts.maxCurveChordLen) || 4.0)) continue; // Curves in OCR DXFs consist of short chords
 
@@ -197,6 +194,7 @@ export function extractGeometricPaths(segments, adj, reservedFlags, opts = {}) {
     let closed = false;
 
     for (let step = 0; step < 600; step++) {
+      if(branchNodes.has(curNode))break;
       const cands = (adj.get(curNode) || []).filter((idx) => idx !== pathSegs[pathSegs.length - 1] && (!used[idx] || idx === i));
       let bestIdx = -1, bestScore = Infinity, bestInfo = null;
       for (const cIdx of cands) {
@@ -228,19 +226,19 @@ export function extractGeometricPaths(segments, adj, reservedFlags, opts = {}) {
     }
   }
 
-  // 3. Maximal collinear straight & oblique LINE chains (greedy collinear merge even through junctions)
+  // 3. Maximal collinear straight & oblique degree-two LINE chains
   for (let i = 0; i < segments.length; i++) {
     if (used[i]) continue;
     const s0 = segments[i];
     used[i] = 1;
-    const chainSegs = [i];
-    const pts = [s0.s, s0.e];
+    const chainSegs = [i],frontSegs=[];
+    const pts = [s0.s, s0.e],frontPts=[];
     const baseAngle = Math.atan2(s0.e.y - s0.s.y, s0.e.x - s0.s.x);
 
     const extendEnd = (fromEndNode, refAngle, pushFront) => {
       let cur = fromEndNode;
       while (true) {
-        if(starNodes.has(cur))break;
+        if(branchNodes.has(cur))break;
         const cands = (adj.get(cur) || []).filter((idx) => !used[idx]);
         let hit = -1, hitNextNode = -1;
         for (const cIdx of cands) {
@@ -252,8 +250,8 @@ export function extractGeometricPaths(segments, adj, reservedFlags, opts = {}) {
         if (hit < 0) break;
         used[hit] = 1;
         if (pushFront) {
-          chainSegs.unshift(hit);
-          pts.unshift(segments[hit].ns === hitNextNode ? segments[hit].s : segments[hit].e);
+          frontSegs.push(hit);
+          frontPts.push(segments[hit].ns === hitNextNode ? segments[hit].s : segments[hit].e);
         } else {
           chainSegs.push(hit);
           pts.push(segments[hit].ns === hitNextNode ? segments[hit].s : segments[hit].e);
@@ -264,7 +262,7 @@ export function extractGeometricPaths(segments, adj, reservedFlags, opts = {}) {
 
     extendEnd(s0.ne, baseAngle, false);
     extendEnd(s0.ns, (baseAngle + Math.PI) % TAU, true);
-    collinearRuns.push({ segIndices: chainSegs, pts });
+    collinearRuns.push({ segIndices: frontSegs.reverse().concat(chainSegs), pts: frontPts.reverse().concat(pts) });
   }
 
   // Anything else already consumed -> check polyChains placeholder for future non-collinear unmerged open runs
