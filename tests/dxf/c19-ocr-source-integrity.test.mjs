@@ -26,8 +26,11 @@ test('R01 CF02 parallel tracks stay distinct and complete-link clusters obey lit
 });
 test('R01 CF03 source endpoints and disabled LINE conversion',()=>{
  const rows=[line([0,0],[1,0]),line([1.04,0],[1.04,1])],r=run(rows);
- assert.equal(r.sourceEntityIds.length,2);assert.equal(r.createdSpecs.length,2);
- assert.ok(r.createdSpecs[0].geometry.end.x-r.createdSpecs[1].geometry.start.x<1e-10);
+ assert.equal(r.sourceEntityIds.length,2);assert.equal(r.createdSpecs.length,1);
+ assert.equal(r.createdSpecs[0].type,'LWPOLYLINE');
+ const v=r.createdSpecs[0].geometry.vertices;assert.equal(v.length,3);
+ assert.ok(Math.abs(v[1].x-1.02)<1e-10&&Math.abs(v[1].y)<1e-10);
+ assert.ok(r.stats.sourceDeviation.max<=.021);
  const dup=run([line([0,0],[1,0]),line([0,0],[1,0])],{enableLines:false});
  assert.equal(dup.sourceEntityIds.length,0);
 });
