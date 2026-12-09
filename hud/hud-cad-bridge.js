@@ -1,3 +1,4 @@
+import {resolveOcrArchiveName} from '../core/geometry/ocr-reconstruct/archive-layer-resource.js';
 /**
  * hud/hud-cad-bridge.js
  *
@@ -141,10 +142,12 @@ export function createHudCadBridge({
       inputs.textConfidenceMin = o.textConfidenceMin ?? 0.62;
       inputs.textMarginMin=o.textMarginMin;
       inputs.replaceMode = o.replaceMode === 'archive-layer' ? 'Archive' : 'Replace';
+      inputs.archiveLayerName=o.archiveLayerName;
       inputs.scope = controller.scope === 'selection' ? 'Sel' : 'All';
       return {
         family, tool, inputs, activeLayer, selectionCount: selCount, prompt,
         ocrStats: controller.plan?.stats || null,
+        ocrArchiveDestination:controller.cadSession?.document&&o.replaceMode==='archive-layer'?resolveOcrArchiveName(controller.cadSession.document,o.archiveLayerName):null,
         ocrSuggestion:controller.scope==='selection'?(controller.plan?.textCandidates||[]).map(w=>w.text).filter(Boolean).join(' / '):'',
         ocrExecutionMode: controller.executionMode,ocrBusy: controller.busy,
         stepLabel: controller.busy?'Analyzing':controller.plan?'Preview':'Ready',
@@ -322,6 +325,7 @@ export function createHudCadBridge({
       inputs[field] = value;
       if (field === 'scope') { controller.setScope?.(value === 'Sel' ? 'selection' : 'all');sync({fromInput:true});return; }
       else if (field === 'replaceMode') controller.setOption?.('replaceMode', value === 'Archive' ? 'archive-layer' : 'replace');
+      else if(field==='archiveLayerName')controller.setOption?.(field,String(value));
       else if (field === 'textMode') controller.setOption?.('textMode', String(value || 'review'));
       else if(field==='textTranscription')controller.setOption?.(field,String(value));
       else if(field==='textRotationDeg'&&String(value).trim()!==''&&Number.isFinite(Number(value)))controller.setOption?.(field,Number(value));

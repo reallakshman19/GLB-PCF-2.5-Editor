@@ -15,7 +15,8 @@ test('R01 CF01 native ownership, style and plane boundaries are not merged',()=>
  }
  const r=run([line([0,0,0],[2,0,0]),line([0,0,10],[2,0,10]),line([0,0,0],[2,0,10])],{replaceMode:'archive-layer'});
  assert.equal(r.stats.outputEntityCount,3);assert.equal(r.stats.retainedNonPlanarCount,1);
- assert.deepEqual(r.createdSpecs.map(s=>s.geometry.start.z).sort((a,b)=>a-b),[0,10]);
+ // Archive now moves only actual replacement sources, not unchanged native singletons.
+ assert.equal(r.createdSpecs.length,0);assert.equal(r.sourceEntityIds.length,0);
 });
 test('R01 CF02 parallel tracks stay distinct and complete-link clusters obey literal gap',()=>{
  const rows=Array.from({length:5},(_,i)=>line([i*.04,0],[i*.04,1]));

@@ -1,5 +1,6 @@
 import { validateNativeEntity } from '../../../../formats/dxf/writer/dxf-record-writer.js';
 import { DxfTableRecord } from '../../../../formats/dxf/model/dxf-table.js';
+import { DxfEntity } from '../../../../formats/dxf/model/dxf-entity.js';
 import { DxfLayer } from '../../../../formats/dxf/model/dxf-layer.js';
 
 /** Generated resources belong to the source transaction, never to serialization. */
@@ -9,6 +10,15 @@ export function addGenerated(document, entity) {
     entity.handle = document.handles.allocate();
   }
   entity.documentId = document.id;
+  if(entity.type==='POLYLINE'&&!entity.attributes.subEntities?.length){
+    entity.attributes.subEntities=entity.geometry.vertices.map(v=>{
+      const handle=document.handles.allocate();v.handle=handle;v.rawTags=[];
+      if(!(entity.attributes.flags&8))v.z=0;
+      const child=new DxfEntity({id:document.id+':committed:'+handle,handle,type:'VERTEX',ownerHandle:entity.handle,layerId:entity.layerId,space:entity.space,layoutId:entity.layoutId,style:entity.style,geometry:{point:{x:v.x,y:v.y,z:v.z??0},bulge:v.bulge??0,startWidth:v.startWidth??0,endWidth:v.endWidth??0},attributes:{flags:v.flags??0},state:{generated:true,modified:true}});
+      child.documentId=document.id;validateNativeEntity(child,document);return child;
+    });
+    entity.source.seqendHandle=document.handles.allocate();
+  }
   validateNativeEntity(entity, document);
   document.addEntity(entity);
 }

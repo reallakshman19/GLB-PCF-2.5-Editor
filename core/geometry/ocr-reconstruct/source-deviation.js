@@ -42,7 +42,7 @@ function metric(spec){
  const g=spec.geometry;
  if(spec.type==='LINE')return p=>segmentDistance(p,g.start,g.end);
  if(spec.type==='CIRCLE'||spec.type==='ARC'||spec.type==='ELLIPSE')return p=>{const q=projectConicSample(g,p,spec.type==='ELLIPSE',spec.type==='ARC');return q?distance(p,q):NaN;};
- if(spec.type==='LWPOLYLINE'){
+ if(['LWPOLYLINE','POLYLINE'].includes(spec.type)){
   const vs=g.vertices,n=g.closed?vs.length:vs.length-1;if(n<1)return null;
   const rows=Array.from({length:n},(_,i)=>{const a=vs[i],b=vs[(i+1)%vs.length];return {a,b,box:bounds(a,b)};}),index=tree(rows);
   return p=>nearest(p,index);

@@ -48,7 +48,7 @@ export class CadOcrConvertController {
     this.busy=false;this.executionMode=this.analysisClient?'worker':'direct';this.analysisWarning='';
     this.applyPending=null;this.committing=false;this.transcriptionContext=null;
     this.unsubscribeSession=cadSession?.subscribe?.(({reason})=>{
-      if(this.activeTool&&!this.committing&&['load','clear','execute','undo','redo'].includes(reason)){this.clearTranscription();this.invalidateAnalysis('Drawing changed; preview refreshed on next action');}
+      if(this.activeTool&&!this.committing&&['load','clear','execute','undo','redo','layer-state'].includes(reason)){this.clearTranscription();this.invalidateAnalysis('Drawing changed; preview refreshed on next action');}
     });
     this.THREE = renderer?.getThree?.() || (typeof window !== 'undefined' && window.THREE) || null;
     this._previewGroup = null;
@@ -202,6 +202,7 @@ export class CadOcrConvertController {
       sourceEntityIds: p.sourceEntityIds,
       createdSpecs: p.createdSpecs,
       replaceMode: this.options.replaceMode || 'replace',
+      archiveLayerName:this.options.archiveLayerName,
     });
     this.committing=true;
     let res;try{res=this.cadSession.executeCommand(cmd);}finally{this.committing=false;}
@@ -219,7 +220,7 @@ export class CadOcrConvertController {
       created: cmd.createdEntities.length,
     });
     const s = p.stats;
-    const msg = `OCR converted ${cmd.appliedSourceIds.length} frags -> ${cmd.createdEntities.length} native (Circles:${s.circles}, Ellipses:${s.ellipses}, Arcs:${s.arcs}, Hex:${s.hexagons}, Lines:${s.lines}, Text:${s.textLabels})${cmd.retainedReferencedIds.length?' · Native references preserved; affected replacements retained':''}`;
+    const msg = `OCR converted ${cmd.appliedSourceIds.length} frags -> ${cmd.createdEntities.length} native (Circles:${s.circles}, Ellipses:${s.ellipses}, Arcs:${s.arcs}, Hex:${s.hexagons}, Lines:${s.lines}, Text:${s.textLabels})${cmd.retainedReferencedIds.length?' · Native references preserved; affected replacements retained':''}${cmd.retainedBoundaryCount?' · Shared endpoints preserved; '+cmd.retainedBoundaryCount+' original fragments retained':''}${cmd.replaceMode==='archive-layer'&&cmd.appliedSourceIds.length?' · Archive: '+cmd.archiveLayerName:''}`;
     this.activeTool = null;
     this.onPromptChange(msg);
     return { ok: true, stats: s, createdEntities: cmd.createdEntities, renderModel: res.renderModel, message: msg };
@@ -289,7 +290,7 @@ export class CadOcrConvertController {
           const p0 = a0 + (i / segs) * sweep, p1 = a0 + ((i + 1) / segs) * sweep;
           pushSeg(cat, g.center.x + g.radius * Math.cos(p0), g.center.y + g.radius * Math.sin(p0), g.center.x + g.radius * Math.cos(p1), g.center.y + g.radius * Math.sin(p1), z);
         }
-      } else if (spec.type === 'LWPOLYLINE' && Array.isArray(g.vertices) && g.vertices.length >= 2) {
+      } else if (['LWPOLYLINE','POLYLINE'].includes(spec.type) && Array.isArray(g.vertices) && g.vertices.length >= 2) {
         const v = g.vertices, cnt = g.closed ? v.length : v.length - 1;
         for (let i = 0; i < cnt; i++) {
           const a = v[i], b = v[(i + 1) % v.length];

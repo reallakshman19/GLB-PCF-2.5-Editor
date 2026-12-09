@@ -9,6 +9,9 @@
  * Pure JS: zero DOM, Three.js, or CEG dependencies.
  */
 
+import {attachContextAnchors,authoredPointKey,reconcileNativeIncidence} from './document-topology-context.js';
+import {exactSourcePath} from './exact-source-path.js';
+import {applyNativeVersion,recountOcrPlan} from './native-version.js';
 import {partitionOptions,pathOptions,effectiveTolerance,simplifyTolerance,toleranceModes} from './adaptive-tolerances.js';
 import {classifyOpenPath} from './open-path-classifier.js';
 import {verifyFiniteReplacement} from './finite-deviation.js';
@@ -46,6 +49,7 @@ export const DEFAULT_OCR_OPTIONS = Object.freeze({
   textConfidenceMin: 0.62,
   textMarginMin: 0.05, // visible editable best-vs-runner-up similarity margin
   replaceMode: 'replace', // 'replace' | 'archive-layer'
+  archiveLayerName:'_OCR_RAW', // editable in Archive HUD
   enableCircles: true,
   enableEllipses: true,
   enableArcs: true,
@@ -114,6 +118,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
   const { segments, coalescedCount,overlapCandidates,overlapIndexVisits,retainedJunctionOverlaps=0,protectedJunctionNodes=new Set() } = coalesceOverlappingSegments(snapped, opts);
   const { adj } = buildAdjacency(segments);
   const junctions=junctionAnchors(segments,adj,protectedJunctionNodes);
+  for(const e of inputLines)for(const p of e.ocrContextAnchors||[]){let a=junctions.bySource.get(e.id);if(!a){a=new Map();junctions.bySource.set(e.id,a);}a.set(authoredPointKey(p),p);}
 
   const textMode = opts.textMode || 'review';
   const {reservedFlags,handledWords,reviewWords}=classifyReviewStrokes(segments,adj,opts);
@@ -247,7 +252,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
   // 3. Collinear straight & oblique LINE runs
   for (const run of collinearRuns) {
     const meta = representativeMeta(run.segIndices, segments),fitOpts=pathOptions(opts,meta.sourceIds,byId);
-    if (run.segIndices.length === 1 && meta.sourceIds.length === 1 && opts.replaceMode !== 'archive-layer') {
+    if (run.segIndices.length === 1 && meta.sourceIds.length === 1) {
       const single = segments[run.segIndices[0]];
       const orig = single.entity;
       const moved = Math.max(Math.hypot(single.s.x - orig.geometry.start.x, single.s.y - orig.geometry.start.y),Math.hypot(single.e.x - orig.geometry.end.x,single.e.y - orig.geometry.end.y)) > 1e-4;
@@ -358,10 +363,14 @@ export function analyzeOcrConversion(docOrEntities,userOptions={}){
  const points=entities.filter(e=>e&&!e.state?.deleted&&e.type==='POINT');
  const inbound=collectNativeInboundHandles(docOrEntities);
  const referenced=e=>hasNativeInboundReference(e,inbound);
- const protectedSource=e=>referenced(e)||preserveNativeSource(e);
+ const protectedSource=e=>referenced(e)||preserveNativeSource(e)||!!docOrEntities?.getLayer?.(e.layerId)?.locked||!!docOrEntities?.getLayer?.(e.layerId)?.frozen;
+ const version=docOrEntities?.source?.acadVersion??entities.find(e=>e.ocrNativeVersion)?.ocrNativeVersion;
  const retainedReferencedCount=lines.filter(referenced).length+points.filter(referenced).length;
  const protectedLines=lines.filter(protectedSource),protectedIds=new Set(protectedLines.map(e=>e.id));
- const {groups,retained}=partitionPlanarLines(lines.filter(e=>!protectedIds.has(e.id)));
+ const eligible=attachContextAnchors(lines.filter(e=>!protectedIds.has(e.id)),entities);
+ const {groups,retained}=partitionPlanarLines(eligible);
+ const contextual=new Map(eligible.map(e=>[e.id,e]));const context=entities.map(e=>contextual.get(e.id)||e);
+ const reconcile=plan=>{const r=reconcileNativeIncidence(plan.createdSpecs,context,exactSourcePath);if(r.retained||r.recovered){plan.createdSpecs=r.specs;recountOcrPlan(plan);plan.stats.retainedBoundarySourceCount=r.retained;plan.stats.boundaryPathRecoveryCount=r.recovered;if(r.retained)plan.warnings.push(`${r.retained} original fragments retained to preserve shared native endpoints`);if(r.recovered)plan.warnings.push(`${r.recovered} proposals restored as exact source paths to preserve shared endpoints`);}};
  const opts={...DEFAULT_OCR_OPTIONS,...userOptions};
  const output=analyzePlanarPartition([],userOptions);
  if(opts.textMode==='ocr-labels'&&opts.selectedTextSet===true){
@@ -370,10 +379,11 @@ export function analyzeOcrConversion(docOrEntities,userOptions={}){
   if(r.spec){output.createdSpecs=[r.spec];output.sourceEntityIds=[...r.spec.sourceIds];}
   output.textCandidates=r.candidates;
   const count=lines.length+points.length;
-  Object.assign(output.stats,{inputLineCount:lines.length,inputPointCount:points.length,inputEntityCount:count,retainedPointCount:points.length,outputEntityCount:count-output.sourceEntityIds.length+output.createdSpecs.length,textLabels:r.spec?1:0,textReviewCount:r.candidates.length,retainedTextSourceCount:r.spec?0:lines.length,retainedProtectedCount:protectedLines.length+points.filter(protectedSource).length,retainedReferencedCount,retainedNonPlanarCount:retained.length,partitionCount:groups.length,toleranceMode:opts.toleranceMode,localScaleFraction:opts.localScaleFraction,continuousDeviation:{verifiedCount:0,maxUpperBound:null},sourceDeviation:{sampleCount:0,max:null,rms:null,overTolerance:0,unmeasured:r.spec?1:0}});
+  Object.assign(output.stats,{inputLineCount:lines.length,inputPointCount:points.length,inputEntityCount:count,retainedPointCount:points.length,outputEntityCount:count-output.sourceEntityIds.length+output.createdSpecs.length,textLabels:r.spec?1:0,textReviewCount:r.candidates.length,retainedTextSourceCount:lines.length-output.sourceEntityIds.length,retainedProtectedCount:protectedLines.length+points.filter(protectedSource).length,retainedReferencedCount,retainedNonPlanarCount:retained.length,partitionCount:groups.length,toleranceMode:opts.toleranceMode,localScaleFraction:opts.localScaleFraction,continuousDeviation:{verifiedCount:0,maxUpperBound:null},sourceDeviation:{sampleCount:0,max:null,rms:null,overTolerance:0,unmeasured:r.spec?1:0}});
   output.stats.reductionPct=count?Number((100*(count-output.stats.outputEntityCount)/count).toFixed(1)):0;
   output.retainedNonPlanarIds=retained;output.warnings=r.reason?[r.reason]:[];
   if(retainedReferencedCount)output.warnings.push(retainedReferencedCount+' inbound-referenced native records retained unchanged');
+  reconcile(output);applyNativeVersion(output,version);output.stats.sourceDeviation.unmeasured=output.createdSpecs.length;output.stats.retainedTextSourceCount=lines.length-output.sourceEntityIds.length;
   return output;
  }
  for(const group of groups){
@@ -398,9 +408,11 @@ export function analyzeOcrConversion(docOrEntities,userOptions={}){
  output.stats.partitionCount=groups.length;
  output.stats.retainedProtectedCount=protectedLines.length+points.filter(protectedSource).length;
  output.stats.retainedReferencedCount=retainedReferencedCount;
+ output.warnings=[];reconcile(output);applyNativeVersion(output,version);
+ if(points.length&&!lines.length)output.stats.retainedPointCount=points.length-output.sourceEntityIds.length;
  const verified=output.createdSpecs.filter(s=>s.continuousDeviation?.ok);
  output.stats.continuousDeviation={verifiedCount:verified.length,maxUpperBound:verified.length?verified.reduce((m,s)=>Math.max(m,s.continuousDeviation.upperBound),0):null};
- output.warnings=retained.length?[retained.length+' nonplanar or invalid LINE records retained unchanged']:[];
+ if(retained.length)output.warnings.push(retained.length+' nonplanar or invalid LINE records retained unchanged');
  if(output.stats.retainedProtectedCount)output.warnings.push(output.stats.retainedProtectedCount+' protected native records retained unchanged');
  if(retainedReferencedCount)output.warnings.push(retainedReferencedCount+' inbound-referenced native records retained unchanged');
  if(opts.textMode==='ocr-labels'&&!opts.selectedTextSet)output.warnings.push('Whole-drawing text recognition is review-only; use selected text scope for native labels');

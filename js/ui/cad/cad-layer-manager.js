@@ -292,6 +292,7 @@ export class CadLayerManager {
     const isVis = layer ? layer.isVisible() : Boolean(visible);
     this._syncMeshVisibility(name, isVis);
     this.refresh();
+    this.cadSession?._notify?.('layer-state');
     this.onLayerStateChange({ type: 'visibility', layer: name, visible: isVis });
   }
 
@@ -305,6 +306,7 @@ export class CadLayerManager {
     const isVis = layer ? layer.isVisible() : !frozen;
     this._syncMeshVisibility(name, isVis);
     this.refresh();
+    this.cadSession?._notify?.('layer-state');
     this.onLayerStateChange({ type: 'frozen', layer: name, frozen: Boolean(frozen) });
   }
 
@@ -315,6 +317,7 @@ export class CadLayerManager {
     this._ensureLayerForMutation(name);
     doc.setLayerLocked(name, locked);
     this.refresh();
+    this.cadSession?._notify?.('layer-state');
     this.onLayerStateChange({ type: 'locked', layer: name, locked: Boolean(locked) });
   }
 
@@ -327,6 +330,7 @@ export class CadLayerManager {
       this._syncMeshVisibility(layer.name, true);
     }
     this.refresh();
+    this.cadSession?._notify?.('layer-state');
     this.onLayerStateChange({ type: 'all-on' });
   }
 
@@ -346,6 +350,7 @@ export class CadLayerManager {
       this._syncMeshVisibility(layer.name, isTarget);
     }
     this.refresh();
+    this.cadSession?._notify?.('layer-state');
     this.onLayerStateChange({ type: 'isolate', layer: targetLayerName });
   }
 
@@ -356,6 +361,7 @@ export class CadLayerManager {
       doc.setLayerLocked(layer.name, false);
     }
     this.refresh();
+    this.cadSession?._notify?.('layer-state');
     this.onLayerStateChange({ type: 'unlock-all' });
   }
 

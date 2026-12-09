@@ -145,6 +145,7 @@ export function executeModifyMacroCommand(cmdName, _args, ctx, helpers) {
       runOpts.enableHexagons=shape==='ALL'||shape==='HEX_LINES';runOpts.enableLines=shape!=='CURVES';
     }
     runOpts.replaceMode=String(opts.MODE||'').toLowerCase()==='archive-layer'?'archive-layer':'replace';
+    if(opts.ARCHIVENAME!=null){try{runOpts.archiveLayerName=decodeURIComponent(opts.ARCHIVENAME);}catch{throw new Error('OCR_CONVERT ARCHIVENAME must be URI encoded');}}
     const plan = analyzeOcrConversion(captureOcrRecords(targetEnts,doc), runOpts);
     if (!plan.sourceEntityIds.length || !plan.createdSpecs.length) {
       return {cadEntities:[],stats:plan.stats,warnings:plan.warnings,message:'OCR_CONVERT: '+(plan.warnings?.join(' · ')||'No fragments matched tolerances')};
@@ -153,6 +154,7 @@ export function executeModifyMacroCommand(cmdName, _args, ctx, helpers) {
       sourceEntityIds: plan.sourceEntityIds,
       createdSpecs: plan.createdSpecs,
       replaceMode: runOpts.replaceMode,
+      archiveLayerName:runOpts.archiveLayerName,
     });
     const res = session.executeCommand(cmd);
     renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
@@ -162,7 +164,7 @@ export function executeModifyMacroCommand(cmdName, _args, ctx, helpers) {
       cadEntities: cmd.createdEntities,
       renderModel: res.renderModel,
       stats: s,warnings:plan.warnings,
-      message: `OCR_CONVERT: ${cmd.appliedSourceIds.length} frags -> ${cmd.createdEntities.length} native (-${s.reductionPct}%) [O:${s.circles} E:${s.ellipses} A:${s.arcs} H:${s.hexagons} L:${s.lines} T:${s.textLabels}]${cmd.retainedReferencedIds.length?' · Native references preserved; affected replacements retained':''}`,
+      message: `OCR_CONVERT: ${cmd.appliedSourceIds.length} frags -> ${cmd.createdEntities.length} native (-${s.reductionPct}%) [O:${s.circles} E:${s.ellipses} A:${s.arcs} H:${s.hexagons} L:${s.lines} T:${s.textLabels}]${cmd.retainedReferencedIds.length?' · Native references preserved; affected replacements retained':''}${cmd.retainedBoundaryCount?' · Shared endpoints preserved; '+cmd.retainedBoundaryCount+' original fragments retained':''}${cmd.replaceMode==='archive-layer'&&cmd.appliedSourceIds.length?' · Archive: '+cmd.archiveLayerName:''}`,
     };
   }
 

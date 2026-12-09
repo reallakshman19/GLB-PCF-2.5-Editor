@@ -116,6 +116,7 @@ export function formatToolMacroPreview(snap = {}) {
       const scope=inputs.scope==='Sel'?'SEL':'ALL';
       const args=[`OCR_CONVERT GAP=${gap} ANGLE=${ang} FIT=${fit} TEXT=${tm} MODE=${rm} SCOPE=${scope}`];
       for(const [key,value] of [['OVERLAP',inputs.overlapDedupTol],['OFFSET',inputs.collinearOffsetTol],['ELLIPSEFIT',inputs.ellipseFitTol],['ARCFIT',inputs.arcFitTol],['POLYFIT',inputs.polygonFitTol],['TOLERANCE',inputs.toleranceMode],['CHORDFRAC',inputs.localScaleFraction],['CHORDANGLE',inputs.curveChordAngleTolDeg],['CONF',inputs.textConfidenceMin],['MARGIN',inputs.textMarginMin],['ROT',inputs.textRotationDeg],['SHAPES',inputs.shapeFilter]])if(value!=null)args.push(`${key}=${value}`);
+      if(rm==='archive-layer'&&inputs.archiveLayerName)args.push('ARCHIVENAME='+encodeURIComponent(inputs.archiveLayerName).replace(/'/g,'%27'));
       if(scope==='SEL'&&tm==='ocr-labels'&&inputs.textTranscription)args.push('TRANSCRIPT='+encodeURIComponent(inputs.textTranscription).replace(/'/g,'%27'));
       return args.join(' ');
     }
@@ -551,6 +552,7 @@ export function buildCadToolViewSpec(snap = {}) {
           { id: 'replaceMode', label: 'Apply Mode', type: 'seg', opts: ['Replace', 'Archive'], val: inputs.replaceMode === 'Archive' ? 'Archive' : 'Replace', flex: 2 },
           { id: 'scope', label: 'Scope', type: 'seg', opts: ['All', 'Sel'], val: inputs.scope === 'Sel' ? 'Sel' : 'All', flex: 1 },
         ],
+        ...(inputs.replaceMode==='Archive'?[[{id:'archiveLayerName',label:'Archive layer',type:'text',val:inputs.archiveLayerName||'_OCR_RAW',flex:1}]]:[]),
         [
           { id: 'shapeFilter', label: 'Targets', type: 'select', opts: [{ value: 'ALL', label: 'All (O/E/A/H/L)' }, { value: 'CURVES', label: 'Circles / Ellipses / Arcs' }, { value: 'HEX_LINES', label: 'Hexagons / Lines' }, { value: 'LINES', label: 'Merge Lines Only' }], val: inputs.shapeFilter || 'ALL', flex: 1 },
         ],
@@ -568,6 +570,8 @@ export function buildCadToolViewSpec(snap = {}) {
         'Retained path', st.retainedPathSourceCount??'—',
         'Bound / verified', st.continuousDeviation?.maxUpperBound==null?'—':`${st.continuousDeviation.maxUpperBound.toPrecision(3)} / ${st.continuousDeviation.verifiedCount}`,
         'Protected records',st.retainedProtectedCount??'—',
+        'Boundary retained',st.retainedBoundarySourceCount??0,
+        ...(inputs.replaceMode==='Archive'?['Archive destination',snap.ocrArchiveDestination||'—']:[]),
         ...(inputs.textMode==='ocr-labels'?['Suggested text',snap.ocrSuggestion||'—','Text intent',inputs.scope==='Sel'?'Enter verified transcription':'Select word strokes first']:[]),
       ];
       actions = [

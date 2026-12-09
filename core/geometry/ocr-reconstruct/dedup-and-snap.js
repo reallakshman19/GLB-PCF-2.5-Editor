@@ -8,6 +8,7 @@
 import {OverlapSpatialIndex} from './overlap-spatial-index.js';
 import {adaptiveGap,chordLength} from './adaptive-tolerances.js';
 import {planarPartitionKey} from './source-partition.js';
+import {authoredPointKey} from './document-topology-context.js';
 import {preserveNativeSource} from './native-source-policy.js';
 import {EndpointClusterIndex,endpointHeading,cardinalDirection,cardinalCompleteLink,updateCardinalCertificate} from './endpoint-cluster-index.js';
 const TAU = Math.PI * 2;
@@ -37,10 +38,10 @@ export function snapAndFilterLines(entities, options = {}, preserveJunctions = t
     const a=JSON.stringify([s.x,s.y,s.z??0]),b=JSON.stringify([e.x,e.y,e.z??0]);
     const key=preserveNativeSource(ent)?null:JSON.stringify([planarPartitionKey(ent,s.z??0),a<b?a:b,a<b?b:a]);
     const prior=key===null?null:exact.get(key);
-    if(prior){prior.sourceIds.push(ent.id);continue;}
+    if(prior){prior.sourceIds.push(ent.id);for(const p of ent.ocrContextAnchors||[])prior.anchors.add(authoredPointKey(p));continue;}
     const row={
       entity: ent,
-      sourceIds:[ent.id],
+      sourceIds:[ent.id],anchors:new Set((ent.ocrContextAnchors||[]).map(authoredPointKey)),
       localGap:options.toleranceMode==='local'?adaptiveGap(options,chordLength(ent)):gapTol,
       id: ent.id,
       s: { x: s.x, y: s.y, z: s.z || 0 },
@@ -60,6 +61,7 @@ export function snapAndFilterLines(entities, options = {}, preserveJunctions = t
   // connection, not a noisy gap to be averaged away. Do not move it (or
   // absorb a distinct nearby endpoint) merely because it is within gapTol.
   const exactCounts=new Map(),pointKey=p=>JSON.stringify([p.x,p.y,p.z]);
+  const contextKeys=new Set();for(const r of raw)for(const k of r.anchors)contextKeys.add(k);
   for(const p of points){const k=pointKey(p);exactCounts.set(k,(exactCounts.get(k)||0)+1);}
   // Complete-link clusters: every original endpoint pair must fit the
   // configured gap. Stable spatial order removes input-order drift.
@@ -86,7 +88,7 @@ export function snapAndFilterLines(entities, options = {}, preserveJunctions = t
   const order=points.map((_,i)=>i).sort((i,j)=>points[i].x-points[j].x||points[i].y-points[j].y||String(raw[points[i].segIdx].id).localeCompare(String(raw[points[j].segIdx].id))||points[i].end.localeCompare(points[j].end));
   for(const i of order){
     const p=points[i],d=clusterGrid.safe?cardinalDirection(p,raw):null,heading=clusterGrid.safe?endpointHeading(p,raw):null,localGap=raw[p.segIdx].localGap;
-    const anchored=preserveJunctions&&exactCounts.get(pointKey(p))>=3;
+    const anchored=preserveJunctions&&(exactCounts.get(pointKey(p))>=3||contextKeys.has(pointKey(p)));
     let best=null,bestDistance=Infinity;
     for(const c of clusterGrid.candidates(p,d,heading)){
       const distance=Math.hypot(p.x-c.x,p.y-c.y);
@@ -119,7 +121,7 @@ export function snapAndFilterLines(entities, options = {}, preserveJunctions = t
       s: { x: cS.x, y: cS.y, z: cS.z },
       e: { x: cE.x, y: cE.y, z: cE.z },
       ns: cS.id,
-      ne: cE.id,
+      ne: cE.id,contextNodes:[...(contextKeys.has(pointKey(cS))?[cS.id]:[]),...(contextKeys.has(pointKey(cE))?[cE.id]:[])],
     });
   }
   return { segments: snapped, removedIds, endpointCandidateVisits:clusterGrid.visits, endpointPairChecks:pairChecks,avoidedJunctionSnaps };
@@ -155,7 +157,7 @@ export function coalesceOverlappingSegments(segments, options = {}, preserveJunc
   const attach=(node,id)=>{let set=incident.get(node);if(!set){set=new Set();incident.set(node,set);}set.add(id);};
   const detach=(node,id)=>incident.get(node)?.delete(id);
   for(const m of meta){attach(m.seg.ns,m.idx);attach(m.seg.ne,m.idx);}
-  let retainedJunctionOverlaps=0;const protectedJunctionNodes=new Set();
+  let retainedJunctionOverlaps=0;const protectedJunctionNodes=new Set(preserveJunctions?segments.flatMap(s=>s.contextNodes||[]):[]);
   let coalescedCount=segments.reduce((n,s)=>n+s.sourceIds.length-1,0);
   for(let i=0;i<meta.length;i++){
     const a=meta[i];if(!a.alive)continue;

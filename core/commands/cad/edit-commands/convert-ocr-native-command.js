@@ -9,6 +9,9 @@
  * Invariant: Does NOT import Three.js, DOM APIs, or CEG.
  */
 
+import {reconcileNativeIncidence} from '../../../geometry/ocr-reconstruct/document-topology-context.js';
+import {resolveOcrArchiveName} from '../../../geometry/ocr-reconstruct/archive-layer-resource.js';
+import {nativeOcrSpec} from '../../../geometry/ocr-reconstruct/native-version.js';
 import {collectNativeInboundHandles,hasNativeInboundReference} from '../../../../formats/dxf/model/native-reference-index.js';
 import { CadCommand } from '../cad-command.js';
 import { ChangeSet, snapshotEntityState, restoreEntityState, cloneNativeValue } from '../change-set.js';
@@ -31,10 +34,11 @@ export class ConvertOcrToNativeCommand extends CadCommand {
     this.replaceMode = replaceMode === 'archive-layer' ? 'archive-layer' : 'replace';
     this.archiveLayerName = String(archiveLayerName || '_OCR_RAW').trim() || '_OCR_RAW';
 
+    this.requestedArchiveLayerName=this.archiveLayerName;
     this.removedRecords = [];
     this.archivedRecords = [];
     this.createdEntities = [];
-    this._createdArchiveLayer = null;
+    this.createdLayer = null;
     this.appliedSourceIds=[];this.retainedReferencedIds=[];
   }
 
@@ -53,7 +57,7 @@ export class ConvertOcrToNativeCommand extends CadCommand {
     this.removedRecords = [];
     this.archivedRecords = [];
     this.createdEntities = [];
-    this._createdArchiveLayer = null;
+    this.createdLayer = null;
 
     const posMap = new Map(document.entities.map((e, i) => [e.id, i]));
     // Recheck at the mutation boundary, including callers with a stale plan or
@@ -63,18 +67,23 @@ export class ConvertOcrToNativeCommand extends CadCommand {
     const requested=new Set(this.sourceEntityIds),referenced=new Set();
     for(const id of requested){const e=document.entityIndex.get(id);if(e&&hasNativeInboundReference(e,inbound))referenced.add(id);}
     this.retainedReferencedIds=[...referenced];
-    const specs=this.createdSpecs.filter(s=>s?.type&&s.sourceIds?.length&&s.sourceIds.every(id=>requested.has(id)&&posMap.has(id)&&!referenced.has(id)));
+    const representable=this.createdSpecs.filter(s=>s?.type&&s.sourceIds?.length&&s.sourceIds.every(id=>requested.has(id)&&posMap.has(id)&&!referenced.has(id))).map(s=>nativeOcrSpec(s,document.source?.acadVersion)).filter(Boolean);
+    const reconciliation=reconcileNativeIncidence(representable,document.entities);
+    const specs=reconciliation.specs;this.retainedBoundaryCount=reconciliation.retained;
+    if(reconciliation.retained)changeSet.addDiagnostic({code:"OCR_BOUNDARY_RETAINED",severity:"warning",count:reconciliation.retained});
     const accepted=new Set(specs.flatMap(s=>s.sourceIds));
     this.appliedSourceIds=[...requested].filter(id=>accepted.has(id));
 
     if (this.replaceMode === 'archive-layer' && this.appliedSourceIds.length > 0) {
-      if (!document.getLayer(this.archiveLayerName)) {
-        this._createdArchiveLayer = attachLayerDefinition(document, {
+      this.archiveLayerName=resolveOcrArchiveName(document,this.requestedArchiveLayerName);
+      {
+        this.createdLayer = attachLayerDefinition(document, {
           name: this.archiveLayerName,
           colorIndex: 8,
           frozen: true,
+          locked: true,
           off: true,
-          flags: 1,
+          flags: 5,
         });
         changeSet.addResource('layer', this.archiveLayerName);
       }
@@ -143,9 +152,9 @@ export class ConvertOcrToNativeCommand extends CadCommand {
         restoreEntityState(entity, rec.before, document);
         changeSet.addModified(entity.id, entity, current, rec.before);
       }
-      if (this._createdArchiveLayer) {
-        detachLayerDefinition(document, this._createdArchiveLayer);
-        this._createdArchiveLayer = null;
+      if (this.createdLayer) {
+        detachLayerDefinition(document, this.createdLayer);
+        this.createdLayer = null;
         changeSet.addResource('layer', this.archiveLayerName);
       }
     } else {
