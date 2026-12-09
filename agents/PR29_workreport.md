@@ -9,16 +9,16 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | 915eae981a4d23388136c324a850bd36f94242bc (production 2332c8a; 23 local changed blobs matched) |
-| Current stage | R05E3-C — Stage 1 implementation intent |
-| Last completed stage | R05E3 targeted 31/31, exhaustive 36/36, four native replays; four curved-incidence failures |
+| Reviewed HEAD | 560b8fa7954bbbca5d3592e8f301e56893071b8c (three tested blobs matched) |
+| Current stage | R05E3-C locally and natively validated; exact-head runtime CI pending |
+| Last completed stage | R05E3-C native open-curve endpoint authority, 23 targeted and 319 full native tests |
 | Engineering | Four priority streams reconciled; incident tolerance halo and mutable mesh transport defect survive; structural locality, peak memory and shared union reuse incomplete |
-| Validation | R05E2 all four workflows pass, desktop 4/4, runtime 343/343; fresh targeted 31/31, exhaustive 36/36, native 4/4 exact history; 4/6 new curve controls contradicted |
+| Validation | 319/319 local; 20 clean synthetic native pairs; 4/4 private replay byte-identical; 3/4 CI passed, runtime pending |
 | Current blocker | None operational; review findings require correction, not new gates. Owner deferred mobile verification |
-| Exact next action | Shared native ARC/ELLIPSE/SPLINE endpoint authority, 12+ cases, four P132 exports |
+| Exact next action | R05F compact plan/working-memory ownership; then R05F-R targeted integrated review |
 
 ### Handover in 60 seconds
-R05E3 contributor SELF_REVIEW complete, exact production 2332c8a and reviewed report successor 915eae9. R05E1 25/25 and E2 6/6 targeted tests rerun; 36/36 additional seeded exhaustive clustering comparisons. Four fresh P132 variants byte-identical with exact undo/redo and independent audit. Four exact-head CI workflows passed, existing desktop OCR 4/4. New IR-E3-01 P0: document topology context omits ARC/ELLIPSE/SPLINE endpoints; four native controls lose two explicit incident LINE edges while visual locus and curve remain. LWPOLYLINE and distinct elevation controls pass. No code changed. Dense 100k residual 10.858–11.848s and 902–925MiB RSS (prior measurements). Next R05E3-C shared native curve endpoint authority, then R05F memory. No new gates, no additional mobile verification, no merge. Proceed with warning.
+R05E3-C production 560b8fa implements open ARC/ELLIPSE WCS endpoints and rational SPLINE knot-domain endpoints, scoped read-only curve index shared by existing worker capture/analyzer/macro/transaction. 23/23 new tests, 319/319 full native suite, 20 clean synthetic native input/output pairs, four P132 byte-identical replays with exact history and zero native audit errors/repairs. IR-E3-01 validated within tested scope. Invalid/fit-only bases not inferred; no specific application diagnostic added for those, non-default OCS POLYLINE and nested occurrence context outside this correction. Conservative roundoff retention is not connectivity inference. No additional mobile check, no merge, no fresh independent reviewer. CI Phase/CAD/Pages passed; runtime pending. Next R05F measured dense latency/RSS and transport ownership; then R05F-R native/desktop semantic parity. Proceed with warning.
 
 ## 1. Mission and engineering intent
 Preserve physical connectivity and deterministic transactions while eliminating unnecessary work during local edits at large model scale. Reuse current authority, command kernels, dependency hints and history contract; retain legacy input compatibility until callers are reconciled. Do not invent engineering dimensions, add operational gates, or change CI requirements. No merge authorization.
@@ -50,7 +50,7 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 | OCR-R05E1 native authority and representation | P0 | VALIDATED | R05E1/E3 | Original 25 targeted rerun pass; four CI workflows success; curved endpoint extension separately open |
 | OCR-R05E2 exact dense endpoint/memory | P0 | VALIDATED | R05E2/E3 | 15/15 prior completed, 6/6 fresh targeted, 36/36 extra comparisons, all four CI workflows pass; residual RSS/latency R05F |
 | OCR-R05E3 post-correction review | P0 | DONE | R05E3 | 31/31 original targeted, 36/36 exhaustive, 4 native variants; new IR-E3-01 confirmed |
-| OCR-R05E3-C curved endpoint authority | P0 | NOT_STARTED | Proposed | Three curve families; 12+ native cases and four private exports |
+| OCR-R05E3-C curved endpoint authority | P0 | VALIDATED | R05E3-C | 23/23 new, 319/319 full, 20 synthetic native pairs, 4 P132 exports; runtime CI pending |
 | OCR-R05F compact plan transport and memory | P1 | NOT_STARTED | Proposed | 15 workloads, three dense 100k repeats, exact parity |
 
 ## 3. Engineering item register
@@ -58,7 +58,7 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 |---|---|---|---|---|---|
 | IR-D2-01 | Defect | P0 | VALIDATED | Four cross-context authored junction cases lose two outgoing rays | Yes |
 | IR-D2-02 | Defect | P0 | INVESTIGATING | 15/15 workloads now complete; residual dense 100k latency/RSS remain R05F | Yes |
-| IR-E3-01 | Defect | P0 | INVESTIGATING | Native ARC/ELLIPSE/SPLINE endpoints omitted by document-wide topology context; four incidence failures | Yes |
+| IR-E3-01 | Defect | P0 | VALIDATED | Open ARC/ELLIPSE/SPLINE native attachment authority, 12 positive and 8 negative native cases, worker/transaction/scope tests | Yes |
 | IR-E-01 | Defect | P0 | VALIDATED | Normal R12 Save emits unsupported LWPOLYLINE; existing explicit exporter works | Yes |
 | IR-E-02 | Defect | P0 | VALIDATED | Visible _OCR_RAW collision leaves archive visible and duplicates existing source | Yes |
 | IR-E-03 | Defect | P1 | VALIDATED | Exact shared authored endpoint changes during generated decimal serialization | Yes |
@@ -517,3 +517,7 @@ IR-E3-01 P0 confirmed: `document-topology-context.js` vertices handles LINE/POLY
 
 ## R05E3-C — Stage 1 intent
 Owner authorized corrective implementation for IR-E3-01. Reuse conicBasis/conicPoint and rational de Boor evaluateSpline; read actual open interval endpoints in WCS, ignore full/closed curves and unsupported invalid bases without inferring fit/control points as endpoints. Preserve authored LINE coordinates and scope (owner/layout/elevation). Roundoff-only conservative retention for computed curve endpoints, never snapping or inferring physical crossings. Same read-only topology context used by worker capture, direct analysis, macro and command recheck. At least 12 native cases, 3 critical + 2 general falsifiers, private four-mode replay. No new user tolerance, gate, mock, merge or mobile check. R05F remains subsequent.
+
+
+## OCR-R05E3-C implementation and validation — 2026-12-09
+Stage 1 intent 8f5c41586635527883d69aba3b4a5c78554f42df. Production 560b8fa7954bbbca5d3592e8f301e56893071b8c; three changed files +192/-4, two production modules plus one test, longest 95 lines, all 3 tested blobs and base verified. Reuse existing conicBasis/conicPoint (WCS via native OCS) and evaluateSpline (actual rational knot domain). Closed/full curves not open endpoint authority; use exact clamped endpoints, computed nonclamped endpoints, per-axis numerical retention envelope (not geometric snap). Scoped sorted X index, constant plane coordinates exact, no curve rows for LINE-only. Same topology context for worker capture, direct and macro analysis, transaction recheck. 23/23 new controls (14 critical, 9 general); actual 20 native cases each with independent run, native save/reopen, retained curve and exact undo/redo. Independent ezdxf 20 input/output pairs zero errors/repairs, all curve records unchanged except possible owner normalization, seeded missing-main-run control detected. Initial synthetic table-handle and circular snapshot harness defects corrected before final run; no production workaround. Full native regression 319/319 incl. private fixture, zero skips/failures, 31.46s. Private source original SHA256 8ec15b43aa7c5f51e01d0f0c815cf9e18eeafd534df5c47e0f4245a77efddada; four fresh exports byte-identical to R05E2, replacement 8885/archive 18291, 1417 review strokes, 3 SPLINEs, 2286 proofs per mode; exact history 4/4, independent native audit zero errors/repairs. Evidence ZIP SHA256 7f6c5c703f5df8c404dc37810328e8d98e2c6f797586c9a841f0835e4140af1b and source patch SHA256 1d8f64d1d7a671fa7679ee7ddb1d92a386ad0a45e296e255b14b0f44b961d2e3 verified in owner-designated Drive. No private geometry uploaded to GitHub. Invalid/fit-only curves cannot provide endpoint authority, remain native; no new specific runtime warning for invalid curve context. Non-default OCS POLYLINE, nested block incidence and interior intersections outside scope. No full graph equivalence proof. Contributor self-review; no fresh browser run, no additional mobile verification. Exact-code CI CAD 48281376529, Phase 48281376918, Pages 48281376510 success; runtime 48281376585 in progress. Next R05F five distributions x three scales, three dense 100k repetitions, exact accounting and peak RSS/transport bytes; prefer compact ownership over extra workers/timeouts. Then R05F-R four private variants, four desktop workflows, 20 curved fixtures and five independent falsifiers; prefer native semantic parity over another rewrite. No merge or new operational gates.
