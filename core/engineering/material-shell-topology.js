@@ -34,7 +34,7 @@ export function materialShells(groups,ctx){
  shells.sort((a,b)=>Math.abs(b.volume)-Math.abs(a.volume));
  for(let j=0;j<shells.length;j++){
   const child=shells[j];for(let i=j-1;i>=0;i--){
-   ctx.consume(1);const parent=shells[i];if(separatedShellBounds(parent.bounds,child.bounds,ctx.eps))continue;
+   ctx.consume(1);const parent=shells[i];if(separatedShellBounds(parent.bounds,child.bounds,0))continue;
    // Check every overlapping sibling/ancestor boundary, not only AABB
    // containment. Vertex-only tests miss crossing concave edges/faces.
    parent.tree??=shellBoundaryTree(parent.rows,ctx);child.tree??=shellBoundaryTree(child.rows,ctx);
@@ -54,7 +54,7 @@ export function materialShells(groups,ctx){
   total.add(shell.volume*sign);
   const rows=sign<0?shell.rows.map(row=>({points:row.points.slice().reverse()})):shell.rows;
   for(const row of rows)normalized.push(row);
-  boundaries.push({rows,bounds:shell.bounds,materialVolume:shell.volume*sign});
+  boundaries.push({rows,bounds:shell.bounds,materialVolume:shell.volume*sign,enclosed:Boolean(shell.parent)});
  }
  return {rows:normalized,boundaries,volume:total.get(),bounds:shellBounds(normalized)};
 }

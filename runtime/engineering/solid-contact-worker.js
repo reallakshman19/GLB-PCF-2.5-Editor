@@ -18,8 +18,8 @@ async function handle(m){
    if(m.output==='component'){
     const component=createDerivedSolid(result,{id:m.componentId,a:m.a,b:m.b,operation:m.operation,tolerance:m.options?.tolerance});
     if(!component){self.postMessage({id:m.id,warning:'Empty Boolean result; no derived object created'});return;}
-    self.postMessage({id:m.id,component,volumeM3:result.volumeM3,triangles:result.indices.length/3});
-   }else self.postMessage({id:m.id,obj:booleanMeshObj(result,m.operation),volumeM3:result.volumeM3,triangles:result.indices.length/3});return;
+    self.postMessage({id:m.id,component,volumeM3:result.volumeM3,triangles:result.indices.length/3,boundaryWarnings:result.boundaryWarnings});
+   }else self.postMessage({id:m.id,obj:booleanMeshObj(result,m.operation),volumeM3:result.volumeM3,triangles:result.indices.length/3,boundaryWarnings:result.boundaryWarnings});return;
   }
   if(m.delta){const retired=m.delta.retired.reduce((n,id)=>{const g=store.assets.get(id);return n+(g?.positions.byteLength||0)+(g?.indices?.byteLength||0);},0),added=m.delta.addedAssets.reduce((n,[,g])=>n+g.positions.byteLength+(g.indices?.byteLength||0),0);snapshot=store.apply(m.delta);meshBytes+=added-retired;}else{snapshot=m.snapshot;store=new SnapshotDeltaStore();meshBytes=snapshot.geometries.reduce((n,g)=>n+g.positions.byteLength+(g.indices?.byteLength||0),0);}
   const cellSize=Number.isFinite(m.cellSize)&&m.cellSize>0?m.cellSize:RUNTIME_SETTINGS.solidContactCellMm.initial/1000;

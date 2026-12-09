@@ -1,3 +1,4 @@
+import {accessibleBoundaryArea} from '../core/engineering/material-boundary-areas.js';
 import {Earcut} from '../vendor/earcut-r160/earcut.js';
 import {plateDirections,finiteVector} from '../core/engineering/physical-frame-transform.js';
 import {orientedClosedIndices} from '../core/engineering/mesh-boolean-output.js';
@@ -99,5 +100,5 @@ export function supportPrism(c,{mesh=false,precision=Float32Array}={}){
  const accounting=createAssemblyMaterialAccounting(),density=known(c.attributes?.['MATERIAL-DENSITY-KG-M3']);
  accounting.add([{material:String(c.attributes?.MATERIAL??''),density:density>0?density:null}],metalVolumeM3);
  const b=mesh?prismBuffers(p.section,p.depth,p.offset,p.normal,p.direction,precision):null;
- return {metalVolumeM3,externalAreaM2,...accounting.result(),...(mesh?{origin:p.origin,...b,closed:orientedClosedIndices(b.indices),basis:'authored polygon prism with explicit through-hole rings; exposed boundary, no inferred restraint capacity'}:{})};
+ return {metalVolumeM3,externalAreaM2,...accessibleBoundaryArea(externalAreaM2),...accounting.result(),...(mesh?{origin:p.origin,...b,closed:orientedClosedIndices(b.indices),basis:'authored polygon prism with explicit through-hole rings; exposed boundary, no inferred restraint capacity'}:{})};
 }

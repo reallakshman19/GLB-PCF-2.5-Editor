@@ -20,6 +20,12 @@ export function indexClosedTriangles(rows,ctx){
  for(const {points} of rows){ctx.consume(3);const ids=points.map(p=>vertices.add(p));if(new Set(ids).size===3)indices.push(...ids);}
  return {points:vertices.points,indices};
 }
+// Independent validated shells must never be welded to one another.
+export function indexMaterialBoundaries(boundaries,ctx){
+ const points=[],indices=[];
+ for(const boundary of boundaries){const part=indexClosedTriangles(boundary.rows,ctx),offset=points.length;for(const p of part.points)points.push(p);for(const id of part.indices)indices.push(id+offset);}
+ return {points,indices};
+}
 export function conformBooleanBoundary(polygons,ctx){
  const vertices=vertexStore(ctx.eps),points=vertices.points,faces=polygons.map(p=>p.points.map(v=>vertices.add(v))),orders=axes.map(k=>points.map((_,i)=>i).sort((a,b)=>points[a][k]-points[b][k])),indices=[];
  for(const face of faces){

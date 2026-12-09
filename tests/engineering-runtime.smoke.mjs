@@ -337,3 +337,5 @@ import './engineering-g03-shell-self-contact.smoke.mjs';
 import './engineering-g04-glb-io.smoke.mjs';
 
 import './engineering-g03-general-solids.smoke.mjs';
+
+import './engineering-g03-boundary-areas.smoke.mjs';

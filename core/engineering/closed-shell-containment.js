@@ -8,10 +8,10 @@ export function closedTriangleShell(triangles,tolerance=1e-7){return Boolean(clo
 // Edge-connected closed boundary groups, preserving the authored relative
 // winding of cavity and exterior shells. Weld across neighboring bins.
 export function closedShellGroups(triangles,tolerance=1e-7){
- if(!triangles.length||!(tolerance>0))return null;
+ if(!triangles.length||!(tolerance>=0&&Number.isFinite(tolerance)))return null;
  const origin=triangles[0].points[0],vertices=new Map(),points=[],edges=new Map(),parents=[],faces=[];
  const root=i=>{while(parents[i]!==i){parents[i]=parents[parents[i]];i=parents[i];}return i;};
- function vertex(p){const q=p.map((v,i)=>Math.floor((v-origin[i])/tolerance));for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){const k=[q[0]+x,q[1]+y,q[2]+z].join(',');for(const id of vertices.get(k)||[])if(Math.hypot(...sub(points[id],p))<=tolerance)return id;}const id=points.length,k=q.join(',');points.push(p);if(!vertices.has(k))vertices.set(k,[]);vertices.get(k).push(id);return id;}
+ function vertex(p){if(tolerance===0){const k=p.join(',');if(vertices.has(k))return vertices.get(k);const id=points.length;vertices.set(k,id);points.push(p);return id;}const q=p.map((v,i)=>Math.floor((v-origin[i])/tolerance));for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){const k=[q[0]+x,q[1]+y,q[2]+z].join(',');for(const id of vertices.get(k)||[])if(Math.hypot(...sub(points[id],p))<=tolerance)return id;}const id=points.length,k=q.join(',');points.push(p);if(!vertices.has(k))vertices.set(k,[]);vertices.get(k).push(id);return id;}
  for(const face of triangles){
   if(face.points.length!==3||face.points.some(p=>p.length!==3||!p.every(Number.isFinite)))return null;
   const ids=face.points.map(vertex);if(new Set(ids).size<3)return null;
@@ -26,6 +26,8 @@ export function closedShellGroups(triangles,tolerance=1e-7){
  const groups=new Map();for(let i=0;i<faces.length;i++){const id=root(i);if(!groups.has(id))groups.set(id,[]);groups.get(id).push(faces[i]);}
  return [...groups.values()].every(g=>g.length>3)?[...groups.values()]:null;
 }
+// Preserve already closed authored shells before any numerical welding.
+export const authoredShellGroups=(rows,tolerance)=>closedShellGroups(rows,0)||closedShellGroups(rows,tolerance);
 const rays=[[1,.371,.129],[.217,1,.463],[.317,.193,1],[1,-.419,.281]];
 // Return null for boundary, degenerate or edge-hit cases. A consensus of two
 // independent nonambiguous rays is required to call inside or outside.

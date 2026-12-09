@@ -20,6 +20,9 @@ function flip(p){return {points:p.points.slice().reverse(),plane:{normal:neg(p.p
 function split(p,cut,cf,cb,front,back,ctx){
  ctx.consume(p.points.length);
  const d=p.points.map(v=>dot(cut.normal,v)-cut.w),types=d.map(v=>v>ctx.eps?1:v< -ctx.eps?2:0),kind=types.reduce((a,b)=>a|b,0);
+ // Separate arithmetic roundoff from distances classified as coplanar by
+ // the user's Boolean tolerance. Advisory, not a gate.
+ if(!ctx.toleranceSensitive&&d.some((v,i)=>types[i]===0&&Math.abs(v)>64*Number.EPSILON*Math.max(1,Math.abs(cut.w),...p.points[i].map(Math.abs))))ctx.toleranceSensitive=true;
  if(!kind){(dot(cut.normal,p.plane.normal)>0?cf:cb).push(p);return;}
  if(kind===1){front.push(p);return;}if(kind===2){back.push(p);return;}
  const f=[],b=[];
