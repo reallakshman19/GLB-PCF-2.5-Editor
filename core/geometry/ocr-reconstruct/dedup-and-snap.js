@@ -40,47 +40,40 @@ export function snapAndFilterLines(entities, options = {}) {
   if (!raw.length) return { segments: [], removedIds: [] };
 
   const cell = Math.max(gapTol, 1e-4);
-  const grid = new Map();
   const points = [];
   for (let i = 0; i < raw.length; i++) {
     points.push({ segIdx: i, end: 's', x: raw[i].s.x, y: raw[i].s.y, z: raw[i].s.z, cluster: -1 });
     points.push({ segIdx: i, end: 'e', x: raw[i].e.x, y: raw[i].e.y, z: raw[i].e.z, cluster: -1 });
   }
-  for (let i = 0; i < points.length; i++) {
-    const p = points[i];
-    const k = quantKey(Math.floor(p.x / cell), Math.floor(p.y / cell));
-    if (!grid.has(k)) grid.set(k, []);
-    grid.get(k).push(i);
-  }
-
-  const clusters = [];
-  const halfGap = gapTol * 0.5;
-  for (let i = 0; i < points.length; i++) {
-    if (points[i].cluster >= 0) continue;
-    const cid = clusters.length;
-    const stack = [i];
-    points[i].cluster = cid;
-    let sx = 0, sy = 0, sz = 0, cnt = 0;
-    while (stack.length) {
-      const idx = stack.pop();
-      const p = points[idx];
-      sx += p.x; sy += p.y; sz += p.z; cnt++;
-      const gx = Math.floor(p.x / cell), gy = Math.floor(p.y / cell);
-      for (let dx = -1; dx <= 1; dx++) {
-        for (let dy = -1; dy <= 1; dy++) {
-          const bucket = grid.get(quantKey(gx + dx, gy + dy));
-          if (!bucket) continue;
-          for (const nb of bucket) {
-            if (points[nb].cluster >= 0) continue;
-            if (Math.hypot(points[nb].x - p.x, points[nb].y - p.y) <= halfGap) {
-              points[nb].cluster = cid;
-              stack.push(nb);
-            }
-          }
-        }
-      }
+  // Complete-link clusters: every original endpoint pair must fit the
+  // configured gap. Stable spatial order removes input-order drift.
+  // Distinct overlapping parallel tracks are not interchangeable endpoints.
+  const clusters = [], clusterGrid=new Map();
+  const direction=p=>{const r=raw[p.segIdx],q=p.end==='s'?r.e:r.s;return {x:q.x-p.x,y:q.y-p.y};};
+  const compatible=(p,q)=>{
+    const distance=Math.hypot(p.x-q.x,p.y-q.y);
+    if(distance>gapTol)return false;
+    if(p.segIdx===q.segIdx)return distance===0;
+    const u=direction(p),v=direction(q),a=Math.hypot(u.x,u.y),b=Math.hypot(v.x,v.y);
+    const dot=(u.x*v.x+u.y*v.y)/(a*b),cross=Math.abs(u.x*v.y-u.y*v.x)/(a*b);
+    const numeric=64*Number.EPSILON*Math.max(1,Math.abs(p.x),Math.abs(p.y),Math.abs(q.x),Math.abs(q.y),a,b);
+    if(cross<=64*Number.EPSILON&&dot>0){
+      const offset=Math.abs(u.x*(q.y-p.y)-u.y*(q.x-p.x))/a;
+      if(offset>numeric)return false;
     }
-    clusters.push({ id: cid, x: sx / cnt, y: sy / cnt, z: sz / cnt });
+    return true;
+  };
+  const order=points.map((_,i)=>i).sort((i,j)=>points[i].x-points[j].x||points[i].y-points[j].y||String(raw[points[i].segIdx].id).localeCompare(String(raw[points[j].segIdx].id))||points[i].end.localeCompare(points[j].end));
+  for(const i of order){
+    const p=points[i],gx=Math.floor(p.x/cell),gy=Math.floor(p.y/cell);
+    let best=null,bestDistance=Infinity;
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(const c of clusterGrid.get(quantKey(gx+dx,gy+dy))||[]){
+      const distance=Math.hypot(p.x-c.x,p.y-c.y);
+      if(distance>gapTol||distance>bestDistance||!c.members.every(j=>compatible(p,points[j])))continue;
+      if(distance<bestDistance||!best||c.id<best.id){best=c;bestDistance=distance;}
+    }
+    if(!best){best={id:clusters.length,x:p.x,y:p.y,z:p.z,members:[]};clusters.push(best);const k=quantKey(gx,gy);if(!clusterGrid.has(k))clusterGrid.set(k,[]);clusterGrid.get(k).push(best);}
+    const n=best.members.length;best.x+=(p.x-best.x)/(n+1);best.y+=(p.y-best.y)/(n+1);best.members.push(i);p.cluster=best.id;
   }
 
   const snapped = [];
@@ -159,7 +152,13 @@ export function coalesceOverlappingSegments(segments, options = {}) {
           for (const j of list) {
             if (j === i || !meta[j].alive) continue;
             const b = meta[j];
+            // Snap coincidence alone is not evidence of duplicate original tracks.
             const exactSamePair = (a.seg.ns === b.seg.ns && a.seg.ne === b.seg.ne) || (a.seg.ns === b.seg.ne && a.seg.ne === b.seg.ns);
+            const original=a.seg.entity.geometry,other=b.seg.entity.geometry;
+            const ox=original.end.x-original.start.x,oy=original.end.y-original.start.y,L=Math.hypot(ox,oy);
+            const roundoff=64*Number.EPSILON*Math.max(1,L,Math.abs(original.start.x),Math.abs(original.start.y),Math.abs(other.start.x),Math.abs(other.start.y),Math.abs(other.end.x),Math.abs(other.end.y));
+            const originalOffset=p=>Math.abs(ox*(p.y-original.start.y)-oy*(p.x-original.start.x))/L;
+            if(Math.max(originalOffset(other.start),originalOffset(other.end))>Math.min(dedupTol,roundoff))continue;
             if (!exactSamePair) {
               const angDiff = Math.min(Math.abs(a.angle - b.angle), Math.PI - Math.abs(a.angle - b.angle));
               if (angDiff > angleTolRad) continue;

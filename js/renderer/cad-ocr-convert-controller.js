@@ -66,9 +66,7 @@ export class CadOcrConvertController {
     };
     if (this.scope === 'selection') {
       const selIds = this.cadSession.selectionManager?.getIds?.() || [];
-      if (selIds.length) {
-        return selIds.map((id) => doc.getEntity(id)).filter(isEditable);
-      }
+      return selIds.map((id) => doc.getEntity(id)).filter(isEditable);
     }
     return doc.entities.filter(isEditable);
   }
@@ -77,7 +75,7 @@ export class CadOcrConvertController {
     if (!this.cadSession?.hasDocument?.()) return false;
     this.activeTool = 'OCR_CONVERT';
     const selCount = this.cadSession.selectionManager?.count || 0;
-    this.scope = opts.scope || (selCount >= 3 ? 'selection' : 'all');
+    this.scope = opts.scope || (selCount > 0 ? 'selection' : 'all');
     const suggested = autoSuggestOcrOptions(this._getTargetEntities());
     this.options = { ...DEFAULT_OCR_OPTIONS, ...suggested, ...(opts.options || {}) };
     this.analyzePreview();
@@ -108,6 +106,8 @@ export class CadOcrConvertController {
       this.options.overlapDedupTol = Math.max(0.005, Number((Number(value) * 0.6).toFixed(4)));
       this.options.collinearOffsetTol = Math.max(0.005, Number((Number(value) * 0.8).toFixed(4)));
     }
+    this.plan=null;
+    this._clearPreview();
     return this.plan;
   }
 
@@ -118,14 +118,15 @@ export class CadOcrConvertController {
     this._renderPreview(this.plan);
     const s = this.plan.stats;
     this.onPromptChange(
-      `OCR_CONVERT: ${s.inputLineCount} LINE -> ${s.outputEntityCount} (-${s.reductionPct}%) [O:${s.circles} E:${s.ellipses} A:${s.arcs} H:${s.hexagons} L:${s.lines} T:${s.textLabels}]`,
+      `OCR_CONVERT: ${s.inputLineCount} LINE -> ${s.outputEntityCount} (-${s.reductionPct}%) [O:${s.circles} E:${s.ellipses} A:${s.arcs} H:${s.hexagons} L:${s.lines} T:${s.textLabels}]${s.retainedNonPlanarCount?' · '+s.retainedNonPlanarCount+' nonplanar/invalid lines retained':''}`,
     );
     return this.plan;
   }
 
   applyConversion() {
     if (!this.cadSession?.hasDocument?.()) return { ok: false, error: 'No active CAD document' };
-    if (!this.plan) this.analyzePreview();
+    // The document, selection and tolerances may have changed since preview.
+    this.analyzePreview();
     const p = this.plan;
     if (!p || !p.sourceEntityIds.length || !p.createdSpecs.length) {
       return { ok: false, error: 'Nothing matched conversion tolerances (adjust Gap/Fit tolerances and Preview)' };

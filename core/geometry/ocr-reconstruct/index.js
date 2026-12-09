@@ -9,6 +9,7 @@
  * Pure JS: zero DOM, Three.js, or CEG dependencies.
  */
 
+import { partitionPlanarLines } from './source-partition.js';
 import { snapAndFilterLines, coalesceOverlappingSegments } from './dedup-and-snap.js';
 import { buildAdjacency, partitionGlyphCandidates, extractGeometricPaths } from './graph-contours.js';
 import { fitLineTLS, fitCircleKasa, fitEllipseAlgebraic, fitRegularPolygon, fitCircularArc, angularCoverageRad, douglasPeucker } from './shape-fitters.js';
@@ -79,7 +80,7 @@ function representativeMeta(segIndices, segments) {
 /**
  * Analyze DXF entities and return an undo-ready conversion plan without mutating the document.
  */
-export function analyzeOcrConversion(docOrEntities, userOptions = {}) {
+function analyzePlanarPartition(docOrEntities, userOptions = {}) {
   const opts = { ...DEFAULT_OCR_OPTIONS, ...(userOptions || {}) };
   const entities = Array.isArray(docOrEntities) ? docOrEntities : (docOrEntities?.entities || []);
   const inputLines = entities.filter((e) => e && !e.state?.deleted && e.type === 'LINE');
@@ -120,12 +121,13 @@ export function analyzeOcrConversion(docOrEntities, userOptions = {}) {
   const { closedLoops, openSmoothCurves, collinearRuns } = extractGeometricPaths(segments, adj, reservedFlags, opts);
 
   const createdSpecs = [];
-  const consumedSourceIds = new Set(zeroLenRemovedIds);
+  // Collapsed/short source fragments are retained rather than erased without a replacement.
+  const consumedSourceIds = new Set();
   const markConsumed = (ids) => { for (const id of ids) consumedSourceIds.add(id); };
 
   const stats = {
     inputLineCount: inputLines.length,
-    dedupSavedCount: coalescedCount + zeroLenRemovedIds.length,
+    dedupSavedCount: coalescedCount,
     collinearMergedCount: 0,
     circles: 0, ellipses: 0, arcs: 0, hexagons: 0, polygons: 0, lines: 0, polylines: 0, textLabels: 0,
     outputEntityCount: 0,
@@ -251,10 +253,10 @@ export function analyzeOcrConversion(docOrEntities, userOptions = {}) {
     if (run.segIndices.length === 1 && meta.sourceIds.length === 1 && opts.replaceMode !== 'archive-layer') {
       const single = segments[run.segIndices[0]];
       const orig = single.entity;
-      const moved = Math.hypot(single.s.x - orig.geometry.start.x, single.s.y - orig.geometry.start.y) > 1e-4;
+      const moved = Math.max(Math.hypot(single.s.x - orig.geometry.start.x, single.s.y - orig.geometry.start.y),Math.hypot(single.e.x - orig.geometry.end.x,single.e.y - orig.geometry.end.y)) > 1e-4;
       if (!moved) continue; // Keep untouched single native LINE in-place!
     }
-    if (!opts.enableLines && run.segIndices.length > 1) continue;
+    if (!opts.enableLines) continue;
     const fit = fitLineTLS(run.pts);
     if (fit && fit.maxErr <= (Number(opts.collinearOffsetTol) || 0.08)) {
       createdSpecs.push({
@@ -331,4 +333,25 @@ export function analyzeOcrConversion(docOrEntities, userOptions = {}) {
     textCandidates: handledWords,
     stats,
   };
+}
+
+// Keep the same public API and aggregate counts across compatible partitions.
+export function analyzeOcrConversion(docOrEntities,userOptions={}){
+ const entities=Array.isArray(docOrEntities)?docOrEntities:(docOrEntities?.entities||[]);
+ const lines=entities.filter(e=>e&&!e.state?.deleted&&e.type==='LINE');
+ const {groups,retained}=partitionPlanarLines(lines);
+ const output=analyzePlanarPartition([],userOptions);
+ for(const group of groups){
+  const r=analyzePlanarPartition(group,userOptions);
+  output.sourceEntityIds.push(...r.sourceEntityIds);output.createdSpecs.push(...r.createdSpecs);output.textCandidates.push(...r.textCandidates);
+  for(const k of Object.keys(output.stats))if(k!=='reductionPct')output.stats[k]+=r.stats[k]||0;
+ }
+ output.stats.inputLineCount=lines.length;
+ output.stats.outputEntityCount=lines.length-output.sourceEntityIds.length+output.createdSpecs.length;
+ output.stats.reductionPct=lines.length?Number((100*(lines.length-output.stats.outputEntityCount)/lines.length).toFixed(1)):0;
+ output.retainedNonPlanarIds=retained;
+ output.stats.retainedNonPlanarCount=retained.length;
+ output.stats.partitionCount=groups.length;
+ output.warnings=retained.length?[retained.length+' nonplanar or invalid LINE records retained unchanged']:[]; 
+ return output;
 }
