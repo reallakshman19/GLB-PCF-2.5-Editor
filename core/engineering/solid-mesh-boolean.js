@@ -1,5 +1,6 @@
 import {authoredShellGroups} from './closed-shell-containment.js';
 import {materialShells,closedMaterialVolume,separatedShellBounds} from './material-shell-topology.js';
+import {separatedByMaterialPlane} from './material-plane-separation.js';
 import {booleanBoundaryPolygons} from './mesh-boolean-bsp.js';
 import {conformBooleanBoundary,orientedClosedIndices,indexMaterialBoundaries} from './mesh-boolean-output.js';
 import {materialBoundaryAreas,measuredBoundaryAreas} from './material-boundary-areas.js';
@@ -15,9 +16,13 @@ export function solidMeshBoolean(a,b,operation,{tolerance=1e-7,maxWork=2000000,m
  try{
   const A=materialShells(groupsA.map(g=>local(g,origin)),ctx),B=materialShells(groupsB.map(g=>local(g,origin)),ctx),left=A.rows,right=B.rows,av=A.volume,bv=B.volume;
   if(!(av>tolerance**3&&bv>tolerance**3))return unresolved('Input shell has unresolved material volume');
-  // Strictly positive authored AABB separation proves disjointness.
-  // Keep those validated shells separate, regardless of welding tolerance.
-  const disjoint=separatedShellBounds(A.bounds,B.bounds,0),boundaries=operation==='intersection'?[]:operation==='difference'?A.boundaries:[...A.boundaries,...B.boundaries];
+  // AABB or a strict global projection gap certifies physical separation.
+  // Limit optional proof work to a quarter of the remaining existing budget;
+  // inconclusive cases continue through the original BSP path.
+  const proofBudget=Math.floor((maxWork-work)/4);let proofWork=0;
+  const disjoint=separatedShellBounds(A.bounds,B.bounds,0)||separatedByMaterialPlane(left,right,A.bounds,B.bounds,n=>{
+   if(proofWork+n>proofBudget)return false;proofWork+=n;ctx.consume(n);return true;
+  }),boundaries=operation==='intersection'?[]:operation==='difference'?A.boundaries:[...A.boundaries,...B.boundaries];
   const mesh=disjoint?indexMaterialBoundaries(boundaries,ctx):conformBooleanBoundary(booleanBoundaryPolygons(left,right,operation,ctx),ctx);
   if(!orientedClosedIndices(mesh.indices))return unresolved('Boolean boundary did not resolve to a closed oriented mesh; source geometry retained');
   const faces=[];for(let i=0;i<mesh.indices.length;i+=3)faces.push({points:mesh.indices.slice(i,i+3).map(id=>mesh.points[id])});

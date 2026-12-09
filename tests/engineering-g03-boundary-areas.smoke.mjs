@@ -57,3 +57,44 @@ test('G03RC GF02 invalid source retains authored mesh without inventing area',()
  const c=assembly([{...cavity(),indices:cavity().indices.slice(0,-3)}]),r=supportSolidAssembly(c,{mesh:true});assert.equal(r.closed,false);assert.ok(r.positions.length>0);assert.equal(r.externalAreaM2,null);assert.equal(r.totalBoundaryAreaM2,null);
  const q=componentQuantities({type:'PIPE',geometry:{ep1:p(),ep2:p(1000),odMm:100,wallThicknessMm:5},attributes:{}});close(q.pipingLateralAreaM2,Math.PI*.1);assert.equal(q.supportExteriorAccessibleAreaM2,null);
 });
+
+ // IR-S2-01: rotate the same physical clearance without changing the oracle.
+const rotatedBox=(x,angle,origin=[0,0,0])=>box(x).map(({points})=>({points:points.map(([u,v,w])=>[u*Math.cos(angle)-v*Math.sin(angle)+origin[0],u*Math.sin(angle)+v*Math.cos(angle)+origin[1],w+origin[2]])}));
+for(const angle of [Math.PI/6,Math.PI/4,Math.PI/3])for(const tolerance of [1e-8,1e-7,1e-6])test('IR-S2-01 CF01 rotated positive clearance '+angle+' '+tolerance,()=>{
+ const a=rotatedBox(0,angle),b=rotatedBox(1+tolerance/2,angle);
+ for(const [op,volume,area,shells] of [['union',2,12,2],['intersection',0,0,0],['difference',1,6,1]]){
+  const r=solidMeshBoolean(a,b,op,{tolerance,maxWork:20000000});assert.ok(r.complete,r.warning);
+  close(r.volumeM3,volume);close(r.totalBoundaryAreaM2,area);
+  assert.equal(r.boundaryWarnings.length,0);assert.equal(r.indices.length?authoredShellGroups(rows(r),tolerance).length:0,shells);
+ }
+});
+test('IR-S2-01 CF02 contact and penetration must not be certified as separated',()=>{
+ const tolerance=1e-7,angle=Math.PI/4;
+ for(const gap of [-tolerance/2,0]){
+  const r=solidMeshBoolean(rotatedBox(0,angle),rotatedBox(1+gap,angle),'union',{tolerance,maxWork:20000000});
+  assert.ok(r.complete,r.warning);close(r.volumeM3,2+gap);close(r.totalBoundaryAreaM2,10+4*gap);
+  assert.equal(authoredShellGroups(rows(r),tolerance).length,1);
+ }
+ const nested=solidMeshBoolean(box(0,3),box(0),'difference',{tolerance,maxWork:20000000});
+ assert.ok(nested.complete,nested.warning);close(nested.volumeM3,26);close(nested.exteriorAccessibleAreaM2,54);close(nested.enclosedCavityAreaM2,6);
+});
+test('IR-S2-01 CF03 translated and reordered operands retain two physical boundaries',()=>{
+ const angle=Math.PI/4,origin=[1000,-1000,1000],a=rotatedBox(0,angle,origin),b=rotatedBox(1.00000005,angle,origin);
+ for(const [x,y] of [[a,b],[b.slice().reverse(),a.slice().reverse()]]){
+  const r=solidMeshBoolean(x,y,'union',{tolerance:1e-7,maxWork:20000000});assert.ok(r.complete,r.warning);
+  close(r.volumeM3,2);close(r.totalBoundaryAreaM2,12);assert.equal(authoredShellGroups(rows(r),1e-7).length,2);
+ }
+});
+test('IR-S2-01 GF01 rotated physical support quantity and native mesh agree',()=>{
+ const angle=Math.PI/6,offset=1000.00005,dir=p(Math.cos(angle),Math.sin(angle));
+ const a={...part('a'),direction:dir},b={...part('b'),direction:dir,originMm:p(offset*dir.x,offset*dir.y)};
+ const c=assembly([a,b]),r=supportSolidAssembly(c,{mesh:true,precision:Float64Array}),q=componentQuantities(c,{solidAssembly:r}),s=supportScheduleRecord(c,{solidAssembly:r});
+ assert.ok(r.closed,r.materialWarnings.join('; '));close(r.metalVolumeM3,2);close(r.totalBoundaryAreaM2,12);close(q.supportExteriorAccessibleAreaM2,12);close(s.totalBoundaryAreaM2,12);close(r.modeledMetalMassKg,15700);
+ const graph=pcfComponentsToCeg([c]).graph,d=physicalDxfMesh(Object.values(graph.components)[0],graph,{});
+ const native={positions:d.vertices.flatMap(v=>[v.x*.001,v.y*.001,v.z*.001]),indices:d.indices};
+ assert.equal(authoredShellGroups(rows(native),1e-7).length,2);
+});
+test('IR-S2-01 GF02 ordinary disjoint and invalid source remain distinct',()=>{
+ const r=solidMeshBoolean(box(0),box(2),'union');assert.ok(r.complete,r.warning);close(r.volumeM3,2);close(r.totalBoundaryAreaM2,12);
+ const invalid=solidMeshBoolean(box(0).slice(1),box(2),'union');assert.equal(invalid.complete,false);assert.equal(invalid.volumeM3,null);
+});
