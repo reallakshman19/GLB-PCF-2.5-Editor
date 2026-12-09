@@ -10,10 +10,10 @@
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
 | Reviewed HEAD | 7f4d0c017dde81a661c49439e2d3a0ef61ea95f0 (10 new/changed tested blobs matched) |
-| Current stage | IR-G2-01 integrated proposal-authority correction committed; CI pending |
+| Current stage | IR-G2-01 CI reconciled; dense authority representation optimization under measured evaluation |
 | Last completed stage | IR-G2-01 production implementation, 19/19 targeted, 15/15 scale cases, 4/4 native modes, 3/3 history scales |
 | Engineering | Four priority streams reconciled; incident tolerance halo and mutable mesh transport defect survive; structural locality, peak memory and shared union reuse incomplete |
-| Validation | IR-G2-01 targeted 19/19; prior 14/14 transaction cases, 3/3 references, 4/4 native exports byte-identical; 15/15 scale cases; fresh full CI pending |
+| Validation | IR-G2-01 targeted 19/19 and exact-code CI 4/4 on both revisions; 338/339 integrated native, 343/343 runtime, desktop 4/4 |
 | Current blocker | None operational; review findings require correction, not new gates. Owner deferred mobile verification |
 | Exact next action | Inspect new exact-code CI logs and reconcile fresh desktop/macro coverage; Owner disposition, no merge |
 
@@ -56,12 +56,12 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 | OCR-R05G-A native transaction authority and ordered history | P0 | VALIDATED | Final | 12/12 new tests, 3 native scales, 4 P132 modes; exact source provenance |
 | OCR-R05G-B preview/apply memory | P1 | IMPLEMENTED | Final | 15 workloads complete; application history improved, dense RSS/latency regression disclosed; Owner/IR disposition |
 
-| IR-G2-01 shared proposal authority | P0 | IMPLEMENTED | G2 | 19/19 targeted, 4/4 native modes, 15/15 scale; exact-code CI pending |
+| IR-G2-01 shared proposal authority | P0 | VALIDATED | G2 | 19/19 targeted, 4/4 native modes, 15/15 scale, exact-code CI 4/4 |
 
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
 |---|---|---|---|---|---|
-| IR-G2-01 | Defect | P0 | IMPLEMENTED | Unbound output/proof/semantic proposal at native mutation boundary; targeted correction passes, exact-code CI pending | Yes |
+| IR-G2-01 | Defect | P0 | VALIDATED | Unbound output/proof/semantic proposal corrected; 19/19 targeted and exact-code CI 4/4 | Yes |
 | RISK-G2-02 | Risk | P1 | ACCEPTED | Dense authority memory overhead, 1070MiB median vs prior 982MiB; bounded advisory optimization | Yes |
 | IR-D2-01 | Defect | P0 | VALIDATED | Four cross-context authored junction cases lose two outgoing rays | Yes |
 | IR-D2-02 | Defect | P0 | DEFERRED | 15/15 complete; dense 100k 9.794s/883MiB residual and regression, bounded roadmap subject to Owner/IR | No |
@@ -563,3 +563,7 @@ Owner directed continuation after the historical reconciliation, PR comment 7553
 
 ## IR-G2-01 — Stage 2 corrective implementation and local evidence
 Production 7f4d0c017dde81a661c49439e2d3a0ef61ea95f0, parent 836acf124ca908009e3bda5f4b90639b411da621, all 10 tested Git blob identities verified before atomic branch lease update. Existing direct analyzer/macro and matched worker client register exact proposal values in a private WeakMap; transport-only derivation avoids duplicate worker registration. Membership, source values, target metadata, geometry, native attributes, fit tolerance/proof and semantic basis bound without digest collision; trusted worker client matches live worker/request. Detached/altered groups retained with OCR_OUTPUT_AUTHORITY_RETAINED advisory, independent groups continue; live source metadata used for generated output; no silent layer/owner fallback. Internal JS integrity contract, not adversarial same-realm sandbox, no new engineering threshold. 19/19 new tests incl 6 critical families in both Replace/Archive, valid/stale and no-op, real 3300-source/1100-proposal compact worker transport and 1 invalid group. First harness raw tag circular reference corrected by projecting native group code/value pairs, not production workaround. Prior independent 14/14 native transaction and 3/3 reference controls pass; four private native modes SHA identical to R05G and exact history. History 2k/8k/16k: preview 173/604/974ms, apply 57/186/336ms, undo 13/46/100ms, redo 12/49/103ms, peak RSS 111/220/323MiB; exact order/bytes. 15/15 scale: source counts/geometry samples unchanged. Sparse 1k/16k/100k 158/801/3136ms; junction 168/847/4498; parallel 120/594/3292; curve-stroke 289/1324/7246; dense 226/2261/9677. Dense 100k three seeds 9677/11011/9905ms, 1069/1070/1078MiB; median 9905ms/1070MiB, prior 9652ms/982MiB, noncontemporaneous observations. Initial duplicated worker registration 11421ms/1126MiB; optimized as above. Dense input still produces nearly one-for-one replacements; no new runtime cap. Fresh full repository suite, actual macro/browser UI not locally executed (partial source checkout, local browser navigation previously denied); CI pending, no claim of full production closure. Reviewer now corrective contributor, not fresh IR. No merge or deployment. Next: exact-code CI/native macro and desktop workflow logs (4 workflows, 4 desktop OCR scenarios, new 19 assertions); then Owner disposition and dense workload profiling (16k/100k x 3 seeds) rather than additional tolerance or special-case patches.
+
+
+## IR-G2-01 exact-code CI reconciliation and RISK-G2-02 optimization intent (2026-12-09)
+Production 7f4d0c017dde81a661c49439e2d3a0ef61ea95f0 and report-only c213f79c9ffb7f35fc47ee4b7cf9c208be423240: all four workflows pass on both, 10 executed job logs inspected. CAD jobs 148374736712 and 148375331623 integrated 338/339, 0 fail, one private P132 skip; 19/19 new output authority tests each. Runtime 281+62=343/343 each; Windows D-drive Chromium desktop OCR 4/4 and existing mobile 4/4 each, jobs 148374736853 and 148375332292. Pages package success, publish skipped. Fresh independent end-to-end UI not claimed. Owner authorized memory follow-up, same PR, no merge. Investigate exact authority representation; retain complete source/output/proof/semantic equality, avoid weakening checks, tolerance change or extra workers. Local experiment uses bounded per-batch compact typed value snapshots and exact schema comparison, not a hash. Compare current commit and experiment at 16k/100k with three identical deterministic seeds, repeat 19 authority tests plus numeric/shape equality falsifiers, 4 private native modes, history. Adopt only if evidence supports improvement; no operational gate. If not worthwhile, retain current production and document measured tradeoff. Contributor self-review.
