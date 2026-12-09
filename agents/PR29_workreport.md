@@ -10,12 +10,12 @@
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
 | Reviewed HEAD | 1c0f8b081a9b3fa7faa0ee699e4a9f7be4c75580 (producer code inspected; subsequent report-only commit preserves code) |
-| Current stage | OnBoard IR Stage 2 — independent candidate reconciliation, corrective scope identified |
+| Current stage | ROI-A first integrated production correction (Owner authorized); broader ROI-A and ROI-B remain |
 | Last completed stage | Stage 1 native return #issuecomment-7528214617; Stage 2 exact-head source-function numerical replay |
 | Engineering | Four priority streams reconciled; incident tolerance halo and mutable mesh transport defect survive; structural locality, peak memory and shared union reuse incomplete |
 | Validation | Exact producer head runtime/Windows/CAD/Phase/package checks successful; independent direct module cases below; full application independent replay NOT_RUN |
-| Current blocker | No operational gate; production corrections require separate Owner authorization per Stage 2 assignment; independent full-app checkout unavailable in current sandbox |
-| Exact next action | Owner authorizes cohesive A/B and C/D corrective batches on PR29; execute full three-level and mixed-model benchmarks, no merge |
+| Current blocker | No operational gate; exact-head browser and full suite pending CI |
+| Exact next action | Review exact-head CI; continue versioned cross-worker reuse, scoped capture and rendering; no merge |
 
 ### Handover in 60 seconds
 Stage 1 was recorded before candidate inspection. Exact producer head 1c0f8b08 remains open; original crossing shell and independently derived heterogeneous union cases pass direct function replay, but the 8× tolerance halo misses a real crossing and same-object geometry mutation sends stale worker coordinates. Canonical transport supports sparse deltas; structural topology and inline group changes can still scan/rebuild widely. Worker release bounds retained raw mesh after analysis, not peak memory. Next: Owner-authorized production corrections to geometry semantics, asset versions, dependency publication and bounded working memory. No new operational gate or merge. Full browser/native/scaling verification remains unexecuted independently.
@@ -341,3 +341,9 @@ https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48135375498 co
 ### Next two substantive engineering tasks
 1. With Owner authorization, A/B cohesive correction: incident robust predicate, explicit degenerate/output topology semantics, contributor-level material ownership and shared versioned union result; rerun all 12+ independent geometry/ownership challenges including acute and large-coordinate cases. Prefer reuse existing kernels to duplicate Boolean engine or tolerance inflation.
 2. C/D cohesive correction: canonical transaction delta through contact capture, link/asset version semantics, direct pair lookup, bounded transport/worker working memory/cancellation. Validate 6 model scales, 100-cycle retention, 3 review levels and exact-head CI; prefer actual integrated performance to more isolated test counts. New reviewer changes are SELF_REVIEW, not independent acceptance. No new PR, no merge.
+
+
+## ROI-A — authorized first production increment
+Parent c58d2524f66c79417a47c00c390544bf092464f7. Owner authorized high-ROI implementation on existing PR29. Incident shared-vertex intersection uses angular cone intersection rather than a weld halo; collapsed source faces remain authored but cannot silently qualify as closed. Mutable caller-owned mesh transport compares exact arrays; detached capture-owned buffers retain identity. Heterogeneous ownership cells record contributing part IDs and material conflicts; inventory computes each heterogeneous solid once and supplies quantities and support schedule. No new runtime approval gate, no merge.
+
+Direct source-module verification (proposed source, V8): 18/18 checks passed including 100 add/delete cycles. Full Node and Windows regression and integrated support tests via exact-head CI pending. SELF_REVIEW, not independent IR acceptance. Cross-worker shared geometry, cavity area, bounded peak memory, upstream structural delta optimization and ROI-B remain open. Caller-owned mutable mesh comparison retains weakly owned comparison copies; capture-owned paths avoid them.

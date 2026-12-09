@@ -14,7 +14,7 @@ const nonnegative=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
 const distance=(a,b)=>finite(a)&&finite(b)?Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z):null;
 export const QUANTITY_FIELDS=['metalVolumeM3','capacityM3','externalAreaM2','pipingLateralAreaM2','supportExposedAreaM2','insulationVolumeM3','modeledMetalMassKg','dryMassKg','contentsMassKg','insulationMassKg','operatingMassKg'];
-export function componentQuantities(c){
+export function componentQuantities(c,{solidAssembly}={}){
  const a=c.attributes||{},g=c.geometry||{},q=Object.fromEntries(QUANTITY_FIELDS.map(k=>[k,null]));
  const density=positive(a['MATERIAL-DENSITY-KG-M3']),fluid=nonnegative(a['FLUID-DENSITY-KG-M3']),insDensity=positive(a['INSULATION-DENSITY-KG-M3']),thickness=nonnegative(a['INSULATION-THICKNESS']);
  const explicitMass=nonnegative(a['DRY-MASS-KG']);let assembly=null;
@@ -52,7 +52,7 @@ export function componentQuantities(c){
    }
   }
  }else if(c.type==='SUPPORT'){
-  assembly=supportAssembly(c)||supportPrism(c)||supportSolidAssembly(c);if(assembly){q.metalVolumeM3=assembly.metalVolumeM3;q.externalAreaM2=assembly.externalAreaM2;}
+  assembly=supportAssembly(c)||supportPrism(c)||(solidAssembly===undefined?supportSolidAssembly(c):solidAssembly);if(assembly){q.metalVolumeM3=assembly.metalVolumeM3;q.externalAreaM2=assembly.externalAreaM2;}
   const plate=supportPlateProfile(c);if(plate){const {length:l,width:w,thickness:t}=plate;q.metalVolumeM3=l*w*t/1e9;q.externalAreaM2=2*(l*w+l*t+w*t)/1e6;}
  }
  const fitting=fittingQuantities(c);if(fitting)Object.assign(q,fitting);

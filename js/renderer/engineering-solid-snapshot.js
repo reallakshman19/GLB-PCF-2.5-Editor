@@ -1,3 +1,4 @@
+import {markCaptureOwnedGeometry} from '../../core/engineering/solid-snapshot-delta.js';
 import {createContactTopology} from '../../core/engineering/authored-port-index.js';
 import {pipeInnerRatio} from '../../core/engineering/physical-dimensions.js';
 import {insulationSolid,insulationRecordId} from './engineering-insulation-solid.js';
@@ -65,6 +66,9 @@ export async function captureSolidContactSnapshot(components,domain,referenceRoo
    }
   }
  }finally{pipeIds.clear();for(const g of jacketCache.values())g.dispose();jacketCache.clear();}
+ // Detached capture allocations are immutable by ownership contract. Worker
+ // transport copies them and subsequent capture never writes their arrays.
+ geometries.forEach(markCaptureOwnedGeometry);
  return {geometries,entities,excluded,warnings,connectionPairs:topology.connectionPairs};
 }
 export function solidSnapshotTransfers(snapshot){return snapshot.geometries.flatMap(g=>[g.positions.buffer,...(g.indices?[g.indices.buffer]:[])]);}

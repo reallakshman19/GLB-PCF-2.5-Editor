@@ -43,3 +43,12 @@ test('G03D4 GF04 geometry packet uses actual solid assembly result, local origin
  assert.equal(r.volumeEligible,true);assert.deepEqual(r.geometries[0].positions,s.positions);assert.deepEqual(r.geometries[0].indices,s.indices);assert.deepEqual(r.parts[0].matrix.slice(12,15),[2,3,1]);
  const bad=buildSolidGeometryPacket([assembly([part('a',0),part('b',50)],{supportUnionMaxWork:1})],{}, {render:true}).records[0];assert.equal(bad.volumeEligible,false);assert.ok(bad.geometries[0].positions.length);
 });
+
+test('ROI-A support ownership retains contributors, counts overlap once and shares schedule/quantity result',()=>{
+ const c=assembly([part('a',0),part('b',50,'AL',2700)]),a=supportSolidAssembly(c);
+ assert.equal(a.closed,true);assert.equal(a.ownershipCells.length,3);
+ close(a.ownershipCells.reduce((n,r)=>n+r.volumeM3,0),.0003);
+ const overlap=a.ownershipCells.find(r=>r.partIds.length===2);assert.deepEqual(overlap.partIds,['a','b']);assert.equal(overlap.conflict,true);assert.equal(overlap.massKg,null);close(overlap.volumeM3,.0001);
+ const s=supportScheduleRecord(c,{solidAssembly:a}),q=componentQuantities(c,{solidAssembly:a});
+ assert.deepEqual(s.ownershipCells,a.ownershipCells);close(q.metalVolumeM3,a.metalVolumeM3);assert.equal(q.dryMassKg,null);
+});

@@ -14,7 +14,7 @@ export function closedShellGroups(triangles,tolerance=1e-7){
  function vertex(p){const q=p.map((v,i)=>Math.floor((v-origin[i])/tolerance));for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){const k=[q[0]+x,q[1]+y,q[2]+z].join(',');for(const id of vertices.get(k)||[])if(Math.hypot(...sub(points[id],p))<=tolerance)return id;}const id=points.length,k=q.join(',');points.push(p);if(!vertices.has(k))vertices.set(k,[]);vertices.get(k).push(id);return id;}
  for(const face of triangles){
   if(face.points.length!==3||face.points.some(p=>p.length!==3||!p.every(Number.isFinite)))return null;
-  const ids=face.points.map(vertex);if(new Set(ids).size<3)continue;
+  const ids=face.points.map(vertex);if(new Set(ids).size<3)return null;
   const i=parents.length;parents.push(i);faces.push(face);
   for(let k=0;k<3;k++){
    const a=ids[k],b=ids[(k+1)%3],key=Math.min(a,b)+':'+Math.max(a,b),sign=a<b?1:-1,old=edges.get(key);

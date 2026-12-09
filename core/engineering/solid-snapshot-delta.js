@@ -1,18 +1,24 @@
 // Acknowledged worker snapshot transport; never detach capture-owned buffers.
-// Sender retains IDs, reference counts and compact signatures, not mesh arrays.
+// Detached capture-owned buffers retain identity; other caller-owned buffers
+// use exact comparison, including indices and bounds. No hash collisions.
+const owned=new WeakSet();
+export function markCaptureOwnedGeometry(g){owned.add(g);return g;}
+const same=(a,b)=>a==null||b==null?a==null&&b==null:a.length===b.length&&a.every((v,i)=>Object.is(v,b[i]));
+const remember=(g,id)=>owned.has(g)?{id,owned:true}:{id,positions:g.positions.slice(),indices:g.indices?.slice()??null,bounds:g.bounds?.slice()??null};
+const unchanged=(g,p)=>p&&(p.owned&&owned.has(g)||!p.owned&&same(g.positions,p.positions)&&same(g.indices,p.indices)&&same(g.bounds,p.bounds));
 export class SnapshotDeltaEncoder{
  constructor(){this.ids=new WeakMap();this.next=0;this.revision=0;this.entities=new Map();this.references=new Map();this.assets=new Map();}
  prepare(snapshot){
   const partial=snapshot.canonicalDelta===true,seen=new Set(),addedAssets=[],transfer=[],upserts=[],updates=new Map(),changes=new Map(),removed=new Set(snapshot.removedEntityIds||[]);
   for(const e of snapshot.entities){if(seen.has(e.id))return null;seen.add(e.id);removed.delete(e.id);}
   if(!partial)for(const id of this.entities.keys())if(!seen.has(id))removed.add(id);
-  const count=(id,n)=>changes.set(id,(changes.get(id)||0)+n),stagedAssets=new Set();
+  const count=(id,n)=>changes.set(id,(changes.get(id)||0)+n),stagedAssets=new Set(),preparedIds=new WeakMap();
   for(const e of snapshot.entities){
    const entry={...e,parts:e.parts.map(p=>{
-    const g=snapshot.geometries[p.geometry];let id=this.ids.get(g);
-    if(!id){id='mesh-'+ ++this.next;this.ids.set(g,id);}
+    const g=snapshot.geometries[p.geometry];let id=preparedIds.get(g);
+    if(!id){const prior=this.ids.get(g);if(unchanged(g,prior))id=prior.id;else{id='mesh-'+ ++this.next;this.ids.set(g,remember(g,id));}preparedIds.set(g,id);}
     if(!this.assets.has(id)&&!stagedAssets.has(id)){
-     stagedAssets.add(id);const copy={...g,positions:g.positions.slice(),indices:g.indices?.slice()??null};addedAssets.push([id,copy]);transfer.push(copy.positions.buffer);if(copy.indices)transfer.push(copy.indices.buffer);
+     stagedAssets.add(id);const copy={...g,positions:g.positions.slice(),indices:g.indices?.slice()??null,bounds:g.bounds?.slice()??null};addedAssets.push([id,copy]);transfer.push(copy.positions.buffer);if(copy.indices)transfer.push(copy.indices.buffer);
     }
     return {...p,geometry:id};
    })};

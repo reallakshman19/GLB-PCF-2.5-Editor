@@ -1,3 +1,4 @@
+import {supportSolidAssembly} from '../../geometry/support-solid-assembly.js';
 import {physicalInventoryGroup,nominalFromPhysical} from './inventory-grouping.js';
 import {supportScheduleRecord} from './support-schedule.js';
 import {componentQuantities,QUANTITY_FIELDS} from './engineering-quantities.js';
@@ -6,7 +7,7 @@ import {routeAppendChange} from './route-append-change.js';
 import {localRouteChange} from './route-dependencies.js';
 import {applyRouteRecordDelta} from './route-record-delta.js';
 const present=v=>v!==undefined&&v!==null&&v!=='';
-function addComponent(buckets,c){
+function addComponent(buckets,c,solidAssembly){
  const a=c.attributes||{},g=c.geometry||{},type=String(c.type||'UNKNOWN');
  if(type==='GUIDE'||type==='LINE_GUIDE'||type==='SPLINE_GUIDE'||type==='DERIVED-SOLID')return;
  const row=physicalInventoryGroup(c);
@@ -14,7 +15,7 @@ function addComponent(buckets,c){
  let current=buckets.get(key);
  if(!current){current={...row,count:0,lengthMm:0,unresolved:0,...Object.fromEntries(QUANTITY_FIELDS.map(k=>[k,0])),known:Object.fromEntries(QUANTITY_FIELDS.map(k=>[k,0]))};buckets.set(key,current);}
  current.count++;
- const q=componentQuantities(c);for(const k of QUANTITY_FIELDS)if(q[k]!==null){current[k]+=q[k];current.known[k]++;}
+ const q=componentQuantities(c,{solidAssembly});for(const k of QUANTITY_FIELDS)if(q[k]!==null){current[k]+=q[k];current.known[k]++;}
  if(type==='PIPE'&&g.ep1&&g.ep2)current.lengthMm+=Math.hypot(g.ep2.x-g.ep1.x,g.ep2.y-g.ep1.y,g.ep2.z-g.ep1.z);
  if(c.metadata?.warnings?.length||a['ENGINEERING-WARNING']||(type==='PIPE'&&(!g.ep1||!g.ep2)))current.unresolved++;
 }
@@ -29,7 +30,7 @@ export class EngineeringInventory{
    if(!old.count)target.delete(key);
   }
  }
- contribution(components,supports=null,remove=false){const rows=new Map();for(const c of components){addComponent(rows,c);if(supports&&c.type==='SUPPORT'){if(remove)supports.delete(c.id);else supports.set(c.id,supportScheduleRecord(c));}this.work.projectedComponents++;}return rows;}
+ contribution(components,supports=null,remove=false){const rows=new Map();for(const c of components){const solidAssembly=c.type==='SUPPORT'&&c.geometry?.supportProfile==='SOLID_ASSEMBLY'?supportSolidAssembly(c):undefined;addComponent(rows,c,solidAssembly);if(supports&&c.type==='SUPPORT'){if(remove)supports.delete(c.id);else supports.set(c.id,supportScheduleRecord(c,{solidAssembly}));}this.work.projectedComponents++;}return rows;}
  apply(id,rows){
   const previous=this.groups.get(id);if(previous)this.accumulate(this.buckets,previous,-1);
   if(!rows){this.groups.delete(id);return;}

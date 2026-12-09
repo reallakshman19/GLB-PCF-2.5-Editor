@@ -68,12 +68,18 @@ function compute(p){
  }
  const volume=regions.reduce((s,r)=>s+r.volume,0);
  if(Math.abs(volume-union.volume)>Math.max(eps,union.volume*1e-7))throw Error('Support material partition does not reconcile with union boundary');
- const accounting=createAssemblyMaterialAccounting();for(const r of regions)accounting.add(r.owners,r.volume);
+ const accounting=createAssemblyMaterialAccounting(),ownership=new Map();
+ for(const r of regions){
+  accounting.add(r.owners,r.volume);
+  const partIds=r.owners.map(o=>o.id).sort(),key=JSON.stringify(partIds),first=r.owners[0],conflict=r.owners.some(o=>o.material!==first.material||o.density!==first.density);
+  let cell=ownership.get(key);if(!cell){cell={partIds,material:conflict?null:first.material,densityKgM3:conflict?null:first.density,conflict,volumeM3:0,massKg:conflict||first.density===null?null:0};ownership.set(key,cell);}
+  cell.volumeM3+=r.volume;if(cell.massKg!==null)cell.massKg+=r.volume*cell.densityKgM3;
+ }
  const mesh=union.mesh||union;
- return {metalVolumeM3:union.volume,externalAreaM2:area(union.rows),...accounting.result(),parts:p.records.length,work:p.maxWork-remaining,origin:p.origin,positions:new Float32Array(mesh.positions),indices:new Uint32Array(mesh.indices),closed:true,basis:'authored heterogeneous prism and indexed mesh union; material partition owned once'};
+ return {metalVolumeM3:union.volume,externalAreaM2:area(union.rows),...accounting.result(),ownershipCells:[...ownership.values()].sort((a,b)=>JSON.stringify(a.partIds).localeCompare(JSON.stringify(b.partIds))),parts:p.records.length,work:p.maxWork-remaining,origin:p.origin,positions:new Float32Array(mesh.positions),indices:new Uint32Array(mesh.indices),closed:true,basis:'authored heterogeneous prism and indexed mesh union; material partition owned once'};
 }
 export function supportSolidAssembly(c,{mesh=false}={}){
  const p=sourceParts(c);if(!p)return null;
  try{const result=compute(p);if(mesh)return result;const {positions,indices,...q}=result;return q;}
- catch(e){return {metalVolumeM3:null,externalAreaM2:null,modeledMetalMassKg:null,materialBreakdown:[],materialWarnings:[e.message+'; authored part geometry retained, physical union unresolved'],conflictVolumeM3:null,unknownDensityVolumeM3:null,parts:p.records.length,...(mesh?{...concatenate(p.records),origin:p.origin,closed:false,basis:'unresolved support union; authored individual part geometry'}:{})};}
+ catch(e){return {metalVolumeM3:null,externalAreaM2:null,modeledMetalMassKg:null,materialBreakdown:[],ownershipCells:[],materialWarnings:[e.message+'; authored part geometry retained, physical union unresolved'],conflictVolumeM3:null,unknownDensityVolumeM3:null,parts:p.records.length,...(mesh?{...concatenate(p.records),origin:p.origin,closed:false,basis:'unresolved support union; authored individual part geometry'}:{})};}
 }

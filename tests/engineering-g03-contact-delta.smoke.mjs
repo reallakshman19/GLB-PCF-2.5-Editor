@@ -112,3 +112,13 @@ test('G03E4 IR01 omitted retirement leaves revision and shared ownership unchang
  assert.throws(()=>store.apply({...q.delta,retired:[]}),/must be retired/);assert.equal(store.revision,1);assert.equal(store.references.get('mesh-1'),2);assert.equal(store.assets.size,1);assert.equal(store.entities.size,2);
  store.apply(q.delta);q.commit();assert.equal(store.revision,2);assert.equal(store.assets.size,0);assert.equal(store.references.size,0);assert.equal(store.entities.size,0);
 });
+
+test('ROI-A mutable mesh coordinates, indices and bounds replace the acknowledged asset; unchanged repeats send no bytes',()=>{
+ const g={positions:new Float64Array([0,0,0,1,0,0,0,1,0]),indices:new Uint32Array([0,1,2]),bounds:[0,0,0,1,1,0]};
+ const encoder=new SnapshotDeltaEncoder(),store=new SnapshotDeltaStore(),publish=()=>{const p=encoder.prepare(snap([entity('a'),entity('b')],[g]));const v=store.apply(p.delta);p.commit();return {p,v};};
+ publish();g.positions[3]=3;g.indices[1]=2;g.indices[2]=1;g.bounds[3]=3;
+ const {p,v}=publish(),id=v.findEntity('a').parts[0].geometry;
+ assert.equal(p.stats.upserts,2);assert.equal(p.stats.newMeshes,1);assert.equal(p.delta.retired.length,1);
+ assert.equal(v.geometries[id].positions[3],3);assert.equal(v.geometries[id].indices[1],2);assert.equal(v.geometries[id].bounds[3],3);
+ assert.equal(store.references.get(id),2);assert.equal(publish().p.stats.transferredBytes,0);
+});

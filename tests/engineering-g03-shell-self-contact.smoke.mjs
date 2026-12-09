@@ -25,3 +25,20 @@ test('G03D4 acute coplanar adjacent triangles and noncoplanar shared edge do not
  const a=[[0,0,0],[1,0,0],[1,1e-5,0]],b=[[0,0,0],[1,0,0],[1,-1e-5,0]],c=[[0,0,0],[1,0,0],[1,1e-5,1e-6]];assert.equal(incidentTrianglesCross(a,b,1e-7),false);assert.equal(incidentTrianglesCross(a,c,1e-7),false);
  const overlap=[[0,0,0],[1,0,0],[.5,5e-6,0]];assert.equal(incidentTrianglesCross(a,overlap,1e-7),true);
 });
+
+test('ROI-A incident crossings below former eight-weld halo, both orders and translated origin',()=>{
+ const eps=1e-7,a=[[0,0,0],[2e-6,0,0],[0,2e-6,0]];
+ for(const b of [[[0,0,0],[3e-7,3e-7,1e-6],[3e-7,3e-7,-1e-6]],[[0,0,0],[5e-7,0,1e-6],[5e-7,0,-1e-6]]]){
+  assert.equal(incidentTrianglesCross(a,b,eps),true);
+  assert.equal(incidentTrianglesCross(b,a,eps),true);
+  const move=t=>t.map(p=>p.map((v,i)=>v+[100,200,300][i]));
+  assert.equal(incidentTrianglesCross(move(a),move(b),eps),true);
+ }
+ const acute=[[0,0,0],[1,1e-5,0],[1,2e-5,0]],other=[[0,0,0],[1,-1e-5,0],[1,-2e-5,0]];
+ assert.equal(incidentTrianglesCross(acute,other,eps),false);
+});
+test('ROI-A collapsed authored face is not silently discarded from a closed source shell',()=>{
+ const rows=fixture();assert.equal(closedShellGroups(rows).length,1);
+ assert.equal(closedShellGroups([...rows,{points:[[0,0,0],[0,0,0],[1,0,0]]}]),null);
+ assert.equal(solidMeshBoolean([...rows,{points:[[0,0,0],[0,0,0],[1,0,0]]}],fixture(false,5),'union').complete,false);
+});
