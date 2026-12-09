@@ -130,6 +130,7 @@ export function createHudCadBridge({
       inputs.endpointGapTol = o.endpointGapTol ?? 0.05;
       inputs.toleranceMode=o.toleranceMode;
       inputs.localScaleFraction=o.localScaleFraction;
+      inputs.curveChordAngleTolDeg=o.curveChordAngleTolDeg;
       inputs.collinearAngleTolDeg = o.collinearAngleTolDeg ?? 1.5;
       inputs.circleFitTol = o.circleFitTol ?? 0.08;
       inputs.textMode = o.textMode || 'ocr-labels';
@@ -317,6 +318,7 @@ export function createHudCadBridge({
       else if (field === 'replaceMode') controller.setOption?.('replaceMode', value === 'Archive' ? 'archive-layer' : 'replace');
       else if (field === 'textMode') controller.setOption?.('textMode', String(value || 'ocr-labels'));
       else if(field==='toleranceMode'&&['fixed','partition','local'].includes(value))controller.setOption?.(field,value);
+      else if(field==='curveChordAngleTolDeg'&&Number(value)>=0&&Number(value)<=180)controller.setOption?.(field,Number(value));
       else if(field==='localScaleFraction'&&Number(value)>0&&Number(value)<=1)controller.setOption?.(field,Number(value));
       else if (field === 'shapeFilter') {
         const v = String(value || 'ALL');

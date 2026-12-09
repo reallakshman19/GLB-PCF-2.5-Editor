@@ -10,13 +10,13 @@
  */
 
 import {partitionOptions,pathOptions,effectiveTolerance,simplifyTolerance,toleranceModes} from './adaptive-tolerances.js';
-import { fitPartialEllipse } from './ordered-conic.js';
+import {classifyOpenPath} from './open-path-classifier.js';
 import { measureSourceDeviation } from './source-deviation.js';
 import { reconstructSelectedPoints } from './selected-points.js';
 import { partitionPlanarLines } from './source-partition.js';
 import { snapAndFilterLines, coalesceOverlappingSegments } from './dedup-and-snap.js';
 import { buildAdjacency, partitionGlyphCandidates, extractGeometricPaths } from './graph-contours.js';
-import { fitLineTLS, fitCircleKasa, fitEllipseAlgebraic, fitRegularPolygon, fitCircularArc, angularCoverageRad, douglasPeucker } from './shape-fitters.js';
+import { fitLineTLS, fitCircleKasa, fitEllipseAlgebraic, fitRegularPolygon, angularCoverageRad, douglasPeucker } from './shape-fitters.js';
 import { groupAndRecognizeGlyphClusters } from './text-stroke-ocr.js';
 
 export const DEFAULT_OCR_OPTIONS = Object.freeze({
@@ -25,6 +25,7 @@ export const DEFAULT_OCR_OPTIONS = Object.freeze({
   localScaleFraction:0.12, // fraction of original chord length, exposed in OCR HUD
   overlapDedupTol: 0.03,
   collinearAngleTolDeg: 1.5,
+  curveChordAngleTolDeg: 15, // maximum original-to-conic chord direction error; HUD configurable
   collinearOffsetTol: 0.04,
   circleFitTol: 0.08,
   ellipseFitTol: 0.12,
@@ -97,7 +98,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
       sourceEntityIds: [],
       createdSpecs: [],
       textCandidates: [],
-      stats: { inputLineCount: 0, overlapCandidates:0, overlapIndexVisits:0, dedupSavedCount: 0, collinearMergedCount: 0, circles: 0, ellipses: 0, arcs: 0, hexagons: 0, polygons: 0, lines: 0, polylines: 0, textLabels: 0, outputEntityCount: 0, reductionPct: 0 },
+      stats: { inputLineCount: 0, curveFallbackCount:0, retainedPathSourceCount:0, overlapCandidates:0, overlapIndexVisits:0, dedupSavedCount: 0, collinearMergedCount: 0, circles: 0, ellipses: 0, arcs: 0, hexagons: 0, polygons: 0, lines: 0, polylines: 0, textLabels: 0, outputEntityCount: 0, reductionPct: 0 },
     };
   }
 
@@ -135,6 +136,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
 
   const stats = {
     inputLineCount: inputLines.length,
+    curveFallbackCount:0,retainedPathSourceCount:0,
     dedupSavedCount: coalescedCount,
     overlapCandidates,overlapIndexVisits,
     collinearMergedCount: 0,
@@ -228,35 +230,13 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
   // 2. Ordered open paths -> native circular/elliptic arc or open polyline
   for (const curve of openSmoothCurves) {
     const meta = representativeMeta(curve.segIndices, segments),fitOpts=pathOptions(opts,meta.sourceIds,byId);
-    const arcFit = opts.enableArcs ? fitCircularArc(curve.pts, fitOpts) : null;
-    if (arcFit) {
-      pushSpec({
-        type: 'ARC',
-        category: 'ARC',
-        geometry: { center: { x: arcFit.cx, y: arcFit.cy, z: arcFit.z }, radius: arcFit.r, startAngle: arcFit.startAngle, endAngle: arcFit.endAngle },
-        attributes: {},
-        ...meta,
-        sourceCount: meta.sourceIds.length,
-        rmsErr: arcFit.rmsErr,
-      },fitOpts);
-      stats.arcs++;
-    } else if(opts.enableEllipses && (curve.ellipseFit=fitPartialEllipse(curve.pts,fitOpts))) {
-      const f=curve.ellipseFit;
-      pushSpec({type:'ELLIPSE',category:'ELLIPSE',geometry:f.geometry,attributes:{},...meta,sourceCount:meta.sourceIds.length,rmsErr:f.rmsErr},fitOpts);
-      stats.ellipses++;
-    } else {
-      const simp = douglasPeucker(curve.pts,simplifyTolerance(fitOpts),false);
-      pushSpec({
-        type: 'LWPOLYLINE',
-        category: 'POLYLINE',
-        geometry: { vertices: simp.map((p) => ({ x: p.x, y: p.y, z: p.z || 0, bulge: 0 })), closed: false, elevation: simp[0]?.z || 0 },
-        attributes: { flags: 0 },
-        ...meta,
-        sourceCount: meta.sourceIds.length,
-        rmsErr: 0,
-      },fitOpts);
-      stats.polylines++;
-    }
+    const {spec,reasons}=classifyOpenPath(curve.pts,meta,byId,fitOpts);
+    if(reasons.length)stats.curveFallbackCount++;
+    if(!spec){stats.retainedPathSourceCount+=meta.sourceIds.length;continue;}
+    pushSpec(spec,fitOpts);
+    if(spec.type==='ARC')stats.arcs++;
+    else if(spec.type==='ELLIPSE')stats.ellipses++;
+    else stats.polylines++;
     markConsumed(meta.sourceIds);
   }
 
@@ -375,6 +355,7 @@ export function analyzeOcrConversion(docOrEntities,userOptions={}){
  output.stats.retainedNonPlanarCount=retained.length;
  output.stats.partitionCount=groups.length;
  output.warnings=retained.length?[retained.length+' nonplanar or invalid LINE records retained unchanged']:[];
+ if(output.stats.retainedPathSourceCount)output.warnings.push(output.stats.retainedPathSourceCount+' original open-path fragments retained after inaccurate reconstruction alternatives');
  if(points.length&&pointResult.retained)output.warnings.push(pointResult.retained+' POINT records retained; select a single planar compatible point set for analytic reconstruction');
  const quality=measureSourceDeviation(output.createdSpecs,new Map([...lines,...points].map(e=>[e.id,e])),opts);
  output.stats.sourceDeviation=quality;

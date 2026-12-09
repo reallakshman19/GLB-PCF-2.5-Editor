@@ -531,6 +531,7 @@ export function buildCadToolViewSpec(snap = {}) {
         ],
         [
           {id:'toleranceMode',label:'Tolerance',type:'select',opts:[{value:'fixed',label:'Fixed'},{value:'partition',label:'Partition adaptive'},{value:'local',label:'Local adaptive'}],val:inputs.toleranceMode||'fixed',flex:2},
+          {id:'curveChordAngleTolDeg',label:'Curve chord °',type:'number',val:String(inputs.curveChordAngleTolDeg??15),min:0,max:180,step:1,flex:1},
           {id:'localScaleFraction',label:'Chord fraction',type:'number',val:String(inputs.localScaleFraction??.12),min:.001,max:1,step:.01,flex:1},
         ],
         [
@@ -552,6 +553,8 @@ export function buildCadToolViewSpec(snap = {}) {
         'Ln / Txt', `${st.lines ?? 0} / ${st.textLabels ?? 0}`,
         'Execution', snap.ocrBusy?'Worker busy':snap.ocrExecutionMode==='worker'?'Worker':'Direct',
         'Overlap pairs', st.overlapCandidates??'—',
+        'Curve fallback', st.curveFallbackCount??'—',
+        'Retained path', st.retainedPathSourceCount??'—',
         'Max dev.', st.sourceDeviation?.max==null?'—':st.sourceDeviation.max.toPrecision(3),
       ];
       actions = [
