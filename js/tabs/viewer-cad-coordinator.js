@@ -141,6 +141,7 @@ export class ViewerCadCoordinator {
       hoverController: this.hoverController, isSpacePanning: () => this._panArbitrator?.isSpacePanning?.() || false,
       standaloneKeyEvents: false,
       onSelectionChange: (ids, entities) => {
+        this.ocrConvertController?.onSelectionChanged();
         renderer?.highlightEntityIds?.(ids);
         this.inspectorController?.renderSelection(entities);
         setViewerStatus(ids.length ? `Selected ${ids.length} entities` : 'Selection cleared', 'idle');

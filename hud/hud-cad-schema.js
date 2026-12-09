@@ -542,10 +542,11 @@ export function buildCadToolViewSpec(snap = {}) {
         ],
       ];
       info = [
-        'In -> Out', st.inputLineCount != null ? `${st.inputLineCount} -> ${st.outputEntityCount} (-${st.reductionPct}%)` : '—',
+        'In -> Out', st.inputEntityCount != null ? `${st.inputEntityCount} -> ${st.outputEntityCount} (-${st.reductionPct}%)` : (snap.ocrBusy?'Analyzing…':'—'),
         'O / Ell', `${st.circles ?? 0} / ${st.ellipses ?? 0}`,
         'Arc / Hex', `${st.arcs ?? 0} / ${st.hexagons ?? 0}`,
         'Ln / Txt', `${st.lines ?? 0} / ${st.textLabels ?? 0}`,
+        'Execution', snap.ocrBusy?'Worker busy':snap.ocrExecutionMode==='worker'?'Worker':'Direct',
       ];
       actions = [
         { label: 'Preview', action: 'cad-ocr-preview' },

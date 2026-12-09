@@ -115,9 +115,11 @@ export function extractGeometricPaths(segments, adj, reservedFlags, opts = {}) {
   const collinearRuns = [];
   const polyChains = [];
 
-  // 1. Pure degree-2 closed cycles (isolated bolt holes, hexagons, octagons, small loops)
+  // 1. A failed degree-two walk cannot be a closed loop from another seed.
+  // Remember it instead of rescanning the remaining open chain quadratically.
+  const cycleVisited=new Uint8Array(segments.length);
   for (let i = 0; i < segments.length; i++) {
-    if (used[i]) continue;
+    if (used[i]||cycleVisited[i]) continue;
     const s0 = segments[i];
     if ((adj.get(s0.ns)?.length || 0) !== 2 || (adj.get(s0.ne)?.length || 0) !== 2) continue;
 
@@ -130,7 +132,7 @@ export function extractGeometricPaths(segments, adj, reservedFlags, opts = {}) {
       const nextIdx = adj.get(cur).find((idx) => idx !== prevSeg);
       if (nextIdx == null) break;
       if (nextIdx === i) { closed = true; break; }
-      if (used[nextIdx]) break;
+      if (used[nextIdx]||cycleVisited[nextIdx]) break;
       used[nextIdx] = 1;
       segList.push(nextIdx);
       const ns = segments[nextIdx];
@@ -143,7 +145,7 @@ export function extractGeometricPaths(segments, adj, reservedFlags, opts = {}) {
       pts.pop();
       closedLoops.push({ segIndices: segList, pts });
     } else {
-      for (const idx of segList) used[idx] = 0;
+      for (const idx of segList) {used[idx] = 0;cycleVisited[idx]=1;}
     }
   }
 

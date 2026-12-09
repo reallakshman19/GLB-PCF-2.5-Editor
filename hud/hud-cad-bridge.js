@@ -137,7 +137,8 @@ export function createHudCadBridge({
       return {
         family, tool, inputs, activeLayer, selectionCount: selCount, prompt,
         ocrStats: controller.plan?.stats || null,
-        stepLabel: controller.plan ? 'Preview' : 'Ready',
+        ocrExecutionMode: controller.executionMode,ocrBusy: controller.busy,
+        stepLabel: controller.busy?'Analyzing':controller.plan?'Preview':'Ready',
       };
     }
 
@@ -310,7 +311,7 @@ export function createHudCadBridge({
     }
     if (family === 'convert' && tool === 'OCR_CONVERT' && controller) {
       inputs[field] = value;
-      if (field === 'scope') controller.setScope?.(value === 'Sel' ? 'selection' : 'all');
+      if (field === 'scope') { controller.setScope?.(value === 'Sel' ? 'selection' : 'all');sync({fromInput:true});return; }
       else if (field === 'replaceMode') controller.setOption?.('replaceMode', value === 'Archive' ? 'archive-layer' : 'replace');
       else if (field === 'textMode') controller.setOption?.('textMode', String(value || 'ocr-labels'));
       else if (field === 'shapeFilter') {
@@ -358,7 +359,7 @@ export function createHudCadBridge({
   function handleAction(action) {
     lastError = null;
     try {
-      executeHudCadAction(action, {
+      const result=executeHudCadAction(action, {
         coordinator,
         snap: getSnapshot(),
         getMacroTerminal,
@@ -368,6 +369,7 @@ export function createHudCadBridge({
         clearField,
         sync,
       });
+      if(result&&typeof result.then==='function')result.catch(err=>{lastError=String(err?.message||err);sync();});
     } catch (err) {
       lastError = String(err?.message || err);
       sync();

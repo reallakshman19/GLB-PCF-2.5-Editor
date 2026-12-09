@@ -10,12 +10,12 @@
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
 | Reviewed HEAD | 1c0f8b081a9b3fa7faa0ee699e4a9f7be4c75580 (producer code inspected; subsequent report-only commit preserves code) |
-| Current stage | ROI-A first integrated production correction (Owner authorized); broader ROI-A and ROI-B remain |
+| Current stage | OCR-R02B independent worker and UI wiring; broader ROI-A and ROI-B remain |
 | Last completed stage | Stage 1 native return #issuecomment-7528214617; Stage 2 exact-head source-function numerical replay |
 | Engineering | Four priority streams reconciled; incident tolerance halo and mutable mesh transport defect survive; structural locality, peak memory and shared union reuse incomplete |
 | Validation | Exact producer head runtime/Windows/CAD/Phase/package checks successful; independent direct module cases below; full application independent replay NOT_RUN |
 | Current blocker | No operational gate; exact-head browser and full suite pending CI |
-| Exact next action | Review exact-head CI; continue versioned cross-worker reuse, scoped capture and rendering; no merge |
+| Exact next action | Verify OCR-R02B exact-head CI and P132 full benchmark, then adaptive reconstruction; no merge |
 
 ### Handover in 60 seconds
 Stage 1 was recorded before candidate inspection. Exact producer head 1c0f8b08 remains open; original crossing shell and independently derived heterogeneous union cases pass direct function replay, but the 8× tolerance halo misses a real crossing and same-object geometry mutation sends stale worker coordinates. Canonical transport supports sparse deltas; structural topology and inline group changes can still scan/rebuild widely. Worker release bounds retained raw mesh after analysis, not peak memory. Next: Owner-authorized production corrections to geometry semantics, asset versions, dependency publication and bounded working memory. No new operational gate or merge. Full browser/native/scaling verification remains unexecuted independently.
@@ -355,3 +355,7 @@ Owner authorized corrective coding after OCR audit at 3507304b1e84065a8b63b664d7
 
 ## OCR-R02A — selected point sets, finite conics and source accuracy
 Parent f2c49156ef4ceb1c6c98b17273e61b871d25ce80, OCR-R01 four workflow completions confirmed. Added isolated endpoint-to-endpoint path extraction, partial ellipse with ordered monotonic angular traversal, circular reversal rejection, explicit selected-only planar POINT analytic fitting, original-source finite-shape endpoint deviation with per-shape advisory and indexed polyline nearest distances. 16/16 direct checks including committed 99-LINE fixture, 10 outputs. External P132 file not published; added executable native parser/session/writer/undo benchmark runner tests/ocr-p132-benchmark.mjs. Full P132 execution and worker/browser integration not yet verified; local clone DNS unavailable. Adaptive per-neighborhood tuning deferred until P132 measurements; no claim of exact conic nearest distance or Hausdorff bound. No merge.
+
+
+## OCR-R02B — cancellable independent analysis and responsive preview
+Parent a8ff28642f56c19a6ef1db038c635ff487721523: four workflows successful. Introduced one reusable module worker per active OCR controller, compact native geometry projection, deterministic request options, revision/document/scope/selection identity, cancellation by actual worker termination, current-plan reuse at apply, stale-result suppression and explicit direct-engine warning on worker failure. HUD awaits only OCR promise actions; activation remains synchronous for tool dispatch, headless direct contract remains supported. Selection and native document changes invalidate pending plans. A visited mask avoids quadratic re-walking open chains in the cycle pass. Direct V8 tests 7/7: 1k and 16k real analytic generated LINE fragments, 4000-edge ordered graph, identity and input isolation. Actual Node worker_threads tests at 1k/16k/100k, actual native session undo/cancel, and browser regression wait for exact-head CI; not yet executed here. Full P132 file stays private and native benchmark remains outstanding. No new runtime approval gate, no merge. The source snapshot copies only relevant authored fields, but transfer and apply/render still run on UI thread; no claim of full latency elimination. Existing coalescing bins can still be quadratic for dense collinear geometry.
