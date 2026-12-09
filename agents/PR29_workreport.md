@@ -9,13 +9,13 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | c07e8e5f90e45e23a79098a1c9da39ddc953147e (Stage 2 independent findings; author role now authorized for R05A) |
-| Current stage | OCR-R05A — Stage 1 implementation plan recorded; production changes next |
+| Reviewed HEAD | 0190259a474a1161ec24fa7bdb0aeb6c50676dc8 (R05A production code) |
+| Current stage | OCR-R05A implemented; exact-head analytical/Owner-source replay complete; CI expectation reconciliation |
 | Last completed stage | OCR Stage 2 independent return #issuecomment-7541617282 |
 | Engineering | Four priority streams reconciled; incident tolerance halo and mutable mesh transport defect survive; structural locality, peak memory and shared union reuse incomplete |
 | Validation | Exact producer head runtime/Windows/CAD/Phase/package checks successful; independent direct module cases below; full application independent replay NOT_RUN |
 | Current blocker | No operational gate; exact-head browser and full suite pending CI |
-| Exact next action | Continuous finite geometry verification, metadata/track preservation, analytical replay; no merge |
+| Exact next action | Rerun full CI on reconciled geometry oracle; native export/reopen/undo benchmark; R05B dense and semantic work |
 
 ### Handover in 60 seconds
 Stage 1 was recorded before candidate inspection. Exact producer head 1c0f8b08 remains open; original crossing shell and independently derived heterogeneous union cases pass direct function replay, but the 8× tolerance halo misses a real crossing and same-object geometry mutation sends stale worker coordinates. Canonical transport supports sparse deltas; structural topology and inline group changes can still scan/rebuild widely. Worker release bounds retained raw mesh after analysis, not peak memory. Next: Owner-authorized production corrections to geometry semantics, asset versions, dependency publication and bounded working memory. No new operational gate or merge. Full browser/native/scaling verification remains unexecuted independently.
@@ -399,3 +399,8 @@ Owner authorized corrective implementation following Stage 2 receipt #issuecomme
 | ISS-OCR-R05-05 | High | DEFERRED | Quadratic dense endpoint clusters; R05B pre-coalesce exact endpoint signatures with lineage |
 
 Validation: replay 8 frozen cases plus seeded long output, near-parallel, extrusion, source metadata, bounded positive/negative chord cases and real P132; native export/undo, full CI and browser checks distinguished from isolated computation. Retain existing native command, worker and adaptive options. Prefer conservative per-path fallback over disabling all conics or globally expanding tolerances. No new global gate. Private fixture not published. Next R05B dense/worker/semantic integration.
+
+
+## OCR-R05A — Stage 2 production implementation and exact-head self-review
+Production commit 0190259a474a1161ec24fa7bdb0aeb6c50676dc8: five production files plus seven new executable tests. Continuous finite geometry uses a chordal approximation of conics bounded by M*h²/8, two directed segment-union coverage passes with AABB nearest queries, convex distance certificates and Lipschitz subdivision. Inconclusive/incorrect individual paths fall back to native polylines or original fragments. No global operation gate. Near-parallel snap protection and compact worker metadata-retention bit protect nondefault extrusion, raw XDATA, thickness and other opaque attributes. Incoming document-wide object references still require audit. Selected POINT interpolation and text semantic operation remain separate, not included in LINE continuous proof.
+Exact-head isolated replay: 12/12 geometry/metadata cases plus seeded length 1→100 extension detected (reverse deviation 99). All three original-source modes: 16,002 LINE scope → 5,998 output (62.5% reduction), 12,236 consumed, 2,232 generated continuously verified specs, zero missing/duplicate lineage and zero bound exceedances. Local 60 ELLIPSE / 62 ARC / 1,745 LINE / 365 polyline, 480 source strokes retained for 60 review groups, no MTEXT. Maximum geometric upper bound .1419687800 drawing units, per-shape tolerance applies. Endpoint sample RMS .0148891137. Isolated local analysis 2.462 s; no actual native output/export/undo from Owner fixture on new head yet. Private geometry remains private. CI run 48239695279: 216 pass, 2 fail, 1 skip; all seven new tests pass. Two inherited assertions demanded analytic smoothing past the actual configured chord error: R20/24 circle sagitta .1711 > .1 and R10 semicircle/4 chord sagitta .7612 > .08. Correct the positive fixtures by densifying only those curves and add explicit negative coarse-polyline assertions; do not relax tolerance or erase test intent. F28 private fixture remains skipped in CI. Phase and package successful; runtime in progress at observation. No merge. R05B pending.

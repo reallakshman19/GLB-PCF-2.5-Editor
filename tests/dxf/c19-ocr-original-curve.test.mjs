@@ -27,10 +27,13 @@ test('R04A CF03 original fragments remain when neither simplified nor full path 
  const pts=[p(0,0),p(1,0),p(1,1)],rows=[line(p(5,5),p(6,5))],{meta,byId}=context(rows);
  const result=classifyOpenPath(pts,meta,byId,opts);assert.equal(result.spec,null);assert.ok(result.reasons.includes('polyline-deviation'));
 });
-test('R04A GF01 genuine coarse arcs, reverse order and half ellipses remain analytic',()=>{
- for(const [a,b,n,type] of [[10,10,4,'ARC'],[10,5,32,'ELLIPSE']]){
+test('R04A GF01 fine arcs, reverse order and half ellipses remain analytic; coarse chords remain native polylines',()=>{
+ const coarse=Array.from({length:5},(_,i)=>p(10*Math.cos(Math.PI*i/4),10*Math.sin(Math.PI*i/4)));
+ assert.ok(10*(1-Math.cos(Math.PI/8))>opts.arcFitTol);
+ for(const order of [coarse,[...coarse].reverse()]){const r=analyzeOcrConversion(chain(order),opts);assert.equal(r.createdSpecs.length,1);assert.equal(r.createdSpecs[0].type,'LWPOLYLINE');assert.ok(r.createdSpecs[0].continuousDeviation.upperBound<=opts.polygonFitTol);}
+ for(const [a,b,n,type] of [[10,10,32,'ARC'],[10,5,32,'ELLIPSE']]){
   const pts=Array.from({length:n+1},(_,i)=>p(a*Math.cos(Math.PI*i/n),b*Math.sin(Math.PI*i/n)));
-  for(const order of [pts,[...pts].reverse()]){const r=analyzeOcrConversion(chain(order),opts);assert.equal(r.createdSpecs.length,1);assert.equal(r.createdSpecs[0].type,type);assert.ok(r.stats.sourceDeviation.max<1e-8);}
+  for(const order of [pts,[...pts].reverse()]){const r=analyzeOcrConversion(chain(order),opts);assert.equal(r.createdSpecs.length,1);assert.equal(r.createdSpecs[0].type,type);assert.ok(r.stats.sourceDeviation.max<1e-8);assert.ok(r.createdSpecs[0].continuousDeviation.upperBound<=r.createdSpecs[0].continuousDeviation.tolerance);}
  }
 });
 test('R04A GF02 open angular native path and exact source accounting remain intact in all modes',()=>{

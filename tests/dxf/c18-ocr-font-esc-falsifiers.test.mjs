@@ -295,8 +295,10 @@ test('F27: OCR reconstruction synthetic primitives, textMode x3, replace vs arch
   session.createBlankDocument('f27.dxf');
   const doc = session.document;
 
-  pushSegmentedCircle(session, 40, 40, 20, 24);
-  pushSegmentedEllipse(session, 120, 40, 14, 7, 30, 24);
+  // A 24-chord R20 ring has sagitta 0.1711 > 0.1; use a positive
+  // analytic recovery fixture whose continuous deviation is within budget.
+  pushSegmentedCircle(session, 40, 40, 20, 48);
+  pushSegmentedEllipse(session, 120, 40, 14, 7, 30, 36);
   pushSegmentedArc(session, 190, 40, 15, 0, 120, 12);
   pushSegmentedCircle(session, 260, 40, 10, 6); // Regular hexagon (6 equal chords)
 
@@ -316,13 +318,14 @@ test('F27: OCR reconstruction synthetic primitives, textMode x3, replace vs arch
 
   pushTinyGlyphH1(session, 320, 40, 2.8);
 
-  const initialCount = doc.entities.length; // 24 + 24 + 12 + 6 + 4 + 5 = 75
-  assert.equal(initialCount, 75);
+  const initialCount = doc.entities.length; // 48 + 36 + 12 + 6 + 4 + 5 = 111
+  assert.equal(initialCount, 111);
 
   const planOcr = analyzeOcrConversion(doc, { endpointGapTol: 0.08, overlapDedupTol: 0.04, circleFitTol: 0.1, ellipseFitTol: 0.14, arcFitTol: 0.1, polygonFitTol: 0.1, textMode: 'ocr-labels' });
   assert.ok(planOcr.stats.circles >= 1, 'Detects segmented CIRCLE');
   assert.ok(planOcr.stats.ellipses >= 1, 'Detects tilted segmented ELLIPSE');
   assert.ok(planOcr.stats.arcs >= 1, 'Detects segmented ARC');
+  assert.ok(planOcr.createdSpecs.filter(s=>s.type!=='MTEXT').every(s=>s.continuousDeviation?.ok&&s.continuousDeviation.upperBound<=s.continuousDeviation.tolerance),'All geometric replacements satisfy continuous source coverage');
   assert.ok(planOcr.stats.hexagons >= 1, 'Detects 6-sided HEXAGON');
   assert.ok(planOcr.stats.dedupSavedCount >= 1, 'Deduplicates overlapping segment');
   assert.ok(planOcr.stats.collinearMergedCount >= 1, 'Merges oblique collinear segments');
