@@ -9,16 +9,16 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | a8ef058a8434fafbb75dd5c8a3fb4cc9e1c68933 (all 19 tested blobs matched) |
-| Current stage | OCR-R05E2 — implementation intent recorded |
-| Last completed stage | R05E1 implementation, 290 local tests and 29 independent native audits |
+| Reviewed HEAD | 2332c8ae376fc11473a384dc9bd3a8d1cf19908f (six tested blobs matched) |
+| Current stage | R05E2 implemented and locally/native validated; residual dense latency and RSS |
+| Last completed stage | R05E2 exact mixed-direction optimization, 15/15 workloads, 296/296 local |
 | Engineering | Four priority streams reconciled; incident tolerance halo and mutable mesh transport defect survive; structural locality, peak memory and shared union reuse incomplete |
-| Validation | 290/290 local; 25 synthetic + 4 private native audits clean; 3/4 workflows successful, runtime pending |
+| Validation | 296/296 native regression; 6/6 new falsifiers; 15/15 workloads; four byte-identical native exports, zero audit errors/repairs |
 | Current blocker | None operational; review findings require correction, not new gates. Owner deferred mobile verification |
-| Exact next action | Exact mixed-direction complete-link acceleration and memory; exhaustive oracle + 15 workloads |
+| Exact next action | R05E3 post-correction targeted review; then R05F compact transport/working-memory |
 
 ### Handover in 60 seconds
-R05E1 production a8ef058: native endpoint context, legacy representation, archive ownership, decimal precision, layer-state refresh, text scope. 290/290 local, 29 independent native audits clean; four P132 variants and exact record history. 1,278 exact branch points, all outgoing rays matched within diagnostic 1.5 degrees; 85 exact-angle mismatches remain. 44.5% reduction (was 45.0), 121 fragments retained and 567–569 exact-path recoveries. 1417 review strokes unchanged. No general layer-history rewrite or full graph proof; text small-mechanical ambiguity remains. Dense mixed-direction performance remains highest priority. Three CI workflows passed, runtime pending; no extra mobile verification. Next R05E2 then focused independent native/desktop review. No merge.
+R05E2 exact production 2332c8a: complete-link AABB and directional certificate, mixed-direction bitset exclusion with exceptional candidate restoration, singleton lazy allocation. 15/15 worker scale combinations complete; three dense 100k runs 10.858–11.848s and 902–925MiB sampled process RSS. Original 8s diagnostic still exceeded; no general large-document performance claim. 296/296 local native tests, four critical and two general new controls; four P132 exports byte-identical to R05E1, native history exact 4/4. Six Git blobs matched local. R05E1 CI fully successful, desktop 4/4. No additional mobile check or merge. R05E3 targeted review then R05F memory/transport. Proceed with warning.
 
 ## 1. Mission and engineering intent
 Preserve physical connectivity and deterministic transactions while eliminating unnecessary work during local edits at large model scale. Reuse current authority, command kernels, dependency hints and history contract; retain legacy input compatibility until callers are reconciled. Do not invent engineering dimensions, add operational gates, or change CI requirements. No merge authorization.
@@ -48,7 +48,7 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 | G04-D/E, G05 and peak-work scale | P0/P1 | NOT_STARTED | 17D | Bounded native I/O, renderer ownership and measured peak work remain |
 | OCR-R05D2 extended engineering review | P0 | DONE | R05D2 | Native PR receipts 7544837721, 7545354671; verified private report and synthetic evidence |
 | OCR-R05E1 native authority and representation | P0 | VALIDATED | R05E1 | 290/290 tests, 29 native audits; runtime CI pending |
-| OCR-R05E2 exact dense endpoint/memory | P0 | NOT_STARTED | Proposed | 15 scale combinations and repeated worst-case measurements |
+| OCR-R05E2 exact dense endpoint/memory | P0 | VALIDATED | R05E2 | 15/15 completed, 296/296 local; residual latency/RSS transferred to R05F |
 
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
@@ -500,3 +500,7 @@ Evidence ZIP SHA256 b10bbd574446d76bf4e458fe2347022be856f3dd1078c842e927d5824775
 
 ## OCR-R05E2 — Stage 1 intent (2026-12-09)
 Owner authorized next production batch, no merge or additional mobile verification. R05E1 production a8ef058, all four exact-code workflows now successful (runtime workflow success observed; desktop step details still to inspect). Resolve IR-D2-02 by reducing repeated full scans of mixed-direction clusters with exact necessary/sufficient bounds and indexed members; retain original per-pair predicate as authority and deterministic best-centroid tie semantics. Profile baseline failing distribution, verify against exhaustive complete-link oracle and preserve original native topology, references, version fallback and geometry tolerances. Run five distributions x three sizes, repeat worst cases, minimum 3 critical and 2 general controls, full native regressions, private replay where accessible. No runtime timeout, approximation, new gate, mock or nonconfigurable engineering tolerance. Document unresolved worst cases honestly.
+
+
+## OCR-R05E2 — implementation and validation (2026-12-09)
+Production 2332c8ae376fc11473a384dc9bd3a8d1cf19908f; 6 changed files +190/-16, longest changed module 427 lines. Exact base and output blob hashes matched. New certificate preserves complete-link, angular and anchor predicates; uncertain cases fall back. Lazy cell/certificate allocation. No widened tolerance, runtime cap, mock or new gate. 15/15 worker workload combinations completed; dense 16k 2.091/2.171/1.614s, dense 100k 11.848/10.858/11.409s, 100k pruned 28,957,093 candidates, visited 1,338,762, checked 952,731 pairs, 222,339 certificates. 1k 3655 checks vs 236788 prior; mixed 100k has 100k output, 99621 claimed, zero duplicate/unknown IDs, exact claim-set accounting. Peak process RSS 902–925 MiB; no comparable completed old 100k baseline. Original 8s measurement budget exceeded; 30s diagnostic budget only, not runtime timeout. IR-D2-02 improved but residual performance open (R05F); moved singleton plan and serialization memory remain. New 4 critical and 2 general falsifiers 6/6, full DXF 296/296 incl private, no skips. Four P132 exports identical to R05E1, 8885 replacement/18291 archive, 1417 review strokes, 2286 finite proofs per mode; exact undo/redo 4/4; independent ezdxf zero errors/repairs 4/4. Private package SHA256 72aea3b017ceddb7277efa4ffafef5155bfb017197819663c2746971e09ccb9e, verified Drive metadata. Contributor self-review; no fresh browser execution at E2 local. E1 production workflows all success, desktop OCR 4/4. E2 CI observation: CAD contract checks 48273579410: success; Engineering runtime tests 48273579434: in_progress; Deploy editor to GitHub Pages 48273579403: success; Phase Gates 48273579443: success. Next R05E3 four desktop scenarios/four private variants/six prior findings and >=5 falsifiers; then R05F 15 workloads + dense repeats and compact plan/working-memory reduction, preserve exact result. No mobile verification or merge.
