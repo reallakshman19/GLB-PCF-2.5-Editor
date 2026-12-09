@@ -27,17 +27,19 @@ export class EndpointClusterIndex{
  }
  add(c,p,d,heading){
   const k=key(Math.floor(p.x/this.cell),Math.floor(p.y/this.cell));
-  let cell=this.cells.get(k);if(!cell){cell={all:[],byDir:null,single:null};this.cells.set(k,cell);}
+  let cell=this.cells.get(k);
+  // Store a singleton cluster directly. Its original anchor is enough
+  // to promote the cell later; do not allocate arrays or maps per point.
+  c.anchorPoint=p;c.anchorDirection=d;c.anchorHeading=heading;
+  if(!cell){this.cells.set(k,c);return;}
+  if(!cell.all){const first=cell;cell={all:[first],byDir:this.safe?new Map():null};this.cells.set(k,cell);
+   if(this.safe)this.addGroup(cell,first,first.anchorPoint,first.anchorDirection,first.anchorHeading);}
   cell.all.push(c);if(!this.safe)return;
-  c.anchorCell=cell;if(cell.mixed)cell.mixed.register(c);
-  // Most drawing cells contain one anchor only. Avoid a Map of Maps and
-  // two singleton arrays for each. Promote on the second anchor.
-  if(cell.all.length===1){cell.single={c,d,heading,p};return;}
-  if(cell.single){const a=cell.single;cell.single=null;cell.byDir=new Map();this.addGroup(cell,a.c,a.p,a.d,a.heading);}
+  if(cell.mixed){c.mixedIndex=cell.mixed;cell.mixed.register(c);}
   this.addGroup(cell,c,p,d,heading);
   if(!cell.mixed&&this.points&&Number.isFinite(p.heading)&&cell.byDir.size>=32&&this.radius>=.005&&this.radius<Math.PI/2){
    const m=new MixedDirectionIndex(this.points,this.radius,this.roundoff);
-   if(m.supported){cell.mixed=m;for(const item of cell.all)m.register(item);}
+   if(m.supported){cell.mixed=m;for(const item of cell.all){item.mixedIndex=m;m.register(item);}}
   }
  }
  addGroup(cell,c,p,d,heading){
@@ -48,20 +50,21 @@ export class EndpointClusterIndex{
   const b=Math.floor(projected(p,group)/this.width);
   if(!group.offsets.has(b))group.offsets.set(b,[]);group.offsets.get(b).push(c);
  }
- update(c,p){if(c.anchorCell?.mixed)c.anchorCell.mixed.add(c,p);}
+ update(c,p){c.mixedIndex?.add(c,p);}
  *candidates(p,d,heading,anchored=false){
   const gx=Math.floor(p.x/this.cell),gy=Math.floor(p.y/this.cell);
   for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
    const cell=this.cells.get(key(gx+dx,gy+dy));if(!cell)continue;
-   if(!this.safe){for(const c of cell.all){this.visits++;yield c;}continue;}
-   if(cell.single){
-    const a=cell.single,bin=a.d||Math.floor((a.heading+Math.PI)/ANGLE_CELL),angle=a.d?cardinalAngle[a.d]:(bin+.5)*ANGLE_CELL-Math.PI;
-    const delta=d&&a.d===d?0:angleDistance(heading,angle);
-    if(delta>2*ANGLE_CELL){this.visits++;yield a.c;continue;}
-    const g={cardinal:a.d,sin:Math.sin(angle),cos:Math.cos(angle)},value=projected(p,g),bound=this.roundoff+this.cell*(delta+16*Number.EPSILON),b=Math.floor(projected(a.p,g)/this.width);
-    if(b>=Math.floor((value-bound)/this.width)&&b<=Math.floor((value+bound)/this.width)){this.visits++;yield a.c;}
+   if(!cell.all){
+    if(!this.safe){this.visits++;yield cell;continue;}
+    const ad=cell.anchorDirection,ah=cell.anchorHeading,bin=ad||Math.floor((ah+Math.PI)/ANGLE_CELL),angle=ad?cardinalAngle[ad]:(bin+.5)*ANGLE_CELL-Math.PI;
+    const delta=d&&ad===d?0:angleDistance(heading,angle);
+    if(delta>2*ANGLE_CELL){this.visits++;yield cell;continue;}
+    const g={cardinal:ad,sin:Math.sin(angle),cos:Math.cos(angle)},value=projected(p,g),bound=this.roundoff+this.cell*(delta+16*Number.EPSILON),b=Math.floor(projected(cell.anchorPoint,g)/this.width);
+    if(b>=Math.floor((value-bound)/this.width)&&b<=Math.floor((value+bound)/this.width)){this.visits++;yield cell;}
     continue;
    }
+   if(!this.safe){for(const c of cell.all){this.visits++;yield c;}continue;}
    if(cell.mixed&&!anchored){let count=0;for(const c of cell.mixed.candidates(p)){count++;this.visits++;yield c;}this.mixedPruned+=cell.all.length-count;continue;}
    for(const g of cell.byDir.values()){
     const delta=d&&g.cardinal===d?0:angleDistance(heading,g.angle);

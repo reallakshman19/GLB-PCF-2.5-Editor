@@ -1,3 +1,4 @@
+import {packOcrRequest,unpackOcrResult} from './ocr-wire.js';
 // One cancellable, reusable worker per active OCR controller. A superseded
 // CPU-bound request is terminated, not merely ignored behind the next job.
 const aborted=()=>Object.assign(new Error('OCR analysis superseded'),{name:'AbortError'});
@@ -11,7 +12,9 @@ export class OcrAnalysisClient{
  }
  _create(){
   const w=this.factory();this.worker=w;
-  const message=m=>{const data=m?.data??m;this._finish(w,data.id,data.error?Error(data.error):null,data.result);};
+  const message=m=>{const data=m?.data??m;if(w!==this.worker||this.pending?.id!==data.id)return;
+   try{this._finish(w,data.id,data.error?Error(data.error):null,data.error?null:unpackOcrResult(data.result));}
+   catch(e){this._finish(w,data.id,e);}};
   const error=e=>{if(w===this.worker&&this.pending)this._finish(w,this.pending.id,Error(e?.message||'OCR worker failed'));};
   if(typeof w.addEventListener==='function'){w.addEventListener('message',message);w.addEventListener('error',error);w.addEventListener('messageerror',error);}
   else{w.on('message',message);w.on('error',error);w.on('messageerror',error);w.on('exit',code=>{if(w===this.worker&&this.pending)error(Error('OCR worker exited '+code));});}
@@ -21,7 +24,7 @@ export class OcrAnalysisClient{
   if(this.pending)this.cancel();
   return new Promise((resolve,reject)=>{
    const id=++this.sequence;this.pending={id,resolve,reject};
-   try{const w=this.worker||this._create();w.postMessage({id,request});}
+   try{const w=this.worker||this._create();const packet=packOcrRequest(request);w.postMessage({id,request:packet.value},packet.transfer);}
    catch(e){const p=this.pending;this.pending=null;this._retire();p?.reject(e);}
   });
  }

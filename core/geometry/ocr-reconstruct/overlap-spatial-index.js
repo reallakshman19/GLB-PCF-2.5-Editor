@@ -12,8 +12,9 @@ export class OverlapSpatialIndex{
   this.visits=0;this.candidates=0;
   // Unit-level spatial index tests may supply only snapped geometry.
   this.axes=rows.every(r=>r.seg.entity?.geometry?.start&&r.seg.entity?.geometry?.end)?new OriginalAxisIndex(rows):null;
-  this.root=rows.length?this.build(rows.map((_,i)=>i),null):null;
+  this.root=null; // Build only when the exact original-axis index cannot answer.
  }
+ ensureTree(){if(!this.root&&this.rows.length)this.root=this.build(this.rows.map((_,i)=>i),null);}
  build(ids,parent){
   const box=empty();for(const i of ids)include(box,this.boxes[i]);
   const node={box,parent,count:ids.length};
@@ -23,6 +24,8 @@ export class OverlapSpatialIndex{
   const m=ids.length>>1;node.left=this.build(ids.slice(0,m),node);node.right=this.build(ids.slice(m),node);return node;
  }
  refresh(i){
+  // Preserve the original hierarchy before any mutation changes its boxes.
+  this.ensureTree();
   this.boxes[i]=segmentBounds(this.rows[i].seg);
   for(let node=this.leaves[i];node;node=node.parent){
    node.box=empty();node.count=0;
@@ -31,12 +34,13 @@ export class OverlapSpatialIndex{
   }
  }
  query(i,pad){
-  const box=this.boxes[i],out=[],stack=this.root?[this.root]:[];
+  const box=this.boxes[i],out=[];
   const axisIds=this.axes?.candidates(i);
   if(axisIds){
    for(const j of axisIds){this.visits++;if(i!==j&&this.rows[j].alive&&intersects(this.boxes[j],box,pad))out.push(j);}
    this.candidates+=out.length;return out.sort((a,b)=>a-b);
   }
+  this.ensureTree();const stack=this.root?[this.root]:[];
   while(stack.length){
    const n=stack.pop();this.visits++;
    if(!n.count||!intersects(n.box,box,pad))continue;

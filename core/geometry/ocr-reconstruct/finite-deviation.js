@@ -11,6 +11,7 @@ function pointSegment(p,[a,b]){
  return dist(p,{x:a.x+t*x,y:a.y+t*y,z:(a.z??0)+t*z});
 }
 function unique(rows){
+ if(rows.length<=1)return rows;
  const map=new Map(),key=p=>JSON.stringify([p.x,p.y,p.z??0]);
  for(const [a,b] of rows){
   const x=key(a),y=key(b),k=x<y?x+'|'+y:y+'|'+x;
@@ -59,10 +60,11 @@ function flatten(spec,tol){
  return {rows:points.slice(1).map((p,i)=>[points[i],p]),error:maxR*(span/n)**2/8};
 }
 function directed(source,target,limit){
- const index=build(target.map(seg=>({seg,box:box(seg)})));
+ const index=target.length===1?null:build(target.map(seg=>({seg,box:box(seg)})));
+ const find=p=>{if(index)return nearest(p,index);const d=pointSegment(p,target[0]);return d<Infinity?{d,row:target[0]}:{d:Infinity,row:null};};
  let sampled=0,upper=0,visits=0;
  for(const [a,b] of source){
-  const stack=[[a,b,nearest(a,index),nearest(b,index),0]];
+  const stack=[[a,b,find(a),find(b),0]];
   while(stack.length){
    const [x,y,p,q,depth]=stack.pop();
    sampled=Math.max(sampled,p.d,q.d);
@@ -72,7 +74,7 @@ function directed(source,target,limit){
    const bound=Math.min(one,lip);
    if(bound<=limit){upper=Math.max(upper,bound);continue;}
    if(depth>=40||++visits>200000)return {ok:false,sampled,upper:null,reason:'inconclusive'};
-   const m=mid(x,y),v=nearest(m,index);
+   const m=mid(x,y),v=find(m);
    stack.push([m,y,v,q,depth+1],[x,m,p,v,depth+1]);
   }
  }

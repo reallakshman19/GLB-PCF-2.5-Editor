@@ -14,8 +14,8 @@ import {exactSourcePath} from './exact-source-path.js';
 import {applyNativeVersion,recountOcrPlan} from './native-version.js';
 import {partitionOptions,pathOptions,effectiveTolerance,simplifyTolerance,toleranceModes} from './adaptive-tolerances.js';
 import {classifyOpenPath} from './open-path-classifier.js';
-import {verifyFiniteReplacement} from './finite-deviation.js';
-import {junctionAnchors,requiredJunctions,explicitJunctionsPresent,junctionReplacement} from './junction-topology.js';
+import {verifyOcrProposal} from './verify-ocr-proposal.js';
+import {junctionAnchors} from './junction-topology.js';
 import {preserveNativeSource} from './native-source-policy.js';
 import {collectNativeInboundHandles,hasNativeInboundReference} from '../../../formats/dxf/model/native-reference-index.js';
 import {analyzeSelectedText} from './selected-text.js';
@@ -116,9 +116,9 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
 
   const { segments: snapped, removedIds: zeroLenRemovedIds,endpointCandidateVisits=0,endpointPairChecks=0,completeLinkCertificates=0,angularRejects=0,mixedPruned=0,avoidedJunctionSnaps=0 } = snapAndFilterLines(inputLines, opts);
   const { segments, coalescedCount,overlapCandidates,overlapIndexVisits,retainedJunctionOverlaps=0,protectedJunctionNodes=new Set() } = coalesceOverlappingSegments(snapped, opts);
-  const { adj } = buildAdjacency(segments);
+  const { adj } = buildAdjacency(segments,false);
   const junctions=junctionAnchors(segments,adj,protectedJunctionNodes);
-  for(const e of inputLines)for(const p of e.ocrContextAnchors||[]){let a=junctions.bySource.get(e.id);if(!a){a=new Map();junctions.bySource.set(e.id,a);}a.set(authoredPointKey(p),p);}
+  for(const e of inputLines)for(const p of e.ocrContextAnchors||[]){const a=new Map(junctions.bySource.get(e.id));a.set(authoredPointKey(p),p);junctions.bySource.set(e.id,a);}
 
   const textMode = opts.textMode || 'review';
   const {reservedFlags,handledWords,reviewWords}=classifyReviewStrokes(segments,adj,opts);
@@ -128,14 +128,13 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
   if((textMode==='review'||textMode==='ocr-labels')&&(avoidedJunctionSnaps||retainedJunctionOverlaps)){
     const priorSnap=snapAndFilterLines(inputLines,opts,false);
     const prior=coalesceOverlappingSegments(priorSnap.segments,opts,false).segments;
-    const evidence=classifyReviewStrokes(prior,buildAdjacency(prior).adj,opts);
+    const evidence=classifyReviewStrokes(prior,buildAdjacency(prior,false).adj,opts);
     retainReviewLineage(evidence.reviewWords,segments,reservedFlags,reviewWords);
   }
 
-  const { closedLoops, openSmoothCurves, collinearRuns } = extractGeometricPaths(segments, adj, reservedFlags, opts,protectedJunctionNodes);
+  const { closedLoops, openSmoothCurves, collinearRuns } = extractGeometricPaths(segments, adj, reservedFlags, opts,protectedJunctionNodes,true);
 
-  const createdSpecs = [], fallbackPaths=new Map();
-  const pushSpec=(spec,fitOpts)=>{spec.fitTolerance=effectiveTolerance(spec.type,fitOpts);createdSpecs.push(spec);};
+  const createdSpecs = [];
   // Collapsed/short source fragments are retained rather than erased without a replacement.
   const consumedSourceIds = new Set();
   const markConsumed = (ids) => { for (const id of ids) consumedSourceIds.add(id); };
@@ -151,6 +150,9 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
     outputEntityCount: 0,
     reductionPct: 0,
   };
+
+  const append=(candidate,path)=>{const spec=verifyOcrProposal(candidate,path,junctions,byId,opts,stats);if(spec)createdSpecs.push(spec);};
+  const pushSpec=(spec,fitOpts,path)=>{spec.fitTolerance=effectiveTolerance(spec.type,fitOpts);append(spec,path);};
 
   // 1. Classify closed loops -> HEXAGON / POLYGON / CIRCLE / ELLIPSE / closed LWPOLYLINE
   for (const loop of closedLoops) {
@@ -230,9 +232,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
       stats.polylines++;
     }
 
-    pushSpec(emitted,fitOpts);
-    fallbackPaths.set(emitted,{pts,closed:true,opts:fitOpts});
-    markConsumed(meta.sourceIds);
+    pushSpec(emitted,fitOpts,{pts,closed:true,opts:fitOpts});
   }
 
   // 2. Ordered open paths -> native circular/elliptic arc or open polyline
@@ -241,12 +241,10 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
     const {spec,reasons}=classifyOpenPath(curve.pts,meta,byId,fitOpts);
     if(reasons.length)stats.curveFallbackCount++;
     if(!spec){stats.retainedPathSourceCount+=meta.sourceIds.length;continue;}
-    pushSpec(spec,fitOpts);
-    fallbackPaths.set(spec,{pts:curve.pts,closed:false,opts:fitOpts});
+    pushSpec(spec,fitOpts,{pts:curve.pts,closed:false,opts:fitOpts});
     if(spec.type==='ARC')stats.arcs++;
     else if(spec.type==='ELLIPSE')stats.ellipses++;
     else stats.polylines++;
-    markConsumed(meta.sourceIds);
   }
 
   // 3. Collinear straight & oblique LINE runs
@@ -269,12 +267,10 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
         ...meta,
         sourceCount: meta.sourceIds.length,
         rmsErr: fit.rmsErr,
-      },fitOpts);
-      fallbackPaths.set(createdSpecs[createdSpecs.length-1],{pts:run.pts,closed:false,opts:fitOpts});
+      },fitOpts,{pts:run.pts,closed:false,opts:fitOpts});
       stats.lines++;
       if (meta.sourceIds.length > 1) stats.collinearMergedCount += meta.sourceIds.length - 1;
-      markConsumed(meta.sourceIds);
-    }
+      }
   }
 
   // 4. Explicit group-poly operation traces text-like source strokes.
@@ -289,52 +285,17 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
       for (const grp of [...subRes.closedLoops, ...subRes.openSmoothCurves, ...subRes.collinearRuns]) {
         const gMeta = representativeMeta(grp.segIndices, segments);
         if (grp.pts.length === 2) {
-          createdSpecs.push({ type: 'LINE', category: 'LINE', geometry: { start: grp.pts[0], end: grp.pts[1] }, attributes: {}, ...gMeta, sourceCount: gMeta.sourceIds.length, rmsErr: 0 });
+          append({ type: 'LINE', category: 'LINE', geometry: { start: grp.pts[0], end: grp.pts[1] }, attributes: {}, ...gMeta, sourceCount: gMeta.sourceIds.length, rmsErr: 0 });
           stats.lines++;
         } else {
           const closed = subRes.closedLoops.includes(grp);
-          createdSpecs.push({ type: 'LWPOLYLINE', category: 'POLYLINE', geometry: { vertices: grp.pts.map((p) => ({ x: p.x, y: p.y, z: p.z || 0, bulge: 0 })), closed, elevation: grp.pts[0]?.z || 0 }, attributes: { flags: closed ? 1 : 0 }, ...gMeta, sourceCount: gMeta.sourceIds.length, rmsErr: 0 });
+          append({ type: 'LWPOLYLINE', category: 'POLYLINE', geometry: { vertices: grp.pts.map((p) => ({ x: p.x, y: p.y, z: p.z || 0, bulge: 0 })), closed, elevation: grp.pts[0]?.z || 0 }, attributes: { flags: closed ? 1 : 0 }, ...gMeta, sourceCount: gMeta.sourceIds.length, rmsErr: 0 });
           stats.polylines++;
         }
-        markConsumed(gMeta.sourceIds);
       }
     }
   }
 
-  // Every LINE-derived geometric replacement, including closed loops,
-  // grouped strokes and straight runs, uses the same continuous checker.
-  // Text inference and explicit POINT fitting have separate semantics.
-  const verified=[];
-  for(const candidate of createdSpecs){
-    if(candidate.type==='MTEXT'){verified.push(candidate);continue;}
-    const required=requiredJunctions(candidate,junctions.bySource);
-    let spec=candidate;
-    if(!explicitJunctionsPresent(spec,required)){
-      spec=junctionReplacement(candidate,fallbackPaths.get(candidate),required);
-      stats.junctionFallbackCount++;
-      if(!spec){stats.retainedPathSourceCount+=candidate.sourceIds.length;continue;}
-    }
-    const tolerance=spec.fitTolerance??effectiveTolerance(spec.type,opts);
-    let proof=verifyFiniteReplacement(spec,byId,tolerance);
-    if(!proof.ok){
-      const path=fallbackPaths.get(candidate);
-      if(path){
-        stats.curveFallbackCount++;
-        for(const pts of [douglasPeucker(path.pts,simplifyTolerance(path.opts),path.closed),path.pts]){
-          const fallback={...candidate,type:'LWPOLYLINE',category:'POLYLINE',geometry:{vertices:pts.map(p=>({x:p.x,y:p.y,z:p.z??0,bulge:0})),closed:path.closed,elevation:pts[0]?.z??0},attributes:{flags:path.closed?1:0},rmsErr:0,fitTolerance:path.opts.polygonFitTol};
-          if(!explicitJunctionsPresent(fallback,required))continue;
-          const check=verifyFiniteReplacement(fallback,byId,fallback.fitTolerance);
-          if(check.ok){spec=fallback;proof=check;break;}
-        }
-      }
-      if(!proof.ok){stats.retainedPathSourceCount+=candidate.sourceIds.length;continue;}
-    }
-    spec.continuousDeviation=proof;
-    verified.push(spec);
-  }
-  createdSpecs.length=0;
-  for(const spec of verified)createdSpecs.push(spec);
-  consumedSourceIds.clear();
   for(const key of ['circles','ellipses','arcs','hexagons','polygons','lines','polylines','textLabels','collinearMergedCount'])stats[key]=0;
   for(const spec of createdSpecs){
     markConsumed(spec.sourceIds);

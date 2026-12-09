@@ -7,9 +7,13 @@ export function junctionAnchors(segments,adj,protectedNodes=new Set()){
  const bySource=new Map();let count=0;
  for(const [node,incident] of adj){
   if(incident.length<=2&&!protectedNodes.has(node))continue;count++;
+  let shared;
   for(const i of incident){
    const s=segments[i],p=s.ns===node?s.s:s.e;
-   for(const id of s.sourceIds){let anchors=bySource.get(id);if(!anchors){anchors=new Map();bySource.set(id,anchors);}anchors.set(pointKey(p),p);}
+   const key=pointKey(p);if(!shared)shared=new Map([[key,p]]);
+   for(const id of s.sourceIds){const prior=bySource.get(id);if(!prior){bySource.set(id,shared);continue;}
+    if(!prior.has(key))bySource.set(id,new Map([...prior,[key,p]]));}
+
   }
  }
  return {bySource,count};

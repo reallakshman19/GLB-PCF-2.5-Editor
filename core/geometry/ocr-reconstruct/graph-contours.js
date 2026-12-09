@@ -25,13 +25,13 @@ function turnDelta(a1, a2) {
   return Math.abs(d);
 }
 
-export function buildAdjacency(segments) {
+export function buildAdjacency(segments, includeNodePositions = true) {
   const adj = new Map();
-  const nodePos = new Map();
+  const nodePos = includeNodePositions ? new Map() : null;
   for (let i = 0; i < segments.length; i++) {
     const seg = segments[i];
-    if (!adj.has(seg.ns)) { adj.set(seg.ns, []); nodePos.set(seg.ns, seg.s); }
-    if (!adj.has(seg.ne)) { adj.set(seg.ne, []); nodePos.set(seg.ne, seg.e); }
+    if (!adj.has(seg.ns)) { adj.set(seg.ns, []); nodePos?.set(seg.ns, seg.s); }
+    if (!adj.has(seg.ne)) { adj.set(seg.ne, []); nodePos?.set(seg.ne, seg.e); }
     adj.get(seg.ns).push(i);
     adj.get(seg.ne).push(i);
   }
@@ -106,16 +106,16 @@ function segStartY(s) { return s.s.y; }
 /**
  * Extract pure closed cycles, smooth junction curves, collinear straight runs, and residual polylines.
  */
-export function extractGeometricPaths(segments, adj, reservedFlags, opts = {}, protectedNodes = new Set()) {
+export function extractGeometricPaths(segments, adj, reservedFlags, opts = {}, protectedNodes = new Set(), streamCollinear = false) {
   const used = new Uint8Array(reservedFlags);
   const collinearAngleRad = ((Number(opts.collinearAngleTolDeg) || 1.5) * Math.PI) / 180;
   const curveTurnRad = ((Number(opts.maxCurveTurnDeg) || 28) * Math.PI) / 180;
 
   const closedLoops = [];
   const openSmoothCurves = [];
-  const collinearRuns = [];
   const polyChains = [];
-  const branchNodes=new Set([...adj].filter(([node,incident])=>incident.length>2||protectedNodes.has(node)).map(([node])=>node));
+  const branchNodes=new Set();
+  for(const [node,incident] of adj)if(incident.length>2||protectedNodes.has(node))branchNodes.add(node);
 
   // 1. A failed degree-two walk cannot be a closed loop from another seed.
   // Remember it instead of rescanning the remaining open chain quadratically.
@@ -155,6 +155,8 @@ export function extractGeometricPaths(segments, adj, reservedFlags, opts = {}, p
   // of fragment order. Never traverse an ambiguous junction in this pass.
   for(const [start,incident] of adj){
     if(incident.length!==1||used[incident[0]])continue;
+    const seed=segments[incident[0]],other=seed.ns===start?seed.ne:seed.ns;
+    if(branchNodes.has(other)||(adj.get(other)?.length||0)!==2)continue;
     let node=start,prev=-1,complete=false;
     const ids=[],seen=new Set(),pts=[];
     while(true){
@@ -226,7 +228,9 @@ export function extractGeometricPaths(segments, adj, reservedFlags, opts = {}, p
     }
   }
 
-  // 3. Maximal collinear straight & oblique degree-two LINE chains
+  // 3. Yield in the original order; analysis can verify each run and
+  // release its path immediately instead of retaining all fallback paths.
+  function* collinear(){
   for (let i = 0; i < segments.length; i++) {
     if (used[i]) continue;
     const s0 = segments[i];
@@ -262,9 +266,11 @@ export function extractGeometricPaths(segments, adj, reservedFlags, opts = {}, p
 
     extendEnd(s0.ne, baseAngle, false);
     extendEnd(s0.ns, (baseAngle + Math.PI) % TAU, true);
-    collinearRuns.push({ segIndices: frontSegs.reverse().concat(chainSegs), pts: frontPts.reverse().concat(pts) });
+    yield { segIndices: frontSegs.length?frontSegs.reverse().concat(chainSegs):chainSegs, pts: frontPts.length?frontPts.reverse().concat(pts):pts };
   }
 
+  }
+  const collinearRuns=streamCollinear?collinear():[...collinear()];
   // Anything else already consumed -> check polyChains placeholder for future non-collinear unmerged open runs
   return { closedLoops, openSmoothCurves, collinearRuns, polyChains };
 }

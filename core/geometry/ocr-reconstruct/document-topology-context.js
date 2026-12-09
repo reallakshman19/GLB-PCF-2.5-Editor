@@ -43,21 +43,21 @@ export function reconcileNativeIncidence(specs,context,recover=null){
  specs.forEach((s,i)=>{for(const id of s.sourceIds||[])owners.set(id,i);});
  const curveEndpoint=nativeCurveEndpointIndex(context,scope),points=new Map();
  for(const [id,i] of owners){const e=byId.get(id);if(!e||e.type!=='LINE')continue;
-  const anchors=new Set((e.ocrContextAnchors||[]).map(authoredPointKey));
+  const anchors=e.ocrContextAnchors;
   for(const p of vertices(e)){
-   const pk=authoredPointKey(p),key=scope(e)+pk;let row=points.get(key);
-   if(!row){row={owner:i,external:false};points.set(key,row);}
-   if(row.owner!==i||anchors.has(pk)||curveEndpoint(e,p))row.external=true;
+   const pk=authoredPointKey(p),key=scope(e)+pk,prior=points.get(key);
+   if((prior!==undefined&&prior!==i)||anchors?.some(a=>authoredPointKey(a)===pk)||curveEndpoint(e,p))points.set(key,-1);
+   else if(prior===undefined)points.set(key,i);
   }
  }
  for(const e of context){if(!e||e.state?.deleted)continue;const owner=owners.get(e.id);
-  for(const p of vertices(e)){const row=points.get(scope(e)+authoredPointKey(p));if(row&&row.owner!==owner)row.external=true;}
+  for(const p of vertices(e)){const key=scope(e)+authoredPointKey(p),prior=points.get(key);if(prior!==undefined&&prior!==owner)points.set(key,-1);}
  }
  let retained=0,recovered=0;const accepted=[];
  for(const s of specs){
   const required=new Set();
   for(const id of s.sourceIds||[]){const e=byId.get(id);if(!e||e.type!=='LINE')continue;
-   for(const p of vertices(e)){const pk=authoredPointKey(p);if(points.get(scope(e)+pk)?.external)required.add(pk);}
+   for(const p of vertices(e)){const pk=authoredPointKey(p);if(points.get(scope(e)+pk)===-1)required.add(pk);}
   }
   const present=spec=>{const actual=new Set(vertices(spec).map(authoredPointKey));return [...required].every(k=>actual.has(k));};
   if(!required.size||present(s)){accepted.push(s);continue;}

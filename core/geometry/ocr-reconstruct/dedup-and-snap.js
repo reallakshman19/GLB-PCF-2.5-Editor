@@ -50,6 +50,7 @@ export function snapAndFilterLines(entities, options = {}, preserveJunctions = t
     };
     raw.push(row);if(key!==null)exact.set(key,row);
   }
+  exact.clear();
   if (!raw.length) return { segments: [], removedIds: [] };
 
   const cell = Math.max(gapTol, 1e-4);
@@ -156,8 +157,9 @@ export function coalesceOverlappingSegments(segments, options = {}, preserveJunc
   // Preserve explicit attachment to any third live segment at an endpoint
   // that overlap union would otherwise erase from the graph.
   const incident=new Map();
-  const attach=(node,id)=>{let set=incident.get(node);if(!set){set=new Set();incident.set(node,set);}set.add(id);};
-  const detach=(node,id)=>incident.get(node)?.delete(id);
+  const attach=(node,id)=>{const prior=incident.get(node);if(prior===undefined)incident.set(node,id);else if(typeof prior==='number'){if(prior!==id)incident.set(node,new Set([prior,id]));}else prior.add(id);};
+  const detach=(node,id)=>{const prior=incident.get(node);if(typeof prior==='number'){if(prior===id)incident.delete(node);}else if(prior){prior.delete(id);if(!prior.size)incident.delete(node);}};
+  const incidentIds=node=>{const row=incident.get(node);return typeof row==='number'?[row]:row||[];};
   for(const m of meta){attach(m.seg.ns,m.idx);attach(m.seg.ne,m.idx);}
   let retainedJunctionOverlaps=0;const protectedJunctionNodes=new Set(preserveJunctions?segments.flatMap(s=>s.contextNodes||[]):[]);
   let coalescedCount=segments.reduce((n,s)=>n+s.sourceIds.length-1,0);
@@ -209,7 +211,7 @@ export function coalesceOverlappingSegments(segments, options = {}, preserveJunc
               // Other fragments of the same original straight track do
               // not form a branch. Keep consolidation for overlapping
               // stroke runs; protect genuine non-collinear attachment.
-              for(const id of incident.get(n)||[]){
+              for(const id of incidentIds(n)){
                 if(id===i||id===j)continue;
                 const g=meta[id].seg.entity.geometry;
                 const eps=64*Number.EPSILON*Math.max(1,L,Math.abs(original.start.x),Math.abs(original.start.y),Math.abs(g.start.x),Math.abs(g.start.y),Math.abs(g.end.x),Math.abs(g.end.y));
