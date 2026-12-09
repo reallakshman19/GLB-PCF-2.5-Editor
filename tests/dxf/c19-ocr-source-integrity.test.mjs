@@ -9,7 +9,7 @@ const opts={textMode:'skip',endpointGapTol:.1,overlapDedupTol:.03,collinearOffse
 const run=(entities,options={})=>analyzeOcrConversion(entities,{...opts,...options});
 const ring=(a,b,n)=>Array.from({length:n},(_,i)=>{const p=j=>[a*Math.cos(j*2*Math.PI/n),b*Math.sin(j*2*Math.PI/n)];return line(p(i),p(i+1));});
 test('R01 CF01 native ownership, style and plane boundaries are not merged',()=>{
- for(const extra of [{layerId:'B'},{space:'paper',layoutId:'layout1'},{ownerHandle:'A1'},{style:{lineType:'DASHED'}}]){
+ for(const extra of [{layerId:'B'},{space:'paper',layoutId:'layout1'},{ownerHandle:'A1'},{style:{lineType:'CONTINUOUS',colorIndex:3}}]){
   const r=run([line([0,0],[1,0]),line([1,0],[2,0],extra)]);
   assert.equal(r.stats.outputEntityCount,2);assert.equal(r.stats.partitionCount,2);
  }
@@ -17,6 +17,11 @@ test('R01 CF01 native ownership, style and plane boundaries are not merged',()=>
  assert.equal(r.stats.outputEntityCount,3);assert.equal(r.stats.retainedNonPlanarCount,1);
  // Archive now moves only actual replacement sources, not unchanged native singletons.
  assert.equal(r.createdSpecs.length,0);assert.equal(r.sourceEntityIds.length,0);
+});
+test('R01 CF01b patterned source remains original rather than an eligible partition',()=>{
+ const rows=[line([0,0],[1,0]),line([1,0],[2,0],{style:{lineType:'DASHED'}})],r=run(rows);
+ assert.equal(r.stats.outputEntityCount,2);assert.equal(r.stats.partitionCount,1);
+ assert.equal(r.stats.retainedAppearanceCount,1);assert.equal(r.sourceEntityIds.length,0);assert.equal(r.createdSpecs.length,0);
 });
 test('R01 CF02 parallel tracks stay distinct and complete-link clusters obey literal gap',()=>{
  const rows=Array.from({length:5},(_,i)=>line([i*.04,0],[i*.04,1]));
