@@ -10,12 +10,12 @@
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
 | Reviewed HEAD | 560b8fa7954bbbca5d3592e8f301e56893071b8c (three tested blobs matched) |
-| Current stage | R05E3-C validated; exact production and report-only successor CI complete |
+| Current stage | R05F — Stage 1 implementation intent |
 | Last completed stage | R05E3-C native open-curve endpoint authority, 23 targeted and 319 full native tests |
 | Engineering | Four priority streams reconciled; incident tolerance halo and mutable mesh transport defect survive; structural locality, peak memory and shared union reuse incomplete |
 | Validation | 319/319 local; 20 clean synthetic native pairs; 4/4 private replay byte-identical; 4/4 CI passed on both revisions; 542/544 CAD, 343/343 runtime, 4/4 desktop OCR |
 | Current blocker | None operational; review findings require correction, not new gates. Owner deferred mobile verification |
-| Exact next action | R05F compact plan/working-memory ownership; then R05F-R targeted integrated review |
+| Exact next action | Compact OCR wire and working-state ownership; exact parity + matched worker memory measurements |
 
 ### Handover in 60 seconds
 R05E3-C production 560b8fa implements open ARC/ELLIPSE WCS endpoints and rational SPLINE knot-domain endpoints, scoped read-only curve index shared by existing worker capture/analyzer/macro/transaction. 23/23 new tests, 319/319 full native suite, 20 clean synthetic native input/output pairs, four P132 byte-identical replays with exact history and zero native audit errors/repairs. IR-E3-01 validated within tested scope. Invalid/fit-only bases not inferred; no specific application diagnostic added for those, non-default OCS POLYLINE and nested occurrence context outside this correction. Conservative roundoff retention is not connectivity inference. No additional mobile check, no merge, no fresh independent reviewer. CI all four workflows passed on production and report-only successor; two CAD fixture skips and Pages publish skipped. Next R05F measured dense latency/RSS and transport ownership; then R05F-R native/desktop semantic parity. Proceed with warning.
@@ -525,3 +525,7 @@ Stage 1 intent 8f5c41586635527883d69aba3b4a5c78554f42df. Production 560b8fa7954b
 
 ## R05E3-C final CI reconciliation — 2026-12-09 14:45 Oman
 Exact production 560b8fa7954bbbca5d3592e8f301e56893071b8c and report-only child 3893a0ee01149a123897bf4b6b4012385e213c53 both completed 4/4 workflows successfully. Child parent and sole changed path agents/PR29_workreport.md verified. Production CAD 48281376529 / job 148224558847; successor CAD 48281818853 / job 148226101475: 542 passed of 544 reported test executions each, 0 failures/cancellations, 2 skips (authorized SXN CAD_SXN_PATH absent; F28 private P132 fixture). Integrated DXF/A04 subset 300/301, one skip; R05E3-C 23/23 (14 critical, 9 general). Nonbrowser runtime 281+62=343/343 each, zero skips/failures, jobs 148224559423 and 148226101627. Windows D-drive Chromium jobs 148224558671 and 148226102201 each desktop OCR 4/4: archive/history/bound, mechanical lookalike/no-op, rotated text/native save-reopen, selection invalidation/Escape. Existing workflow also ran mobile; no additional mobile verification commissioned. Phase runs 48281376918 and 48281818835 success; Pages runs 48281376510 and 48281818950 packaging success, publish job skipped on both. No pending jobs on these two revisions. Local private 319/319 evidence remains distinct from CI. No merge or production changes. Next R05F 15 workloads and three dense 100k repetitions, measure RSS/transport bytes, five falsifiers; then R05F-R four P132 exports, four desktop workflows, 20 curve fixtures and five independent falsifiers. Prefer compact ownership over extra workers; semantic parity over rewrite. Proceed with warning.
+
+
+## R05F — Stage 1 intent
+Owner authorized next production batch. Profile actual existing worker at 100k including capture, execution and result. Reduce transport cloning and unnecessary temporary state, preserve Float64 values, full metadata and exact native plan semantics, keep cancellation and synchronous macro path. Reuse existing interfaces; avoid engineering tolerance changes or new runtime caps. Compare 5 distributions x 3 sizes, three dense 100k repeats, at least 3 critical + 2 general falsifiers, native benchmark and full regression. No merge or extra mobile checks. R05E3-C all four exact-code workflows now successful.
