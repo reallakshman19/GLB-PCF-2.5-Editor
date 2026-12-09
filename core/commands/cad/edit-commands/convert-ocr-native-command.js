@@ -9,6 +9,8 @@
  * Invariant: Does NOT import Three.js, DOM APIs, or CEG.
  */
 
+import {matchesSourceAuthority} from '../../../geometry/ocr-reconstruct/source-authority.js';
+import {preserveNativeSource} from '../../../geometry/ocr-reconstruct/native-source-policy.js';
 import {reconcileNativeIncidence} from '../../../geometry/ocr-reconstruct/document-topology-context.js';
 import {resolveOcrArchiveName} from '../../../geometry/ocr-reconstruct/archive-layer-resource.js';
 import {nativeOcrSpec} from '../../../geometry/ocr-reconstruct/native-version.js';
@@ -44,14 +46,16 @@ export class ConvertOcrToNativeCommand extends CadCommand {
 
   validateOperands(document) {
     if (!document || document.readOnly) throw new Error('Editable document required');
-    if (this.replaceMode === 'archive-layer') {
-      const existing = document.getLayer(this.archiveLayerName);
-      if (existing && (existing.locked || existing.frozen)) return true;
+    // Redo replays the accepted transaction only. Keep the pre-existing
+    // protection against replay onto locked/frozen or missing live roots.
+    if(!this.createdSpecs.length&&this.appliedSourceIds.length){
+      const roots=new Set(document.entities);
+      for(const id of this.appliedSourceIds){const e=document.entityIndex.get(id),layer=e&&document.getLayer(e.layerId);if(!e||!roots.has(e)||e.state.deleted||layer?.locked||layer?.frozen)throw Error('Redo source unavailable or protected');}
     }
     return true;
   }
 
-  execute(document) {
+  execute(document,checkpoint=null) {
     this.validate(document);
     const changeSet = new ChangeSet(this.name);
     this.removedRecords = [];
@@ -67,7 +71,24 @@ export class ConvertOcrToNativeCommand extends CadCommand {
     const requested=new Set(this.sourceEntityIds),referenced=new Set();
     for(const id of requested){const e=document.entityIndex.get(id);if(e&&hasNativeInboundReference(e,inbound))referenced.add(id);}
     this.retainedReferencedIds=[...referenced];
-    const representable=this.createdSpecs.filter(s=>s?.type&&s.sourceIds?.length&&s.sourceIds.every(id=>requested.has(id)&&posMap.has(id)&&!referenced.has(id))).map(s=>nativeOcrSpec(s,document.source?.acadVersion)).filter(Boolean);
+    const claims=new Map();
+    for(const s of this.createdSpecs)for(const id of s?.sourceIds||[])claims.set(id,(claims.get(id)||0)+1);
+    const stale=new Set(),duplicate=new Set();
+    const representable=[];
+    for(const s of this.createdSpecs){
+      if(!s?.type||!Array.isArray(s.sourceIds)||!s.sourceIds.length)continue;
+      if(s.sourceIds.some(id=>claims.get(id)!==1)){for(const id of s.sourceIds)duplicate.add(id);continue;}
+      if(s.sourceIds.some(id=>referenced.has(id)))continue;
+      const current=s.sourceIds.every((id,i)=>{
+        const e=document.entityIndex.get(id),layer=e&&document.getLayer(e.layerId);
+        return requested.has(id)&&posMap.has(id)&&e&&!e.state.deleted&&!layer?.locked&&!layer?.frozen&&!preserveNativeSource(e)&&matchesSourceAuthority(s,i,e);
+      });
+      if(!current){for(const id of s.sourceIds)stale.add(id);continue;}
+      const next=nativeOcrSpec(s,document.source?.acadVersion);if(next)representable.push(next);
+    }
+    this.retainedStaleCount=stale.size;this.retainedDuplicateCount=duplicate.size;
+    if(stale.size)changeSet.addDiagnostic({code:'OCR_SOURCE_CHANGED_RETAINED',severity:'warning',count:stale.size});
+    if(duplicate.size)changeSet.addDiagnostic({code:'OCR_DUPLICATE_CLAIMS_RETAINED',severity:'warning',count:duplicate.size});
     const reconciliation=reconcileNativeIncidence(representable,document.entities);
     const specs=reconciliation.specs;this.retainedBoundaryCount=reconciliation.retained;
     if(reconciliation.retained)changeSet.addDiagnostic({code:"OCR_BOUNDARY_RETAINED",severity:"warning",count:reconciliation.retained});
@@ -89,23 +110,24 @@ export class ConvertOcrToNativeCommand extends CadCommand {
       }
     }
 
-    for (const id of this.appliedSourceIds) {
+    if(this.replaceMode==='replace'){
+      // Reuse the rollback before image as the private history before image.
+      // Direct execution without a history checkpoint still snapshots once.
+      const records=this.appliedSourceIds.map(id=>{const entity=document.entityIndex.get(id);return {entity,index:posMap.get(id),snapshot:checkpoint?.images.get(entity)??snapshotEntityState(entity)};});
+      const removed=document.removeEntities(this.appliedSourceIds);
+      this.removedRecords=records;
+      for(const r of removed)changeSet.addDeleted(r.entity,r.index);
+    }
+    for (const id of this.replaceMode==='archive-layer'?this.appliedSourceIds:[]) {
       const entity = document.getEntity(id);
       if (!entity || entity.state?.deleted) continue;
-      const before = snapshotEntityState(entity);
+      const before = checkpoint?.images.get(entity)??snapshotEntityState(entity);
 
       if (this.replaceMode === 'archive-layer') {
         document.moveEntityToLayer(entity, this.archiveLayerName);
         entity.markModified();
-        const after = snapshotEntityState(entity);
         this.archivedRecords.push({ id: entity.id, before });
-        changeSet.addModified(entity.id, entity, before, after);
-      } else {
-        const res = document.removeEntity(entity);
-        if (res) {
-          this.removedRecords.push({ entity: res.entity, index: posMap.get(entity.id), snapshot: before });
-          changeSet.addDeleted(res.entity, res.index);
-        }
+        changeSet.addModified(entity.id, entity);
       }
     }
 
@@ -136,13 +158,14 @@ export class ConvertOcrToNativeCommand extends CadCommand {
     return changeSet;
   }
 
+  transactionSourceIds(document){return document?this.sourceEntityIds.filter(id=>document.entityIndex.has(id)):this.sourceEntityIds;}
+  transactionEntityIds(document){return this.createdEntities.filter(e=>!document||document.entityIndex.has(e.id)).map(e=>e.id);}
+  // History replays committed native records, never the transient fitting plan.
+  releaseCommittedInputs(){this.createdSpecs=[];}
   undo(document) {
     const changeSet = new ChangeSet(`UNDO_${this.name}`);
 
-    for (const created of this.createdEntities) {
-      const res = document.removeEntity(created.id);
-      if (res && res.entity) changeSet.addDeleted(res.entity, res.index);
-    }
+    for(const res of document.removeEntities(this.createdEntities.map(e=>e.id)))changeSet.addDeleted(res.entity,res.index);
 
     if (this.replaceMode === 'archive-layer') {
       for (const rec of this.archivedRecords) {
@@ -158,12 +181,9 @@ export class ConvertOcrToNativeCommand extends CadCommand {
         changeSet.addResource('layer', this.archiveLayerName);
       }
     } else {
-      this.removedRecords.sort((a, b) => a.index - b.index);
-      for (const rec of this.removedRecords) {
-        restoreEntityState(rec.entity, rec.snapshot, document);
-        document.addEntity(rec.entity, rec.index);
-        changeSet.addAdded(rec.entity);
-      }
+      for(const rec of this.removedRecords)restoreEntityState(rec.entity,rec.snapshot);
+      document.restoreOrderedEntities(this.removedRecords);
+      for(const rec of this.removedRecords)changeSet.addAdded(rec.entity);
     }
 
     this.executed = false;

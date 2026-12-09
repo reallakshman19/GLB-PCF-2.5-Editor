@@ -1,6 +1,6 @@
 import {snapshotEntityState,restoreEntityState} from './change-set.js';
 export function commandIds(command,document) {
-  return command.commands ? command.commands.flatMap(c=>commandIds(c,document)) : [...(command.entityIds || command.sourceEntityIds || [command.entityId,command.entity1Id,command.entity2Id,command.headerId,command.branchId].filter(Boolean)),...(document?command.transactionEntityIds?.(document)||[]:[])];
+  return command.commands ? command.commands.flatMap(c=>commandIds(c,document)) : [...(command.transactionSourceIds?.(document) || command.entityIds || command.sourceEntityIds || [command.entityId,command.entity1Id,command.entity2Id,command.headerId,command.branchId].filter(Boolean)),...(document?command.transactionEntityIds?.(document)||[]:[])];
 }
 /** Private touched-source images; index membership is restored if commit fails. */
 export function checkpoint(document,command,extraIds=[]) {
@@ -22,5 +22,5 @@ export function rollback(document,state) {
 }
 export function atomically(document,command,operation,extraIds=[]) {
   const state=checkpoint(document,command,extraIds);
-  try {return operation();} catch(error) {rollback(document,state);throw error;}
+  try {return operation(state);} catch(error) {rollback(document,state);throw error;}
 }

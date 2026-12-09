@@ -9,6 +9,7 @@
  * Pure JS: zero DOM, Three.js, or CEG dependencies.
  */
 
+import {bindSourceAuthority} from './source-authority.js';
 import {attachContextAnchors,authoredPointKey,reconcileNativeIncidence} from './document-topology-context.js';
 import {exactSourcePath} from './exact-source-path.js';
 import {applyNativeVersion,recountOcrPlan} from './native-version.js';
@@ -345,7 +346,7 @@ export function analyzeOcrConversion(docOrEntities,userOptions={}){
   output.retainedNonPlanarIds=retained;output.warnings=r.reason?[r.reason]:[];
   if(retainedReferencedCount)output.warnings.push(retainedReferencedCount+' inbound-referenced native records retained unchanged');
   reconcile(output);applyNativeVersion(output,version);output.stats.sourceDeviation.unmeasured=output.createdSpecs.length;output.stats.retainedTextSourceCount=lines.length-output.sourceEntityIds.length;
-  return output;
+  return bindSourceAuthority(output,entities);
  }
  for(const group of groups){
   const r=analyzePlanarPartition(group,userOptions);
@@ -381,8 +382,9 @@ export function analyzeOcrConversion(docOrEntities,userOptions={}){
  if(output.stats.junctionFallbackCount)output.warnings.push(output.stats.junctionFallbackCount+' geometry proposals adjusted to preserve explicit junction vertices');
  if(output.stats.retainedPathSourceCount)output.warnings.push(output.stats.retainedPathSourceCount+' original fragments retained after continuous geometry verification');
  if(points.length&&pointResult.retained)output.warnings.push(pointResult.retained+' POINT records retained; select a single planar compatible point set for analytic reconstruction');
- const quality=measureSourceDeviation(output.createdSpecs,new Map([...lines,...points].map(e=>[e.id,e])),opts);
+ const sourceMap=new Map([...lines,...points].map(e=>[e.id,e]));
+ const quality=measureSourceDeviation(output.createdSpecs,sourceMap,opts);
  output.stats.sourceDeviation=quality;
  if(quality.overTolerance)output.warnings.push(quality.overTolerance+' reconstructed shapes exceed source-sample tolerance; inspect preview or archive source fragments');
- return output;
+ return bindSourceAuthority(output,sourceMap);
 }

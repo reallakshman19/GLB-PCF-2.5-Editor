@@ -9,16 +9,19 @@ const point=p=>p?{x:p.x,y:p.y,z:p.z}:p;
 export function captureOcrRecords(entities,document=entities){
  const inbound=collectNativeInboundHandles(document);
  const context=Array.isArray(document)?document:document.entities;
- const eligible=entities.filter(e=>!e.state?.deleted&&!preserveNativeSource(e)&&!hasNativeInboundReference(e,inbound)&&!document.getLayer?.(e.layerId)?.locked&&!document.getLayer?.(e.layerId)?.frozen);
+ const eligible=[],records=[],version=document.source?.acadVersion;
+ for(const e of entities){
+  if(e.state?.deleted||(e.type!=='LINE'&&e.type!=='POINT'))continue;
+  const layer=document.getLayer?.(e.layerId),preserved=preserveNativeSource(e)||!!layer?.locked||!!layer?.frozen,referenced=hasNativeInboundReference(e,inbound);
+  if(e.type==='LINE'&&!preserved&&!referenced)eligible.push(e);
+  records.push({id:e.id,type:e.type,layerId:e.layerId,space:e.space,layoutId:e.layoutId,ownerHandle:e.ownerHandle,
+   style:e.style?structuredClone(e.style):undefined,ocrPreserveSource:preserved,ocrReferencedSource:referenced,
+   ocrContextAnchors:undefined,ocrNativeVersion:version,
+   geometry:e.type==='LINE'?{start:point(e.geometry?.start),end:point(e.geometry?.end)}:{point:point(e.geometry?.point)}});
+ }
  const anchored=externalEndpointAnchors(eligible,context);
- return entities.filter(e=>!e.state?.deleted&&(e.type==='LINE'||e.type==='POINT')).map(e=>({
-  id:e.id,type:e.type,layerId:e.layerId,space:e.space,layoutId:e.layoutId,ownerHandle:e.ownerHandle,
-  style:e.style?structuredClone(e.style):undefined,
-  ocrPreserveSource:preserveNativeSource(e)||!!document.getLayer?.(e.layerId)?.locked||!!document.getLayer?.(e.layerId)?.frozen,
-  ocrReferencedSource:hasNativeInboundReference(e,inbound),
-  ocrContextAnchors:anchored.get(e.id),ocrNativeVersion:document.source?.acadVersion,
-  geometry:e.type==='LINE'?{start:point(e.geometry?.start),end:point(e.geometry?.end)}:{point:point(e.geometry?.point)}
- }));
+ for(const record of records)record.ocrContextAnchors=anchored.get(record.id);
+ return records;
 }
 const automaticKeys=['endpointGapTol','overlapDedupTol','collinearOffsetTol','circleFitTol','ellipseFitTol','arcFitTol','polygonFitTol'];
 export function runOcrRequest({records,options,auto=false,overrides={}}){
