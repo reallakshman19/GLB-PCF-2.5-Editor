@@ -19,6 +19,7 @@ import {classifyOpenPath} from './open-path-classifier.js';
 import {verifyOcrProposal} from './verify-ocr-proposal.js';
 import {junctionAnchors} from './junction-topology.js';
 import {preserveNativeSource} from './native-source-policy.js';
+import {retainNativeStrokeAppearance} from '../../../formats/dxf/model/native-linetype.js';
 import {collectNativeInboundHandles,hasNativeInboundReference} from '../../../formats/dxf/model/native-reference-index.js';
 import {analyzeSelectedText} from './selected-text.js';
 import { measureSourceDeviation } from './source-deviation.js';
@@ -326,7 +327,9 @@ export function deriveOcrConversionPlan(docOrEntities,userOptions={}){
  const points=entities.filter(e=>e&&!e.state?.deleted&&e.type==='POINT');
  const inbound=collectNativeInboundHandles(docOrEntities);
  const referenced=e=>hasNativeInboundReference(e,inbound);
- const protectedSource=e=>referenced(e)||preserveNativeSource(e)||!!docOrEntities?.getLayer?.(e.layerId)?.locked||!!docOrEntities?.getLayer?.(e.layerId)?.frozen;
+ const appearance=e=>retainNativeStrokeAppearance(e,docOrEntities);
+ const retainedAppearanceCount=lines.filter(appearance).length+points.filter(appearance).length;
+ const protectedSource=e=>referenced(e)||appearance(e)||preserveNativeSource(e)||!!docOrEntities?.getLayer?.(e.layerId)?.locked||!!docOrEntities?.getLayer?.(e.layerId)?.frozen;
  const version=docOrEntities?.source?.acadVersion??entities.find(e=>e.ocrNativeVersion)?.ocrNativeVersion;
  const retainedReferencedCount=lines.filter(referenced).length+points.filter(referenced).length;
  const protectedLines=lines.filter(protectedSource),protectedIds=new Set(protectedLines.map(e=>e.id));
@@ -345,6 +348,8 @@ export function deriveOcrConversionPlan(docOrEntities,userOptions={}){
   Object.assign(output.stats,{inputLineCount:lines.length,inputPointCount:points.length,inputEntityCount:count,retainedPointCount:points.length,outputEntityCount:count-output.sourceEntityIds.length+output.createdSpecs.length,textLabels:r.spec?1:0,textReviewCount:r.candidates.length,retainedTextSourceCount:lines.length-output.sourceEntityIds.length,retainedProtectedCount:protectedLines.length+points.filter(protectedSource).length,retainedReferencedCount,retainedNonPlanarCount:retained.length,partitionCount:groups.length,toleranceMode:opts.toleranceMode,localScaleFraction:opts.localScaleFraction,continuousDeviation:{verifiedCount:0,maxUpperBound:null},sourceDeviation:{sampleCount:0,max:null,rms:null,overTolerance:0,unmeasured:r.spec?1:0}});
   output.stats.reductionPct=count?Number((100*(count-output.stats.outputEntityCount)/count).toFixed(1)):0;
   output.retainedNonPlanarIds=retained;output.warnings=r.reason?[r.reason]:[];
+  output.stats.retainedAppearanceCount=retainedAppearanceCount;
+  if(retainedAppearanceCount)output.warnings.push(retainedAppearanceCount+' patterned or unresolved native stroke records retained unchanged');
   if(retainedReferencedCount)output.warnings.push(retainedReferencedCount+' inbound-referenced native records retained unchanged');
   reconcile(output);applyNativeVersion(output,version);output.stats.sourceDeviation.unmeasured=output.createdSpecs.length;output.stats.retainedTextSourceCount=lines.length-output.sourceEntityIds.length;
   return bindSourceAuthority(output,entities);
@@ -371,6 +376,7 @@ export function deriveOcrConversionPlan(docOrEntities,userOptions={}){
  output.stats.partitionCount=groups.length;
  output.stats.retainedProtectedCount=protectedLines.length+points.filter(protectedSource).length;
  output.stats.retainedReferencedCount=retainedReferencedCount;
+ output.stats.retainedAppearanceCount=retainedAppearanceCount;
  output.warnings=[];reconcile(output);applyNativeVersion(output,version);
  if(points.length&&!lines.length)output.stats.retainedPointCount=points.length-output.sourceEntityIds.length;
  const verified=output.createdSpecs.filter(s=>s.continuousDeviation?.ok);
@@ -378,6 +384,7 @@ export function deriveOcrConversionPlan(docOrEntities,userOptions={}){
  if(retained.length)output.warnings.push(retained.length+' nonplanar or invalid LINE records retained unchanged');
  if(output.stats.retainedProtectedCount)output.warnings.push(output.stats.retainedProtectedCount+' protected native records retained unchanged');
  if(retainedReferencedCount)output.warnings.push(retainedReferencedCount+' inbound-referenced native records retained unchanged');
+ if(retainedAppearanceCount)output.warnings.push(retainedAppearanceCount+' patterned or unresolved native stroke records retained unchanged');
  if(opts.textMode==='ocr-labels'&&!opts.selectedTextSet)output.warnings.push('Whole-drawing text recognition is review-only; use selected text scope for native labels');
  if(output.stats.textReviewCount)output.warnings.push(output.stats.textReviewCount+' unverified text candidates retained as original strokes');
  if(output.stats.junctionFallbackCount)output.warnings.push(output.stats.junctionFallbackCount+' geometry proposals adjusted to preserve explicit junction vertices');

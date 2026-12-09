@@ -12,6 +12,7 @@
 import {matchesSourceAuthority} from '../../../geometry/ocr-reconstruct/source-authority.js';
 import {matchesOcrProposal} from '../../../geometry/ocr-reconstruct/proposal-authority.js';
 import {preserveNativeSource} from '../../../geometry/ocr-reconstruct/native-source-policy.js';
+import {retainNativeStrokeAppearance} from '../../../../formats/dxf/model/native-linetype.js';
 import {reconcileNativeIncidence} from '../../../geometry/ocr-reconstruct/document-topology-context.js';
 import {resolveOcrArchiveName} from '../../../geometry/ocr-reconstruct/archive-layer-resource.js';
 import {nativeOcrSpec} from '../../../geometry/ocr-reconstruct/native-version.js';
@@ -74,12 +75,15 @@ export class ConvertOcrToNativeCommand extends CadCommand {
     this.retainedReferencedIds=[...referenced];
     const claims=new Map();
     for(const s of this.createdSpecs)for(const id of s?.sourceIds||[])claims.set(id,(claims.get(id)||0)+1);
-    const stale=new Set(),duplicate=new Set(),unverified=new Set();
+    const stale=new Set(),duplicate=new Set(),unverified=new Set(),appearance=new Set();
     const representable=[];
     for(const s of this.createdSpecs){
       if(!s?.type||!Array.isArray(s.sourceIds)||!s.sourceIds.length)continue;
       if(s.sourceIds.some(id=>claims.get(id)!==1)){for(const id of s.sourceIds)duplicate.add(id);continue;}
       if(s.sourceIds.some(id=>referenced.has(id)))continue;
+      if(s.sourceIds.some(id=>{const e=document.entityIndex.get(id);return e&&retainNativeStrokeAppearance(e,document);})) {
+        for(const id of s.sourceIds)appearance.add(id);continue;
+      }
       const current=s.sourceIds.every((id,i)=>{
         const e=document.entityIndex.get(id),layer=e&&document.getLayer(e.layerId);
         return requested.has(id)&&posMap.has(id)&&e&&!e.state.deleted&&!layer?.locked&&!layer?.frozen&&!preserveNativeSource(e)&&matchesSourceAuthority(s,i,e);
@@ -96,10 +100,11 @@ export class ConvertOcrToNativeCommand extends CadCommand {
       // caller-supplied target layer or owner. Version adaptation is shared.
       if(next)representable.push({type:next.type,sourceIds:next.sourceIds,geometry:next.geometry,attributes:next.attributes,layerId:source.layerId,space:source.space,layoutId:source.layoutId,ownerHandle:source.ownerHandle,style:source.style});
     }
-    this.retainedStaleCount=stale.size;this.retainedDuplicateCount=duplicate.size;this.retainedUnverifiedCount=unverified.size;
+    this.retainedStaleCount=stale.size;this.retainedDuplicateCount=duplicate.size;this.retainedUnverifiedCount=unverified.size;this.retainedAppearanceCount=appearance.size;
     if(stale.size)changeSet.addDiagnostic({code:'OCR_SOURCE_CHANGED_RETAINED',severity:'warning',count:stale.size});
     if(duplicate.size)changeSet.addDiagnostic({code:'OCR_DUPLICATE_CLAIMS_RETAINED',severity:'warning',count:duplicate.size});
     if(unverified.size)changeSet.addDiagnostic({code:'OCR_OUTPUT_AUTHORITY_RETAINED',severity:'warning',count:unverified.size});
+    if(appearance.size)changeSet.addDiagnostic({code:'OCR_STROKE_APPEARANCE_RETAINED',severity:'warning',count:appearance.size});
     const reconciliation=reconcileNativeIncidence(representable,document.entities);
     const specs=reconciliation.specs;this.retainedBoundaryCount=reconciliation.retained;
     if(reconciliation.retained)changeSet.addDiagnostic({code:"OCR_BOUNDARY_RETAINED",severity:"warning",count:reconciliation.retained});
