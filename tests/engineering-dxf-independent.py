@@ -33,5 +33,19 @@ assert math.isclose(volumes["SUPPORTS"], 0.000528, rel_tol=1e-5)
 assert math.isclose(volumes["DERIVED"], 1/6000, rel_tol=1e-8)
 assert math.isclose(volumes["PIPES"], math.pi*(.05**2-.045**2), rel_tol=.002)
 assert list(meshes["DERIVED"].vertices[0]) == [12345,67,89]
+arc = msp.query('ARC')[0]
+assert arc.dxf.layer == 'ARC-YZ'
+assert arc.dxf.extrusion.isclose(Vec3(1,0,0))
+assert arc.start_point.isclose(Vec3(10,120,30))
+assert arc.end_point.isclose(Vec3(10,20,130))
+assert math.isclose(arc.dxf.radius,100)
+circle = msp.query('CIRCLE')[0]
+assert circle.ocs().to_wcs(circle.dxf.center).isclose(Vec3(50,60,70))
+assert math.isclose(circle.dxf.radius,25)
+guide = msp.query('POLYLINE')[0]
+assert guide.is_3d_polyline
+assert [tuple(v.dxf.location) for v in guide.vertices] == [(1,2,3),(4,5,6),(7,8,10)]
+assert len(msp.query('INSERT')) == 0
+assert any(e.dxf.layer=='BLOCK' and e.dxf.location.isclose(Vec3(11,22,33)) for e in msp.query('POINT'))
 assert not doc.audit().errors
 print("D04_INDEPENDENT_DXF "+json.dumps({"consumer":ezdxf.__version__,"meshes":len(meshes),"lineFallbacks":1,"volumesM3":volumes}))

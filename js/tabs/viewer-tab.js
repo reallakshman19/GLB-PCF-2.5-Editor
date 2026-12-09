@@ -265,10 +265,12 @@ function buildViewerUiBindingsConfig() {
     onExportDxf: async () => {
       if (_cad.hasDocument()) {
         _cad.saveDxf();
-      } else if (_routeEngine?.getDerivedComponents().length&&_engineeringWorkspace?.export) { try{await _engineeringWorkspace.export('dxf',{sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine.getState().model});}catch(e){setViewerStatus(e.message,'error');} } else if (_cegGraph) {
-        exportCegToDXF(_cegGraph, 'scene-ceg.dxf');
       } else {
-        exportToDXF(getSceneComponents(), 'scene.dxf');
+        const snapshot={sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine?.getState().model||{}};
+        try{
+          if(_engineeringWorkspace?.export)await _engineeringWorkspace.export('dxf',snapshot);
+          else {const result=_cegGraph?exportCegToDXF(_cegGraph):exportToDXF(getSceneComponents());setViewerStatus(result.warning,'active');}
+        }catch(e){setViewerStatus(e.message,'error');}
       }
     },
     onExportUxml: async () => {

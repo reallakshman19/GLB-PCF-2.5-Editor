@@ -2,7 +2,7 @@
  * formats/dxf/ceg-to-dxf.js
  *
  * Serializes a Canonical Edit Graph back to a DXF string.
- * Only ENTITIES section is emitted (no HEADER/TABLES/BLOCKS).
+ * Generated engineering conversion; native CAD Save owns source resources.
  * Component types covered: LINE/PIPE, ARC, BLOCK_COMPONENT,
  * ANNOTATION, PROXY_DXF_ENTITY, and any unknown type.
  */
@@ -14,17 +14,20 @@
  * @returns {string} DXF file contents.
  */
 import {physicalDxfMesh,wantsPhysicalDxfMesh,appendDxfMesh} from './engineering-mesh-export.js';
+import {appendNativeArc,appendNativeGuide,appendNativeLine,finitePoint} from './ceg-native-entities.js';
+import {TextWriter} from './writer/entity-writers/text-writer.js';
 import {normalizeRuntimeSettings} from '../../core/engineering/runtime-settings.js';
 export function cegToDxf(graph,{engineering=false,policy={},warnings=[],metrics=null}={}) {
   policy=normalizeRuntimeSettings(policy);
   const lines = [];
-  if(engineering||Object.values(graph.components).some(c=>c.type==='DERIVED-SOLID')||policy.exportDxfFittingMeshes||policy.exportDxfPipeMeshes)lines.push('0','SECTION','2','HEADER','9','$ACADVER','1','AC1027','9','$INSUNITS','70','4','0','ENDSEC');
+  lines.push('0','SECTION','2','HEADER','9','$ACADVER','1','AC1027','9','$INSUNITS','70','4','0','ENDSEC');
   lines.push('0', 'SECTION', '2', 'ENTITIES');
 
   for (const compId of Object.keys(graph.components)) {
     const comp    = graph.components[compId];
     const anchors = graph.anchors;
-    const layer   = comp.layerId || '0';
+    const layer   = String(comp.layerId || '0').replace(/[\r\n]/g,' ');
+    const warn=message=>warnings.push(comp.id+': '+message);
 
     if(wantsPhysicalDxfMesh(comp,policy)){
       const mesh=physicalDxfMesh(comp,graph,policy);
@@ -43,26 +46,21 @@ export function cegToDxf(graph,{engineering=false,policy={},warnings=[],metrics=
         const [a1Id, a2Id] = comp.anchorIds || [];
         const a1 = anchors[a1Id]; const a2 = anchors[a2Id];
         if (!a1 || !a2) break;
-        lines.push('0','LINE','8',layer,
-          '10', fmt(a1.point.x), '20', fmt(a1.point.y), '30', fmt(a1.point.z),
-          '11', fmt(a2.point.x), '21', fmt(a2.point.y), '31', fmt(a2.point.z));
+        if(!appendNativeLine(lines,a1.point,a2.point,layer))warn('Invalid line coordinates; omitted');
         break;
       }
       case 'ARC': {
-        const [ep1Id, cpId, ep2Id] = comp.anchorIds || [];
-        const ep1 = anchors[ep1Id]; const cp = anchors[cpId]; const ep2 = anchors[ep2Id];
-        if (!ep1 || !cp || !ep2) break;
-        const radius     = comp.derived?.radius || dist2D(cp.point, ep1.point);
-        const startAngle = angleDeg(cp.point, ep1.point);
-        const endAngle   = angleDeg(cp.point, ep2.point);
-        lines.push('0','ARC','8',layer,
-          '10', fmt(cp.point.x), '20', fmt(cp.point.y), '30', fmt(cp.point.z),
-          '40', fmt(radius), '50', fmt(startAngle), '51', fmt(endAngle));
+        if(!appendNativeArc(lines,comp,anchors,layer,warn)){
+          const pts=(comp.anchorIds||[]).map(id=>anchors[id]?.point).filter(finitePoint);
+          if(!appendNativeGuide(lines,pts,layer)&&metrics)metrics.omitted=(metrics.omitted||0)+1;
+        }
         break;
       }
       case 'GUIDE': {
-        const pts=(comp.anchorIds||[]).map(id=>anchors[id]?.point).filter(p=>p&&[p.x,p.y,p.z].every(Number.isFinite));
-        for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];lines.push('0','LINE','8',layer,'10',fmt(a.x),'20',fmt(a.y),'30',fmt(a.z),'11',fmt(b.x),'21',fmt(b.y),'31',fmt(b.z));}break;
+        const pts=(comp.anchorIds||[]).map(id=>anchors[id]?.point).filter(finitePoint);
+        if(!appendNativeGuide(lines,pts,layer,comp.derived?.closed===true)){warn('Guide has insufficient valid points');if(metrics)metrics.omitted=(metrics.omitted||0)+1;}
+        else if(!['LINE','POLYLINE','3DPOLYLINE'].includes(String(comp.attributes?.guideType||'').toUpperCase()))warn('Guide exported as 3D control/fit polygon, not an exact spline');
+        break;
       }
       case 'CHECK-VALVE':
       case 'CONTROL-VALVE':
@@ -97,29 +95,30 @@ export function cegToDxf(graph,{engineering=false,policy={},warnings=[],metrics=
         break;
       }
       case 'BLOCK_COMPONENT': {
-        const [aId] = comp.anchorIds || [];
-        const a = anchors[aId];
-        if (!a) break;
-        const blockName = comp.attributes?.blockName || comp.type;
-        lines.push('0','INSERT','8',layer,'2',blockName,
-          '10', fmt(a.point.x), '20', fmt(a.point.y), '30', fmt(a.point.z));
+        const a=(comp.anchorIds||[]).map(id=>anchors[id]).find(a=>a?.role==='ORIGIN')||anchors[comp.anchorIds?.[0]];
+        // CEG does not own a native BLOCK definition or INSERT transform.
+        // Keep the actual location, not a dangling INSERT or fabricated shape.
+        warn('Block definition/transform not available in CEG; use native CAD Save for block fidelity; retained insertion point');
+        if(finitePoint(a?.point))lines.push('0','POINT','8',layer,'10',fmt(a.point.x),'20',fmt(a.point.y),'30',fmt(a.point.z));
+        else if(metrics)metrics.omitted=(metrics.omitted||0)+1;
         break;
       }
       case 'ANNOTATION': {
         const [aId] = comp.anchorIds || [];
         const a = anchors[aId];
         if (!a) break;
-        lines.push('0','TEXT','8',layer,
-          '10', fmt(a.point.x), '20', fmt(a.point.y), '30', fmt(a.point.z),
-          '1', String(comp.attributes?.text || ''));
+        const height=Number(comp.attributes?.dxfTextHeight??comp.attributes?.height);
+        if(!finitePoint(a.point)||!(height>0&&Number.isFinite(height))){
+          warn('Annotation height or position unresolved; retained available insertion point');
+          if(finitePoint(a.point))lines.push('0','POINT','8',layer,'10',fmt(a.point.x),'20',fmt(a.point.y),'30',fmt(a.point.z));
+          else if(metrics)metrics.omitted=(metrics.omitted||0)+1;
+        }else TextWriter.write({layerId:layer,geometry:{insertionPoint:a.point},attributes:{height,text:comp.attributes?.text,rotation:comp.attributes?.dxfTextRotation}},lines);
         break;
       }
       case 'PROXY_DXF_ENTITY':
-        lines.push('0','TEXT','8',layer,'10','0','20','0','30','0','1',`PROXY:${comp.id}`);
-        break;
       default:
-        if(engineering){if(metrics)metrics.omitted=(metrics.omitted||0)+1;warnings.push(comp.id+': no native DXF representation for '+comp.type+'; use Save project to retain source');break;}
-        lines.push('0','TEXT','8',layer,'10','0','20','0','30','0','1',`UNSUPPORTED:${comp.id}`);
+        if(metrics)metrics.omitted=(metrics.omitted||0)+1;
+        warn('No native DXF representation for '+comp.type+'; use native Save or Save project to retain source');
         break;
     }
   }
@@ -128,19 +127,4 @@ export function cegToDxf(graph,{engineering=false,policy={},warnings=[],metrics=
   return lines.join('\n');
 }
 
-function dist2D(a, b) {
-  const dx = (a.x || 0) - (b.x || 0);
-  const dy = (a.y || 0) - (b.y || 0);
-  return Math.sqrt(dx * dx + dy * dy);
-}
-
-function angleDeg(center, point) {
-  let a = Math.atan2((point.y || 0) - (center.y || 0), (point.x || 0) - (center.x || 0)) * (180 / Math.PI);
-  if (a < 0) a += 360;
-  return a;
-}
-
-function fmt(num) {
-  const n = Number(num) || 0;
-  return n.toFixed(6).replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1');
-}
+function fmt(num) { return String(num); }
