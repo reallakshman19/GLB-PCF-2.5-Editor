@@ -147,7 +147,31 @@ export function extractGeometricPaths(segments, adj, reservedFlags, opts = {}) {
     }
   }
 
-  // 2. Smooth curvature-peeling walk across junctions for touching ellipses/circles/arcs
+  // 2a. Trace isolated open chains from their actual endpoints, independent
+  // of fragment order. Never traverse an ambiguous junction in this pass.
+  for(const [start,incident] of adj){
+    if(incident.length!==1||used[incident[0]])continue;
+    let node=start,prev=-1,complete=false;
+    const ids=[],seen=new Set(),pts=[];
+    while(true){
+      const edges=adj.get(node)||[];
+      const next=edges.find(i=>i!==prev&&!used[i]);
+      if(next==null){complete=edges.length===1&&ids.length>0;break;}
+      if(ids.length&&edges.length!==2)break;
+      if(seen.has(next))break;
+      const seg=segments[next],forward=seg.ns===node;
+      if(!ids.length)pts.push(forward?seg.s:seg.e);
+      pts.push(forward?seg.e:seg.s);ids.push(next);seen.add(next);
+      prev=next;node=forward?seg.ne:seg.ns;
+    }
+    if(!complete||ids.length<2)continue;
+    const angles=pts.slice(1).map((p,i)=>Math.atan2(p.y-pts[i].y,p.x-pts[i].x));
+    if(angles.every(a=>turnDelta(angles[0],a)<=collinearAngleRad))continue;
+    for(const i of ids)used[i]=1;
+    openSmoothCurves.push({segIndices:ids,pts});
+  }
+
+  // 2b. Smooth curvature-peeling walk across junctions for touching ellipses/circles/arcs
   for (let i = 0; i < segments.length; i++) {
     if (used[i]) continue;
     const s0 = segments[i];

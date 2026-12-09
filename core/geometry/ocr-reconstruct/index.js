@@ -9,6 +9,9 @@
  * Pure JS: zero DOM, Three.js, or CEG dependencies.
  */
 
+import { fitPartialEllipse } from './ordered-conic.js';
+import { measureSourceDeviation } from './source-deviation.js';
+import { reconstructSelectedPoints } from './selected-points.js';
 import { partitionPlanarLines } from './source-partition.js';
 import { snapAndFilterLines, coalesceOverlappingSegments } from './dedup-and-snap.js';
 import { buildAdjacency, partitionGlyphCandidates, extractGeometricPaths } from './graph-contours.js';
@@ -216,7 +219,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
     markConsumed(meta.sourceIds);
   }
 
-  // 2. Open smooth curves -> ARC or open LWPOLYLINE
+  // 2. Ordered open paths -> native circular/elliptic arc or open polyline
   for (const curve of openSmoothCurves) {
     const meta = representativeMeta(curve.segIndices, segments);
     const arcFit = opts.enableArcs ? fitCircularArc(curve.pts, opts) : null;
@@ -231,6 +234,10 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
         rmsErr: arcFit.rmsErr,
       });
       stats.arcs++;
+    } else if(opts.enableEllipses && (curve.ellipseFit=fitPartialEllipse(curve.pts,opts))) {
+      const f=curve.ellipseFit;
+      createdSpecs.push({type:'ELLIPSE',category:'ELLIPSE',geometry:f.geometry,attributes:{},...meta,sourceCount:meta.sourceIds.length,rmsErr:f.rmsErr});
+      stats.ellipses++;
     } else {
       const simp = douglasPeucker(curve.pts, Math.max(0.005, opts.overlapDedupTol * 0.5), false);
       createdSpecs.push({
@@ -339,6 +346,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
 export function analyzeOcrConversion(docOrEntities,userOptions={}){
  const entities=Array.isArray(docOrEntities)?docOrEntities:(docOrEntities?.entities||[]);
  const lines=entities.filter(e=>e&&!e.state?.deleted&&e.type==='LINE');
+ const points=entities.filter(e=>e&&!e.state?.deleted&&e.type==='POINT');
  const {groups,retained}=partitionPlanarLines(lines);
  const output=analyzePlanarPartition([],userOptions);
  for(const group of groups){
@@ -346,12 +354,22 @@ export function analyzeOcrConversion(docOrEntities,userOptions={}){
   output.sourceEntityIds.push(...r.sourceEntityIds);output.createdSpecs.push(...r.createdSpecs);output.textCandidates.push(...r.textCandidates);
   for(const k of Object.keys(output.stats))if(k!=='reductionPct')output.stats[k]+=r.stats[k]||0;
  }
+ const opts={...DEFAULT_OCR_OPTIONS,...userOptions};
+ const pointResult=userOptions.selectedPointSet===true&&!lines.length?reconstructSelectedPoints(points,opts):{specs:[],retained:points.length};
+ for(const spec of pointResult.specs){output.createdSpecs.push(spec);output.sourceEntityIds.push(...spec.sourceIds);if(spec.type==='LINE')output.stats.lines++;else if(spec.type==='CIRCLE')output.stats.circles++;else if(spec.type==='ELLIPSE')output.stats.ellipses++;}
  output.stats.inputLineCount=lines.length;
- output.stats.outputEntityCount=lines.length-output.sourceEntityIds.length+output.createdSpecs.length;
- output.stats.reductionPct=lines.length?Number((100*(lines.length-output.stats.outputEntityCount)/lines.length).toFixed(1)):0;
+ output.stats.inputPointCount=points.length;
+ output.stats.retainedPointCount=pointResult.retained;
+ output.stats.inputEntityCount=lines.length+points.length;
+ output.stats.outputEntityCount=output.stats.inputEntityCount-output.sourceEntityIds.length+output.createdSpecs.length;
+ output.stats.reductionPct=output.stats.inputEntityCount?Number((100*(output.stats.inputEntityCount-output.stats.outputEntityCount)/output.stats.inputEntityCount).toFixed(1)):0;
  output.retainedNonPlanarIds=retained;
  output.stats.retainedNonPlanarCount=retained.length;
  output.stats.partitionCount=groups.length;
- output.warnings=retained.length?[retained.length+' nonplanar or invalid LINE records retained unchanged']:[]; 
+ output.warnings=retained.length?[retained.length+' nonplanar or invalid LINE records retained unchanged']:[];
+ if(points.length&&pointResult.retained)output.warnings.push(pointResult.retained+' POINT records retained; select a single planar compatible point set for analytic reconstruction');
+ const quality=measureSourceDeviation(output.createdSpecs,new Map([...lines,...points].map(e=>[e.id,e])),opts);
+ output.stats.sourceDeviation=quality;
+ if(quality.overTolerance)output.warnings.push(quality.overTolerance+' reconstructed shapes exceed source-sample tolerance; inspect preview or archive source fragments');
  return output;
 }

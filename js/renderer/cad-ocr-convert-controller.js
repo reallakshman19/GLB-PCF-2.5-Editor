@@ -114,11 +114,11 @@ export class CadOcrConvertController {
   analyzePreview() {
     if (!this.cadSession?.hasDocument?.()) return null;
     const entities = this._getTargetEntities();
-    this.plan = analyzeOcrConversion(entities, this.options);
+    this.plan = analyzeOcrConversion(entities, {...this.options,selectedPointSet:this.scope==='selection'});
     this._renderPreview(this.plan);
     const s = this.plan.stats;
     this.onPromptChange(
-      `OCR_CONVERT: ${s.inputLineCount} LINE -> ${s.outputEntityCount} (-${s.reductionPct}%) [O:${s.circles} E:${s.ellipses} A:${s.arcs} H:${s.hexagons} L:${s.lines} T:${s.textLabels}]${s.retainedNonPlanarCount?' · '+s.retainedNonPlanarCount+' nonplanar/invalid lines retained':''}`,
+      `OCR_CONVERT: ${s.inputEntityCount} fragments (${s.inputPointCount} POINT) -> ${s.outputEntityCount} (-${s.reductionPct}%) [O:${s.circles} E:${s.ellipses} A:${s.arcs} H:${s.hexagons} L:${s.lines} T:${s.textLabels}]${s.retainedNonPlanarCount?' · '+s.retainedNonPlanarCount+' nonplanar/invalid lines retained':''}${s.sourceDeviation?.max!=null?' · max source sample deviation '+s.sourceDeviation.max.toPrecision(3):''}${s.sourceDeviation?.overTolerance?' · '+s.sourceDeviation.overTolerance+' over tolerance':''}${s.retainedPointCount?' · '+s.retainedPointCount+' points retained':''}`,
     );
     return this.plan;
   }
@@ -206,7 +206,7 @@ export class CadOcrConvertController {
         const segs = 32, z = (g.center.z || 0) + 1.5;
         const ux = g.majorAxis.x, uy = g.majorAxis.y;
         const vx = -uy * (g.ratio ?? 1), vy = ux * (g.ratio ?? 1);
-        const t0 = g.startParam ?? 0, span = (g.endParam ?? Math.PI * 2) - t0;
+        const t0 = g.startParam ?? 0, rawSpan = (g.endParam ?? Math.PI * 2) - t0, span = rawSpan<0?rawSpan+Math.PI*2:rawSpan;
         for (let i = 0; i < segs; i++) {
           const p0 = t0 + (i / segs) * span, p1 = t0 + ((i + 1) / segs) * span;
           pushSeg(cat,
