@@ -10,6 +10,7 @@
  */
 
 import {matchesSourceAuthority} from '../../../geometry/ocr-reconstruct/source-authority.js';
+import {matchesOcrProposal} from '../../../geometry/ocr-reconstruct/proposal-authority.js';
 import {preserveNativeSource} from '../../../geometry/ocr-reconstruct/native-source-policy.js';
 import {reconcileNativeIncidence} from '../../../geometry/ocr-reconstruct/document-topology-context.js';
 import {resolveOcrArchiveName} from '../../../geometry/ocr-reconstruct/archive-layer-resource.js';
@@ -73,7 +74,7 @@ export class ConvertOcrToNativeCommand extends CadCommand {
     this.retainedReferencedIds=[...referenced];
     const claims=new Map();
     for(const s of this.createdSpecs)for(const id of s?.sourceIds||[])claims.set(id,(claims.get(id)||0)+1);
-    const stale=new Set(),duplicate=new Set();
+    const stale=new Set(),duplicate=new Set(),unverified=new Set();
     const representable=[];
     for(const s of this.createdSpecs){
       if(!s?.type||!Array.isArray(s.sourceIds)||!s.sourceIds.length)continue;
@@ -84,11 +85,21 @@ export class ConvertOcrToNativeCommand extends CadCommand {
         return requested.has(id)&&posMap.has(id)&&e&&!e.state.deleted&&!layer?.locked&&!layer?.frozen&&!preserveNativeSource(e)&&matchesSourceAuthority(s,i,e);
       });
       if(!current){for(const id of s.sourceIds)stale.add(id);continue;}
-      const next=nativeOcrSpec(s,document.source?.acadVersion);if(next)representable.push(next);
+      // The current source snapshot is necessary but not sufficient: the
+      // proposed output must still be the exact analyzer/worker result.
+      const source=document.entityIndex.get(s.sourceIds[0]);
+      if(!matchesOcrProposal(s)||(source.layerId!=='0'&&!document.getLayer(source.layerId))||(source.ownerHandle&&!document.handles.has(source.ownerHandle))){
+        for(const id of s.sourceIds)unverified.add(id);continue;
+      }
+      const next=nativeOcrSpec(s,document.source?.acadVersion);
+      // Materialize from the live authoritative source metadata, not from a
+      // caller-supplied target layer or owner. Version adaptation is shared.
+      if(next)representable.push({type:next.type,sourceIds:next.sourceIds,geometry:next.geometry,attributes:next.attributes,layerId:source.layerId,space:source.space,layoutId:source.layoutId,ownerHandle:source.ownerHandle,style:source.style});
     }
-    this.retainedStaleCount=stale.size;this.retainedDuplicateCount=duplicate.size;
+    this.retainedStaleCount=stale.size;this.retainedDuplicateCount=duplicate.size;this.retainedUnverifiedCount=unverified.size;
     if(stale.size)changeSet.addDiagnostic({code:'OCR_SOURCE_CHANGED_RETAINED',severity:'warning',count:stale.size});
     if(duplicate.size)changeSet.addDiagnostic({code:'OCR_DUPLICATE_CLAIMS_RETAINED',severity:'warning',count:duplicate.size});
+    if(unverified.size)changeSet.addDiagnostic({code:'OCR_OUTPUT_AUTHORITY_RETAINED',severity:'warning',count:unverified.size});
     const reconciliation=reconcileNativeIncidence(representable,document.entities);
     const specs=reconciliation.specs;this.retainedBoundaryCount=reconciliation.retained;
     if(reconciliation.retained)changeSet.addDiagnostic({code:"OCR_BOUNDARY_RETAINED",severity:"warning",count:reconciliation.retained});
@@ -133,16 +144,12 @@ export class ConvertOcrToNativeCommand extends CadCommand {
 
     for (const spec of specs) {
       if (!spec || !spec.type) continue;
-      const layerName = String(spec.layerId || '0');
-      const targetLayer = (layerName !== '0' && !document.getLayer(layerName)) ? '0' : layerName;
-      const validOwner = (spec.ownerHandle && document.handles?.has?.(spec.ownerHandle)) ? spec.ownerHandle : null;
-
       const entity = new DxfEntity({
         type: spec.type,
-        layerId: targetLayer,
+        layerId: spec.layerId,
         space: spec.space === 'paper' ? 'paper' : 'model',
         layoutId: spec.layoutId || null,
-        ownerHandle: validOwner,
+        ownerHandle: spec.ownerHandle,
         style: spec.style ? cloneNativeValue(spec.style) : undefined,
         geometry: cloneNativeValue(spec.geometry || {}),
         attributes: cloneNativeValue(spec.attributes || {}),

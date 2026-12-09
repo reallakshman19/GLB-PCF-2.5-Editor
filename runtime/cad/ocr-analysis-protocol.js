@@ -1,7 +1,7 @@
 import {collectNativeInboundHandles,hasNativeInboundReference} from '../../formats/dxf/model/native-reference-index.js';
 import {externalEndpointAnchors} from '../../core/geometry/ocr-reconstruct/document-topology-context.js';
 import {preserveNativeSource} from '../../core/geometry/ocr-reconstruct/native-source-policy.js';
-import {analyzeOcrConversion,autoSuggestOcrOptions} from '../../core/geometry/ocr-reconstruct/index.js';
+import {analyzeOcrConversion,deriveOcrConversionPlan,autoSuggestOcrOptions} from '../../core/geometry/ocr-reconstruct/index.js';
 
 // Only the authoritative geometry fields needed by reconstruction cross
 // the worker boundary. DXF raw tags, render primitives and history stay local.
@@ -24,15 +24,17 @@ export function captureOcrRecords(entities,document=entities){
  return records;
 }
 const automaticKeys=['endpointGapTol','overlapDedupTol','collinearOffsetTol','circleFitTol','ellipseFitTol','arcFitTol','polygonFitTol'];
-export function runOcrRequest({records,options,auto=false,overrides={}}){
+function executeRequest({records,options,auto=false,overrides={}},analyze){
  const effective={...options};
  if(auto){
   const suggested=autoSuggestOcrOptions(records);
   for(const k of automaticKeys)effective[k]=suggested[k];
  }
  Object.assign(effective,overrides);
- return {options:effective,plan:analyzeOcrConversion(records,effective)};
+ return {options:effective,plan:analyze(records,effective)};
 }
+export function runOcrRequest(request){return executeRequest(request,analyzeOcrConversion);}
+export function runOcrTransportRequest(request){return executeRequest(request,deriveOcrConversionPlan);}
 export function ocrContext(session,scope){
  const doc=session.document;
  return {doc,revision:doc?.revision,layerState:JSON.stringify((doc?.getAllLayers?.()||[]).map(l=>[l.name,l.locked,l.frozen,l.off])),scope,selection:scope==='selection'?JSON.stringify([...(session.selectionManager?.getIds?.()||[])].sort()):null};

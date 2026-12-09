@@ -10,6 +10,7 @@
  */
 
 import {bindSourceAuthority} from './source-authority.js';
+import {rememberOcrProposals} from './proposal-authority.js';
 import {attachContextAnchors,authoredPointKey,reconcileNativeIncidence} from './document-topology-context.js';
 import {exactSourcePath} from './exact-source-path.js';
 import {applyNativeVersion,recountOcrPlan} from './native-version.js';
@@ -319,7 +320,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
 }
 
 // Keep the same public API and aggregate counts across compatible partitions.
-export function analyzeOcrConversion(docOrEntities,userOptions={}){
+export function deriveOcrConversionPlan(docOrEntities,userOptions={}){
  const entities=Array.isArray(docOrEntities)?docOrEntities:(docOrEntities?.entities||[]);
  const lines=entities.filter(e=>e&&!e.state?.deleted&&e.type==='LINE');
  const points=entities.filter(e=>e&&!e.state?.deleted&&e.type==='POINT');
@@ -387,4 +388,10 @@ export function analyzeOcrConversion(docOrEntities,userOptions={}){
  output.stats.sourceDeviation=quality;
  if(quality.overTolerance)output.warnings.push(quality.overTolerance+' reconstructed shapes exceed source-sample tolerance; inspect preview or archive source fragments');
  return bindSourceAuthority(output,sourceMap);
+}
+
+// Direct callers receive authority in this realm; the worker returns values
+// and the matching client registers them once after transport.
+export function analyzeOcrConversion(docOrEntities,userOptions={}){
+ return rememberOcrProposals(deriveOcrConversionPlan(docOrEntities,userOptions));
 }
