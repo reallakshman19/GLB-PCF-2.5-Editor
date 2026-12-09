@@ -1,6 +1,7 @@
 // Read-only native endpoint authority, independent of conversion eligibility.
 // No interior crossing, different owner/layout or elevation is inferred.
 import {planarPartitionKey} from './source-partition.js';
+import {nativeCurveEndpointIndex} from './native-curve-endpoints.js';
 export const authoredPointKey=p=>JSON.stringify([p.x,p.y,p.z??0]);
 const scope=e=>JSON.stringify([e.space??'model',e.layoutId??null,e.ownerHandle??null]);
 const valid=p=>p&&[p.x,p.y,p.z??0].every(Number.isFinite);
@@ -16,11 +17,11 @@ export function externalEndpointAnchors(eligible,context){
  const result=new Map(),groups=new Map();let firstGroup,uniform=true;
  for(const e of eligible){if(e.type!=='LINE')continue;const [a,b]=vertices(e);if(a&&b&&(a.z??0)===(b.z??0)){const k=planarPartitionKey(e,a.z??0);groups.set(e.id,k);if(firstGroup===undefined)firstGroup=k;else if(firstGroup!==k)uniform=false;}}
  if(context.length===groups.size&&uniform)return result;
- const byPoint=new Map();
+ const curveEndpoint=nativeCurveEndpointIndex(context,scope),byPoint=new Map();
  for(const e of eligible){if(!groups.has(e.id))continue;for(const p of vertices(e)){
   const k=scope(e)+authoredPointKey(p);let entry=byPoint.get(k);
   if(!entry){entry={group:groups.get(e.id),ids:new Set(),point:p,external:false};byPoint.set(k,entry);}
-  if(entry.group!==groups.get(e.id))entry.external=true;entry.ids.add(e.id);
+  if(entry.group!==groups.get(e.id)||curveEndpoint(e,p))entry.external=true;entry.ids.add(e.id);
  }}
  for(const e of context){if(!e||e.state?.deleted)continue;for(const p of vertices(e)){
   const entry=byPoint.get(scope(e)+authoredPointKey(p));if(entry&&entry.group!==groups.get(e.id))entry.external=true;
@@ -40,13 +41,13 @@ export function reconcileNativeIncidence(specs,context,recover=null){
  if(!specs.length)return {specs,retained:0,recovered:0};
  const owners=new Map(),byId=new Map(context.map(e=>[e.id,e]));
  specs.forEach((s,i)=>{for(const id of s.sourceIds||[])owners.set(id,i);});
- const points=new Map();
+ const curveEndpoint=nativeCurveEndpointIndex(context,scope),points=new Map();
  for(const [id,i] of owners){const e=byId.get(id);if(!e||e.type!=='LINE')continue;
   const anchors=new Set((e.ocrContextAnchors||[]).map(authoredPointKey));
   for(const p of vertices(e)){
    const pk=authoredPointKey(p),key=scope(e)+pk;let row=points.get(key);
    if(!row){row={owner:i,external:false};points.set(key,row);}
-   if(row.owner!==i||anchors.has(pk))row.external=true;
+   if(row.owner!==i||anchors.has(pk)||curveEndpoint(e,p))row.external=true;
   }
  }
  for(const e of context){if(!e||e.state?.deleted)continue;const owner=owners.get(e.id);
