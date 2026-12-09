@@ -11,6 +11,7 @@ import {planarPartitionKey} from './source-partition.js';
 import {authoredPointKey} from './document-topology-context.js';
 import {preserveNativeSource} from './native-source-policy.js';
 import {EndpointClusterIndex,endpointHeading,cardinalDirection,cardinalCompleteLink,updateCardinalCertificate} from './endpoint-cluster-index.js';
+import {CompleteLinkIndex} from './complete-link-index.js';
 const TAU = Math.PI * 2;
 
 export function ptDist2D(a, b) {
@@ -38,10 +39,10 @@ export function snapAndFilterLines(entities, options = {}, preserveJunctions = t
     const a=JSON.stringify([s.x,s.y,s.z??0]),b=JSON.stringify([e.x,e.y,e.z??0]);
     const key=preserveNativeSource(ent)?null:JSON.stringify([planarPartitionKey(ent,s.z??0),a<b?a:b,a<b?b:a]);
     const prior=key===null?null:exact.get(key);
-    if(prior){prior.sourceIds.push(ent.id);for(const p of ent.ocrContextAnchors||[])prior.anchors.add(authoredPointKey(p));continue;}
+    if(prior){prior.sourceIds.push(ent.id);for(const p of ent.ocrContextAnchors||[]){if(!prior.anchors)prior.anchors=new Set();prior.anchors.add(authoredPointKey(p));}continue;}
     const row={
       entity: ent,
-      sourceIds:[ent.id],anchors:new Set((ent.ocrContextAnchors||[]).map(authoredPointKey)),
+      sourceIds:[ent.id],anchors:ent.ocrContextAnchors?.length?new Set(ent.ocrContextAnchors.map(authoredPointKey)):null,
       localGap:options.toleranceMode==='local'?adaptiveGap(options,chordLength(ent)):gapTol,
       id: ent.id,
       s: { x: s.x, y: s.y, z: s.z || 0 },
@@ -61,12 +62,13 @@ export function snapAndFilterLines(entities, options = {}, preserveJunctions = t
   // connection, not a noisy gap to be averaged away. Do not move it (or
   // absorb a distinct nearby endpoint) merely because it is within gapTol.
   const exactCounts=new Map(),pointKey=p=>JSON.stringify([p.x,p.y,p.z]);
-  const contextKeys=new Set();for(const r of raw)for(const k of r.anchors)contextKeys.add(k);
+  const contextKeys=new Set();for(const r of raw)for(const k of r.anchors||[])contextKeys.add(k);
   for(const p of points){const k=pointKey(p);exactCounts.set(k,(exactCounts.get(k)||0)+1);}
   // Complete-link clusters: every original endpoint pair must fit the
   // configured gap. Stable spatial order removes input-order drift.
   // Distinct overlapping parallel tracks are not interchangeable endpoints.
-  const clusters = [], clusterGrid=new EndpointClusterIndex(raw,cell,(Number(options.collinearAngleTolDeg)||1.5)*Math.PI/180);
+  const clusters = [], clusterGrid=new EndpointClusterIndex(raw,cell,(Number(options.collinearAngleTolDeg)||1.5)*Math.PI/180,points);
+  const completeLink=new CompleteLinkIndex(points,raw,gapTol,(Number(options.collinearAngleTolDeg)||1.5)*Math.PI/180);
   let pairChecks=0,avoidedJunctionSnaps=0;
   const direction=p=>{const r=raw[p.segIdx],q=p.end==='s'?r.e:r.s;return {x:q.x-p.x,y:q.y-p.y};};
   const compatible=(p,q)=>{
@@ -90,11 +92,11 @@ export function snapAndFilterLines(entities, options = {}, preserveJunctions = t
     const p=points[i],d=clusterGrid.safe?cardinalDirection(p,raw):null,heading=clusterGrid.safe?endpointHeading(p,raw):null,localGap=raw[p.segIdx].localGap;
     const anchored=preserveJunctions&&(exactCounts.get(pointKey(p))>=3||contextKeys.has(pointKey(p)));
     let best=null,bestDistance=Infinity;
-    for(const c of clusterGrid.candidates(p,d,heading)){
+    for(const c of clusterGrid.candidates(p,d,heading,anchored)){
       const distance=Math.hypot(p.x-c.x,p.y-c.y);
       const coincident=c.uniform&&p.x===c.firstX&&p.y===c.firstY;
       if((anchored||c.anchored)&&!coincident){if(distance<=gapTol)avoidedJunctionSnaps++;continue;}
-      if(distance>gapTol||distance>bestDistance||(!coincident&&!cardinalCompleteLink(c,p,d,Math.min(gapTol,localGap))&&!c.members.every(j=>compatible(p,points[j]))))continue;
+      if(distance>gapTol||distance>bestDistance||(!coincident&&!cardinalCompleteLink(c,p,d,Math.min(gapTol,localGap))&&!completeLink.accepts(c,p,i,compatible)))continue;
       if(distance<bestDistance||!best||c.id<best.id){best=c;bestDistance=distance;}
     }
     if(!best){best={id:clusters.length,x:p.x,y:p.y,z:p.z,firstX:p.x,firstY:p.y,uniform:true,anchored,weight:0,members:[]};clusters.push(best);clusterGrid.add(best,p,d,heading);}
@@ -102,7 +104,7 @@ export function snapAndFilterLines(entities, options = {}, preserveJunctions = t
     const weight=raw[p.segIdx].sourceIds.length,total=best.weight+weight;
     best.x+=(p.x-best.x)*weight/total;best.y+=(p.y-best.y)*weight/total;
     best.weight=total;best.uniform=best.uniform&&p.x===best.firstX&&p.y===best.firstY;
-    best.members.push(i);p.cluster=best.id;
+    completeLink.add(best,p,i);clusterGrid.update(best,p);best.members.push(i);p.cluster=best.id;
   }
 
   const snapped = [];
@@ -124,7 +126,7 @@ export function snapAndFilterLines(entities, options = {}, preserveJunctions = t
       ne: cE.id,contextNodes:[...(contextKeys.has(pointKey(cS))?[cS.id]:[]),...(contextKeys.has(pointKey(cE))?[cE.id]:[])],
     });
   }
-  return { segments: snapped, removedIds, endpointCandidateVisits:clusterGrid.visits, endpointPairChecks:pairChecks,avoidedJunctionSnaps };
+  return { segments: snapped, removedIds, endpointCandidateVisits:clusterGrid.visits, endpointPairChecks:pairChecks,completeLinkCertificates:completeLink.certificates,angularRejects:completeLink.angularRejects,mixedPruned:clusterGrid.mixedPruned,avoidedJunctionSnaps };
 }
 
 function lineParams(seg) {

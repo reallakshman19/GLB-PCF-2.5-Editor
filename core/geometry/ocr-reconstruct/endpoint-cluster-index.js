@@ -1,3 +1,4 @@
+import {MixedDirectionIndex} from './mixed-direction-index.js';
 // Necessary-condition index for complete-link snapping. A cluster's first
 // endpoint is always a member. Near-identical directed headings cannot
 // belong to displaced overlapping tracks. The final pair predicate remains
@@ -15,8 +16,8 @@ const along=(p,d)=>d==='E'||d==='W'?p.x:p.y;
 const cardinalAngle={E:0,N:Math.PI/2,W:Math.PI,S:-Math.PI/2};
 const projected=(p,g)=>g.cardinal?offset(p,g.cardinal):-g.sin*p.x+g.cos*p.y;
 export class EndpointClusterIndex{
- constructor(raw,cell,angleTol){
-  this.cell=cell;this.cells=new Map();this.visits=0;
+ constructor(raw,cell,angleTol,points){
+  this.cell=cell;this.cells=new Map();this.visits=0;this.points=points;this.radius=Math.asin(Math.max(0,Math.sin(angleTol)));this.mixedPruned=0;
   let scale=1;for(const r of raw)scale=Math.max(scale,Math.abs(r.s.x),Math.abs(r.s.y),Math.abs(r.e.x),Math.abs(r.e.y),Math.hypot(r.e.x-r.s.x,r.e.y-r.s.y));
   // Pair check uses <=64 eps * coordinate/length scale. Extra slack
   // covers arithmetic and bin projection, not geometric acceptance.
@@ -26,19 +27,42 @@ export class EndpointClusterIndex{
  }
  add(c,p,d,heading){
   const k=key(Math.floor(p.x/this.cell),Math.floor(p.y/this.cell));
-  let cell=this.cells.get(k);if(!cell){cell={all:[],byDir:new Map()};this.cells.set(k,cell);}
+  let cell=this.cells.get(k);if(!cell){cell={all:[],byDir:null,single:null};this.cells.set(k,cell);}
   cell.all.push(c);if(!this.safe)return;
+  c.anchorCell=cell;if(cell.mixed)cell.mixed.register(c);
+  // Most drawing cells contain one anchor only. Avoid a Map of Maps and
+  // two singleton arrays for each. Promote on the second anchor.
+  if(cell.all.length===1){cell.single={c,d,heading,p};return;}
+  if(cell.single){const a=cell.single;cell.single=null;cell.byDir=new Map();this.addGroup(cell,a.c,a.p,a.d,a.heading);}
+  this.addGroup(cell,c,p,d,heading);
+  if(!cell.mixed&&this.points&&Number.isFinite(p.heading)&&cell.byDir.size>=32&&this.radius>=.005&&this.radius<Math.PI/2){
+   const m=new MixedDirectionIndex(this.points,this.radius,this.roundoff);
+   if(m.supported){cell.mixed=m;for(const item of cell.all)m.register(item);}
+  }
+ }
+ addGroup(cell,c,p,d,heading){
   const bin=d||Math.floor((heading+Math.PI)/ANGLE_CELL),angle=d?cardinalAngle[d]:(bin+.5)*ANGLE_CELL-Math.PI;
   let group=cell.byDir.get(bin);
   if(!group){group={all:[],offsets:new Map(),angle,cardinal:d,sin:Math.sin(angle),cos:Math.cos(angle)};cell.byDir.set(bin,group);}
-  group.all.push(c);const b=Math.floor(projected(p,group)/this.width);
+  group.all.push(c);
+  const b=Math.floor(projected(p,group)/this.width);
   if(!group.offsets.has(b))group.offsets.set(b,[]);group.offsets.get(b).push(c);
  }
- *candidates(p,d,heading){
+ update(c,p){if(c.anchorCell?.mixed)c.anchorCell.mixed.add(c,p);}
+ *candidates(p,d,heading,anchored=false){
   const gx=Math.floor(p.x/this.cell),gy=Math.floor(p.y/this.cell);
   for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
    const cell=this.cells.get(key(gx+dx,gy+dy));if(!cell)continue;
    if(!this.safe){for(const c of cell.all){this.visits++;yield c;}continue;}
+   if(cell.single){
+    const a=cell.single,bin=a.d||Math.floor((a.heading+Math.PI)/ANGLE_CELL),angle=a.d?cardinalAngle[a.d]:(bin+.5)*ANGLE_CELL-Math.PI;
+    const delta=d&&a.d===d?0:angleDistance(heading,angle);
+    if(delta>2*ANGLE_CELL){this.visits++;yield a.c;continue;}
+    const g={cardinal:a.d,sin:Math.sin(angle),cos:Math.cos(angle)},value=projected(p,g),bound=this.roundoff+this.cell*(delta+16*Number.EPSILON),b=Math.floor(projected(a.p,g)/this.width);
+    if(b>=Math.floor((value-bound)/this.width)&&b<=Math.floor((value+bound)/this.width)){this.visits++;yield a.c;}
+    continue;
+   }
+   if(cell.mixed&&!anchored){let count=0;for(const c of cell.mixed.candidates(p)){count++;this.visits++;yield c;}this.mixedPruned+=cell.all.length-count;continue;}
    for(const g of cell.byDir.values()){
     const delta=d&&g.cardinal===d?0:angleDistance(heading,g.angle);
     if(delta>2*ANGLE_CELL){for(const c of g.all){this.visits++;yield c;}continue;}

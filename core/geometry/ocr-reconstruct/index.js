@@ -110,11 +110,11 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
       sourceEntityIds: [],
       createdSpecs: [],
       textCandidates: [],
-      stats: { inputLineCount: 0, curveFallbackCount:0, retainedPathSourceCount:0, overlapCandidates:0, overlapIndexVisits:0, endpointCandidateVisits:0,endpointPairChecks:0,junctionCount:0,junctionFallbackCount:0,retainedJunctionOverlaps:0, dedupSavedCount: 0, collinearMergedCount: 0, circles: 0, ellipses: 0, arcs: 0, hexagons: 0, polygons: 0, lines: 0, polylines: 0, textLabels: 0, textReviewCount:0, retainedTextSourceCount:0, outputEntityCount: 0, reductionPct: 0 },
+      stats: { inputLineCount: 0, curveFallbackCount:0, retainedPathSourceCount:0, overlapCandidates:0, overlapIndexVisits:0, endpointCandidateVisits:0,endpointPairChecks:0,completeLinkCertificates:0,angularRejects:0,mixedPruned:0,junctionCount:0,junctionFallbackCount:0,retainedJunctionOverlaps:0, dedupSavedCount: 0, collinearMergedCount: 0, circles: 0, ellipses: 0, arcs: 0, hexagons: 0, polygons: 0, lines: 0, polylines: 0, textLabels: 0, textReviewCount:0, retainedTextSourceCount:0, outputEntityCount: 0, reductionPct: 0 },
     };
   }
 
-  const { segments: snapped, removedIds: zeroLenRemovedIds,endpointCandidateVisits=0,endpointPairChecks=0,avoidedJunctionSnaps=0 } = snapAndFilterLines(inputLines, opts);
+  const { segments: snapped, removedIds: zeroLenRemovedIds,endpointCandidateVisits=0,endpointPairChecks=0,completeLinkCertificates=0,angularRejects=0,mixedPruned=0,avoidedJunctionSnaps=0 } = snapAndFilterLines(inputLines, opts);
   const { segments, coalescedCount,overlapCandidates,overlapIndexVisits,retainedJunctionOverlaps=0,protectedJunctionNodes=new Set() } = coalesceOverlappingSegments(snapped, opts);
   const { adj } = buildAdjacency(segments);
   const junctions=junctionAnchors(segments,adj,protectedJunctionNodes);
@@ -144,7 +144,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
     inputLineCount: inputLines.length,
     curveFallbackCount:0,retainedPathSourceCount:0,
     dedupSavedCount: coalescedCount,
-    overlapCandidates,overlapIndexVisits,endpointCandidateVisits,endpointPairChecks,junctionCount:junctions.count,junctionFallbackCount:0,retainedJunctionOverlaps,
+    overlapCandidates,overlapIndexVisits,endpointCandidateVisits,endpointPairChecks,completeLinkCertificates,angularRejects,mixedPruned,junctionCount:junctions.count,junctionFallbackCount:0,retainedJunctionOverlaps,
     collinearMergedCount: 0,
     circles: 0, ellipses: 0, arcs: 0, hexagons: 0, polygons: 0, lines: 0, polylines: 0, textLabels: 0,
     textReviewCount:reviewWords.length,retainedTextSourceCount:new Set(reviewWords.flatMap(w=>w.sourceIds)).size,
