@@ -35,8 +35,9 @@ export const DEFAULT_OCR_OPTIONS = Object.freeze({
   minCircleSegments: 8,
   maxTextHeightMm: 8.5,
   minTextHeightMm: 0.6,
-  textMode: 'ocr-labels', // 'ocr-labels' | 'group-poly' | 'skip'
+  textMode: 'review', // review | ocr-labels | group-poly | skip
   textConfidenceMin: 0.62,
+  textMarginMin: 0.05, // visible editable best-vs-runner-up similarity margin
   replaceMode: 'replace', // 'replace' | 'archive-layer'
   enableCircles: true,
   enableEllipses: true,
@@ -98,7 +99,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
       sourceEntityIds: [],
       createdSpecs: [],
       textCandidates: [],
-      stats: { inputLineCount: 0, curveFallbackCount:0, retainedPathSourceCount:0, overlapCandidates:0, overlapIndexVisits:0, dedupSavedCount: 0, collinearMergedCount: 0, circles: 0, ellipses: 0, arcs: 0, hexagons: 0, polygons: 0, lines: 0, polylines: 0, textLabels: 0, outputEntityCount: 0, reductionPct: 0 },
+      stats: { inputLineCount: 0, curveFallbackCount:0, retainedPathSourceCount:0, overlapCandidates:0, overlapIndexVisits:0, dedupSavedCount: 0, collinearMergedCount: 0, circles: 0, ellipses: 0, arcs: 0, hexagons: 0, polygons: 0, lines: 0, polylines: 0, textLabels: 0, textReviewCount:0, retainedTextSourceCount:0, outputEntityCount: 0, reductionPct: 0 },
     };
   }
 
@@ -106,7 +107,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
   const { segments, coalescedCount,overlapCandidates,overlapIndexVisits } = coalesceOverlappingSegments(snapped, opts);
   const { adj } = buildAdjacency(segments);
 
-  const textMode = opts.textMode || 'ocr-labels';
+  const textMode = opts.textMode || 'review';
   const { glyphFlags, glyphCompSegments } = textMode === 'skip'
     ? { glyphFlags: new Uint8Array(segments.length), glyphCompSegments: [] }
     : partitionGlyphCandidates(segments, adj, opts);
@@ -115,15 +116,20 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
     ? []
     : groupAndRecognizeGlyphClusters(segments, glyphCompSegments, opts);
 
-  // Only consume glyph segments that meet the selected textMode action; release unconsumed strokes back to geometry pass
-  const reservedFlags = new Uint8Array(segments.length);
-  const handledWords = [];
-  for (const word of textCandidates) {
-    const willConsume = (textMode === 'ocr-labels' && word.confidence >= (Number(opts.textConfidenceMin) || 0.62))
-      || textMode === 'group-poly';
-    if (!willConsume) continue;
-    for (const idx of word.segIndices) reservedFlags[idx] = 1;
-    handledWords.push(word);
+  // Review candidates retain exact source records. Recognition never consumes
+  // isolated/simple strokes, low-margin glyphs, or incompatible baselines.
+  // The rest of the drawing is converted normally, without approval gates.
+  const reservedFlags=new Uint8Array(segments.length),handledWords=[],reviewWords=[];
+  for(const word of textCandidates){
+    const meta=representativeMeta(word.segIndices,segments);
+    word.sourceIds=meta.sourceIds;
+    const accepted=textMode==='ocr-labels'&&opts.selectedTextSet===true&&word.credible;
+    const group=textMode==='group-poly';
+    const review=!accepted&&!group&&(word.legacyConfidence>=opts.textConfidenceMin||word.credible||(opts.selectedTextSet===true&&word.confidence>=opts.textConfidenceMin));
+    if(!accepted&&!group&&!review)continue;
+    for(const idx of word.segIndices)reservedFlags[idx]=1;
+    word.accepted=accepted;word.status=accepted?'recognized':group?'grouped':'retained';
+    if(review)reviewWords.push(word);else handledWords.push(word);
   }
 
   const { closedLoops, openSmoothCurves, collinearRuns } = extractGeometricPaths(segments, adj, reservedFlags, opts);
@@ -141,6 +147,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
     overlapCandidates,overlapIndexVisits,
     collinearMergedCount: 0,
     circles: 0, ellipses: 0, arcs: 0, hexagons: 0, polygons: 0, lines: 0, polylines: 0, textLabels: 0,
+    textReviewCount:reviewWords.length,retainedTextSourceCount:new Set(reviewWords.flatMap(w=>w.sourceIds)).size,
     outputEntityCount: 0,
     reductionPct: 0,
   };
@@ -269,7 +276,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
 
   // 4. Text stroke clusters -> MTEXT ('ocr-labels' >= confidence) or traced stroke LWPOLYLINEs ('group-poly')
   for (const word of handledWords) {
-    const accepted = textMode === 'ocr-labels' && word.confidence >= (Number(opts.textConfidenceMin) || 0.62);
+    const accepted = word.accepted;
     word.accepted = accepted;
     const meta = representativeMeta(word.segIndices, segments);
     if (accepted) {
@@ -323,7 +330,7 @@ function analyzePlanarPartition(docOrEntities, userOptions = {}) {
   return {
     sourceEntityIds: [...consumedSourceIds],
     createdSpecs,
-    textCandidates: handledWords,
+    textCandidates: [...handledWords,...reviewWords],
     stats,
   };
 }
@@ -355,6 +362,8 @@ export function analyzeOcrConversion(docOrEntities,userOptions={}){
  output.stats.retainedNonPlanarCount=retained.length;
  output.stats.partitionCount=groups.length;
  output.warnings=retained.length?[retained.length+' nonplanar or invalid LINE records retained unchanged']:[];
+ if(opts.textMode==='ocr-labels'&&!opts.selectedTextSet)output.warnings.push('Whole-drawing text recognition is review-only; use selected text scope for native labels');
+ if(output.stats.textReviewCount)output.warnings.push(output.stats.textReviewCount+' unverified text candidates retained as original strokes');
  if(output.stats.retainedPathSourceCount)output.warnings.push(output.stats.retainedPathSourceCount+' original open-path fragments retained after inaccurate reconstruction alternatives');
  if(points.length&&pointResult.retained)output.warnings.push(pointResult.retained+' POINT records retained; select a single planar compatible point set for analytic reconstruction');
  const quality=measureSourceDeviation(output.createdSpecs,new Map([...lines,...points].map(e=>[e.id,e])),opts);

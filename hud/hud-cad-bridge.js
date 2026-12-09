@@ -44,7 +44,7 @@ const TOOL_DEFAULTS = Object.freeze({
   dim_radius: { textHeight: 220, unitSuffix: 'doc' },
   AUTO_BEND: { bendRadius: 150 },
   AUTO_TEE: { splitHeaderOnTee: true, insertTeeSymbol: true },
-  OCR_CONVERT: { endpointGapTol: 0.05, collinearAngleTolDeg: 1.5, circleFitTol: 0.08, textMode: 'ocr-labels', textConfidenceMin: 0.62, replaceMode: 'Replace', scope: 'All', shapeFilter: 'ALL' },
+  OCR_CONVERT: { endpointGapTol: 0.05, collinearAngleTolDeg: 1.5, circleFitTol: 0.08, textMode: 'review', textConfidenceMin: 0.62, textMarginMin:0.05, replaceMode: 'Replace', scope: 'All', shapeFilter: 'ALL' },
 });
 
 export function createHudCadBridge({
@@ -133,8 +133,9 @@ export function createHudCadBridge({
       inputs.curveChordAngleTolDeg=o.curveChordAngleTolDeg;
       inputs.collinearAngleTolDeg = o.collinearAngleTolDeg ?? 1.5;
       inputs.circleFitTol = o.circleFitTol ?? 0.08;
-      inputs.textMode = o.textMode || 'ocr-labels';
+      inputs.textMode = o.textMode || 'review';
       inputs.textConfidenceMin = o.textConfidenceMin ?? 0.62;
+      inputs.textMarginMin=o.textMarginMin;
       inputs.replaceMode = o.replaceMode === 'archive-layer' ? 'Archive' : 'Replace';
       inputs.scope = controller.scope === 'selection' ? 'Sel' : 'All';
       return {
@@ -316,7 +317,7 @@ export function createHudCadBridge({
       inputs[field] = value;
       if (field === 'scope') { controller.setScope?.(value === 'Sel' ? 'selection' : 'all');sync({fromInput:true});return; }
       else if (field === 'replaceMode') controller.setOption?.('replaceMode', value === 'Archive' ? 'archive-layer' : 'replace');
-      else if (field === 'textMode') controller.setOption?.('textMode', String(value || 'ocr-labels'));
+      else if (field === 'textMode') controller.setOption?.('textMode', String(value || 'review'));
       else if(field==='toleranceMode'&&['fixed','partition','local'].includes(value))controller.setOption?.(field,value);
       else if(field==='curveChordAngleTolDeg'&&Number(value)>=0&&Number(value)<=180)controller.setOption?.(field,Number(value));
       else if(field==='localScaleFraction'&&Number(value)>0&&Number(value)<=1)controller.setOption?.(field,Number(value));
@@ -327,7 +328,7 @@ export function createHudCadBridge({
         controller.setOption?.('enableArcs', v === 'ALL' || v === 'CURVES');
         controller.setOption?.('enableHexagons', v === 'ALL' || v === 'HEX_LINES');
         controller.setOption?.('enableLines', v === 'ALL' || v === 'HEX_LINES' || v === 'LINES');
-      } else if (['endpointGapTol', 'collinearAngleTolDeg', 'circleFitTol', 'textConfidenceMin'].includes(field) && Number.isFinite(Number(value))) {
+      } else if (['endpointGapTol', 'collinearAngleTolDeg', 'circleFitTol', 'textConfidenceMin', 'textMarginMin'].includes(field) && Number.isFinite(Number(value))) {
         controller.setOption?.(field, Number(value));
       }
       controller.analyzePreview?.();

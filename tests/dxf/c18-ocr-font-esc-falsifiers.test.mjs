@@ -326,7 +326,8 @@ test('F27: OCR reconstruction synthetic primitives, textMode x3, replace vs arch
   assert.ok(planOcr.stats.hexagons >= 1, 'Detects 6-sided HEXAGON');
   assert.ok(planOcr.stats.dedupSavedCount >= 1, 'Deduplicates overlapping segment');
   assert.ok(planOcr.stats.collinearMergedCount >= 1, 'Merges oblique collinear segments');
-  assert.ok(planOcr.createdSpecs.some((s) => s.type === 'MTEXT'), 'ocr-labels emits MTEXT from stroke glyph cluster');
+  assert.equal(planOcr.stats.textLabels,0,'Whole drawing preserves unverified text');
+  assert.ok(planOcr.stats.textReviewCount>=1,'Unverified glyph strokes remain available');
 
   const planPoly = analyzeOcrConversion(doc, { endpointGapTol: 0.08, overlapDedupTol: 0.04, circleFitTol: 0.1, ellipseFitTol: 0.14, arcFitTol: 0.1, polygonFitTol: 0.1, textMode: 'group-poly' });
   assert.equal(planPoly.createdSpecs.some((s) => s.type === 'MTEXT'), false, 'group-poly emits zero MTEXT');
@@ -391,7 +392,8 @@ test('F27b: Committed in-repo ocr-valve-isometric-fixture.dxf OCR conversion, lo
   assert.equal(ctrl.plan.stats.circles, 1);
   assert.equal(ctrl.plan.stats.arcs, 1);
   assert.equal(ctrl.plan.stats.hexagons, 1);
-  assert.ok(ctrl.plan.stats.textLabels >= 1);
+  assert.equal(ctrl.plan.stats.textLabels,0);
+  assert.ok(ctrl.plan.stats.textReviewCount>=1);
 
   ctrl.setOption('replaceMode', 'archive-layer');
   const res = ctrl.applyConversion();
@@ -425,12 +427,8 @@ test('F28: Real P132-valve-isometric-sheet-space.dxf conversion, 16+ flange elli
   const res = ctrl.applyConversion();
   assert.equal(res.ok, true);
   assert.ok(session.document.getLayer('_OCR_RAW'));
-  // Verify generated STANDARD MTEXT labels remain inline-editable without STYLE table
-  const mt = session.document.entities.find((e) => e.type === 'MTEXT' && !e.state?.deleted);
-  assert.ok(mt, 'P132 OCR created MTEXT labels');
-  session.executeCommand(new EditTextCommand(mt.id, { text: 'USER_EDITED_TAG', styleName: 'STANDARD' }));
-  assert.equal(session.getEntity(mt.id).attributes.text, 'USER_EDITED_TAG');
-  session.undo();
+  assert.equal(res.stats.textLabels,0,'Unverified P132 strokes must not become native text');
+  assert.ok(res.stats.textReviewCount>=57,'Review exposes previously misidentified candidates');
 
   const exported = DxfDocumentWriter.write(session.document);
   assert.ok(exported.length > 1000, 'Native DXF writer exports converted P132 cleanly');

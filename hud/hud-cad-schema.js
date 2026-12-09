@@ -111,7 +111,7 @@ export function formatToolMacroPreview(snap = {}) {
       const gap = numOr(inputs.endpointGapTol, 0.05);
       const ang = numOr(inputs.collinearAngleTolDeg, 1.5);
       const fit = numOr(inputs.circleFitTol, 0.08);
-      const tm = inputs.textMode || 'ocr-labels';
+      const tm = inputs.textMode || 'review';
       const rm = inputs.replaceMode === 'Archive' ? 'archive-layer' : 'replace';
       return `OCR_CONVERT GAP=${gap} ANGLE=${ang} FIT=${fit} TEXT=${tm} MODE=${rm}`;
     }
@@ -535,8 +535,9 @@ export function buildCadToolViewSpec(snap = {}) {
           {id:'localScaleFraction',label:'Chord fraction',type:'number',val:String(inputs.localScaleFraction??.12),min:.001,max:1,step:.01,flex:1},
         ],
         [
-          { id: 'textMode', label: 'Text Mode', type: 'select', opts: [{ value: 'ocr-labels', label: 'OCR -> TEXT' }, { value: 'group-poly', label: 'Group Poly' }, { value: 'skip', label: 'Keep Raw' }], val: inputs.textMode || 'ocr-labels', flex: 2 },
-          { id: 'textConfidenceMin', label: 'Conf', type: 'number', val: String(inputs.textConfidenceMin ?? 0.62), min: 0.1, max: 1, step: 0.05, flex: 1 },
+          { id: 'textMode', label: 'Text Mode', type: 'select', opts: [{value:'review',label:'Review / preserve strokes'},{ value: 'ocr-labels', label: 'Recognize selected words' }, { value: 'group-poly', label: 'Group Poly' }, { value: 'skip', label: 'Keep Raw' }], val: inputs.textMode || 'review', flex: 2 },
+          {id:'textMarginMin',label:'Margin',type:'number',val:String(inputs.textMarginMin??.05),min:0,max:1,step:.01,flex:1},
+          { id: 'textConfidenceMin', label: 'Similarity', type: 'number', val: String(inputs.textConfidenceMin ?? 0.62), min: 0.1, max: 1, step: 0.05, flex: 1 },
         ],
         [
           { id: 'replaceMode', label: 'Apply Mode', type: 'seg', opts: ['Replace', 'Archive'], val: inputs.replaceMode === 'Archive' ? 'Archive' : 'Replace', flex: 2 },
@@ -553,6 +554,8 @@ export function buildCadToolViewSpec(snap = {}) {
         'Ln / Txt', `${st.lines ?? 0} / ${st.textLabels ?? 0}`,
         'Execution', snap.ocrBusy?'Worker busy':snap.ocrExecutionMode==='worker'?'Worker':'Direct',
         'Overlap pairs', st.overlapCandidates??'—',
+        'Text review', st.textReviewCount??'—',
+        'Retained strokes', st.retainedTextSourceCount??'—',
         'Curve fallback', st.curveFallbackCount??'—',
         'Retained path', st.retainedPathSourceCount??'—',
         'Max dev.', st.sourceDeviation?.max==null?'—':st.sourceDeviation.max.toPrecision(3),

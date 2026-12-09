@@ -233,7 +233,7 @@ test('Browser E2E: MTEXT Font/Data Isolation, Unified Escape Priority + 2-Step T
     expect(postStats.rawLayerFrozen).toBe(true);
     expect(postStats.rawLayerOff).toBe(true);
     expect(postStats.ellipses).toBeGreaterThanOrEqual(16);
-    expect(postStats.hasMText).toBe(true);
+    expect(postStats.hasMText).toBe(false); // whole-drawing text review preserves source strokes
     await page.screenshot({ path: path.join(SHOT_DIR, 'ocr-p132-applied.png') });
 
     const undoCheck = await page.evaluate(() => {

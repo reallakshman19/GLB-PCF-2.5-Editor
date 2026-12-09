@@ -20,7 +20,8 @@ const COLOR_BY_CATEGORY = {
   POLYGON: 0x10b981,
   LINE: 0x60a5fa,     // Blue
   POLYLINE: 0x94a3b8,
-  TEXT: 0xa78bfa,     // Violet
+  TEXT: 0xa78bfa,
+  TEXT_REVIEW:0xfbbf24,     // Violet
 };
 
 export class CadOcrConvertController {
@@ -134,12 +135,12 @@ export class CadOcrConvertController {
   _publish(result,context,generation){
     if(generation!==this.analysisGeneration||!this._valid(context))return null;
     this.busy=false;this.pendingAnalysis=null;this.pendingContext=null;
-    const {selectedPointSet,...effective}=result.options;
+    const {selectedPointSet,selectedTextSet,...effective}=result.options;
     this.options=effective;this.plan=result.plan;this.planContext=context;
     this._renderPreview(this.plan);
     const s=this.plan.stats;
     this.onPromptChange(
-      `OCR_CONVERT: ${s.inputEntityCount} fragments (${s.inputPointCount} POINT) -> ${s.outputEntityCount} (-${s.reductionPct}%) [O:${s.circles} E:${s.ellipses} A:${s.arcs} H:${s.hexagons} L:${s.lines} T:${s.textLabels}]${s.retainedNonPlanarCount?' · '+s.retainedNonPlanarCount+' nonplanar/invalid lines retained':''}${s.sourceDeviation?.max!=null?' · max source sample deviation '+s.sourceDeviation.max.toPrecision(3):''}${s.sourceDeviation?.overTolerance?' · '+s.sourceDeviation.overTolerance+' over tolerance':''}${s.retainedPointCount?' · '+s.retainedPointCount+' points retained':''}${this.analysisWarning?' · '+this.analysisWarning:''}`,
+      `OCR_CONVERT: ${s.inputEntityCount} fragments (${s.inputPointCount} POINT) -> ${s.outputEntityCount} (-${s.reductionPct}%) [O:${s.circles} E:${s.ellipses} A:${s.arcs} H:${s.hexagons} L:${s.lines} T:${s.textLabels}]${s.retainedNonPlanarCount?' · '+s.retainedNonPlanarCount+' nonplanar/invalid lines retained':''}${s.sourceDeviation?.max!=null?' · max source sample deviation '+s.sourceDeviation.max.toPrecision(3):''}${s.sourceDeviation?.overTolerance?' · '+s.sourceDeviation.overTolerance+' over tolerance':''}${s.retainedPointCount?' · '+s.retainedPointCount+' points retained':''}${s.textReviewCount?' · '+s.textReviewCount+' unverified text groups retained':''}${this.options.textMode==='ocr-labels'&&this.scope!=='selection'?' · Text recognition uses selected scope':''}${this.analysisWarning?' · '+this.analysisWarning:''}`,
     );
     return this.plan;
   }
@@ -148,7 +149,7 @@ export class CadOcrConvertController {
     if(!this.cadSession?.hasDocument?.()||!this.activeTool)return null;
     this.invalidateAnalysis();
     const generation=this.analysisGeneration,context=this._context();
-    const request={records:captureOcrRecords(this._getTargetEntities()),options:{...this.options,selectedPointSet:this.scope==='selection'},auto,overrides};
+    const request={records:captureOcrRecords(this._getTargetEntities()),options:{...this.options,selectedPointSet:this.scope==='selection',selectedTextSet:this.scope==='selection'},auto,overrides};
     this.analysisWarning='';
     if(!this.analysisClient){
       this.executionMode='direct';
@@ -239,7 +240,7 @@ export class CadOcrConvertController {
   _renderPreview(plan) {
     if (!this.THREE || !this._previewGroup) return;
     this._clearPreview();
-    if (!plan?.createdSpecs?.length) return;
+    if (!plan?.createdSpecs?.length&&!plan?.textCandidates?.length) return;
 
     const buckets = new Map();
     const pushSeg = (cat, ax, ay, bx, by, z = 1.5) => {
@@ -292,6 +293,12 @@ export class CadOcrConvertController {
       }
     }
 
+    for(const word of plan.textCandidates||[]){
+      if(word.status!=='retained')continue;
+      const {minX,minY,maxX,maxY}=word.bounds,z=(word.position.z||0)+1.5;
+      pushSeg('TEXT_REVIEW',minX,minY,maxX,minY,z);pushSeg('TEXT_REVIEW',maxX,minY,maxX,maxY,z);
+      pushSeg('TEXT_REVIEW',maxX,maxY,minX,maxY,z);pushSeg('TEXT_REVIEW',minX,maxY,minX,minY,z);
+    }
     for (const [cat, pos] of buckets) {
       if (!pos.length) continue;
       const geom = new this.THREE.BufferGeometry();
