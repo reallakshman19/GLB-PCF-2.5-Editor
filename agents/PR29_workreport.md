@@ -9,16 +9,16 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | 7e52c5dfe638f353286aa87afcbb00116d53589f (exact-ref G03 numerical and mesh-transport modules) |
-| Current stage | G03-R read-only reconciliation complete; shared physical surface semantics corrective work recommended |
-| Last completed stage | Historical witness replay, analytical solid/support cases, 100 asset cycles, two physical-area findings |
-| Engineering | OCR bounded validated; historical near-vertex and mutable caller mesh witnesses corrected; tolerance-gap and cavity area semantics outstanding |
-| Validation | Exact CI 4/4, 375/376 native, 343/343 runtime, OCR browser 8/8; actual isolated G03 analytical and transport controls; two area discrepancies |
-| Current blocker | None operational; review findings require correction, not new gates. Owner deferred mobile verification |
-| Exact next action | Reconcile boundary/area semantics, then G04/G05 ownership profile; no merge |
+| Reviewed HEAD | 6ca9db8f0dab27d01bf7d2d808be7ad452d9d4ff (material candidate; subsequent report-only commit records evidence) |
+| Current stage | IR-S2-C1 geometry correction implemented; full CI and application integration pending |
+| Last completed stage | 49/49 exact production-kernel numerical probes; 3 critical and 2 general families |
+| Engineering | Rotated provable positive clearance corrected; legacy component insertion, split/reroute and CEG export remain to reconcile |
+| Validation | 49/49 targeted V8 production-kernel probes; integrated support/native DXF tests committed but not run here; CI scheduled, no browser or large-scale claim |
+| Current blocker | No operational blocker introduced; local clone unavailable (DNS); candidate CI and integrated application tests pending |
+| Exact next action | Inspect candidate CI; reconcile physical insertion/split commands across UI/macro/API; then native DXF exporter paths; no merge |
 
 ### Handover in 60 seconds
-G03-R exact review 7e52c5dfe638f353286aa87afcbb00116d53589f: four CI workflows pass, 375/376 native (one private skip), runtime343/343, OCR browser8/8. Actual production module execution without kernel mocks: original near-vertex intersection and mutable mesh coordinate/index witnesses pass; collapsed face rejected (partial IR-A03), omitted retirement rejected atomically, 100 shared-asset cycles/300 revisions zero final refs/assets. Rotated boxes, cavity material and rotated perforated support with isolated plug volumes/mass pass. New IR-G03-R01: 0.05um positive gap at 0.10um tolerance silently reports area10 instead of12m2 (-16.67%), propagated into support quantities; near-contact ambiguity, no proof of macroscopic gap error. Existing IR-B01 cavity boundary area60 includes6 sealed cavity vs54 exterior; total correct, external semantics unclear. Recommend common explicit topology/quantity basis, no operational gates, preserve authored data and continue. No production changes, no independent-principal claim, no fresh full G03 UI/large-model memory profile. No merge. Next shared surface semantics then G04/G05 ownership profile.
+Current material head 6ca9db8: strict global projection separation beyond arithmetic uncertainty preserves rotated positive gaps; 49/49 targeted production-kernel probes, 30/45deg original area10.0000002→12m2, V2.00000005→2m3. New tests wired via existing engineering-runtime imports; actual CI and native/browser consumers pending. No new engineering tolerance, gates or mocks. Proof uses bounded candidate axes and is sufficient, not exhaustive; nonseparable concave shapes and other uncertified cases still use BSP and may warn. Scope is geometry only; legacy INSERT_COMPONENT bypass, noncollinear split and DXF CEG ARC/BLOCK/GUIDE export remain open. Full Stage2 integration, 100 history cycles and 30 scale runs not completed. Exact next: verify CI, reconcile UI/macro/API physical insertion and split semantics; no merge.
 
 ## 1. Mission and engineering intent
 Preserve physical connectivity and deterministic transactions while eliminating unnecessary work during local edits at large model scale. Reuse current authority, command kernels, dependency hints and history contract; retain legacy input compatibility until callers are reconciled. Do not invent engineering dimensions, add operational gates, or change CI requirements. No merge authorization.
@@ -66,14 +66,21 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 
 | G03-R numerical and transport review | P0 | DONE | G03-R | Historical two witnesses pass; area ambiguity and cavity semantic findings confirmed |
 
+| IR-S2-C1 rotated material separation | P0 | IMPLEMENTED | S2-C1 | 49/49 targeted numerical probes; full CI pending |
+| IR-S2-B command/native interoperability | P0 | INVESTIGATING | S2 | Legacy paths source-inspected; full integrated execution pending |
+
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
 |---|---|---|---|---|---|
+| IR-S2-01 | Defect | P0 | IMPLEMENTED | Rotated 0.05um positive gap corrected; 49/49 bounded kernel probes | Yes |
+| IR-S2-02 | Defect | P0 | INVESTIGATING | Legacy generic insertion may bypass physical restructuring; trace caller intent | Yes |
+| IR-S2-03 | Defect | P0 | INVESTIGATING | Split accepts noncollinear station; distinguish explicit reroute and compatibility semantics | Yes |
+| IR-S2-04 | Defect | P0 | INVESTIGATING | CEG export ARC plane, block definition and native curve resource parity | Yes |
 | IR-A02 | Defect | P0 | VALIDATED | Original near-vertex crossing and translated witness now detected; legal incidence passes | Yes |
 | IR-C02 | Defect | P0 | VALIDATED | Exact mutable caller-owned positions and indices updated, asset retired | Yes |
 | IR-A03 | Defect | P1 | IMPLEMENTED | Collapsed-face witness rejected; vertex-link and output manifold scope still open | Yes |
-| IR-G03-R01 | Defect | P1 | INVESTIGATING | Sub-tolerance positive gap silently changes physical contact and area, 12→10m2 | Yes |
-| IR-B01 | Risk | P1 | INVESTIGATING | Total boundary60m2 conflated with exterior-accessible54m2 for sealed cavity; consumer basis audit needed | Yes |
+| IR-G03-R01 | Defect | P1 | IMPLEMENTED | AABB and rotated separating-plane witnesses corrected; general uncertified separation remains warning scope | Yes |
+| IR-B01 | Risk | P1 | IMPLEMENTED | Separate exterior/cavity area implemented; Stage2 cavity numerical witness passes, broader consumer parity pending | Yes |
 | IR-G2-05 | Improvement | P1 | VALIDATED | Idle worker retired before native Apply; 28.7% median peak process RSS reduction at 100k; actual Chromium ordering passed | Yes |
 | IR-G2-06 | Improvement | P1 | VALIDATED | Shared endpoint incidence; 16k/100k median Apply -7.8%/-4.7%; exact integration passed | Yes |
 | IR-G2-03 | Defect | P1 | VALIDATED | Patterned stroke phase retained via conservative shared appearance authority; exact CI passes | Yes |
@@ -704,3 +711,8 @@ Owner authorized correction then OnBoard IR planning. Preserve exact authored se
 
 ## IR-S2-C1 — Stage 1 corrective engineering intent (2026-12-09)
 Owner authorized the two Stage 2 follow-up tasks. Existing draft PR29 only; no merge. Previous independent-style return: https://docs.google.com/document/d/1PPF_847IWwE2vQziufLzscPIAXVPN5-8x5T50qF1uZQ/edit. Reviewer now contributor/self-review for changed scope. Original head ee5b4b34fd5b524e19e038c097f3786a2a258c70. IR-S2-01: rotation destroys positive clearance below welding tolerance; 30/45deg, gap 5e-8m, expected A12/V2, observed A10.0000002/V2.00000005 with warning. Implement conservative separating-plane certificate on original physical boundaries using projection arithmetic uncertainty rather than authored weld tolerance; retain general BSP for uncertified cases, no new gate or global tolerance change. IR-S2-02 legacy insertion, IR-S2-03 split/reroute, IR-S2-04 native export to be reconciled separately against existing callers. Prioritize safe scoped correction over blind removal of legacy APIs. Run exact production tests with 3 critical and 2 general witness families; browser/whole integration remains separately measured. Local git network DNS unavailable, connector source execution and CI used. No mock or private source publication. Initial stage recorded before production changes.
+
+
+## IR-S2-C1 — Stage 2 implementation and scoped numerical evidence (2026-12-09)
+Material commit 6ca9db8f0dab27d01bf7d2d808be7ad452d9d4ff, parent ec9ba5b59a8c8360af2cb00b0a8c0e49860d9d0f (initial intent report only). New core/engineering/material-plane-separation.js (38 lines), edited solid-mesh-boolean.js (44 lines), tests/engineering-g03-boundary-areas.smoke.mjs (101 lines). Separating-plane certificate uses center direction and authored face normals with conservative floating arithmetic interval padding, independent of user welding tolerance. Any global positive interval gap suffices for disjointness, including concave inputs if such plane exists. Optional proof work bounded to one quarter of remaining existing maxWork; no new configurable engineering default or operational gate. This may reduce work remaining for inconclusive BSP cases; profile actual large-solid workloads. Candidate search is deliberately incomplete for e.g. edge-edge-only or interlocking concave separation; do not claim universal solid Boolean correctness. No lowering of global tolerance. Existing AABB fast path retained.
+Actual targeted V8 execution of eight exact-ref dependency modules plus new module and edited Boolean function (import/export adaptation only): 15 prior rotation×signed-gap cases, 27 positive gap operations (3 angles ×3 tolerances ×3 operations), nested cavity, partial overlap, duplicate, translated, ordinary disjoint, open shell and reversed order =49/49. Critical CF01 rotated physical gap; CF02 overlapping/contact/nesting not falsely separated; CF03 translated geometry; GF01 ordinary disjoint; GF02 invalid open shell and operand/face order. At 30deg gap5e-8m A12/V2, no warning; translated +1000,-1000,+1000m A12.000000000000131/V2.0000000000000324; cavity V26/A60, exterior54/cavity6. No mock. New existing CI regression tests include support schedule/quantity and native mesh consumers (not yet executed here). Exact CI initial query no runs yet; scheduled follow-up 21:49 Muscat on 9 December. Source-only command and serializer findings not fixed; no new browser/worker/scale evidence, private model not received. User authorized correction; self-review for changed code. Next 1: reconcile INSERT_COMPONENT/INSERT_PIPE_ATTACHMENT and split/reroute semantics, UI/macro/API plus 100 history mutations; prefer native command reuse over extra parallel APIs. Next 2: reconcile four native export paths, 12 UI workflows and four native format roundtrips, then scale profile; prefer native writer/resource reuse over a new exporter. No merge.
