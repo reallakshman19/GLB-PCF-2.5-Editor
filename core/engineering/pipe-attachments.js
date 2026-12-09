@@ -1,3 +1,4 @@
+import {projectPointOnSegment3D} from './segment-spatial-index.js';
 import {routeDependencies} from './route-dependencies.js';
 import {radialFittingDirection,teeBranchDirection} from './fitting-direction.js';
 import {teePlacementWarning,isObliqueBranch} from './tee-placement.js';
@@ -76,7 +77,10 @@ export function insertPipeAttachment(route,payload,access=null){
   const f=segmentFrame(route,payload.segmentId,access?.frame);
   if(!f)throw Error('Selected pipe segment no longer exists');
   const type=String(payload.component||'').toUpperCase(),id=payload.id||uid();
-  const station=payload.stationMm===''||payload.stationMm==null?f.length/2:Number(payload.stationMm);
+  const requestedPoint=payload.point??payload.origin,hasStation=payload.stationMm!==''&&payload.stationMm!=null;
+  const projected=!hasStation&&requestedPoint?projectPointOnSegment3D(requestedPoint,f.a,f.b):null;
+  if(!hasStation&&requestedPoint&&!projected)throw Error('Pipe attachment point requires finite XYZ');
+  const station=hasStation?Number(payload.stationMm):projected?.station??f.length/2;
   if(!Number.isFinite(station)||station<0||station>f.length)throw Error('Station must be within the selected pipe');
   const point=add(f.a,f.axis,station);
   const record={id,type,payload:{...payload,id,routeId:route.id},anchor:{segmentId:f.segment.id,fraction:station/f.length},lastPoint:point};

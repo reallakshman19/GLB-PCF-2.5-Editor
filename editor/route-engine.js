@@ -1,3 +1,4 @@
+import {normalizeHostedInsertion} from './hosted-insertion-command.js';
 import {coldScopedRoute} from './cold-scoped-route.js';
 import {recordsByIds} from './fixed-collection-change.js';
 import {routeRecords} from '../core/engineering/network-record-index.js';
@@ -57,7 +58,7 @@ export function createRouteEngine(options = {}) {
   });
   const networkEdit=commands=>networkEditForCommands(getState(),commands);
   function execute(command) {
-    command=applyRouteDefaults(command,getState().model.projectDefaults);
+    command=applyRouteDefaults(normalizeHostedInsertion(command),getState().model.projectDefaults);
     authority?.beforeCompatibilityMutation();const network=networkEdit([command]);
     let applied;
     if(network){const capture=captureNetworkTransaction(getState(),network),result=prepareNetworkTransaction(capture);applied=store.applyPatch(mergeNetworkTransaction(getState(),capture,result),command);}
@@ -139,8 +140,12 @@ export function createRouteEngine(options = {}) {
       return getState();
     }catch(e){authority.relinquish();throw e;}
   }
-  const executePrepared=(commands,{isCurrent=()=>true}={})=>mutations.run(current=>authoritative({kind:'route',commands},current,directLocal=>prepareAndPublish(commands,{isCurrent:current,directLocal})),isCurrent);
-  const executeAsync=(command,{isCurrent=()=>true}={})=>mutations.run(current=>authoritative(isAuxiliaryCommand(command.type)?{kind:'auxiliary',command}:{kind:'route',commands:[command]},current,directLocal=>prepareAndPublishAuxiliary(command,{isCurrent:current,directLocal})),isCurrent);
+  const executePrepared=(commands,{isCurrent=()=>true}={})=>mutations.run(current=>{
+    const normalized=commands.map(normalizeHostedInsertion);return authoritative({kind:'route',commands:normalized},current,directLocal=>prepareAndPublish(normalized,{isCurrent:current,directLocal}));
+  },isCurrent);
+  const executeAsync=(command,{isCurrent=()=>true}={})=>mutations.run(current=>{
+    const normalized=normalizeHostedInsertion(command);return authoritative(isAuxiliaryCommand(normalized.type)?{kind:'auxiliary',command:normalized}:{kind:'route',commands:[normalized]},current,directLocal=>prepareAndPublishAuxiliary(normalized,{isCurrent:current,directLocal}));
+  },isCurrent);
   const executeNetwork=(command,{isCurrent=()=>true}={})=>mutations.run(current=>authoritative({kind:'network',command},current,directLocal=>prepareAndPublishNetwork(command,{isCurrent:current,directLocal})),isCurrent);
   const historyAsync=action=>mutations.run(current=>authoritative({kind:action},current,()=>store[action]()));
   // Source bytes remain owned by the UI/I/O layer. Order descriptor changes
@@ -162,10 +167,14 @@ export function createRouteEngine(options = {}) {
   };
   const moveNode = (routeId, nodeId, absoluteOrDelta, meta = {}) => run(CommandTypes.ROUTE_NODE_MOVE,
     absoluteOrDelta?.x != null || absoluteOrDelta?.y != null || absoluteOrDelta?.z != null ? { routeId, nodeId, absolute: normalizePoint(absoluteOrDelta) } : { routeId, nodeId, ...normalizeAxisDelta(absoluteOrDelta) }, meta);
-  const commandWithPoint = (type, routeId, segmentId, point = null, meta = {}) => run(type, { routeId, segmentId, point: point ? normalizePoint(point) : null }, meta);
+  const commandWithPoint = (type, routeId, segmentId, point = null, meta = {}) => run(type, { routeId, segmentId, point: point ?? null }, meta);
   const stretchNode = (routeId, nodeId, delta, meta = {}) => run(CommandTypes.ROUTE_STRETCH, { routeId, nodeId, ...normalizeAxisDelta(delta) }, meta);
   const rotateNodes = (routeId, pivot, angle, axis = 'Z', nodeIds = null, meta = {}) => run(CommandTypes.ROUTE_ROTATE, { routeId, pivot: normalizePoint(pivot), angle, axis, nodeIds }, meta);
-  const insertComponent = (payload = {}, meta = {}) => run(CommandTypes.INSERT_COMPONENT, payload, meta, () => getState().model?.components || []);
+  const insertComponent = (payload = {}, meta = {}) => {
+    const command=normalizeHostedInsertion(createCommand(CommandTypes.INSERT_COMPONENT,payload,meta));execute(command);
+    if(command.type===CommandTypes.INSERT_PIPE_ATTACHMENT){const model=getState().model;return projection.get(model.routes||[],model.components||[],model.guides).filter(c=>c.id===command.payload.id);}
+    return getInlineComponents();
+  };
   const autoBend = (payload = {}, meta = {}) => run(CommandTypes.AUTO_BEND, payload, meta, () => getState().model?.components || []);
   const autoTee = (payload = {}, meta = {}) => run(CommandTypes.AUTO_TEE, payload, meta, () => getState().model?.components || []);
   const createPolyline = (points, spec = {}, meta = {}) => {

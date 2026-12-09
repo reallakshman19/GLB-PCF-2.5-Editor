@@ -1,3 +1,4 @@
+import {normalizeHostedInsertion} from '../../editor/hosted-insertion-command.js';
 import {createCommand,CommandTypes} from '../../editor/command-types.js';
 import {normalizePoint,normalizeAxisDelta} from '../../editor/coordinate-normalizer.js';
 import {uid} from '../../editor/route-engine-utils.js';
@@ -28,6 +29,10 @@ export function createViewerEngineeringCommands(getEngine){
   addRouteToPoint:(id,point,meta={})=>add({routeId:id,to:normalizePoint(point)},meta),
   riseRoute:(len,id=null,meta={})=>vertical(len,id,meta,1),
   dropRoute:(len,id=null,meta={})=>vertical(len,id,meta,-1),
-  insertRouteComponent:(payload,meta={})=>dispatch(CommandTypes.INSERT_COMPONENT,()=>payload,meta,e=>e.getInlineComponents())
+  async insertRouteComponent(payload,meta={}){
+   const e=engine(),command=normalizeHostedInsertion(createCommand(CommandTypes.INSERT_COMPONENT,payload,meta));
+   if(!await e.executeAsync(command))return null;
+   return command.type===CommandTypes.INSERT_PIPE_ATTACHMENT?e.getDerivedComponents().filter(c=>c.id===command.payload.id):e.getInlineComponents();
+  }
  };
 }

@@ -1,4 +1,5 @@
 import {supportRestraints} from '../core/engineering/support-restraints.js';
+import {splitPlacement} from './split-placement.js';
 import {splitRouteRecord} from './local-topology-command.js';
 import {getRouteOrThrow,normalizeInlineComponent,uid,buildDiagnostics} from './route-engine-utils.js';
 import {bindFittingPort} from '../core/engineering/legacy-fitting-ports.js';
@@ -13,9 +14,15 @@ export function attachNodeSupport(state,command){
  let next=route,node=route.nodes.find(n=>samePoint(n,point));
  if(!node){
   if(!p.segmentId)throw Error('SUPPORT_ATTACH point is not an existing route node; provide SEGMENT=... to create/reuse a break node first');
-  const nodeId=p.nodeId&&!route.nodes.some(n=>n.id===p.nodeId)?p.nodeId:uid('node');
-  next=splitRouteRecord(route,{type:CommandTypes.ROUTE_BREAK,payload:{segmentId:p.segmentId,point,nodeId}});
-  node=next.nodes.find(n=>n.id===nodeId);
+  const seg=route.segments.find(s=>s.id===p.segmentId),a=route.nodes.find(n=>n.id===seg?.from),b=route.nodes.find(n=>n.id===seg?.to);
+  if(!a||!b)throw Error('Selected pipe segment no longer exists');
+  const placement=splitPlacement(point,a,b);
+  if(placement.endpoint)node=placement.endpoint;
+  else{
+   const nodeId=p.nodeId&&!route.nodes.some(n=>n.id===p.nodeId)?p.nodeId:uid('node');
+   next=splitRouteRecord(route,{type:CommandTypes.ROUTE_BREAK,payload:{segmentId:p.segmentId,point:placement.point,nodeId}});
+   node=next.nodes.find(n=>n.id===nodeId);
+  }
  }
  const rows=state.model.components||[],requested=p.id||'support:'+route.id+':'+node.id;
  let id=requested;
@@ -24,7 +31,7 @@ export function attachNodeSupport(state,command){
   // creates a separately traceable identity instead of overwriting it.
   id=p.collisionId||uid('support');while(recordPosition(rows,id)>=0)id=uid('support');
  }
- const payload={...p,id,component:'SUPPORT',routeId:route.id,nodeId:node.id,point,supportName:p.supportName||requested,attachmentCommandId:command.id};
+ const payload={...p,id,component:'SUPPORT',routeId:route.id,nodeId:node.id,point:{x:node.x,y:node.y,z:node.z},supportName:p.supportName||requested,attachmentCommandId:command.id};
  delete payload.collisionId;
  const support=normalizeInlineComponent(payload,{...state,model:{...state.model,routes:[next]}});
  bindFittingPort(support,'support',route.id,node.id);

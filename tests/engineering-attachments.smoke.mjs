@@ -39,3 +39,52 @@ test('selected fitting deletion does not delete route',async()=>{
  assert.equal(e.getActiveRoute().segments.length,2);assert.ok(!e.getDerivedComponents().some(c=>c.id==='VALVE'));
  }finally{e.dispose();}
 });
+
+// IR-S2-C2 physical command ownership and station-preserving split regressions.
+test('IR-S2-C2 CF01 generic API with explicit host uses physical insertion and history',()=>{
+ const e=createRouteEngine();try{
+  const id=e.createPolyline([{x:0,y:0,z:0},{x:1000,y:0,z:0}],{}, {routeId:'hosted'});
+  const r=e.getActiveRoute(),segmentId=r.segments[0].id;
+  const rows=e.insertComponent({id:'valve',component:'VALVE',routeId:id,segmentId,point:{x:500,y:0,z:0},length:200});
+  assert.equal(rows[0].id,'valve');assert.equal(e.getInlineComponents().length,0);
+  assert.equal(e.getMetrics().totalLength,800);
+  assert.equal(e.getActiveRoute().engineering.length,1);
+  assert.equal(rows[0].geometry.ep1.x,400);assert.equal(rows[0].geometry.ep2.x,600);
+  for(let i=0;i<100;i++){
+   assert.equal(e.undo(),true);assert.equal(e.getMetrics().totalLength,1000);assert.equal(e.getActiveRoute().engineering?.length||0,0);
+   assert.equal(e.redo(),true);assert.equal(e.getMetrics().totalLength,800);assert.equal(e.getActiveRoute().engineering.length,1);
+  }
+ }finally{e.dispose();}
+});
+test('IR-S2-C2 CF02 split projects XYZ and preserves attached station, endpoints do not create zero spans',()=>{
+ const e=createRouteEngine();try{
+  const id=e.createPolyline([{x:0,y:0,z:0},{x:1000,y:0,z:0}],{}, {routeId:'split'});
+  let r=e.getActiveRoute(),segmentId=r.segments[0].id;
+  e.execute(createCommand(CommandTypes.INSERT_PIPE_ATTACHMENT,{routeId:id,segmentId,component:'SUPPORT',id:'s',stationMm:750}));
+  e.splitSegment(id,segmentId,{x:500,y:100,z:0});r=e.getActiveRoute();
+  assert.equal(e.getMetrics().totalLength,1000);assert.equal(r.nodes.at(-1).x,500);assert.equal(r.nodes.at(-1).y,0);
+  assert.equal(e.getDerivedComponents().find(c=>c.id==='s').geometry.origin.x,750);
+  e.breakSegment(id,r.segments[0].id,{x:-100,y:20,z:0});
+  assert.equal(e.getActiveRoute().segments.length,2);
+  assert.equal(e.getMetrics().totalLength,1000);
+ }finally{e.dispose();}
+});
+test('IR-S2-C2 CF03 explicit host without dimensions stays unresolved and does not trim',()=>{
+ const e=createRouteEngine();try{const r=riser(e);
+  const rows=e.insertComponent({routeId:r.id,segmentId:r.segments[0].id,id:'missing',component:'VALVE',stationMm:1500});
+  assert.equal(e.getMetrics().totalLength,3000);assert.equal(e.getInlineComponents().length,0);
+  assert.ok(rows[0].metadata.warnings.length);
+ }finally{e.dispose();}
+});
+test('IR-S2-C2 GF01 unhosted authored object stays inline with explicit warning',()=>{
+ const e=createRouteEngine();try{const r=riser(e);const rows=e.insertComponent({routeId:r.id,id:'free',component:'VALVE',point:{x:1000,y:0,z:0},length:200});
+  assert.equal(e.getMetrics().totalLength,3000);assert.equal(rows.at(-1).id,'free');assert.match(rows.at(-1).metadata.warnings.join(' '),/Unhosted/);
+ }finally{e.dispose();}
+});
+test('IR-S2-C2 GF02 explicit reroute changes length, not a split',()=>{
+ const e=createRouteEngine();try{
+  const id=e.createPolyline([{x:0,y:0,z:0},{x:1000,y:0,z:0}],{}, {routeId:'reroute'}),r=e.getActiveRoute();
+  e.execute(createCommand(CommandTypes.ROUTE_REPLACE_SPAN,{routeId:id,segmentId:r.segments[0].id,points:[{x:500,y:100,z:0}]}));
+  assert.ok(Math.abs(e.getMetrics().totalLength-2*Math.hypot(500,100))<1e-9);
+ }finally{e.dispose();}
+});

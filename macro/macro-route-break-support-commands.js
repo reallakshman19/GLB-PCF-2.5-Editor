@@ -1,3 +1,4 @@
+import {splitPlacement} from '../editor/split-placement.js';
 import {ASYNC_ROUTE_CONTEXT,afterRouteOperation} from './macro-prepared-route.js';
 import {createCommand,CommandTypes} from '../editor/command-types.js';
 import {uid} from '../editor/route-engine-utils.js';
@@ -29,10 +30,12 @@ function breakPipe(args, ctx) {
   const point = resolvePoint(values, opts);
   if (!segmentId || !point) throw new Error('BREAK_PIPE requires segmentId and x,y,z point');
 
+  const before=routeById(routeEngine,routeId),seg=before?.segments.find(s=>s.id===segmentId),a=before?.nodes.find(n=>n.id===seg?.from),b=before?.nodes.find(n=>n.id===seg?.to);
+  const placed=a&&b&&[a.x,a.y,a.z,b.x,b.y,b.z].every(Number.isFinite)?splitPlacement(point,a,b).point:point;
   const result=ctx[ASYNC_ROUTE_CONTEXT]&&routeEngine.executePrepared?routeEngine.executePrepared([createCommand(CommandTypes.ROUTE_BREAK,{routeId,segmentId,point},{source:'macro-break-pipe'})]):routeEngine.breakSegment(routeId,segmentId,point,{source:'macro-break-pipe'});
   return afterRouteOperation(result,()=>{
   const route = routeById(routeEngine, routeId);
-  const node = findNodeAtPoint(route, point);
+  const node = findNodeAtPoint(route, placed);
 
   return {
     message: `BREAK_PIPE applied to ${segmentId}${node ? ` at node ${node.id}` : ''}`,
@@ -40,7 +43,8 @@ function breakPipe(args, ctx) {
     routeId,
     segmentId,
     nodeId: node?.id || null,
-    point,
+    point:node?{x:node.x,y:node.y,z:node.z}:placed,
+    requestedPoint:point,
     routeSnapshot: routeSnapshot(route),
   };});
 }

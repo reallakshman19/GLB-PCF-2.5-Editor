@@ -5,7 +5,7 @@ import {insertPipeAttachment,extendTeeBranch,removePipeAttachment,resolvePipeAtt
 import {routeDependencies} from '../core/engineering/route-dependencies.js';
 import {createRouteNode,createRouteSegment} from './route-contract.js';
 import {classifySegmentOrientation} from './route-metrics.js';
-import {normalizePoint} from './coordinate-normalizer.js';
+import {splitPlacement} from './split-placement.js';
 import {CommandTypes} from './command-types.js';
 import {uid} from './route-engine-utils.js';
 export const localTopologyTypes=new Set([CommandTypes.ROUTE_SEGMENT_ADD,CommandTypes.ROUTE_BREAK,CommandTypes.ROUTE_SPLIT_SEGMENT,CommandTypes.ROUTE_REPLACE_SPAN,CommandTypes.INSERT_PIPE_ATTACHMENT,CommandTypes.DELETE_PIPE_ATTACHMENT,CommandTypes.EXTEND_TEE_BRANCH,CommandTypes.REPLACE_PIPE_FITTING]);
@@ -18,24 +18,16 @@ export function splitRouteRecord(route,command,lookup=null){
  if(!segment||segIndex===undefined)throw Error('Segment not found: '+p.segmentId);
  const a=get('nodes',segment.from),b=get('nodes',segment.to);
  if(!a||!b)throw Error('Pipe endpoint no longer exists');
- const point=p.point?normalizePoint(p.point):{x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2};
+ const placement=splitPlacement(p.point,a,b),point=placement.point;
+ if(placement.endpoint)return route;
  const middle=createRouteNode(p.nodeId||uid('node'),point.x,point.y,point.z);
  const first={...segment,...createRouteSegment(p.firstSegmentId||uid('segment'),segment.from,middle.id,segment.kind||'PIPE',classifySegmentOrientation(a,middle))};
  const second={...segment,...createRouteSegment(p.secondSegmentId||uid('segment'),middle.id,segment.to,segment.kind||'PIPE',classifySegmentOrientation(middle,b))};
- const engineering=(route.engineering||[]).slice(),d={x:b.x-a.x,y:b.y-a.y,z:b.z-a.z},den=d.x*d.x+d.y*d.y+d.z*d.z;
- const t=den>0?((point.x-a.x)*d.x+(point.y-a.y)*d.y+(point.z-a.z)*d.z)/den:NaN;
+ const engineering=(route.engineering||[]).slice(),t=placement.station/placement.length;
  for(const id of deps.bySegment.get(segment.id)||[]){
   const e=get('engineering',id),i=deps.attachments.get(id);if(!e||i===undefined)continue;
   const old=e.anchor.fraction,copy={...e};
-  const originalPoint={x:a.x+d.x*old,y:a.y+d.y*old,z:a.z+d.z*old};
-  const deviation=Math.hypot(point.x-a.x-d.x*t,point.y-a.y-d.y*t,point.z-a.z-d.z*t);
-  if(t>0&&t<1&&deviation<=1e-6){copy.anchor=old<=t?{segmentId:first.id,fraction:old/t}:{segmentId:second.id,fraction:(old-t)/(1-t)};}
-  else if(t>0&&t<1){engineering[i]=preserveStation(e,originalPoint,[a,middle,b],[first,second],'Attachment station unresolved after noncollinear split; retained original position');continue;}
-  else{
-   // Preserve the last actual position of attachments when the split cannot
-   // be expressed on the original station interval. Do not invent a station.
-   copy.lastPoint={x:a.x+d.x*old,y:a.y+d.y*old,z:a.z+d.z*old};copy.anchor=null;copy.warning='Attachment station unresolved after split; reattach to pipe';
-  }
+  copy.anchor=old<=t?{segmentId:first.id,fraction:old/t}:{segmentId:second.id,fraction:(old-t)/(1-t)};
   engineering[i]=copy;
  }
  const segments=route.segments.slice();segments.splice(segIndex,1,first,second);

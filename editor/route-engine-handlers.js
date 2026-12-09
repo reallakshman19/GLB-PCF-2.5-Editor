@@ -1,3 +1,4 @@
+import {normalizeHostedInsertion,isUnhostedPhysicalComponent} from './hosted-insertion-command.js';
 import {transformDerivedSolid} from '../core/engineering/derived-solid-transform.js';
 import {editSupportRestraints} from '../core/engineering/support-restraints.js';
 import {attachNodeSupport} from './node-support-command.js';
@@ -149,7 +150,13 @@ export function registerDefaultRouteHandlers() {
     return {model:{...state.model,components:[...existing,...rows]},diagnostics:buildDiagnostics(state,state.selection?.activeRouteId,command.type)};
   });
   registerCommandHandler(CommandTypes.ATTACH_NODE_SUPPORT,attachNodeSupport);
-  registerCommandHandler(CommandTypes.INSERT_COMPONENT, (state, command) => modelPatch(state, [...(state.model?.routes || [])], [...(state.model?.components || []), normalizeInlineComponent(command.payload, state)], command.payload.routeId || state.selection?.activeRouteId || null, command.type));
+  registerCommandHandler(CommandTypes.INSERT_COMPONENT, (state, command) => {
+    const hosted=normalizeHostedInsertion(command);
+    if(hosted.type!==command.type)return getCommandHandler(hosted.type)(state,hosted);
+    const component=normalizeInlineComponent(command.payload,state);
+    if(isUnhostedPhysicalComponent(command.payload))component.metadata.warnings.push('Unhosted component: no physical pipe station or pipe cut is established');
+    return modelPatch(state,[...(state.model?.routes||[])],[...(state.model?.components||[]),component],command.payload.routeId||state.selection?.activeRouteId||null,command.type);
+  });
   registerCommandHandler(CommandTypes.TRANSFORM_DERIVED_SOLID,(state,command)=>{
     const rows=state.model.components||[],i=recordPosition(rows,command.payload.id);if(i<0)throw Error('Derived solid no longer exists');const updated=transformDerivedSolid(rows[i],command.payload),components=replaceFixedRecords(rows,[[i,updated]]);return {model:{...state.model,components},diagnostics:buildDiagnostics(state,state.selection?.activeRouteId,command.type)};
   });
