@@ -60,3 +60,23 @@ test('G01R2 cancelled actual worker macro cannot report successful support or le
   assert.equal(e.getRoutes().length,0);assert.equal(e.getInlineComponents().length,0);assert.equal(e.getState().history.undoStack.length,0);
  }finally{e.dispose();release?.();occupy();scheduler.dispose();}
 });
+
+test('IR-S2-C2 actual worker and macro use one hosted insertion and split contract',async()=>{
+ const e=createRouteEngine({liveAuthority:{workerFactory:liveWorker}});try{
+  const id=e.createPolyline([point(0),point(1000)]),ctx={getRouteEngine:()=>e},segment=e.getActiveRoute().segments[0].id;
+  const initial=e.getState().model;
+  const result=await executeMacroAsync('BREAK_PIPE '+segment+' 500,100,0 ROUTE='+id,ctx);
+  assert.equal(result.point.y,0);assert.ok(result.nodeId);assert.equal(e.getMetrics().totalLength,1000);
+  assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,initial);
+  const after=await e.executeAsync({id:'hosted-insert-test',type:'INSERT_COMPONENT',payload:{id:'v',component:'VALVE',routeId:id,segmentId:segment,length:200,stationMm:500}});
+  assert.ok(after);assert.equal(e.getMetrics().totalLength,800);assert.equal(e.getInlineComponents().length,0);
+  assert.equal(e.getDerivedComponents().find(c=>c.id==='v').geometry.ep2.x,600);
+  assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,initial);
+  await e.executePrepared([{id:'prepared-host-test',type:'INSERT_COMPONENT',payload:{id:'v2',component:'VALVE',routeId:id,segmentId:segment,length:200,stationMm:500}}]);
+  assert.equal(e.getMetrics().totalLength,800);assert.equal(e.getActiveRoute().engineering.length,1);
+  assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,initial);
+  const support=await executeMacroAsync('SUPPORT_ATTACH 750,80,0 ROUTE='+id+' SEGMENT='+segment+' KIND=REST NAME=projected-support',ctx);
+  assert.ok(support.nodeId);assert.deepEqual(e.getInlineComponents()[0].geometry.origin,point(750));
+  assert.equal(e.getMetrics().totalLength,1000);
+ }finally{e.dispose();}
+});
