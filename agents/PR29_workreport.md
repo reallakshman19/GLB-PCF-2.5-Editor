@@ -9,13 +9,13 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | 1c0f8b081a9b3fa7faa0ee699e4a9f7be4c75580 (producer code inspected; subsequent report-only commit preserves code) |
-| Current stage | OCR-R04B original-stroke text fidelity implemented and locally validated |
-| Last completed stage | Stage 1 native return #issuecomment-7528214617; Stage 2 exact-head source-function numerical replay |
+| Reviewed HEAD | c07e8e5f90e45e23a79098a1c9da39ddc953147e (Stage 2 independent findings; author role now authorized for R05A) |
+| Current stage | OCR-R05A — Stage 1 implementation plan recorded; production changes next |
+| Last completed stage | OCR Stage 2 independent return #issuecomment-7541617282 |
 | Engineering | Four priority streams reconciled; incident tolerance halo and mutable mesh transport defect survive; structural locality, peak memory and shared union reuse incomplete |
 | Validation | Exact producer head runtime/Windows/CAD/Phase/package checks successful; independent direct module cases below; full application independent replay NOT_RUN |
 | Current blocker | No operational gate; exact-head browser and full suite pending CI |
-| Exact next action | Verify exact-head CI; independent OnBoard IR review of geometry/text and application integration; no merge |
+| Exact next action | Continuous finite geometry verification, metadata/track preservation, analytical replay; no merge |
 
 ### Handover in 60 seconds
 Stage 1 was recorded before candidate inspection. Exact producer head 1c0f8b08 remains open; original crossing shell and independently derived heterogeneous union cases pass direct function replay, but the 8× tolerance halo misses a real crossing and same-object geometry mutation sends stale worker coordinates. Canonical transport supports sparse deltas; structural topology and inline group changes can still scan/rebuild widely. Worker release bounds retained raw mesh after analysis, not peak memory. Next: Owner-authorized production corrections to geometry semantics, asset versions, dependency publication and bounded working memory. No new operational gate or merge. Full browser/native/scaling verification remains unexecuted independently.
@@ -385,3 +385,17 @@ Parent 48feb97c1ff2b07048c914b413027ac1edbfde61; all four prior workflows succes
 
 ## OCR-R04B — text fidelity and non-destructive candidate review
 Parent 058f772bf0c8ab40356032de865b06b4dcd7115c: all four workflows successful. Actual contact sheet of all 57 formerly generated MTEXT candidates revealed lone strokes, valve outlines, arrows and other symbols; no transcription could be confidently verified. Root cause: source glyphs normalized but template bounds not normalized, hardcoded I/dash similarity and acceptance of isolated marks, average word score masked individual ambiguity, horizontal grouping could combine mechanical geometry. Corrected source/template normalization, per-glyph similarity and best/runner-up margin, straight-stroke rejection, baseline and nonoverlap evidence. Whole-drawing default Review preserves source records with amber bounding boxes, counts and warnings; explicit selected scope + Recognize selected words uses actual classifier; no drawing-wide operation gate. Legacy score only discovers previously affected review candidates, never authorizes replacement. Margin .05 and similarity .62 are configurable HUD settings, scores are not calibrated probabilities. Selected genuine LV tested with native MTEXT edit, export and undo. Revised F27/F27b/F28 and browser expectation to no arbitrary MTEXT creation; preserve genuine text test separately. Local 36/36 OCR regressions pass including full P132 F28 (0 skipped). Across fixed/partition/local replace and local archive, all 455 source records behind old 57 labels exactly retained, 60 review groups/480 exact retained LINEs, zero generated MTEXT; 6009 eligible output / 6012 total replace, 62.4% reduction (previous 65.1%), 66 local ellipses / 70 arcs; 24,454 measured original endpoints, zero shapes over tolerance, local RMS .01542537 and max .13129239. All four native exports reopened, exact undo/redo and independent ezdxf audit zero errors/fixes, three original splines exactly preserved. Archive total 21,534. No claim of recognition of rotated, disconnected or ambiguous glyphs (including H1 fixture) or text transcription of industrial labels. User explicitly selects intended text, still review uncertain candidates. Browser local navigation policy limitation persists. No source drawing or stroke coordinates uploaded. No merge.
+
+
+## OCR-R05A — Stage 1 implementation intent (2026-12-09)
+Owner authorized corrective implementation following Stage 2 receipt #issuecomment-7541617282. Reviewer now contributor; subsequent implementation verification is SELF_REVIEW. Original candidate c07e8e5f90e45e23a79098a1c9da39ddc953147e. Existing PR #29, no new WBS/merge. Engineering intent: retain physical separation, finite contour coverage and native record meaning; keep usable unrelated conversions and advisory warnings. No hidden default or mock.
+
+| ID | Priority | Status | Planned resolution |
+|---|---|---|---|
+| ISS-OCR-R05-01 | Critical | IN_PROGRESS | Shared bidirectional finite deviation for all geometry replacements; adaptively bounded or analytic; fallback exact path or retain source |
+| ISS-OCR-R05-02 | Critical | IN_PROGRESS | Preserve near-parallel tracks before endpoint snapping, not only exact parallel |
+| ISS-OCR-R05-03 | High | IN_PROGRESS | Preserve extrusion, thickness and opaque metadata/reference-bearing records at worker capture and geometry eligibility |
+| ISS-OCR-R05-04 | High | DEFERRED | Selected mechanical text lookalikes and rotated/disconnected glyphs; R05B explicit semantic review |
+| ISS-OCR-R05-05 | High | DEFERRED | Quadratic dense endpoint clusters; R05B pre-coalesce exact endpoint signatures with lineage |
+
+Validation: replay 8 frozen cases plus seeded long output, near-parallel, extrusion, source metadata, bounded positive/negative chord cases and real P132; native export/undo, full CI and browser checks distinguished from isolated computation. Retain existing native command, worker and adaptive options. Prefer conservative per-path fallback over disabling all conics or globally expanding tolerances. No new global gate. Private fixture not published. Next R05B dense/worker/semantic integration.
