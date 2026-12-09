@@ -10,18 +10,34 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 193e2d004db15a38e6a2294911ef0af55208856d
+          ref: 975bf392fca4578cc0a07e73cafc8e178fd659f4
+          fetch-depth: 0
           persist-credentials: false
-      - name: Archive exact tracked source only
+      - name: Archive exact tracked source delta only
+        env:
+          BASE: 193e2d004db15a38e6a2294911ef0af55208856d
+          TARGET: 975bf392fca4578cc0a07e73cafc8e178fd659f4
         run: |
-          test "$(git rev-parse HEAD)" = "193e2d004db15a38e6a2294911ef0af55208856d"
-          git archive --format=zip --output="$RUNNER_TEMP/p132-source.zip" HEAD
-          git rev-parse HEAD > "$RUNNER_TEMP/p132-source-commit.txt"
-          sha256sum "$RUNNER_TEMP/p132-source.zip"
+          test "$(git rev-parse HEAD)" = "$TARGET"
+          python - <<'PY'
+          import os, subprocess, zipfile, json, hashlib
+          base,target=os.environ['BASE'],os.environ['TARGET']
+          paths=subprocess.check_output(['git','diff','--name-only','-z',base,target]).decode().split('\0')
+          manifest={'base':base,'target':target,'files':{},'deleted':[]}
+          with zipfile.ZipFile(os.path.join(os.environ['RUNNER_TEMP'],'p132-source-delta.zip'),'w',zipfile.ZIP_DEFLATED) as z:
+              for p in filter(None,paths):
+                  r=subprocess.run(['git','show',target+':'+p],capture_output=True)
+                  if r.returncode:
+                      manifest['deleted'].append(p)
+                  else:
+                      z.writestr(p,r.stdout)
+                      manifest['files'][p]=hashlib.sha256(r.stdout).hexdigest()
+              z.writestr('source-delta-manifest.json',json.dumps(manifest,indent=2))
+          print('Tracked changes',len(manifest['files']),'deleted',len(manifest['deleted']))
+          PY
+          sha256sum "$RUNNER_TEMP/p132-source-delta.zip"
       - uses: actions/upload-artifact@v4
         with:
-          name: p132-source-193e2d0
-          path: |
-            ${{ runner.temp }}/p132-source.zip
-            ${{ runner.temp }}/p132-source-commit.txt
+          name: p132-source-delta-975bf39
+          path: ${{ runner.temp }}/p132-source-delta.zip
           retention-days: 1
