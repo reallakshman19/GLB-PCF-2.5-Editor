@@ -9,16 +9,16 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | 2332c8ae376fc11473a384dc9bd3a8d1cf19908f (six tested blobs matched) |
-| Current stage | R05E2 implemented and locally/native validated; residual dense latency and RSS |
-| Last completed stage | R05E2 exact mixed-direction optimization, 15/15 workloads, 296/296 local |
+| Reviewed HEAD | 915eae981a4d23388136c324a850bd36f94242bc (production 2332c8a; 23 local changed blobs matched) |
+| Current stage | R05E3 post-correction review complete; new curved-endpoint finding confirmed |
+| Last completed stage | R05E3 targeted 31/31, exhaustive 36/36, four native replays; four curved-incidence failures |
 | Engineering | Four priority streams reconciled; incident tolerance halo and mutable mesh transport defect survive; structural locality, peak memory and shared union reuse incomplete |
-| Validation | 296/296 native regression; 6/6 new falsifiers; 15/15 workloads; four byte-identical native exports, zero audit errors/repairs |
+| Validation | R05E2 all four workflows pass, desktop 4/4, runtime 343/343; fresh targeted 31/31, exhaustive 36/36, native 4/4 exact history; 4/6 new curve controls contradicted |
 | Current blocker | None operational; review findings require correction, not new gates. Owner deferred mobile verification |
-| Exact next action | R05E3 post-correction targeted review; then R05F compact transport/working-memory |
+| Exact next action | R05E3-C native curved-endpoint topology authority; then R05F compact plan/working-memory |
 
 ### Handover in 60 seconds
-R05E2 exact production 2332c8a: complete-link AABB and directional certificate, mixed-direction bitset exclusion with exceptional candidate restoration, singleton lazy allocation. 15/15 worker scale combinations complete; three dense 100k runs 10.858–11.848s and 902–925MiB sampled process RSS. Original 8s diagnostic still exceeded; no general large-document performance claim. 296/296 local native tests, four critical and two general new controls; four P132 exports byte-identical to R05E1, native history exact 4/4. Six Git blobs matched local. R05E1 CI fully successful, desktop 4/4. No additional mobile check or merge. R05E3 targeted review then R05F memory/transport. Proceed with warning.
+R05E3 contributor SELF_REVIEW complete, exact production 2332c8a and reviewed report successor 915eae9. R05E1 25/25 and E2 6/6 targeted tests rerun; 36/36 additional seeded exhaustive clustering comparisons. Four fresh P132 variants byte-identical with exact undo/redo and independent audit. Four exact-head CI workflows passed, existing desktop OCR 4/4. New IR-E3-01 P0: document topology context omits ARC/ELLIPSE/SPLINE endpoints; four native controls lose two explicit incident LINE edges while visual locus and curve remain. LWPOLYLINE and distinct elevation controls pass. No code changed. Dense 100k residual 10.858–11.848s and 902–925MiB RSS (prior measurements). Next R05E3-C shared native curve endpoint authority, then R05F memory. No new gates, no additional mobile verification, no merge. Proceed with warning.
 
 ## 1. Mission and engineering intent
 Preserve physical connectivity and deterministic transactions while eliminating unnecessary work during local edits at large model scale. Reuse current authority, command kernels, dependency hints and history contract; retain legacy input compatibility until callers are reconciled. Do not invent engineering dimensions, add operational gates, or change CI requirements. No merge authorization.
@@ -47,14 +47,18 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 | G03-E4 canonical capture and retention | P0 | IN_PROGRESS | 17D | Local 2/100, unchanged 0/10k sender; zero-retention worker Boolean; final browser + omitted retirement check pending |
 | G04-D/E, G05 and peak-work scale | P0/P1 | NOT_STARTED | 17D | Bounded native I/O, renderer ownership and measured peak work remain |
 | OCR-R05D2 extended engineering review | P0 | DONE | R05D2 | Native PR receipts 7544837721, 7545354671; verified private report and synthetic evidence |
-| OCR-R05E1 native authority and representation | P0 | VALIDATED | R05E1 | 290/290 tests, 29 native audits; runtime CI pending |
-| OCR-R05E2 exact dense endpoint/memory | P0 | VALIDATED | R05E2 | 15/15 completed, 296/296 local; residual latency/RSS transferred to R05F |
+| OCR-R05E1 native authority and representation | P0 | VALIDATED | R05E1/E3 | Original 25 targeted rerun pass; four CI workflows success; curved endpoint extension separately open |
+| OCR-R05E2 exact dense endpoint/memory | P0 | VALIDATED | R05E2/E3 | 15/15 prior completed, 6/6 fresh targeted, 36/36 extra comparisons, all four CI workflows pass; residual RSS/latency R05F |
+| OCR-R05E3 post-correction review | P0 | DONE | R05E3 | 31/31 original targeted, 36/36 exhaustive, 4 native variants; new IR-E3-01 confirmed |
+| OCR-R05E3-C curved endpoint authority | P0 | NOT_STARTED | Proposed | Three curve families; 12+ native cases and four private exports |
+| OCR-R05F compact plan transport and memory | P1 | NOT_STARTED | Proposed | 15 workloads, three dense 100k repeats, exact parity |
 
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
 |---|---|---|---|---|---|
 | IR-D2-01 | Defect | P0 | VALIDATED | Four cross-context authored junction cases lose two outgoing rays | Yes |
-| IR-D2-02 | Defect | P0 | INVESTIGATING | Dense mixed-direction endpoint 16k/100k measurements incomplete, 1k 236788 pair checks | Yes |
+| IR-D2-02 | Defect | P0 | INVESTIGATING | 15/15 workloads now complete; residual dense 100k latency/RSS remain R05F | Yes |
+| IR-E3-01 | Defect | P0 | INVESTIGATING | Native ARC/ELLIPSE/SPLINE endpoints omitted by document-wide topology context; four incidence failures | Yes |
 | IR-E-01 | Defect | P0 | VALIDATED | Normal R12 Save emits unsupported LWPOLYLINE; existing explicit exporter works | Yes |
 | IR-E-02 | Defect | P0 | VALIDATED | Visible _OCR_RAW collision leaves archive visible and duplicates existing source | Yes |
 | IR-E-03 | Defect | P1 | VALIDATED | Exact shared authored endpoint changes during generated decimal serialization | Yes |
@@ -504,3 +508,8 @@ Owner authorized next production batch, no merge or additional mobile verificati
 
 ## OCR-R05E2 — implementation and validation (2026-12-09)
 Production 2332c8ae376fc11473a384dc9bd3a8d1cf19908f; 6 changed files +190/-16, longest changed module 427 lines. Exact base and output blob hashes matched. New certificate preserves complete-link, angular and anchor predicates; uncertain cases fall back. Lazy cell/certificate allocation. No widened tolerance, runtime cap, mock or new gate. 15/15 worker workload combinations completed; dense 16k 2.091/2.171/1.614s, dense 100k 11.848/10.858/11.409s, 100k pruned 28,957,093 candidates, visited 1,338,762, checked 952,731 pairs, 222,339 certificates. 1k 3655 checks vs 236788 prior; mixed 100k has 100k output, 99621 claimed, zero duplicate/unknown IDs, exact claim-set accounting. Peak process RSS 902–925 MiB; no comparable completed old 100k baseline. Original 8s measurement budget exceeded; 30s diagnostic budget only, not runtime timeout. IR-D2-02 improved but residual performance open (R05F); moved singleton plan and serialization memory remain. New 4 critical and 2 general falsifiers 6/6, full DXF 296/296 incl private, no skips. Four P132 exports identical to R05E1, 8885 replacement/18291 archive, 1417 review strokes, 2286 finite proofs per mode; exact undo/redo 4/4; independent ezdxf zero errors/repairs 4/4. Private package SHA256 72aea3b017ceddb7277efa4ffafef5155bfb017197819663c2746971e09ccb9e, verified Drive metadata. Contributor self-review; no fresh browser execution at E2 local. E1 production workflows all success, desktop OCR 4/4. E2 CI observation: CAD contract checks 48273579410: success; Engineering runtime tests 48273579434: in_progress; Deploy editor to GitHub Pages 48273579403: success; Phase Gates 48273579443: success. Next R05E3 four desktop scenarios/four private variants/six prior findings and >=5 falsifiers; then R05F 15 workloads + dense repeats and compact plan/working-memory reduction, preserve exact result. No mobile verification or merge.
+
+
+## OCR-R05E3 post-correction engineering review — 2026-12-09
+Owner requested continuation; production read-only. Contributor SELF_REVIEW, not blind independent IR. Reviewed head 915eae981a4d23388136c324a850bd36f94242bc, production 2332c8ae376fc11473a384dc9bd3a8d1cf19908f; all 23 distinct E1/E2 changed local blobs match remote. Original E1 25/25 and E2 6/6 targeted pass, no skips. Additional seeded exhaustive comparator 36/36 (3 origins x 4 angles x 3 distributions, 7920 LINEs/15840 endpoints, 138108 pruned, 4588 certificates), prior unindexed oracle reused; no new indexed search defect observed. Four fresh private P132 variants byte-identical to E2, exact history 4/4, independent native audits zero errors/repairs. Combined run execution limit reached in archive; separate archive run completed. Exact production CI four workflows success; desktop OCR 4/4 existing Windows D-drive log, 281+62 runtime pass. No fresh reviewer browser run or extra mobile verification.
+IR-E3-01 P0 confirmed: `document-topology-context.js` vertices handles LINE/POLYLINE only. Native same-layer ARC, cross-layer ARC, partial ELLIPSE and clamped open SPLINE branch controls each change 3 explicit incident edges to 1 when adjoining collinear LINEs consolidate. All six files structurally clean; LWPOLYLINE attachment and elevation-separated ARC controls pass. Visual locus preserved; not a claim of lost physical pipe connection. Need native curve endpoint evaluator reuse, OCS/WCS, proper rational spline domain, closed/full curve handling and layout/owner/elevation isolation. No widening snap tolerances or fabricated crossing connectivity. IR-D2-02 residual memory/latency remains; no new 100k run in E3. Private report and ZIP verified Drive SHA256 f3d924880093ae23b1993b1ef2d68e443e399090a918ffa558d8ae8015fbf17d and 7353a0e888a79db1e0ab8995c2ab7a22252993c66b0fc73cbd570974dc2f4d78. Next R05E3-C >=12 native cases/3 families, four P132 variants, >=5 falsifiers; then R05F 15 workloads/3 repeats of 100k cloud, working RSS and transport bytes, >=5 falsifiers. Prefer correct topology authority before optimization. No production change, no merge.
