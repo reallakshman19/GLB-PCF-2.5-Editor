@@ -58,9 +58,9 @@ function sortProjectedRows(rows, preferSmallest, tieTol) {
 }
 export class DxfSpatialIndex {
   constructor(spatialIndex) {
-    this.tree=spatialIndex || new SpatialIndex2D();this.entityBoundsMap=new Map();this.entityMetaMap=new Map();this.itemMap=new Map();this.unboundedItems=new Map();this.diagnostics=[];
+    this.tree=spatialIndex || new SpatialIndex2D();this.entityBoundsMap=new Map();this.entityMetaMap=new Map();this.itemMap=new Map();this.unboundedItems=new Map();this.renderWindowTrees=null;this.diagnostics=[];
   }
-  clear() {this.tree.clear();this.entityBoundsMap.clear();this.entityMetaMap.clear();this.itemMap.clear();this.unboundedItems.clear();this.diagnostics=[];this.document=null;}
+  clear() {this.tree.clear();this.entityBoundsMap.clear();this.entityMetaMap.clear();this.itemMap.clear();this.unboundedItems.clear();this.diagnostics=[];this.document=null;this.renderWindowTrees=null;}
   get size() {return this.entityBoundsMap.size;}
   loadFromDocument(doc,options={}) {
     this.clear();this.document=doc;this.options={...options};if(!doc)return;
@@ -89,8 +89,30 @@ export class DxfSpatialIndex {
       this.itemMap.set(id,item);this.entityBoundsMap.set(id,bounds);this.entityMetaMap.set(id,{layer:item.layer,type:item.type,handle:null});if(paths.some(p=>p.kind==='unbounded'))this.unboundedItems.set(id,item);else items.push(item);
     }
     this.tree.load(items);
+    // Native document visibility remains live; only the render-snapshot
+    // compatibility path uses these immutable eligible extent indexes.
+    const visible=[],all=[];
+    let shared=true;
+    for(const item of this.itemMap.values()){
+      const paths=item.paths,active=paths.filter(p=>p.visible!==false);
+      // Legacy render paths expose mutable visibility. Invalidate rather than
+      // returning stale cached extent results after a caller edits it.
+      for(const path of paths){let visible=path.visible;Object.defineProperty(path,'visible',{enumerable:true,configurable:true,get:()=>visible,set:value=>{if(value!==visible){visible=value;this.renderWindowTrees=null;}}});}
+      if(paths.length!==active.length){shared=false;item.selectionPathBounds=new WeakMap();for(const p of paths)item.selectionPathBounds.set(p,computePointsBounds(pathBoundsPoints(p)));}
+      for(const [set,target] of [[active,visible],[paths,all]]){
+        if(!set.length||set.some(p=>p.kind==='unbounded'))continue;
+        const bounds=set.length===paths.length?item.bounds:computePointsBounds(set.flatMap(pathBoundsPoints));
+        if(bounds.valid)target.push({id:item.id,...box(bounds)});
+      }
+    }
+    // The original broad phase already contains exactly the all-visible
+    // finite extents. Build a second tree only for genuinely mixed visibility.
+    const normal=shared&&this.tree instanceof SpatialIndex2D?this.tree:new SpatialIndex2D();if(normal!==this.tree)normal.load(visible);
+    const hidden=this.tree instanceof SpatialIndex2D?this.tree:shared?normal:new SpatialIndex2D();if(hidden!==this.tree&&hidden!==normal)hidden.load(all);
+    this.renderWindowTrees={normal,hidden};
   }
   remove(id) {
+    this.renderWindowTrees=null;
     this.tree.remove(item=>item.id===id);this.itemMap.delete(id);this.unboundedItems.delete(id);this.entityBoundsMap.delete(id);this.entityMetaMap.delete(id);
     this.diagnostics=this.diagnostics.filter(d=>d.entityId!==id);
   }
@@ -104,13 +126,20 @@ export class DxfSpatialIndex {
     if(paths.some(p=>p.approximate))this.diagnostics.push({entityId:entity.id,code:'APPROXIMATE_SELECTION_GEOMETRY'});
   }
   eligiblePaths(item,options={}) {
-    const policy={...this.options,...options};return (item.paths || []).filter(p=>pathVisible(p,this.document,policy) && (policy.includeHidden || p.visible!==false));
+    const policy={...this.options,...options};return (item.paths || []).filter(p=>(policy.includeHidden || p.visible!==false) && (!p.meta || pathVisible(p,this.document,policy)));
   }
   searchPoint(x,y,tolerance=5,options={}) {
     if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(tolerance)||tolerance<0)throw new Error('Invalid point query');
-    const tieTol=Math.max(tolerance*0.02,1e-6);
-    return [...this.tree.searchPoint(x,y,tolerance),...this.unboundedItems.values()].map(item=>({item,area:boxArea(item),span:boxSpan(item),distance:this.eligiblePaths(item,options).reduce((min,p)=>Math.min(min,pathDistance({x,y},p)),Infinity)}))
-      .filter(row=>row.distance<=tolerance+1e-10).sort((a,b)=>((options.preferSmallest&&Math.abs(a.distance-b.distance)<=tieTol)?((Math.abs(a.area-b.area)>1e-6?(a.area-b.area):(Math.abs(a.span-b.span)>1e-6?(a.span-b.span):0))):(a.distance-b.distance))||a.item.id.localeCompare(b.item.id)).map(row=>row.item.id);
+    const tieTol=Math.max(tolerance*0.02,1e-6),policy={...this.options,...options},point={x,y},rows=[];
+    const q={minX:x-tolerance,minY:y-tolerance,maxX:x+tolerance,maxY:y+tolerance};
+    const visit=item=>{
+      let distance=Infinity;
+      for(const p of item.paths||[])if((policy.includeHidden||p.visible!==false)&&(!p.meta||pathVisible(p,this.document,policy)))distance=Math.min(distance,pathDistance(point,p));
+      if(distance<=tolerance+1e-10)rows.push({item,distance,area:options.preferSmallest?boxArea(item):0,span:options.preferSmallest?boxSpan(item):0});
+    };
+    const candidates=this.tree instanceof SpatialIndex2D?this.tree.search(q):this.tree.searchPoint(x,y,tolerance);
+    for(const item of candidates)visit(item);for(const item of this.unboundedItems.values())visit(item);
+    return rows.sort((a,b)=>((options.preferSmallest&&Math.abs(a.distance-b.distance)<=tieTol)?((Math.abs(a.area-b.area)>1e-6?(a.area-b.area):(Math.abs(a.span-b.span)>1e-6?(a.span-b.span):0))):(a.distance-b.distance))||a.item.id.localeCompare(b.item.id)).map(row=>row.item.id);
   }
   searchProjectedPoint(ndcPt, projectPoint, ndcTol = 0.04, options = {}) {
     if (!ndcPt || !Number.isFinite(ndcPt.x) || !Number.isFinite(ndcPt.y) || !Number.isFinite(ndcTol) || ndcTol < 0) {
@@ -168,9 +197,26 @@ export class DxfSpatialIndex {
     return out;
   }
   searchWindow(window,options={}) {
-    const q=box(window);return [...this.tree.search(q),...this.unboundedItems.values()].filter(item=>{
-      const paths=this.eligiblePaths(item,options);return paths.length && !paths.some(p=>p.kind==='unbounded') && boundsContains(q,computePointsBounds(paths.flatMap(pathBoundsPoints)));
-    }).map(item=>item.id);
+    const q=box(window),policy={...this.options,...options},out=[];
+    if(this.renderWindowTrees){const tree=policy.includeHidden?this.renderWindowTrees.hidden:this.renderWindowTrees.normal;return tree.searchWindow(q).map(item=>item.id);}
+    const visible=p=>(policy.includeHidden||p.visible!==false)&&(!p.meta||pathVisible(p,this.document,policy));
+    const visit=item=>{
+      let eligible=0;
+      for(const path of item.paths||[]){if(!visible(path))continue;if(path.kind==='unbounded')return;eligible++;}
+      if(!eligible)return;
+      if(eligible===item.paths.length){if(boundsContains(q,item.bounds))out.push(item.id);return;}
+      const canonical=this.itemMap.get(item.id)||item;
+      let byPath=canonical.selectionPathBounds;if(!byPath)canonical.selectionPathBounds=byPath=new WeakMap();
+      let any=false;
+      for(const path of item.paths){
+        if(!visible(path))continue;
+        let bounds=byPath.get(path);if(!bounds){bounds=computePointsBounds(pathBoundsPoints(path));byPath.set(path,bounds);}
+        if(!bounds.valid)continue;any=true;if(!boundsContains(q,bounds))return;
+      }
+      if(any)out.push(item.id);
+    };
+    for(const item of this.tree.search(q))visit(item);for(const item of this.unboundedItems.values())visit(item);
+    return out;
   }
   searchCrossing(crossing,options={}) {
     const q=box(crossing);return [...this.tree.search(q),...this.unboundedItems.values()].filter(item=>this.eligiblePaths(item,options).some(p=>pathCrosses(p,q))).map(item=>item.id);

@@ -12,7 +12,8 @@ export function exportMasterDbCsv(rows = []) {
     'Component', 'Subtype', 'Size', 'Rating', 'Schedule', 'EndType', 'Facing',
     'Angle', 'RadiusType', 'CenterToEnd', 'TangentLength', 'RunSize', 'BranchSize',
     'RunCenterToEnd', 'BranchCenterToEnd', 'Standard', 'BoreType', 'Revision',
-    'DatasetVersion', 'Source', 'Length', 'Weight'
+    'DatasetVersion', 'Source', 'Length', 'Weight',
+    'OdMm', 'WallThicknessMm', 'BranchOdMm', 'BranchWallThicknessMm', 'FlangeOdMm', 'FlangeThicknessMm', 'FlangeBoreMm', 'FlangeHubBaseOdMm', 'FlangeHubEndOdMm', 'FlangeHubLengthMm', 'FlangeBoltCircleMm', 'FlangeBoltHoleMm', 'FlangeBoltCount', 'FlangeBoltClockDeg', 'ValveBodyOdMm', 'ValveBoreMm', 'ValveEndOdMm', 'ValveBodyLengthMm', 'ValveEndLengthMm', 'ValveProfile', 'FaceToFaceMm', 'ReducerSmallOdMm', 'ReducerSmallWallThicknessMm'
   ];
   const lines = [headers.join(',')];
   for (const row of visible) {

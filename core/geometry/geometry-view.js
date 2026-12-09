@@ -5,6 +5,8 @@
 
 import { AnchorRoles } from './anchor-roles.js';
 import { clonePoint3, midpointPoint3, toPoint3 } from './point3.js';
+import {portablePortLinks} from '../../formats/pcf/engineering-port-links.js';
+import { physicalGeometryFields } from '../engineering/physical-dimensions.js';
 
 export const GEOMETRY_VIEW_VERSION = 'M1-GEOMETRY-VIEW-1.0.0';
 
@@ -114,9 +116,28 @@ function deriveGuidePoints(mappedAnchors) {
   return points;
 }
 
+// Typed source anchors are never interchangeable. In particular, an absent
+// EP1 cannot be reconstructed from EP2 or a fitting construction point.
+function deriveExplicitGeometry(mappedAnchors) {
+  const pick = (...roles) => {
+    const a = pickAnchorByRoles(mappedAnchors, roles);
+    return a ? clonePoint3(a.point) : null;
+  };
+  return {
+    ep1: pick(AnchorRoles.EP1, AnchorRoles.RUN_IN),
+    ep2: pick(AnchorRoles.EP2, AnchorRoles.RUN_OUT),
+    cp: pick(AnchorRoles.CP),
+    bp: pick(AnchorRoles.BRANCH_OUT),
+    origin: pick(AnchorRoles.ORIGIN, AnchorRoles.SUPPORT_ORIGIN, AnchorRoles.ANNOTATION_ORIGIN),
+    points: deriveGuidePoints(mappedAnchors),
+  };
+}
+
 function deriveGeometryByType(component, mappedAnchors) {
+  if (component?.derived?.sourceAnchorRolesExplicit === true) return deriveExplicitGeometry(mappedAnchors);
   const type = String(component?.type || '').toUpperCase();
   if (type === 'LINE' || type === 'PIPE') return deriveLinear(mappedAnchors);
+  if (['VALVE','FLANGE','REDUCER','REDUCER-CONCENTRIC','REDUCER-ECCENTRIC','GASKET','COUPLING','UNION','STRAINER','FILTER'].includes(type)&&mappedAnchors.some(a=>a.role===AnchorRoles.EP1)&&mappedAnchors.some(a=>a.role===AnchorRoles.EP2))return deriveLinear(mappedAnchors);
   if (type === 'ARC' || type === 'ELBOW' || type === 'BEND') return deriveCurve(mappedAnchors);
   if (type === 'TEE' || type === 'EQUAL-TEE' || type === 'REDUCING-TEE' || type === 'OLET') return deriveTee(mappedAnchors);
   if (type === 'GUIDE' || type === 'SPLINE') {
@@ -180,12 +201,14 @@ export function componentToGeometryView(component, graph) {
   const attributes = safeObj(component?.attributes);
   const derived = safeObj(component?.derived);
   const geometry = {
-    origin: deriveOrigin(raw),
+    origin: derived.sourceAnchorRolesExplicit && !raw.origin && !raw.ep1 && !raw.ep2 && !raw.cp && !raw.bp ? null : (derived.sourceAnchorRolesExplicit && !raw.origin && !raw.ep1 && raw.ep2 && !raw.cp ? clonePoint3(raw.ep2) : deriveOrigin(raw)),
     ep1: raw.ep1 || null,
     ep2: raw.ep2 || null,
     cp: raw.cp || null,
     bp: raw.bp || null,
     bore: toNumberOrNull(derived.bore ?? attributes.BORE ?? attributes.OD ?? null),
+    outletBore: toNumberOrNull(derived.outletBore),
+    branchBore: toNumberOrNull(derived.branchBore),
     size: null,
   };
   if (Array.isArray(raw.points) && raw.points.length) {
@@ -198,6 +221,7 @@ export function componentToGeometryView(component, graph) {
   }
 
   copyPipeDataDimensions(geometry, derived);
+  Object.assign(geometry, physicalGeometryFields(derived.engineeringGeometry || {}));
 
   if (['ARC', 'ELBOW', 'BEND'].includes(String(component?.type || '').toUpperCase())) {
     copyCurveDerivedFields(geometry, component);
@@ -217,10 +241,11 @@ export function componentToGeometryView(component, graph) {
  * Convert an entire CEG into GenericComponent[] for existing renderer/export paths.
  */
 export function graphToGenericComponents(graph) {
-  const components = Object.values(graph?.components || {});
+  const components = Object.values(graph?.components || {}),links=portablePortLinks(graph||{});
   return components.map((component) => {
     const derivedView = componentToGeometryView(component, graph);
     const sourceRef = safeObj(component.sourceRef);
+    const engineeringMetadata={};for(const [key,field] of [['ENGINEERING-RESTRAINTS','restraints'],['ENGINEERING-PORTS','ports'],['ENGINEERING-PORT-REFS','portRefs'],['ENGINEERING-ATTACHMENT','attachment']]){const value=component.attributes?.[key];if(typeof value==='string')try{const parsed=JSON.parse(value);if(parsed&&typeof parsed==='object')engineeringMetadata[field]=parsed;}catch{}}
     const diagnostics = Array.isArray(component.diagnostics) ? component.diagnostics.map((item) => String(item)) : [];
     return {
       id: String(component.id),
@@ -234,11 +259,13 @@ export function graphToGenericComponents(graph) {
           componentId: component.id,
           anchorIds: Array.isArray(component.anchorIds) ? [...component.anchorIds] : [],
         },
-        squareText: null,
-        squarePos: null,
-        circleText: null,
-        circleCoord: null,
+        squareText: component.derived?.sourceAnnotations?.squareText ?? null,
+        squarePos: component.derived?.sourceAnnotations?.squarePos ?? null,
+        circleText: component.derived?.sourceAnnotations?.circleText ?? null,
+        circleCoord: component.derived?.sourceAnnotations?.circleCoord ?? null,
         warnings: [...derivedView.warnings, ...diagnostics],
+        ...engineeringMetadata,
+        ...(links.has(component.id)?{engineeringPortLinks:links.get(component.id)}:{}),
       },
     };
   });

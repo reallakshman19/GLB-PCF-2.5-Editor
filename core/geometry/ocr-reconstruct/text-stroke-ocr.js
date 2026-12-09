@@ -82,12 +82,21 @@ function rasterizeStrokes(strokes) {
   return grid;
 }
 
-const TEMPLATES = Object.entries(GLYPH_STROKES).map(([ch, strokes]) => {
-  const g = rasterizeStrokes(strokes);
-  let norm = 0;
-  for (let i = 0; i < g.length; i++) norm += g[i] * g[i];
-  return { ch, grid: g, norm: Math.sqrt(norm) || 1 };
+// Source and template rasterization must use the same bounding-box transform.
+function normalize(strokes){
+  const xs=strokes.flatMap(s=>[s[0],s[2]]),ys=strokes.flatMap(s=>[s[1],s[3]]);
+  const x0=Math.min(...xs),y0=Math.min(...ys),w=Math.max(...xs)-x0,h=Math.max(...ys)-y0;
+  return strokes.map(([x,y,u,v])=>[w?(x-x0)/w:.5,h?(y-y0)/h:.5,w?(u-x0)/w:.5,h?(v-y0)/h:.5]);
+}
+const templates=normalized=>Object.entries(GLYPH_STROKES).map(([ch,strokes])=>{
+  const grid=rasterizeStrokes(normalized?normalize(strokes):strokes);
+  return {ch,grid,norm:Math.hypot(...grid)||1};
 });
+const TEMPLATES=templates(true),LEGACY_TEMPLATES=templates(false);
+function scores(grid,table){
+ const norm=Math.hypot(...grid)||1;
+ return table.map(t=>({ch:t.ch,confidence:grid.reduce((sum,v,i)=>sum+v*t.grid[i],0)/(norm*t.norm)})).sort((a,b)=>b.confidence-a.confidence);
+}
 
 function matchGlyph(segmentsList, segIndices, box, rotRad = 0) {
   const cos = Math.cos(-rotRad), sin = Math.sin(-rotRad);
@@ -106,25 +115,17 @@ function matchGlyph(segmentsList, segIndices, box, rotRad = 0) {
   }
   const w = Math.max(lx1 - lx0, 1e-4), h = Math.max(ly1 - ly0, 1e-4);
   const aspect = w / h;
-  if (aspect < 0.25 && localSegs.length <= 3) return { ch: 'I', confidence: 0.72 };
-  if (aspect > 2.2 && localSegs.length <= 2) return { ch: '-', confidence: 0.72 };
-
-  const normStrokes = localSegs.map(([ax, ay, bx, by]) => [
-    (ax - lx0) / w, (ay - ly0) / h, (bx - lx0) / w, (by - ly0) / h,
-  ]);
-  const grid = rasterizeStrokes(normStrokes);
-  let gNorm = 0;
-  for (let i = 0; i < grid.length; i++) gNorm += grid[i] * grid[i];
-  gNorm = Math.sqrt(gNorm) || 1;
-
-  let bestCh = '?', bestScore = -1;
-  for (const tpl of TEMPLATES) {
-    let dot = 0;
-    for (let i = 0; i < grid.length; i++) dot += grid[i] * tpl.grid[i];
-    const score = dot / (gNorm * tpl.norm);
-    if (score > bestScore) { bestScore = score; bestCh = tpl.ch; }
-  }
-  return { ch: bestCh, confidence: Math.max(0, Math.min(1, bestScore)) };
+  // Legacy similarity is used ONLY to find strokes that should be reviewed,
+  // including previously misrecognized symbols. It never authorizes text.
+  const legacyGrid=rasterizeStrokes(localSegs.map(([ax,ay,bx,by])=>[(ax-lx0)/w,(ay-ly0)/h,(bx-lx0)/w,(by-ly0)/h]));
+  const legacy=aspect<.25&&localSegs.length<=3?{ch:'I',confidence:.72}:aspect>2.2&&localSegs.length<=2?{ch:'-',confidence:.72}:scores(legacyGrid,LEGACY_TEMPLATES)[0];
+  const ranked=scores(rasterizeStrokes(normalize(localSegs)),TEMPLATES);
+  const best=ranked[0],margin=best.confidence-ranked[1].confidence;
+  // A single straight stroke or collinear chain is intrinsically ambiguous.
+  const [ax,ay,bx,by]=localSegs[0],dx=bx-ax,dy=by-ay;
+  const len=Math.hypot(dx,dy);
+  const simple=localSegs.length<2||localSegs.every(([x,y,u,v])=>Math.max(Math.abs(dx*(y-ay)-dy*(x-ax)),Math.abs(dx*(v-ay)-dy*(u-ax)))<=len*64*Number.EPSILON*Math.max(1,w,h));
+  return {...best,margin,simple,legacy};
 }
 
 /**
@@ -174,23 +175,34 @@ export function groupAndRecognizeGlyphClusters(segments, glyphComps, opts = {}) 
     group.sort((a, b) => a.cx - b.cx);
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     const allSegIndices = [];
-    const chars = [];
+    const chars = [], glyphs=[];
+    let legacySum=0;
     let confSum = 0;
     for (const g of group) {
       minX = Math.min(minX, g.bounds.minX); minY = Math.min(minY, g.bounds.minY);
       maxX = Math.max(maxX, g.bounds.maxX); maxY = Math.max(maxY, g.bounds.maxY);
       allSegIndices.push(...g.segIndices);
       const rec = matchGlyph(segments, g.segIndices, g.bounds, 0);
-      chars.push(rec.ch);
-      confSum += rec.confidence;
+      chars.push(rec.ch);glyphs.push({...rec,segIndices:g.segIndices,bounds:g.bounds});
+      confSum += rec.confidence;legacySum+=rec.legacy.confidence;
     }
     const text = chars.join('');
     const avgConf = confSum / group.length;
     const height = Math.max(maxY - minY, 0.8);
-    if (group.length >= 2 || (group.length === 1 && avgConf >= (Number(opts.textConfidenceMin) || 0.62))) {
+    const legacyConfidence=legacySum/group.length;
+    const min=Number(opts.textConfidenceMin);
+    const margin=Number(opts.textMarginMin);
+    const baseline=group.every(g=>Math.abs(g.bounds.minY-seed.bounds.minY)<=seed.h*.45);
+    const nonoverlap=group.every((g,i)=>i===0||g.bounds.minX>=group[i-1].bounds.maxX);
+    const reasons=[];
+    if(group.length<2)reasons.push('isolated-glyph');
+    if(glyphs.some(g=>g.simple))reasons.push('straight-stroke');
+    if(!baseline||!nonoverlap)reasons.push('incompatible-baseline');
+    if(glyphs.some(g=>g.confidence<min||g.margin<margin))reasons.push('ambiguous-glyph');
+    if(group.length>=2||legacyConfidence>=min||avgConf>=min){
       words.push({
         text,
-        confidence: avgConf,
+        confidence: avgConf, legacyConfidence, glyphs, reasons, credible: reasons.length===0,
         glyphCount: group.length,
         segIndices: allSegIndices,
         bounds: { minX, minY, maxX, maxY },

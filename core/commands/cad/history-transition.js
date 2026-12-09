@@ -17,9 +17,9 @@ export function recordTransition(document,before,changeSet,command,beforeBlocks=
 export function replayTransition(document,plan) {
   for(const layer of plan.addedLayers || [])if(!document.getLayer(layer.name))attachLayerDefinition(document,layer);
   for(const block of plan.addedBlocks || [])if(!document.getBlock(block.name))attachBlockDefinition(document,block);
-  for(const e of plan.removed)document.removeEntity(e);
+  document.removeEntities(plan.removed.map(e=>e.id));
   for(const [entity,image] of plan.images)restoreEntityState(entity,image,document);
-  for(const [entity,index] of plan.added)document.addEntity(entity,index);
+  document.restoreOrderedEntities(plan.added.map(([entity,index])=>({entity,index})));
   for(const [entity] of plan.images)document.adoptEntity(entity,entity.definitionId);
   for(const [command,values] of plan.runtime)Object.assign(command,values,{executed:true});
 }

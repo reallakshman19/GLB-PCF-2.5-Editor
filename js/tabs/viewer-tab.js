@@ -1,11 +1,23 @@
+import {EngineeringGeometryClient} from '../../runtime/engineering/geometry-client.js';
+import {configureFittingResolution} from '../vendor/buildDraftingScene.js';
+import {createRuntimeSettings} from '../../core/engineering/runtime-settings.js';
+import {createViewerEngineeringCommands} from './viewer-engineering-commands.js';
+import {captureSolidContactSnapshot,captureSolidPairCandidates} from '../renderer/engineering-solid-snapshot.js';
+import {captureGlbReference} from '../../core/engineering/glb-reference.js';
+import {restoreEngineeringGLB} from '../glb/restoreEngineeringGLB.js';
 import { SceneRenderer } from '../renderer/scene-renderer.js';
+import {reconcileEngineeringSelection} from '../renderer/engineering-selection-reconcile.js';
+import { attachEngineeringWorkspace } from '../ui/engineering-workspace.js';
 import { renderPanel, clearPanel } from '../ui/component-panel.js';
+import { appendEngineeringPropertyEditor } from '../ui/engineering-property-editor.js';
+import { appendEngineeringAttachmentEditor } from '../ui/engineering-attachment-editor.js';
 import { exportToDXF, exportCegToDXF } from '../glb/exportToDXF.js';
 import { uxmlToCeg, looksLikeUxml, exportModelToUXML, pcfToUxmlCeg } from '../../formats/uxml/ceg-uxml-bridge.js';
 import { getActiveDomain } from '../../core/domain-registry.js';
 import { emit } from '../../core/event-bus.js';
 import { appLogger } from '../debug/logger.js';
 import { createRouteEngine } from '../../editor/route-engine.js';
+import { RouteSpatialClient } from '../../runtime/engineering/spatial-client.js';
 import { createCommand } from '../../editor/command-types.js';
 import { createHudOrchestrator } from '../../hud/hud-orchestrator.js';
 import { createHudCadBridge } from '../../hud/hud-cad-bridge.js';
@@ -16,7 +28,10 @@ import { initMacroTerminal } from '../../macro/macro-terminal.js';
 import { initViewerUiBindings } from '../ui/viewer-ui-bindings.js';
 import { createViewerUiStore, VIEWER_UI_ACTIONS, VIEWER_UI_MODES } from '../ui/viewer-ui-state.js';
 import { VIEWER_UI_IDS, byId } from '../ui/viewer-ui-contract.js';
-import { buildRouteRenderSnapshot, diffRouteRenderSnapshot, summarizeRouteRenderDiff } from '../renderer/route-render-reconciler.js';
+import { summarizeRouteRenderDiff } from '../renderer/route-render-reconciler.js';
+import { RouteGroupReconciler } from '../renderer/route-group-reconciler.js';
+import { createSceneSnapshotCache, createSceneLoadMetadata } from '../renderer/scene-component-snapshot.js';
+import { EngineeringWorkScheduler } from '../../runtime/engineering/work-scheduler.js';
 import { createViewerCadCoordinator } from './viewer-cad-coordinator.js';
 import { autoBendRouteOp, autoTeeRouteOp, deleteSelectedRouteComponentOp } from './viewer-route-ops.js';
 
@@ -26,9 +41,11 @@ let _components = [];
 let _selectedComponentId = null, _selectedComponent = null;
 let _lastLoadMeta = null;
 let _resizeObserver = null;
+let _routeSpatial = null, _engineeringScheduler = null, _engineeringWorkspace = null;
+let _disposeFittingPolicy=null,_engineeringGeometry=null;
 let _viewerUiStore = null, _viewerUiBindings = null, _routeEngine = null, _hudApi = null, _cadHudBridge = null;
 let _masterDbStore = null, _masterDbResolver = null, _masterDbPopup = null, _macroTerminalApi = null;
-let _cegGraph = null, _knownRouteCompIds = new Set(), _routeRenderSnapshot = new Map(), _autoFitEnabled = false;
+let _cegGraph = null, _routeRenderSnapshot = new RouteGroupReconciler(), _autoFitEnabled = false;
 
 function _exposeSceneRenderer(renderer) { if (typeof window !== 'undefined') window._sceneRenderer = renderer; }
 function getDomain() { return getActiveDomain(); }
@@ -36,7 +53,9 @@ function getComponents() { return _components; }
 function getSelectedComponent() { return _selectedComponent; }
 function getLastLoadMeta() { return _lastLoadMeta; }
 function getRouteEngine() { return _routeEngine; }
-function getSceneComponents() { return [..._components, ...(_routeEngine?.getDerivedComponents?.() || [])]; }
+const sceneSnapshots=createSceneSnapshotCache();
+function captureSceneComponents(){return sceneSnapshots.capture(_components,_routeEngine?.getState().model,_routeEngine?.getDerivedComponents);}
+function getSceneComponents(){return captureSceneComponents().read();}
 function getEditorState() { return _routeEngine?.getState?.() || null; }
 function setViewerStatus(text, tone = 'idle') {
   const viewerStatus = byId(VIEWER_UI_IDS.statusInline);
@@ -57,22 +76,14 @@ function getMasterDbSummary() {
   const state = _masterDbStore?.getState?.() || null;
   return state ? { rowCount: (state.rows || []).length, open: Boolean(state.open), dirty: Boolean(state.dirty), lastResolution: state.lastResolution || null } : null;
 }
-function buildLoadMeta(reason = 'refresh-scene', meta = {}) {
-  const routeMetrics = _routeEngine?.getMetrics?.() || { routeCount: 0, totalLength: 0, perRoute: [] };
-  return {
-    components: getSceneComponents(), domain: getDomain(), reason,
-    sourceName: meta.sourceName || reason, sourceType: meta.sourceType || null,
-    selectedId: _selectedComponentId, loadedAt: Date.now(), routeMetrics, routeCount: routeMetrics.routeCount || 0,
-    editorState: _routeEngine?.getState?.() || null, hudState: _hudApi?.getState?.() || null, masterDb: getMasterDbSummary(),
-  };
+function buildLoadMeta(reason='refresh-scene',meta={}){
+  return createSceneLoadMetadata(reason,meta,meta.snapshot||captureSceneComponents(),{domain:getDomain(),selectedId:_selectedComponentId,routeMetrics:_routeEngine?.getMetrics?.(),editorState:_routeEngine?.getState?.()||null,hudState:_hudApi?.getState?.()||null,masterDb:getMasterDbSummary()});
 }
 function refreshScene(reason = 'refresh-scene', meta = {}) {
   const domain = getDomain();
   if (!_sceneRenderer || !domain) return;
   _sceneRenderer.loadComponents(getSceneComponents(), domain, _autoFitEnabled);
-  const routeDerived = _routeEngine?.getDerivedComponents?.() || [];
-  _knownRouteCompIds = new Set(routeDerived.map(c => c.id));
-  _routeRenderSnapshot = buildRouteRenderSnapshot(routeDerived);
+  _routeRenderSnapshot.reset(_routeEngine?.getState().model);
   _lastLoadMeta = buildLoadMeta(reason, meta);
   emit('model-loaded', _lastLoadMeta);
 }
@@ -93,14 +104,21 @@ function openComponentPanel(component, mesh = null) {
   if (!component) { clearPanel(sidePanel); return; }
   const domain = getDomain();
   renderPanel(domain?.getInfoPanelSections?.(component) || [], sidePanel);
+  const engine=_routeEngine,id=component.id;
+  const editOptions={querySpatial:(point,opts)=>_routeSpatial?.query(point,opts),
+    isCurrent:()=>_routeEngine===engine&&_selectedComponent?.id===id&&!_cad.hasDocument(),
+    onChange:()=>{if(_selectedComponent?.id===id)openComponentPanel(_selectedComponent);}
+  };
+  appendEngineeringPropertyEditor(sidePanel,component,engine,editOptions);
+  appendEngineeringAttachmentEditor(sidePanel,component,engine,editOptions);
 }
 function selectComponent(component, mesh = null, reason = 'select-component') {
   _selectedComponent = component || null;
   _selectedComponentId = component?.sourceEntityId || component?.compId || component?.id || null;
   _viewerUiStore?.dispatch({ type: VIEWER_UI_ACTIONS.setSelectedComponentId, componentId: _selectedComponentId });
-  _sceneRenderer?.highlight(mesh || null);
+  if(!_cad.hasDocument()&&getDomain()?.name==='piping')_sceneRenderer?.highlightEntityIds(_selectedComponentId?[_selectedComponentId]:[]);else _sceneRenderer?.highlight(mesh || null);
   openComponentPanel(component || null, mesh || null);
-  _cad.syncSelection(_selectedComponentId);
+  if(_cad.hasDocument())_cad.syncSelection(_selectedComponentId);
   emit('component-selected', { id: _selectedComponentId, comp: _selectedComponent, component: _selectedComponent, mesh: mesh || null, reason, at: Date.now() });
 }
 function handleScenePick(ev) {
@@ -150,7 +168,7 @@ async function openTextModel(textOrBytes, sourceName = 'text-model') {
       _cegGraph = pcfToUxmlCeg(components, sourceName);
       if (typeof window !== 'undefined') window.__cegGraph = _cegGraph;
     }
-    setComponents(components);
+    _sceneRenderer?.clearReferenceGLB();setComponents(components);await _routeEngine?.setReferenceAsync({kind:isUxml?'uxml':'pcf',name:sourceName,components,graph:_cegGraph});
     setViewerMode(VIEWER_UI_MODES.draft2d);
     refreshScene('file-import', { sourceName, sourceType: isUxml ? 'uxml' : 'text' });
     selectComponent(null, null, 'file-import');
@@ -170,12 +188,12 @@ async function openGLBFile(file) {
   setViewerStatus(`Loading ${file.name}...`, 'active');
   appLogger.info('VIEWER_TAB_OPEN_GLB_START', { sourceName: file.name });
   try {
-    await _sceneRenderer.loadGLB(url);
+    if(await restoreEngineeringGLB(file,_engineeringWorkspace))return;
+    const reference=await captureGlbReference(file);await _sceneRenderer.loadReferenceGLB(reference);
     _cad.session?.clear?.();
     _cegGraph = null;
     if (typeof window !== 'undefined') window.__cegGraph = null;
-    setViewerMode(VIEWER_UI_MODES.mode3d);
-    setComponents([]);
+    setComponents([]);await _routeEngine?.setReferenceAsync(reference);setViewerMode(VIEWER_UI_MODES.mode3d);refreshScene('glb-reference',{sourceName:file.name,sourceType:'glb'});
     selectComponent(null, null, 'glb-import');
     _lastLoadMeta = buildLoadMeta('glb-import', { sourceName: file.name, sourceType: 'glb' });
     emit('model-loaded', _lastLoadMeta);
@@ -191,6 +209,7 @@ async function openGLBFile(file) {
 }
 function ensureCadWorkspace() {
   if (_cad.hasDocument()) return true;
+  if (_engineeringWorkspace?.isPiping()) return false;
   const mode = _viewerUiStore?.getState?.()?.activeMode;
   const hasRoutes = (_routeEngine?.getRoutes?.()?.length || 0) > 0;
   if (mode === VIEWER_UI_MODES.draft2d && !_components.length && !hasRoutes) {
@@ -203,8 +222,8 @@ function buildViewerUiBindingsConfig() {
   return {
     store: _viewerUiStore,
     onNewDxf: () => _cad.newBlankDocument('drawing-2d.dxf'),
-    onUndo: () => _cad.undo(),
-    onRedo: () => _cad.redo(),
+    onUndo: () => _cad.hasDocument()?_cad.undo():_routeEngine?.undoAsync().catch(e=>setViewerStatus(e.message,'error')),
+    onRedo: () => _cad.hasDocument()?_cad.redo():_routeEngine?.redoAsync().catch(e=>setViewerStatus(e.message,'error')),
     isDirty: () => Boolean(_cad.session?.isDirty?.()),
     onPointerMoveCanvas: (ndcX, ndcY) => {
       const snapPt = _cad.getSnapController?.()?.lastCandidate?.point;
@@ -239,21 +258,23 @@ function buildViewerUiBindingsConfig() {
     onThemeChange: (theme) => _sceneRenderer?.setTheme?.(theme || 'NavisDark'),
     onExportGlb: async () => {
       setViewerStatus('Preparing GLB export...', 'active');
-      const res = await _sceneRenderer?.exportGLB?.();
-      if (res?.ok) setViewerStatus('GLB download requested (scene.glb)', 'ok');
+      const res = await _sceneRenderer?.exportGLB?.(!_cad.hasDocument()&&(_routeEngine?.getRoutes().length||_routeEngine?.getInlineComponents().length||_routeEngine?.getState().model.guides?.length||_routeEngine?.getState().model.reference)?_routeEngine.getState():null,_engineeringWorkspace?.encodeGlbProject);
+      if (res?.ok) setViewerStatus('GLB download requested (scene.glb)'+(res.warnings?.length?' — '+res.warnings.slice(0,3).join('; '):''),res.warnings?.length?'active':'ok');
       else setViewerStatus(`GLB export failed: ${res?.error || 'no 3D geometry'}`, 'error');
     },
-    onExportDxf: () => {
+    onExportDxf: async () => {
       if (_cad.hasDocument()) {
         _cad.saveDxf();
-      } else if (_cegGraph) {
-        exportCegToDXF(_cegGraph, 'scene-ceg.dxf');
       } else {
-        exportToDXF(getSceneComponents(), 'scene.dxf');
+        const snapshot={sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine?.getState().model||{}};
+        try{
+          if(_engineeringWorkspace?.export)await _engineeringWorkspace.export('dxf',snapshot);
+          else {const result=_cegGraph?exportCegToDXF(_cegGraph):exportToDXF(getSceneComponents());setViewerStatus(result.warning,'active');}
+        }catch(e){setViewerStatus(e.message,'error');}
       }
     },
-    onExportUxml: () => {
-      const res = exportModelToUXML({
+    onExportUxml: async () => {
+      if(!_cad.hasDocument()&&_routeEngine?.getDerivedComponents().length&&_engineeringWorkspace?.export){try{await _engineeringWorkspace.export('uxml',{sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine.getState().model});}catch(e){setViewerStatus(e.message,'error');}return;} const res = exportModelToUXML({
         cegGraph: _cegGraph,
         cadDoc: _cad.hasDocument() ? _cad.getDocument() : null,
         sourceName: _cad.session?.sourceName || 'DXF Export',
@@ -309,8 +330,8 @@ function routeOpCtx() {
     components: _components, setComponents, masterDbResolver: _masterDbResolver, refreshScene, selectComponent, emit, setViewerStatus,
   };
 }
-function autoBendRoute(meta = {}) { return autoBendRouteOp(routeOpCtx(), meta); }
-function autoTeeRoute(meta = {}) { return autoTeeRouteOp(routeOpCtx(), meta); }
+function autoBendRoute(meta={}){return autoBendRouteOp(routeOpCtx(),meta).catch(e=>{setViewerStatus(e.message,'error');return null;});}
+function autoTeeRoute(meta={}){return autoTeeRouteOp(routeOpCtx(),meta).catch(e=>{setViewerStatus(e.message,'error');return null;});}
 function deleteSelectedRouteComponent() { return deleteSelectedRouteComponentOp(routeOpCtx()); }
 function onNonCadKeyDown(ev) {
   if (_cad.hasDocument() || ev?.defaultPrevented || ev?.ctrlKey || ev?.metaKey || ev?.altKey) return;
@@ -338,13 +359,14 @@ function destroyViewerTab() {
   _macroTerminalApi = null;
   _masterDbResolver = null;
   _masterDbStore = null;
-  _routeEngine = null;
+  _routeSpatial?.dispose(); _routeSpatial = null;
+  _disposeFittingPolicy?.();_disposeFittingPolicy=null;_engineeringWorkspace?.dispose(); _engineeringWorkspace=null; _routeEngine?.dispose?.(); _routeEngine = null; _engineeringGeometry?.dispose();_engineeringGeometry=null;_engineeringScheduler?.dispose(); _engineeringScheduler=null;
   _sceneRenderer?.dispose?.();
   _sceneRenderer = null;
   _cad.destroy();
-  _cegGraph = null;
-  _autoFitEnabled = false; _knownRouteCompIds = new Set();
-  _routeRenderSnapshot = new Map();
+  _cegGraph = null;sceneSnapshots.clear();_lastLoadMeta=null;
+  _autoFitEnabled = false;
+  _routeRenderSnapshot = new RouteGroupReconciler();
   if (typeof window !== 'undefined') {
     window._sceneRenderer = null; window.__viewerShell = null; window.__viewerTab = null; window.__routeEngine = null;
     window.__hudApi = null; window.__cegGraph = null;
@@ -371,10 +393,12 @@ export function getViewerShellApi() {
     getCegGraph: () => _cegGraph,
     getComponents,
     getSceneComponents,
+    getScenePublicationStats:sceneSnapshots.stats,
     getDomain,
     getSelectedComponent,
     getLastLoadMeta,
     getRouteEngine,
+    queryRouteSpatial: (point, options) => _routeSpatial?.query(point, options) || Promise.resolve(null),
     getEditorState,
     setComponents,
     appendComponent,
@@ -384,34 +408,7 @@ export function getViewerShellApi() {
     openTextModel,
     openGLBFile,
     setViewerStatus,
-    executeEditorCommand: (command) => {
-      if (!_routeEngine) throw new Error('Route engine not initialized');
-      return _routeEngine.execute(command);
-    },
-    startRouteAt: (point, spec = {}, meta = {}) => {
-      if (!_routeEngine) throw new Error('Route engine not initialized');
-      return _routeEngine.startRoute(point, spec, meta);
-    },
-    addRouteDelta: (payload, meta = {}) => {
-      if (!_routeEngine) throw new Error('Route engine not initialized');
-      return _routeEngine.addSegment(payload, meta);
-    },
-    addRouteToPoint: (routeId, point, meta = {}) => {
-      if (!_routeEngine) throw new Error('Route engine not initialized');
-      return _routeEngine.addToPoint(routeId, point, meta);
-    },
-    riseRoute: (lengthMm, routeId = null, meta = {}) => {
-      if (!_routeEngine) throw new Error('Route engine not initialized');
-      return _routeEngine.rise(lengthMm, routeId, meta);
-    },
-    dropRoute: (lengthMm, routeId = null, meta = {}) => {
-      if (!_routeEngine) throw new Error('Route engine not initialized');
-      return _routeEngine.drop(lengthMm, routeId, meta);
-    },
-    insertRouteComponent: (payload, meta = {}) => {
-      if (!_routeEngine) throw new Error('Route engine not initialized');
-      return _routeEngine.insertComponent(payload, meta);
-    },
+    ...createViewerEngineeringCommands(getRouteEngine),
     autoBendRoute,
     autoTeeRoute,
     deleteSelectedRouteComponent,
@@ -484,26 +481,49 @@ export function initViewerTab() {
     },
     getMacroTerminal: () => _macroTerminalApi,
   });
-  _routeEngine = createRouteEngine();
+  let storage;try{storage=globalThis.localStorage;}catch{}
+  const runtimeSettings=createRuntimeSettings({storage,onWarning:message=>appLogger.warn('ENGINEERING_SETTINGS',{message})});
+  configureFittingResolution(runtimeSettings.get());
+  let previousFittingPolicy=runtimeSettings.get(),fittingEpoch=0,closedFittingPolicy=false;
+  const unsubscribeFittings=runtimeSettings.subscribe(next=>{
+    const viewChanged=['showPipeInsulation','insulationOpacityPercent','pipeInstanceCapacity','pipeLineCapacity','pipeSpatialCellMm','pipeOverviewThresholdPx','pipeFarThresholdPx','pipeOverviewRadialSegments','pipeOverviewMode','pipeOverviewCapacity','pipeOverviewCellMm'].some(k=>next[k]!==previousFittingPolicy[k]);
+    const changed=['bendRadialSegments','bendLongitudinalSegments','reducerRadialSegments','teeRadialSegments','flangeRadialSegments','valveRadialSegments'].some(k=>next[k]!==previousFittingPolicy[k]);
+    previousFittingPolicy=next;_sceneRenderer?.invalidatePresentation();if(viewChanged&&_sceneRenderer&&!_cad.hasDocument()){_sceneRenderer.loadComponents(getSceneComponents(),getDomain(),false);}
+    if(!changed)return;configureFittingResolution(next);
+    const epoch=++fittingEpoch,ids=getSceneComponents().filter(c=>['ELBOW','BEND','REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER','TEE','EQUAL-TEE','REDUCING-TEE','FLANGE','BLIND-FLANGE','VALVE','CHECK-VALVE','CONTROL-VALVE','SAFETY-VALVE'].includes(c.type)).map(c=>c.id),domain=getDomain();
+    // Only affected fitting meshes are regenerated; yield between bounded units.
+    // A current component is looked up at execution, never overwrite newer edits.
+    const rebuild=async()=>{for(const id of ids){if(closedFittingPolicy||epoch!==fittingEpoch||_cad.hasDocument()||!_sceneRenderer||!domain)return;
+      const component=_sceneRenderer._compIndex.get(id);if(component&&component.id===id)_sceneRenderer.reconcileComponents({updated:[component]},domain);
+      await new Promise(resolve=>setTimeout(resolve,0));
+    }};
+    rebuild().catch(e=>appLogger.warn('FITTING_RESOLUTION',{message:e.message}));
+  });
+  _disposeFittingPolicy=()=>{closedFittingPolicy=true;fittingEpoch++;unsubscribeFittings();};
+  _engineeringScheduler=new EngineeringWorkScheduler({settings:runtimeSettings});
+  _engineeringGeometry=new EngineeringGeometryClient({scheduler:_engineeringScheduler,settings:runtimeSettings});
+  _sceneRenderer.setEngineeringGeometryClient(_engineeringGeometry,runtimeSettings);
+  _routeEngine = createRouteEngine({preparation:{scheduler:_engineeringScheduler,settings:runtimeSettings},liveAuthority:{scheduler:_engineeringScheduler,settings:runtimeSettings}});
+  _engineeringWorkspace=attachEngineeringWorkspace({engine:_routeEngine,runtimeSettings,getSolidSnapshot:(isCurrent,session,pairIds)=>{const model=_routeEngine.getState().model,domain=getDomain(),root=_sceneRenderer._glbReference.root,options={isCurrent,geometryClient:_engineeringGeometry,policy:runtimeSettings.get(),engineeringModel:model};return pairIds?captureSolidPairCandidates(getSceneComponents(),domain,root,pairIds,options):session?session.captureModel(_components,model,getSceneComponents,domain,root,options):captureSolidContactSnapshot(getSceneComponents(),domain,root,options);},restoreReference:async ref=>{_sceneRenderer.clearReferenceGLB();_components=ref?.components||[];_cegGraph=ref?.graph||null;if(typeof window!=='undefined')window.__cegGraph=_cegGraph;if(ref?.kind==='glb')await _sceneRenderer.loadReferenceGLB(ref);},getExportSnapshot:()=>({sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine.getState().model}),scheduler:_engineeringScheduler,isCadActive:()=>_cad.hasDocument(),status:setViewerStatus,activate:()=>{if(_cad.session?.isDirty?.()&&!globalThis.confirm('Switch from current CAD drawing? Save DXF first if needed.'))return false;_cad.session?.clear?.();refreshScene('piping-workspace');return !_cad.hasDocument();},onRestore:warnings=>{selectComponent(null);refreshScene('engineering-project');setViewerStatus(warnings.length?warnings.join('; '):'Engineering project restored',warnings.length?'active':'ok');}});
+  _routeSpatial = new RouteSpatialClient({deferUpdates:true,scheduler:_engineeringScheduler,settings:runtimeSettings,onWarning: message => appLogger.warn('ROUTE_SPATIAL_WORKER', {message})});
   _masterDbStore = createMasterDbStore();
   _masterDbResolver = createMasterDbResolver(_masterDbStore);
   _masterDbPopup = createMasterDbPopup({ store: _masterDbStore, container: document.body });
   _masterDbStore.subscribe((state) => {
     emit('debug:trace', { scope: 'masterdb', event: 'STATE_CHANGE', ok: true, timestamp: Date.now(), details: { rowCount: (state.rows || []).length, open: Boolean(state.open), dirty: Boolean(state.dirty), lastResolution: state.lastResolution || null } });
   });
-  _routeEngine.subscribe(() => {
+  _routeEngine.subscribe(state => {
     const domain = getDomain();
-    if (!_sceneRenderer || !domain) return;
-    const allDerived = _routeEngine?.getDerivedComponents?.() || [];
-    const diff = diffRouteRenderSnapshot(_routeRenderSnapshot, allDerived);
-    _routeRenderSnapshot = diff.nextSnapshot;
-    _knownRouteCompIds = new Set(allDerived.map((comp) => comp.id));
+    if (!_sceneRenderer || !domain) {_routeSpatial?.sync(state.model.routes||[]);return;}
+    const diff = _routeRenderSnapshot.diff(state.model),snapshot=captureSceneComponents();
     if (diff.changed) {
-      const result = _sceneRenderer.reconcileComponents?.(diff, domain, { allComponents: getSceneComponents(), autoFit: _autoFitEnabled });
-      if (!result) { refreshScene('route-engine-reconcile-fallback', { sourceName: 'route-engine', sourceType: 'route' }); return; }
+      const result = _sceneRenderer.reconcileComponents?.(diff, domain, { componentSnapshot:snapshot.read, autoFit: _autoFitEnabled });
+      if(!_cad.hasDocument())reconcileEngineeringSelection(diff,_selectedComponent,{update:next=>{_selectedComponent=next;openComponentPanel(next);},remove:()=>selectComponent(null,null,'engineering-record-removed')});
+      if (!result) { _routeSpatial?.sync(state.model.routes||[]);refreshScene('route-engine-reconcile-fallback', { sourceName: 'route-engine', sourceType: 'route' }); return; }
       emit('debug:trace', { scope: 'viewer', event: 'ROUTE_RENDER_RECONCILE', ok: true, timestamp: Date.now(), details: { diff: summarizeRouteRenderDiff(diff), result } });
     }
-    _lastLoadMeta = buildLoadMeta('route-engine-reconcile', { sourceName: 'route-engine', sourceType: 'route', reconcile: summarizeRouteRenderDiff(diff) });
+    _routeSpatial?.sync(state.model.routes||[]);_routeEngine.scheduleWarmActiveRoute();
+    _lastLoadMeta = buildLoadMeta('route-engine-reconcile', { sourceName: 'route-engine', sourceType: 'route', snapshot,reconcile: summarizeRouteRenderDiff(diff) });
     emit('model-loaded', _lastLoadMeta);
   });
   _exposeSceneRenderer(_sceneRenderer);
@@ -563,7 +583,7 @@ export function initViewerTab() {
     _sceneRenderer?.setTheme?.(themeSelect.value);
     _viewerUiStore?.dispatch({ type: VIEWER_UI_ACTIONS.setTheme, theme: themeSelect.value });
   }
-  setViewerMode(VIEWER_UI_MODES.draft2d);
+  setViewerMode(VIEWER_UI_MODES.draft2d);_routeEngine.warmActiveRoute().catch(()=>{});
   const syncBtn = byId(VIEWER_UI_IDS.incrementalSync);
   if (syncBtn) {
     const syncTitle = () => (_autoFitEnabled ? 'Auto-Fit ON: View will automatically zoom to fit when geometry updates' : 'Auto-Fit OFF: View will not zoom when geometry updates');

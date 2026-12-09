@@ -9,13 +9,12 @@ import { createComponent } from '../../core/ceg/canonical-component.js';
 import { defaultCapabilities } from '../../core/ceg/capabilities.js';
 import { AnchorRoles } from '../../core/geometry/anchor-roles.js';
 import { graphToGenericComponents } from '../../core/geometry/geometry-view.js';
+import {restorePortablePortLinks} from './engineering-port-links.js';
+import { physicalGeometryFields } from '../../core/engineering/physical-dimensions.js';
 
 function normalizePoint(value) {
-  return {
-    x: Number(value?.x ?? 0),
-    y: Number(value?.y ?? 0),
-    z: Number(value?.z ?? 0),
-  };
+  if (!value || !['x','y','z'].every(k => (typeof value[k] === 'number' || (typeof value[k] === 'string' && value[k].trim() !== '')) && Number.isFinite(Number(value[k])))) return null;
+  return { x:Number(value.x), y:Number(value.y), z:Number(value.z) };
 }
 
 function geometryRoleForType(type) {
@@ -40,13 +39,11 @@ function buildComponentAnchors(component) {
   if (geometry.cp) points.push({ role: AnchorRoles.CP, point: normalizePoint(geometry.cp) });
   if (geometry.ep2) points.push({ role: AnchorRoles.EP2, point: normalizePoint(geometry.ep2) });
   if (geometry.bp) points.push({ role: AnchorRoles.BRANCH_OUT, point: normalizePoint(geometry.bp) });
+  if(Array.isArray(geometry.points))for(const p of geometry.points)points.push({role:AnchorRoles.CONTROL_POINT,point:normalizePoint(p)});
   if (!points.length && geometry.origin) {
     points.push({ role: originRoleForType(component.type), point: normalizePoint(geometry.origin) });
   }
-  if (!points.length) {
-    points.push({ role: originRoleForType(component.type), point: { x: 0, y: 0, z: 0 } });
-  }
-  return points;
+  return points.filter(p => p.point !== null);
 }
 
 /**
@@ -89,7 +86,20 @@ export function pcfComponentsToCeg(components, options) {
       rawAttributes: { ...(component.metadata?.source || {}) },
       derived: {
         bore: component.geometry?.bore ?? null,
+        outletBore: component.geometry?.outletBore ?? component.geometry?.ep2?.bore ?? null,
+        branchBore: component.geometry?.branchBore ?? component.geometry?.bp?.bore ?? null,
+        sourceAnchorRolesExplicit: true,
+        ...(['ARC','GUIDE'].includes(component.type)?Object.fromEntries(['radius','closed','clockwise','startAngle','endAngle','extrusion'].filter(k=>component.geometry?.[k]!=null).map(k=>[k,component.geometry[k]])):{}),
+        // Catalog enrichment must not replace authored physical dimensions.
+        engineeringGeometry: physicalGeometryFields(component.geometry || {}),
+        sourceAnnotations: {
+          squareText:component.metadata?.squareText ?? null,
+          squarePos:component.metadata?.squarePos ?? null,
+          circleText:component.metadata?.circleText ?? null,
+          circleCoord:component.metadata?.circleCoord ?? null
+        },
       },
+      diagnostics: [...(component.metadata?.warnings || []), ...(anchorSpecs.length ? [] : ['SOURCE_COORDINATES_UNRESOLVED'])],
       capabilities: defaultCapabilities(component.type),
       sourceRef: {
         format: 'PCF',
@@ -99,6 +109,7 @@ export function pcfComponentsToCeg(components, options) {
     });
   }
 
+  restorePortablePortLinks(graph,list);
   return {
     graph,
     components: graphToGenericComponents(graph),

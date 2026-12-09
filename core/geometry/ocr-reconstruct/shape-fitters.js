@@ -290,11 +290,12 @@ export function fitCircularArc(pts, opts = {}) {
 
   // Compute monotonic unwrapped angular sweep from pts[0] -> pts[n-1]
   const angles = pts.map((p) => Math.atan2(p.y - cFit.cy, p.x - cFit.cx));
-  let totalDelta = 0;
+  let totalDelta = 0, direction=0;
   for (let i = 1; i < angles.length; i++) {
     let d = angles[i] - angles[i - 1];
     while (d > Math.PI) d -= TAU;
     while (d < -Math.PI) d += TAU;
+    if(Math.abs(d)>64*Number.EPSILON){if(direction&&Math.sign(d)!==direction)return null;direction=Math.sign(d);}
     totalDelta += d;
   }
   const sweepDeg = Math.abs(totalDelta) * 180 / Math.PI;

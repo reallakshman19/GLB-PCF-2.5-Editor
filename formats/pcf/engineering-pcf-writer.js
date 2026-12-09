@@ -1,0 +1,44 @@
+import {portablePortLinks,PCF_TYPE_ALIASES} from './engineering-port-links.js';
+import {PCF_BLOCK_TYPES} from '../../js/vendor/splitPcfBlocks.js';
+const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
+const number=v=>String(Number(v));
+const point=p=>[p.x,p.y,p.z].map(number).join(' ');
+const clean=v=>String(v).replace(/[\r\n]+/g,' ');
+const keyOk=k=>/^(?:[A-Z][A-Z0-9_-]*|<[^>\r\n]+>)$/.test(k)&&!PCF_BLOCK_TYPES.has(k);
+const geometryKeys=new Set(['END-POINT','CO-ORDS','CENTRE-POINT','BRANCH1-POINT','BORE']);
+function bore(v){const n=Number(v);return Number.isFinite(n)&&n>0?n:null;}
+export function writeEngineeringPcf(graph){
+ const lines=['ISOGEN-FILES','UNITS-BORE MM','UNITS-CO-ORDS MM','UNITS-WEIGHT KGS'],warnings=[],portLinks=portablePortLinks(graph);
+ for(const c of Object.values(graph.components||{})){
+  const attrs=c.attributes||{},originalType=String(c.type||'').toUpperCase(),type=PCF_TYPE_ALIASES[originalType]||originalType;
+  if(!PCF_BLOCK_TYPES.has(type)){warnings.push(c.id+': unsupported PCF component '+type);continue;}
+  const anchors=(c.anchorIds||[]).map(id=>graph.anchors[id]).filter(Boolean);
+  const at=(...roles)=>anchors.find(a=>roles.includes(a.role)&&finite(a.point))?.point;
+  const a=at('EP1','RUN_IN'),b=at('EP2','RUN_OUT'),branch=at('BRANCH_OUT'),center=at('CP'),origin=at('ORIGIN','SUPPORT_ORIGIN','ANNOTATION_ORIGIN');
+  const runBore=bore(c.derived?.bore??attrs.BORE??attrs.SIZE),branchBore=bore(c.derived?.branchBore??attrs.BRANCH_BORE??attrs['BRANCH_SIZE']??attrs['BRANCH-SIZE']);
+  const reducer=type.includes('REDUCER'),outletBore=reducer?(bore(c.derived?.outletBore)??branchBore):(bore(c.derived?.outletBore)??runBore);
+  if(reducer&&!outletBore)warnings.push(c.id+': reducer outlet bore unavailable');
+  if(!a&&!b&&!origin&&!center){warnings.push(c.id+': no exportable coordinate');continue;}
+  if(!runBore&&['PIPE','TEE','VALVE','FLANGE','REDUCER','ELBOW','BEND'].includes(type))warnings.push(c.id+': bore unavailable');
+  if(type==='TEE'&&(!branch||!branchBore))warnings.push(c.id+': branch geometry or bore unavailable');
+  if(attrs['ENGINEERING-WARNING'])warnings.push(c.id+': '+attrs['ENGINEERING-WARNING']);
+  if(originalType==='DERIVED-SOLID')warnings.push(c.id+': derived solid stored in application ENGINEERING-GEOMETRY extension; external PCF readers may not reconstruct mesh');
+  const entry=[type],add=(k,v)=>{if(v!==null&&v!==undefined&&v!=='')entry.push('    '+k+' '+clean(v));};
+  // Preserve actual coordinates and never synthesize an absent endpoint.
+  if(a)add('END-POINT',point(a)+(runBore?' '+runBore:''));
+  if(b)add('END-POINT',point(b)+(outletBore?' '+outletBore:''));
+  if(!a&&b)add('ENGINEERING-ENDPOINT-ROLES',JSON.stringify(['EP2']));
+  if(center)add('CENTRE-POINT',point(center));
+  if(branch)add('BRANCH1-POINT',point(branch)+(branchBore?' '+branchBore:''));
+  if(origin&&!a&&!b)add('CO-ORDS',point(origin)+(runBore?' '+runBore:''));
+  if(runBore)add('BORE',runBore);
+  if(c.derived?.engineeringGeometry&&Object.keys(c.derived.engineeringGeometry).length)add('ENGINEERING-GEOMETRY',JSON.stringify(c.derived.engineeringGeometry));
+  add('ENGINEERING-ID',c.id);
+  if(type!==originalType)add('ENGINEERING-COMPONENT-TYPE',originalType);
+  if(portLinks.has(c.id))add('ENGINEERING-PORT-LINKS',JSON.stringify(portLinks.get(c.id)));
+  for(const [k,v] of Object.entries(attrs))if(keyOk(k)&&!geometryKeys.has(k)&&!['ENGINEERING-ID','ENGINEERING-GEOMETRY','ENGINEERING-ATTRIBUTES','ENGINEERING-ENDPOINT-ROLES','ENGINEERING-COMPONENT-TYPE','ENGINEERING-PORT-LINKS'].includes(k)&&!['UNITS-BORE','UNITS-CO-ORDS','UNITS-WEIGHT'].includes(k)&&['string','number','boolean'].includes(typeof v))add(k,v);
+  if(Object.keys(attrs).length)add('ENGINEERING-ATTRIBUTES',JSON.stringify(attrs));
+  lines.push(...entry);
+ }
+ return {text:lines.join('\n')+'\n',warnings};
+}

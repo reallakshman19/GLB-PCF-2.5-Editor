@@ -5,6 +5,8 @@
  * meshes, line segments, points, and nested entity groups (e.g. DIMENSION, INSERT).
  */
 
+import {writableFittingMaterial} from './fitting-shape-ownership.js';
+
 export class SceneSelectionHighlighter {
   constructor(highlightHex = 0xf59e0b, emissiveHex = 0x223344) {
     this._highlightHex = highlightHex;
@@ -17,6 +19,8 @@ export class SceneSelectionHighlighter {
   getSingleHighlighted() {
     return this._singleMesh;
   }
+
+  entityIds() {return this._highlightedIds.values();}
 
   hasEntityId(id) {
     return Boolean(id && this._highlightedIds.has(id));
@@ -40,6 +44,7 @@ export class SceneSelectionHighlighter {
   _highlightLeaf(node, visited) {
     if (!node || !node.material || visited.has(node)) return;
     visited.add(node);
+    writableFittingMaterial(node);
     const materials = Array.isArray(node.material) ? node.material : [node.material];
     const emissive = materials.find((m) => m?.emissive && typeof m.emissive.clone === 'function');
     if (emissive) {

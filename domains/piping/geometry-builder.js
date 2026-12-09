@@ -1,8 +1,10 @@
+import {buildDerivedSolid} from '../../geometry/derived-solid-mesh.js';
+import {buildSupportPlate} from '../../geometry/support-plate-mesh.js';
 import * as THREE from 'three';
 import { toThree, SCALE } from '../../geometry/pipe-geometry.js';
 import {
   buildPipeDraft, buildBendDraft, buildTeeDraft,
-  buildFlangeDraft, buildValveDraft, buildGenericDraft,
+  buildFlangeDraft, buildValveDraft, buildGenericDraft, buildReducerDraft,
   setUserData,
 } from '../../js/vendor/buildDraftingScene.js';
 import {
@@ -296,9 +298,9 @@ const MESH_DISPATCH = {
   'CHECK-VALVE':         buildValveDraft,
   'CONTROL-VALVE':       buildValveDraft,
   'SAFETY-VALVE':        buildValveDraft,
-  'REDUCER':             buildGenericDraft,
-  'CONCENTRIC-REDUCER':  buildGenericDraft,
-  'ECCENTRIC-REDUCER':   buildGenericDraft,
+  'REDUCER':             buildReducerDraft,
+  'CONCENTRIC-REDUCER':  buildReducerDraft,
+  'ECCENTRIC-REDUCER':   buildReducerDraft,
   'CAP':                 buildGenericDraft,
   'COUPLING':            buildGenericDraft,
   'UNION':               buildGenericDraft,
@@ -307,7 +309,7 @@ const MESH_DISPATCH = {
   'STRAINER':            buildGenericDraft,
   'FILTER':              buildGenericDraft,
   'INSTRUMENT':          buildGenericDraft,
-  'SUPPORT':             null,           // handled by buildSymbol
+  'SUPPORT':             buildSupportPlate, // optional authored physical plate; symbol remains independent
   'MESSAGE-CIRCLE':      null,           // label-only
   'MESSAGE-SQUARE':      null,           // label-only
   'PROXY_DXF_ENTITY':    null,           // unsupported DXF entity — no geometry to show
@@ -316,6 +318,7 @@ const MESH_DISPATCH = {
 };
 
 export function buildMesh(comp, theme, options = {}) {
+  if(comp.type==='DERIVED-SOLID')return buildDerivedSolid(comp,theme);
   const visualProfile = resolveVisualProfile({
     visualProfile: options.visualProfile,
     lineDiagram: options.lineDiagram,

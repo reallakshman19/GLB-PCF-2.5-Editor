@@ -49,7 +49,9 @@ export function zoomToSelectionOp(coord) {
 
 export function applySelectionOp(coord, entities, label) {
   const ids = (entities || []).map((e) => e.id);
+  const previous=JSON.stringify([...(coord.session.selectionManager?.getIds?.()||[])].sort());
   coord.session.selectionManager?.select?.(ids);
+  if(previous!==JSON.stringify([...ids].sort()))coord.ocrConvertController?.onSelectionChanged?.();
   coord.gripController?.setSelectedEntities?.(entities, coord.session.document);
   coord._ctx?.renderer?.highlightEntityIds?.(ids);
   coord.inspectorController?.renderSelection?.(entities);

@@ -34,6 +34,18 @@ function stableNormalize(value) {
   return String(value);
 }
 
+function equalValue(a,b){
+ if(Object.is(a,b))return true;
+ if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+ if(ArrayBuffer.isView(a)||ArrayBuffer.isView(b)){if(a.constructor!==b.constructor||a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(!Object.is(a[i],b[i]))return false;return true;}
+ const ak=Object.keys(a),bk=Object.keys(b);if(ak.length!==bk.length)return false;
+ for(const key of ak)if(!Object.hasOwn(b,key)||!equalValue(a[key],b[key]))return false;
+ return true;
+}
+// Only immutable projected records are supplied by the live route reconciler.
+// Unchanged identities and initial additions need no serialization at all.
+export const sameComponentRenderRecord=(a,b)=>equalValue(a,b);
+
 export function stableComponentFingerprint(comp = {}) {
   return JSON.stringify(stableNormalize({
     id: comp.id || '',
@@ -42,6 +54,9 @@ export function stableComponentFingerprint(comp = {}) {
     geometry: comp.geometry || {},
     attributes: comp.attributes || {},
     metadataSource: comp.metadata?.source || null,
+    restraints: comp.metadata?.restraints || [],
+    ports: comp.metadata?.ports || null,
+    attachment: comp.metadata?.attachment || null,
   }));
 }
 

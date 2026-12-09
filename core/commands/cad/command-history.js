@@ -52,12 +52,13 @@ export class CommandHistory {
     const layersBefore=[...(document.layerRecords || [])];
     const before=document.contentStateId,seedBefore=document.committedHandleSeed ?? document.handles.handseed;
     const candidates=captureAssociatedHatches(document,commandIds(command,document));let hatchBefore=[];
-    const changeSet=atomically(document,command,()=>{const result=command.execute(document);hatchBefore=reconcileAssociatedHatches(document,candidates,result);validateResult(result,document);return result;},candidates.map(c=>c.entity.id));
+    const changeSet=atomically(document,command,checkpoint=>{const result=command.execute(document,checkpoint);hatchBefore=reconcileAssociatedHatches(document,candidates,result);validateResult(result,document);return result;},candidates.map(c=>c.entity.id));
     if(!changeSet.hasChanges())return changeSet;
     this._document=document;
     const after=document.id+':content:revision:'+ (document.revision+1);
     this._serial++;document.committedHandleSeed=document.handles.handseed;this._advance(document,after);
     this._states.set(command,{before,after,hatchBefore,seedBefore,seedAfter:document.committedHandleSeed,plan:recordTransition(document,sourceBefore,changeSet,command,blocksBefore,layersBefore),changeSet});
+    const release=c=>{c.releaseCommittedInputs?.();c.commands?.forEach(release);};release(command);
     Object.assign(changeSet,{documentId:document.id,transactionId:transactionId || document.id+':local:'+this._serial,baseRevision:document.revision-1,resultRevision:document.revision,sourceContentStateId:after});
     if(transactionId)this._ledger.set(transactionId,{payload,document,changeSet});
     this.undoStack.push(command);if(this.undoStack.length>this.maxHistory)this.undoStack.shift();this.redoStack=[];

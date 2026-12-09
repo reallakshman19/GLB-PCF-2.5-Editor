@@ -7,6 +7,7 @@
  */
 
 import { resolveLineTypePattern } from './dxf-linetype-resolver.js';
+import { resolveInheritedLineType } from '../model/native-linetype.js';
 
 // Generate the authoritative 256 AutoCAD Color Index (ACI) RGB table
 function createAciTable() {
@@ -227,16 +228,8 @@ export function resolveEntityStyle(entity, document, context = {}) {
   }
 
   // Linetype resolution
-  let lineType = 'CONTINUOUS';
-  const rawLineType = (entity?.style?.lineType || 'BYLAYER').toUpperCase();
-
-  if (rawLineType === 'BYBLOCK') {
-    lineType = context.parentLineType || 'CONTINUOUS';
-  } else if (rawLineType === 'BYLAYER') {
-    lineType = layerStyle.lineType || 'CONTINUOUS';
-  } else {
-    lineType = rawLineType;
-  }
+  // Rendering may display a fallback; reconstruction uses strict authority.
+  const lineType = resolveInheritedLineType(entity?.style?.lineType, layerStyle.lineType, context.parentLineType) || 'CONTINUOUS';
 
   // Lineweight resolution
   let lineWeight = 0.25;

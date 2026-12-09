@@ -1,3 +1,5 @@
+import {ASYNC_ROUTE_CONTEXT,afterRouteOperation} from './macro-prepared-route.js';
+import {createCommand,CommandTypes} from '../editor/command-types.js';
 import {
   parseMacroRouteKv,
   routeById,
@@ -27,7 +29,7 @@ function flangePair(args, ctx) {
   if (!node) throw new Error('FLANGE_PAIR point must match an existing route node in CENTERLINE mode');
 
   const flangeId = opts.NAME || opts.ID || `flange-pair:${routeId}:${node.id}`;
-  routeEngine.insertComponent({
+  const payload={
     id: flangeId,
     component: 'FLANGE_PAIR',
     routeId,
@@ -42,8 +44,9 @@ function flangePair(args, ctx) {
     provenance: opts.PROVENANCE || 'macro-flange-pair',
     matchKey: opts.MATCHKEY || opts.MATCH_KEY || '',
     pipelineRef: route?.spec?.pipelineRef || route?.spec?.pipeline || 'ROUTE-AUTHORED',
-  }, { source: 'macro-flange-pair' });
-
+  };
+  const result=ctx[ASYNC_ROUTE_CONTEXT]&&routeEngine.executeAsync?routeEngine.executeAsync(createCommand(CommandTypes.INSERT_COMPONENT,payload,{source:'macro-flange-pair'})):routeEngine.insertComponent(payload,{source:'macro-flange-pair'});
+  return afterRouteOperation(result,()=>{
   const components = routeEngine.getInlineComponents?.() || routeEngine.getState?.()?.model?.components || [];
   return {
     message: `FLANGE_PAIR inserted at node ${node.id}`,
@@ -55,7 +58,7 @@ function flangePair(args, ctx) {
     routeSnapshot: routeSnapshot(routeById(routeEngine, routeId)),
     components,
     componentCount: components.length,
-  };
+  };});
 }
 
 function resolveNode(values, opts, route, point) {

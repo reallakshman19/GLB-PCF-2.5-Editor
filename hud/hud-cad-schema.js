@@ -111,9 +111,14 @@ export function formatToolMacroPreview(snap = {}) {
       const gap = numOr(inputs.endpointGapTol, 0.05);
       const ang = numOr(inputs.collinearAngleTolDeg, 1.5);
       const fit = numOr(inputs.circleFitTol, 0.08);
-      const tm = inputs.textMode || 'ocr-labels';
+      const tm = inputs.textMode || 'review';
       const rm = inputs.replaceMode === 'Archive' ? 'archive-layer' : 'replace';
-      return `OCR_CONVERT GAP=${gap} ANGLE=${ang} FIT=${fit} TEXT=${tm} MODE=${rm}`;
+      const scope=inputs.scope==='Sel'?'SEL':'ALL';
+      const args=[`OCR_CONVERT GAP=${gap} ANGLE=${ang} FIT=${fit} TEXT=${tm} MODE=${rm} SCOPE=${scope}`];
+      for(const [key,value] of [['OVERLAP',inputs.overlapDedupTol],['OFFSET',inputs.collinearOffsetTol],['ELLIPSEFIT',inputs.ellipseFitTol],['ARCFIT',inputs.arcFitTol],['POLYFIT',inputs.polygonFitTol],['TOLERANCE',inputs.toleranceMode],['CHORDFRAC',inputs.localScaleFraction],['CHORDANGLE',inputs.curveChordAngleTolDeg],['CONF',inputs.textConfidenceMin],['MARGIN',inputs.textMarginMin],['ROT',inputs.textRotationDeg],['SHAPES',inputs.shapeFilter]])if(value!=null)args.push(`${key}=${value}`);
+      if(rm==='archive-layer'&&inputs.archiveLayerName)args.push('ARCHIVENAME='+encodeURIComponent(inputs.archiveLayerName).replace(/'/g,'%27'));
+      if(scope==='SEL'&&tm==='ocr-labels'&&inputs.textTranscription)args.push('TRANSCRIPT='+encodeURIComponent(inputs.textTranscription).replace(/'/g,'%27'));
+      return args.join(' ');
     }
   }
   if (family === 'annotate') {
@@ -530,22 +535,44 @@ export function buildCadToolViewSpec(snap = {}) {
           { id: 'circleFitTol', label: 'Fit Tol', type: 'number', val: String(inputs.circleFitTol ?? 0.08), min: 0.005, step: 0.01, flex: 1 },
         ],
         [
-          { id: 'textMode', label: 'Text Mode', type: 'select', opts: [{ value: 'ocr-labels', label: 'OCR -> TEXT' }, { value: 'group-poly', label: 'Group Poly' }, { value: 'skip', label: 'Keep Raw' }], val: inputs.textMode || 'ocr-labels', flex: 2 },
-          { id: 'textConfidenceMin', label: 'Conf', type: 'number', val: String(inputs.textConfidenceMin ?? 0.62), min: 0.1, max: 1, step: 0.05, flex: 1 },
+          {id:'toleranceMode',label:'Tolerance',type:'select',opts:[{value:'fixed',label:'Fixed'},{value:'partition',label:'Partition adaptive'},{value:'local',label:'Local adaptive'}],val:inputs.toleranceMode||'fixed',flex:2},
+          {id:'curveChordAngleTolDeg',label:'Curve chord °',type:'number',val:String(inputs.curveChordAngleTolDeg??15),min:0,max:180,step:1,flex:1},
+          {id:'localScaleFraction',label:'Chord fraction',type:'number',val:String(inputs.localScaleFraction??.12),min:.001,max:1,step:.01,flex:1},
         ],
+        [
+          { id: 'textMode', label: 'Text Mode', type: 'select', opts: [{value:'review',label:'Review / preserve strokes'},{ value: 'ocr-labels', label: 'Transcribe selected word' }, { value: 'group-poly', label: 'Group Poly' }, { value: 'skip', label: 'Keep Raw' }], val: inputs.textMode || 'review', flex: 2 },
+          {id:'textMarginMin',label:'Margin',type:'number',val:String(inputs.textMarginMin??.05),min:0,max:1,step:.01,flex:1},
+          { id: 'textConfidenceMin', label: 'Similarity', type: 'number', val: String(inputs.textConfidenceMin ?? 0.62), min: 0.1, max: 1, step: 0.05, flex: 1 },
+        ],
+        ...(inputs.textMode==='ocr-labels'&&inputs.scope==='Sel'?[[
+          {id:'textTranscription',label:'Verified text (Sel)',type:'text',val:inputs.textTranscription||'',placeholder:'Enter actual word',flex:2},
+          {id:'textRotationDeg',label:'Baseline °',type:'number',val:String(inputs.textRotationDeg??0),min:-360,max:360,step:1,flex:1},
+        ]]:[]),
         [
           { id: 'replaceMode', label: 'Apply Mode', type: 'seg', opts: ['Replace', 'Archive'], val: inputs.replaceMode === 'Archive' ? 'Archive' : 'Replace', flex: 2 },
           { id: 'scope', label: 'Scope', type: 'seg', opts: ['All', 'Sel'], val: inputs.scope === 'Sel' ? 'Sel' : 'All', flex: 1 },
         ],
+        ...(inputs.replaceMode==='Archive'?[[{id:'archiveLayerName',label:'Archive layer',type:'text',val:inputs.archiveLayerName||'_OCR_RAW',flex:1}]]:[]),
         [
           { id: 'shapeFilter', label: 'Targets', type: 'select', opts: [{ value: 'ALL', label: 'All (O/E/A/H/L)' }, { value: 'CURVES', label: 'Circles / Ellipses / Arcs' }, { value: 'HEX_LINES', label: 'Hexagons / Lines' }, { value: 'LINES', label: 'Merge Lines Only' }], val: inputs.shapeFilter || 'ALL', flex: 1 },
         ],
       ];
       info = [
-        'In -> Out', st.inputLineCount != null ? `${st.inputLineCount} -> ${st.outputEntityCount} (-${st.reductionPct}%)` : '—',
+        'In -> Out', st.inputEntityCount != null ? `${st.inputEntityCount} -> ${st.outputEntityCount} (-${st.reductionPct}%)` : (snap.ocrBusy?'Analyzing…':'—'),
         'O / Ell', `${st.circles ?? 0} / ${st.ellipses ?? 0}`,
         'Arc / Hex', `${st.arcs ?? 0} / ${st.hexagons ?? 0}`,
         'Ln / Txt', `${st.lines ?? 0} / ${st.textLabels ?? 0}`,
+        'Execution', snap.ocrBusy?'Worker busy':snap.ocrExecutionMode==='worker'?'Worker':'Direct',
+        'Overlap pairs', st.overlapCandidates??'—',
+        'Text review', st.textReviewCount??'—',
+        'Retained strokes', st.retainedTextSourceCount??'—',
+        'Curve fallback', st.curveFallbackCount??'—',
+        'Retained path', st.retainedPathSourceCount??'—',
+        'Bound / verified', st.continuousDeviation?.maxUpperBound==null?'—':`${st.continuousDeviation.maxUpperBound.toPrecision(3)} / ${st.continuousDeviation.verifiedCount}`,
+        'Protected records',st.retainedProtectedCount??'—',
+        'Boundary retained',st.retainedBoundarySourceCount??0,
+        ...(inputs.replaceMode==='Archive'?['Archive destination',snap.ocrArchiveDestination||'—']:[]),
+        ...(inputs.textMode==='ocr-labels'?['Suggested text',snap.ocrSuggestion||'—','Text intent',inputs.scope==='Sel'?'Enter verified transcription':'Select word strokes first']:[]),
       ];
       actions = [
         { label: 'Preview', action: 'cad-ocr-preview' },

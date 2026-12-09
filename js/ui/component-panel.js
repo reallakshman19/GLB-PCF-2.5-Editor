@@ -35,7 +35,7 @@ export function renderPanel(sections, container) {
 
       const tdValue = document.createElement('td');
       tdValue.className = 'panel-value';
-      tdValue.textContent = row.value || '—';
+      tdValue.textContent = row.value === null || row.value === undefined || row.value === '' ? '—' : String(row.value);
 
       tr.appendChild(tdLabel);
       tr.appendChild(tdValue);

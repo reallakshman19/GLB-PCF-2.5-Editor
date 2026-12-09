@@ -1,0 +1,71 @@
+name: Engineering runtime tests
+on:
+  pull_request:
+    paths:
+      - 'core/engineering/**'
+      - 'runtime/engineering/**'
+      - 'editor/**'
+      - 'hud/**'
+      - 'tests/engineering-*'
+      - '.github/workflows/engineering-runtime-tests.yml'
+  workflow_dispatch:
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test tests/engineering-runtime.smoke.mjs tests/engineering-attachments.smoke.mjs tests/engineering-r04.smoke.mjs tests/engineering-project.smoke.mjs tests/engineering-r06.smoke.mjs tests/engineering-r07.smoke.mjs tests/engineering-r08.smoke.mjs tests/engineering-r10.smoke.mjs tests/engineering-batch-a.smoke.mjs
+
+      - name: Independent DXF physical mesh roundtrip
+        run: |
+          python -m pip install --disable-pip-version-check ezdxf==1.4.4
+          node tests/engineering-dxf-independent-fixture.mjs "$RUNNER_TEMP/physical-engineering.dxf"
+          python tests/engineering-dxf-independent.py "$RUNNER_TEMP/physical-engineering.dxf"
+
+      - name: Advisory engineering processing measurements
+        continue-on-error: true
+        run: node tests/engineering-r08-benchmark.mjs
+
+      - name: Advisory 30-case command scalability matrix
+        continue-on-error: true
+        run: node tests/engineering-s2-scale-benchmark.mjs
+
+      - name: Install browser-matched Three.js test dependency
+        run: |
+          npm install --prefix "$RUNNER_TEMP/engineering-render-deps" --no-save --ignore-scripts --no-audit --no-fund three@0.160.0
+          mkdir -p node_modules
+          ln -s "$RUNNER_TEMP/engineering-render-deps/node_modules/three" node_modules/three
+      - name: Solid pipe instance regressions
+        run: node --test tests/engineering-pipe-batches.test.mjs tests/engineering-line-batches.test.mjs tests/engineering-fitting-walls.test.mjs
+
+  browser-windows:
+    name: Windows D-drive Chromium engineering regression
+    runs-on: windows-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install isolated browser test dependencies
+        shell: pwsh
+        run: |
+          $deps = Join-Path $env:RUNNER_TEMP "engineering-browser-deps"
+          npm install --prefix $deps --no-save --ignore-scripts --no-audit --no-fund three@0.160.0 playwright@1.59.1
+          "ENGINEERING_TEST_DEPS=$deps" >> $env:GITHUB_ENV
+          $browserPath = Join-Path $env:RUNNER_TEMP "engineering-chromium"
+          $env:PLAYWRIGHT_BROWSERS_PATH = $browserPath
+          "PLAYWRIGHT_BROWSERS_PATH=$browserPath" >> $env:GITHUB_ENV
+          node (Join-Path $deps "node_modules/playwright/cli.js") install chromium
+      - name: Real WebGL renderer and recovery roundtrip on D-drive
+        shell: pwsh
+        run: node tests/engineering-browser-r09.mjs
+
+      - name: Advisory OCR desktop and mobile native workflows
+        continue-on-error: true
+        shell: pwsh
+        run: node tests/ocr-r05b-browser.mjs

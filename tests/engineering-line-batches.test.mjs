@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {EngineeringLineBatches} from '../js/renderer/engineering-line-batches.js';
+import {buildDraft2dPipe} from '../domains/piping/draft2d-renderer.js';
+import {buildLineStick} from '../domains/piping/line-diagram-symbols.js';
+const pipe=(id,x,z=0)=>({id,type:'PIPE',attributes:{SOURCE:'route-engine'},geometry:{ep1:{x,y:0,z},ep2:{x:x+1000,y:0,z:z+100},bore:150}});
+for(const profile of ['draft2d','stick'])test(profile+' batches preserve exact outline, dash distances, raycast and export',()=>{
+ const group=new THREE.Group(),batch=new EngineeringLineBatches(group,profile,{capacity:8});
+ try{
+ const c=pipe('p0',0),old=profile==='draft2d'?buildDraft2dPipe(c,'NavisDark'):buildLineStick(c,'NavisDark');
+ batch.add(c);for(let i=1;i<20;i++)batch.add(pipe('p'+i,i*1000));
+ const e=batch.entries.get(c.id),page=e.page,edge=page.layers[0],pos=edge.mesh.geometry.getAttribute('position');
+ const expected=profile==='draft2d'?[...old.children[0].geometry.attributes.position.array,...old.children[1].geometry.attributes.position.array,...old.children[3].geometry.attributes.position.array]:[...old.children[0].geometry.attributes.position.array];
+ assert.deepEqual(Array.from(pos.array.slice(0,expected.length)),expected);
+ if(profile==='draft2d'){const d=page.layers[1].mesh.geometry.getAttribute('lineDistance');assert.equal(d.getX(0),0);assert.ok(Math.abs(d.getX(1)-Math.sqrt(1.01))<1e-6);}
+ batch.flushBounds();group.updateMatrixWorld(true);const ray=new THREE.Raycaster(new THREE.Vector3(0,1,.5),new THREE.Vector3(0,-1,0));ray.params.Line.threshold=.1;
+ assert.ok(ray.intersectObjects(group.children,false).some(h=>batch.hit(h)?.comp.id===c.id));
+ batch.select([c.id]);const colors=edge.mesh.geometry.getAttribute('color');const color=new THREE.Color().fromBufferAttribute(colors,0);assert.equal(color.getHex(),0xf59e0b);
+ batch.update(pipe(c.id,40000));assert.ok(batch.selected.has(c.id));assert.notEqual(batch.entries.get(c.id).page,page);
+ batch.remove('p1');assert.equal(batch.size,19);for(const [id,e] of batch.entries)assert.equal(batch.hit({object:e.page.layers[0].mesh,index:e.slot*e.page.layers[0].vertices}).comp.id,id);
+ const out=batch.exportGroup();assert.equal(out.group.children.length,19);assert.ok(out.group.children.some(o=>o.userData.compId===c.id));out.dispose();
+ old.traverse(n=>{n.geometry?.dispose();n.material?.dispose();});
+ }finally{batch.clear();}assert.equal(group.children.length,0);
+});
+
+import {rankEngineeringLineHit} from '../js/renderer/engineering-line-pick.js';
+test('plan picking prefers cursor proximity over depth for nearby pipe centerlines',()=>{
+ const ray=new THREE.Ray(new THREE.Vector3(0,10,0),new THREE.Vector3(0,-1,0)),obj={isLine:true};
+ const neighbor={object:obj,point:new THREE.Vector3(.2,1,0),distance:9};
+ const target={object:obj,point:new THREE.Vector3(0,0,0),distance:10};
+ assert.equal(rankEngineeringLineHit([neighbor,target],ray),target);
+ const tie={...target,point:new THREE.Vector3(0,2,0),distance:8};
+ assert.equal(rankEngineeringLineHit([target,tie],ray),tie);
+ const solid={object:{isMesh:true},point:new THREE.Vector3(0,3,0),distance:7};
+ assert.equal(rankEngineeringLineHit([solid,target],ray),solid);
+});
+
+import {EngineeringCameraRevision} from '../js/renderer/engineering-camera-revision.js';
+test('camera revision tracks actual camera and projection, not controls change flags',()=>{
+ const cam=new THREE.OrthographicCamera(-10,10,10,-10),r=new EngineeringCameraRevision();
+ cam.position.set(0,100,0);cam.up.set(0,0,-1);cam.lookAt(0,0,0);
+ assert.equal(r.changed(cam),true);r.capture(cam);assert.equal(r.changed(cam),false);
+ cam.position.x+=1e-11;assert.equal(r.changed(cam),false);
+ cam.position.x+=1;assert.equal(r.changed(cam),true);r.capture(cam);cam.zoom=2;cam.updateProjectionMatrix();assert.equal(r.changed(cam),true);
+ r.capture(cam);assert.equal(r.changed(cam),false);assert.equal(r.changed(cam.clone()),true);
+});
+
+import {tangentBendCurve} from '../geometry/tangent-bend-curve.js';
+import {pipeInstanceMatrix} from '../js/renderer/engineering-pipe-batches.js';
+import {buildPipeDraft} from '../js/vendor/buildDraftingScene.js';
+test('explicit OD controls individual and instanced pipe envelope; converted bend tangent arc is circular',()=>{
+ const c=pipe('od',0);c.geometry.odMm=323.9;
+ const mesh=buildPipeDraft(c,'NavisDark'),matrix=pipeInstanceMatrix(c),scale=new THREE.Vector3().setFromMatrixScale(matrix);
+ assert.ok(Math.abs(mesh.geometry.parameters.radiusTop-.16195)<1e-10);assert.ok(Math.abs(scale.x-.16195)<1e-10);
+ const a=new THREE.Vector3(-1,0,0),cp=new THREE.Vector3(),b=new THREE.Vector3(0,1,0),arc=tangentBendCurve(a,cp,b);
+ assert.ok(arc);assert.ok(Math.abs(arc.radius-1)<1e-10);assert.ok(arc.getPoint(0).distanceTo(a)<1e-10);assert.ok(arc.getPoint(1).distanceTo(b)<1e-10);
+ assert.ok(arc.getTangent(0).distanceTo(new THREE.Vector3(1,0,0))<1e-10);assert.ok(arc.getTangent(1).distanceTo(new THREE.Vector3(0,1,0))<1e-10);
+ assert.equal(tangentBendCurve(a,cp,new THREE.Vector3(0,2,0)),null);mesh.geometry.dispose();mesh.material.dispose();
+});
+
+import {EngineeringPipeBatches} from '../js/renderer/engineering-pipe-batches.js';
+test('IR physical page ray index preserves exact ray hits, tolerance, long crossings, migration and deletion',()=>{
+ for(const profile of ['draft2d','stick','3d']){
+  const group=new THREE.Group(),batch=profile==='3d'?new EngineeringPipeBatches(group,{capacity:8}):new EngineeringLineBatches(group,profile,{capacity:8});
+  try{
+   for(let i=0;i<400;i++)batch.add(pipe('b'+i,i*20000));
+   const crossing=pipe('long',-1000000);crossing.geometry.ep2={x:1000000,y:0,z:0};batch.add(crossing);
+   const compare=(x,z)=>{
+    batch.flushBounds();group.updateMatrixWorld(true);const ray=new THREE.Raycaster(new THREE.Vector3(z,10,x),new THREE.Vector3(0,-1,0));ray.params.Line.threshold=.15;
+    const actual=ray.intersectObjects(group.children,false).map(h=>batch.hit(h)?.comp.id).filter(Boolean).sort();
+    const candidates=batch.pickCandidates(ray);assert.ok(candidates.size<group.children.length/5);
+    const indexed=ray.intersectObjects(group.children.filter(o=>candidates.has(o)),false).map(h=>batch.hit(h)?.comp.id).filter(Boolean).sort();
+    assert.deepEqual(indexed,actual);return actual;
+   };
+   assert.ok(compare(0.5,0).includes('b0'));assert.ok(compare(200,0).includes('long'));
+   const oldBuilds=batch.rayIndex.stats.builds;batch.update(pipe('b1',20000,50));compare(20.5,0);assert.equal(batch.rayIndex.stats.builds,oldBuilds);assert.ok(batch.rayIndex.stats.refits>0);
+   batch.remove('long');assert.ok(!compare(200,0).includes('long'));batch.update(pipe('b0',9000000));assert.ok(compare(9000.5,0).includes('b0'));
+   group.position.x=10;assert.equal(batch.pickCandidates(new THREE.Raycaster()),null);
+  }finally{batch.clear();}
+ }
+});

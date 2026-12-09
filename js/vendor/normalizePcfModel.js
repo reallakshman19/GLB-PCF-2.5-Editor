@@ -25,7 +25,8 @@ function normalizeBlock(block, log, idx) {
     coOrds: null,            // support placement coordinate — separate from pipe endpoints
     cp: null,                // CENTRE-POINT (elbows, bends)
     bp: null,                // BRANCH1-POINT (tees, olets)
-    bore: 0,
+    bore: null,
+    warnings: [],
   };
 
   // Clean geometry keys from attributes
@@ -79,8 +80,16 @@ function normalizeBlock(block, log, idx) {
     }
   }
 
-  comp.ep1 = endPoints[0] || null;
-  comp.ep2 = endPoints[1] || null;
+  // The optional role extension identifies a lone downstream endpoint without
+  // inventing an upstream endpoint. Standard PCF otherwise uses line order.
+  if(comp.attributes['ENGINEERING-ENDPOINT-ROLES']){
+    try{
+      const roles=JSON.parse(comp.attributes['ENGINEERING-ENDPOINT-ROLES']);
+      if(!Array.isArray(roles)||roles.length!==endPoints.length||roles.length>2||roles.some(r=>!['EP1','EP2'].includes(r))||new Set(roles).size!==roles.length)throw Error('invalid roles');
+      roles.forEach((r,i)=>{comp[r.toLowerCase()]=endPoints[i];});
+    }catch{comp.warnings.push('Invalid ENGINEERING-ENDPOINT-ROLES; native endpoint ordering retained');comp.ep1=endPoints[0]||null;comp.ep2=endPoints[1]||null;}
+  }else{comp.ep1=endPoints[0]||null;comp.ep2=endPoints[1]||null;}
+  if(endPoints.length>2)comp.warnings.push('Additional PCF endpoints retained in original source; two-port projection is incomplete');
 
   if (comp.attributes['BORE'] && Number.isFinite(parseFloat(comp.attributes['BORE']))) {
     comp.bore = parseFloat(comp.attributes['BORE']);
@@ -113,9 +122,17 @@ export function normalizePcfModel(parsed, log) {
      // Assuming split blocks correctly isolates headers
   }
 
+  const usedIds=new Set();
   parsed.blocks.forEach((block, idx) => {
     const comp = normalizeBlock(block, log, idx);
-    if (comp) components.push(comp);
+    if (!comp)return;
+    const requested=String(comp.attributes['ENGINEERING-ID']||comp.id);
+    let id=requested;
+    if(['__proto__','constructor','prototype'].includes(id)||usedIds.has(id)){
+      let suffix=0;do{id='comp_'+idx+':'+(++suffix);}while(usedIds.has(id));
+      comp.warnings.push('Duplicate or reserved engineering ID retained as source attribute: '+requested);
+    }
+    usedIds.add(id);comp.id=id;components.push(comp);
   });
 
   // Post process to inherit pipeline references, temps, etc. from headers if not present

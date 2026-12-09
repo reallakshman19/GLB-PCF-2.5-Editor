@@ -1,0 +1,37 @@
+// The actual full application (not a substitute renderer) owns the routes,
+// spatial index, history, recovery and WebGL scene for these scale samples.
+export async function runFullApplicationScale(context,address){
+ const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ try{
+  await page.goto(address.replace('/__engineering-test','/index.html'),{waitUntil:'domcontentloaded',timeout:60000});
+  await page.waitForFunction(()=>Boolean(window.__viewerShell?.renderer&&window.__viewerShell?.getRouteEngine?.()),{},{timeout:60000});
+  await page.locator('#hifi-btn-piping').click();
+  const result=await page.evaluate(async()=>{
+   const shell=window.__viewerShell,e=shell.getRouteEngine(),r=shell.renderer,out=[];
+   const frame=()=>new Promise(requestAnimationFrame),now=()=>performance.now();
+   const gl=r._renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');
+   const environment={userAgent:navigator.userAgent,cores:navigator.hardwareConcurrency,webgl:gl.getParameter(gl.VERSION),gpuVendor:ext?gl.getParameter(ext.UNMASKED_VENDOR_WEBGL):null,gpuRenderer:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):null};
+   for(const count of [10000,50000]){
+    const routes=Array.from({length:count/1000},(_,j)=>({id:'scale-route-'+j,spec:{size:'100',odMm:100,wallThicknessMm:5},nodes:Array.from({length:1001},(_,i)=>({id:'n'+i,x:i*100,y:j*1000,z:0})),segments:Array.from({length:1000},(_,i)=>({id:'s'+i,from:'n'+i,to:'n'+(i+1),kind:'PIPE'})),engineering:[]}));
+    const model={routes,components:[],guides:[],connections:[]};
+    r.applyVisualProfile('draft2d');let t=now();e.replaceProject({model,selection:{activeRouteId:routes[0].id,ids:[routes[0].id]}});r.renderNow();const load2dMs=now()-t;
+    if(r._pipeBatches.size!==count)throw Error('Full application 2D pipe count mismatch');
+    t=now();r.applyVisualProfile('3d');r.renderNow();const load3dMs=now()-t;
+    if(r._pipeBatches.size!==count)throw Error('Full application 3D pipe count mismatch');
+    t=now();await e.warmActiveRoute();const warmMs=now()-t,edits=[];
+    for(let i=0;i<4;i++){
+     const before=e.getRoutes()[1],publicationBefore=shell.getScenePublicationStats(),t=now();await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:routes[0].id,nodeId:'n500',dz:i%2?-50:50}}]);const commitMs=now()-t,profile=e.getLastProfile();await frame();await frame();
+     if(e.getRoutes()[1]!==before||r._pipeBatches.size!==count||e.getRoutes()[0].nodes[500].z!==(i%2?0:50))throw Error('Full application local edit changed unrelated route or count');
+     const publicationAfter=shell.getScenePublicationStats();
+     if(publicationAfter.materializations!==publicationBefore.materializations)throw Error('Hidden-debug local edit materialized whole scene');
+     edits.push({commitMs,publishedFrameMs:now()-t,profile,frameProfile:r._lastFrameProfile,sceneMaterializations:publicationAfter.materializations-publicationBefore.materializations});
+    }
+    if(!await e.undoAsync()||e.getRoutes()[0].nodes[500].z!==50||!await e.redoAsync()||e.getRoutes()[0].nodes[500].z!==0)throw Error('Full scale history mismatch');
+    out.push({count,environment,load2dMs,load3dMs,warmMs,edits,pages:r._pipeBatches.pages.size,drawCalls:r._renderer.info.render.calls,triangles:r._renderer.info.render.triangles,lines:r._renderer.info.render.lines});
+   }
+   return out;
+  });
+  if(errors.length)throw Error('Full scale page errors '+JSON.stringify(errors));
+  return result;
+ }finally{await page.close();}
+}

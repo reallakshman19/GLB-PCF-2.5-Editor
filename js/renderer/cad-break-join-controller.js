@@ -64,7 +64,7 @@ export class CadBreakJoinController {
     this._markerGroup = new this.THREE.Group();
     this._markerGroup.name = 'CadBreakMarkerOverlay';
     this._markerGroup.visible = false;
-    this.renderer.addOverlayGroup?.(this._markerGroup);
+    this.renderer.addOverlayGroup?.(this._markerGroup,{cadOnly:true});
   }
 
   attachEvents(container) {

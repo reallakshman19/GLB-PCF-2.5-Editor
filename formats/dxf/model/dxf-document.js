@@ -103,6 +103,35 @@ export class DxfDocument {
     for(const list of [this.modelSpace,...this.paperSpaces.values()]){const i=list.indexOf(entity);if(i>=0)list.splice(i,1);}
     entity.markDeleted();return {entity,index};
   }
+  // Bulk root removal/ordered restoration for native history. Preserve
+  // document order, object identity, compound child indexes and layer sets.
+  removeEntities(ids) {
+    const wanted=new Set(ids),removed=[];
+    for(let i=0;i<this.entities.length;i++){
+      const entity=this.entities[i];if(!wanted.has(entity.id))continue;
+      removed.push({entity,index:i});
+      const removeView=e=>{this.entityIndex.delete(e.id);for(const c of [...(e.attributes.subEntities||[]),...(e.attributes.attribs||[])])removeView(c);};
+      removeView(entity);this.layerEntityIndex.get(String(entity.layerId).toUpperCase())?.delete(entity.id);entity.markDeleted();
+    }
+    const compact=list=>{let n=0;for(const e of list)if(!wanted.has(e.id))list[n++]=e;list.length=n;};
+    compact(this.entities);compact(this.modelSpace);for(const list of this.paperSpaces.values())compact(list);
+    return removed;
+  }
+  restoreOrderedEntities(records) {
+    if(!records.length)return;
+    const ordered=[...records].sort((a,b)=>a.index-b.index),prior=this.entities.slice();
+    const total=prior.length+ordered.length;
+    // Indices refer to the final root sequence, not to a moving prefix.
+    this.entities.length=0;let j=0,k=0;
+    for(let i=0;i<total;i++){
+      if(j<ordered.length&&(ordered[j].index<=i||k===prior.length)){
+        const e=ordered[j++].entity;this.adoptEntity(e);e.state.deleted=false;
+        const key=String(e.layerId||'0').trim().toUpperCase();if(!this.layerEntityIndex.has(key))this.layerEntityIndex.set(key,new Set());this.layerEntityIndex.get(key).add(e.id);this.entities.push(e);
+      }else this.entities.push(prior[k++]);
+    }
+    this.modelSpace.length=0;for(const list of this.paperSpaces.values())list.length=0;
+    for(const e of this.entities){if(e.space==='paper'){const key=e.layoutId||e.ownerHandle||'paper';if(!this.paperSpaces.has(key))this.paperSpaces.set(key,[]);this.paperSpaces.get(key).push(e);}else this.modelSpace.push(e);}
+  }
   addBlock(block) {
     if (!block?.name) return;
     this.adoptRecord(block, block.source.headerRawTags);

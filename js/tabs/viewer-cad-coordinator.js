@@ -79,7 +79,7 @@ export class ViewerCadCoordinator {
     const onPromptChange = (p) => this._handlePromptChange(p);
 
     this.gripOverlay = new CadGripOverlay(THREE);
-    renderer.addOverlayGroup?.(this.gripOverlay.group);
+    renderer.addOverlayGroup?.(this.gripOverlay.group,{cadOnly:true});
 
     this.gripController = new CadGripController({
       container, renderer, overlay: this.gripOverlay, cadSession: this.session,
@@ -141,6 +141,7 @@ export class ViewerCadCoordinator {
       hoverController: this.hoverController, isSpacePanning: () => this._panArbitrator?.isSpacePanning?.() || false,
       standaloneKeyEvents: false,
       onSelectionChange: (ids, entities) => {
+        this.ocrConvertController?.onSelectionChanged();
         renderer?.highlightEntityIds?.(ids);
         this.inspectorController?.renderSelection(entities);
         setViewerStatus(ids.length ? `Selected ${ids.length} entities` : 'Selection cleared', 'idle');
@@ -557,7 +558,7 @@ export class ViewerCadCoordinator {
     this._panArbitrator?.destroy?.(); this._panArbitrator = null;
     this.contextMenu?.destroy?.(); this.contextMenu = null; this.viewCube?.destroy?.(); this.viewCube = null;
     this.hoverController?.destroy?.(); this.hoverController?.detach?.(); this.hoverController = null;
-    this.gripController?.destroy?.(); this.gripController = null; this.gripOverlay?.destroy?.(); this.gripOverlay = null;
+    this.gripController?.destroy?.(); this.gripController = null; if(this.gripOverlay)this._ctx?.renderer?.removeOverlayGroup?.(this.gripOverlay.group); this.gripOverlay?.destroy?.(); this.gripOverlay = null;
     this.modifyController?.destroy?.(); this.modifyController = null; this.layerManager?.destroy?.(); this.layerManager = null;
     this.draftController?.destroy?.(); this.draftController = null; this.marqueeController?.destroy?.(); this.marqueeController = null;
     this.inspectorController = null; this.insertController?.destroy?.(); this.insertController = null;

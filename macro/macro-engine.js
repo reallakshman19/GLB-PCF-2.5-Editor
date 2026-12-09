@@ -1,3 +1,8 @@
+import {createCommand,CommandTypes} from '../editor/command-types.js';
+import {recordPositions} from '../editor/fixed-collection-change.js';
+import {registerEngineeringAttachmentMacros} from './macro-engineering-attachments.js';
+import {registerConnectedEngineeringMacros} from './macro-connected-engineering.js';
+import {ASYNC_ROUTE_CONTEXT} from './macro-prepared-route.js';
 import {
   registerBuiltinCommands,
   getCommandHandler,
@@ -25,6 +30,8 @@ function ensureBuiltins() {
   registerMacroRouteAutoFitCommands(getCommandHandler.register);
   registerMacroRouteBreakSupportCommands(getCommandHandler.register);
   registerMacroRouteFlangeCommands(getCommandHandler.register);
+  registerEngineeringAttachmentMacros(getCommandHandler.register);
+  registerConnectedEngineeringMacros(getCommandHandler.register);
   registerCadMacroCommands(getCommandHandler.register, getCommandHandler);
   _bootstrapped = true;
 }
@@ -133,4 +140,57 @@ export function executeMacroScript(script, context) {
 
 export function stripComments(line) {
   return stripMacroComments(line);
+}
+
+// Ordered async entry point used by the live terminal. Legacy callers retain
+// the synchronous API; only explicitly migrated route commands await workers.
+// Direct callers and scripts share one ordered session, just like the terminal.
+const macroSessions=new WeakMap();
+function orderedMacro(context,task){
+ const prior=macroSessions.get(context),result=prior?prior.then(task,task):task(),tail=result.then(()=>{},()=>{});
+ macroSessions.set(context,tail);tail.then(()=>{if(macroSessions.get(context)===tail)macroSessions.delete(context);});return result;
+}
+export function executeMacroAsync(line,context={}){return orderedMacro(context,()=>executeMacroInContext(line,context));}
+async function executeMacroInContext(line,context){
+ const previous=context[ASYNC_ROUTE_CONTEXT],engineBefore=context.getRouteEngine?.(),modelBefore=engineBefore?.getState().model;
+ const sessionBefore={lastPoint:context.lastPoint,lastEntities:context.lastEntities,activeRouteId:context.activeRouteId,macroActiveRouteId:context.macroActiveRouteId,routeState:context.routeState?{...context.routeState,createdIds:context.routeState.createdIds.slice()}:context.routeState};
+ context[ASYNC_ROUTE_CONTEXT]=true;
+ try{
+  const result=await executeMacro(line,context),engine=context.getRouteEngine?.(),components=result?.comps||(result?.comp?[result.comp]:[]);
+  if(!components.length||!engine?.executeAsync)return result;
+  // Preserve the exact authored records (including text, guides and source
+  // geometry). They belong to the project, not the imported reference layer.
+  const existing=recordPositions(engine.getInlineComponents()),ids=new Set(),aliases=new Map();
+  const authored=components.map(c=>{
+   let id=c.id;while(existing.has(id)||ids.has(id))id=c.id+'-'+(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random());ids.add(id);aliases.set(c.id,id);return id===c.id?c:{...c,id};
+  });
+  const committed=await engine.executeAsync(createCommand(CommandTypes.ADD_AUTHORED_COMPONENTS,{components:authored},{source:'macro-authored'}));
+  if(!committed)throw Error('Macro component transaction cancelled');
+  if(context.lastEntities)context.lastEntities=context.lastEntities.map(c=>aliases.has(c.id)?{...c,id:aliases.get(c.id)}:c);
+  if(context.routeState?.createdIds)context.routeState.createdIds=context.routeState.createdIds.map(id=>aliases.get(id)||id);
+  return {...result,comps:authored,...(result.comp?{comp:authored[0]}:{}),committedToEngineering:true};
+ }catch(error){
+  // A rejected pre-commit command must not advance the terminal session.
+  if(engineBefore&&engineBefore.getState().model===modelBefore)Object.assign(context,sessionBefore);throw error;
+ }
+ finally{if(previous===undefined)delete context[ASYNC_ROUTE_CONTEXT];else context[ASYNC_ROUTE_CONTEXT]=previous;}
+}
+export function executeMacroScriptReportAsync(script,context={},options={}){return orderedMacro(context,()=>executeMacroScriptInContext(script,context,options));}
+async function executeMacroScriptInContext(script,context,options){
+ const entries=splitMacroScript(script),report=createMacroScriptReport(options);
+ report.linesTotal=entries.length;
+ for(const entry of entries){
+  let item;
+  try{item={...entry,ok:true,result:await executeMacroInContext(entry.command,context)};}
+  catch(e){item={...entry,ok:false,error:normalizeMacroScriptError(e)};}
+  appendMacroScriptResult(report,item);
+  // Result application must precede subsequent commands that consume the
+  // component list or route context.
+  await options.onResult?.(item);
+  if(!item.ok&&report.stopOnError)break;
+  await new Promise(resolve=>setTimeout(resolve,0));
+ }
+ finalizeMacroScriptReport(report,{linesTotal:entries.length,finishedAt:options.finishedAt});
+ if(options.throwOnError&&!report.ok){const e=Error(report.results.find(r=>!r.ok)?.error?.message||'Macro script failed');e.report=report;throw e;}
+ return report;
 }

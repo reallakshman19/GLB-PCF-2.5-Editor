@@ -65,6 +65,8 @@ export function getInfoPanelSections(comp) {
   if (insertionRows.length)
     sections.push({ title: 'Insertion', rows: insertionRows });
 
+  const engineeringRows=[['Schedule','SCHEDULE'],['Piping class','PIPING-CLASS'],['Insulation thickness','INSULATION-THICKNESS'],['ISONOTE','ISONOTE'],['Warning','ENGINEERING-WARNING']].filter(([,k])=>attrs[k]!==undefined&&attrs[k]!=='').map(([label,k])=>({label,value:attrs[k]}));
+  if(engineeringRows.length)sections.push({title:'Engineering',rows:engineeringRows});
   // ─── ④ Support (only for SUPPORT type) ──────────────────────────────
   if (comp.type === 'SUPPORT') {
     const supportRows = [

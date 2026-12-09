@@ -81,8 +81,13 @@ export const MtextWriter = {
     if (entity.attributes?.styleName) {
       pushTag(lines, 7, entity.attributes.styleName);
     }
-    if (entity.attributes?.rotation) {
-      pushTag(lines, 50, fmtNum(entity.attributes.rotation));
+    // Direction vector is the unambiguous native MTEXT WCS orientation.
+    // Write it when authored, rather than reinterpreting degrees as radians.
+    const dir=entity.geometry?.directionVector;
+    if(dir&&[dir.x,dir.y,dir.z??0].every(Number.isFinite)&&Math.hypot(dir.x,dir.y,dir.z??0)>0){
+      pushTag(lines,11,fmtNum(dir.x));pushTag(lines,21,fmtNum(dir.y));pushTag(lines,31,fmtNum(dir.z??0));
+    }else if(entity.attributes?.rotation){
+      pushTag(lines,50,fmtNum(entity.attributes.rotation));
     }
   },
 };

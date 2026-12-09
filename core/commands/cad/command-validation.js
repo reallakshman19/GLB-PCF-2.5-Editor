@@ -24,6 +24,9 @@ export function validateCommand(command, document, context = null) {
     return;
   }
   if(!supported.has(command.name) && typeof command.validateOperands !== 'function') throw new Error('Unsupported command plan');
+  // OCR validates each source group against its exact current basis;
+  // invalid groups are retained, not allowed to block unrelated groups.
+  if(command.name==='OCR_CONVERT'){command.validateOperands(document);return;}
   const ids = command.entityIds || command.sourceEntityIds || [command.entityId,command.entity1Id,command.entity2Id].filter(Boolean);
   if(new Set(ids).size !== ids.length) throw new Error('Duplicate command operands');
   const entities = ids.map(id => {

@@ -1,0 +1,50 @@
+/* Narrow-view CAD HUD: keep touch targets in the viewport, independent of
+   the remaining canvas width. Desktop dock and drag behavior are unchanged. */
+@media (max-width: 760px) {
+  #hifi-viewer-stage .hud-overlay.is-active,
+  #hifi-stage-top-left > .hud-overlay.is-active {
+    position: fixed !important;
+    inset: auto max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) auto !important;
+    box-sizing: border-box;
+    width: min(320px, calc(100vw - 16px)) !important;
+    max-width: calc(100vw - 16px);
+    max-height: min(62vh, 560px);
+    max-height: min(62dvh, 560px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    pointer-events: auto;
+    z-index: 25;
+  }
+  #hifi-viewer-stage .hud-overlay.is-active .hud-actions-bar {
+    position: sticky;
+    bottom: 0;
+    background: var(--bg-1, #141720);
+    z-index: 2;
+    flex-wrap: wrap;
+  }
+  #hifi-viewer-stage .hud-overlay.is-active .hud-action-btn,
+  #hifi-viewer-stage .hud-overlay.is-active .hud-seg-btn {
+    min-height: 34px;
+    min-width: 0;
+    white-space: normal;
+  }
+  /* Keep the inspector toggle available without reserving 210px from the
+     narrow canvas during an active CAD tool. Open inspector remains usable
+     as an overlay; its own collapse state is not changed. */
+  #hifi-viewer-workspace:has(.hud-overlay.is-active) #hifi-inspector-shell {
+    width: 22px;
+    position: relative;
+    z-index: 17;
+  }
+  #hifi-viewer-workspace:has(.hud-overlay.is-active) #hifi-inspector-shell:not(.collapsed) #hifi-viewer-inspector {
+    position: absolute;
+    right: 100%;
+    top: 0;
+    bottom: 0;
+    box-sizing: border-box;
+    max-width: calc(100vw - 72px);
+    border-left: 1px solid var(--steel);
+  }
+}

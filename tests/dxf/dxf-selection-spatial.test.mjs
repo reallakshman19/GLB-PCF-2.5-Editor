@@ -439,3 +439,19 @@ if (fs.existsSync(largeFixturePath)) {
 console.log('\n====================================================');
 console.log('✅ All Phase 4 Layer & Selection tests passed!      ');
 console.log('====================================================');
+
+ // R15: render snapshot mixed visibility, unbounded entities and mutation
+ // invalidation use the same semantics as the native refinement path.
+{
+ const spatial=new DxfSpatialIndex();
+ spatial.loadFromRenderModel({primitives:[
+  {sourceEntityId:'mixed',type:'LINE',points:[{x:1,y:1},{x:2,y:2}]},
+  {sourceEntityId:'mixed',type:'LINE',points:[{x:100,y:100},{x:110,y:110}],style:{visible:false}},
+  {sourceEntityId:'inside',type:'LINE',points:[{x:3,y:3},{x:4,y:4}]},
+  {sourceEntityId:'ray',type:'RAY',unbounded:{origin:{x:2,y:2},direction:{x:1,y:0}}}
+ ]});
+ const q={minX:0,minY:0,maxX:10,maxY:10};
+ assert.deepEqual(spatial.searchWindow(q).sort(),['inside','mixed']);
+ assert.deepEqual(spatial.searchWindow(q,{includeHidden:true}),['inside']);
+ spatial.remove('inside');assert.deepEqual(spatial.searchWindow(q),['mixed']);
+}

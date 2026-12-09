@@ -1,3 +1,16 @@
+import {buildInsulationExport} from './engineering-insulation-solid.js';
+import {EngineeringLabelPublication} from './engineering-label-publication.js';
+import { publishSceneFrame } from './scene-frame-publication.js';
+import {pipeBatchOptions,pipeLineOptions} from './engineering-insulation.js';
+import {LiveFittingGeometry} from './live-fitting-geometry.js';
+import {GlbReferenceScene} from './glb-reference-scene.js';
+import {EngineeringCameraRevision} from './engineering-camera-revision.js';
+import {pickSceneComponent} from './engineering-scene-picking.js';
+import {EngineeringLineBatches} from './engineering-line-batches.js';
+import {EngineeringPipeBatches} from './engineering-pipe-batches.js';
+import {releaseFittingMeshGeometry,releaseFittingMeshMaterial} from './fitting-shape-ownership.js';
+import {FittingOverview} from './engineering-fitting-overview.js';
+import {ComponentRootIndex,attachComponentRoots} from './component-root-index.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
@@ -51,14 +64,14 @@ export class SceneRenderer {
     this._scene.add(dirLight);
 
     this._meshGroup = new THREE.Group();
-    this._labelGroup = new THREE.Group();
+    this._labelGroup = new THREE.Group();this._labelPublication=new EngineeringLabelPublication(this._labelGroup);
     this._symbolGroup = new THREE.Group();
     this._previewGroup = new THREE.Group();
     this._previewGroup.renderOrder = 999;
     this._grid = new CadGridBuilder(THREE);
     this._snapOverlay = new CadSnapOverlay(THREE);
     this._scene.add(this._meshGroup, this._labelGroup, this._symbolGroup, this._previewGroup, this._grid.group, this._snapOverlay.group);
-    this._compIndex = new Map();
+    this._compIndex = new Map(); this._componentRoots=new ComponentRootIndex();this._componentRoots.overview=new FittingOverview(this._scene);this._glbReference=new GlbReferenceScene(this); this._pipeBatches=new EngineeringLineBatches(this._meshGroup,'draft2d');
     this._meshIndex = new Map();
     this._highlighter = new SceneSelectionHighlighter();
     this._hoverHighlighter = new SceneSelectionHighlighter(0x38bdf8, 0x164e63);
@@ -75,12 +88,12 @@ export class SceneRenderer {
     this._lastCadModel = null;
     this._activeHeatmapField = 'none';
     this._selectedEntityIds = [];
-    this._previewOwner = 'hud';
+    this._previewOwner = 'hud';this._renderDirty=true;this._lastHudPreviewState=null;this._externalOverlays=new Set();this._cadOnlyOverlays=new Set();this._cadOverlayRoot=new THREE.Group();this._cadOverlayRoot.visible=false;this._scene.add(this._cadOverlayRoot);this._engineeringFrames=0;this._cameraRevision=new EngineeringCameraRevision();
     this._contextLost = false; this._lastViewportW = 0; this._lastViewportH = 0;
     this._cadTextAtlas = new CadTextAtlas(THREE, { maxTextureSize: this._renderer?.capabilities?.maxTextureSize || 4096 });
     this._detachContextRecovery = attachWebGLContextRecovery(this._renderer.domElement, {
       onLost: () => { this._contextLost = true; if (this._animId) { cancelAnimationFrame(this._animId); this._animId = null; } },
-      onRestored: () => { this._contextLost = false; this._cadTextAtlas?.invalidateGpuTextures?.(); if (this._isCadMode && this._lastCadModel) this.renderCadModel(this._lastCadModel, { autoFit: false }); this._animate(); },
+      onRestored: () => { this._renderDirty=true;this._contextLost = false; this._cadTextAtlas?.invalidateGpuTextures?.(); if (this._isCadMode && this._lastCadModel) this.renderCadModel(this._lastCadModel, { autoFit: false }); this._animate(); },
     });
     this._applyControlsForProfile('draft2d');
     this.onResize();
@@ -102,26 +115,21 @@ export class SceneRenderer {
     root?.userData?._ownedTextAtlas?.dispose?.();
     root?.traverse?.((node) => {
       node.element?.remove?.();
-      node.geometry?.dispose?.();
-      this._disposeMaterial(node.material);
+      if(!releaseFittingMeshGeometry(node))node.geometry?.dispose?.();
+      if(!releaseFittingMeshMaterial(node))this._disposeMaterial(node.material);
     });
   }
 
+  setEngineeringGeometryClient(client,settings){this._engineeringSettings=settings;this._liveFittings?.dispose();this._liveFittings=client?new LiveFittingGeometry(this,client,settings):null;}
+
   _addComponentToScene(comp, domain) {
+    this._renderDirty=true;if(domain.name==='piping'&&this._pipeBatches.add(comp)){this._compIndex.set(comp.id,comp);return;}
+    if(this._liveFittings?.accept(comp,domain))return;
     const mesh = domain.buildMesh(comp, this._theme, { lineDiagram: this._lineDiagram, visualProfile: this._visualProfile });
-    const symbol = domain.buildSymbol(comp);
-    const label = domain.buildLabel(comp);
-    if (mesh) {
-      this._meshGroup.add(mesh);
-      this._meshIndex.set(mesh.uuid, comp);
-      this._compIndex.set(comp.id, comp);
-    }
-    if (symbol) {
-      this._symbolGroup.add(symbol);
-      this._meshIndex.set(symbol.uuid, comp);
-    }
-    if (label) this._labelGroup.add(label);
+    this._attachComponentRoots(comp,domain,mesh);
   }
+
+  _attachComponentRoots(comp,domain,mesh){attachComponentRoots(this,comp,domain,mesh);}
 
   addComponent(comp, domain, autoFit = true) {
     if (!comp || !domain) return;
@@ -142,39 +150,19 @@ export class SceneRenderer {
     if (autoFit) this.fitAll();
   }
 
-  _objectTreeHasComponent(root, compId) {
-    let found = false;
-    root?.traverse?.((node) => {
-      if (node.userData?.compId === compId || node.userData?.id === compId) found = true;
-    });
-    return found;
-  }
-
-  removeComponentById(compId) {
-    if (!compId) return 0;
-    let removed = 0;
-    for (const group of [this._meshGroup, this._symbolGroup, this._labelGroup, this._previewGroup]) {
-      for (const child of [...(group?.children || [])]) {
-        if (!this._objectTreeHasComponent(child, compId)) continue;
-        group.remove(child);
-        this._disposeObjectTree(child);
-        removed += 1;
-      }
-    }
-    this._compIndex.delete(compId);
-    for (const [uuid, comp] of [...this._meshIndex.entries()]) if (comp?.id === compId) this._meshIndex.delete(uuid);
-    if (this._highlighted && this._objectTreeHasComponent(this._highlighted, compId)) this.highlight(null);
-    return removed;
-  }
+  removeComponentById(compId) { this._renderDirty=true;if(this._liveFittings?.cancel(compId)){this._compIndex.delete(compId);return 1;}if(this._pipeBatches.remove(compId)){this._compIndex.delete(compId);return 1;}return compId?this._componentRoots.remove(compId,this):0; }
 
   replaceComponent(comp, domain, autoFit = false) {
     if (!comp?.id || !domain) return false;
+    if(this._pipeBatches.update(comp)){this._renderDirty=true;this._compIndex.set(comp.id,comp);if(autoFit)this.fitAll();return true;}
     this.removeComponentById(comp.id);
     this.addComponent(comp, domain, false);
     if (autoFit) this.fitAll();
     return true;
   }
 
+  get _lastComponents(){const snapshot=this._componentSnapshot;return typeof snapshot==='function'?snapshot():snapshot;}
+  set _lastComponents(snapshot){this._componentSnapshot=snapshot;}
   reconcileComponents(diff = {}, domain, options = {}) {
     if (!domain) return { added: 0, updated: 0, removed: 0, changed: false };
     const removedIds = diff.removedIds || [];
@@ -184,23 +172,25 @@ export class SceneRenderer {
     for (const compId of removedIds) removed += this.removeComponentById(compId);
     for (const comp of updated) if (this.replaceComponent(comp, domain, false)) updatedCount += 1;
     for (const comp of added) if (comp) { this.addComponent(comp, domain, false); addedCount += 1; }
-    if (Array.isArray(options.allComponents)) {
-      this._lastComponents = options.allComponents;
+    if (typeof options.componentSnapshot==='function'||Array.isArray(options.allComponents)) {
+      this._lastComponents = options.componentSnapshot||options.allComponents;
       this._lastDomain = domain;
     }
     const changed = removed > 0 || updatedCount > 0 || addedCount > 0;
+    if(changed&&this._activeHeatmapField!=='none'&&this._pipeBatches.size)this._pipeBatches.setHeatmap(this._activeHeatmapField,this._lastComponents);
+    if(changed&&this._selectedEntityIds?.length){const ids=new Set(this._selectedEntityIds);if(updated.some(c=>ids.has(c.id))||added.some(c=>ids.has(c.id))||removedIds.some(id=>ids.has(id)))this.highlightEntityIds(this._selectedEntityIds.filter(id=>!removedIds.includes(id)));}
     if (changed && options.autoFit) this.fitAll();
     return { added: addedCount, updated: updatedCount, removed, changed };
   }
 
   loadComponents(components, domain, autoFit = true) {
-    this._isCadMode = false;
+    this._isCadMode = false;this._syncCadOverlays();
     this._lastCadModel = null;
     this._lastComponents = components;
     this._lastDomain = domain;
-    this.clear();
+    this.clear({keepReference:true});this._pipeBatches=this._visualProfile==='3d'?new EngineeringPipeBatches(this._meshGroup,pipeBatchOptions(this._theme,this._engineeringSettings)):new EngineeringLineBatches(this._meshGroup,this._visualProfile,pipeLineOptions(this._theme,this._engineeringSettings));
     this._applyControlsForProfile(this._visualProfile);
-    this.addComponents(components, domain, autoFit);
+    this._glbReference.attach();this.addComponents(components, domain, autoFit);if(this._activeHeatmapField!=='none')this._pipeBatches.setHeatmap(this._activeHeatmapField,components);
   }
 
   _setActiveCamera(camera) {
@@ -239,8 +229,7 @@ export class SceneRenderer {
 
   renderNow() {
     if (this._contextLost) return;
-    this._renderer?.render?.(this._scene, this._camera);
-    this._css2dRenderer?.render?.(this._scene, this._camera);
+    publishSceneFrame(this);
   }
 
   _applyCameraForProfile(profileName) {
@@ -263,12 +252,13 @@ export class SceneRenderer {
       if (next !== '3d') this.setView(this._isCadMode ? 'plan' : 'front');
       return;
     }
+    if(!this._pipeBatches.size){this._pipeBatches.clear();this._pipeBatches=next==='3d'?new EngineeringPipeBatches(this._meshGroup,pipeBatchOptions(this._theme,this._engineeringSettings)):new EngineeringLineBatches(this._meshGroup,next,pipeLineOptions(this._theme,this._engineeringSettings));}
     this.fitAll();
     if (next !== '3d') this.setView(this._isCadMode ? 'plan' : 'front');
   }
 
   async loadGLB(url) {
-    this._isCadMode = false;
+    this._isCadMode = false;this._syncCadOverlays();
     this._applyControlsForProfile(this._visualProfile);
     return new Promise((resolve, reject) => {
       new GLTFLoader().load(url, (gltf) => {
@@ -294,8 +284,8 @@ export class SceneRenderer {
   }
 
   renderCadModel(renderModel, options = {}) {
-    this.clear();
-    this._isCadMode = true;
+    this.clear({keepReference:true});
+    this._isCadMode = true;this._syncCadOverlays();
     this._lastCadModel = renderModel;
     this._lastComponents = null;
     this._lastDomain = null;
@@ -327,9 +317,13 @@ export class SceneRenderer {
     return cadGroup;
   }
 
-  clear() {
-    this._hoverHighlighter?.clear();
-    this._highlighter?.clear();
+  async loadReferenceGLB(reference){const ok=await this._glbReference.load(reference);if(ok){this._isCadMode=false;this._syncCadOverlays();this.fitAll();}return ok;}
+  clearReferenceGLB(){this._glbReference.clear();}
+  clear({keepReference=false}={}) {
+    this._liveFittings?.clear();
+    if(keepReference)this._glbReference.detach();else this._glbReference.clear();
+    this._renderDirty=true;this._lastHudPreviewState=null;this._pipeBatches.clear();this._hoverHighlighter?.clear();
+    this._highlighter?.clear();this._labelPublication.clear(root=>this._disposeObjectTree(root));
     [this._meshGroup, this._labelGroup, this._symbolGroup, this._previewGroup].forEach((group) => {
       while (group.children.length > 0) {
         const child = group.children[0];
@@ -338,13 +332,13 @@ export class SceneRenderer {
       }
     });
     this._compIndex.clear();
-    this._meshIndex.clear();
+    this._meshIndex.clear();this._componentRoots.clear();
   }
 
   setHeatmap(field, components) {
-    this._activeHeatmapField = field || 'none';
+    this._renderDirty=true;this._activeHeatmapField = field || 'none';this._pipeBatches.setHeatmap(this._activeHeatmapField,components||this._lastComponents||[]);
     if (this._activeHeatmapField === 'none') {
-      clearHeatmap(this._scene);
+      clearHeatmap(this._scene);this._componentRoots.overview?.refreshColors();
       this.renderNow();
       return { mode: 'none' };
     }
@@ -354,12 +348,12 @@ export class SceneRenderer {
       this.renderNow();
       return { mode: 'cad', field: this._activeHeatmapField, count };
     }
-    applyHeatmap(this._scene, this._activeHeatmapField, components);
+    applyHeatmap(this._scene, this._activeHeatmapField, components);this._componentRoots.overview?.refreshColors();
     return { mode: 'pcf', field: this._activeHeatmapField };
   }
 
   setTheme(theme) {
-    const normalizedTheme = theme === 'DrawLight' ? 'DraftLight' : (theme === 'DrawDark' ? 'DraftDark' : theme);
+    this._renderDirty=true;const normalizedTheme = theme === 'DrawLight' ? 'DraftLight' : (theme === 'DrawDark' ? 'DraftDark' : theme);
     this._theme = normalizedTheme;
     const clearColors = { DraftLight: 0xe2e8f0, Blueprint: 0x1e3a8a, MonochromeTechnical: 0x171717, HighContrastReview: 0x000000 };
     this._renderer.setClearColor(clearColors[normalizedTheme] || 0x0f172a);
@@ -382,7 +376,7 @@ export class SceneRenderer {
 
   _syncOrthoFrustum(radius) { syncOrthoFrustum(this, radius); }
   _perspectiveFitDistance(radius) { return perspectiveFitDistance(THREE, this, radius); }
-  _sceneBoundsSphere() { return computeSceneBoundsSphere(THREE, this._meshGroup, this._symbolGroup); }
+  _sceneBoundsSphere() { this._pipeBatches.flushBounds();return computeSceneBoundsSphere(THREE, this._meshGroup, this._symbolGroup); }
   _fitCameraToSphere(sphere, preset = null) {
     const r = Math.max(sphere.radius || 1, 0.001);
     if (this._camera === this._orthoCamera) this._syncOrthoFrustum(r * (preset ? 1.05 : 1.1));
@@ -425,35 +419,10 @@ export class SceneRenderer {
       if (box) { this.fitBox(box, 0.04); return; }
     }
     this._fitCameraToSphere(this._sceneBoundsSphere() || new THREE.Sphere(new THREE.Vector3(0, 0, 0), 500));
-    this.updateGrid();
+    this.updateGrid();this._liveFittings?.markFit();
   }
 
-  pick(ndcX, ndcY) {
-    const raycaster = new THREE.Raycaster();
-    const zoom = Math.max(this._camera?.zoom || 1, 1e-6);
-    const pixelSize = this._camera?.isOrthographicCamera
-      ? ((this._camera.top - this._camera.bottom) / (Math.max(this._container?.clientHeight || 600, 1) * zoom))
-      : 1;
-    const threshold = Math.max(0.05, Math.abs(pixelSize) * 8);
-    raycaster.params.Line.threshold = threshold;
-    raycaster.params.Points.threshold = threshold;
-    raycaster.setFromCamera({ x: ndcX, y: ndcY }, this._camera);
-    const intersects = raycaster.intersectObjects([...this._meshGroup.children, ...this._symbolGroup.children], true);
-    if (intersects.length > 0) {
-      let node = intersects[0].object;
-      while (node) {
-        if (node.userData && (node.userData.compId || node.userData.sourceEntityId)) {
-          const comp = this._meshIndex.get(node.uuid)
-            || this._compIndex.get(node.userData.compId)
-            || this._compIndex.get(node.userData.sourceEntityId)
-            || node.userData;
-          if (comp) return { comp, mesh: node };
-        }
-        node = node.parent;
-      }
-    }
-    return null;
-  }
+  pick(ndcX, ndcY) {return pickSceneComponent(this,ndcX,ndcY);}
 
   pickPlane(ndcX, ndcY, planeCoord = 0) {
     const raycaster = new THREE.Raycaster();
@@ -497,22 +466,29 @@ export class SceneRenderer {
   }
 
   highlight(mesh) {
-    this._hoverHighlighter?.clear();
-    this._highlighter?.highlight(mesh);
+    this._renderDirty=true;this._hoverHighlighter?.clear();this._pipeBatches.setHover(null);this._pipeBatches.select(mesh?.engineeringInstanceId?[mesh.engineeringInstanceId]:[]);
+    this._highlighter?.highlight(mesh?.engineeringInstanceId?null:mesh);
   }
 
   highlightEntityIds(entityIds = []) {
-    this._hoverHighlighter?.clear();
+    this._renderDirty=true;this._hoverHighlighter?.clear();
     this._selectedEntityIds = Array.isArray(entityIds) ? [...entityIds] : [];
-    return this._highlighter?.highlightEntityIds(this._meshGroup, this._selectedEntityIds) || 0;
+    return this._highlightEngineeringIds(this._highlighter,this._selectedEntityIds)+this._pipeBatches.select(this._selectedEntityIds);
   }
 
   highlightHoverEntityId(entityId = null) {
-    if (!entityId || this._highlighter?.hasEntityId?.(entityId)) {
-      this._hoverHighlighter?.clear();
+    this._renderDirty=true;if (!entityId || this._highlighter?.hasEntityId?.(entityId)) {
+      this._hoverHighlighter?.clear();this._pipeBatches.setHover(null);
       return 0;
     }
-    return this._hoverHighlighter?.highlightEntityIds(this._meshGroup, [entityId]) || 0;
+    return this._highlightEngineeringIds(this._hoverHighlighter,[entityId])+this._pipeBatches.setHover(entityId);
+  }
+
+  _highlightEngineeringIds(highlighter,ids){
+    if(!highlighter)return 0;
+    if(this._isCadMode||this._lastDomain?.name!=='piping')return highlighter.highlightEntityIds(this._meshGroup,ids);
+    const roots=[];for(const id of ids){if(this._pipeBatches.entries.has(id))continue;const owned=this._componentRoots.roots.get(id);if(!owned)return highlighter.highlightEntityIds(this._meshGroup,ids);for(const root of owned)if(root.parent===this._meshGroup)roots.push(root);}
+    return highlighter.highlightEntityIds({children:roots},ids);
   }
 
   projectWorldToNdc(x, y, z = 0) {
@@ -521,12 +497,15 @@ export class SceneRenderer {
     return Number.isFinite(v.x) && Number.isFinite(v.y) ? { x: v.x, y: v.y } : null;
   }
 
-  async exportGLB() {
+  async exportGLB(engineeringState=null,encode=null) {
     try {
-      const targets = [this._meshGroup, this._symbolGroup].filter((g) => g?.children?.length > 0);
-      const blob = await exportSceneToGLB(targets.length ? targets : this._scene);
+      this._liveFittings?.flushLocal();
+      const detached=this._pipeBatches.size?this._pipeBatches.exportGroup():null;
+      const policy=this._engineeringSettings?.get(),insulation=!this._isCadMode&&policy?.exportPhysicalInsulation!==0?buildInsulationExport(this._lastComponents||[],policy):null;
+      const targets=[detached?.group||this._meshGroup,this._symbolGroup,insulation?.group].filter(g=>g?.children?.length>0);
+      const ioWarnings=[];const blob=await exportSceneToGLB(targets.length?targets:this._scene,engineeringState,{encode,compact:policy?.compactPortableProjects===1,onWarning:w=>ioWarnings.push(w)}).finally(()=>{detached?.dispose();insulation?.dispose();});
       triggerSafeBlobDownload(blob, 'scene.glb');
-      return { ok: true, size: blob?.size || 0 };
+      return { ok: true, size: blob?.size || 0,warnings:[...(insulation?.warnings||[]),...ioWarnings] };
     } catch (err) {
       appLogger.error('GLB_EXPORT_FAIL', { message: err.message });
       return { ok: false, error: err?.message || String(err) };
@@ -538,7 +517,7 @@ export class SceneRenderer {
     if (cw <= 0 || ch <= 0) return;
     const w = Math.min(cw, 4096), h = Math.min(ch, 4096);
     if (w === this._lastViewportW && h === this._lastViewportH) return;
-    this._lastViewportW = w; this._lastViewportH = h;
+    this._lastViewportW = w; this._lastViewportH = h;this._renderDirty=true;
     this._renderer.setSize(w, h); this._css2dRenderer.setSize(w, h);
     const aspect = w / h;
     this._perspectiveCamera.aspect = aspect; this._perspectiveCamera.updateProjectionMatrix();
@@ -549,6 +528,7 @@ export class SceneRenderer {
   }
 
   dispose() {
+    this._liveFittings?.dispose();
     if (this._animId) cancelAnimationFrame(this._animId);
     this._detachContextRecovery?.(); this._cadTextAtlas?.dispose?.();
     this._controls.dispose(); this._renderer.dispose();
@@ -557,17 +537,22 @@ export class SceneRenderer {
     this._grid?.destroy?.(); this._snapOverlay?.destroy?.(); this.clear();
   }
 
-  setSnapGlyph(candidate) { this._snapOverlay.setSnapGlyph(candidate, this._camera, this._container.clientHeight, this._isCadMode); }
-  clearSnapGlyph() { this._snapOverlay.clear(); }
-  updateGrid() { const box = this._sceneBoundsBox(); if (box) this._grid.update(box, this._theme, this._isCadMode); }
-  setGridVisible(visible) { this._grid.setVisible(visible); }
+  setSnapGlyph(candidate) { this._renderDirty=true;this._snapOverlay.setSnapGlyph(candidate, this._camera, this._container.clientHeight, this._isCadMode); }
+  clearSnapGlyph() { this._renderDirty=true;this._snapOverlay.clear(); }
+  updateGrid() { this._renderDirty=true;this._pipeBatches.flushBounds();const box = this._sceneBoundsBox(); if (box) this._grid.update(box, this._theme, this._isCadMode); }
+  setGridVisible(visible) { this._renderDirty=true;this._grid.setVisible(visible); }
   getLastCadModel() { return this._lastCadModel; }
   getThree() { return THREE; }
-  addOverlayGroup(group) { if (group && group.isObject3D) this._scene.add(group); }
-  removeOverlayGroup(group) { if (group && group.isObject3D) this._scene.remove(group); }
+  // CAD-owned WebGL overlays do not require continuous piping frames or CSS label traversal.
+  addOverlayGroup(group,{cadOnly=false}={}) {if(group?.isObject3D){this._externalOverlays.add(group);if(cadOnly){this._cadOnlyOverlays.add(group);this._cadOverlayRoot.add(group);}else{this._cadOnlyOverlays.delete(group);this._scene.add(group);}this.invalidatePresentation();}}
+  removeOverlayGroup(group) {if(group?.isObject3D){this._externalOverlays.delete(group);this._cadOnlyOverlays.delete(group);group.parent?.remove(group);this.invalidatePresentation();}}
+  _syncCadOverlays(){this._cadOverlayRoot.visible=this._isCadMode;}
+  hasPipingOverlays(){return this._externalOverlays.size>this._cadOnlyOverlays.size;}
+  invalidatePresentation(){this._renderDirty=true;this._labelPublication.invalidate();}
 
   updateHudPreview(hudState) {
-    const active = Boolean(hudState?.visible && hudState?.mode && hudState.mode !== 'idle');
+    if(this._lastHudPreviewState===hudState&&this._previewOwner!=='cad-draft')return;
+    this._lastHudPreviewState=hudState;this._renderDirty=true;const active = Boolean(hudState?.visible && hudState?.mode && hudState.mode !== 'idle');
     this._previewOwner = active ? (hudState?.owner || 'hud') : 'hud';
     while (this._previewGroup.children.length > 0) {
       const child = this._previewGroup.children[0];
@@ -582,13 +567,14 @@ export class SceneRenderer {
   _animate() {
     if (this._contextLost) return;
     this._animId = requestAnimationFrame(() => this._animate());
-    this._controls.update();
+    this._controls.update();const cameraChanged=this._cameraRevision.changed(this._camera);
     const hudState = typeof window !== 'undefined' ? window.__hudApi?.getState?.() : null;
     if (this._previewOwner !== 'cad-draft' && !(this._isCadMode && hudState?.mode === 'cad-tool') && hudState && ((hudState.visible && hudState.mode && hudState.mode !== 'idle') || this._previewGroup.children.length > 0)) {
       this.updateHudPreview(hudState);
     }
-    this._renderer.render(this._scene, this._camera);
-    this._css2dRenderer.render(this._scene, this._camera);
+    // Preserve continuous rendering for native CAD, imported-only scenes and external overlays.
+    const demandDriven=!this._isCadMode&&this._pipeBatches.size>0&&!this.hasPipingOverlays()&&this._previewOwner!=='cad-draft';
+    if(!demandDriven||this._renderDirty||cameraChanged)this.renderNow();
   }
 }
 

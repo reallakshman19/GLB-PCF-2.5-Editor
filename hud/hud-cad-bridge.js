@@ -1,3 +1,4 @@
+import {resolveOcrArchiveName} from '../core/geometry/ocr-reconstruct/archive-layer-resource.js';
 /**
  * hud/hud-cad-bridge.js
  *
@@ -44,7 +45,7 @@ const TOOL_DEFAULTS = Object.freeze({
   dim_radius: { textHeight: 220, unitSuffix: 'doc' },
   AUTO_BEND: { bendRadius: 150 },
   AUTO_TEE: { splitHeaderOnTee: true, insertTeeSymbol: true },
-  OCR_CONVERT: { endpointGapTol: 0.05, collinearAngleTolDeg: 1.5, circleFitTol: 0.08, textMode: 'ocr-labels', textConfidenceMin: 0.62, replaceMode: 'Replace', scope: 'All', shapeFilter: 'ALL' },
+  OCR_CONVERT: { endpointGapTol: 0.05, collinearAngleTolDeg: 1.5, circleFitTol: 0.08, textMode: 'review', textConfidenceMin: 0.62, textMarginMin:0.05, replaceMode: 'Replace', scope: 'All', shapeFilter: 'ALL' },
 });
 
 export function createHudCadBridge({
@@ -128,16 +129,28 @@ export function createHudCadBridge({
     if (family === 'convert' && tool === 'OCR_CONVERT' && controller) {
       const o = controller.options || {};
       inputs.endpointGapTol = o.endpointGapTol ?? 0.05;
+      inputs.toleranceMode=o.toleranceMode;
+      inputs.localScaleFraction=o.localScaleFraction;
+      inputs.curveChordAngleTolDeg=o.curveChordAngleTolDeg;
       inputs.collinearAngleTolDeg = o.collinearAngleTolDeg ?? 1.5;
       inputs.circleFitTol = o.circleFitTol ?? 0.08;
-      inputs.textMode = o.textMode || 'ocr-labels';
+      for(const key of ['overlapDedupTol','collinearOffsetTol','ellipseFitTol','arcFitTol','polygonFitTol'])inputs[key]=o[key];
+      inputs.shapeFilter=o.enableCircles&&o.enableEllipses&&o.enableArcs?(o.enableLines?'ALL':'CURVES'):(o.enableHexagons?'HEX_LINES':'LINES');
+      inputs.textMode = o.textMode || 'review';
+      inputs.textTranscription=o.textTranscription||'';
+      inputs.textRotationDeg=o.textRotationDeg??0;
       inputs.textConfidenceMin = o.textConfidenceMin ?? 0.62;
+      inputs.textMarginMin=o.textMarginMin;
       inputs.replaceMode = o.replaceMode === 'archive-layer' ? 'Archive' : 'Replace';
+      inputs.archiveLayerName=o.archiveLayerName;
       inputs.scope = controller.scope === 'selection' ? 'Sel' : 'All';
       return {
         family, tool, inputs, activeLayer, selectionCount: selCount, prompt,
         ocrStats: controller.plan?.stats || null,
-        stepLabel: controller.plan ? 'Preview' : 'Ready',
+        ocrArchiveDestination:controller.cadSession?.document&&o.replaceMode==='archive-layer'?resolveOcrArchiveName(controller.cadSession.document,o.archiveLayerName):null,
+        ocrSuggestion:controller.scope==='selection'?(controller.plan?.textCandidates||[]).map(w=>w.text).filter(Boolean).join(' / '):'',
+        ocrExecutionMode: controller.executionMode,ocrBusy: controller.busy,
+        stepLabel: controller.busy?'Analyzing':controller.plan?'Preview':'Ready',
       };
     }
 
@@ -310,9 +323,15 @@ export function createHudCadBridge({
     }
     if (family === 'convert' && tool === 'OCR_CONVERT' && controller) {
       inputs[field] = value;
-      if (field === 'scope') controller.setScope?.(value === 'Sel' ? 'selection' : 'all');
+      if (field === 'scope') { controller.setScope?.(value === 'Sel' ? 'selection' : 'all');sync({fromInput:true});return; }
       else if (field === 'replaceMode') controller.setOption?.('replaceMode', value === 'Archive' ? 'archive-layer' : 'replace');
-      else if (field === 'textMode') controller.setOption?.('textMode', String(value || 'ocr-labels'));
+      else if(field==='archiveLayerName')controller.setOption?.(field,String(value));
+      else if (field === 'textMode') controller.setOption?.('textMode', String(value || 'review'));
+      else if(field==='textTranscription')controller.setOption?.(field,String(value));
+      else if(field==='textRotationDeg'&&String(value).trim()!==''&&Number.isFinite(Number(value)))controller.setOption?.(field,Number(value));
+      else if(field==='toleranceMode'&&['fixed','partition','local'].includes(value))controller.setOption?.(field,value);
+      else if(field==='curveChordAngleTolDeg'&&Number(value)>=0&&Number(value)<=180)controller.setOption?.(field,Number(value));
+      else if(field==='localScaleFraction'&&Number(value)>0&&Number(value)<=1)controller.setOption?.(field,Number(value));
       else if (field === 'shapeFilter') {
         const v = String(value || 'ALL');
         controller.setOption?.('enableCircles', v === 'ALL' || v === 'CURVES');
@@ -320,7 +339,7 @@ export function createHudCadBridge({
         controller.setOption?.('enableArcs', v === 'ALL' || v === 'CURVES');
         controller.setOption?.('enableHexagons', v === 'ALL' || v === 'HEX_LINES');
         controller.setOption?.('enableLines', v === 'ALL' || v === 'HEX_LINES' || v === 'LINES');
-      } else if (['endpointGapTol', 'collinearAngleTolDeg', 'circleFitTol', 'textConfidenceMin'].includes(field) && Number.isFinite(Number(value))) {
+      } else if (['endpointGapTol', 'collinearAngleTolDeg', 'circleFitTol', 'textConfidenceMin', 'textMarginMin'].includes(field) && Number.isFinite(Number(value))) {
         controller.setOption?.(field, Number(value));
       }
       controller.analyzePreview?.();
@@ -358,7 +377,7 @@ export function createHudCadBridge({
   function handleAction(action) {
     lastError = null;
     try {
-      executeHudCadAction(action, {
+      const result=executeHudCadAction(action, {
         coordinator,
         snap: getSnapshot(),
         getMacroTerminal,
@@ -368,6 +387,7 @@ export function createHudCadBridge({
         clearField,
         sync,
       });
+      if(result&&typeof result.then==='function')result.catch(err=>{lastError=String(err?.message||err);sync();});
     } catch (err) {
       lastError = String(err?.message || err);
       sync();

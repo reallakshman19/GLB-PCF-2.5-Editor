@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { createSupportSymbol } from '../../geometry/symbols.js';
 import { capabilities } from '../../js/capabilities/capability-registry.js';
 
@@ -39,13 +40,32 @@ export function buildSupportSymbol(comp) {
   else if (heuristicSpring)           kind = 'SPRING';
   else                                kind = 'REST';
 
-  const group = createSupportSymbol(origin, kind, null, comp.geometry.bore || 100);
+  const p=comp.geometry.pipeAxis;
+  const axis=p?new THREE.Vector3(p.y,p.z,p.x).normalize():null;
+  const parts=explicitKind.split('+').map(t=>t.trim());
+  if(parts.includes('GUIDE'))kind='GUIDE';
+  else if(parts.includes('REST'))kind='REST';
+  const restraints=comp.metadata?.restraints||[];
+  let group;
+  if(restraints.length){
+    group=new THREE.Group();
+    for(const restraint of restraints){
+      // Do not invent a direction for an unspecified limit stop.
+      let symbolKind=restraint.kind==='GUIDE'?'GUIDE_ONLY':restraint.kind==='LINESTOP'?'AXIAL_STOP':restraint.kind==='HANGER'?'SPRING':restraint.kind;
+      if(restraint.kind==='LIMITSTOP')symbolKind=restraint.direction==='AXIAL'?'AXIAL_STOP':restraint.direction==='LATERAL'?'GUIDE_ONLY':null;
+      if(!['REST','GUIDE_ONLY','AXIAL_STOP','SPRING','ANCHOR'].includes(symbolKind))continue;
+      const symbol=createSupportSymbol(origin,symbolKind,axis,comp.geometry.bore||100);
+      if(symbol)group.add(symbol);
+    }
+    if(!group.children.length)group=createSupportSymbol(origin,'RIGID',axis,comp.geometry.bore||100);
+  }else group=createSupportSymbol(origin,kind,axis,comp.geometry.bore||100);
   if (!group) return null;
 
   group.userData = {
     compId:  comp.id,
     pcfType: 'SUPPORT',
     kind,
+    restraintPreset:explicitKind||kind,
     ...attrs,
   };
 

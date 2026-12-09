@@ -12,6 +12,9 @@ function scoreRecord(query, record) {
   else if (query.size && record.size !== query.size) warnings.push('SIZE_FALLBACK');
   if (query.rating && record.rating === query.rating) score += 10;
   else if (query.rating && record.rating !== query.rating) warnings.push('RATING_FALLBACK');
+  if(query.schedule&&record.schedule===query.schedule)score+=10;
+  else if(query.schedule&&record.schedule&&record.schedule!==query.schedule)warnings.push('SCHEDULE_FALLBACK');
+  else if(query.schedule&&!record.schedule)warnings.push('SCHEDULE_UNSPECIFIED');
   if (query.endType && record.endType === query.endType) score += 5;
   else if (query.endType && record.endType !== query.endType) warnings.push('ENDTYPE_FALLBACK');
   if (query.facing && record.facing === query.facing) score += 5;
@@ -26,10 +29,12 @@ function scoreRecord(query, record) {
 export function createMasterDbResolver(store) {
   if (!store) throw new Error('Master DB resolver requires a store');
 
+  let indexedRows=null,byComponent=new Map();
   function resolveComponent(query = {}) {
     const normalized = normalizeQuery(query);
     const rows = store.getRows();
-    const ranked = rows
+    if(rows!==indexedRows){indexedRows=rows;byComponent=new Map();for(const record of rows){if(!byComponent.has(record.component))byComponent.set(record.component,[]);byComponent.get(record.component).push(record);}}
+    const ranked = (byComponent.get(normalized.component)||[])
       .map((record) => ({ record, ...scoreRecord(normalized, record) }))
       .filter((row) => row.score >= 0)
       .sort((a, b) => b.score - a.score || String(a.record.component).localeCompare(String(b.record.component)));
@@ -48,14 +53,17 @@ export function createMasterDbResolver(store) {
     }
 
     const best = ranked[0];
-    const exact = best.warnings.length === 0;
+    // Prefer a compatible dimension record over a higher-scoring incompatible one.
+    const compatible=ranked.find(row=>!row.warnings.some(w=>w!=='SCHEDULE_UNSPECIFIED'));
+    const chosen=compatible||best;
+    const chosenExact=chosen.warnings.length===0;
     const result = createResolverResult({
       ok: true,
-      source: exact ? 'master-db' : 'fallback',
-      matchKey: buildMatchKey(best.record),
-      resolved: best.record,
-      alternatives: ranked.slice(1, 4).map((row) => row.record),
-      warnings: exact ? [] : Array.from(new Set(best.warnings.concat('FALLBACK_MATCH'))),
+      source: chosenExact ? 'master-db' : 'fallback',
+      matchKey: buildMatchKey(chosen.record),
+      resolved: chosen.record,
+      alternatives: ranked.filter(row=>row!==chosen).slice(0,3).map(row=>row.record),
+      warnings: chosenExact ? [] : Array.from(new Set(chosen.warnings.concat('FALLBACK_MATCH'))),
     });
     store.setLastResolution(result);
     return result;

@@ -1,3 +1,7 @@
+import {splitPlacement} from '../editor/split-placement.js';
+import {ASYNC_ROUTE_CONTEXT,afterRouteOperation} from './macro-prepared-route.js';
+import {createCommand,CommandTypes} from '../editor/command-types.js';
+import {uid} from '../editor/route-engine-utils.js';
 import {
   parseMacroRouteKv,
   routeById,
@@ -26,9 +30,12 @@ function breakPipe(args, ctx) {
   const point = resolvePoint(values, opts);
   if (!segmentId || !point) throw new Error('BREAK_PIPE requires segmentId and x,y,z point');
 
-  routeEngine.breakSegment(routeId, segmentId, point, { source: 'macro-break-pipe' });
+  const before=routeById(routeEngine,routeId),seg=before?.segments.find(s=>s.id===segmentId),a=before?.nodes.find(n=>n.id===seg?.from),b=before?.nodes.find(n=>n.id===seg?.to);
+  const placed=a&&b&&[a.x,a.y,a.z,b.x,b.y,b.z].every(Number.isFinite)?splitPlacement(point,a,b).point:point;
+  const result=ctx[ASYNC_ROUTE_CONTEXT]&&routeEngine.executePrepared?routeEngine.executePrepared([createCommand(CommandTypes.ROUTE_BREAK,{routeId,segmentId,point},{source:'macro-break-pipe'})]):routeEngine.breakSegment(routeId,segmentId,point,{source:'macro-break-pipe'});
+  return afterRouteOperation(result,()=>{
   const route = routeById(routeEngine, routeId);
-  const node = findNodeAtPoint(route, point);
+  const node = findNodeAtPoint(route, placed);
 
   return {
     message: `BREAK_PIPE applied to ${segmentId}${node ? ` at node ${node.id}` : ''}`,
@@ -36,9 +43,10 @@ function breakPipe(args, ctx) {
     routeId,
     segmentId,
     nodeId: node?.id || null,
-    point,
+    point:node?{x:node.x,y:node.y,z:node.z}:placed,
+    requestedPoint:point,
     routeSnapshot: routeSnapshot(route),
-  };
+  };});
 }
 
 function attachSupport(args, ctx) {
@@ -48,44 +56,18 @@ function attachSupport(args, ctx) {
   const point = resolvePoint(values, opts);
   if (!point) throw new Error('SUPPORT_ATTACH requires x,y,z point');
 
-  const before = routeById(routeEngine, routeId);
-  const segmentId = resolveSegmentId(values, opts);
-  let node = findNodeAtPoint(before, point);
-
-  if (!node) {
-    if (!segmentId) throw new Error('SUPPORT_ATTACH point is not an existing route node; provide SEGMENT=... to create/reuse a break node first');
-    routeEngine.breakSegment(routeId, segmentId, point, { source: 'macro-support-attach-break' });
-    node = findNodeAtPoint(routeById(routeEngine, routeId), point);
-  }
-  if (!node) throw new Error('SUPPORT_ATTACH could not resolve a route node at the support point');
-
-  const supportId = opts.NAME || opts.ID || `support:${routeId}:${node.id}`;
-  const supportType = String(opts.KIND || opts.TYPE || opts.SUPPORT_TYPE || 'REST').toUpperCase();
-  routeEngine.insertComponent({
-    id: supportId,
-    component: 'SUPPORT',
-    routeId,
-    point,
-    supportType,
-    supportName: supportId,
-    attach: opts.ATTACH || opts.ATTACHMENT || '',
-    nodeId: node.id,
-    segmentId: segmentId || '',
-    provenance: opts.PROVENANCE || 'macro-support-attach',
-  }, { source: 'macro-support-attach' });
-
-  return {
-    message: `SUPPORT_ATTACH ${supportType} at node ${node.id}`,
-    kind: 'SUPPORT_ATTACH',
-    routeId,
-    segmentId: segmentId || null,
-    nodeId: node.id,
-    supportId,
-    supportType,
-    point,
-    routeSnapshot: routeSnapshot(routeById(routeEngine, routeId)),
-    components: routeEngine.getInlineComponents?.() || routeEngine.getState?.()?.model?.components || [],
-  };
+  const before=routeById(routeEngine,routeId),segmentId=resolveSegmentId(values,opts),node=findNodeAtPoint(before,point);
+  const nodeId=node?.id||uid('node'),requested=opts.NAME||opts.ID||'support:'+routeId+':'+nodeId;
+  const supportType=String(opts.KIND||opts.TYPE||opts.SUPPORT_TYPE||'REST').toUpperCase();
+  const command=createCommand(CommandTypes.ATTACH_NODE_SUPPORT,{id:requested,collisionId:uid('support'),routeId,point,nodeId,segmentId:segmentId||'',supportType,supportName:requested,attach:opts.ATTACH||opts.ATTACHMENT||'',provenance:opts.PROVENANCE||'macro-support-attach'},{source:'macro-support-attach'});
+  const result=ctx[ASYNC_ROUTE_CONTEXT]&&routeEngine.executeAsync?routeEngine.executeAsync(command):routeEngine.execute(command);
+  return afterRouteOperation(result,committed=>{
+   const components=routeEngine.getInlineComponents?.()||routeEngine.getState?.()?.model?.components||[];
+   const support=components.find(c=>c.metadata?.source?.attachmentCommandId===command.id);
+   if(!committed||!support)throw Error('SUPPORT_ATTACH did not commit an authored support');
+   const resolved=support.metadata.source.nodeId,warnings=support.metadata.warnings||[];
+   return {message:'SUPPORT_ATTACH '+supportType+' at node '+resolved+(warnings.length?' · '+warnings.join('; '):''),kind:'SUPPORT_ATTACH',routeId,segmentId:segmentId||null,nodeId:resolved,supportId:support.id,supportType,point,routeSnapshot:routeSnapshot(routeById(routeEngine,routeId)),components,warnings};
+  });
 }
 
 function resolveSegmentId(values, opts) {

@@ -29,7 +29,7 @@ function resolveAutoBendCandidate(routeEngine, selectedComponent) {
   return routeEngine.getAutoBendCandidate?.(route.id, null);
 }
 
-export function autoBendRouteOp(ctx, meta = {}) {
+export async function autoBendRouteOp(ctx, meta = {}) {
   const { cad, routeEngine, selectedComponent, masterDbResolver, refreshScene, selectComponent, emit, setViewerStatus } = ctx;
   if (cad?.hasDocument?.()) return cad.activateModifyTool('AUTO_BEND', meta);
   if (!routeEngine) throw new Error('Route engine not initialized');
@@ -38,11 +38,14 @@ export function autoBendRouteOp(ctx, meta = {}) {
   const route = routeEngine.getRoutes?.().find((item) => item.id === candidate.routeId) || routeEngine.getActiveRoute?.() || null;
   const query = { component: 'ELBOW', subtype: 'LR', size: candidate.size || route?.spec?.size || '', rating: candidate.rating || route?.spec?.rating || '', angle: candidate.angle };
   const result = masterDbResolver?.resolveComponent?.(query) || null;
-  const list = routeEngine.autoBend({
+  const payload = {
     routeId: candidate.routeId, nodeId: candidate.nodeId,
     resolved: result?.resolved || {}, provenance: result?.source || 'manual', matchKey: result?.matchKey || '',
-  }, { source: meta.source || 'viewer-auto-bend' });
-  refreshScene('auto-bend', { sourceName: 'auto-bend', sourceType: 'route' });
+  };
+  const command={type:'AUTO_BEND',payload,meta:{source:meta.source||'viewer-auto-bend'}};
+  let list;
+  if(routeEngine.executeAsync){if(!await routeEngine.executeAsync(command))return null;list=routeEngine.getInlineComponents();}
+  else{list=routeEngine.autoBend(payload,command.meta);refreshScene('auto-bend',{sourceName:'viewer-auto-bend',sourceType:'route'});}
   const inserted = Array.isArray(list) ? list.find((item) => item.id === `route:${candidate.routeId}:auto-bend:${candidate.nodeId}`) || list[list.length - 1] : null;
   if (inserted) selectComponent(inserted, null, 'auto-bend');
   emit('debug:trace', { scope: 'viewer', event: 'AUTO_BEND', ok: true, timestamp: Date.now(), details: { candidate, result } });
@@ -50,7 +53,7 @@ export function autoBendRouteOp(ctx, meta = {}) {
   return inserted;
 }
 
-export function autoTeeRouteOp(ctx, meta = {}) {
+export async function autoTeeRouteOp(ctx, meta = {}) {
   const { cad, routeEngine, selectedComponent, masterDbResolver, refreshScene, selectComponent, emit, setViewerStatus } = ctx;
   if (cad?.hasDocument?.()) return cad.activateModifyTool('AUTO_TEE', meta);
   if (!routeEngine) throw new Error('Route engine not initialized');
@@ -59,11 +62,14 @@ export function autoTeeRouteOp(ctx, meta = {}) {
   if (!candidate) throw new Error('No tee conversion candidate found');
   const query = { component: 'TEE', subtype: candidate.subtype || 'EQUAL', size: candidate.runSize || '', branchSize: candidate.branchSize || candidate.runSize || '', rating: candidate.rating || '' };
   const result = masterDbResolver?.resolveComponent?.(query) || null;
-  const list = routeEngine.autoTee({
+  const payload = {
     routeId: candidate.routeId, nodeId: candidate.nodeId, candidate,
     resolved: result?.resolved || {}, provenance: result?.source || 'manual', matchKey: result?.matchKey || '',
-  }, { source: meta.source || 'viewer-auto-tee' });
-  refreshScene('auto-tee', { sourceName: 'auto-tee', sourceType: 'route' });
+  };
+  const command={type:'AUTO_TEE',payload,meta:{source:meta.source||'viewer-auto-tee'}};
+  let list;
+  if(routeEngine.executeAsync){if(!await routeEngine.executeAsync(command))return null;list=routeEngine.getInlineComponents();}
+  else{list=routeEngine.autoTee(payload,command.meta);refreshScene('auto-tee',{sourceName:'viewer-auto-tee',sourceType:'route'});}
   const inserted = Array.isArray(list) ? list.find((item) => item.id === `route:${candidate.routeId}:auto-tee:${candidate.nodeId}`) || list[list.length - 1] : null;
   if (inserted) selectComponent(inserted, null, 'auto-tee');
   emit('debug:trace', { scope: 'viewer', event: 'AUTO_TEE', ok: true, timestamp: Date.now(), details: { candidate, result } });
@@ -78,13 +84,13 @@ export function deleteSelectedRouteComponentOp({ cad, routeEngine, selectedCompo
   const segmentId = selectedComponent?.metadata?.segmentId || attrs.SEGMENT_ID || null;
   const nodeId = selectedComponent?.metadata?.source?.nodeId || null;
   if (routeId && routeEngine) {
-    routeEngine.execute({
+    const command=attrs.ENGINEERING_ATTACHMENT_ID?{type:'DELETE_PIPE_ATTACHMENT',payload:{routeId,id:attrs.ENGINEERING_ATTACHMENT_ID},meta:{source:'delete-selected'}}:{
       type: 'ROUTE_DELETE',
       payload: segmentId ? { routeId, segmentId } : (nodeId ? { routeId, nodeId } : { routeId }),
       meta: { source: 'delete-selected' },
-    });
-    selectComponent?.(null, null, 'delete-selected');
-    setViewerStatus?.('Deleted selected route component', 'ok');
+    };
+    const complete=()=>{selectComponent?.(null,null,'delete-selected');setViewerStatus?.('Deleted selected route component','ok');};
+    if(routeEngine.executeAsync){routeEngine.executeAsync(command).then(result=>{if(result)complete();}).catch(e=>setViewerStatus?.(e.message,'error'));}else{routeEngine.execute(command);complete();}
     return true;
   }
   const targetId = selectedComponentId || selectedComponent?.id;

@@ -1,6 +1,16 @@
+import {bendBuffers,flangePlateBuffers,reducerBuffers,valveBuffers,teeBuffers} from '../../geometry/annular-wall-kernel.js';
+import {wallGeometry} from '../../geometry/annular-fitting-geometry.js';
+import {axialValveBody,hubFlange} from '../../geometry/dimensioned-fitting-bodies.js';
+import {normalizeRuntimeSettings} from '../../core/engineering/runtime-settings.js';
+import {circularBendWall,taperedWall} from '../../geometry/annular-fitting-geometry.js';
+import {unitPipeGeometry} from '../../geometry/hollow-pipe-geometry.js';
+import {componentOutsideDiameter,pipeInnerRatio} from '../../core/engineering/physical-dimensions.js';
+import {tangentBendCurve} from '../../geometry/tangent-bend-curve.js';
 import * as THREE from 'three';
 import { toThree, SCALE as MM_TO_SCENE } from '../../geometry/pipe-geometry.js';
 
+let fittingPolicy=normalizeRuntimeSettings();
+export function configureFittingResolution(settings){fittingPolicy=normalizeRuntimeSettings(settings);}
 const COLORS = {
   NavisDark: { pipe: 0xb8c4d2, flange: 0x8899aa, valve: 0x6699aa, generic: 0x9aabb8 },
   DraftLight:  { pipe: 0x2d3748, flange: 0x1a2535, valve: 0x334455, generic: 0x3d4f62 },
@@ -10,7 +20,7 @@ const COLORS = {
   HighContrastReview:  { pipe: 0x00ff00, flange: 0xffff00, valve: 0xff00ff, generic: 0xffffff }
 };
 
-function themeColor(theme, key) {
+export function themeColor(theme, key) {
   return (COLORS[theme] || COLORS.NavisDark)[key];
 }
 
@@ -19,7 +29,7 @@ function toVec3(pt) {
   return toThree(pt);
 }
 
-function minBore(bore) {
+export function minBore(bore) {
   return Math.max(bore || 25, 16); // radius = bore/2, so min radius 8 -> min bore 16
 }
 
@@ -70,8 +80,8 @@ export function buildPipeDraft(comp, theme) {
 
   if (len < 0.001) return null;
 
-  const radius = mmToScene(minBore(comp.geometry.bore) / 2);
-  const geo = new THREE.CylinderGeometry(radius, radius, len, 16, 1);
+  const radius = mmToScene((componentOutsideDiameter(comp)??minBore(comp.geometry.bore)) / 2);
+  const geo = pipeInnerRatio(comp)===null?new THREE.CylinderGeometry(radius,radius,len,16,1):unitPipeGeometry(comp,16).scale(radius,len,radius);
   const mat = new THREE.MeshStandardMaterial({ color: themeColor(theme, 'pipe') });
   const mesh = new THREE.Mesh(geo, mat);
 
@@ -91,12 +101,16 @@ export function buildBendDraft(comp, theme) {
   const ep2V = toVec3(comp.geometry.ep2);
   const cpV  = toVec3(comp.geometry.cp);
 
-  const curve = new THREE.QuadraticBezierCurve3(ep1V, cpV, ep2V);
-  const tubeSegments = 24;
-  const radialSegments = 12;
-  const radius = mmToScene(minBore(comp.geometry.bore) / 2);
+  const source=comp.metadata?.source;
+  const converted=typeof source?.id==='string'&&source.id===comp.id&&source.id.includes(':auto-bend:');
+  const ratio=pipeInnerRatio(comp);
+  const exact=(converted||ratio!==null)?tangentBendCurve(ep1V,cpV,ep2V):null;
+  const curve=exact||new THREE.QuadraticBezierCurve3(ep1V, cpV, ep2V);
+  const tubeSegments = fittingPolicy.bendLongitudinalSegments;
+  const radialSegments = fittingPolicy.bendRadialSegments;
+  const radius = mmToScene((componentOutsideDiameter(comp)??minBore(comp.geometry.bore)) / 2);
 
-  const geo = new THREE.TubeGeometry(curve, tubeSegments, radius, radialSegments, false);
+  const geo=wallGeometry(bendBuffers(comp,fittingPolicy))||new THREE.TubeGeometry(curve, tubeSegments, radius, radialSegments, false);
   const mat = new THREE.MeshStandardMaterial({ color: themeColor(theme, 'pipe') });
   const mesh = new THREE.Mesh(geo, mat);
 
@@ -106,6 +120,8 @@ export function buildBendDraft(comp, theme) {
 
 export function buildTeeDraft(comp, theme) {
   if (!comp.geometry.ep1 || !comp.geometry.ep2) return buildGenericDraft(comp, theme);
+  const geo=wallGeometry(teeBuffers(comp,fittingPolicy));
+  if(geo){const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'pipe')}));setUserData(mesh,comp);return mesh;}
 
   const group = new THREE.Group();
   const run = buildPipeDraft(comp, theme);
@@ -114,14 +130,14 @@ export function buildTeeDraft(comp, theme) {
   if (comp.geometry.bp) {
     const ep1V = toVec3(comp.geometry.ep1);
     const ep2V = toVec3(comp.geometry.ep2);
-    const midV = ep1V.clone().add(ep2V).multiplyScalar(0.5);
+    const midV = comp.geometry.cp&&[comp.geometry.cp.x,comp.geometry.cp.y,comp.geometry.cp.z].every(Number.isFinite)?toVec3(comp.geometry.cp):ep1V.clone().add(ep2V).multiplyScalar(0.5);
     const bpV = toVec3(comp.geometry.bp);
     const dir = bpV.clone().sub(midV);
     const len = dir.length();
 
     if (len >= 0.001) {
       const branchBore = comp.geometry.bp.bore || comp.geometry.bore;
-      const radius = mmToScene(minBore(branchBore) / 2);
+      const radius = mmToScene((Number(comp.geometry.branchOdMm)>0?Number(comp.geometry.branchOdMm):minBore(branchBore)) / 2);
       const geo = new THREE.CylinderGeometry(radius, radius, len, 16, 1);
       const mat = new THREE.MeshStandardMaterial({ color: themeColor(theme, 'pipe') });
       const branch = new THREE.Mesh(geo, mat);
@@ -138,7 +154,12 @@ export function buildTeeDraft(comp, theme) {
 }
 
 export function buildFlangeDraft(comp, theme) {
-  const bore = comp.geometry.bore;
+  const g=comp.geometry,bore=g.bore;
+  // The shared kernel distinguishes explicit blind, annular and hub geometry.
+  if(g.ep1&&g.ep2){
+   const geo=wallGeometry(flangePlateBuffers(comp,fittingPolicy));
+   if(geo){const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'flange')}));setUserData(mesh,comp);return mesh;}
+  }
   // Prefer real PipeData dimensions when the enrichment bridge resolved them;
   // fall back to the bore-multiplier approximation otherwise.
   const realOd = Number(comp.geometry.flangeOdMm);
@@ -186,6 +207,11 @@ export function buildFlangeDraft(comp, theme) {
 }
 
 export function buildValveDraft(comp, theme) {
+  const g=comp.geometry||{};
+  if(g.ep1&&g.ep2&&['AXISYMMETRIC','SECTIONED','ELLIPTICAL_SECTIONED'].includes(g.valveProfile)){
+   const geo=wallGeometry(valveBuffers(comp,fittingPolicy.valveRadialSegments));
+   if(geo){geo.userData.geometryBasis||='explicit axisymmetric through-bore valve body profile; internal trim and actuator not modeled';const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'valve')}));setUserData(mesh,comp);return mesh;}
+  }
   let origin;
   if (comp.geometry.ep1 && comp.geometry.ep2) {
     const ep1V = toVec3(comp.geometry.ep1);
@@ -226,4 +252,10 @@ export function buildValveDraft(comp, theme) {
 
   setUserData(group, comp);
   return group;
+}
+
+export function buildReducerDraft(comp,theme){
+ const geo=wallGeometry(reducerBuffers(comp,fittingPolicy.reducerRadialSegments));
+ if(!geo)return buildGenericDraft(comp,theme);
+ const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'pipe')}));setUserData(mesh,comp);return mesh;
 }

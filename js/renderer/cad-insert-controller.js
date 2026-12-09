@@ -123,7 +123,7 @@ export class CadInsertController {
     this._overlayGroup = new this.THREE.Group();
     this._overlayGroup.name = 'CadInsertOverlay';
     this._overlayGroup.visible = false;
-    this.renderer.addOverlayGroup?.(this._overlayGroup);
+    this.renderer.addOverlayGroup?.(this._overlayGroup,{cadOnly:true});
   }
 
   attachEvents() {

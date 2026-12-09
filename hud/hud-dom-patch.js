@@ -62,7 +62,7 @@ export function infoStripHtml(pairs = []) {
   if (!pairs.length) return `<div class="hud-info-strip" data-hud-slot="info" hidden></div>`;
   const cells = [];
   for (let i = 0; i < pairs.length; i += 2) {
-    cells.push(`<span class="hud-info-key">${escHtml(pairs[i])}</span><span class="hud-info-val">${escHtml(pairs[i + 1] ?? '—')}</span>`);
+    cells.push(`<span class="hud-info-key">${escHtml(pairs[i])}</span><span class="hud-info-val" title="${escHtml(pairs[i + 1] ?? '—')}">${escHtml(pairs[i + 1] ?? '—')}</span>`);
   }
   return `<div class="hud-info-strip" data-hud-slot="info">${cells.join('')}</div>`;
 }
