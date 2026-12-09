@@ -60,9 +60,11 @@ export function snapAndFilterLines(entities, options = {}) {
     const u=direction(p),v=direction(q),a=Math.hypot(u.x,u.y),b=Math.hypot(v.x,v.y);
     const dot=(u.x*v.x+u.y*v.y)/(a*b),cross=Math.abs(u.x*v.y-u.y*v.x)/(a*b);
     const numeric=64*Number.EPSILON*Math.max(1,Math.abs(p.x),Math.abs(p.y),Math.abs(q.x),Math.abs(q.y),a,b);
-    if(cross<=64*Number.EPSILON&&dot>0){
+    if(cross<=Math.sin((Number(options.collinearAngleTolDeg)||1.5)*Math.PI/180)&&dot>0){
       const offset=Math.abs(u.x*(q.y-p.y)-u.y*(q.x-p.x))/a;
       if(offset>numeric)return false;
+       // Near-parallel overlapping tracks with displaced endpoints must not collapse.
+       if(distance>numeric&&cross>64*Number.EPSILON)return false;
     }
     return true;
   };
