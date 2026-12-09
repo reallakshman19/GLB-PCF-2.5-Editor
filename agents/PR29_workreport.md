@@ -9,16 +9,16 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | 89ab7988f033efbdff3fff8ab02b66cf063aafdc (production code 28d2790) |
-| Current stage | OCR-R05E1 — implementation intent recorded |
-| Last completed stage | R05D2 source-backed contributor review and extended native interoperability falsifiers |
+| Reviewed HEAD | a8ef058a8434fafbb75dd5c8a3fb4cc9e1c68933 (all 19 tested blobs matched) |
+| Current stage | R05E1 — local/native validation complete; CI runtime pending |
+| Last completed stage | R05E1 implementation, 290 local tests and 29 independent native audits |
 | Engineering | Four priority streams reconciled; incident tolerance halo and mutable mesh transport defect survive; structural locality, peak memory and shared union reuse incomplete |
-| Validation | Prior 265/265 local; four P132 native variants; 13/15 scale workloads completed; new 6 negative and 8 positive observations; 17 exact source blobs matched |
+| Validation | 290/290 local; 25 synthetic + 4 private native audits clean; 3/4 workflows successful, runtime pending |
 | Current blocker | None operational; review findings require correction, not new gates. Owner deferred mobile verification |
-| Exact next action | Integrated native authority corrections; validate 18+ native cases and private replay |
+| Exact next action | R05E2 exact dense mixed-direction candidate pruning and memory; 15 workloads + repeat worst cases |
 
 ### Handover in 60 seconds
-OCR-R05D1 is retained; R05D2 exposed contributor review completed, not blind independent IR. Four P132 native replays and history verified; 1,278 branch sites matched at 1.5-degree direction diagnostic, not full graph equivalence. Four cross-context junction cases lose 2 of 3 explicit rays; 16k/100k dense mixed-direction tests exceeded 8s measurement budget. Extended native tests found normal R12 Save incompatible LWPOLYLINE, visible archive-name collision, exact endpoint precision mismatch, stale layer lock/freeze lifecycle and mixed text selection risk. Existing explicit R12 export correct; 8 positive controls support targeted fixes. Source exact-code evidence and separate review archive in private Drive. No fresh full browser or mobile checks, no code edits or merge. Next: R05E1 integrated native authority/lifecycle, R05E2 exact dense optimization; preserve existing reference and lock protections. Do not assume passing CI establishes these newly falsified claims.
+R05E1 production a8ef058: native endpoint context, legacy representation, archive ownership, decimal precision, layer-state refresh, text scope. 290/290 local, 29 independent native audits clean; four P132 variants and exact record history. 1,278 exact branch points, all outgoing rays matched within diagnostic 1.5 degrees; 85 exact-angle mismatches remain. 44.5% reduction (was 45.0), 121 fragments retained and 567–569 exact-path recoveries. 1417 review strokes unchanged. No general layer-history rewrite or full graph proof; text small-mechanical ambiguity remains. Dense mixed-direction performance remains highest priority. Three CI workflows passed, runtime pending; no extra mobile verification. Next R05E2 then focused independent native/desktop review. No merge.
 
 ## 1. Mission and engineering intent
 Preserve physical connectivity and deterministic transactions while eliminating unnecessary work during local edits at large model scale. Reuse current authority, command kernels, dependency hints and history contract; retain legacy input compatibility until callers are reconciled. Do not invent engineering dimensions, add operational gates, or change CI requirements. No merge authorization.
@@ -47,19 +47,19 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 | G03-E4 canonical capture and retention | P0 | IN_PROGRESS | 17D | Local 2/100, unchanged 0/10k sender; zero-retention worker Boolean; final browser + omitted retirement check pending |
 | G04-D/E, G05 and peak-work scale | P0/P1 | NOT_STARTED | 17D | Bounded native I/O, renderer ownership and measured peak work remain |
 | OCR-R05D2 extended engineering review | P0 | DONE | R05D2 | Native PR receipts 7544837721, 7545354671; verified private report and synthetic evidence |
-| OCR-R05E1 native authority and representation | P0 | NOT_STARTED | Proposed | Six confirmed defect families across E1/E2 and one text risk, see register; E1 18 native fixtures and four P132 variants |
+| OCR-R05E1 native authority and representation | P0 | VALIDATED | R05E1 | 290/290 tests, 29 native audits; runtime CI pending |
 | OCR-R05E2 exact dense endpoint/memory | P0 | NOT_STARTED | Proposed | 15 scale combinations and repeated worst-case measurements |
 
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
 |---|---|---|---|---|---|
-| IR-D2-01 | Defect | P0 | INVESTIGATING | Four cross-context authored junction cases lose two outgoing rays | Yes |
+| IR-D2-01 | Defect | P0 | VALIDATED | Four cross-context authored junction cases lose two outgoing rays | Yes |
 | IR-D2-02 | Defect | P0 | INVESTIGATING | Dense mixed-direction endpoint 16k/100k measurements incomplete, 1k 236788 pair checks | Yes |
-| IR-E-01 | Defect | P0 | INVESTIGATING | Normal R12 Save emits unsupported LWPOLYLINE; existing explicit exporter works | Yes |
-| IR-E-02 | Defect | P0 | INVESTIGATING | Visible _OCR_RAW collision leaves archive visible and duplicates existing source | Yes |
-| IR-E-03 | Defect | P1 | INVESTIGATING | Exact shared authored endpoint changes during generated decimal serialization | Yes |
-| IR-E-04 | Defect | P1 | INVESTIGATING | Layer lock/freeze after preview leaves stale eligibility and rejects unaffected groups | Yes |
-| IR-E-05 | Risk | P1 | INVESTIGATING | Explicit mixed text selection consumes unrelated non-glyph line; refine preview and source authority | Yes |
+| IR-E-01 | Defect | P0 | VALIDATED | Normal R12 Save emits unsupported LWPOLYLINE; existing explicit exporter works | Yes |
+| IR-E-02 | Defect | P0 | VALIDATED | Visible _OCR_RAW collision leaves archive visible and duplicates existing source | Yes |
+| IR-E-03 | Defect | P1 | VALIDATED | Exact shared authored endpoint changes during generated decimal serialization | Yes |
+| IR-E-04 | Defect | P1 | VALIDATED | Layer lock/freeze after preview leaves stale eligibility and rejects unaffected groups | Yes |
+| IR-E-05 | Risk | P1 | VALIDATED | Explicit mixed text selection consumes unrelated non-glyph line; refine preview and source authority | Yes |
 | ISS-001 | Defect | P0 | VALIDATED | Routine fixed-topology edits rebuild route maps and scan links/fittings | Yes |
 | IMP-001 | Improvement | P0 | VALIDATED | Share fixed-position change metadata across history and normalized index | Yes |
 | IMP-002 | Improvement | P0 | VALIDATED | Reuse exact committed history delta in worker receipt | Yes |
@@ -491,3 +491,8 @@ Owner requested further review and findings, no production edits. Exposed contri
 
 ## OCR-R05E1 — Stage 1 intent
 Owner authorized corrective production work. Scope IR-D2-01 and IR-E-01..05; preserve R05D1 finite deviation, source ownership, native inbound references and history. Document-wide explicit endpoint context (same space/owner/elevation; no inferred intersection) informs eligible partition, never consumes unselected/protected geometry. Reuse normal version-aware writer or retain unsupported proposals, no implicit version upgrade. Collision-safe archive resource, roundtrip-safe coordinates, real layer lifecycle invalidation, preserve unrelated selected strokes and disclose text scope. No new blanket gate, no mocks, no mobile verification, no merge. R05E2 mixed-direction scaling follows after native correctness. Verify exact source blobs, native DXF export/reopen and undo/redo, independent consumer, five critical and two general controls at minimum. Self-review disclosure remains.
+
+## OCR-R05E1 — implementation and local validation
+Production a8ef058a8434fafbb75dd5c8a3fb4cc9e1c68933; 19 blobs exact, +331/-38. All changed source modules below 600 lines (maximum 593). Stage1 intent commit 8228b08. Native context and exact-source-path recovery preserve cross-context explicit incidence; version-safe POLYLINE compound records, collision-safe configurable archive destination, shortest round-trip decimal formatting, scoped layer lifecycle refresh, text unrelated long-line retention. 23 critical and 2 general new tests all passed, total 290/290 no skips. 25 synthetic exports + four P132 outputs independently audited by ezdxf: zero errors/repairs. All prior 1417 review strokes and three SPLINE records retained, exact entity undo/redo four modes; archive 18,291 records includes all 16,005 originals, no missing/duplicate/changed non-layer/owner tags. Replacement 8,885, LINE reduction 44.5%. 121 boundary source fragments retained; exact path recovery 569 fixed/partition, 567 local/archive. All 1278 authored branch points match exactly; 4548 rays within 1.5 degree diagnostic, 85 mismatches at 1e-5 degree, no full graph proof. 2286 continuous certified proposals per mode, no per-proposal tolerance violations. Independent sampled local union max forward .08751814 reverse .08591093 drawing units; not per-proposal certification. Initial stricter plan reduced compression to 35.7%, exact connected recovery repaired this without widening tolerance. Old singleton archive test updated to assert no duplication, not reduced geometry checks. 
+IR-E-05 validated only for unrelated non-glyph long line; small mechanical glyph ambiguity remains user authority. Unsupported legacy text/conic proposals retained, no implicit upgrade; full version/style coverage not claimed. OCR layer-state signature refresh does not rewrite general revision/history. Archive layer native lock/off/frozen flags, not persistent application-specific provenance. Contributor self-review, not independent IR. No extra mobile verification, no merge.
+Evidence ZIP SHA256 b10bbd574446d76bf4e458fe2347022be856f3dd1078c842e927d5824775e181, in authorized private Drive project. CI production: Phase 48269671843 pass, CAD 48269671715 pass, Pages 48269671737 pass, runtime 48269671942 pending at report. Next R05E2 15 workloads (5 x 3), 3 repeats worst cases, exact small oracle, 3 critical+2 general falsifiers; prefer exact pruning to approximated geometry/timeouts. Then R05E3 targeted native/desktop independent review: four desktop paths, four P132 variants, six findings and >=5 falsifiers, preferable to broad rewrite. No operational blockers.
