@@ -1,3 +1,4 @@
+import {separatedByMaterialPlane} from './material-plane-separation.js';
 import {shellBoundaryTree,shellBoundariesContact,shellSelfContact} from './triangle-boundary-contact.js';
 // Edge-connected shells are already checked by closedShellGroups. Determine
 // material/cavity nesting before any BSP partition; independent exterior
@@ -7,6 +8,14 @@ const axes=[0,1,2],sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((s,v,i)=>
 function sum(){let value=0,error=0;return {add(v){const y=v-error,n=value+y;error=(n-value)-y;value=n;},get:()=>value};}
 export function shellBounds(rows){const bounds=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(const {points} of rows)for(const p of points)for(const k of axes){bounds[k]=Math.min(bounds[k],p[k]);bounds[k+3]=Math.max(bounds[k+3],p[k]);}return bounds;}
 export const separatedShellBounds=(a,b,eps)=>axes.some(k=>a[k+3]<b[k]-eps||b[k+3]<a[k]-eps);
+// One separation contract for Boolean operands and authored/output shells.
+export function separatedMaterialBoundaries(a,b,ctx){
+ if(separatedShellBounds(a.bounds,b.bounds,0))return true;
+ const budget=Math.floor((ctx.remaining?.()||0)/4);let used=0;
+ return separatedByMaterialPlane(a.rows,b.rows,a.bounds,b.bounds,n=>{
+  if(used+n>budget)return false;used+=n;ctx.consume(n);return true;
+ });
+}
 const contains=(a,b,eps)=>axes.every(k=>a[k]<=b[k]+eps&&a[k+3]>=b[k+3]-eps);
 export function closedMaterialVolume(rows){
  if(!rows.length)return 0;const origin=rows[0].points[0],total=sum();
@@ -34,7 +43,7 @@ export function materialShells(groups,ctx){
  shells.sort((a,b)=>Math.abs(b.volume)-Math.abs(a.volume));
  for(let j=0;j<shells.length;j++){
   const child=shells[j];for(let i=j-1;i>=0;i--){
-   ctx.consume(1);const parent=shells[i];if(separatedShellBounds(parent.bounds,child.bounds,0))continue;
+   ctx.consume(1);const parent=shells[i];if(separatedMaterialBoundaries(parent,child,ctx))continue;
    // Check every overlapping sibling/ancestor boundary, not only AABB
    // containment. Vertex-only tests miss crossing concave edges/faces.
    parent.tree??=shellBoundaryTree(parent.rows,ctx);child.tree??=shellBoundaryTree(child.rows,ctx);

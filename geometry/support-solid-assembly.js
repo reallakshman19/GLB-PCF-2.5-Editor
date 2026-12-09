@@ -49,7 +49,7 @@ function compute(p,precision){
   if(!v.complete)throw Error(v.warning);remaining-=Math.max(1,v.work);for(const w of v.boundaryWarnings)boundaryWarnings.add(w);
   return {...v,rows:toRows(v),volume:v.volumeM3};
  };
- const ctx={eps:p.tolerance,consume(n){remaining-=n;if(remaining<0)throw Error('Authored support union work budget exhausted');}};
+ const ctx={eps:p.tolerance,remaining:()=>remaining,consume(n){remaining-=n;if(remaining<0)throw Error('Authored support union work budget exhausted');}};
  const records=p.records.map(r=>{if(r.volume!==null)return r;const groups=authoredShellGroups(r.rows,p.tolerance);if(!groups)throw Error('Authored mesh part '+r.id+' has open or inconsistent shell');const material=materialShells(groups,ctx),mesh=indexMaterialBoundaries(material.boundaries,ctx);if(!(material.volume>p.tolerance**3))throw Error('Authored mesh part '+r.id+' has unresolved volume');return {...r,mesh:{positions:Float64Array.from(mesh.points.flat()),indices:Uint32Array.from(mesh.indices)},rows:material.rows,volume:material.volume,areas:materialBoundaryAreas(material.boundaries)};});
  let union=records[0],regions=[{...union,owners:[union]}];
  const eps=p.tolerance**3;
