@@ -29,6 +29,10 @@ jobs:
         continue-on-error: true
         run: node tests/engineering-r08-benchmark.mjs
 
+      - name: Advisory 30-case command scalability matrix
+        continue-on-error: true
+        run: node tests/engineering-s2-scale-benchmark.mjs
+
       - name: Install browser-matched Three.js test dependency
         run: |
           npm install --prefix "$RUNNER_TEMP/engineering-render-deps" --no-save --ignore-scripts --no-audit --no-fund three@0.160.0

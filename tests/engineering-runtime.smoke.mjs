@@ -339,3 +339,5 @@ import './engineering-g04-glb-io.smoke.mjs';
 import './engineering-g03-general-solids.smoke.mjs';
 
 import './engineering-g03-boundary-areas.smoke.mjs';
+
+import './engineering-s2-export-recovery.smoke.mjs';

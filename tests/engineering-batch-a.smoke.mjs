@@ -259,7 +259,7 @@ test('C08 PCF stable explicit topology and subtype roundtrip, including noncoinc
  const link=restored.topologyLinks.find(l=>l.metadata.connectionId==='gap');assert.ok(link);assert.deepEqual(link.anchorIds.map(id=>restored.anchors[id].point.x),[100,105]);
  const second=c08Ceg(c08Parse(c08Write(restored).text,log)).graph;assert.equal(second.topologyLinks.length,1);
  const guide=c08Ceg([{id:'guide',type:'GUIDE',geometry:{points:[{x:1,y:2,z:3},{x:4,y:5,z:6},{x:7,y:8,z:9}]}},{id:'unknown',type:'UNKNOWN',geometry:{}}]);
- assert.equal(guide.components[0].geometry.points.length,3);const dxf=c08Dxf(guide.graph,{engineering:true});assert.equal(dxf.split('\n').filter(s=>s==='LINE').length,2);assert.ok(!dxf.includes('UNSUPPORTED:unknown'));
+ assert.equal(guide.components[0].geometry.points.length,3);const warnings=[];const dxf=c08Dxf(guide.graph,{engineering:true,warnings});assert.equal(dxf.split('\n').filter(s=>s==='POLYLINE').length,1);assert.equal(dxf.split('\n').filter(s=>s==='VERTEX').length,3);assert.ok(!dxf.includes('UNSUPPORTED:unknown'));assert.ok(warnings.some(w=>w.includes('not an exact spline')));assert.ok(warnings.some(w=>w.includes('UNKNOWN')));
 });
 
 test('C07 bounded pipelined authority hydration commits only after ordered batch acknowledgments',async()=>{
