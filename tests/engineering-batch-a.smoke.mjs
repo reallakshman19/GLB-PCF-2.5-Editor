@@ -48,14 +48,20 @@ test('A03 idle-preferred recovery yields to interaction but cannot be deferred i
 });
 
 import {insertPipeAttachment} from '../core/engineering/pipe-attachments.js';
-test('B01 noncollinear split retains off-span support, metadata and undo',()=>{
+test('B01 projected split preserves the physical path and explicit reroute retains off-span support',()=>{
  const e=createRouteEngine();try{
  const route={id:'r',nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:1000,y:0,z:0}],segments:[{id:'s',from:'a',to:'b',kind:'PIPE',sourceRef:'native-s',properties:{tag:'P'}}],engineering:[]};
  insertPipeAttachment(route,{id:'S',component:'SUPPORT',segmentId:'s',stationMm:250,supportType:'REST'});
  e.replaceProject({model:{routes:[route],components:[],guides:[]},selection:{activeRouteId:'r'}});
  const before=e.getActiveRoute();e.splitSegment('r','s',{x:500,y:100,z:0});
- const after=e.getActiveRoute();assert.equal(after.engineering[0].anchor,null);assert.deepEqual(after.engineering[0].lastPoint,{x:250,y:0,z:0});assert.match(after.engineering[0].warning,/noncollinear/);
+ const after=e.getActiveRoute();assert.deepEqual(after.engineering[0].anchor,{segmentId:after.segments[0].id,fraction:.5});assert.deepEqual(after.engineering[0].lastPoint,{x:250,y:0,z:0});
+ assert.equal(e.getMetrics().totalLength,1000);assert.equal(after.nodes.at(-1).y,0);
  assert.ok(after.segments.every(s=>s.sourceRef==='native-s'&&s.properties.tag==='P'));
+ e.undo();assert.deepEqual(e.getActiveRoute(),before);
+ e.execute({type:'ROUTE_REPLACE_SPAN',payload:{routeId:'r',segmentId:'s',points:[{x:500,y:100,z:0}]}});
+ const rerouted=e.getActiveRoute();assert.equal(rerouted.engineering[0].anchor,null);assert.deepEqual(rerouted.engineering[0].lastPoint,{x:250,y:0,z:0});assert.match(rerouted.engineering[0].warning,/span replacement/);
+ assert.ok(rerouted.segments.every(s=>s.sourceRef==='native-s'&&s.properties.tag==='P'));
+ assert.ok(Math.abs(e.getMetrics().totalLength-2*Math.hypot(500,100))<1e-9);
  e.undo();assert.deepEqual(e.getActiveRoute(),before);
  }finally{e.dispose();}
 });

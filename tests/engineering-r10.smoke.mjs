@@ -416,9 +416,9 @@ test('live record split preserves exact support positions, unrelated record iden
  assert.deepEqual(after.engineering.slice(0,2).map(e=>e.anchor),[{segmentId:'first',fraction:.4},{segmentId:'second',fraction:.6000000000000001}]);
  assert.equal(after.engineering[2],before.engineering[2]);assert.equal(after.segments[2],before.segments[1]);
  assert.equal(await engine.undoAsync(),true);assert.deepEqual(engine.getRoutes()[0],before);assert.equal(await engine.redoAsync(),true);assert.deepEqual(engine.getRoutes()[0],after);
- // Falsifier: station cannot remain valid when split falls outside host span.
+ // An out-of-span split is clamped to an existing endpoint; no new physical geometry.
  await engine.executePrepared([{type:'ROUTE_SPLIT_SEGMENT',payload:{routeId:id,segmentId:'first',point:{x:-100,y:0,z:0}}}]);
- const orphan=engine.getRoutes()[0].engineering.find(e=>e.id==='left');assert.equal(orphan.anchor,null);assert.deepEqual(orphan.lastPoint,{x:200,y:0,z:0});assert.match(orphan.warning,/unresolved/);
+ const unchanged=engine.getRoutes()[0];assert.deepEqual(unchanged,after);assert.deepEqual(positions(unchanged),positions(before));assert.equal(engine.getMetrics().totalLength,2000);
  }finally{engine.dispose();}
 });
 
