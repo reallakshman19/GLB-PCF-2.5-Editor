@@ -9,16 +9,16 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | 6f0032050ef86d928d9cc1af9529a236d63d16a6 (production 3ee7b6f; 24 relevant source blobs matched) |
-| Current stage | R05G-A/B — final implementation scope frozen |
-| Last completed stage | R05F-R 61 targeted tests, 4 native controller replays, 20 curve pairs, 6 new controls |
+| Reviewed HEAD | 1d76913cd1e891fd3e88efeffc0241d259db59d6 (12 tested blobs matched) |
+| Current stage | Final R05G-A/B implemented and locally validated; OnBoard IR prepared |
+| Last completed stage | R05G final coding, 338/338 regression, 15 workloads, 4 native replays, 3 history scales |
 | Engineering | Four priority streams reconciled; incident tolerance halo and mutable mesh transport defect survive; structural locality, peak memory and shared union reuse incomplete |
-| Validation | 61/61 fresh targeted, four native exports identical, 20 clean curve pairs, 4/6 new controls supported, 2 contradicted; prior exact-code CI 4/4 |
+| Validation | 338/338 local; 12/12 new; 4/4 native exports byte-identical; 15/15 workloads; exact-code CI see closure entry |
 | Current blocker | None operational; review findings require correction, not new gates. Owner deferred mobile verification |
-| Exact next action | Fix source authority, duplicate claims, ordered history; optimize preview/apply ownership; final verification and OnBoard IR handoff |
+| Exact next action | Complete exact-code CI observation; Owner assigns independent IR, Stage 1 then Stage 2, single bounded closure decision |
 
 ### Handover in 60 seconds
-R05F-R contributor SELF_REVIEW complete, reviewed head 6f00320 production 3ee7b6f. 24 relevant local blobs matched; 61/61 targeted rerun, 20 independent curve pairs clean, four actual controller-worker P132 exports byte-identical, exact undo/redo. New IR-FR-01 P0 stale direct command after MOVE loses moved source; normal controller recomputes correctly. IR-FR-02 P0 direct duplicate source claims create duplicate geometry, normal analyzer unique. IR-FR-03 P1 measured undo 0.114/1.059/3.432s at 2k/8k/16k, exact history; repeated array insertion/search credible contributors, not profiled attribution. Prior dense memory 829MiB/9.067s median not rerun. No fresh reviewer GUI or mobile, no production code change or merge. Next R05G-A source authority + ordered history, then R05G-B preview/apply memory. Proceed with warning.
+R05G-A/B final code 1d76913, 12 files +179/-44, 338/338 local native incl private, 12/12 new tests, four controller exports byte-identical to R05F, native audits clean, 15 worker workloads complete and source accounting unchanged. FR-01 stale source and FR-02 duplicate claims corrected within tested scope; bulk ordered native history 16k Undo 3.432→0.307s. G-B removes repeated source scans, duplicates of before images, and committed plan retention; dense worker median regressed 9.067→9.794s and 829→883MiB, accepted as disclosed trade-off pending Owner/IR disposition, not claim universal optimization. No additional coding batches planned. Exact-code CI status recorded below; no additional mobile verification or merge. OnBoard IR Stage1 cold/Stage2 held prompts prepared in separate Drive folders, not delivered to reviewer. Recipient must be independently identified. One final consolidated review, then Owner decision. Proceed with warning.
 
 ## 1. Mission and engineering intent
 Preserve physical connectivity and deterministic transactions while eliminating unnecessary work during local edits at large model scale. Reuse current authority, command kernels, dependency hints and history contract; retain legacy input compatibility until callers are reconciled. Do not invent engineering dimensions, add operational gates, or change CI requirements. No merge authorization.
@@ -53,17 +53,17 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 | OCR-R05E3-C curved endpoint authority | P0 | VALIDATED | R05E3-C | 23/23 new, 319/319 local, 20 synthetic native pairs, 4 P132 exports; CI complete |
 | OCR-R05F compact plan transport and memory | P1 | VALIDATED | R05F | 15/15 paired workload cases, 326/326 local, 4/4 CI; residual dense memory and decode ownership R05G |
 | OCR-R05F-R integrated targeted review | P0 | DONE | R05F-R | 61/61, 20 curve pairs, 4 controller replays, two new P0s and one scaling concern |
-| OCR-R05G-A native transaction authority and ordered history | P0 | NOT_STARTED | Proposed | Two defects, 12 native cases, 3 native scales, 4 P132 modes |
-| OCR-R05G-B preview/apply memory | P1 | NOT_STARTED | Proposed | 15 workloads, 3 dense repeats, stage-specific memory and latency |
+| OCR-R05G-A native transaction authority and ordered history | P0 | VALIDATED | Final | 12/12 new tests, 3 native scales, 4 P132 modes; exact source provenance |
+| OCR-R05G-B preview/apply memory | P1 | IMPLEMENTED | Final | 15 workloads complete; application history improved, dense RSS/latency regression disclosed; Owner/IR disposition |
 
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
 |---|---|---|---|---|---|
 | IR-D2-01 | Defect | P0 | VALIDATED | Four cross-context authored junction cases lose two outgoing rays | Yes |
-| IR-D2-02 | Defect | P0 | INVESTIGATING | Prior 15/15 workloads complete, residual 9.067s/829MiB dense R05G-B | Yes |
-| IR-FR-01 | Defect | P0 | INVESTIGATING | Stale direct conversion plan overwrites native moved source | Yes |
-| IR-FR-02 | Defect | P0 | INVESTIGATING | Overlapping direct proposal source claims create duplicate geometry | Yes |
-| IR-FR-03 | Improvement | P1 | INVESTIGATING | Native undo superlinear growth, repeated ordered insertion and scans | Yes |
+| IR-D2-02 | Defect | P0 | DEFERRED | 15/15 complete; dense 100k 9.794s/883MiB residual and regression, bounded roadmap subject to Owner/IR | No |
+| IR-FR-01 | Defect | P0 | VALIDATED | Stale source groups retained, independent groups proceed in tested cases | Yes |
+| IR-FR-02 | Defect | P0 | VALIDATED | Conflicting claims retain original groups, unaffected groups proceed | Yes |
+| IR-FR-03 | Improvement | P1 | VALIDATED | Ordered native history 16k Undo 3.432→.307s; 3/3 exact history | Yes |
 | IR-E3-01 | Defect | P0 | VALIDATED | Open ARC/ELLIPSE/SPLINE native attachment authority, 12 positive and 8 negative native cases, worker/transaction/scope tests | Yes |
 | IR-E-01 | Defect | P0 | VALIDATED | Normal R12 Save emits unsupported LWPOLYLINE; existing explicit exporter works | Yes |
 | IR-E-02 | Defect | P0 | VALIDATED | Visible _OCR_RAW collision leaves archive visible and duplicates existing source | Yes |
@@ -547,3 +547,7 @@ Owner requested next integrated review. Read-only production, contributor SELF_R
 
 ## R05G-A/B final closure intent
 Owner authorized both final coding batches followed by OnBoard IR planning. Fix IR-FR-01/02/03; source provenance must survive worker/direct/macro paths, invalid affected groups retained with diagnostics, unrelated valid groups proceed. Ordered bulk native history must preserve entity identity, handles, raw source records, layer ownership and exact order. Reduce duplicate preview/apply state and main-thread work, no additional engineering tolerance, operational gate or mock. Compare native history at 2k/8k/16k, 15 worker workloads, four private P132 exports, desktop CI and at least 3 critical + 2 general falsifiers. Freeze scope; noncritical enhancements roadmap only. No mobile verification or merge. Independent OnBoard IR Stage 1/2 plan after implementation, not another producer exploration cycle.
+
+
+## R05G-A/B final closure implementation — 2026-12-09
+Owner authorized final two coding batches then OnBoard IR plan. Stage 1 intent 207bce879b1f19378e5382e94400eef1c340ef87. Production 1d76913cd1e891fd3e88efeffc0241d259db59d6, 12 files +179/-44, exact tested blobs matched. Source basis normalized geometry plus canonical source metadata bound per group; affected changed/missing/protected/unverified and competing source claims retained with warning, unrelated valid groups proceed. Ordered bulk root removal/restoration, replay, shared rollback before-images, release committed plan, live-ID checkpoint, single-pass capture. Initial idle worker disposal violated existing reuse test; reverted and retested. Full regression 338/338 no skips; 12 new (10 critical + 2 general), four actual controller-worker private P132 variants byte-identical R05F, exact history 4/4, independent ezdxf zero errors/repairs, 1417 retained review strokes and 2286 proofs/mode. Fresh isolated native 2k/8k/16k undo .055/.163/.307s vs prior .114/1.059/3.432s; 16k apply .594 vs 1.001, redo .273 vs .807, sync activate .182 vs .220, full preview 1.152 vs 1.104. 15/15 worker combinations completed, counters identical to prior, 3 dense 100k repetitions 9.511/9.794/11.419s and 882.55/881.89/887.84MiB; prior median 9.067s/829MiB versus 9.794s/883MiB, residual performance regression explicitly disclosed, no universal memory gain; comparison with prior observations not contemporaneous paired reruns. Source provenance cost not isolated by stage CPU profiling. No fresh local GUI or additional mobile check. Exact production CI observation: CAD contract checks: success (48294742525); Engineering runtime tests: success (48294742544); Deploy editor to GitHub Pages: success (48294742497); Phase Gates: success (48294742423). Private evidence ZIP SHA256 6dea5a338e218597807e7634625bb3d9cee9053f5ee279df977e93bc3736c71d, report 0d82aa2ce3f60fa5c53b32943b09a97c71cb277b7f827b2081678c286dbd8f18, patch 13e1e5c50c0a2a50efb67c11d610ebcb6c5288ab4786ea4c93229fae5e73a384 verified in authorized Drive. Contributor self-review. No new engineering gate, no merge. OnBoard IR prepared: Stage1 neutral baseline 3507304b1e84065a8b63b664d7f61b4236d94f9c, original source access verified by actual recipient before claims; Stage2 exact candidate held until actual Stage1 native return. Prompts separately stored and SHA256 verified (Stage1 a2db2852fd1851ff22366e19ac74b93daca48493507de569822d99614b1e435c; Stage2 5a279c8ddd12f107fb5ebe4091c1059d91e55697eeccadc502e8f459bac261af). Prepared, not dispatched, independent review and Owner acceptance pending. Final two tasks: one consolidated independent three-level review (4 desktop workflows, 4 native modes, 15 workloads, 3 history scales, >=5 falsifiers), then reconcile consequential findings and authorized merge; prefer bounded closure over another exploratory coding programme. Noncritical improvements roadmap, no automatic R05H.
