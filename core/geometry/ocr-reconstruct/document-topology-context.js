@@ -42,22 +42,32 @@ export function reconcileNativeIncidence(specs,context,recover=null){
  const owners=new Map(),byId=new Map(context.map(e=>[e.id,e]));
  specs.forEach((s,i)=>{for(const id of s.sourceIds||[])owners.set(id,i);});
  const curveEndpoint=nativeCurveEndpointIndex(context,scope),points=new Map();
+ let hasBoundary=false;
  for(const [id,i] of owners){const e=byId.get(id);if(!e||e.type!=='LINE')continue;
-  const anchors=e.ocrContextAnchors;
+  const anchors=e.ocrContextAnchors,contextKey=scope(e);
   for(const p of vertices(e)){
-   const pk=authoredPointKey(p),key=scope(e)+pk,prior=points.get(key);
-   if((prior!==undefined&&prior!==i)||anchors?.some(a=>authoredPointKey(a)===pk)||curveEndpoint(e,p))points.set(key,-1);
-   else if(prior===undefined)points.set(key,i);
+   const pk=authoredPointKey(p),key=contextKey+pk,prior=points.get(key);
+   if((prior!==undefined&&prior!==i)||anchors?.some(a=>authoredPointKey(a)===pk)||curveEndpoint(e,p)){
+    points.set(key,-1);hasBoundary=true;
+   }else if(prior===undefined)points.set(key,i);
   }
  }
+ // Owned LINE endpoints were fully accounted for above. Only external
+ // records (including retained LINEs and native polylines) can add evidence.
+ // Identity, not just ID, keeps the original behavior for repeated IDs.
  for(const e of context){if(!e||e.state?.deleted)continue;const owner=owners.get(e.id);
-  for(const p of vertices(e)){const key=scope(e)+authoredPointKey(p),prior=points.get(key);if(prior!==undefined&&prior!==owner)points.set(key,-1);}
+  if(e.type==='LINE'&&owner!==undefined&&byId.get(e.id)===e)continue;
+  const v=vertices(e);if(!v.length)continue;const contextKey=scope(e);
+  for(const p of v){const key=contextKey+authoredPointKey(p),prior=points.get(key);if(prior!==undefined&&prior!==owner){points.set(key,-1);hasBoundary=true;}}
  }
+ // No required authored endpoints means every representable proposal has
+ // the same incidence result; avoid rebuilding empty required sets.
+ if(!hasBoundary)return {specs:specs.slice(),retained:0,recovered:0};
  let retained=0,recovered=0;const accepted=[];
  for(const s of specs){
   const required=new Set();
   for(const id of s.sourceIds||[]){const e=byId.get(id);if(!e||e.type!=='LINE')continue;
-   for(const p of vertices(e)){const pk=authoredPointKey(p);if(points.get(scope(e)+pk)===-1)required.add(pk);}
+   const contextKey=scope(e);for(const p of vertices(e)){const pk=authoredPointKey(p);if(points.get(contextKey+pk)===-1)required.add(pk);}
   }
   const present=spec=>{const actual=new Set(vertices(spec).map(authoredPointKey));return [...required].every(k=>actual.has(k));};
   if(!required.size||present(s)){accepted.push(s);continue;}
