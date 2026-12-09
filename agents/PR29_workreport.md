@@ -9,16 +9,16 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | cd539ee2d18444f7e37dfa78316dc18c6c07941b (8 tested changed/new blobs matched) |
-| Current stage | IR-G2-03 appearance authority implemented and locally validated; exact CI pending |
-| Last completed stage | IR-G2-03 18/18 new + 19/19 authority, 10/10 rendered stroke controls, 4/4 native replays |
+| Reviewed HEAD | bfb8468f184c1aeb385065d763f3e3da3fe1b91e (2 production + 1 local test blob identities matched) |
+| Current stage | IR-G2-05 lifecycle handoff validated, native Apply substage profiling completed |
+| Last completed stage | 12/12 matched runs, 3/3 transaction profiles, 12/12 new CI controls, all 4 workflows |
 | Engineering | Four priority streams reconciled; incident tolerance halo and mutable mesh transport defect survive; structural locality, peak memory and shared union reuse incomplete |
-| Validation | 43/43 focused after CI expectation reconciliation; 10/10 visual controls; 4/4 private replay; 3/3 reference families; 6/6 native version/metadata; exact CI pending |
+| Validation | 369/370 integrated (one private skip), 343/343 runtime, D-drive desktop 4/4 and mobile 4/4, 50/50 focused local |
 | Current blocker | None operational; review findings require correction, not new gates. Owner deferred mobile verification |
-| Exact next action | Inspect four exact-code CI workflows and Windows desktop OCR, then stage-specific dense profiling; no merge |
+| Exact next action | Owner disposition; investigate proposal verification/reconciliation repeated work before further optimization; no merge |
 
 ### Handover in 60 seconds
-IR-G2-03 production cd539ee2d18444f7e37dfa78316dc18c6c07941b: common strict native linetype inheritance/appearance policy, separate from rendering display fallback. Patterned or unresolved LINE/POINT sources retained, continuous groups proceed; capture carries decision and command rechecks actual native layer, stale linetype invalidates preview. Context-less BYLAYER array analysis provisional; actual native commit rechecks. 18/18 new and 19/19 prior authority focused tests; genuine synthetic 15 LINE benchmark replaces only three continuous sources with one, 10/10 independently measured visible-stroke controls exact across replace/archive, zero ezdxf errors/repairs. Four private native exports byte-identical to R05G, exact history; 3/3 reference families and 6/6 R12/R2000/R2010 native metadata. All 8 changed/new blobs verified. Full repo/GUI not locally executed; partial checkout missing cad-document-session.js for inherited R05G session test. Exact CI pending. Patterned phase-equivalent consolidation deliberately deferred (even aligned fragments); no artificial global gate or new tolerance. Dense lifecycle profiling remains separate. Contributor self-review, no merge.
+IR-G2-05 production bfb8468f184c1aeb385065d763f3e3da3fe1b91e: idle acknowledged worker retired before native Apply; await real Node termination, browser terminate API has no completion receipt. Revalidate after async retirement, coalesce Apply, preserve cancel/supersession and no-op preview reuse. 50/50 local focused, 12/12 new integrated CI cases, 369/370 full native (one private skip), 343/343 runtime, D-drive desktop 4/4 and existing mobile 4/4, all four exact production workflows passed. Matched 16k/100k x3 seeds baseline/retire 12/12: median through Apply RSS 429→356 and 2095→1494 MiB (-17.0%/-28.7%); 100k median termination 59ms releases 714MiB, Apply 5879→6335ms, no speedup claim. Node diagnostic native lifecycle, not browser RSS. 3/3 instrumented native Apply profiles, largest proposal verification/reconciliation 3453ms vs checkpoint 552, generated allocation 767, history transition 397ms. No further optimization without specific measured root cause. Native/private tests retain prior scope; 100k ordered entity/raw-tag history, not serialized bytes. Full app CI actual browser ordering tested. No merge/deploy; contributor self-review.
 
 ## 1. Mission and engineering intent
 Preserve physical connectivity and deterministic transactions while eliminating unnecessary work during local edits at large model scale. Reuse current authority, command kernels, dependency hints and history contract; retain legacy input compatibility until callers are reconciled. Do not invent engineering dimensions, add operational gates, or change CI requirements. No merge authorization.
@@ -60,9 +60,14 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 
 | IR-G2-03 common native appearance semantics | P1 | IMPLEMENTED | G3 | 18/18 new, 10/10 visual, 4/4 native replays; CI pending |
 
+| IR-G2-05 worker lifecycle handoff | P1 | VALIDATED | G5 | 12/12 paired, 12/12 new integrated, 4/4 CI |
+| IR-G2-06 native Apply substage attribution | P1 | VALIDATED | G5 | 3/3 instrumented 100k profiles; next target verification/reconciliation |
+
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
 |---|---|---|---|---|---|
+| IR-G2-05 | Improvement | P1 | VALIDATED | Idle worker retired before native Apply; 28.7% median peak process RSS reduction at 100k; actual Chromium ordering passed | Yes |
+| IR-G2-06 | Improvement | P1 | ACCEPTED | Verification/reconciliation dominates native Apply; investigate repeated work and safe reuse, no removal of authority | No |
 | IR-G2-03 | Defect | P1 | IMPLEMENTED | Patterned stroke phase changed despite locus proof; retain affected original groups via shared native appearance authority | Yes |
 | IMP-G2-04 | Improvement | P2 | DEFERRED | Portable equivalent patterned-stroke consolidation (including aligned fragments), requires independent pattern/phase and native consumer evidence | No |
 | IR-G2-01 | Defect | P0 | VALIDATED | Unbound output/proof/semantic proposal corrected; 19/19 targeted and exact-code CI 4/4 | Yes |
@@ -608,3 +613,34 @@ Exact production cd539ee2 CAD run 48333039702/job 148406441228: integrated 355/3
 
 ## IR-G2-05 — Stage 1 worker lifecycle handoff intent (2026-12-09)
 Owner authorized continuation of PR29 after comment 7555993756. Exact baseline 9330f0c, 4/4 CI, 357/358 integrated (one private fixture skip), 343/343 runtime, desktop 4/4. Six dense lifecycle baselines, one early-retirement diagnostic, 100k seed1 peak 2106→1497MiB. Aim: retire only the idle acknowledged worker immediately before actual native mutation, retain reusable preview worker until Apply. Node termination promise awaited; browser termination API does not expose completion, no arbitrary delay or claim of browser memory release. Recheck current plan/document/selection after asynchronous retirement, coalesce Apply, cancellation/supersession and error/retry remain usable. Preserve synchronous direct/browser API where possible. No new engineering tolerance/gate/worker or production mutation outside this scope. Test actual worker with genuine native engine; native session/controller integration via existing full repository CI, local partial checkout limitations disclosed. Profile six matched sizes/seeds and actual native transaction ownership; no unrelated changes if unsupported. Contributor self-review. No merge.
+
+
+## IR-G2-05 Stage 2 — lifecycle handoff and verified production CI
+Production bfb8468f184c1aeb385065d763f3e3da3fe1b91e, intent 99e27334a4ae3b927c733f1b3135cf37afcf3e2f. Production blobs runtime/cad/ocr-analysis-client.js 6e60b67d4314d3e291711c537d0d1bab972d4ff8 and js/renderer/cad-ocr-convert-controller.js 4b7bf142a444a82d4536d65a9964370c1a8e2aa6; local focused test 27576f26d83e57d3643a21cce99c0e7d0c2cac36 all exact. Two production modules 44/348 lines, new focused test 52. Added five full real session tests and assertions in existing actual browser scenarios. Idle retirement does not touch pending worker; acknowledged plan authority remains local; Node awaits termination receipt, browser synchronous terminate invocation precedes mutation but browser exposes no completion receipt. Recheck plan/context after retirement; coalesce duplicate Apply; allow Escape/new preview/source mutation to invalidate old plan; failure warning advisory. Preserve no-change preview reuse and worker recreation. No new tolerance, engine, mocks, delay or global gate. Direct/browser sync behavior retained where no termination promise.
+50/50 local focused (43 inherited +7 real-worker cases); full repo locally incomplete; full real-session and browser tested in actual CI. Exact production 4/4 workflow success: CAD 48339389624/job 148429283786 369/370 integrated, 0 failures, 1 private P132 skip; all 12 new handoff controls pass (7 client/native, 5 actual session controller). Runtime 48339389550/job 148429286122 343/343; Windows 148429284517 D-drive desktop 4/4 and mobile 4/4, new actual worker reuse and retirement-at-mutation assertions passed; phase 148429283782 passed, package 148429286561 passed, publish 148429473098 skipped. No fresh private source replay in this increment; previous verified native fixture evidence remains distinct.
+Critical falsifiers: pending supersession and real worker exit/retry; stale or altered proposal after retirement (both native modes); Escape, superseding preview, source mutation during actual retirement. General: repeated previews share worker, retire/recreate, native compact proposal retained after worker exit and exact native bytes history both modes, Apply during pending request and repeated Apply coalesced. All tested cases passed. No independent reviewer identity claim.
+Matched native diagnostic (actual modified OcrAnalysisClient, native R2010 dense LINE parser, real worker protocol, native command/history, same deterministic radial cloud rows/options as previous profile; compare retaining idle worker until after redo versus retiring before Apply, alternating pair order; sequential isolated processes, explicit pre-profile GC only; instrumentation retains some references, not full UI render path). All 12/12 pass same output counts n, unique source claims and bidirectional sampled geometric ratio, native/model-space and exact history. At 16k verify serialized bytes; at 100k verify ordered entity state/raw tags SHA (not full serialized bytes). Peak process RSS, not JS heap or browser measurement. Table: n | seed | mode | preview ms | Apply ms | peak through Apply MiB | post-Apply RSS MiB | peak through redo MiB | retirement ms | release MiB | claims | sample ratio
+16000 | 1 | baseline | 2732 | 1079 | 433 | 433 | 544 | — | — | 15994 | .7201636339339583
+16000 | 1 | early | 2286 | 1067 | 356 | 323 | 434 | 7 | 108 | 15994 | .7201636339339583
+16000 | 2 | baseline | 2797 | 1057 | 428 | 428 | 539 | — | — | 15992 | .742458467813537
+16000 | 2 | early | 2777 | 812 | 357 | 324 | 433 | 9 | 106 | 15992 | .742458467813537
+16000 | 3 | baseline | 2376 | 994 | 429 | 429 | 542 | — | — | 15995 | .7613742409254397
+16000 | 3 | early | 2454 | 1038 | 356 | 326 | 435 | 11 | 107 | 15995 | .7613742409254397
+100000 | 1 | baseline | 12520 | 5765 | 2093 | 2093 | 2289 | — | — | 99812 | .7572249871584699
+100000 | 1 | early | 13512 | 6335 | 1494 | 1366 | 1510 | 46 | 714 | 99812 | .7572249871584699
+100000 | 2 | baseline | 12388 | 5879 | 2095 | 2095 | 2281 | — | — | 99800 | .7604691110412994
+100000 | 2 | early | 12923 | 6113 | 1511 | 1369 | 1511 | 59 | 722 | 99800 | .7604691110412994
+100000 | 3 | baseline | 13025 | 6218 | 2112 | 2112 | 2295 | — | — | 99812 | .7620201513153876
+100000 | 3 | early | 11541 | 6498 | 1473 | 1365 | 1500 | 111 | 695 | 99812 | .7620201513153876
+16k median peak 429.07→356.32 MiB (-16.95%), Apply 1056.93→1037.79ms, preview 2731.66→2454.22ms, peak through redo 542.30→434.02MiB; retirement 9.08ms and 107.37MiB release. 100k median peak 2095.09→1494.06MiB (-28.69%), Apply 5879.22→6334.87ms (+7.75%), preview 12519.81→12923.11ms, peak through redo 2289.11→1510.24MiB; retirement 59.29ms releases 714.41MiB. Timing varies; no speedup or actual browser memory claim. Prior diagnostic 2106→1497 confirmed direction. Preserve measured memory improvement, do not hide latency trade-off.
+## IR-G2-06 native Apply substage profiling
+Three extra 100k early-retirement diagnostic runs, instrumentation only in local copy of transaction-state.js checkpoint, convert-ocr-native-command.js proposal/reconcile/remove/allocate, history-transition.js recordTransition. Native semantics unchanged; add performance.now()/process.memoryUsage() boundary samples (not allocation attribution). All 3/3 source/geometry/model-space/history checks passed. Values ms / heap delta MiB / RSS delta MiB (heap/RSS are net snapshots and may include GC effects, not per-stage allocated bytes).
+Stage | seed1 | seed2 | seed3 | median
+pre-checkpoint |112/23/17|108/22/17|91/23/17|108/23/17
+checkpoint |549/141/135|552/142/134|558/141/134|552/141/134
+proposal verification+reconciliation |3288/181/191|3799/181/193|3453/180/189|3453/181/191
+source mutation |181/18/21|263/18/20|181/18/22|181/18/21
+generated entity allocation |726/115/117|825/120/115|767/114/117|767/115/117
+post-execute validation / history preparation |189/9/4|219/11/17|227/12/4|219/11/4
+history transition |397/89/93|385/92/90|418/96/96|397/92/93
+Total Apply 5443/6151/5695ms, median 5695ms; peak RSS through Apply 1519/1516/1370MiB. Proposal/reconciliation ~61% of median Apply; three stage checkpoint/entity allocation/history ~1.72s combined median stage times. No native transaction logic changed; profile shows where to investigate, does not prove a redundant check is removable. Next T01 split proposal stage into inbound refs, source/authority comparison, native version and incidence reconciliation, 100k x3 seeds and 16k control; use actual CPU/alloc profile and retain exact source/output/appearance checks. T02 evaluate one common transaction optimization against 16k/100k x3 matched pairs plus 3 critical/2 general and actual desktop tests only if justified; otherwise owner review/disposition without further patches. Prefer this to wholesale history rewrite or weakening authority. Report-only successor CI to be read-only observed; no merge or deploy. Proceed with warning.
