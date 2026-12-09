@@ -5,7 +5,10 @@ import {rememberOcrProposals} from '../../core/geometry/ocr-reconstruct/proposal
 const aborted=()=>Object.assign(new Error('OCR analysis superseded'),{name:'AbortError'});
 export class OcrAnalysisClient{
  constructor(factory){this.factory=factory;this.worker=null;this.pending=null;this.sequence=0;}
- _retire(){const w=this.worker;this.worker=null;w?.terminate();}
+ _retire(){const w=this.worker;this.worker=null;return w?.terminate();}
+ // Transfer ownership of a completed preview before native mutation. A live
+ // request belongs to preview/cancellation and must never be retired here.
+ retireIdle(){if(!this.pending)return this._retire();}
  _finish(w,id,error,result){
   if(w!==this.worker||this.pending?.id!==id)return;
   const p=this.pending;this.pending=null;

@@ -184,11 +184,12 @@ export class CadOcrConvertController {
     const context=this._context();
     const p=this.plan&&sameOcrContext(this.planContext,context)?this.plan:
       this.pendingAnalysis&&sameOcrContext(this.pendingContext,context)?this.pendingAnalysis:this.analyzePreview();
-    if(p&&typeof p.then==='function'){
-      const promise=p.then(plan=>this._commitPlan(plan)).finally(()=>{if(this.applyPending===promise)this.applyPending=null;});
+    const result=p&&typeof p.then==='function'?p.then(plan=>this._commitPlan(plan)):this._commitPlan(p);
+    if(result&&typeof result.then==='function'){
+      const promise=result.finally(()=>{if(this.applyPending===promise)this.applyPending=null;});
       this.applyPending=promise;return promise;
     }
-    return this._commitPlan(p);
+    return result;
   }
 
   _commitPlan(p){
@@ -198,6 +199,19 @@ export class CadOcrConvertController {
       this.onPromptChange(message);
       return {ok:true,noChange:true,stats:p?.stats,message};
     }
+    // Keep the acknowledged plan on the caller side, but retire the idle
+    // analysis worker before allocating the native transaction working set.
+    // Browser terminate() is synchronous; Node may return a completion promise.
+    // Recheck the plan after an async handoff (Escape/new preview may intervene).
+    let retirement;
+    const warn=error=>{if(this.activeTool&&p===this.plan&&this._valid(this.planContext))this.analysisWarning='Worker retirement warning: '+String(error?.message||error);};
+    try{retirement=this.analysisClient?.retireIdle();}catch(error){warn(error);}
+    if(retirement&&typeof retirement.then==='function')return retirement.catch(warn).then(()=>this._executePlan(p));
+    return this._executePlan(p);
+  }
+
+  _executePlan(p){
+    if(!this.activeTool||p!==this.plan||!this._valid(this.planContext))return {ok:false,cancelled:true,error:'Analysis superseded by document or selection change'};
     const cmd = new ConvertOcrToNativeCommand({
       sourceEntityIds: p.sourceEntityIds,
       createdSpecs: p.createdSpecs,
@@ -210,7 +224,7 @@ export class CadOcrConvertController {
     this.cadSession.selectionManager?.clear?.();
     this.renderer?.highlightEntityIds?.([]);
     this._clearPreview();
-    this.plan = null;this.planContext=null;this.analysisClient?.dispose();
+    this.plan = null;this.planContext=null;
     this.emit('debug:trace', {
       scope: 'cad-ocr',
       event: 'OCR_COMMIT',
@@ -222,8 +236,9 @@ export class CadOcrConvertController {
     const s = p.stats;
     const msg = `OCR converted ${cmd.appliedSourceIds.length} frags -> ${cmd.createdEntities.length} native (Circles:${s.circles}, Ellipses:${s.ellipses}, Arcs:${s.arcs}, Hex:${s.hexagons}, Lines:${s.lines}, Text:${s.textLabels})${cmd.retainedReferencedIds.length?' · Native references preserved; affected replacements retained':''}${cmd.retainedStaleCount?' · '+cmd.retainedStaleCount+' changed/unverified sources retained':''}${cmd.retainedDuplicateCount?' · '+cmd.retainedDuplicateCount+' conflicting source claims retained':''}${cmd.retainedUnverifiedCount?' · '+cmd.retainedUnverifiedCount+' unverified output proposals retained':''}${(s.retainedAppearanceCount||0)+(cmd.retainedAppearanceCount||0)?' · '+((s.retainedAppearanceCount||0)+(cmd.retainedAppearanceCount||0))+' patterned or unresolved native stroke records retained':''}${cmd.retainedBoundaryCount?' · Shared endpoints preserved; '+cmd.retainedBoundaryCount+' original fragments retained':''}${cmd.replaceMode==='archive-layer'&&cmd.appliedSourceIds.length?' · Archive: '+cmd.archiveLayerName:''}`;
     this.activeTool = null;
-    this.onPromptChange(msg);
-    return { ok: true, stats: s, createdEntities: cmd.createdEntities, renderModel: res.renderModel, message: msg };
+    const message=this.analysisWarning?msg+' · '+this.analysisWarning:msg;
+    this.onPromptChange(message);
+    return { ok: true, stats: s, createdEntities: cmd.createdEntities, renderModel: res.renderModel, message };
   }
 
   cancelTool() {

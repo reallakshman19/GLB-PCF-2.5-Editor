@@ -59,3 +59,53 @@ test('R02B GF02 native controller applies acknowledged worker preview, undo and 
   assert.equal(s.document.entities.length,4);assert.equal(c.analysisClient.worker,null);
  }finally{c.destroy();}
 });
+
+function handoffSession(){
+ const s=createCadDocumentSession();s.createBlankDocument('handoff.dxf');
+ for(const r of lines(4))s.executeCommand(new AddEntityCommand(new DxfEntity(r)));
+ const c=new CadOcrConvertController({cadSession:s,workerFactory:factory});
+ c.activate({options:{textMode:'skip'}});return {s,c};
+}
+test('G2-05 controller GF acknowledged Apply retires real worker before mutation and coalesces duplicate Apply',async()=>{
+ const {s,c}=handoffSession();let unsubscribe;
+ try{
+  await c.pendingAnalysis;const worker=c.analysisClient.worker,revision=s.document.revision;let observed;
+  unsubscribe=s.subscribe(({reason})=>{if(reason==='execute')observed={thread:worker.threadId,worker:c.analysisClient.worker};});
+  const first=c.applyConversion();assert.equal(c.applyConversion(),first);assert.equal(c.analysisClient.worker,null);assert.equal(s.document.revision,revision);
+  assert.equal((await first).ok,true);assert.deepEqual(observed,{thread:-1,worker:null});assert.equal(s.document.entities.length,2);s.undo();assert.equal(s.document.entities.length,4);s.redo();assert.equal(s.document.entities.length,2);
+ }finally{unsubscribe?.();c.destroy();}
+});
+test('G2-05 controller CF Escape during actual asynchronous retirement cannot commit',async()=>{
+ const {s,c}=handoffSession();
+ try{
+  await c.pendingAnalysis;const revision=s.document.revision,worker=c.analysisClient.worker,p=c.applyConversion();assert.equal(c.analysisClient.worker,null);
+  c.cancelTool();assert.equal((await p).cancelled,true);assert.equal(s.document.revision,revision);assert.equal(s.document.entities.length,4);assert.equal(worker.threadId,-1);
+  c.activate({options:{textMode:'skip'}});await c.pendingAnalysis;assert.notEqual(c.analysisClient.worker,worker);assert.equal((await c.applyConversion()).ok,true);
+ }finally{c.destroy();}
+});
+test('G2-05 controller CF superseding preview cannot be consumed by retired plan',async()=>{
+ const {s,c}=handoffSession();
+ try{
+  await c.pendingAnalysis;const old=c.analysisClient.worker,revision=s.document.revision,p=c.applyConversion(),next=c.analyzePreview();
+  assert.notEqual(c.analysisClient.worker,old);assert.equal((await p).cancelled,true);assert.equal(s.document.revision,revision);
+  assert.ok(await next);assert.equal((await c.applyConversion()).ok,true);assert.equal(s.document.entities.length,2);
+ }finally{c.destroy();}
+});
+test('G2-05 controller CF document mutation during worker retirement invalidates old plan',async()=>{
+ const {s,c}=handoffSession();
+ try{
+  await c.pendingAnalysis;const p=c.applyConversion();
+  s.executeCommand(new AddEntityCommand(new DxfEntity({type:'LINE',geometry:{start:point(20,20),end:point(21,20)}})));
+  const revision=s.document.revision;assert.equal((await p).cancelled,true);assert.equal(s.document.revision,revision);assert.equal(s.document.entities.length,5);
+  await c.analyzePreview();assert.equal((await c.applyConversion()).ok,true);assert.equal(s.document.entities.length,3);
+ }finally{c.destroy();}
+});
+test('G2-05 controller GF Apply during pending analysis waits then retires before mutation',async()=>{
+ const {s,c}=handoffSession();let unsubscribe;
+ try{
+  const worker=c.analysisClient.worker;let observed;
+  unsubscribe=s.subscribe(({reason})=>{if(reason==='execute')observed={thread:worker.threadId,worker:c.analysisClient.worker};});
+  const p=c.applyConversion();assert.equal(c.applyConversion(),p);assert.equal((await p).ok,true);
+  assert.deepEqual(observed,{thread:-1,worker:null});assert.equal(s.document.entities.length,2);
+ }finally{unsubscribe?.();c.destroy();}
+});

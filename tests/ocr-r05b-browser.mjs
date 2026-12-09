@@ -61,17 +61,29 @@ try{
    async function scenario(name,fn){try{await fn();console.log('OCR_R05B_BROWSER '+JSON.stringify({profile:profile.name,name,result:'PASS'}));}catch(e){failures.push({profile:profile.name,name,error:e.message});console.log('OCR_R05B_BROWSER '+JSON.stringify({profile:profile.name,name,result:'FAIL',error:e.message}));}}
    await scenario('geometry archive undo redo and continuous bound',async()=>{
     await load(page,[...ring,l(300,0,310,0),l(310,0,300,0)]);await start(page);
+    await page.evaluate(()=>{window.__ocrPreviewWorker=window.__cadCoordinator.ocrConvertController.analysisClient.worker;});
     await field(page,'circleFitTol').fill('0.08');await settled(page);
+    assert.equal(await page.evaluate(()=>window.__ocrPreviewWorker===window.__cadCoordinator.ocrConvertController.analysisClient.worker),true);
     const plan=await page.evaluate(()=>window.__cadCoordinator.ocrConvertController.plan.stats);assert.equal(plan.circles,0);assert.ok(plan.continuousDeviation.verifiedCount>=2);
     assert.match(await hud(page).innerText(),/Bound \/ verified/i);await hud(page).locator('[data-action="seg-replaceMode"][data-val="Archive"]').click();await settled(page);
+    await page.evaluate(()=>{
+     const controller=window.__cadCoordinator.ocrConvertController,session=window.__cadSession;
+     window.__ocrHandoffObservation=null;
+     const unsubscribe=session.subscribe(({reason})=>{if(reason==='execute'){window.__ocrHandoffObservation=controller.analysisClient.worker===null;unsubscribe();}});
+    });
     await action(page,'cad-ocr-apply').click();await page.waitForFunction(()=>!!window.__cadSession.document.getLayer('_OCR_RAW'));
+    assert.equal(await page.evaluate(()=>window.__ocrHandoffObservation),true);
+    await page.evaluate(()=>{delete window.__ocrPreviewWorker;delete window.__ocrHandoffObservation;});
     const n=await page.evaluate(()=>window.__cadSession.document.entities.length);assert.ok(n>34);await page.evaluate(()=>window.__cadCoordinator.undo());assert.equal(await page.evaluate(()=>window.__cadSession.document.entities.length),34);
     await page.evaluate(()=>window.__cadCoordinator.redo());assert.equal(await page.evaluate(()=>window.__cadSession.document.entities.length),n);
    });
    await scenario('mechanical lookalike review and no-op apply',async()=>{
     await load(page,[...box(0),...box(3)],[0,1,2,3,4,5,6,7]);await start(page);await textMode(page,0);
     assert.equal(await page.evaluate(()=>window.__cadCoordinator.ocrConvertController.plan.textCandidates[0].text),'00');assert.equal(await field(page,'textTranscription').inputValue(),'');
+    await page.evaluate(()=>{window.__ocrPreviewWorker=window.__cadCoordinator.ocrConvertController.analysisClient.worker;});
     await action(page,'cad-ocr-apply').click();await settled(page);assert.equal(await page.evaluate(()=>window.__cadSession.document.entities.length),8);assert.equal(await noErrors(page),'worker');
+    assert.equal(await page.evaluate(()=>window.__ocrPreviewWorker===window.__cadCoordinator.ocrConvertController.analysisClient.worker),true);
+    await page.evaluate(()=>{delete window.__ocrPreviewWorker;});
     await action(page,'cancel').click();await page.waitForFunction(()=>!window.__cadCoordinator.ocrConvertController.isToolActive());
    });
    await scenario('rotated disconnected text, native save and reopen',async()=>{
