@@ -12,6 +12,7 @@ import {
   CompositeCadCommand,
   ConvertOcrToNativeCommand,
 } from '../core/commands/cad/index.js';
+import {captureOcrRecords} from '../runtime/cad/ocr-analysis-protocol.js';
 import { analyzeOcrConversion, autoSuggestOcrOptions } from '../core/geometry/ocr-reconstruct/index.js';
 
 function resolveIds(doc, session, ctx, rawToken = null) {
@@ -144,7 +145,7 @@ export function executeModifyMacroCommand(cmdName, _args, ctx, helpers) {
       runOpts.enableHexagons=shape==='ALL'||shape==='HEX_LINES';runOpts.enableLines=shape!=='CURVES';
     }
     runOpts.replaceMode=String(opts.MODE||'').toLowerCase()==='archive-layer'?'archive-layer':'replace';
-    const plan = analyzeOcrConversion(targetEnts, runOpts);
+    const plan = analyzeOcrConversion(captureOcrRecords(targetEnts,doc), runOpts);
     if (!plan.sourceEntityIds.length || !plan.createdSpecs.length) {
       return {cadEntities:[],stats:plan.stats,warnings:plan.warnings,message:'OCR_CONVERT: '+(plan.warnings?.join(' · ')||'No fragments matched tolerances')};
     }
@@ -161,7 +162,7 @@ export function executeModifyMacroCommand(cmdName, _args, ctx, helpers) {
       cadEntities: cmd.createdEntities,
       renderModel: res.renderModel,
       stats: s,warnings:plan.warnings,
-      message: `OCR_CONVERT: ${plan.sourceEntityIds.length} frags -> ${cmd.createdEntities.length} native (-${s.reductionPct}%) [O:${s.circles} E:${s.ellipses} A:${s.arcs} H:${s.hexagons} L:${s.lines} T:${s.textLabels}]`,
+      message: `OCR_CONVERT: ${cmd.appliedSourceIds.length} frags -> ${cmd.createdEntities.length} native (-${s.reductionPct}%) [O:${s.circles} E:${s.ellipses} A:${s.arcs} H:${s.hexagons} L:${s.lines} T:${s.textLabels}]${cmd.retainedReferencedIds.length?' · Native references preserved; affected replacements retained':''}`,
     };
   }
 

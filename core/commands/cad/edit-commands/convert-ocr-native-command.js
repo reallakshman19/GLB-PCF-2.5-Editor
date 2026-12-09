@@ -9,6 +9,7 @@
  * Invariant: Does NOT import Three.js, DOM APIs, or CEG.
  */
 
+import {collectNativeInboundHandles,hasNativeInboundReference} from '../../../../formats/dxf/model/native-reference-index.js';
 import { CadCommand } from '../cad-command.js';
 import { ChangeSet, snapshotEntityState, restoreEntityState, cloneNativeValue } from '../change-set.js';
 import { DxfEntity } from '../../../../formats/dxf/model/dxf-entity.js';
@@ -34,6 +35,7 @@ export class ConvertOcrToNativeCommand extends CadCommand {
     this.archivedRecords = [];
     this.createdEntities = [];
     this._createdArchiveLayer = null;
+    this.appliedSourceIds=[];this.retainedReferencedIds=[];
   }
 
   validateOperands(document) {
@@ -54,8 +56,18 @@ export class ConvertOcrToNativeCommand extends CadCommand {
     this._createdArchiveLayer = null;
 
     const posMap = new Map(document.entities.map((e, i) => [e.id, i]));
+    // Recheck at the mutation boundary, including callers with a stale plan or
+    // direct command construction. Preserve the entire affected replacement
+    // rather than deleting a subset and leaving unaccounted geometry.
+    const inbound=collectNativeInboundHandles(document);
+    const requested=new Set(this.sourceEntityIds),referenced=new Set();
+    for(const id of requested){const e=document.entityIndex.get(id);if(e&&hasNativeInboundReference(e,inbound))referenced.add(id);}
+    this.retainedReferencedIds=[...referenced];
+    const specs=this.createdSpecs.filter(s=>s?.type&&s.sourceIds?.length&&s.sourceIds.every(id=>requested.has(id)&&posMap.has(id)&&!referenced.has(id)));
+    const accepted=new Set(specs.flatMap(s=>s.sourceIds));
+    this.appliedSourceIds=[...requested].filter(id=>accepted.has(id));
 
-    if (this.replaceMode === 'archive-layer' && this.sourceEntityIds.length > 0) {
+    if (this.replaceMode === 'archive-layer' && this.appliedSourceIds.length > 0) {
       if (!document.getLayer(this.archiveLayerName)) {
         this._createdArchiveLayer = attachLayerDefinition(document, {
           name: this.archiveLayerName,
@@ -68,7 +80,7 @@ export class ConvertOcrToNativeCommand extends CadCommand {
       }
     }
 
-    for (const id of this.sourceEntityIds) {
+    for (const id of this.appliedSourceIds) {
       const entity = document.getEntity(id);
       if (!entity || entity.state?.deleted) continue;
       const before = snapshotEntityState(entity);
@@ -88,7 +100,7 @@ export class ConvertOcrToNativeCommand extends CadCommand {
       }
     }
 
-    for (const spec of this.createdSpecs) {
+    for (const spec of specs) {
       if (!spec || !spec.type) continue;
       const layerName = String(spec.layerId || '0');
       const targetLayer = (layerName !== '0' && !document.getLayer(layerName)) ? '0' : layerName;

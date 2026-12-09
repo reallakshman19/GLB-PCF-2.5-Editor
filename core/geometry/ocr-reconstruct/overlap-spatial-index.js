@@ -1,6 +1,7 @@
 // Dynamic AABB interval hierarchy for collinear overlap candidates.
 // Bounds are kept current after union and retired records do not participate.
 // No angle bin seam, fixed grid resolution or long-segment cell explosion.
+import {OriginalAxisIndex} from './original-axis-index.js';
 export function segmentBounds(s){return [Math.min(s.s.x,s.e.x),Math.min(s.s.y,s.e.y),Math.max(s.s.x,s.e.x),Math.max(s.s.y,s.e.y)];}
 const intersects=(a,b,p)=>a[0]<=b[2]+p&&a[2]>=b[0]-p&&a[1]<=b[3]+p&&a[3]>=b[1]-p;
 const empty=()=>[Infinity,Infinity,-Infinity,-Infinity];
@@ -9,6 +10,8 @@ export class OverlapSpatialIndex{
  constructor(rows){
   this.rows=rows;this.leaves=new Array(rows.length);this.boxes=rows.map(r=>segmentBounds(r.seg));
   this.visits=0;this.candidates=0;
+  // Unit-level spatial index tests may supply only snapped geometry.
+  this.axes=rows.every(r=>r.seg.entity?.geometry?.start&&r.seg.entity?.geometry?.end)?new OriginalAxisIndex(rows):null;
   this.root=rows.length?this.build(rows.map((_,i)=>i),null):null;
  }
  build(ids,parent){
@@ -29,6 +32,11 @@ export class OverlapSpatialIndex{
  }
  query(i,pad){
   const box=this.boxes[i],out=[],stack=this.root?[this.root]:[];
+  const axisIds=this.axes?.candidates(i);
+  if(axisIds){
+   for(const j of axisIds){this.visits++;if(i!==j&&this.rows[j].alive&&intersects(this.boxes[j],box,pad))out.push(j);}
+   this.candidates+=out.length;return out.sort((a,b)=>a-b);
+  }
   while(stack.length){
    const n=stack.pop();this.visits++;
    if(!n.count||!intersects(n.box,box,pad))continue;

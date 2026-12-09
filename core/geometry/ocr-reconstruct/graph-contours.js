@@ -174,10 +174,19 @@ export function extractGeometricPaths(segments, adj, reservedFlags, opts = {}) {
     openSmoothCurves.push({segIndices:ids,pts});
   }
 
+  // Star-only junctions have no continuation beyond a second edge. Preserve
+  // the authored junction endpoint: no conic path or straight contraction
+  // across it is needed, and scanning its incidence list per spoke is quadratic.
+  const starNodes=new Set();
+  for(const [node,incident] of adj)if(incident.length>2&&incident.every(i=>{
+    const s=segments[i],other=s.ns===node?s.ne:s.ns;return adj.get(other)?.length===1;
+  }))starNodes.add(node);
+
   // 2b. Smooth curvature-peeling walk across junctions for touching ellipses/circles/arcs
   for (let i = 0; i < segments.length; i++) {
     if (used[i]) continue;
     const s0 = segments[i];
+    if(starNodes.has(s0.ns)||starNodes.has(s0.ne))continue;
     const dir0 = segDir(s0, s0.ns);
     if (dir0.len > (Number(opts.maxCurveChordLen) || 4.0)) continue; // Curves in OCR DXFs consist of short chords
 
@@ -231,6 +240,7 @@ export function extractGeometricPaths(segments, adj, reservedFlags, opts = {}) {
     const extendEnd = (fromEndNode, refAngle, pushFront) => {
       let cur = fromEndNode;
       while (true) {
+        if(starNodes.has(cur))break;
         const cands = (adj.get(cur) || []).filter((idx) => !used[idx]);
         let hit = -1, hitNextNode = -1;
         for (const cIdx of cands) {

@@ -157,7 +157,7 @@ export class CadOcrConvertController {
     this.invalidateAnalysis();
     const generation=this.analysisGeneration,context=this._context();
     if(this.options.textTranscription&&!sameOcrContext(this.transcriptionContext,context))this.clearTranscription();
-    const request={records:captureOcrRecords(this._getTargetEntities()),options:{...this.options,selectedPointSet:this.scope==='selection',selectedTextSet:this.scope==='selection'},auto,overrides};
+    const request={records:captureOcrRecords(this._getTargetEntities(),this.cadSession.document),options:{...this.options,selectedPointSet:this.scope==='selection',selectedTextSet:this.scope==='selection'},auto,overrides};
     this.analysisWarning='';
     if(!this.analysisClient){
       this.executionMode='direct';
@@ -219,7 +219,7 @@ export class CadOcrConvertController {
       created: cmd.createdEntities.length,
     });
     const s = p.stats;
-    const msg = `OCR converted ${s.sourceEntityIds?.length ?? p.sourceEntityIds.length} frags -> ${cmd.createdEntities.length} native (Circles:${s.circles}, Ellipses:${s.ellipses}, Arcs:${s.arcs}, Hex:${s.hexagons}, Lines:${s.lines}, Text:${s.textLabels})`;
+    const msg = `OCR converted ${cmd.appliedSourceIds.length} frags -> ${cmd.createdEntities.length} native (Circles:${s.circles}, Ellipses:${s.ellipses}, Arcs:${s.arcs}, Hex:${s.hexagons}, Lines:${s.lines}, Text:${s.textLabels})${cmd.retainedReferencedIds.length?' · Native references preserved; affected replacements retained':''}`;
     this.activeTool = null;
     this.onPromptChange(msg);
     return { ok: true, stats: s, createdEntities: cmd.createdEntities, renderModel: res.renderModel, message: msg };

@@ -13,6 +13,7 @@ import {partitionOptions,pathOptions,effectiveTolerance,simplifyTolerance,tolera
 import {classifyOpenPath} from './open-path-classifier.js';
 import {verifyFiniteReplacement} from './finite-deviation.js';
 import {preserveNativeSource} from './native-source-policy.js';
+import {collectNativeInboundHandles,hasNativeInboundReference} from '../../../formats/dxf/model/native-reference-index.js';
 import {analyzeSelectedText} from './selected-text.js';
 import { measureSourceDeviation } from './source-deviation.js';
 import { reconstructSelectedPoints } from './selected-points.js';
@@ -367,7 +368,11 @@ export function analyzeOcrConversion(docOrEntities,userOptions={}){
  const entities=Array.isArray(docOrEntities)?docOrEntities:(docOrEntities?.entities||[]);
  const lines=entities.filter(e=>e&&!e.state?.deleted&&e.type==='LINE');
  const points=entities.filter(e=>e&&!e.state?.deleted&&e.type==='POINT');
- const protectedLines=lines.filter(preserveNativeSource),protectedIds=new Set(protectedLines.map(e=>e.id));
+ const inbound=collectNativeInboundHandles(docOrEntities);
+ const referenced=e=>hasNativeInboundReference(e,inbound);
+ const protectedSource=e=>referenced(e)||preserveNativeSource(e);
+ const retainedReferencedCount=lines.filter(referenced).length+points.filter(referenced).length;
+ const protectedLines=lines.filter(protectedSource),protectedIds=new Set(protectedLines.map(e=>e.id));
  const {groups,retained}=partitionPlanarLines(lines.filter(e=>!protectedIds.has(e.id)));
  const opts={...DEFAULT_OCR_OPTIONS,...userOptions};
  const output=analyzePlanarPartition([],userOptions);
@@ -377,9 +382,10 @@ export function analyzeOcrConversion(docOrEntities,userOptions={}){
   if(r.spec){output.createdSpecs=[r.spec];output.sourceEntityIds=[...r.spec.sourceIds];}
   output.textCandidates=r.candidates;
   const count=lines.length+points.length;
-  Object.assign(output.stats,{inputLineCount:lines.length,inputPointCount:points.length,inputEntityCount:count,retainedPointCount:points.length,outputEntityCount:count-output.sourceEntityIds.length+output.createdSpecs.length,textLabels:r.spec?1:0,textReviewCount:r.candidates.length,retainedTextSourceCount:r.spec?0:lines.length,retainedProtectedCount:protectedLines.length+points.filter(preserveNativeSource).length,retainedNonPlanarCount:retained.length,partitionCount:groups.length,toleranceMode:opts.toleranceMode,localScaleFraction:opts.localScaleFraction,continuousDeviation:{verifiedCount:0,maxUpperBound:null},sourceDeviation:{sampleCount:0,max:null,rms:null,overTolerance:0,unmeasured:r.spec?1:0}});
+  Object.assign(output.stats,{inputLineCount:lines.length,inputPointCount:points.length,inputEntityCount:count,retainedPointCount:points.length,outputEntityCount:count-output.sourceEntityIds.length+output.createdSpecs.length,textLabels:r.spec?1:0,textReviewCount:r.candidates.length,retainedTextSourceCount:r.spec?0:lines.length,retainedProtectedCount:protectedLines.length+points.filter(protectedSource).length,retainedReferencedCount,retainedNonPlanarCount:retained.length,partitionCount:groups.length,toleranceMode:opts.toleranceMode,localScaleFraction:opts.localScaleFraction,continuousDeviation:{verifiedCount:0,maxUpperBound:null},sourceDeviation:{sampleCount:0,max:null,rms:null,overTolerance:0,unmeasured:r.spec?1:0}});
   output.stats.reductionPct=count?Number((100*(count-output.stats.outputEntityCount)/count).toFixed(1)):0;
   output.retainedNonPlanarIds=retained;output.warnings=r.reason?[r.reason]:[];
+  if(retainedReferencedCount)output.warnings.push(retainedReferencedCount+' inbound-referenced native records retained unchanged');
   return output;
  }
  for(const group of groups){
@@ -391,7 +397,7 @@ export function analyzeOcrConversion(docOrEntities,userOptions={}){
  }
  output.stats.toleranceMode=toleranceModes.includes(opts.toleranceMode)?opts.toleranceMode:'fixed';
  output.stats.localScaleFraction=opts.localScaleFraction;
- const pointResult=userOptions.selectedPointSet===true&&!lines.length&&!points.some(preserveNativeSource)?reconstructSelectedPoints(points,opts):{specs:[],retained:points.length};
+ const pointResult=userOptions.selectedPointSet===true&&!lines.length&&!points.some(protectedSource)?reconstructSelectedPoints(points,opts):{specs:[],retained:points.length};
  for(const spec of pointResult.specs){output.createdSpecs.push(spec);output.sourceEntityIds.push(...spec.sourceIds);if(spec.type==='LINE')output.stats.lines++;else if(spec.type==='CIRCLE')output.stats.circles++;else if(spec.type==='ELLIPSE')output.stats.ellipses++;}
  output.stats.inputLineCount=lines.length;
  output.stats.inputPointCount=points.length;
@@ -402,11 +408,13 @@ export function analyzeOcrConversion(docOrEntities,userOptions={}){
  output.retainedNonPlanarIds=retained;
  output.stats.retainedNonPlanarCount=retained.length;
  output.stats.partitionCount=groups.length;
- output.stats.retainedProtectedCount=protectedLines.length+points.filter(preserveNativeSource).length;
+ output.stats.retainedProtectedCount=protectedLines.length+points.filter(protectedSource).length;
+ output.stats.retainedReferencedCount=retainedReferencedCount;
  const verified=output.createdSpecs.filter(s=>s.continuousDeviation?.ok);
  output.stats.continuousDeviation={verifiedCount:verified.length,maxUpperBound:verified.length?verified.reduce((m,s)=>Math.max(m,s.continuousDeviation.upperBound),0):null};
  output.warnings=retained.length?[retained.length+' nonplanar or invalid LINE records retained unchanged']:[];
- if(output.stats.retainedProtectedCount)output.warnings.push(output.stats.retainedProtectedCount+' native records with non-reproducible attributes retained unchanged');
+ if(output.stats.retainedProtectedCount)output.warnings.push(output.stats.retainedProtectedCount+' protected native records retained unchanged');
+ if(retainedReferencedCount)output.warnings.push(retainedReferencedCount+' inbound-referenced native records retained unchanged');
  if(opts.textMode==='ocr-labels'&&!opts.selectedTextSet)output.warnings.push('Whole-drawing text recognition is review-only; use selected text scope for native labels');
  if(output.stats.textReviewCount)output.warnings.push(output.stats.textReviewCount+' unverified text candidates retained as original strokes');
  if(output.stats.retainedPathSourceCount)output.warnings.push(output.stats.retainedPathSourceCount+' original fragments retained after continuous geometry verification');

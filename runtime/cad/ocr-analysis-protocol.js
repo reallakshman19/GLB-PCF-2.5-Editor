@@ -1,14 +1,17 @@
+import {collectNativeInboundHandles,hasNativeInboundReference} from '../../formats/dxf/model/native-reference-index.js';
 import {preserveNativeSource} from '../../core/geometry/ocr-reconstruct/native-source-policy.js';
 import {analyzeOcrConversion,autoSuggestOcrOptions} from '../../core/geometry/ocr-reconstruct/index.js';
 
 // Only the authoritative geometry fields needed by reconstruction cross
 // the worker boundary. DXF raw tags, render primitives and history stay local.
 const point=p=>p?{x:p.x,y:p.y,z:p.z}:p;
-export function captureOcrRecords(entities){
+export function captureOcrRecords(entities,document=entities){
+ const inbound=collectNativeInboundHandles(document);
  return entities.filter(e=>!e.state?.deleted&&(e.type==='LINE'||e.type==='POINT')).map(e=>({
   id:e.id,type:e.type,layerId:e.layerId,space:e.space,layoutId:e.layoutId,ownerHandle:e.ownerHandle,
   style:e.style?structuredClone(e.style):undefined,
   ocrPreserveSource:preserveNativeSource(e),
+  ocrReferencedSource:hasNativeInboundReference(e,inbound),
   geometry:e.type==='LINE'?{start:point(e.geometry?.start),end:point(e.geometry?.end)}:{point:point(e.geometry?.point)}
  }));
 }
