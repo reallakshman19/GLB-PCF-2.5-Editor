@@ -9,16 +9,16 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | 560b8fa7954bbbca5d3592e8f301e56893071b8c (three tested blobs matched) |
-| Current stage | R05F — Stage 1 implementation intent |
-| Last completed stage | R05E3-C native open-curve endpoint authority, 23 targeted and 319 full native tests |
+| Reviewed HEAD | 3ee7b6fdaed5c27730ddf6cb95f856e99922cebb (14 tested blobs matched) |
+| Current stage | R05F implemented and validated; remaining memory/latency and integration review |
+| Last completed stage | R05F compact worker transport and streaming path ownership, all four production CI workflows successful |
 | Engineering | Four priority streams reconciled; incident tolerance halo and mutable mesh transport defect survive; structural locality, peak memory and shared union reuse incomplete |
-| Validation | 319/319 local; 20 clean synthetic native pairs; 4/4 private replay byte-identical; 4/4 CI passed on both revisions; 542/544 CAD, 343/343 runtime, 4/4 desktop OCR |
+| Validation | 326/326 local; 7/7 new; 18/18 complete parity; 15/15 paired workloads; 4/4 worker-native replays; CI desktop 4/4, runtime 343/343 |
 | Current blocker | None operational; review findings require correction, not new gates. Owner deferred mobile verification |
-| Exact next action | Compact OCR wire and working-state ownership; exact parity + matched worker memory measurements |
+| Exact next action | R05F-R integrated targeted review; then R05G preview/apply source/plan ownership |
 
 ### Handover in 60 seconds
-R05E3-C production 560b8fa implements open ARC/ELLIPSE WCS endpoints and rational SPLINE knot-domain endpoints, scoped read-only curve index shared by existing worker capture/analyzer/macro/transaction. 23/23 new tests, 319/319 full native suite, 20 clean synthetic native input/output pairs, four P132 byte-identical replays with exact history and zero native audit errors/repairs. IR-E3-01 validated within tested scope. Invalid/fit-only bases not inferred; no specific application diagnostic added for those, non-default OCS POLYLINE and nested occurrence context outside this correction. Conservative roundoff retention is not connectivity inference. No additional mobile check, no merge, no fresh independent reviewer. CI all four workflows passed on production and report-only successor; two CAD fixture skips and Pages publish skipped. Next R05F measured dense latency/RSS and transport ownership; then R05F-R native/desktop semantic parity. Proceed with warning.
+R05F production 3ee7b6f: compact transferable rows, streaming path proofs, lazy singleton indexes/overlap tree, shared junction evidence, compact incidence. 326/326 local native, 7/7 new, 18/18 complete baseline parity, 15/15 matched workload pairs. Dense 100k median 10.101→9.067s and 904.65→828.95 MiB process RSS; duplicate 100k memory rose 290.40→306.15 MiB. V8 input/result serialized proxy 24.99→13.99 MB /70.69→35.04 MB; not actual browser traffic or heap. Four real worker P132 exports byte-identical E3-C, history exact and clean native audit. Four exact-code CI workflows success, Windows desktop OCR 4/4, runtime 343/343. Remaining dense memory and >8s diagnostic, decode/main-thread ownership, nested block/nondefault OCS polyline and invalid-curve context limitations. Contributor SELF_REVIEW, no extra mobile verification, no merge. Next R05F-R then R05G. Proceed with warning.
 
 ## 1. Mission and engineering intent
 Preserve physical connectivity and deterministic transactions while eliminating unnecessary work during local edits at large model scale. Reuse current authority, command kernels, dependency hints and history contract; retain legacy input compatibility until callers are reconciled. Do not invent engineering dimensions, add operational gates, or change CI requirements. No merge authorization.
@@ -51,13 +51,15 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 | OCR-R05E2 exact dense endpoint/memory | P0 | VALIDATED | R05E2/E3 | 15/15 prior completed, 6/6 fresh targeted, 36/36 extra comparisons, all four CI workflows pass; residual RSS/latency R05F |
 | OCR-R05E3 post-correction review | P0 | DONE | R05E3 | 31/31 original targeted, 36/36 exhaustive, 4 native variants; new IR-E3-01 confirmed |
 | OCR-R05E3-C curved endpoint authority | P0 | VALIDATED | R05E3-C | 23/23 new, 319/319 local, 20 synthetic native pairs, 4 P132 exports; CI complete |
-| OCR-R05F compact plan transport and memory | P1 | NOT_STARTED | Proposed | 15 workloads, three dense 100k repeats, exact parity |
+| OCR-R05F compact plan transport and memory | P1 | VALIDATED | R05F | 15/15 paired workload cases, 326/326 local, 4/4 CI; residual dense memory and decode ownership R05G |
+| OCR-R05F-R integrated targeted review | P0 | NOT_STARTED | Proposed | 4 desktop workflows, 4 private outputs, 20 curved fixture pairs, >=5 falsifiers |
+| OCR-R05G preview/apply ownership | P1 | NOT_STARTED | Proposed | 15 workloads and 3 dense repeats, main-thread pack/decode and source snapshot ownership, >=5 falsifiers |
 
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
 |---|---|---|---|---|---|
 | IR-D2-01 | Defect | P0 | VALIDATED | Four cross-context authored junction cases lose two outgoing rays | Yes |
-| IR-D2-02 | Defect | P0 | INVESTIGATING | 15/15 workloads now complete; residual dense 100k latency/RSS remain R05F | Yes |
+| IR-D2-02 | Defect | P0 | INVESTIGATING | All 15 scale combinations complete, dense 100k median 9.067s/829 MiB; remaining latency/RSS R05G | Yes |
 | IR-E3-01 | Defect | P0 | VALIDATED | Open ARC/ELLIPSE/SPLINE native attachment authority, 12 positive and 8 negative native cases, worker/transaction/scope tests | Yes |
 | IR-E-01 | Defect | P0 | VALIDATED | Normal R12 Save emits unsupported LWPOLYLINE; existing explicit exporter works | Yes |
 | IR-E-02 | Defect | P0 | VALIDATED | Visible _OCR_RAW collision leaves archive visible and duplicates existing source | Yes |
@@ -529,3 +531,7 @@ Exact production 560b8fa7954bbbca5d3592e8f301e56893071b8c and report-only child 
 
 ## R05F — Stage 1 intent
 Owner authorized next production batch. Profile actual existing worker at 100k including capture, execution and result. Reduce transport cloning and unnecessary temporary state, preserve Float64 values, full metadata and exact native plan semantics, keep cancellation and synchronous macro path. Reuse existing interfaces; avoid engineering tolerance changes or new runtime caps. Compare 5 distributions x 3 sizes, three dense 100k repeats, at least 3 critical + 2 general falsifiers, native benchmark and full regression. No merge or extra mobile checks. R05E3-C all four exact-code workflows now successful.
+
+
+## OCR-R05F implementation and validation — 2026-12-09
+Stage 1 intent 852290406b7087e63df0d00f4f1c70de388c1628. Production 3ee7b6fdaed5c27730ddf6cb95f856e99922cebb; 14 changed files +207/-98, all base and tested blob hashes verified, maximum 388 lines. Newly allocated Float64/Uint32 chunked value transport with string/schema dictionaries; plain-record value semantics, not shared alias identity. Small and unsupported values retain clone path; direct fallback retains captured source records. Streaming straight-run paths and immediate proposal verification, singleton continuous-distance checks, lazy singleton endpoint/incident indexes and overlap tree, shared junction evidence copy-on-extension and primitive incidence ownership. No engineering tolerance or runtime cap changes. 7/7 new tests (5 critical, 2 general) including exact metadata/Float64, complete real worker/direct plan, independent junction anchors, finite extension, cancellation, eager/stream order, nonplain fallback. 18/18 baseline complete plan deep equality (10 size/distribution and 8 review/group-poly/fixed/local). 326/326 full native incl private, zero skips. 15/15 paired real-worker workloads complete with identical source accounting and search counters; 2 additional dense 100k runs each. Baseline dense time 9.797/10.234/10.101s vs candidate 9.385/8.906/9.067s; median 10.24% faster. RSS sampled every 50ms baseline 894.36/925.91/904.65 vs candidate 828.95/827.80/833.21 MiB, median 8.37% lower, still >8s diagnostic. Duplicate 100k memory 290.40→306.15 MiB, disclose tradeoff. Node V8 size proxy request 24988966→13989651 bytes and result 70693379→35038820, transfer allocations 13500416 and 33161216 bytes. Not measured browser network/heap; captured source snapshots and decoded object plan retained. Real worker P132 four fresh variants byte-identical to R05E3-C archive bytes, 8885 replacement/18291 archive, 1417 review strokes, 3 SPLINEs and 2286 finite proofs/mode, exact undo/redo 4/4, independent ezdxf zero errors/repairs. Private Drive package SHA256 7bb502b72febf2b744041ce4850d043eba02128e6e449d290d81100eef10dcd8, report 8ec8e83e8ec15d98231e2037ab530a039dd4af5d14f1d8a7d6c044f3a4171f87, patch efbad4b699754417b776a8b2128dc5ff94a1122c40f5f3b140696b31fc64fa89 verified. Exact production CI: Phase 48289102166, Pages package 48289102519, CAD 48289102162 (307 pass/1 private skip integrated), runtime 48289102210 (281+62 pass and Windows D-drive desktop OCR 4/4 from logs); all four success. No additional mobile checks, no production deployment claim, no merge. Next R05F-R actual integration review four desktop/four native/20 curve fixture pairs and >=5 falsifiers; then R05G compact preview/apply source/plan ownership, 15 workloads/3 dense repeats and >=5 falsifiers; prefer actual user-path validation then targeted ownership reduction to broad rewrite or more workers. Contributor self-review, independent reviewer pending.
