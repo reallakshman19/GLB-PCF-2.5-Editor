@@ -9,16 +9,16 @@
 | PR | #29, draft |
 | Branch | work/engineering-e00-e04-runtime |
 | Base | da3d65508b654a30d6d787ca9f219bb78349c164 |
-| Reviewed HEAD | 28d2790774f489a9ee1227013ed7274e913fc5bf (exact R05D1 production/test code) |
-| Current stage | OCR-R05D1 validated within scoped evidence; R05D2 independent review packet prepared |
-| Last completed stage | R05D1 native topology and rotated parallel index, actual four native exports and exact-code CI |
+| Reviewed HEAD | 89ab7988f033efbdff3fff8ab02b66cf063aafdc (production code 28d2790) |
+| Current stage | OCR-R05D2 extended review completed; R05E1/E2 corrective work proposed |
+| Last completed stage | R05D2 source-backed contributor review and extended native interoperability falsifiers |
 | Engineering | Four priority streams reconciled; incident tolerance halo and mutable mesh transport defect survive; structural locality, peak memory and shared union reuse incomplete |
-| Validation | 265/265 local DXF including private F28; CI 246 pass/1 private skip, runtime 343/343, desktop 4/4, four native audits clean |
-| Current blocker | None operational. Owner deferred mobile verification; independent edge-incidence review and arbitrary dense clouds remain |
-| Exact next action | Owner dispatch cold R05D2 Stage 1 packet to independent reviewer; retain Stage 2 evidence separately until native return |
+| Validation | Prior 265/265 local; four P132 native variants; 13/15 scale workloads completed; new 6 negative and 8 positive observations; 17 exact source blobs matched |
+| Current blocker | None operational; review findings require correction, not new gates. Owner deferred mobile verification |
+| Exact next action | R05E1: native topology context, version representation, archive resource, serialization and lifecycle; then R05E2 dense endpoint scaling |
 
 ### Handover in 60 seconds
-R05D1 production 28d2790: necessary angular/offset endpoint and overlap pruning for cardinal and rotated parallel tracks, complete-link predicate retained, preserve exact multiway junctions, non-collinear overlap attachments and explicit native branch vertices. Prior text-review lineage protected by read-only classifier evidence. 265/265 local DXF; four native variants audited, 1,278/1,278 authored branch locations present vs prior 1,072/1,278 (point presence only), 45% reduction, all 1,264 prior review strokes plus 153 more retained. Exact-head CI four workflows nominally successful; desktop 4/4; no additional mobile verification. R05D2 cold and withheld Stage 2 packets prepared in authorized separate Drive folders; no actual reviewer receipt or execution. Remaining: independent edge/ray incidence, inter-partition/unselected/protected neighbors, arbitrary dense endpoint clouds, native writer decimal precision. No merge. Proceed with warning.
+OCR-R05D1 is retained; R05D2 exposed contributor review completed, not blind independent IR. Four P132 native replays and history verified; 1,278 branch sites matched at 1.5-degree direction diagnostic, not full graph equivalence. Four cross-context junction cases lose 2 of 3 explicit rays; 16k/100k dense mixed-direction tests exceeded 8s measurement budget. Extended native tests found normal R12 Save incompatible LWPOLYLINE, visible archive-name collision, exact endpoint precision mismatch, stale layer lock/freeze lifecycle and mixed text selection risk. Existing explicit R12 export correct; 8 positive controls support targeted fixes. Source exact-code evidence and separate review archive in private Drive. No fresh full browser or mobile checks, no code edits or merge. Next: R05E1 integrated native authority/lifecycle, R05E2 exact dense optimization; preserve existing reference and lock protections. Do not assume passing CI establishes these newly falsified claims.
 
 ## 1. Mission and engineering intent
 Preserve physical connectivity and deterministic transactions while eliminating unnecessary work during local edits at large model scale. Reuse current authority, command kernels, dependency hints and history contract; retain legacy input compatibility until callers are reconciled. Do not invent engineering dimensions, add operational gates, or change CI requirements. No merge authorization.
@@ -46,10 +46,20 @@ Preserve physical connectivity and deterministic transactions while eliminating 
 | G03-D4 heterogeneous solid unions | P0 | VALIDATED | 17C | Pair/triple material volume, open tetra negative, native roundtrip and packet/renderer parity |
 | G03-E4 canonical capture and retention | P0 | IN_PROGRESS | 17D | Local 2/100, unchanged 0/10k sender; zero-retention worker Boolean; final browser + omitted retirement check pending |
 | G04-D/E, G05 and peak-work scale | P0/P1 | NOT_STARTED | 17D | Bounded native I/O, renderer ownership and measured peak work remain |
+| OCR-R05D2 extended engineering review | P0 | DONE | R05D2 | Native PR receipts 7544837721, 7545354671; verified private report and synthetic evidence |
+| OCR-R05E1 native authority and representation | P0 | NOT_STARTED | Proposed | Six confirmed defect families across E1/E2 and one text risk, see register; E1 18 native fixtures and four P132 variants |
+| OCR-R05E2 exact dense endpoint/memory | P0 | NOT_STARTED | Proposed | 15 scale combinations and repeated worst-case measurements |
 
 ## 3. Engineering item register
 | ID | Type | Priority | Status | Summary | Current PR? |
 |---|---|---|---|---|---|
+| IR-D2-01 | Defect | P0 | INVESTIGATING | Four cross-context authored junction cases lose two outgoing rays | Yes |
+| IR-D2-02 | Defect | P0 | INVESTIGATING | Dense mixed-direction endpoint 16k/100k measurements incomplete, 1k 236788 pair checks | Yes |
+| IR-E-01 | Defect | P0 | INVESTIGATING | Normal R12 Save emits unsupported LWPOLYLINE; existing explicit exporter works | Yes |
+| IR-E-02 | Defect | P0 | INVESTIGATING | Visible _OCR_RAW collision leaves archive visible and duplicates existing source | Yes |
+| IR-E-03 | Defect | P1 | INVESTIGATING | Exact shared authored endpoint changes during generated decimal serialization | Yes |
+| IR-E-04 | Defect | P1 | INVESTIGATING | Layer lock/freeze after preview leaves stale eligibility and rejects unaffected groups | Yes |
+| IR-E-05 | Risk | P1 | INVESTIGATING | Explicit mixed text selection consumes unrelated non-glyph line; refine preview and source authority | Yes |
 | ISS-001 | Defect | P0 | VALIDATED | Routine fixed-topology edits rebuild route maps and scan links/fittings | Yes |
 | IMP-001 | Improvement | P0 | VALIDATED | Share fixed-position change metadata across history and normalized index | Yes |
 | IMP-002 | Improvement | P0 | VALIDATED | Reuse exact committed history delta in worker receipt | Yes |
@@ -473,3 +483,7 @@ Exact code head CI CAD [48256113722](https://github.com/reallakshman19/GLB-PCF-2
 
 ## OCR-R05D2 — OnBoard IR packet prepared (not dispatched/executed)
 Read actual Common OnBoard IR skill, protocol, methodology, checklist and bridge/templates. Fresh reviewer Stage 1 cold packet identifies original baseline 3507304b1e84065a8b63b664d7f61b4236d94f9c, authorized original source and native return, no candidate conclusions. Stage 2 withheld separate Owner-only folder identifies exact candidate, four private outputs, evidence, known weaknesses and required three-level review (desktop UI/interoperability, native data/ownership, engineering computation), independently derive graph incidence not just point presence, five distributions × three scales, minimum 3 critical+2 general falsifiers, three native reference families. Both files verified via Drive metadata and retained within Owner-designated project path under Common root; no permissions changed. Status PREPARED, not REVIEWER_RECEIVED or REVIEW_EXECUTED. Sender is producer, self-review only; no new independent verdict or merge. Next two: (1) fresh IR Stage 1 reconstruct source model and freeze native return; (2) Stage 2 compare exact candidate and challenge at least four private variants, three native reference families, 15 scale workloads and five falsifiers; Owner reconcile integrated findings. Prefer independent semantic oracle over further producer self-certification. No additional mobile checks.
+
+
+## OCR-R05D2 extended review — 2026-12-09
+Owner requested further review and findings, no production edits. Exposed contributor SELF_REVIEW. Stage 1 receipt #issuecomment-7544631053, Stage 2 #issuecomment-7544837721, extended #issuecomment-7545354671. Exact reviewed head 89ab7988f033efbdff3fff8ab02b66cf063aafdc. New 17 exact source blob checks, actual native macro/session/command/reader/controller-layer manager tests. IR-E-01 normal AC1009 save of 32-chord ring LWPOLYLINE cannot reopen in ezdxf; explicit R12 native conversion POLYLINE succeeds. IR-E-02 visible preexisting _OCR_RAW: 5 visible vs expected 2, hidden/new archive controls pass. IR-E-03 exact endpoint incidence 3→2 after writer truncation to 10 decimal places (2.34e-11 drawing units, no material physical error claim). IR-E-04 real layer lock/freeze after preview revision unchanged, apply rejects both independent runs, no protected source loss; manual refresh safely converts unrelated run. IR-E-05 explicitly authorized mixed text selection consumes unrelated 100-unit line, no transcript retains all; risk not unauthorized mutation. Six negative observations across five new families (four defects plus one risk), eight positive controls; 11 normal-readable synthetic outputs clean and explicit R12 alternative clean. Prior IR-D2-01 context topology and IR-D2-02 dense mixed-direction scaling remain, alongside bounded P132/reference evidence. Review report and synthetic ZIP verified privately (report SHA256 1d4d26416751cdb6b05c39810a7efb477e569824454e6c5d9aa21df18a00ce0f; ZIP b9501fad0d163d34f33d54e30d9de697d565445b30162a39f93584bddbbe9e68). No fresh browser, full regression or P132 replay in extension. R05E1 18+ native fixtures, 4 P132 exports, reuse existing version/export and command authority; R05E2 15 workload combinations, 3 repeats worst cases, exact exhaustive small-input oracle. Review-only report update; no new gates, no merge.
