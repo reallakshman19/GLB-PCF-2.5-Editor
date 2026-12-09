@@ -729,3 +729,7 @@ Next: IR-S2-C3 reconcile four DXF export branches, ARC OCS/INSERT resources/GUID
 
 ### Exact-head CI reconciliation update
 Final reconciled code/test revision bdbb463: runtime job 148523918580 passed 320/320 primary and 62/62 secondary, all six C2 tests plus both updated historical split/reroute tests passed, independent DXF physical mesh step successful (runtime job success); CAD, Phase and Pages workflows successful. Windows job in_progress / pending. No claim of new C2-specific browser workflow coverage.
+
+
+## IR-S2-C3 / D — Stage 1 engineering intent (2026-12-09)
+Owner authorized next two packages. Baseline report head b22b861e5a67b583d6637f34e146e9adda727f39. Preserve native byte-backed CAD Save authority; unify generated DXF through engineering snapshot worker and existing entity writers. Correct ARC OCS, closed circles, GUIDEs as explicit 3D polyline approximation (not invented spline), no dangling block INSERT if definition absent, no fabricated text/proxy geometry. Preserve explicit warnings and editable project. D: measured existing local command, route delta and publication against 2 distributions x 5 sizes x 3 seeds, with analytical length, identity, recovery and memory evidence; distinguish runtime CI, isolated tests and full GUI. No universal CAD fidelity or arbitrary Boolean claim; no new gates, mocks, merge or speculative caches. Existing workreport retained.
