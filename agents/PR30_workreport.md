@@ -1,4 +1,4 @@
-# CAT-01 catalogue consolidation — Stages 1–2
+# CAT-01/CAT-02 catalogue consolidation and designer UX
 ## 0. PR Mission Control
 | Item | Current |
 |---|---|
@@ -7,38 +7,42 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | f45779eed3d18d51266729ea09c81a988b0746fb (tested production revision; report commit follows) |
+| Current HEAD | e332b60a693f9e5d360331aea7e0ed9679b194b9 (latest code/test revision; report commit follows) |
 | PR status | Draft OPEN |
-| Current stage | 3 — CAT-01A runtime verified, browser pending |
-| Last completed stage | 2 — draft and report rename |
-| Engineering status | CAT-01A implemented; CAT-01B not started |
-| Exact next action | Verify exact-head browser job, then connect pinned PCD packs and unify lookup consumers |
+| Current stage | 5 — CAT-01B source verified; CAT-02 implementation and exact-head browser matrix |
+| Last completed stage | 4 — source reconciliation and initial Windows regression |
+| Engineering status | CAT-01B source tests pass; CAT-02 implemented, new browser matrix not yet proven |
+| Exact next action | Read run 48481731278 actual job logs; fix any failing CAT02_CASE; proceed CAT-03 preview/replacement |
 ### Handover in 60 seconds
-CAT-01A exact authority and manual-preserving suggestions implemented; 65 catalogue cases and 388 cumulative engineering tests, 62 solid geometry tests passed. Windows D-drive browser job pending at observation. Current legacy data and CEG PHASE4 remain; highest risk is mixed nominal-size units and upstream row ambiguity. Next: CAT-01B versioned PCD data and consumer mapping, then CAT-02 contextual inspector. No merge without approval.
+Owner instructed ‘ok next 2’. PCD canonical runtime snapshot contains 13,022 unique rows across nine families. 74/74 source + 388/388 engineering + 62/62 geometry passed at 0e53317; Windows step also passed. Latest e332b60 adds import provenance falsifiers and 60 planned real-browser scenarios. New source step passed; final browser evidence pending. Highest remaining risk: selected geometry and source record consistency at insertion/replace/export. Next read exact job logs, fix observed issues, then CAT-03. No merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
 | Work item | Priority | Status | Stage | Evidence |
 |---|---|---|---|---|
 | Exact resolution | P0 | VALIDATED | 3 | 65/65 catalogue tests, runtime job 148920890478 |
-| PCD catalogue integration | P0 | NOT_STARTED | 4 | 9-family upstream manifest inspected; integration pending |
-| UI context and inspector | P1 | DEFERRED | 1 | CAT-02 |
+| PCD catalogue integration | P0 | VALIDATED | 4 | 74/74 source tests, 13,022 unique IDs, job 148928901801 |
+| UI context and inspector | P1 | IMPLEMENTED | 5 | Actual shell, selection, right click and catalogue integrated; new matrix pending |
 ## 3. Engineering Item Register
 | ID | Type | Priority | Status | Summary | Current PR? |
 |---|---|---|---|---|---|
 | ISS-001 | defect | P0 | VALIDATED | incompatible ranked record removed as dimension authority | Yes |
-| ISS-002 | defect | P0 | INVESTIGATING | old PHASE4 data default | Yes |
-| ISS-003 | defect | P0 | INVESTIGATING | separate resolution paths | Yes |
-| ISS-004 | usability | P1 | DEFERRED | schema exposed in routine workflow | CAT-02 |
-| ISS-005 | usability | P1 | DEFERRED | project material registry requires manual identity | CAT-02 |
-| ISS-006 | usability | P1 | DEFERRED | context menu lacks shared properties | CAT-02 |
+| ISS-002 | defect | P0 | IMPLEMENTED | Browser UXML and designer use pinned snapshot; legacy synchronous UXML API retained | Yes |
+| ISS-003 | defect | P0 | IMPLEMENTED | Designer HUD, auto fitting and async UXML share strict source resolver; PCF and legacy sync path remain | Yes |
+| ISS-004 | usability | P1 | IMPLEMENTED | project schema moved to collapsible Project settings | Yes |
+| ISS-005 | usability | P1 | IMPLEMENTED | select existing project material in contextual inspector; exact-grade upstream ASME authority still absent | Yes |
+| ISS-006 | usability | P1 | IMPLEMENTED | piping context/double click + native CAD Properties entry | Yes |
 | RISK-007 | risk | P0 | IMPLEMENTED | resolver supplies no incompatible record; downstream manual geometry still needs end-to-end verification | Yes |
 | RISK-008 | risk | P0 | INVESTIGATING | nominal size unit identity and incomplete query ambiguity | Yes |
 | DEC-001 | decision | P0 | VALIDATED | ranked alternatives separate from exact authority; manual path remains | Yes |
 | ISS-009 | defect | P1 | ACCEPTED | masterdb record contract drops some normalized flange/valve geometry fields | CAT-01B |
-| RISK-010 | risk | P0 | INVESTIGATING | upstream public exact index 10,780 entries differs from PipeTools 13,022 manifest rows; verify canonical precedence and ambiguity | CAT-01B |
-| RISK-011 | risk | P0 | ACCEPTED | old CEG derives default WN/RF without explicit identity | CAT-01B |
+| RISK-010 | risk | P0 | VALIDATED | 10,780 public entries = 8,959 IDs + 1,821 repeats; 4,064 runtime-only IDs; 1 public-only unresolved gasket. Use canonical runtime dataset | Yes |
+| RISK-011 | risk | P0 | IMPLEMENTED | browser import requires explicit nominal or record ID; existing dimensions and previous revision retained | Yes |
 | ISS-012 | defect | P1 | IMPLEMENTED | custom catalogue add initialized arbitrary size and zero mass/dimensions; now blank | Yes |
+| RISK-013 | risk | P0 | IMPLEMENTED | attached source selection must retain route nominal size, class and schedule; reject conflicting exact match, manual remains | Yes |
+| IMP-014 | improvement | P1 | ACCEPTED | live preview, replacement and alias/ranked search | CAT-03 |
+| QST-015 | question | P1 | DEFERRED | exact ASME grade library; upstream only has project materials / incomplete grade identity | Follow-up |
+| RISK-016 | risk | P0 | ACCEPTED | PCF, legacy synchronous UXML, all exchange fields and geometry fidelity need cross-view validation | CAT-04 |
 ## 4. Planned falsifiers
 Critical: wrong size/rating; missing schedule/ambiguous record; wrong branch/end/angle. General: no match retains suggestions without dimensions; exact match remains stable and cache updates on data replacement. Runtime and cross-view tests pending.
 ## 5. Stage log
@@ -49,3 +53,10 @@ Stage 2: draft PR #30 established; work report renamed to agents/PR30_workreport
 ### Stage 3 — CAT-01A
 Production revision f45779eed3d18d51266729ea09c81a988b0746fb. New test suite tests/engineering-cat01-resolver.smoke.mjs runs actual application store, 27 existing seed rows (not current upstream PCD validation). 27 positive exact identities, 27 negative sizes, 6 other incompatible keys, 3 ambiguity/incomplete/contradiction, 1 stale/manual override, 1 cache replacement = 65/65. Existing runtime workflow run 48478798198 job 148920890478: 388/388 engineering cumulative; 62/62 geometry batch; independent DXF roundtrip step succeeded. Phase Gates, Pages packaging and CAD contract checks completed successfully at code revision; browser job 148920890788 in progress at last check. No D: access from chat container and git network resolution unavailable locally; remote Windows job used. No claims of current PCD integration, full browser completion or geometry export fidelity. Source links: https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48478798198/job/148920890478 and https://github.com/reallakshman19/PipeComponentData/tree/85e2c1ae0c49703ebbe3e23ae42942852d24ba7d.
 Next CAT-01B: pinned 9-family snapshot, reconcile 13,022 vs 10,780 index, unit-aware identity, exact source and consumer mapping. CAT-02: shared inspector, double-click and context menu with native CAD handling; 48 browser cases. No merge.
+
+### Stage 4 — CAT-01B, verified source integration
+Pinned upstream 85e2c1ae0c49703ebbe3e23ae42942852d24ba7d, source generated in CI/Pages by tools/sync-pcd-catalogue.mjs. Local developers: clone upstream into .pcd-upstream, check out exact pin, run node tools/sync-pcd-catalogue.mjs .pcd-upstream. Nine family packs, lazy loading and source hashes; no manually maintained duplicate engineering table. Counts PIPE 489, VALVE 974, FLANGE 898, FITTING 6165, GASKET 675, LINE_BLANK 442, SUPPORT 2, REDUCER 3208, OLET 169. Public index 10,780 entries / 8,959 unique / 1,821 duplicates; intersection 8,958; runtime-only 4,064; public-only GASKET|RTJ|UNKNOWN|UNKNOWN|RTJ. Initial test 73/74 failed raw-versus-unique assertion; fixed actual set reconciliation, no source rows removed. Runtime job 148928901801 at 0e533178552a14c121e16e8d692af81d849f588b: 74/74 source + 388/388 engineering + 62/62 geometry. Windows job 148928901387, actual D-drive Chromium step succeeded. All four workflows completed successfully at that revision. Evidence https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48481180343 .
+Critical falsifiers verified: wrong DN cannot resolve (60 sampled rows + pipe); explicit NPS/DN matches same record; partial source retains unknown wall/mass. General falsifiers: snapshot counts/identity/hash for 9 families; no unloaded fallback and stale source cleared while manual dimensions retained. Latest import tests additionally exercise preserved dimensions/ports and existing revision. Source adapter uses upstream canonical records and downstream strict resolver rather than directly invoking older public lookup facade. No claim that all nine families are geometrically modelled: six supported insertion component types, other records browse-only. No code changes to upstream database.
+### Stage 5 — CAT-02 implemented
+Shared compact inspector with direct class/material/insulation/tag-note, existing route command and undo pathway, collapsible advanced properties/connections, project material and property definitions grouped. Piping single/double/right click uses real hit picking; native CAD nontext double click and Properties context entry use existing inspector; text editing preserved. Catalogue source modal family/type/size/text filters, source inspection and insertion. No fabricated grade library, no claim of smart alias ranking or live preview/replacement yet. Added 48 repeated click/double/right scenarios on two authored pipes in both 2D and 3D plus right-drag, scoped edit/undo, nine-family browse and source valve insertion = 60 planned cases. Latest code e332b60a693f9e5d360331aea7e0ed9679b194b9, exact run 48481731278; expanded source step passed, new browser matrix pending at observation. https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48481731278 . Browser case count is planned, not pass count. No merge.
+Next 1: verify CAT-02 exact-head browser matrix and fix actual defects, then CAT-03 context-aware insertion/replacement: 6 supported component types, 30 geometry/port compatibility scenarios, search alias/index mapping. Prefer existing route transactions over new engine. Next 2: CAT-04 exchange/ownership: PCF/UXML/DXF/GLB 4 format paths, 24 roundtrip comparisons across 6 component types. Prefer shared source provenance and existing exporters over independent geometry reconstruction. Owner approval required for merge.
