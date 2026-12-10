@@ -163,10 +163,23 @@ export function registerDefaultRouteHandlers() {
   });
   registerCommandHandler(CommandTypes.DELETE_COMPONENT, (state, command) => modelPatch(state, [...(state.model?.routes || [])], (state.model?.components || []).filter((item) => item.id !== command.payload.id), command.payload.routeId || state.selection?.activeRouteId || null, command.type));
   registerCommandHandler(CommandTypes.AUTO_BEND, (state, command) => {
-    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = ensureRouteFlags(clone(route)), candidate = routeBendCandidate(nextRoute, command.payload.nodeId);
+    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = ensureRouteFlags(clone(route));
+    const retry=command.payload.nodeId;if(retry&&(state.model.components||[]).some(c=>c.id===`route:${route.id}:auto-bend:${retry}`&&c.attributes?.['ENGINEERING-PLACEMENT-STATUS']==='UNRESOLVED'))nextRoute.convertedBendNodes=nextRoute.convertedBendNodes.filter(id=>id!==retry);
+    const candidate = routeBendCandidate(nextRoute, retry);
     if (!candidate) throw new Error('No eligible bend conversion candidate found');
     const sourceWarning=sourceBendWarning(nextRoute,candidate,command.payload.resolved||{},command.payload,state.model);
-    if(sourceWarning)return {diagnostics:{...state.diagnostics,networkWarnings:[sourceWarning]}};
+    if(sourceWarning){
+      // Preserve a dimensionless manual request as an authored, unresolved
+      // occurrence. Do not cut either pipe or manufacture an elbow radius.
+      const p=command.payload,missing=!p.resolved?.id&&sourceWarning.includes('Bend tangent unavailable');
+      if(!missing)return {diagnostics:{...state.diagnostics,networkWarnings:[sourceWarning]}};
+      const id=`route:${route.id}:auto-bend:${candidate.nodeId}`,component=normalizeInlineComponent({...p,id,component:'ELBOW',routeId:route.id,nodeId:candidate.nodeId,point:candidate.cornerPoint,ep1:null,ep2:null,cp:null},state);
+      component.attributes['ENGINEERING-PLACEMENT-STATUS']='UNRESOLVED';component.attributes['ENGINEERING-WARNING']=sourceWarning;component.metadata.warnings=[sourceWarning];
+      // A single authored unresolved occurrence replaces the schematic corner;
+      // the original two pipe spans and their identities are unchanged.
+      nextRoute.convertedBendNodes.push(candidate.nodeId);nextRoutes[index]=nextRoute;
+      const patch=modelPatch(state,nextRoutes,(state.model.components||[]).filter(x=>x.id!==id).concat(component),route.id,command.type);patch.diagnostics.networkWarnings=[sourceWarning];return patch;
+    }
     if (!nextRoute.convertedBendNodes.includes(candidate.nodeId)) nextRoute.convertedBendNodes.push(candidate.nodeId);
     const payload = buildAutoBendPayload(nextRoute, candidate, command.payload.resolved || {}, command.payload), component = normalizeInlineComponent(payload, { model: state.model, selection: state.selection });
     const prevSegIndex = nextRoute.segments.findIndex((seg) => seg.id === candidate.prevSegId), nextSegIndex = nextRoute.segments.findIndex((seg) => seg.id === candidate.nextSegId);

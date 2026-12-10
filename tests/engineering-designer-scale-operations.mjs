@@ -1,0 +1,44 @@
+// Production renderer, catalogue, worker transactions and full-model export.
+import {toThree} from '../geometry/pipe-geometry.js';
+import {catalogueReplacement} from '../data/catalogue/replacement.js';
+import {createDiscoveryIndex} from '../data/catalogue/discovery.js';
+import {EngineeringProjectClient} from '../runtime/engineering/project-client.js';
+import {parsePcfText} from '../js/vendor/parsePcfText.js';
+import {normalizePcfModel} from '../js/vendor/normalizePcfModel.js';
+const stats=a=>{const v=[...a].sort((a,b)=>a-b);return {n:v.length,p50:v[Math.ceil(v.length*.5)-1],p95:v[Math.ceil(v.length*.95)-1],max:v.at(-1)};};
+const require=(v,m)=>{if(!v)throw Error(m);};
+export async function runDesignerScaleOperations({shell,engine:e,renderer:r,count,samples,library,valve,probe}){
+ const now=()=>performance.now(),frame=()=>new Promise(requestAnimationFrame),out=[],rid=e.getRoutes()[0].id,other=e.getRoutes()[1],pipeId='route:'+rid+':seg:s100',fittingId='designer-scale-fitting';
+ await probe('beforeDesigner');const timings={pick:[],search:[],preview:[],replace:[],export:[]};
+ r.applyVisualProfile('draft2d');r.setView('plan');
+ const p=e.getDerivedComponents().find(c=>c.id===pipeId),v=toThree(p.geometry.origin),THREE=r.getThree(),center=new THREE.Vector3(v.x,v.y,v.z);
+ r.fitBox(new THREE.Box3(center.clone().addScalar(-1),center.clone().addScalar(1)),.04,{preserveOrientation:true});r.renderNow();r._camera.updateMatrixWorld(true);
+ for(let i=0;i<samples;i++){const ndc=r.projectWorldToNdc(v.x,v.y,v.z),t=now(),hit=r.pick(ndc.x,ndc.y);timings.pick.push(now()-t);require(hit?.comp?.id===pipeId,'Scale real renderer pick mismatch '+hit?.comp?.id);r.highlight(hit.mesh);}
+ out.push('renderer pick');
+ const valves=await library.loadFamily('VALVE'),flanges=await library.loadFamily('FLANGE'),index=createDiscoveryIndex(valves);
+ for(let i=0;i<samples;i++){const t=now(),rows=index({text:'gate class 150 raised face',size:'DN 100'});timings.search.push(now()-t);require(rows.length,'Scale catalogue search empty');}out.push('catalogue lookup');
+ const candidates=valves.filter(x=>x.size==='100'&&x.length>0&&x.length<600&&x.subtype==='GATE');
+ valve=valve?.length>0&&valve.length<600?valve:candidates[0];const flange=flanges.find(x=>x.size==='100'&&x.subtype==='WN'&&x.length>0&&x.length<600&&Math.abs(x.length-valve?.length)>1e-6);
+ require(valve&&flange,'Real dimensioned valve and flange records required');
+ const attrs={ROUTE_ID:rid,ENGINEERING_ATTACHMENT_ID:fittingId,SIZE:'100'},fields=catalogueReplacement(valve,{type:'VALVE',attributes:attrs}).payload.fields;
+ let t=now();await e.executePrepared([{type:'INSERT_PIPE_ATTACHMENT',payload:{...fields,component:'VALVE',routeId:rid,id:fittingId,segmentId:'s100',stationMm:500}}]);const insertMs=now()-t;out.push('hosted source insertion');
+ require(e.getRoutes()[0].engineering.some(x=>x.id===fittingId&&x.ports?.runIn&&x.ports?.runOut),'Scale insertion lost physical ports');
+ for(let i=0;i<samples;i++){
+  const target=i%2?valve:flange,current=e.getRoutes()[0].engineering.find(x=>x.id===fittingId),replacement=catalogueReplacement(target,{type:current.type,attributes:attrs}).payload;
+  const cmd={type:'REPLACE_PIPE_FITTING',payload:{...replacement,placementMode:'centre'}};
+  t=now();const preview=await e.previewFitting(cmd);timings.preview.push(now()-t);require(preview.geometryStatus==='SPAN_MATCHED','Scale preview unresolved '+preview.warnings.join('; '));
+  t=now();await e.executePrepared([cmd]);timings.replace.push(now()-t);
+  require(e.getRoutes()[1]===other&&e.getRoutes()[0].engineering.find(x=>x.id===fittingId).payload.catalogueRecordId===target.id,'Replacement changed unrelated route or lost identity');await frame();
+ }
+ out.push('physical replacement preview','worker replacement');await probe('afterReplacement');
+ require(await e.undoAsync(),'Scale undo missing');require(e.getRoutes()[0].engineering.find(x=>x.id===fittingId).payload.catalogueRecordId===flange.id,'Scale undo lost prior source');require(await e.redoAsync(),'Scale redo missing');out.push('undo and redo');
+ const client=new EngineeringProjectClient({timeoutMs:120000});
+ try{
+  // Full native PCF export is materially heavier than edits. Three measured
+  // samples per size, not a fabricated P95 from a single run.
+  for(let i=0;i<3;i++){t=now();const result=await client.export('pcf',{model:e.getState().model});timings.export.push(now()-t);require(result.text?.length>0,'Native export empty');if(i===2){const parsed=normalizePcfModel(parsePcfText(result.text)).components;require(parsed.filter(x=>x.type==='PIPE').length===count+1,'Native export lost pipe spans');require(parsed.some(x=>x.attributes?.['CATALOGUE-RECORD-ID']===valve.id),'Native export lost replaced source identity');}}
+  out.push('full model native PCF export and parse');
+  t=now();const serialized=await client.serialize(e.getState()),parsed=await client.parse(serialized);const saveReloadMs=now()-t;require(parsed.project.model.routes[0].engineering.some(x=>x.id===fittingId&&x.payload.catalogueRecordId===valve.id),'Worker project reopen lost fitting');out.push('project serialize and reopen');
+  await probe('afterNativeAndProject');return {workflows:out,insertMs,saveReloadMs,pick:stats(timings.pick),search:stats(timings.search),preview:stats(timings.preview),replace:stats(timings.replace),export:{n:timings.export.length,samplesMs:timings.export,max:Math.max(...timings.export)}};
+ }finally{client.dispose();}
+}

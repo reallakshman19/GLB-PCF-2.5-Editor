@@ -1,6 +1,6 @@
-import {setEngineeringProperty} from './engineering-properties.js';
+import {setEngineeringProperty,MATERIAL_TRACE_FIELDS} from './engineering-properties.js';
 const own=(o,k)=>Object.hasOwn(o||{},k);
-const fields=['size','schedule','odMm','wallThicknessMm','pipingClass','rating','material','insulation','insulationThickness','isonote','materialDensityKgM3','fluid','fluidDensityKgM3','fluidFillFraction','insulationDensityKgM3'];
+const fields=[...MATERIAL_TRACE_FIELDS,'size','schedule','odMm','wallThicknessMm','pipingClass','rating','material','insulation','insulationThickness','isonote','materialDensityKgM3','fluid','fluidDensityKgM3','fluidFillFraction','insulationDensityKgM3'];
 export function specificationValues(source={}){
  const out={};
  for(const k of fields)if(own(source,k)&&source[k]!==undefined&&source[k]!==null&&source[k]!=='')setEngineeringProperty(out,k,source[k]);
@@ -10,7 +10,7 @@ export function specificationValues(source={}){
 export function effectiveSpecification(base={},local={}){
  const result={...base,...local,custom:{...base.custom,...local.custom}};
  if(['size','schedule'].some(k=>own(local,k)&&local[k]!==base[k]))for(const k of ['odMm','wallThicknessMm'])if(!own(local,k)&&!own(local.custom,k)){result[k]=null;delete result.custom[k];}
- for(const [identity,density] of [['material','materialDensityKgM3'],['insulation','insulationDensityKgM3'],['fluid','fluidDensityKgM3']])if(own(local,identity)&&local[identity]!==base[identity]&&!own(local,density))delete result[density];return result;
+ for(const [identity,density] of [['material','materialDensityKgM3'],['insulation','insulationDensityKgM3'],['fluid','fluidDensityKgM3']])if(own(local,identity)&&local[identity]!==base[identity]&&!own(local,density))delete result[density];if(own(local,'material')&&local.material!==base.material)for(const k of MATERIAL_TRACE_FIELDS)if(!own(local,k))delete result[k];return result;
 }
 export function assignSpecification(route,template,{retain=true}={}){
  const next={...route};
@@ -26,8 +26,8 @@ export function setRouteSpecificationProperty(route,key,value){
   const target=route.specTemplateId?(route.specOverrides||={}):(route.spec||={});
   for(const k of ['odMm','wallThicknessMm']){setEngineeringProperty(target,k,null);target[k]=null;}
  }
- if(!route.specTemplateId){const spec=route.spec||={};if(key==='material'&&spec.material!==value)delete spec.materialDensityKgM3;if(key==='insulation'&&spec.insulation!==value)delete spec.insulationDensityKgM3;if(key==='fluid'&&spec.fluid!==value)delete spec.fluidDensityKgM3;setEngineeringProperty(spec,key,value);return;}
- route.specOverrides||={};if(key==='material'&&route.spec.material!==value)delete route.specOverrides.materialDensityKgM3;if(key==='insulation'&&route.spec.insulation!==value)delete route.specOverrides.insulationDensityKgM3;if(key==='fluid'&&route.spec.fluid!==value)delete route.specOverrides.fluidDensityKgM3;setEngineeringProperty(route.specOverrides,key,value);
+ if(!route.specTemplateId){const spec=route.spec||={};if(key==='material'&&spec.material!==value){delete spec.materialDensityKgM3;for(const k of MATERIAL_TRACE_FIELDS)delete spec[k];}if(key==='insulation'&&spec.insulation!==value)delete spec.insulationDensityKgM3;if(key==='fluid'&&spec.fluid!==value)delete spec.fluidDensityKgM3;setEngineeringProperty(spec,key,value);return;}
+ route.specOverrides||={};if(key==='material'&&route.spec.material!==value){delete route.specOverrides.materialDensityKgM3;for(const k of MATERIAL_TRACE_FIELDS)route.specOverrides[k]=null;}if(key==='insulation'&&route.spec.insulation!==value)delete route.specOverrides.insulationDensityKgM3;if(key==='fluid'&&route.spec.fluid!==value)delete route.specOverrides.fluidDensityKgM3;setEngineeringProperty(route.specOverrides,key,value);
  route.spec=effectiveSpecification(route.specBase,route.specOverrides);
 }
 export function prepareSpecificationTransaction(capture){

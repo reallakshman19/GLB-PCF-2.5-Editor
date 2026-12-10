@@ -35,6 +35,8 @@ function autoFit(kind, args, ctx, apply) {
     rating: opts.RATING || opts.CLASS,
     angle: numericOption(opts.ANGLE),
     length: numericOption(opts.LENGTH),
+    radiusMm: numericOption(opts.RADIUS_MM),
+    centerToEnd: numericOption(opts.CENTER_TO_END),
     branchLength: numericOption(opts.BRANCH_LENGTH || opts.BRANCHLENGTH),
     provenance: opts.PROVENANCE || 'macro-route-auto-fit',
     matchKey: opts.MATCHKEY || opts.MATCH_KEY,
@@ -44,7 +46,7 @@ function autoFit(kind, args, ctx, apply) {
   const components = Array.isArray(result) ? result : (routeEngine.getInlineComponents?.() || routeEngine.getState?.()?.model?.components || []);
   return {
     ...routeEditResult(kind, {
-      message: `${kind} applied${nodeId ? ` at node ${nodeId}` : ''}`,
+      message: (routeEngine.getState?.()?.diagnostics?.networkWarnings||[]).length?`${kind}: ${(routeEngine.getState().diagnostics.networkWarnings).join('; ')}`:`${kind} applied${nodeId ? ` at node ${nodeId}` : ''}`,
       routeId,
       nodeId,
       routeSnapshot: routeSnapshot(routeById(routeEngine, routeId)),

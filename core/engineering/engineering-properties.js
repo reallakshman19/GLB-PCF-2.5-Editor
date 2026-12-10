@@ -1,13 +1,15 @@
 import {PHYSICAL_DIMENSION_FIELDS} from './physical-dimensions.js';
 const physical=new Set([...PHYSICAL_DIMENSION_FIELDS,'odMm','valveProfile','valveSections','valveTrimSections','valveSectionClockDeg','flangeBoltClockDeg','supportProfile','supportAssemblySections','supportPrismVertices','supportPrismHoles','supportSolidParts','supportPlateOffsetMm','supportPlateAzimuthDeg']);
 // Shared engineering attributes; class is not the same as pressure rating.
-const fields={size:'SIZE',schedule:'SCHEDULE',pipingClass:'PIPING-CLASS',material:'MATERIAL',
+export const MATERIAL_TRACE_FIELDS=Object.freeze(['materialSpecification','materialSpecificationEdition','materialGrade','materialProductForm','materialCondition','materialSource','materialLocator','materialAuthority']);
+const fields={materialSpecification:'MATERIAL-SPECIFICATION',materialSpecificationEdition:'MATERIAL-SPECIFICATION-EDITION',materialGrade:'MATERIAL-GRADE',materialProductForm:'MATERIAL-PRODUCT-FORM',materialCondition:'MATERIAL-CONDITION',materialSource:'MATERIAL-SOURCE',materialLocator:'MATERIAL-LOCATOR',materialAuthority:'MATERIAL-AUTHORITY',size:'SIZE',schedule:'SCHEDULE',pipingClass:'PIPING-CLASS',material:'MATERIAL',
   insulation:'INSULATION-SPEC',insulationThickness:'INSULATION-THICKNESS',rating:'RATING',isonote:'ISONOTE',materialDensityKgM3:'MATERIAL-DENSITY-KG-M3',fluid:'FLUID',fluidDensityKgM3:'FLUID-DENSITY-KG-M3',fluidFillFraction:'FLUID-FILL-FRACTION',insulationDensityKgM3:'INSULATION-DENSITY-KG-M3',dryMassKg:'DRY-MASS-KG'};
 export function engineeringAttributes(spec={},overrides={}){
   const values={...spec,...overrides},out={};
   if(!Object.hasOwn(overrides,'dryMassKg'))delete values.dryMassKg;
   // Densities are material/medium-specific, not generic defaults.
   for(const [identity,density] of [['material','materialDensityKgM3'],['insulation','insulationDensityKgM3'],['fluid','fluidDensityKgM3']])if(Object.hasOwn(overrides,identity)&&overrides[identity]!==spec[identity]&&!Object.hasOwn(overrides,density))delete values[density];
+  if(Object.hasOwn(overrides,'material')&&overrides.material!==spec.material)for(const k of MATERIAL_TRACE_FIELDS)if(!Object.hasOwn(overrides,k))delete values[k];
   for(const [key,attribute] of Object.entries(fields))if(values[key]!==undefined&&values[key]!=='')out[attribute]=values[key];
   for(const [key,value] of Object.entries({...spec.custom,...overrides.custom}))if(!['SOURCE','ROUTE_ID','SEGMENT_ID','ENGINEERING_ATTACHMENT_ID','TYPE','SUPPORT-KIND','SUPPORT-NAME','PIPELINE-REFERENCE','__proto__','constructor','prototype'].includes(key)&&!Object.values(fields).includes(key))Object.defineProperty(out,key,{value,enumerable:true,writable:true,configurable:true});
   return out;

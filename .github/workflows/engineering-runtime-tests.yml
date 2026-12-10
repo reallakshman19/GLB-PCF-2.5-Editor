@@ -76,7 +76,7 @@ jobs:
         shell: pwsh
         run: |
           $deps = Join-Path $env:RUNNER_TEMP "engineering-browser-deps"
-          npm install --prefix $deps --no-save --ignore-scripts --no-audit --no-fund three@0.160.0 playwright@1.59.1
+          npm install --prefix $deps --no-save --ignore-scripts --no-audit --no-fund three@0.160.0 playwright@1.59.1 gltf-validator@2.0.0-dev.3.10
           "ENGINEERING_TEST_DEPS=$deps" >> $env:GITHUB_ENV
           $browserPath = Join-Path $env:RUNNER_TEMP "engineering-chromium"
           $env:PLAYWRIGHT_BROWSERS_PATH = $browserPath

@@ -5,7 +5,7 @@ function read(row,key,group='dimensions'){
  const value=row[group]?.[key]??row[key];
  if(value&&typeof value==='object'){
   if(['UNAVAILABLE','PROJECT_DEFAULT','MISSING_DIMENSION'].includes(value.basis))return null;
-  if(value.unit&&value.unit!==(group==='weights'?'kg':'mm')&&!['angleDeg','boltCount'].includes(key))return null;
+  if(value.unit&&value.unit!==(key==='weightKgPerM'?'kg/m':group==='weights'?'kg':'mm')&&!['angleDeg','boltCount'].includes(key))return null;
   return numeric(value.value);
  }
  if(['UNAVAILABLE','PROJECT_DEFAULT','MISSING_DIMENSION'].includes(row.valueBasis?.[key]))return null;
@@ -54,7 +54,20 @@ export function projectCatalogueRow(row,family,nominals,revision){
   r.valveBoreMm=read(row,'boreMm');
  }
  r.weight=component==='VALVE'?first(row,r.endType==='BW'?['buttWeldKg','weightKg']:['weightKg','rfRtjKg','waferKg'],'weights'):read(row,'weightKg','weights');
- r.fieldSources={};for(const [field,key] of Object.entries({odMm:component==='REDUCER'?'largeEndOdMm':'odMm',wallThicknessMm:'wallMm',reducerSmallOdMm:'smallEndOdMm',reducerSmallWallThicknessMm:'smallEndWallThicknessMm'})){if(r[field]!=null&&read(row,key)===r[field])r.fieldSources[field]={recordId:r.id,revision:r.revision,source:r.source,sourceRow:r.sourceRow,sourceColumn:key,basis:'SOURCE_DIMENSION'};}
+ // Record the actual source field selected, not a guessed column or grade.
+ const fields={odMm:['odMm'],wallThicknessMm:['wallMm'],weightKgPerM:['weightKgPerM'],centerToEnd:['centerToEndMm'],runCenterToEnd:['centerToEndMm'],branchCenterToEnd:['branchCenterToEndMm'],branchOdMm:['branchOdMm'],flangeOdMm:['flangeOdMm'],flangeThicknessMm:['flangeThicknessMm'],flangeBoltCircleMm:['pcdMm'],flangeBoltCount:['boltCount'],flangeBoreMm:['boreMm'],flangeBoltHoleMm:['boltHoleMm'],valveBoreMm:['boreMm'],weight:component==='VALVE'?(r.endType==='BW'?['buttWeldKg','weightKg']:['weightKg','rfRtjKg','waferKg']):['weightKg']};
+ if(component==='REDUCER')Object.assign(fields,{odMm:['largeEndOdMm'],wallThicknessMm:['largeEndWallMm','largeEndWallThicknessMm','wallMm'],reducerSmallOdMm:['smallEndOdMm'],reducerSmallWallThicknessMm:['smallEndWallMm','smallEndWallThicknessMm'],length:['overallLengthMm']});
+ if(component==='ELBOW'||component==='TEE')fields.length=['centerToEndMm'];
+ if(component==='FLANGE')fields.length=subtype==='BLIND'?['blindThicknessMm','flangeThicknessMm']:['wnLengthMm'];
+ if(component==='VALVE')fields.length=fields.faceToFaceMm=r.facing==='RF'?['faceToFaceRfMm','faceToFaceMm']:r.facing==='RTJ'?['faceToFaceRtjMm','faceToFaceMm']:r.endType==='BW'?['buttWeldLengthMm','faceToFaceMm']:['faceToFaceMm'];
+ r.fieldSources={};
+ for(const [field,keys] of Object.entries(fields)){
+  if(r[field]==null)continue;
+  const group=['weight','weightKgPerM'].includes(field)?'weights':'dimensions',factor=component==='TEE'&&field==='length'?2:1,key=keys.find(k=>{const v=read(row,k,group);return v!==null&&factor*v===r[field];});
+  if(!key)continue;
+  const raw=row[group]?.[key]??row[key];
+  r.fieldSources[field]={recordId:r.id,revision:r.revision,source:r.source,sourceRow:r.sourceRow,sourceColumn:raw?.sourceColumn??key,sourceField:key,sourceGroup:group,sourceValue:read(row,key,group),factor,unit:raw?.unit??(field==='weightKgPerM'?'kg/m':field==='weight'?'kg':field==='flangeBoltCount'?'count':'mm'),basis:factor===2?'DERIVED_TWO_CENTER_TO_END':'SOURCE_DIMENSION'};
+ }
  // The raw record remains available for inspection. Unsupported geometry stays unassigned.
  return r;
 }

@@ -44,6 +44,9 @@ test('BM1 macro AUTO_BEND and AUTO_TEE dispatch through the real route engine', 
   assert.equal(elbow.attributes.SUBTYPE, 'LR');
   assert.equal(elbow.attributes.SIZE, '150NB');
   assert.equal(elbow.attributes.PROVENANCE, 'BM1-MACRO');
+  assert.equal(elbow.attributes['ENGINEERING-PLACEMENT-STATUS'],'UNRESOLVED');
+  assert.equal(elbow.geometry.ep1,null);assert.equal(elbow.geometry.ep2,null);
+  assert.deepEqual(routeEngine.getRoutes().find(r=>r.id===fixture.mainRouteId).nodes.map(({x,y,z})=>({x,y,z})),fixture.routes.main);
 
   result = executeMacro(fixture.macroCommands[1], ctx);
   assert.equal(result.kind, 'AUTO_TEE');

@@ -6,11 +6,11 @@ export function createPipeEndAuthority(rows,conflict){
 export function enrichReducerPipeEnds(row,lookup){
  const r={...row,fieldSources:{...row.fieldSources}},ends=[['odMm',lookup(row.nominalNps,row.schedule)],['reducerSmallOdMm',lookup(row.branchNps,row.smallSchedule)]];
  r.matingPipeEnds={inlet:ends[0][1],outlet:ends[1][1]};r.matingPipeWarnings=[];
- for(const [key,end] of ends){if(!end?.odMm)continue;if(r[key]==null){r[key]=end.odMm;r.fieldSources[key]={...end.fieldSources?.odMm,recordId:end.id,source:end.source,sourceRow:end.sourceRow,revision:end.revision,basis:'MATCHING_PIPE_END_OD'};}else if(Math.abs(r[key]-end.odMm)>1e-6)r.matingPipeWarnings.push(key+' conflicts with matching pipe-end source');}
+ for(const [key,end] of ends){if(!end?.odMm||!end.source)continue;if(r[key]==null){r[key]=end.odMm;r.fieldSources[key]={...end.fieldSources?.odMm,recordId:end.id,source:end.source,sourceRow:end.sourceRow,revision:end.revision,basis:'MATCHING_PIPE_END_OD'};}else if(Math.abs(r[key]-end.odMm)>1e-6)r.matingPipeWarnings.push(key+' conflicts with matching pipe-end source');}
  return r;
 }
 export function useMatchingPipeEndWalls(row){
  const r={...row,fieldSources:{...row.fieldSources}};
- for(const [key,end] of [['wallThicknessMm',row.matingPipeEnds?.inlet],['reducerSmallWallThicknessMm',row.matingPipeEnds?.outlet]])if(r[key]==null&&end?.wallThicknessMm>0){r[key]=end.wallThicknessMm;r.fieldSources[key]={...end.fieldSources?.wallThicknessMm,recordId:end.id,source:end.source,sourceRow:end.sourceRow,revision:end.revision,basis:'DESIGNER_SELECTED_MATCHING_PIPE_END_WALL'};}
+ for(const [key,end] of [['wallThicknessMm',row.matingPipeEnds?.inlet],['reducerSmallWallThicknessMm',row.matingPipeEnds?.outlet]])if(r[key]==null&&end?.wallThicknessMm>0&&end.source){r[key]=end.wallThicknessMm;r.fieldSources[key]={...end.fieldSources?.wallThicknessMm,recordId:end.id,source:end.source,sourceRow:end.sourceRow,revision:end.revision,basis:'DESIGNER_SELECTED_MATCHING_PIPE_END_WALL'};}
  return r;
 }
