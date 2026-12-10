@@ -200,6 +200,7 @@ export class EditGeometryCommand extends CadCommand {
     entity.markModified();
     const after = snapshotEntityState(entity);
     changeSet.addModified(entity.id, entity, this.beforeSnapshot, after);
+    if(this.updates.blockDefinitionId)changeSet.addResource('BLOCK',document.blockRecords.find(b=>b.id===this.updates.blockDefinitionId)?.name);
     this.executed = true;
     return changeSet;
   }
@@ -212,6 +213,7 @@ export class EditGeometryCommand extends CadCommand {
     const current = snapshotEntityState(entity);
     restoreEntityState(entity, this.beforeSnapshot, document);
     changeSet.addModified(entity.id, entity, current, this.beforeSnapshot);
+    if(this.updates.blockDefinitionId)changeSet.addResource('BLOCK',document.blockRecords.find(b=>b.id===this.updates.blockDefinitionId)?.name);
     this.executed = false;
     return changeSet;
   }

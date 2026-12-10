@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | Stage39 consolidated candidate based on b924133dba29ddec735a341b201e6d67ba1ca05c; exact SHA is PR head carrying report |
+| Current HEAD | Stage40 candidate based on c601f0214c173825a769725801391159bde35de9; exact SHA is PR head carrying report |
 | PR status | Draft OPEN |
-| Current stage | 39 — bound elbow edit, explicit INSERT refresh, nozzle reseating, overview cache |
+| Current stage | 40 — explicit native BLOCK LINE member edit with shared occurrence publication |
 | Last completed stage | 38 — 4/4 exact-head workflows passed; runtime and Windows browser jobs passed |
-| Engineering status | Stage39 production implementation and seven targeted regression tests authored; runtime pending |
-| Exact next action | Verify exact-head tests; complete native BLOCK definition authority and multi-route elbow/large-view execution; no merge |
+| Engineering status | Stage39/40 production implementation, ten targeted tests authored; exact head verification pending |
+| Exact next action | Verify exact-head CI and actual native/worker/browser/scale execution; no merge |
 ### Handover in 60 seconds
-Stage38 exact head passed four workflows, including D-drive Chromium and the added native refresh tests. Stage39 extends bound manual elbow radius edits using circularBend and existing auxiliary command, explicit unconnected INSERT source refresh, bound nozzle root reseating on shell translation, and immutable model overview projection cache. Seven tests authored; exact-head CI pending. Highest risk full UI/worker interaction, block-definition editing and broader network geometry. No merge.
+Stage38 4/4 passed. Stage39 bounded physical elbow radius, explicit INSERT refresh, nozzle reseating and projection cache. Stage40 adds explicit native shared BLOCK definition LINE member editing via existing command history and native writer, with resource invalidation on edit and undo. Ten new tests authored, exact-head runtime pending. Highest risk native actual UI occurrence refresh, broader multi-route elbow and large-scene interaction. No merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -464,3 +464,6 @@ Parent 0bab5bceae767c5b8af0b213ca94a9d0ebd3f861; Stage37 exact-head 4/4 workflow
 
 ## Stage 39 consolidated production increment
 Owner approved all three remaining roadmap packages. Parent b924133dba29ddec735a341b201e6d67ba1ca05c verified 4/4 CI; runtime job 149413679492 and D-drive browser job 149413680200 successful. Added bounded same-route elbow radius edit with fixed remote endpoints, retained port IDs, real circular tangent, explicit OD/wall, manual provenance and invalidated mass; existing AUTO_BEND auxiliary transaction reused. Explicit same-source INSERT refresh updates user-authored faces without changing physical dimensions, rejects connected/edited copies. Existing nozzle intersection math factored and applied to shell translations retaining connected faces. Overview caches unchanged route/inline rows and four projections per engine/model; invalidates on model change. Seven targeted tests included in existing runtime job. No actual new browser/worker/scale execution yet; local repo DNS unavailable. Definition member edit is not yet implemented: command validation currently admits root entities only and updater does not publish nested definition changes. No misleading claim of bidirectional native synchronization. Six-family multi-route editing and all 18 geometry/12 journeys/3 scales remaining verification. No merge.
+
+## Stage 40 production — explicit shared native definition edit
+Existing native writer already overlays member records in BLOCK definitions. Extended EDIT_GEOMETRY validation only for explicitly selected LINE member of the named non-reserved block definition. Existing command snapshots and redo transition retained; change set resource marks BLOCK so native authority republishes all dependent instances, including nested occurrences, without changing insertion transforms. Existing occurrence editor remains independent. New inspector definition-local member editor. Three actual native DocumentAuthority tests authored (occurrence vs definition, full republish, native save/undo/redo/reopen); exact runtime not yet executed. Other member families, broader network editing, real browser and industrial scale remain unverified. No release gate, no merge.

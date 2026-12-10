@@ -1,3 +1,4 @@
+import {appendNativeBlockDefinitionEditor} from './native-block-definition-editor.js';
 import {nativeConversionRecord} from '../../../formats/dxf/semantic/native-piping-conversion.js';
 import {createDefaultRecognitionPolicy} from '../../../formats/dxf/semantic/recognition-policy.js';
 import {resolveEngineeringUnitPolicy} from '../../../formats/dxf/semantic/piping-semantic-projector.js';
@@ -25,6 +26,7 @@ export function appendNativePipingEditor(root,entity,session,apply,onConvert){
  }else if(native.kind==='occurrence'){
   append(detail,el('p','Block: '+native.blockName+' (edit this occurrence only)'));const fields=points(detail,'Block occurrence position',native.position),angle=field(detail,'Block rotation (deg)',native.rotation);
   button('Apply native block occurrence',()=>new EditGeometryCommand(entity.id,{insertionPoint:coords(fields),rotation:read(angle)}));
+  appendNativeBlockDefinitionEditor(detail,entity,session,apply);
  }
  if(onConvert&&(native.kind==='centreline'&&!native.curved||native.kind==='occurrence')){
   const convert=el('details');append(convert,el('summary','Copy to editable piping'),el('p','Source drawing remains unchanged. Enter actual pipe dimensions; this is an independent engineering copy, not a live link.'));
