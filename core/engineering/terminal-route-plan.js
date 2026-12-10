@@ -1,3 +1,4 @@
+import {authoredNozzleFrame} from './authored-nozzle.js';
 import {routeDependencies,routeNode,routeSegment} from './route-dependencies.js';
 import {effectivePipeSpecification} from './connected-pipe-specification.js';
 import {fittingRefs} from './legacy-fitting-ports.js';
@@ -33,9 +34,9 @@ function matchingSpec(a,b){
 // The two selected authored terminals remain fixed in world XYZ. The source
 // straight span may be shortened only at its free end by the existing elbow
 // takeout engine. No nearest-point connection or nozzle direction is inferred.
-export function planTerminalRoute(model,{a,b,offsetAngle,leadMm}){
- if(a.routeId===b.routeId)throw Error('Choose terminals on two different authored routes');
- const start=terminal(model,a),end=terminal(model,b),warnings=matchingSpec(start.spec,end.spec);
+export function planTerminalRoute(model,{a,b,nozzleId,offsetAngle,leadMm}){
+ if(!nozzleId&&(!b||a.routeId===b.routeId))throw Error('Choose terminals on two different authored routes');
+ const start=terminal(model,a),end=nozzleId?authoredNozzleFrame((model.components||[]).find(c=>c.id===nozzleId)):terminal(model,b),warnings=matchingSpec(start.spec,end.spec);
  const u=start.axis,v=add({x:0,y:0,z:0},end.axis,-1),w=sub(end.p,start.p),gap=length(w),c=dot(u,v),axial=dot(w,u);
  const angle=Number(offsetAngle);
  const lead=leadMm==null||String(leadMm).trim()===''?0:Number(leadMm);

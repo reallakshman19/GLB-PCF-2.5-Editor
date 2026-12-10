@@ -1,3 +1,4 @@
+import {bindAuthoredNozzle,nozzleBindingWarning} from './authored-nozzle.js';
 import {planTerminalRoute,terminalFrame} from './terminal-route-plan.js';
 import {prepareRouteCommand} from '../../editor/scoped-route-command.js';
 import {createCommand,CommandTypes} from '../../editor/command-types.js';
@@ -39,6 +40,11 @@ export function prepareTerminalConnection(capture){
  const endpoint=prepared.route.nodes.find(n=>n.id===nodeId);
  if(!endpoint||Math.hypot(endpoint.x-end.p.x,endpoint.y-end.p.y,endpoint.z-end.p.z)>1e-6)
   return result(capture,[],['Prepared route did not reach the selected terminal']);
+ if(end.component){
+  const bound=bindAuthoredNozzle(end.component,{routeId:route.id,nodeId}),warning=nozzleBindingWarning(bound,prepared.route);
+  if(warning)return result(capture,[],[warning]);
+  return {...result(capture,prepared.route===route?[]:[prepared.route],warnings),components:[bound]};
+ }
  const link={id:c.connectionId||uid('connection'),a:{routeId:route.id,nodeId},b:{...c.b},gapAtLink:Math.hypot(endpoint.x-end.p.x,endpoint.y-end.p.y,endpoint.z-end.p.z)};
  if(capture.connections.some(l=>l.id===link.id))throw Error('Connection identity collision');
  return result(capture,prepared.route===route?[]:[prepared.route],warnings,[...capture.connections,link]);

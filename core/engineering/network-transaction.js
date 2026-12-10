@@ -1,3 +1,4 @@
+import {nozzleBindingWarning} from './authored-nozzle.js';
 import {prepareTerminalConnection,prepareTerminalTrim} from './terminal-route-transaction.js';
 import {prepareReducerReplacement} from './reducer-replacement-network.js';
 import {prepareMaterialTransaction} from './material-registry.js';
@@ -53,6 +54,7 @@ export function captureNetworkTransaction(state,command){
  let ids;
  if(command.type==='saveSpecification')ids=new Set((specificationRoutes(model.routes).get(command.specId)||empty).map(r=>r.id));
  else if(['assignSpecification','detachSpecification','applyMaterial','splitRoute','trimPipeEnd'].includes(command.type))ids=new Set([root]);
+ else if(command.type==='routeToPort'&&command.nozzleId){ids=new Set([command.a?.routeId]);}
  else if(['link','joinRoutes','routeToPort'].includes(command.type)){
   if(command.a?.routeId===command.b?.routeId)throw Error('Choose endpoints on different routes');
   ids=new Set([command.a?.routeId,command.b?.routeId]);
@@ -64,7 +66,8 @@ export function captureNetworkTransaction(state,command){
  else throw Error('Unknown network operation');
  const originals=recordsByIds(model.routes,ids);
  if(!originals.some(r=>r.id===root)&&['replaceReducer','propagatePipeSpec','moveBranch','translate','rotateNetwork','rotateNodes','bulkProperty','nodeEdit','copyNetwork'].includes(command.type))throw Error('Selected route no longer exists');
- const components=componentRecords(model.components).scoped.collect(ids);
+ let components=componentRecords(model.components).scoped.collect(ids);
+ if(command.type==='routeToPort'&&command.nozzleId){const nozzle=(model.components||[]).find(c=>c.id===command.nozzleId);if(!nozzle)throw Error('Nozzle no longer exists');if(!components.includes(nozzle))components=[...components,nozzle];}
  const localConnections=['replaceReducer','nodeEdit','rotateNodes','moveBranch','propagatePipeSpec'].includes(command.type)?connectionRecords(connections).collect(ids):undefined;
  return {kind:'network',command:structuredClone(command),connections,localConnections,originals,components,specifications,projectDefaults:model.projectDefaults,propertySchema:model.propertySchema,materials:model.materials||empty};
 }
@@ -79,6 +82,20 @@ function moveLegacyComponent(c,d){
  return next;
 }
 export function prepareNetworkTransaction(capture){
+ const result=prepareNetworkOperation(capture);
+ // A bound, fixed nozzle is not moved by a piping-network edit. Compare its
+ // authored face and outward axis to the proposed physical pipe, not a label.
+ if(result.routes?.length||result.components?.length){
+  const before=routeRecords(capture.originals),changed=new Map(result.routes.map(r=>[r.id,r]));
+  for(const c of capture.components||[]){if(c.type!=='NOZZLE'||c.metadata?.nozzleDefinition!=='face-axis-v1'||!c.metadata?.portRefs?.EP2)continue;
+   const ref=c.metadata.portRefs.EP2,r=changed.get(ref.routeId)||before.get(ref.routeId);if(!r)continue;
+   const moved=result.components?.find(x=>x.id===c.id),warning=nozzleBindingWarning(c,r);
+   if(warning||moved&&JSON.stringify(moved.geometry)!==JSON.stringify(c.geometry))return {kind:'network',routes:[],components:[],connections:capture.connections,warnings:[warning||'Fixed nozzle geometry retained: '+c.id]};
+  }
+ }
+ return result;
+}
+function prepareNetworkOperation(capture){
  const {command,connections,originals,components}=capture;
  if(['saveSpecification','assignSpecification','detachSpecification'].includes(command.type))return prepareSpecificationTransaction(capture);
  if(['setMaterialRegistry','applyMaterial'].includes(command.type))return prepareMaterialTransaction(capture);
@@ -155,7 +172,8 @@ export function mergeNetworkTransaction(state,capture,result){
  // Detect inline components inserted while a network transform was preparing.
  if(['replaceReducer','moveBranch','translate','rotateNetwork','rotateNodes','copyNetwork','joinRoutes','splitRoute','nodeEdit','routeToPort','trimPipeEnd'].includes(capture.command.type)){
   const ids=new Set(capture.originals.map(r=>r.id));
-  if(componentRecords(componentRows).scoped.collect(ids).length!==capture.components.length)throw Error('Connected component list changed; repeat operation');
+  const scoped=componentRecords(componentRows).scoped.collect(ids),expected=capture.components.filter(c=>c.id!==capture.command.nozzleId||scoped.some(x=>x.id===c.id));
+  if(scoped.length!==expected.length)throw Error('Connected component list changed; repeat operation');
  }
  if(result.specifications){
   if((model.specifications||empty)!==capture.specifications)throw Error('Specification registry changed; repeat operation');

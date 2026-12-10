@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | 184ecd2a09080cd9ff7d7045efe7577d3e456a67 (verified Stage26 parent; Stage27 follows PR metadata) |
+| Current HEAD | 8862895b2964295be1f268b1d7a8ca205f656fc8 (verified Stage27 parent; Stage28 candidate follows commit) |
 | PR status | Draft OPEN |
-| Current stage | 27 — explicit terminal routing, axial editing and workspace |
-| Last completed stage | 22 — exact head 4/4 CI, 8 external occurrence cases, 76 designer and 24 native |
-| Engineering status | Stage26 Linux and Windows runtime passed; Stage27 production changes prepared |
-| Exact next action | Verify atomic terminal routing, axial editing and actual UI; continue equipment-specific ports and connected fitting geometry |
+| Current stage | 28 — fixed nozzle routing, connected tee fit and physical preview |
+| Last completed stage | 27 — exact 4/4 workflows, both runtime jobs success |
+| Engineering status | Stage27 validated; Stage28 production prepared |
+| Exact next action | Execute targeted Stage28 falsifiers; continue equipment and connected fitting integration without merge |
 ### Handover in 60 seconds
-Owner approved all three production packages. Stage26 exact Linux and Windows jobs passed (149283479229, 149283478395). Stage27 builds explicit terminal-to-terminal connection as atomic prepared network operation, including physical catalogue bends and axial trim with original station preservation. Adds contextual destination search, preview, view shortcuts, and fixed-port protection. Standalone equipment nozzles and generalized connected fitting solver remain incomplete. Highest remaining risk: actual browser interaction and connected topology; verify exact candidate without repeated test-only batches. No merge.
+Owner authorized three production packages with 80/15/5 effort priority. Exact Stage27 8862895 passed 4/4 and actual Linux/Windows jobs 149293535501/149293536266. Stage28 extends existing terminal solver to explicit fixed nozzle faces/axes with authored components and physical worker preview, supports local tee branch takeout adjustment and protects nozzle binding during network editing. Remaining: full equipment shell/nozzle rendering/export, generalized multi-route valve/tee constraints and browser/scale verification. No merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -347,3 +347,12 @@ Targeted tests: actual pinned 45-degree fitting and fixed XYZ/negative feasibili
 Five targeted production tests authored: direct atomic link/undo, mismatch and opposed port, missing bend no partial publication, axial trim/undo, real pinned source 45-degree explicit connection/undo. Exact-head runtime pending. No new qualification infrastructure. No merge.
 
 Stage 27 targeted correction: initial Linux job 149290742686 passed 321/324, including pinned 45-degree connection and direct atomic undo; three exact-model assertions exposed unwanted optional `connections` publication on warning-only or unrelated operations. Corrected production merge to omit untouched optional fields and retain model on warning-only terminal operations, without weakening assertions. Straight connection no longer requires irrelevant offset angle; fixed inlet segment protected; first-link UI refresh uses explicit absent-list length; added linked terminal trim falsifier. Corrected candidate verification pending. No merge.
+
+## Stage 28 — equipment-aware routing, connected tee and physical workspace
+| ID | Priority | Status | Production action |
+|---|---|---|---|
+| IMP-IR28-01 | P0 | IMPLEMENTED | Explicit user-authored fixed equipment nozzle neck root and face, actual OD/optional wall, stable identity and portRefs. Existing direct/45/90 terminal solver, atomic bind, source bends and fixed face/axis check. No guessed nozzle positions or dimensions. Existing manual drafting unaffected. |
+| IMP-IR28-02 | P0 | IMPLEMENTED | Existing local replacement fitting plan accommodates changed tee branch takeout and aligned free branch span; rejects protected or noncollinear movements, retains remote fixed endpoints and stations. General connected valve/reducer solver unchanged; full multi-route generalized fitting solve outstanding. |
+| IMP-IR28-03 | P1 | IMPLEMENTED | Existing preparation worker previews actual network transaction read-only before apply, plan/elevation display of changed pipe spans and fitting port chords, stale-result suppression. No new renderer or resource claim. |
+| RISK-IR28-04 | P0 | INVESTIGATING | Equipment geometry/native nozzle display and interchange, actual browser author/connect workflow, non-terminal topology edits and multi-route generalized constraints. Native renderer/resource optimization not completed. |
+Six targeted tests in existing Linux suite: direct fixed nozzle bind, preview/reopen/undo, wrong OD/opposed axis, three geometric plans, fixed nozzle edit and tee feasible/infeasible branch cases. Fixtures are authored deterministic engineering inputs, no fabricated production defaults. Exact execution pending. No qualification infrastructure or merge.

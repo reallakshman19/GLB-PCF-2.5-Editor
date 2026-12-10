@@ -206,6 +206,11 @@ export function createRouteEngine(options = {}) {
     store,
     execute,
     executePrepared,executeNetwork,executeNetworkSync,executeAsync,
+    async previewNetwork(command){
+      const state=getState(),capture=captureNetworkTransaction(state,command),prepared=await preparation.prepare(capture);
+      if(getState().model!==state.model)throw Error('Model changed; preview current geometry again');
+      return prepared;
+    },
     async previewFitting(command){
       if(![CommandTypes.INSERT_PIPE_ATTACHMENT,CommandTypes.REPLACE_PIPE_FITTING].includes(command.type))throw Error('Preview requires a fitting operation');
       const state=getState(),normalized=normalizeHostedInsertion(command),network=networkEditForCommands(state,[normalized]),capture=network?captureNetworkTransaction(state,network):captureRouteCommand(state,[normalized]),prepared=await preparation.prepare(capture),preparedRoute=network?prepared.routes.find(r=>r.id===network.routeId):prepared.route;
