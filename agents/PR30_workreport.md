@@ -9,10 +9,10 @@
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
 | Current HEAD | 054bf7b2e96768c8673b84232ff07314b95c7991 (latest test correction; report commit follows) |
 | PR status | Draft OPEN |
-| Current stage | 5 — CAT-01B source verified; CAT-02 implementation and exact-head browser matrix |
-| Last completed stage | 4 — source reconciliation and initial Windows regression |
-| Engineering status | CAT-01B source tests pass; CAT-02 implemented, new browser matrix not yet proven |
-| Exact next action | Read corrected run 48482127665 actual job logs; fix any failing CAT02_CASE; proceed CAT-03 preview/replacement |
+| Current stage | 6 — CAT-03 intelligent placement and replacement |
+| Last completed stage | 5 — CAT-02 60/60 Windows browser cases |
+| Engineering status | CAT-01B and CAT-02 validated; CAT-03 in progress |
+| Exact next action | Integrate contextual discovery and non-mutating production command preview; source-backed replacement |
 ### Handover in 60 seconds
 Owner instructed ‘ok next 2’. PCD canonical runtime snapshot contains 13,022 unique rows across nine families. 74/74 source + 388/388 engineering + 62/62 geometry passed at 0e53317; Windows step also passed. Latest e332b60 runtime: 76/76 source, 388/388 engineering, 62/62 geometry. New browser suite failed first pointer case; test projected raw piping coordinates instead of toThree. Corrected at 054bf7b; rerun pending. Highest remaining risk: selected geometry and source record consistency at insertion/replace/export. Next read exact job logs, fix observed issues, then CAT-03. No merge.
 ## 1. Mission and Engineering Intent
@@ -64,3 +64,6 @@ Next 1: verify CAT-02 exact-head browser matrix and fix actual defects, then CAT
 
 ### Stage 5 follow-up — actual failed browser falsifier
 At e332b60 runtime job 148930716688 passed 76/76 source, 388/388 engineering, 62/62 geometry; both added CEG import tests passed. Browser job 148930716320 passed existing full application selection/undo/redo/delete and join span before new CAT-02 suite timed out at its first click. No CAT02_CASE pass reported. Root-cause candidate: test projected raw piping coordinates, unlike existing renderer test using toThree. Corrected test at 054bf7b2e96768c8673b84232ff07314b95c7991 to use production transform, update matrices and assert real renderer hit before actual clicks; failed case logs now named. Fresh runtime run 48482127665 pending. Source tests validated; CAT-02 not validated yet. Evidence https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48481731278/job/148930716320 and https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48482127665 .
+
+### Stage 6 — CAT-03 initial findings and intent (before implementation)
+Owner instruction: ok next. Reconciled previous exact corrected run 48482127665, Windows job 148932030525: all 60 CAT02_CASE passed; report-only descendant 09646cd all four workflows success. Browser scope is two pipes in 2D/3D, nine catalogue families and actual valve insert. New findings: ISS-018 insertion preview currently draws fixed cross rather than actual port geometry; ISS-019 catalogue filters text fragments but no synonym or route compatibility rank; ISS-020 manual fitting replacement already preserves ports but no catalogue record entry; RISK-021 source identity can survive an incompatible changed host or manual dimensions unless explicitly differentiated; RISK-022 preview must not mutate model or rerun whole scene. Plan: indexed discovery and exact row selection remain separate, reuse captureRouteCommand/RoutePreparationClient and routeAttachmentToComponent for read-only port preview, source replacement through REPLACE_PIPE_FITTING. Preserve manual workflow and warnings, no new product gates. 30 geometry/compatibility cases plus real browser paths; elbow remains distinct from straight pipe attachment, use existing route corner tools, no fabricated elbow connections. Do not merge.
