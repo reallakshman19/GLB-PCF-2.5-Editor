@@ -22,7 +22,7 @@ import { captureRouteCommand, mergePreparedRoute, prepareRouteCommand } from './
 import { RoutePreparationClient } from '../runtime/engineering/route-preparation-client.js';
 import { normalizeAxisDelta, normalizePoint } from './coordinate-normalizer.js';
 import { registerDefaultRouteHandlers } from './route-engine-handlers.js';
-import { clone, routeBendCandidate, routeModelToComponents, routeTeeCandidate, uid } from './route-engine-utils.js';
+import { clone, routeBendCandidate, routeModelToComponents, routeAttachmentToComponent, routeTeeCandidate, uid } from './route-engine-utils.js';
 
 export {ROUTE_ENGINE_VERSION};
 export { registerDefaultRouteHandlers, routeModelToComponents };
@@ -205,6 +205,14 @@ export function createRouteEngine(options = {}) {
     store,
     execute,
     executePrepared,executeNetwork,executeNetworkSync,executeAsync,
+    async previewFitting(command){
+      if(![CommandTypes.INSERT_PIPE_ATTACHMENT,CommandTypes.REPLACE_PIPE_FITTING].includes(command.type))throw Error('Preview requires a fitting operation');
+      const state=getState(),capture=captureRouteCommand(state,[normalizeHostedInsertion(command)]),prepared=await preparation.prepare(capture);
+      if(getState().model!==state.model)throw Error('Model changed; preview refreshed from current geometry');
+      const record=prepared.route.engineering?.find(e=>e.id===command.payload.id);if(!record)throw Error('Prepared fitting missing');
+      const component=routeAttachmentToComponent(prepared.route,record),warnings=[...new Set([...(prepared.warnings||[]),...(component.metadata?.warnings||[])])];
+      return {geometry:component.geometry,portCount:Object.keys(record.ports||{}).length,warnings,recordId:record.payload.catalogueRecordId||null,type:record.type};
+    },
     getAuthorityWarmProfile:()=>authority?.lastWarmTiming??null,
     warmActiveRoute:({foreground=true}={})=>authority?authority.warm(getState(),{foreground}):preparation.warm(getActiveRoute()),
     scheduleWarmActiveRoute(){clearTimeout(warmTimer);const route=getActiveRoute(),policy=options.liveAuthority?.settings?.get()||options.preparation?.settings?.get();if(disposed||mutations.pending||!route||route.nodes.length+route.segments.length+(route.engineering?.length||0)>(policy?.warmRouteRecords??10000))return;warmTimer=setTimeout(()=>{warmTimer=null;if(!disposed&&getActiveRoute()===route&&!mutations.pending){const count=getRoutes().reduce((n,r)=>n+r.nodes.length+r.segments.length+(r.engineering?.length||0),0);if(authority){if(count<=(policy?.warmModelRecords??250000))authority.warm(getState()).catch(()=>{});}else preparation.warm(route).catch(()=>{});}},policy?.warmIdleDelayMs??300);},
