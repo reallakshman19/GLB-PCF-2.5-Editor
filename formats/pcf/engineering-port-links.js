@@ -1,6 +1,6 @@
 // Stable component/role references survive anchor renumbering by the native
 // parser. Native endpoint coordinates remain authoritative, even at a gap.
-export function portablePortLinks(graph){
+export function portablePortLinks(graph,warnings=[]){
  const owners=new Map(),byOwner=new Map(),linked=new Set();
  for(const link of graph.topologyLinks||[])for(const id of link.anchorIds||[])linked.add(id);
  if(!linked.size)return byOwner;
@@ -9,12 +9,14 @@ export function portablePortLinks(graph){
  }
  for(const link of graph.topologyLinks||[]){
   const refs=[...new Set(link.anchorIds||[])].map(id=>owners.get(id));
-  if(refs.length<2||refs.some(r=>!r))continue;
+  if(refs.length<2||refs.some(r=>!r)){warnings.push('Unresolved portable topology link: '+JSON.stringify(link.metadata||{}));continue;}
   const owner=refs[0].componentId;if(!byOwner.has(owner))byOwner.set(owner,[]);
   byOwner.get(owner).push({refs,metadata:link.metadata||{}});
  }
  return byOwner;
 }
+// The same anchors can have distinct authored connection identities.
+function canonicalMetadata(v){if(Array.isArray(v))return v.map(canonicalMetadata);if(v&&typeof v==='object')return Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonicalMetadata(v[k])]));return v;}
 export function restorePortablePortLinks(graph,components){
  const linked=components.filter(c=>Array.isArray(c.metadata?.engineeringPortLinks)&&c.metadata.engineeringPortLinks.length);
  if(!linked.length)return;
@@ -31,7 +33,7 @@ export function restorePortablePortLinks(graph,components){
    if(!Array.isArray(link?.refs)||link.refs.length<2)continue;
    const ids=link.refs.map(r=>r&&typeof r.componentId==='string'&&typeof r.role==='string'&&Number.isSafeInteger(r.ordinal)&&r.ordinal>=0?index.get(r.componentId)?.get(r.role)?.[r.ordinal]:undefined);
    if(ids.some(id=>!id)||new Set(ids).size!==ids.length){graph.diagnostics.push({code:'ENGINEERING_CONNECTION_UNRESOLVED',componentId:c.id,link});continue;}
-   const key=JSON.stringify([...ids].sort());if(seen.has(key))continue;seen.add(key);graph.topologyLinks.push({anchorIds:ids,metadata:link.metadata||{}});
+   const key=JSON.stringify([[...ids].sort(),canonicalMetadata(link.metadata||{})]);if(seen.has(key))continue;seen.add(key);graph.topologyLinks.push({anchorIds:ids,metadata:link.metadata||{}});
   }
  }
 }

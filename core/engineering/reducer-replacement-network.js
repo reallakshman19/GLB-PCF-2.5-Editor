@@ -1,3 +1,4 @@
+import {solveAxisSpanDisplacements} from './reducer-axis-span-fit.js';
 import {connectedPortGraph,routeRecords} from './network-record-index.js';
 import {routeDependencies,routeNode} from './route-dependencies.js';
 import {radialFittingDirection} from './fitting-direction.js';
@@ -33,9 +34,14 @@ export function prepareReducerReplacement({command,originals,components,connecti
  const radial=ecc?radialFittingDirection(axis,v.eccentricDirection??v.eccentricFacing):null;if(ecc&&!radial)return unresolved('Choose explicit eccentric flat-side direction perpendicular to pipe axis');
  const delta=sub(add(scale(axis,L),radial?scale(radial,(D-D2)/2):{x:0,y:0,z:0}),sub(b,a));
  const links=localConnections??connections,graph=connectedPortGraph(originals,links,components,{excludeFitting:{routeId:root.id,id:old.id}}),left=walk(key(root.id,a.id),graph,records),right=walk(key(root.id,b.id),graph,records);
- if([...left].some(k=>right.has(k)))return unresolved('Connected loop crosses reducer: retain existing physical geometry');
- const fraction=p.placementMode==='outlet'?1:p.placementMode==='centre'?0.5:0,shifts=new Map();
- for(const [side,direction] of [[left,-fraction],[right,1-fraction]]){const move=scale(delta,direction);if(mag(move)<1e-7)continue;for(const k of side){const [rid,nid]=JSON.parse(k);const n=graph.resolve(k);if(!n||protectedItem(n)||(rid===root.id&&(p.protectedPorts||[]).includes(nid)))return unresolved('Protected or unresolved node: '+nid);shifts.set(k,move);}}
+ const loop=[...left].some(k=>right.has(k)),fraction=p.placementMode==='outlet'?1:p.placementMode==='centre'?0.5:0;
+ const prescribed=new Map([[key(root.id,a.id),scale(delta,-fraction)],[key(root.id,b.id),scale(delta,1-fraction)]]);
+ let shifts=new Map(),needsFit=loop;
+ for(const [side,direction] of [[left,-fraction],[right,1-fraction]]){const move=scale(delta,direction);if(mag(move)<1e-7)continue;for(const k of side){const [rid,nid]=JSON.parse(k),n=graph.resolve(k);if(!n||protectedItem(n)||(rid===root.id&&(p.protectedPorts||[]).includes(nid)))needsFit=true;shifts.set(k,move);}}
+ // Protected components and anchored fittings can also require local span relief.
+ for(const r of originals){const deps=routeDependencies(r);for(const e of r.engineering||[]){if(!protectedItem(e))continue;const ports=Object.values(e.ports||{}),s=r.segments[deps.segments.get(e.anchor?.segmentId)],refs=ports.length?ports:s?[s.from,s.to]:[];if(refs.some(n=>shifts.has(key(r.id,n))))needsFit=true;}}
+ for(const c of components||[])if(protectedItem(c)&&fittingRefs(c).some(r=>shifts.has(key(r.routeId,r.nodeId))))needsFit=true;
+ if(needsFit){const fit=solveAxisSpanDisplacements({keys:new Set([...left,...right]),graph,records,links,components,rootId:root.id,oldId:old.id,protectedPorts:p.protectedPorts||[],protectedItem,fittingRefs,prescribed});if(fit.warning)return unresolved(fit.warning+'; physical geometry retained');shifts=fit.shifts;}
  const movedRoutes=new Set([...shifts.keys()].map(k=>JSON.parse(k)[0]));
  for(const c of components||[]){const refs=fittingRefs(c),owner=c.attributes?.ROUTE_ID||c.metadata?.source?.routeId;if(refs.some(r=>shifts.has(key(r.routeId,r.nodeId)))&&protectedItem(c))return unresolved('Protected component '+c.id);if(!refs.length&&movedRoutes.has(owner))return unresolved('Unbound component '+c.id+'; explicit port references required');}
  let routes=[];
@@ -53,5 +59,6 @@ export function prepareReducerReplacement({command,originals,components,connecti
  const propagation=propagatePipeSpecification({command:{routeId:root.id,segmentId:outlet.s.id,replaceFrom:before},originals:routes,connections:links});
  if(propagation.warnings.length)return unresolved(propagation.warnings.join('; '));
  const updates=new Map(propagation.routes.map(r=>[r.id,r]));routes=routes.map(r=>updates.get(r.id)||r);
+ const finalRoot=routes[index],finalIn=finalRoot.segments[d.segments.get(inlet.s.id)],finalSpec=effectivePipeSpecification(finalRoot,finalIn);if(Math.abs((finalSpec.odMm??-1)-D)>1e-6||Math.abs((finalSpec.wallThicknessMm??-1)-t)>1e-6)return unresolved('Loop pipe specification conflicts with reducer inlet; physical geometry retained');
  return {kind:'network',routes:routes.filter((r,i)=>r!==originals[i]),components:fitted.updated,connections,warnings:[]};
 }

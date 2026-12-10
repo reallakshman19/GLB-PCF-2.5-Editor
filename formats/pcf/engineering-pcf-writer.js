@@ -8,7 +8,7 @@ const keyOk=k=>/^(?:[A-Z][A-Z0-9_-]*|<[^>\r\n]+>)$/.test(k)&&!PCF_BLOCK_TYPES.ha
 const geometryKeys=new Set(['END-POINT','CO-ORDS','CENTRE-POINT','BRANCH1-POINT','BORE']);
 function bore(v){const n=Number(v);return Number.isFinite(n)&&n>0?n:null;}
 export function writeEngineeringPcf(graph){
- const lines=['ISOGEN-FILES','UNITS-BORE MM','UNITS-CO-ORDS MM','UNITS-WEIGHT KGS'],warnings=[],portLinks=portablePortLinks(graph);
+ const lines=['ISOGEN-FILES','UNITS-BORE MM','UNITS-CO-ORDS MM','UNITS-WEIGHT KGS'],warnings=[],portLinks=portablePortLinks(graph,warnings);
  for(const c of Object.values(graph.components||{})){
   const attrs=c.attributes||{},originalType=String(c.type||'').toUpperCase(),type=attrs['ENGINEERING-CLOSURE']==='BLIND_INLET'?'BLIND-FLANGE':PCF_TYPE_ALIASES[originalType]||originalType;
   if(!PCF_BLOCK_TYPES.has(type)){warnings.push(c.id+': unsupported PCF component '+type);continue;}
