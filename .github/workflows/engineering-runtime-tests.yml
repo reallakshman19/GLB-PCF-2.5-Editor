@@ -65,6 +65,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - uses: actions/checkout@v4
+        with:
+          repository: reallakshman19/PipeComponentData
+          ref: 85e2c1ae0c49703ebbe3e23ae42942852d24ba7d
+          path: .pcd-upstream
+          persist-credentials: false
+      - run: node tools/sync-pcd-catalogue.mjs .pcd-upstream
       - name: Install isolated browser test dependencies
         shell: pwsh
         run: |
