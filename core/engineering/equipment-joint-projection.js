@@ -7,17 +7,26 @@ export function vectorDot(a,b){return a.x*b.x+a.y*b.y+a.z*b.z;}
 export function vectorCross(a,b){return {x:a.y*b.z-a.z*b.y,y:a.z*b.x-a.x*b.z,z:a.x*b.y-a.y*b.x};}
 export function vectorNorm(a){return Math.hypot(a.x,a.y,a.z);}
 export function positive(v){return Number.isFinite(v)&&v>0;}
+export function jointSection(j,radius,b){
+ const R=j.shellRadiusMm,p=j.tangentialSlope??0,q=j.axialSlope??0,T=Math.hypot(1,p),theta=Math.atan(p),D=R*p/T,C=R/T,K=Math.hypot(1,q/T);
+ const low=(-b-D)/radius,high=(b-D)/radius;
+ if(!(low>-1&&high<1))return null; // entire bore/neck contour must intersect the near cylindrical surface
+ const phi=u=>theta+Math.asin((u-D)/radius),seam=u=>j.stationMm+q/T*(Math.sqrt(radius*radius-(u-D)**2)-C);
+ const ulo=-b-D,uhi=b-D,closest=ulo<=0&&uhi>=0?0:Math.min(Math.abs(ulo),Math.abs(uhi)),furthest=Math.max(Math.abs(ulo),Math.abs(uhi));
+ const zmin=Math.sqrt(radius*radius-furthest*furthest),zmax=Math.sqrt(radius*radius-closest*closest),a=j.stationMm+q/T*(zmin-C),d=j.stationMm+q/T*(zmax-C);
+ return {lo:phi(-b),hi:phi(b),phi,seam,K,minStation:Math.min(a,d)-b*K,maxStation:Math.max(a,d)+b*K};
+}
 export function jointFootprint(j){
- const {shellRadiusMm:R,shellInnerRadiusMm:I,neckOuterRadiusMm:r,neckInnerRadiusMm:b,stationMm:s}=j,q=j.axialSlope??0,k=Math.hypot(1,q);
- const spread=Math.max(r*k+Math.abs(q)*(R-Math.sqrt(R*R-r*r)),b*k+Math.abs(q)*(R-Math.sqrt(I*I-b*b)));
- return {lo:s-spread,hi:s+spread,alpha:Math.max(Math.asin(r/R),Math.asin(b/I))};
+ const {shellRadiusMm:R,shellInnerRadiusMm:I,neckOuterRadiusMm:r,neckInnerRadiusMm:b}=j,outer=jointSection(j,R,r),inner=jointSection(j,I,b);
+ if(!outer||!inner)return null;
+ return {lo:Math.min(outer.minStation,inner.minStation),hi:Math.max(outer.maxStation,inner.maxStation),alpha:Math.max(Math.abs(outer.lo),Math.abs(outer.hi),Math.abs(inner.lo),Math.abs(inner.hi))};
 }
 export function validEquipmentJoint(j){
  if(!j||j.version!==1||typeof j.shellId!=='string'||typeof j.nozzleId!=='string'||!j.shellId||!j.nozzleId||!finitePoint(j.axis)||!finitePoint(j.normal))return null;
- const {shellLengthMm:L,stationMm:s,shellRadiusMm:R,shellInnerRadiusMm:I,neckOuterRadiusMm:r,neckInnerRadiusMm:b,faceDistanceMm:h}=j,q=j.axialSlope??0;
- if(![L,s,R,I,r,b,h].every(positive)||!Number.isFinite(q)||!(R>I&&R>r&&I>b&&r>b&&h>R+r*Math.abs(q)/Math.hypot(1,q))||Math.abs(vectorNorm(j.axis)-1)>1e-8||Math.abs(vectorNorm(j.normal)-1)>1e-8||Math.abs(vectorDot(j.axis,j.normal))>1e-8)return null;
- const f=jointFootprint(j);if(!(f.lo>0&&f.hi<L))return null;
- return {version:1,shellId:j.shellId,nozzleId:j.nozzleId,axis:{...j.axis},normal:{...j.normal},shellLengthMm:L,stationMm:s,shellRadiusMm:R,shellInnerRadiusMm:I,neckOuterRadiusMm:r,neckInnerRadiusMm:b,faceDistanceMm:h,...(q!==0?{axialSlope:q}:{})};
+ const {shellLengthMm:L,stationMm:s,shellRadiusMm:R,shellInnerRadiusMm:I,neckOuterRadiusMm:r,neckInnerRadiusMm:b,faceDistanceMm:h}=j,q=j.axialSlope??0,p=j.tangentialSlope??0,T=Math.hypot(1,p),K=Math.hypot(1,q/T);
+ if(![L,s,R,I,r,b,h].every(positive)||!Number.isFinite(q)||!Number.isFinite(p)||!(R>I&&R>r&&I>b&&r>b&&h>R&&R/T+T*(h-R)-r*Math.abs(q/T)/K>R)||Math.abs(vectorNorm(j.axis)-1)>1e-8||Math.abs(vectorNorm(j.normal)-1)>1e-8||Math.abs(vectorDot(j.axis,j.normal))>1e-8)return null;
+ const f=jointFootprint(j);if(!f||!(f.lo>0&&f.hi<L))return null;
+ return {version:1,shellId:j.shellId,nozzleId:j.nozzleId,axis:{...j.axis},normal:{...j.normal},shellLengthMm:L,stationMm:s,shellRadiusMm:R,shellInnerRadiusMm:I,neckOuterRadiusMm:r,neckInnerRadiusMm:b,faceDistanceMm:h,...(q!==0?{axialSlope:q}:{}),...(p!==0?{tangentialSlope:p}:{})};
 }
 export function deriveRadialEquipmentJoint(shell,nozzle){
  const s=shell?.geometry,n=nozzle?.geometry;
@@ -27,8 +36,9 @@ export function deriveRadialEquipmentJoint(shell,nozzle){
  const axis=vectorScale(d,1/L),root=vectorSub(n.ep1,s.ep1),station=vectorDot(root,axis),radial=vectorSub(root,vectorScale(axis,station)),R=s.odMm/2;
  if(Math.abs(vectorNorm(radial)-R)>1e-6)return null;
  const normal=vectorScale(radial,1/R),face=vectorSub(n.ep2,n.ep1),axial=vectorDot(face,axis),outward=vectorDot(face,normal);
- if(!(outward>1e-6)||vectorNorm(vectorSub(face,vectorAdd(vectorScale(axis,axial),vectorScale(normal,outward))))>1e-6)return null;
- return validEquipmentJoint({version:1,shellId:shell.id,nozzleId:nozzle.id,axis,normal,shellLengthMm:L,stationMm:station,shellRadiusMm:R,shellInnerRadiusMm:R-s.wallThicknessMm,neckOuterRadiusMm:n.odMm/2,neckInnerRadiusMm:n.odMm/2-n.wallThicknessMm,faceDistanceMm:R+outward,axialSlope:axial/outward});
+ if(!(outward>1e-6))return null;
+ const tangential=vectorDot(face,vectorCross(axis,normal));
+ return validEquipmentJoint({version:1,shellId:shell.id,nozzleId:nozzle.id,axis,normal,shellLengthMm:L,stationMm:station,shellRadiusMm:R,shellInnerRadiusMm:R-s.wallThicknessMm,neckOuterRadiusMm:n.odMm/2,neckInnerRadiusMm:n.odMm/2-n.wallThicknessMm,faceDistanceMm:R+outward,axialSlope:axial/outward,tangentialSlope:tangential/outward});
 }
 export function angularConflict(a,b){
  const angle=Math.atan2(vectorNorm(vectorCross(a.normal,b.normal)),vectorDot(a.normal,b.normal));
@@ -58,7 +68,7 @@ export function projectEquipmentJoints(rows){
  const groups=new Map(),shells=new Map(),changes=new Map();
  for(const c of rows){if(c.type==='EQUIPMENT-SHELL')shells.set(c.id,c);const id=c.type==='NOZZLE'&&c.metadata?.shellJoint?.shellId;if(id){if(!groups.has(id))groups.set(id,[]);groups.get(id).push(c);}}
  if(!groups.size)return rows;
- const modeled='Physical shell bore and saddle are tessellated for radial or meridionally inclined nozzle; weld, reinforcement, heads and pressure qualification are not inferred.';
+ const modeled='Physical shell bore and saddle are tessellated for radial or spatially inclined nozzle; weld, reinforcement, heads and pressure qualification are not inferred.';
  function set(c,joints,warning){
   if(!c)return;const g={...c.geometry};delete g.equipmentJoint;delete g.equipmentJoints;
   if(joints.length===1)g.equipmentJoint=joints[0];else if(joints.length>1)g.equipmentJoints=joints;
@@ -67,7 +77,7 @@ export function projectEquipmentJoints(rows){
   changes.set(c.id,{...c,geometry:g,warnings,attributes:{...c.attributes,'ENGINEERING-WARNING':warnings.join('; ')},metadata:{...c.metadata,warnings}});
  }
  for(const [id,nozzles] of groups){const shell=shells.get(id),accepted=nonoverlappingEquipmentJoints(nozzles.map(n=>shell&&deriveRadialEquipmentJoint(shell,n))),byId=new Map(accepted.map(j=>[j.nozzleId,j])),invalid=nozzles.filter(n=>!byId.has(n.id)).map(n=>n.id);
-  set(shell,accepted,[...(accepted.length?[modeled]:[]),...(invalid.length?['Unresolved shell opening(s): '+invalid.join(', ')+'; missing wall, stale reference, nonmeridional axis or interacting trim windows. Original geometry retained for these openings.']:[])]);
+  set(shell,accepted,[...(accepted.length?[modeled]:[]),...(invalid.length?['Unresolved shell opening(s): '+invalid.join(', ')+'; missing wall, stale reference, grazing axis or interacting trim windows. Original geometry retained for these openings.']:[])]);
   for(const n of nozzles){const j=byId.get(n.id);set(n,j?[j]:[],j?[modeled]:[!shell?'Referenced shell unavailable; original fixed nozzle retained.':'Physical joint unresolved (wall, footprint, axis, interacting trim windows or stale reference); original fixed nozzle retained.']);}
  }
  return rows.map(c=>changes.get(c.id)||c);

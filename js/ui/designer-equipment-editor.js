@@ -18,6 +18,8 @@ export function appendEquipmentEditor(root,component,engine,{isCurrent,onChange,
  button('Apply OD / wall',()=>run('dimensions',{odMm:num(od),wallThicknessMm:wall.value.trim()===''?null:num(wall)}));
  if(c.type==='EQUIPMENT-SHELL'){
   detail.append(el('p','Diameter changes re-seat nozzle roots along their existing axes; connected faces remain fixed. Assembly translation retains bound nozzles unless explicitly released.'));
+  const start=pointFields(detail,'Shell start',c.geometry.ep1),end=pointFields(detail,'Shell end',c.geometry.ep2);
+  button('Apply shell axis / length',()=>run('shellAxis',{start:start(),end:end()}));
   const delta=pointFields(detail,'Assembly displacement');button('Translate shell and nozzles',()=>run('translate',{delta:delta()}));
  }else{
   const r=pointFields(detail,'Nozzle root',c.geometry.ep1),f=pointFields(detail,'Nozzle face',c.geometry.ep2);

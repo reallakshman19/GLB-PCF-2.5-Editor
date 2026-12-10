@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | Stage34 candidate based on f9bd72d65c389fb05f0cabd687be427986975962; exact SHA is PR head carrying this report |
+| Current HEAD | Stage35 candidate based on verified d2d80c3e6e6e4ed6fb2876b8589df39f14917992; exact SHA is PR head carrying this report |
 | PR status | Draft OPEN |
-| Current stage | 34 — production-first equipment and connected graphical editing |
-| Last completed stage | 33 — physical trim, native slope and worker integration; 3/4 workflows passed at reconciliation |
-| Engineering status | Stage34 production increment; isolated equipment and solver/view calculations executed; integrated CI pending |
-| Exact next action | Check exact-head CI; expand connected fitting families and native CAD entity editing; no merge |
+| Current stage | 35 — spatial nozzle trims, shell axis edits, connected fitting substitutions and network previews |
+| Last completed stage | 34 — three workflows passed at reconciliation, runtime running |
+| Engineering status | Stage35 isolated physical mesh, native descriptor, axis editing and topology checks executed; integration pending |
+| Exact next action | Reconcile exact CI; continue native CAD editing and full-scene interactive production; no merge |
 ### Handover in 60 seconds
-Owner rejected verification-first roadmap, approved 80% production / 15% targeted validation / 5% records. Stage34 adds authoritative shell/nozzle edits and assembly translation via existing auxiliary/worker command system, new axis-preserving pipe length/endpoint/span manipulation via existing solver, four linked interactive selected-span views. Bound nozzle face and approach preserved unless explicit pipe release; unknown or interacting trims warn. Isolated actual production kernel checks executed. Highest risk live browser integration and full native CAD editing; next production batch broadens connected fitting modifications and native mapping. No merge.
+Owner approved all three production packages. Stage35 uses the existing analytic trim for tangential and axial nozzle axes, shell-axis/length edits re-seat roots against actual new cylinder while preserving fixed faces, two-port valve/flange substitutions use existing connected solver, four-view optional actual network preview and catalogue downstream preview wired. Isolated kernel and native descriptor tests executed. Highest risk native CAD entity mapping and browser/worker integration; next extend direct native editing and connected fitting/scene capabilities. No merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -70,6 +70,9 @@ Protect correct component physical sizes and connections while reducing designer
 
 | Stage34 equipment edits | P0 | IMPLEMENTED | 34 | Isolated resize, fixed face, release/translation and source immutability checks |
 | Stage34 axis-preserving graphical pipe editing | P0 | IMPLEMENTED | 34 | Actual shared solver tested on spatially constrained route, UI wiring pending CI |
+
+| Stage35 spatial trim and shell axis | P0 | IMPLEMENTED | 35 | Isolated actual mesh/ray, rotation, native slope and fixed face checks |
+| Stage35 connected fitting and network preview | P0 | IMPLEMENTED | 35 | Two-port topology checks executed; actual integration pending |
 
 ## 3. Engineering Item Register
 | ID | Type | Priority | Status | Summary | Current PR? |
@@ -424,3 +427,14 @@ Executed isolated actual new functions: [{"nozzles":3,"volume":0.183823957915511
 | RISK-IR34-04 | P0 | INVESTIGATING | Native CAD entity conversion/editing, arbitrary skew intersection, generalized fitting families and full scene synchronized editable views remain outstanding. |
 | RISK-IR34-05 | P1 | INVESTIGATING | Integrated browser execution, worker timings, native export and undo/reopen not observed in this increment. |
 Executed actual isolated equipment edit code and existing sparse axis-span solver: 1000→1040 shell OD re-seated inclined root 500/1500→520/1512 mm with unchanged fixed face/pipe ref; bound axis rejected; explicit release and rigid translation preserved trim; immutable source; length 100→150 mm propagated 50 mm along downstream branch while start fixed; fixed downstream and reversed spans rejected; four projection inverses exact. Five focused integration tests authored. No fabricated performance or engineering source data. No new qualification infrastructure. No merge. Next: generalized connected fitting commands, arbitrary skew and native entity editing, full-scene multi-view editing using existing worker renderer. 80/15/5 priority not measured effort.
+
+## Stage 35 — Production continuation
+| ID | Priority | Status | Evidence |
+|---|---|---|---|
+| IMP-IR35-01 | P0 | IMPLEMENTED | General spatial outward nozzle axes with near-side intersection contour and separate saddle; grazing or interacting windows warn. |
+| IMP-IR35-02 | P0 | IMPLEMENTED | Shell axis/length edit re-seats nozzle on new cylinder preserving existing face/axis; native descriptor compares tangential slope. |
+| IMP-IR35-03 | P0 | IMPLEMENTED | Connected valve/flange substitution with compatible two-port topology, protection and existing span solver. |
+| IMP-IR35-04 | P1 | IMPLEMENTED | Optional solver-prepared four-view network preview with unchanged pipe context; catalogue previews show changed route chords. |
+| RISK-IR35-05 | P0 | INVESTIGATING | Native CAD entity conversion/editing, broader fitting families, grazing or interacting trims and full-scene editing not complete. |
+| RISK-IR35-06 | P1 | INVESTIGATING | Integrated runtime, browser and native external reader results pending. |
+Executed isolated actual code: [{"nozzles":1,"volume":0.18405704631720424,"triangles":948},{"nozzles":2,"volume":0.1839027105972485,"triangles":1320},{"nozzles":2,"volume":0.18400180056729268,"triangles":1896},{"nozzles":2,"volume":0.18392736421332262,"triangles":1320}]; all shell and neck closed and positive signed volume, bore rays open/off-bore wall, rotation invariant, grazing rejected, stale tangential native descriptor removed without suppressing other opening, axis re-seat fixed face and source unchanged, compatible two-port topology. New tests authored but full application not run. No new defaults/gates, no merge. Remaining production: native entity conversion, broader fittings and full-scene direct edits. 80/15/5 priority not measured.

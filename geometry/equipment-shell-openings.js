@@ -1,5 +1,5 @@
 // One analytic trim path for radial and meridional oblique joints.
-import {validEquipmentJoints,equipmentBands,finitePoint,vectorSub,vectorScale,vectorAdd,vectorDot,vectorCross,vectorNorm,positive} from '../core/engineering/equipment-joint-projection.js';
+import {validEquipmentJoints,equipmentBands,jointSection,finitePoint,vectorSub,vectorScale,vectorAdd,vectorDot,vectorCross,vectorNorm,positive} from '../core/engineering/equipment-joint-projection.js';
 export function shellOpeningBuffers(component,radialSegments){
  const g=component?.geometry,joints=validEquipmentJoints(g?.equipmentJoints??(g?.equipmentJoint?[g.equipmentJoint]:[]));
  if(component?.type!=='EQUIPMENT-SHELL'||!joints||!Number.isInteger(radialSegments)||radialSegments<8||!finitePoint(g.ep1)||!finitePoint(g.ep2))return null;
@@ -19,15 +19,14 @@ export function shellOpeningBuffers(component,radialSegments){
   const start=[],end=[],left=[],right=[],startRing=[],endRing=[],holes=new Map();
   function sample(phi,a,b){const i=start.length;start.push(vertex(lo,radius,phi));end.push(vertex(hi,radius,phi));left.push(vertex(a,radius,phi));right.push(a===b?left[i]:vertex(b,radius,phi));startRing.push({angle:wrap(phi),id:start[i]});endRing.push({angle:wrap(phi),id:end[i]});return i;}
   for(let w=0;w<windows.length;w++){
-   const {j,phi}=windows[w],next=windows[(w+1)%windows.length],nextPhi=next.phi+(w===windows.length-1?TAU:0),b=j.neckInnerRadiusMm,alpha=Math.asin(b/radius),beta=Math.asin(next.j.neckInnerRadiusMm/radius),q=j.axialSlope??0,k=Math.hypot(1,q),base=j.stationMm,range=[];
-   const seam=(angle)=>base+q*(radius*Math.cos(angle)-R);
-   for(let i=0;i<=half;i++){const t=-Math.PI/2+Math.PI*i/half,a=Math.asin(b/radius*Math.sin(t)),x=i===0||i===half?0:b*k*Math.cos(t),s=seam(a);range.push(sample(phi+a,s-x,s+x));}
+   const {j,phi}=windows[w],next=windows[(w+1)%windows.length],nextPhi=next.phi+(w===windows.length-1?TAU:0),b=j.neckInnerRadiusMm,section=jointSection(j,radius,b),nextSection=jointSection(next.j,radius,next.j.neckInnerRadiusMm),range=[];
+   for(let i=0;i<=half;i++){const t=-Math.PI/2+Math.PI*i/half,u=b*Math.sin(t),a=section.phi(u),x=i===0||i===half?0:b*section.K*Math.cos(t),s=section.seam(u);range.push(sample(phi+a,s-x,s+x));}
    const hole=range.map(i=>right[i]);for(let i=range.length-2;i>0;i--)hole.push(left[range[i]]);holes.set(j.nozzleId,hole);
    // Count uses the wider outer-radius angular gap on both surfaces, preserving
    // one-to-one end ring and hole boundary connectivity across wall thickness.
-   const gap=nextPhi-phi-alpha-beta,count=Math.max(1,Math.ceil((nextPhi-phi-Math.asin(b/R)-Math.asin(next.j.neckInnerRadiusMm/R))*n/TAU));
-   const nextSeam=next.j.stationMm+(next.j.axialSlope??0)*(radius*Math.cos(beta)-R);
-   for(let i=1;i<count;i++){const t=i/count,s=seam(alpha)+(nextSeam-seam(alpha))*t;sample(phi+alpha+gap*t,s,s);}
+   const outer=jointSection(j,R,b),outerNext=jointSection(next.j,R,next.j.neckInnerRadiusMm),gap=nextPhi+nextSection.lo-phi-section.hi,count=Math.max(1,Math.ceil((nextPhi+outerNext.lo-phi-outer.hi)*n/TAU));
+   const seam=section.seam(b),nextSeam=nextSection.seam(-next.j.neckInnerRadiusMm);
+   for(let i=1;i<count;i++){const t=i/count,s=seam+(nextSeam-seam)*t;sample(phi+section.hi+gap*t,s,s);}
   }
   strip(start,left,inside);strip(right,end,inside);return {start,end,startRing,endRing,holes};
  }

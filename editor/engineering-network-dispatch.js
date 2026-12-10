@@ -1,4 +1,5 @@
 import {routeRecords,connectionRecords,componentRecords,routeHasPorts} from '../core/engineering/network-record-index.js';
+import {compatibleFittingPortTopology} from '../core/engineering/connected-fitting-replacement.js';
 import {CommandTypes} from './command-types.js';
 const connectedTypes=new Set([CommandTypes.ROUTE_NODE_MOVE,CommandTypes.ROUTE_STRETCH,CommandTypes.ROUTE_SEGMENT_EDIT,CommandTypes.ROUTE_ROTATE]);
 export function networkEditForCommands(state,commands){
@@ -10,7 +11,7 @@ export function networkEditForCommands(state,commands){
    const route=routeRecords(state.model.routes).get(routeId),old=route?.engineering?.find(e=>e.id===p.id);
    const ports=new Set(Object.values(old?.ports||{}));
    const linked=(connectionRecords(state.model.connections).get(routeId)||[]).some(l=>[l.a,l.b].some(r=>r.routeId===routeId&&ports.has(r.nodeId)));
-   if((linked||connectionRecords(state.model.connections).has(routeId)||componentRecords(state.model.components).bound.has(routeId))&&ports.size>=2&&['VALVE','FLANGE','TEE'].includes(p.component)&&old?.type===p.component)return {type:'replaceConnectedFitting',routeId,payload:{...p,routeId}};
+   if((linked||connectionRecords(state.model.connections).has(routeId)||componentRecords(state.model.components).bound.has(routeId))&&ports.size>=2&&compatibleFittingPortTopology(old,p.component))return {type:'replaceConnectedFitting',routeId,payload:{...p,routeId}};
   }
  }
  if(!routeId||!commands.every(c=>connectedTypes.has(c.type)))return null;

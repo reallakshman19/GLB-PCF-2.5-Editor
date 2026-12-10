@@ -29,23 +29,24 @@ export function editEquipmentRecords(rows,p){
   const move=c=>record(c,{...c.geometry,ep1:add(c.geometry.ep1,p.delta),ep2:add(c.geometry.ep2,p.delta)},p.releasePipe===true);
   move(selected);
   for(const n of children(selected)){if(bound(n)&&p.releasePipe!==true){warnings.push('Connected nozzle '+n.id+' held at fixed pipe face; shell attachment may be unresolved');continue;}move(n);}
- }else if(p.operation==='dimensions'){
-  const next={...g,odMm:p.odMm,wallThicknessMm:p.wallThicknessMm};
+ }else if(p.operation==='dimensions'||p.operation==='shellAxis'){
+  if(p.operation==='shellAxis'&&selected.type!=='EQUIPMENT-SHELL')throw Error('Select a cylindrical shell');
+  const next=p.operation==='shellAxis'?{...g,ep1:p.start,ep2:p.end}:{...g,odMm:p.odMm,wallThicknessMm:p.wallThicknessMm};
   if(selected.type==='NOZZLE'&&bound(selected)&&p.releasePipe!==true&&(next.odMm!==g.odMm||next.wallThicknessMm!==g.wallThicknessMm)){
    warnings.push('Connected nozzle dimensions retained; explicitly release the pipe connection to change physical end compatibility');return {components:rows,warnings};
   }
   record(selected,next,p.releasePipe===true);
   if(selected.type==='EQUIPMENT-SHELL'){
-   const axis=unit(sub(g.ep2,g.ep1)),R=next.odMm/2;
+   const axis=unit(sub(next.ep2,next.ep1)),R=next.odMm/2;
    for(const n of children(selected)){
     const ng=n.geometry;if(!valid(ng)){warnings.push('Nozzle '+n.id+' geometry unresolved; retained');continue;}
     // Intersect the existing nozzle centreline with the changed cylinder;
     // preserve the face and pipe approach direction, including inclined axes.
-    const dir=unit(sub(ng.ep2,ng.ep1)),base=sub(ng.ep2,g.ep1),rad=sub(base,scale(axis,dot(base,axis))),v=sub(dir,scale(axis,dot(dir,axis))),A=dot(v,v),B=dot(rad,v),C=dot(rad,rad)-R*R,disc=B*B-A*C;
+    const dir=unit(sub(ng.ep2,ng.ep1)),base=sub(ng.ep2,next.ep1),rad=sub(base,scale(axis,dot(base,axis))),v=sub(dir,scale(axis,dot(dir,axis))),A=dot(v,v),B=dot(rad,v),C=dot(rad,rad)-R*R,disc=B*B-A*C;
     const t=A>1e-12&&disc>=0?(B-Math.sqrt(disc))/A:NaN;
-    if(!(t>1e-6)){warnings.push('Nozzle '+n.id+' cannot re-seat on resized shell without moving face; retained');continue;}
-    const root=sub(ng.ep2,scale(dir,t)),station=dot(sub(root,g.ep1),axis);
-    if(!(station>0&&station<mag(sub(g.ep2,g.ep1)))){warnings.push('Nozzle '+n.id+' root falls outside resized shell; retained');continue;}
+    if(!(t>1e-6)){warnings.push('Nozzle '+n.id+' cannot re-seat on edited shell without moving face; retained');continue;}
+    const root=sub(ng.ep2,scale(dir,t)),station=dot(sub(root,next.ep1),axis);
+    if(!(station>0&&station<mag(sub(next.ep2,next.ep1)))){warnings.push('Nozzle '+n.id+' root falls outside edited shell; retained');continue;}
     record(n,{...ng,ep1:root},false);
    }
   }

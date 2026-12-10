@@ -1,3 +1,4 @@
+import {networkPreviewRows,renderTerminalPreview} from './designer-terminal-preview.js';
 import {routeNode} from '../../core/engineering/route-dependencies.js';
 import {createCommand,CommandTypes} from '../../editor/command-types.js';
 const el=(t,s)=>{const n=document.createElement(t);if(s!==undefined)n.textContent=s;return n;};
@@ -11,12 +12,16 @@ export function appendSpanDesigner(root,target,engine,{isCurrent,onChange,onStat
  const model=engine.getState().model,detail=el('details');detail.append(el('summary','Graphical pipe modification'));
  const status=el('p');status.setAttribute('aria-live','polite');const views=el('div'),controls=el('div');views.style.display='grid';views.style.gridTemplateColumns='repeat(2,minmax(0,1fr))';views.style.gap='4px';
  const sceneViews=[['xy','Plan','plan'],['xz','Front','front'],['yz','Right','right'],['iso','ISO (drag in XY)','iso-ne']];
- const handles=[];let proposed=[a,b],active=false;
+ const handles=[];let proposed=[a,b],active=false,pending=null;
+ const preview=el('div'),previewOnly=el('input');previewOnly.type='checkbox';previewOnly.setAttribute('aria-label','Preview connected changes before applying');
+ const previewLabel=el('label','Preview connected changes before applying ');previewLabel.append(previewOnly);const applyPreview=el('button','Apply previewed edit');applyPreview.type='button';applyPreview.disabled=true;
  const live=()=>isCurrent()&&engine.getState().model===model;
  function paint(){for(const v of handles){const p=proposed.map(q=>spanViewPoint(q,v.view)),pos=p.map(([x,y])=>[80+(x-v.cx)*v.scale,54-(y-v.cy)*v.scale]);v.line.setAttribute('x1',pos[0][0]);v.line.setAttribute('y1',pos[0][1]);v.line.setAttribute('x2',pos[1][0]);v.line.setAttribute('y2',pos[1][1]);v.circles.forEach((c,i)=>{c.setAttribute('cx',pos[i][0]);c.setAttribute('cy',pos[i][1]);});}}
- async function edit(values){
+ async function edit(values,apply=false){
   if(!live()||active)return;active=true;
-  try{const result=await engine.executeNetwork({type:'fitSpan',routeId:route.id,segmentId:s.id,...values},{isCurrent:live});if(!result)return;
+  try{const command={type:'fitSpan',routeId:route.id,segmentId:s.id,...values};
+   if(previewOnly.checked&&!apply){pending=null;applyPreview.disabled=true;const result=await engine.previewNetwork(command);if(!live())return;renderTerminalPreview(preview,networkPreviewRows(model,result,route.id),{includeIso:true});status.textContent=(result.warnings||[]).join('; ')||((result.routes||[]).length+' route(s) affected');if(result.routes?.length){pending=values;applyPreview.disabled=false;}else{proposed=[a,b];paint();}return;}
+   pending=null;applyPreview.disabled=true;const result=await engine.executeNetwork(command,{isCurrent:live});if(!result)return;
    const message=result.warnings?.join('; ')||'Connected pipe geometry updated';status.textContent=message;onStatus?.(message);
    if(result.routes?.length)onChange();else{proposed=[a,b];paint();}
   }catch(e){status.textContent=e.message;proposed=[a,b];paint();}finally{active=false;}
@@ -43,5 +48,6 @@ export function appendSpanDesigner(root,target,engine,{isCurrent,onChange,onStat
  const fraction=number('Split at fraction (0–1)');button('Split selected span',async()=>{if(!live()||active)return;const f=read(fraction);if(!(f>0&&f<1)){status.textContent='Enter an interior split fraction';return;}active=true;
   try{const point=Object.fromEntries(xyz.map(k=>[k,a[k]+(b[k]-a[k])*f])),result=await engine.executePrepared([createCommand(CommandTypes.ROUTE_SPLIT_SEGMENT,{routeId:route.id,segmentId:s.id,point},{source:'designer-graphical-split'})],{isCurrent:live});if(result)onChange();}catch(e){status.textContent=e.message;}finally{active=false;}
  });
- detail.append(controls,status);root.append(detail);
+ applyPreview.onclick=()=>{if(pending)edit(pending,true);};previewOnly.onchange=()=>{pending=null;applyPreview.disabled=true;preview.replaceChildren();};
+ detail.append(previewLabel,controls,applyPreview,status,preview);root.append(detail);
 }

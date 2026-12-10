@@ -10,13 +10,17 @@ const eps=1e-6,key=(r,n)=>JSON.stringify([r,n]),zero={x:0,y:0,z:0};
 const sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z}),add=(a,b)=>({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z}),scale=(a,s)=>({x:a.x*s,y:a.y*s,z:a.z*s}),mag=a=>Math.hypot(a.x,a.y,a.z),dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
 const protectedItem=e=>!!(e?.fixed||e?.locked||e?.payload?.fixed||e?.payload?.locked||/SUPPORT|ANCHOR|NOZZLE|EQUIPMENT/i.test(e?.type||''));
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
-// Reuse the existing exact axis-span constraints. Only same-type through
-// fittings and perpendicular tees have a defined port displacement contract.
+export function compatibleFittingPortTopology(old,target){
+ if(!old?.ports?.runIn||!old.ports.runOut||old.closure||old.fixed||old.locked||old.payload?.fixed||old.payload?.locked)return false;
+ if(old.type==='TEE'||target==='TEE')return old.type==='TEE'&&target==='TEE'&&Boolean(old.ports.branch);
+ return ['VALVE','FLANGE'].includes(old.type)&&['VALVE','FLANGE'].includes(target)&&!old.ports.branch;
+}
+// Reuse the existing exact axis-span constraints for compatible port topology.
 export function prepareConnectedFittingReplacement(capture){
  const {command,originals,components=[],connections=[],localConnections}=capture,p=command.payload,records=routeRecords(originals),root=records.get(command.routeId),idx=routeDependencies(root),old=root.engineering[idx.attachments.get(p.id)],links=localConnections??connections;
  const base=replacePipeFitting(root,{...p,placementMode:'keep'}),replacement=base.route.engineering[idx.attachments.get(p.id)],v=replacement.payload;
  const fail=reason=>({kind:'network',routes:[],components:[],connections,warnings:[reason+'; original geometry retained']});
- if(!old?.ports||old.type!==p.component||!['VALVE','FLANGE','TEE'].includes(old.type)||old.closure||/BLIND/i.test(v.subtype||''))return fail('Unsupported connected fitting placement');
+ if(!compatibleFittingPortTopology(old,p.component)||/BLIND/i.test(v.subtype||''))return fail('Unsupported connected fitting placement');
  const a=routeNode(root,old.ports.runIn,idx),b=routeNode(root,old.ports.runOut,idx),target=Number(v.length??v.faceToFaceMm);
  if(!finite(a)||!finite(b)||!(target>eps))return fail('Explicit physical port and fitting length required');
  const span=mag(sub(b,a));if(!(span>eps))return fail('Degenerate fitting run');
