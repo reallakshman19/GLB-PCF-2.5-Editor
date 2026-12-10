@@ -1,3 +1,4 @@
+import {createLatestPreviewQueue} from './latest-preview-queue.js';
 import {useMatchingPipeEndWalls,useMatchingPipeEndOds} from '../../data/catalogue/pipe-end-authority.js';
 import {createDiscoveryIndex,contextCompatibility} from '../../data/catalogue/discovery.js';
 import {catalogueReplacement} from '../../data/catalogue/replacement.js';
@@ -8,7 +9,8 @@ const insertable=new Set(['ELBOW','TEE','VALVE','FLANGE','REDUCER','SUPPORT']);
 const label=r=>[r.component,r.subtype,r.size?'DN '+r.size:'',r.nominalNps?'NPS '+r.nominalNps:'',r.branchSize?'× DN '+r.branchSize:'',r.angle!=null?r.angle+'°':'',r.rating?'CL '+r.rating:'',r.schedule?'SCH '+r.schedule:'',r.facing,r.endType].filter(Boolean).join(' · ');
 export function createDesignerCatalogue({library,getSelected,onInsert,openOverrides,onPreviewReplacement,onReplace}){
  let dialog=null,epoch=0;
- function close(){epoch++;dialog?.remove();dialog=null;}
+ const previewQueue=createLatestPreviewQueue();
+ function close(){epoch++;previewQueue.clear();dialog?.remove();dialog=null;}
  function open(component=null,mode='browse'){
   close();const d=dialog=node('dialog');d.className='designer-catalogue';d.setAttribute('aria-label','Component catalogue');
   const title=node('h2','Component catalogue'),note=node('p','PipeComponentData · source-backed records. Select a record to inspect its real dimensions.');
@@ -19,14 +21,14 @@ export function createDesignerCatalogue({library,getSelected,onInsert,openOverri
   search.type='search';search.placeholder='Search type, alias, schedule, class';search.setAttribute('aria-label','Catalogue search');
   size.placeholder='DN or NPS 6';size.setAttribute('aria-label','Catalogue nominal size');size.value=contextSize??'';
   subtype.setAttribute('aria-label','Catalogue type');status.setAttribute('aria-live','polite');
-  const controls=node('div');controls.className='designer-catalogue-controls';controls.append(family,size,subtype,search);
+  const controls=node('div');controls.className='designer-catalogue-controls';const compatToggle=node('input');compatToggle.type='checkbox';compatToggle.setAttribute('aria-label','Hide conflicting catalogue records');const compatLabel=node('label','Hide conflicting records ');compatLabel.append(compatToggle);controls.append(family,size,subtype,search,compatLabel);
   const cols=node('div');cols.className='designer-catalogue-columns';cols.append(results,source);results.className='designer-catalogue-results';
   const closeButton=node('button','Close'),overrides=node('button','Project overrides');closeButton.onclick=close;overrides.onclick=()=>{close();openOverrides?.();};
   let rows=[],page=0,selected=null,index=createDiscoveryIndex([]),inspectEpoch=0;
   const limit=node('select');limit.setAttribute('aria-label','Catalogue results per page');limit.append(...[20,50,100].map(x=>option(String(x))));pager.append(limit);
   const prev=node('button','Previous'),next=node('button','Next'),pageLabel=node('span');pager.append(prev,pageLabel,next);
   function inspect(r){
-   const ticket=++inspectEpoch;selected=r;source.replaceChildren(node('h3',r.component+' '+r.subtype),node('p',label(r)),node('p',r.dataStatus||'Source status unspecified'));
+   previewQueue.clear();const ticket=++inspectEpoch;selected=r;source.replaceChildren(node('h3',r.component+' '+r.subtype),node('p',label(r)),node('p',r.dataStatus||'Source status unspecified'));
    const raw=library.raw(r.id),items=node('dl');items.className='designer-catalogue-fields';
    for(const [k,v] of Object.entries(r))if(typeof v==='number'&&k!=='angle'){items.append(node('dt',k),node('dd',String(v)));}
    const rawFields=node('details');rawFields.append(node('summary','Original source dimensions'),node('pre',JSON.stringify({dimensions:raw?.dimensions,weights:raw?.weights,valueBasis:raw?.valueBasis},null,2)));
@@ -45,7 +47,7 @@ export function createDesignerCatalogue({library,getSelected,onInsert,openOverri
     function preview(){
      const generation=++previewEpoch,mode=modeSelect.value;button.textContent=mode==='keep'?'Replace at existing ports':'Replace using selected placement';
      status.textContent='Preparing physical fit…';
-     Promise.resolve(onPreviewReplacement?.(request(),selection)).then(p=>{if(dialog!==d||ticket!==inspectEpoch||selected!==r||generation!==previewEpoch)return;const span=p?.placement;status.textContent=p?`${p.portCount} physical ports. ${span?`Installed ${span.installedLengthMm.toFixed(3)} mm; nominal ${span.nominalLengthMm??'unknown'} mm. `:''}${p.geometryStatus||''} ${p.warnings.join('; ')}`:'Preview unavailable; review physical placement.';}).catch(e=>{if(dialog===d&&ticket===inspectEpoch&&generation===previewEpoch)status.textContent=e.message;});
+     const payload=request();previewQueue.submit(()=>onPreviewReplacement?.(payload,selection),p=>{if(dialog!==d||ticket!==inspectEpoch||selected!==r||generation!==previewEpoch)return;const span=p?.placement;status.textContent=p?`${p.portCount} physical ports. ${span?`Installed ${span.installedLengthMm.toFixed(3)} mm; nominal ${span.nominalLengthMm??'unknown'} mm. `:''}${p.geometryStatus||''} ${p.warnings.join('; ')}`:'Preview unavailable; review physical placement.';},e=>{if(dialog===d&&ticket===inspectEpoch&&generation===previewEpoch)status.textContent=e.message;});
     }
     modeSelect.onchange=preview;side.onchange=preview;wallChoice.onchange=preview;odChoice.onchange=preview;preview();
     button.onclick=async()=>{try{const applied=await onReplace(request(),selection);if(applied&&dialog===d)close();else status.textContent='Selection or model changed; reopen catalogue for current target.';}catch(e){status.textContent=e.message;}};
@@ -54,17 +56,17 @@ export function createDesignerCatalogue({library,getSelected,onInsert,openOverri
    }else source.append(node('p','Reference catalogue only for this component family; existing modelling tools remain available.'));
   }
   function render(){
-   const filtered=index({text:search.value,size:size.value,subtype:subtype.value,context:selection?.attributes}).map(x=>x.row),n=Number(limit.value),pages=Math.max(1,Math.ceil(filtered.length/n));page=Math.min(page,pages-1);results.replaceChildren();
-   for(const row of filtered.slice(page*n,(page+1)*n)){const b=node('button',label(row));b.type='button';b.className='designer-catalogue-row';b.dataset.recordId=row.id;b.onclick=()=>inspect(row);results.append(b);}
+   const filtered=index({text:search.value,size:size.value,subtype:subtype.value,context:selection?.attributes,compatibleOnly:compatToggle.checked}),n=Number(limit.value),pages=Math.max(1,Math.ceil(filtered.length/n));page=Math.min(page,pages-1);results.replaceChildren();
+   for(const {row,compatibility:c} of filtered.slice(page*n,(page+1)*n)){const suffix=c.conflicts.length?' · Context differs':c.unknown.length?' · Source incomplete':c.matches.length?' · Context matches':'';const b=node('button',label(row)+suffix);b.type='button';b.className='designer-catalogue-row';b.dataset.recordId=row.id;b.onclick=()=>inspect(row);results.append(b);}
    if(!filtered.length)results.append(node('p','No matching records. Clear filters or use manual modelling.'));
    pageLabel.textContent=(page+1)+' / '+pages+' · '+filtered.length+' records';prev.disabled=page===0;next.disabled=page+1>=pages;status.textContent=rows.length+' source rows loaded';
   }
   async function load(){
-   const ticket=++epoch;status.textContent='Loading source catalogue…';rows=[];index=createDiscoveryIndex([]);page=0;selected=null;results.replaceChildren();source.replaceChildren();
+   previewQueue.clear();const ticket=++epoch;status.textContent='Loading source catalogue…';rows=[];index=createDiscoveryIndex([]);page=0;selected=null;results.replaceChildren();source.replaceChildren();
    try{const found=await library.loadFamily(family.value);if(dialog!==d||ticket!==epoch)return;rows=found;index=createDiscoveryIndex(rows);subtype.replaceChildren(option('','All types'),...[...new Set(rows.map(x=>x.subtype).filter(Boolean))].sort().map(x=>option(x)));render();}
    catch(e){if(dialog===d&&ticket===epoch)status.textContent=e.message+' — manual modelling remains available.';}
   }
-  family.onchange=load;for(const c of [search,size,subtype,limit]){c.oninput=()=>{page=0;source.replaceChildren();selected=null;render();};}
+  family.onchange=load;for(const c of [search,size,subtype,limit,compatToggle]){c.oninput=()=>{previewQueue.clear();page=0;source.replaceChildren();selected=null;render();};}
   prev.onclick=()=>{page--;render();};next.onclick=()=>{page++;render();};
   d.append(title,note,controls,status,cols,pager,overrides,closeButton);document.body.append(d);d.addEventListener('close',()=>{if(dialog===d)close();});d.showModal();load();
  }

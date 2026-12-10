@@ -51,3 +51,49 @@ for(const size of [10000,50000,100000])test('bounded indexed inference mixed XYZ
  assert.equal(a.nodes.length,size);assert.ok(a.comparisons<size*10);
  console.log('IR16_INFERENCE_SCALE',JSON.stringify({size,ms:performance.now()-start,comparisons:a.comparisons}));
 });
+
+import {createDiscoveryIndex,nominalMatches} from '../data/catalogue/discovery.js';
+import {applyOccurrenceTranslations} from '../formats/dxf/engineering-occurrence-blocks.js';
+import {createLatestPreviewQueue} from '../js/ui/latest-preview-queue.js';
+test('IR21 explicit NPS entry and compatible discovery keep unknown separate from conflict',()=>{
+ const rows=[{id:'a',size:'150',nominalNps:'6',rating:'150'},{id:'b',size:'150',nominalNps:'6',rating:'300'},{id:'c',size:'150',nominalNps:'6'}];
+ assert.equal(nominalMatches('6"',rows[0]),true);
+ assert.equal(nominalMatches('6',rows[0]),false);
+ const index=createDiscoveryIndex(rows),query={size:'6"',context:{RATING:'150'}};
+ assert.equal(index(query).length,3);
+ const filtered=index({...query,compatibleOnly:true});
+ assert.deepEqual(filtered.map(x=>x.row.id),['a','c']);assert.deepEqual(filtered[1].compatibility.unknown,['Pressure class']);
+});
+const point=(x,y,z)=>({x,y,z});
+const occurrence={id:'valve',type:'VALVE',geometry:{origin:point(10,20,30),ep1:point(0,20,30),ep2:point(20,20,30)},attributes:{'CATALOGUE-RECORD-ID':'source-valve'}};
+const occurrenceDoc={entities:[{type:'INSERT',attributes:{blockName:'B'},geometry:{insertionPoint:point(1,2,3)}}]};
+test('IR21 native translation preserves authored geometry, catalogue identity and input',()=>{
+ const p={model:{components:[occurrence]}},out=applyOccurrenceTranslations(p,occurrenceDoc,[['valve','B']]);
+ assert.deepEqual(out.model.components[0].geometry.ep1,point(1,22,33));assert.equal(out.model.components[0].attributes['CATALOGUE-RECORD-ID'],'source-valve');assert.deepEqual(p.model.components[0].geometry.ep1,point(0,20,30));
+});
+test('IR21 duplicate mapping and duplicate engineering identities cannot be translated',()=>{
+ assert.throws(()=>applyOccurrenceTranslations({model:{components:[occurrence]}},occurrenceDoc,[['valve','B'],['other','B']]),/Duplicate/);
+ assert.throws(()=>applyOccurrenceTranslations({model:{components:[occurrence,occurrence]}},occurrenceDoc,[['valve','B']]),/Duplicate/);
+});
+test('IR21 linked occurrence cannot be translated as standalone',()=>{
+ const linked={...occurrence,attributes:{...occurrence.attributes,ROUTE_ID:'route'}};
+ assert.throws(()=>applyOccurrenceTranslations({model:{components:[linked]}},occurrenceDoc,[['valve','B']]),/not eligible/);
+});
+test('IR21 real queue executes first and latest, never stale pending work',async()=>{
+ const q=createLatestPreviewQueue(),ran=[],published=[];
+ let release,done;
+ const first=new Promise(r=>{release=r;}),last=new Promise(r=>{done=r;});
+ q.submit(async()=>{ran.push(1);await first;return 1;},v=>published.push(v),assert.fail);
+ q.submit(()=>{ran.push(2);return 2;},v=>published.push(v),assert.fail);
+ q.submit(()=>{ran.push(3);return 3;},v=>{published.push(v);done();},assert.fail);
+ release();await last;
+ assert.deepEqual(ran,[1,3]);assert.deepEqual(published,[3]);
+});
+test('IR21 closing preview clears pending and suppresses stale completion',async()=>{
+ const q=createLatestPreviewQueue(),seen=[];let release,finished;
+ const first=new Promise(r=>{release=r;}),done=new Promise(r=>{finished=r;});
+ q.submit(async()=>{await first;return 1;},v=>seen.push(v),assert.fail);
+ q.submit(()=>2,v=>seen.push(v),assert.fail);q.clear();
+ q.submit(()=>3,v=>{seen.push(v);finished();},assert.fail);
+ release();await done;assert.deepEqual(seen,[3]);
+});

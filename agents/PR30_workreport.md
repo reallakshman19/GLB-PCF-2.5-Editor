@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | a4ded37d1ada951ed171d6dac54b606c2006453e (verified parent; new candidate follows PR metadata) |
+| Current HEAD | 4350643ae7193222b4350236659b3a64f8efe51f (verified parent; Stage21 candidate follows PR metadata) |
 | PR status | Draft OPEN |
-| Current stage | 20 — connected datum, explicitly mapped native occurrence blocks, indexed draft picking |
+| Current stage | 21 — contextual discovery, elevation readout, occurrence integrity, coalesced replacement preview |
 | Last completed stage | 19 — 4/4 CI, 757/757 Linux, 76 designer, 24 exchanges, 30 pairs, 360 interactions, 12 memory samples |
-| Engineering status | Stage20 implementation; exact-head integrated verification and authorized independent review pending |
-| Exact next action | Verify three connected datum cases, six external occurrence cases, indexed draft pick parity and mixed app timings; onboard independent reviewer on pinned candidate; no merge |
+| Engineering status | Stage20 exact-head 4/4 CI successful; Stage21 scoped contributor changes under verification |
+| Exact next action | Verify Stage21 source/UI, occurrence integrity and preview coalescing; continue original 12/24/360 scope, no merge |
 ### Handover in 60 seconds
-Stage19 exact 74e94c4: 4/4 workflows, 757/757 Linux, 76 designer, 24 exchanges, 3 worker formats, 2 UI reopens, 30 paired/360 interactions and 12 OS memory samples. 100k mixed P95 pick 83.4ms, replacement 618.3ms, GPU process 2.22GB sampled working set (not VRAM). Stage20 applies existing BVH to draft roots, adds explicit co-located datum resolution and opt-in standalone occurrence BLOCK/INSERT translation. Highest risk: wider topology edit mapping, replacement publication and large scene memory. Owner authorized onboarding fresh IR after this batch; no merge.
+Owner authorized all three follow-up packages after reviewing ASCII UI and MCDA. Prior Stage20 candidate 4350643: exact 4/4 CI, Windows D-drive completed, P95 pick 0.7/1.7/4.0 ms at 10k/50k/100k; 100k preview 422.6 ms, replacement 197.7 ms and max 4742.1 ms. This participant is now a contributor, not independent. Stage21 initial slice: contextual catalogue discovery, authored XYZ readout, native mapping integrity/index, latest-only preview scheduling. Remaining: full designer route/EL editing, external supported transformation scope, measured publication/resource optimization; execute actual browser/native/scale verification. No merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -268,3 +268,13 @@ Stage19 verified parent 74e94c4, 4/4 workflows, 757/757 Linux, 76/76 UI, 24/24 n
 Falsifiers authored: known datum propagation only through explicit co-located links, edited native block geometry/rotation/duplicate cannot restore stale model, indexed picks equal full scan including removal and translated group fallback. General: harmless external save and translation preserves exact occurrence, mixed model regressions. Independent IR requested; fresh agent must receive cold baseline and later coordinator evidence, self-review not acceptance. No merge.
 
 Stage20 initial Linux job 149181210663: 291/291 first suite (including all three new datum tests), then 377/378 due engineering-r08 module import failure, not geometry failure. RCA: pure ComponentRootIndex gained transitive Three dependency, before the existing isolated Three install step. Inject draft index from actual scene renderer; preserve pure module and optional index ownership lifecycle. No test removed, no dependency gate. Native occurrence tests skipped by initial job. Exact corrected candidate verification pending.
+
+## Stage 21 — Owner: proceed with all three consolidated packages
+Mission: reduce designer friction without inventing dimensions or changing physical authority. Existing PR only. Stage20 exact CI 4/4 and both runtime jobs successful; raw Windows job 149182424513 confirms 76 designer and 24 native regressions, 100k P95 pick 4.0 ms, preview 422.6 ms, replacement 197.7 ms, max 4742.1 ms, WebGL geometries 118497. Software renderer; no single-change causal attribution. Owner UI plan https://docs.google.com/document/d/15QV8TGv6s2CKexuh_wZexK_-JpvdDwyHYHOZtrndix0/edit ; MCDA https://docs.google.com/document/d/1YV2MDTmn0oxcQeIjp4WAtII5pLid260zZUV6aEAVCjs/edit .
+| ID | Priority | Status | Scope and rationale |
+|---|---|---|---|
+| IMP-IR21-01 | P0 | IMPLEMENTED | CAT-05: explicit compatible-only discovery toggle (unknown distinct from conflict; all rows still available), context status labels, quoted NPS matching, authored start/end CL and actual length for known pipe endpoints. No new physical defaults. |
+| ISS-IR21-02 | P1 | IMPLEMENTED | CAT-06: one-pass INSERT index, reject duplicate mapped names/IDs and ambiguous project identities, recheck detached supported eligibility before translation. Ordinary DXF recovery remains available via existing diagnostic path. No expanded arbitrary transform authority. |
+| IMP-IR21-03 | P1 | IMPLEMENTED | CAT-07: latest-only preview queue with one in-flight task and replacement of queued stale requests. Preserve epoch guards, avoid speculative renderer rewrite; no latency benefit claimed pending measurement. |
+| RISK-IR21-04 | P0 | INVESTIGATING | Complete actual designer routing/elevation UI, physical fixed endpoint cases, external native editing and cold/warm 10k/50k/100k profile. No local clone/network or D-drive browser available here; CI pending. |
+Falsifiers authored: conflicting catalogue record excluded only when requested, missing dimension remains unknown; duplicate native mappings and attached component recovery rejected; rapid requests deliver only latest queued preview; valid translation retains identity/coordinates. Actual execution pending. Existing workreport retained. No additional gate, no merge. Next: integrated UI/datum cases, native exchanges, and profile/reconcile large workloads.

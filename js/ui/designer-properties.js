@@ -14,6 +14,13 @@ export function renderDesignerProperties(container,component,engine,{isCurrent,o
  root.append(el('h3',component.type||'Component'),el('small',component.label||component.id));
  const general=el('dl');general.className='designer-property-summary';
  const summary=[['Line',a['PIPELINE-REFERENCE']],['Nominal size',a.SIZE??t?.route.spec?.size],['Schedule',a.SCHEDULE??t?.route.spec?.schedule],['Rating',a.RATING],['Actual OD (mm)',g.odMm??a.odMm??a['OUTSIDE-DIAMETER']],['Elevation authority',a['ENGINEERING-ELEVATION-STATUS']==='UNRESOLVED'?'Unresolved datum (provisional XYZ)':null],['Source',a['CATALOGUE-SOURCE']??t?.record.payload?.catalogueSource]];
+ if(t?.record.kind==='PIPE'&&t.record.from&&t.record.to){
+  const p=t.route.nodes.find(n=>n.id===t.record.from),q=t.route.nodes.find(n=>n.id===t.record.to);
+  if(p&&q&&[p.x,p.y,p.z,q.x,q.y,q.z].every(Number.isFinite)){
+   const known=![p,q].some(n=>n.elevationBasis==='UNRESOLVED');
+   summary.push(['Start CL (mm)',known?p.z:'Unresolved'],['End CL (mm)',known?q.z:'Unresolved'],[known?'3D length (mm)':'Provisional 3D length (mm)',Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z).toFixed(3)]);
+  }
+ }
  for(const [label,value] of summary)if(value!==null&&value!==undefined&&value!==''){general.append(el('dt',label),el('dd',String(value)));}
  root.append(general);
  if(t&&engine?.executePrepared){
