@@ -443,6 +443,7 @@ try{
  const {runFullOverviewBrowser}=await import('./engineering-ir45-full-overview-browser.mjs');console.log('IR45_FULL_OVERVIEW '+JSON.stringify(await runFullOverviewBrowser(context,address)));
  const {runIr47DesignerBrowser}=await import('./engineering-ir47-designer-browser.mjs');console.log('IR47_DESIGNER '+JSON.stringify(await runIr47DesignerBrowser(context,address)));
  const {runIr48LifecycleBrowser}=await import('./engineering-ir48-lifecycle-browser.mjs');console.log('IR48_LIFECYCLE '+JSON.stringify(await runIr48LifecycleBrowser(context,address)));
+ const {runConnectedEquipmentRecovery}=await import('./engineering-ir49-connected-equipment-browser.mjs');console.log('IR49_CONNECTED_RECOVERY '+JSON.stringify(await runConnectedEquipmentRecovery(context,address)));
  const {runIrNativeExchange}=await import('./engineering-ir-native-exchange-browser.mjs');console.log('IR_NATIVE_BROWSER '+JSON.stringify(await runIrNativeExchange(page)));
  const {runDesignerCatalogueBrowser}=await import('./engineering-cat02-browser.mjs');console.log('CAT02_BROWSER '+JSON.stringify(await runDesignerCatalogueBrowser(context,address)));
  const scale=await context.newPage();try{await scale.goto(address);const large=await scale.evaluate(async()=>{const {runLargeInventoryBenchmark}=await import('/tests/engineering-b3-browser-scale.mjs');return runLargeInventoryBenchmark();});console.log('B3_LARGE_INVENTORY '+JSON.stringify(large));}finally{await scale.close();}

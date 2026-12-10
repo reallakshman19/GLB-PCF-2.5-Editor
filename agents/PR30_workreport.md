@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | Stage48 candidate based on 555b6ab94f58c52d945771943a045835068a1502; exact SHA is PR head carrying report |
+| Current HEAD | Stage49 candidate based on b8843a1acee44befa2423123e2a8894ba807e531; exact SHA is PR head carrying report |
 | PR status | Draft OPEN |
-| Current stage | 48 — connection lifecycle diagnostics, connected equipment scope, full shell overlap continuity |
+| Current stage | 49 — persistent source diagnostics, equipment recovery, mixed scale measurements |
 | Last completed stage | 47 — 4/4 exact-head workflows passed; 864 Node tests, six native cases, two equipment and three dense browser journeys |
-| Engineering status | Stage47 fully validated; Stage48 production and new targeted tests authored, exact-head pending |
-| Exact next action | Verify Stage48 exact runtime and full application lifecycle, then reconcile remaining functional gaps; no merge |
+| Engineering status | Stage48 Linux 866/866; Windows hidden native select timeout despite green aggregate; Stage49 authored |
+| Exact next action | Reconcile Stage49 Linux and Windows job logs, persistent source and connected recovery, mixed-scale measurements; no merge |
 ### Handover in 60 seconds
-Stage47 exact 4/4 passed Linux 149482084120 Windows 149482083834; 393+388+83=864 tests, six native cases, two equipment and three dense DOM journeys. Stage48 exposes current native binding status and synchronized warning metadata, retains expanded native connection editor, reuses existing nozzleBindingWarning with actual route scope in auxiliary equipment edits (advisory only), exposes fixed face status per shell nozzle, adds overlap dismissal without selecting. Two new Node tests and five full-app lifecycle journeys authored. Exact candidate pending verification, no merge.
+Stage48 Linux 395+388+83=866/866, job 149495671323. Windows 149495671788 failed native inlet dropdown hidden after inspector toggle; workflow continue-on-error masks job failure. Stage49 test conditionally opens existing inspector and keeps actual visible selection assertion. Production persistent native connection status checks scoped existing route/port indexes, warns on stale bindings during project parse/recovery, and carries source identity (not geometry snapshot) in exchange graph. Existing equipment binding warning applies on authored nozzle project recovery. Added native project/DXF lifecycle, 3 connected nozzle real UI edits/recovery, 10k/50k/100k existing mixed-scale harness and 360 linked picker samples with heap probe; 30 paired full-model exports not yet done. Exact head pending, no merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -493,3 +493,6 @@ Parent b9e28488246a22baeceed5c7a1257989780273e7 fully validated 861 tests, 10 in
 
 ## Stage48 — lifecycle and connected equipment authority
 Parent 555b6ab94f58c52d945771943a045835068a1502 all four workflows passed, 864 Node tests, six native cases, two equipment and three dense DOM journeys verified. Stage48 adds explicit current binding status and source-preserving warning consistency; editor retains open state by component. Shell edits capture bound pipe routes for existing nozzleBindingWarning and publish advisory diagnostics without changing pipe nodes; UI shows per-nozzle face binding. Dense overlap dismissal with button/Escape, retained preference and selection. Two new tests (native stale status/release for two types, three connected nozzle routes with one stale face), two full-app native bind/release/history and three actual overlap continuity journeys authored. No new engine, no qualification gate, no merge; exact results pending.
+
+## Stage49 — persistent source and recovery intelligence
+Parent b8843a1acee44befa2423123e2a8894ba807e531 Linux 866/866, Windows failed hidden select in native lifecycle, not full validation despite aggregate workflow success. Scope current native port diagnostic to indexed referenced routes/endpoints and occupation; keep full discovery on user request. Add advisory project reopen warnings for native and authored nozzle bindings; explicit source identity in export graph, existing DXF project envelope unchanged. Conditional native inspector opening retains real select action; 2 native worker project/DXF cases and 3 connected nozzle actual app edits/undo/redo/IndexedDB recovery. Extend existing mixed app workload to 10k/50k/100k while retaining 500k case; 360 actual model linked picker samples and browser heap measurements, not OS RSS and not whole renderer pointer latency. No full 30 paired export completion claim. Three Node tests authored. Exact-head pending, no merge.

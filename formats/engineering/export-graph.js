@@ -9,10 +9,11 @@ export function buildEngineeringExportGraph({sourceGraph=null,sourceComponents=[
  const extras=sourceComponents.filter(c=>!sourceGraph?.components?.[c.id]);
  const graph=sourceGraph?structuredClone(sourceGraph):null;
  const used=new Set(Object.keys(graph?.components||{}));
- const remap=new Map();
+ const remap=new Map(),nativeComponents=new Map((model.components||[]).filter(c=>c.metadata?.nativeSource?.copyOnly).map(c=>[c.id,c.metadata.nativeSource])),nativeRoutes=new Map((model.routes||[]).filter(r=>r.nativeSource?.copyOnly).map(r=>[r.id,r.nativeSource]));
  const entries=[...extras,...authored].map(c=>{
   let id=String(c.id),n=0;while(used.has(id))id=String(c.id)+':engineering:'+ ++n;used.add(id);remap.set(String(c.id),id);
   const attributes={...c.attributes};
+  const source=nativeComponents.get(c.id)||nativeRoutes.get(attributes.ROUTE_ID);if(source){const {documentId,sourceRevision,cadEntityId,handle,rawType,mmPerSourceUnit,blockName}=source;attributes['ENGINEERING-NATIVE-SOURCE']=JSON.stringify({documentId,sourceRevision,cadEntityId,handle,rawType,mmPerSourceUnit,blockName,copyOnly:true});}
   if(c.metadata?.restraints?.length)attributes['ENGINEERING-RESTRAINTS']=JSON.stringify(c.metadata.restraints);
   if(c.metadata?.ports)attributes['ENGINEERING-PORTS']=JSON.stringify(c.metadata.ports);
   if(c.metadata?.portRefs)attributes['ENGINEERING-PORT-REFS']=JSON.stringify(c.metadata.portRefs);
