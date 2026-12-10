@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | Stage47 candidate based on b9e28488246a22baeceed5c7a1257989780273e7; exact SHA is PR head carrying report |
+| Current HEAD | Stage48 candidate based on 555b6ab94f58c52d945771943a045835068a1502; exact SHA is PR head carrying report |
 | PR status | Draft OPEN |
-| Current stage | 47 — native copy connectivity, shell individual reseat and dense overlap navigation |
-| Last completed stage | 46 — 4/4 exact-head workflows passed; 861 Node tests, 10 nozzle exports, 5 full-app journeys, 360 clustered pairs |
-| Engineering status | Stage46 fully validated; Stage47 production and targeted tests authored, exact-head pending |
-| Exact next action | Verify Stage47 exact runtime, native connection provenance and actual equipment/overlap UI; no merge |
+| Current stage | 48 — connection lifecycle diagnostics, connected equipment scope, full shell overlap continuity |
+| Last completed stage | 47 — 4/4 exact-head workflows passed; 864 Node tests, six native cases, two equipment and three dense browser journeys |
+| Engineering status | Stage47 fully validated; Stage48 production and new targeted tests authored, exact-head pending |
+| Exact next action | Verify Stage48 exact runtime and full application lifecycle, then reconcile remaining functional gaps; no merge |
 ### Handover in 60 seconds
-Stage46 exact 4/4 success Linux 149470964023 Windows 149470964657. 390+388+83 Node tests; ten independent nozzle exports and interacting opening diagnostics; five full-app selection/drag/history journeys and 360 clustered query pairs passed. Stage47 explicit native-copy valve/flange two-terminal connection/release uses existing ADD_NATIVE_PIPING auxiliary authority, checks actual coincident compatible aligned open pipe ends, preserves native source snapshot and body-profile warning; individual nozzle reseat from shell and inspector continuity; retains adjustable overlap page size across selection, actual DOM navigation coverage. Six native cases in three orientations and two negative/lifecycle tests, two equipment UI and three dense DOM journeys authored. Exact-head pending; no merge.
+Stage47 exact 4/4 passed Linux 149482084120 Windows 149482083834; 393+388+83=864 tests, six native cases, two equipment and three dense DOM journeys. Stage48 exposes current native binding status and synchronized warning metadata, retains expanded native connection editor, reuses existing nozzleBindingWarning with actual route scope in auxiliary equipment edits (advisory only), exposes fixed face status per shell nozzle, adds overlap dismissal without selecting. Two new Node tests and five full-app lifecycle journeys authored. Exact candidate pending verification, no merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -490,3 +490,6 @@ Parent 4d4e455a06d93561c585ca1d27658211114e8503 first suite 383/385; only observ
 
 ## Stage47 — explicit native connectivity and operational workspace
 Parent b9e28488246a22baeceed5c7a1257989780273e7 fully validated 861 tests, 10 independent nozzle exports, 5 full-app journeys, 360 dense paired selection results. Cluster median linear 1.839743/8.694880/17.598361ms vs indexed .056015/.200086/.413977ms at 10k/50k/100k; max hits 1100/5500/11000. Stage47 adds explicit native valve/flange two-end connection and release using actual endpoint identities and current physical OD/wall/axis, source snapshot unchanged; no native live-link inference or new solver. Scope includes chosen routes, occupancy and connections via existing worker transaction. Shell inspector individual root reseat and expansion retention. Existing overlap page size retained per engine; 3 dense DOM cases at 1k/10k/100k using actual production component/picker, 2 full-app equipment journeys. Six native source cases across three orientations, negative gap/wall/occupied/reversed and release tests authored. Latest results pending. No merge.
+
+## Stage48 — lifecycle and connected equipment authority
+Parent 555b6ab94f58c52d945771943a045835068a1502 all four workflows passed, 864 Node tests, six native cases, two equipment and three dense DOM journeys verified. Stage48 adds explicit current binding status and source-preserving warning consistency; editor retains open state by component. Shell edits capture bound pipe routes for existing nozzleBindingWarning and publish advisory diagnostics without changing pipe nodes; UI shows per-nozzle face binding. Dense overlap dismissal with button/Escape, retained preference and selection. Two new tests (native stale status/release for two types, three connected nozzle routes with one stale face), two full-app native bind/release/history and three actual overlap continuity journeys authored. No new engine, no qualification gate, no merge; exact results pending.

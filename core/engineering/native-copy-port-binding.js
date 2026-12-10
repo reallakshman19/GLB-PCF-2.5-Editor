@@ -25,10 +25,16 @@ export function nativeCopyPortCandidates(model,component){
 }
 export function bindNativeCopyPorts(model,component,selection){
  if(!component?.metadata?.nativeSource?.copyOnly||!['VALVE','FLANGE'].includes(component.type)||component.fixed||component.locked)throw Error('Select an editable native fitting copy');
- if(selection===null){const metadata={...component.metadata};delete metadata.portRefs;return {...component,metadata:{...metadata,warnings:[...new Set([...(metadata.warnings||[]).filter(w=>!String(w).startsWith('Explicitly connected native copy')),'Native copy pipe connections explicitly released; geometry retained.'])]}};}
+ if(selection===null){const metadata={...component.metadata};delete metadata.portRefs;const warnings=[...new Set([...(metadata.warnings||[]),...(component.warnings||[])].filter(w=>!String(w).startsWith('Explicitly connected native copy')&&!String(w).startsWith('Explicitly mapped native block;')).concat('Native copy pipe connections explicitly released; geometry retained; body profile unresolved.'))];return {...component,warnings,metadata:{...metadata,warnings}};}
  const candidates=nativeCopyPortCandidates(model,component),refs={};
  for(const role of ['ep1','ep2']){const r=selection?.[role],match=r&&candidates[role].find(v=>key(v)===key(r));if(!match)throw Error('Select an explicit coincident, aligned, compatible and available pipe end for '+role+'; original geometry retained');refs[role]={routeId:match.routeId,nodeId:match.nodeId};}
  if(key(refs.ep1)===key(refs.ep2))throw Error('Fitting faces require distinct pipe endpoints');
- const warnings=(component.metadata.warnings||[]).filter(w=>!String(w).startsWith('Explicitly mapped native block;')&&!String(w).startsWith('Native copy pipe connections')&&!String(w).startsWith('Explicitly connected native copy'));
- return {...component,metadata:{...component.metadata,portRefs:refs,warnings:[...warnings,'Explicitly connected native copy; native body profile remains unresolved. Original source snapshot retained.']}};
+ const warnings=[...new Set([...(component.metadata.warnings||[]),...(component.warnings||[])])].filter(w=>!String(w).startsWith('Explicitly mapped native block;')&&!String(w).startsWith('Native copy pipe connections')&&!String(w).startsWith('Explicitly connected native copy'));
+ const nextWarnings=[...warnings,'Explicitly connected native copy; native body profile remains unresolved. Original source snapshot retained.'];return {...component,warnings:nextWarnings,metadata:{...component.metadata,portRefs:refs,warnings:nextWarnings}};
+}
+
+// Existing references are evidence, not a guarantee of current compatibility.
+export function nativeCopyConnectionStatus(model,component,candidates=nativeCopyPortCandidates(model,component)){
+ const refs=component.metadata?.portRefs||{};
+ return ['ep1','ep2'].map(role=>{const ref=refs[role];return {role,ref:ref??null,status:!ref?'UNCONNECTED':candidates[role].some(r=>key(r)===key(ref))?'CONNECTED':'UNRESOLVED'};});
 }

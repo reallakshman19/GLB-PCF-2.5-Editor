@@ -1,3 +1,4 @@
+import {nozzleBindingWarning} from './authored-nozzle.js';
 // Edits operate on authoritative equipment records, not derived display meshes.
 import {projectEquipmentJoints} from './equipment-joint-projection.js';
 export function equipmentEditScope(rows,p){
@@ -5,6 +6,11 @@ export function equipmentEditScope(rows,p){
  if(!selected||!['EQUIPMENT-SHELL','NOZZLE'].includes(selected.type))return [];
  const shellId=selected.type==='EQUIPMENT-SHELL'?selected.id:selected.metadata?.shellJoint?.shellId;
  return rows.filter(c=>c.id===selected.id||Boolean(shellId&&(c.id===shellId||c.metadata?.shellJoint?.shellId===shellId)));
+}
+export function equipmentConnectionWarnings(rows,routes){
+ const byId=new Map(routes.map(r=>[r.id,r])),warnings=[];
+ for(const n of rows){if(n.type!=='NOZZLE'||!n.metadata?.portRefs?.EP2)continue;const ref=n.metadata.portRefs.EP2,warning=nozzleBindingWarning(n,byId.get(ref.routeId));if(warning)warnings.push(warning);}
+ return warnings;
 }
 export function editEquipmentRecords(rows,p){
  const finite=v=>v&&[v.x,v.y,v.z].every(Number.isFinite)&&v.elevationBasis!=='UNRESOLVED';
