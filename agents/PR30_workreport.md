@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | b683c2a63f7514bfe1db21489cd1f73d756a3ae3 (verified Stage 10 baseline; Stage 11 successor follows) |
+| Current HEAD | 795bff48304e199e2fbded3b1a5bd711e4102361 (fully verified production candidate; documentation-only receipt follows) |
 | PR status | Draft OPEN |
-| Current stage | 11 — Native export allocation optimization and independent review preparation |
-| Last completed stage | 10 — 4/4 workflows; 679/679 runtime; 24/24 connected native; 6/6 glTF; 24 workflows |
-| Engineering status | Stage 10 fully tested. Stage 11 export allocation change pending exact-head CI. No merge. |
-| Exact next action | Execute exact Stage 11 CI, compare native export timing and separated memory samples; prepare cold IR return |
+| Current stage | 11 — Performance reconciliation complete; IR III prepared |
+| Last completed stage | 11 — 4/4 CI; 684/684 tests; 24 connected exchanges; 6 glTF validations; 24 designer workflows |
+| Engineering status | Stage 11 verified; PCF mean latency reductions 9.0%, 24.9%, 34.3% at 10k/50k/100k. Mixed interactive latency; no memory reduction proven. IR III ready; no merge. |
+| Exact next action | Owner provides Stage 1 cold assignment to genuinely independent reviewer; Stage 2 only after recorded Stage 1 return |
 ### Handover in 60 seconds
-Stage 10 b683c2a all four workflows passed. 679 unit tests, 64 designer, 24 isolated and 24 connected exchanges, 6 Khronos GLB validation, 30 identities/18 traces, 24 large-model workflows and 360 operation samples. Stage 11 targets export allocations; at 100k PCF max 4974.7 ms and main heap after export/reopen 603.4 MB (includes benchmark parse, not proof of leak). Independent ASME grade sources and external engineering UXML reader still unavailable. No merge; cold reviewer must receive Stage 1 before producer evidence.
+Stage 11 exact code 795bff4: all 4 CI workflows passed; 684/684 runtime, 64 designer, 24 isolated and 24 connected exchange, 6 independent Khronos glTF validations, 24 large-model workflows and 360 operation samples. At 100k mean PCF 4.105 → 2.696 s (34.3% reduction), warm mean 3.670 → 2.342 s (36.2%). Main heap after native parse/reopen 603.40 → 605.82 MB; new sampled max 713.87 MB, not comparable to prior sparse probes and includes added encoding/probe effects. Mixed interactive performance, not universal improvement. Source ASME grade and external UXML semantics unverified. IR III cold and separate coordinator evidence ready; recipient not dispatched. No merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -33,9 +33,12 @@ Protect correct component physical sizes and connections while reducing designer
 | Full-app scale | P1 | VALIDATED | 8 | 10k/50k/100k loading, four edits, history, search, project roundtrip |
 | Remaining native connected exchange / physical completion | P0 | ACCEPTED | Follow-up | independent IR and dedicated geometry work |
 | OnBoard IR II | P0 | ACCEPTED | 9 | cold and coordinator documents prepared; not dispatched |
-| Stage 10 macro compatibility | P0 | IMPLEMENTED | 10 | Prior 2 failures; exact-head retest pending |
-| Stage 10 catalogue field authority | P0 | IMPLEMENTED | 10 | 30 identities + 18 traces planned; 9 families |
-| Stage 10 native and designer-scale | P1 | IMPLEMENTED | 10 | 24 native/6 validator + 24 workflows planned |
+| Stage 10 macro compatibility | P0 | VALIDATED | 10 | Exact b683c2a all four workflows |
+| Stage 10 catalogue field authority | P0 | VALIDATED | 10 | 30 identities/18 normalized source traces; original CSV/ASME independent replay pending |
+| Stage 10 native and designer-scale | P1 | VALIDATED | 10 | 24 native/6 validator + 24 workflows |
+
+| Stage 11 export allocation optimization | P1 | VALIDATED | 11 | 5/5 differential tests; exact 795bff4; 9 PCF measurements |
+| IR III cold assignment | P0 | ACCEPTED | 11 | Prepared in Drive; actual independent recipient not yet designated |
 
 ## 3. Engineering Item Register
 | ID | Type | Priority | Status | Summary | Current PR? |
@@ -69,6 +72,10 @@ Protect correct component physical sizes and connections while reducing designer
 | RISK-026 | risk | P1 | VALIDATED | detailed MTO distinguishes rating/facing/end/source revision/placement; nominal summary remains aggregate | Yes |
 | RISK-027 | risk | P0 | INVESTIGATING | native PCF/DXF two-pipe witnesses and portable project/MTO passed; connected UXML/GLB/external readers remain open | Follow-up |
 | IMP-028 | improvement | P1 | IMPLEMENTED | 100k full-app load/edit/history/search/save recovery; pick/replace/export and p95/memory matrix pending | Yes |
+| IMP-035 | improvement | P1 | VALIDATED | Export graph allocation optimization; measured PCF latency reduction | Yes |
+| RISK-036 | risk | P1 | ACCEPTED | Large native export memory, sparse CDP probes and benchmark allocation; no leak conclusion | Follow-up IR |
+| RISK-037 | risk | P1 | ACCEPTED | Mixed interactive P95 across runs, controlled repetitions required | Follow-up IR |
+
 ## 4. Planned falsifiers
 Critical: wrong size/rating; missing schedule/ambiguous record; wrong branch/end/angle. General: no match retains suggestions without dimensions; exact match remains stable and cache updates on data replacement. Runtime and cross-view tests pending.
 ## 5. Stage log
@@ -127,3 +134,8 @@ Exact parent 0ba38c79: CAD, deployment and runtime workflows success, Phase Gate
 Stage 10 production head b64df645523700b1b0c0dae2d94ad187c10ef47f; report-only repair corrects malformed mission-control heading and refreshes living status. Production code unchanged in report successor.
 ### Stage 11 — owner approved all three next tasks
 Stage 10 exact run 48507143834 jobs 149015800801,149015800306: 229+388+62=679 tests; 24/24 connected and 6/6 Khronos validator, 24/24 isolated, 64/64 designer, 30 identities/18 source traces. 13,022 source rows; pipe missing OD 13/489 and wall 105/489; reducer missing wall 3208/3208; grade not populated in projected rows. Applicability differs by component. Independent code-grade source still unknown. At 100k: pick/search/preview/replace P95 0.2/5.8/77.5/75.2 ms; node edit/frame P95 19.3/51.5 ms; PCF 4974.7/3514.3/3825.8 ms; main renderer heap before 224.58 MB, after replacement 293.91 MB, after native parse+project reopen 603.40 MB. This does not establish leak or worker/GPU usage. IMP-035 eliminate unused renderer conversion in graph-only export, direct ownership of authored-only graph, sparse portable link index. Preserve import API and source graph collision behavior. Added five differential/negative tests and separated CDP probes for export return, validation parse and reopen. New exact candidate must execute before claiming speedup. RISK-032 ASME grade corpus and RISK-033 external engineering UXML semantics remain unresolved. IR cold baseline original ff2338df1e4ae0274eb3092c058f951b95e7cd77 and PCD 85e2c1ae0c49703ebbe3e23ae42942852d24ba7d; separate coordinator evidence. No dispatch or merge.
+
+
+### Stage 11 — exact-head performance reconciliation (10 December 2026)
+Owner: do it; create IR prompts. Production 795bff48304e199e2fbded3b1a5bd711e4102361, prior b683c2a63f7514bfe1db21489cd1f73d756a3ae3. Run 48511416336 jobs 149030361566 and 149030362064; all four workflows passed. Runtime 234+388+62=684, 5/5 CAT11; 24 isolated, 24 connected, 6 Khronos zero errors/warnings, 64 designer, 24 scale workflows. Same reported browser 147.0.7727.15, 4 cores, SwiftShader; separate CI runs, not randomized paired same-host trial.
+PCF old/new milliseconds: 10k [1217.7,433.6,289.6] → [1265,267.7,234]; 50k [2897.2,1642.1,1669.8] → [2279.9,1271.1,1111.7]; 100k [4974.7,3514.3,3825.8] → [3402.2,2382.1,2302.2]. Means reduction 9.0/24.9/34.3%; warm means 30.6/28.1/36.2%; first export -3.9/21.3/31.6%. Export size 7.770/39.164/78.407 MB. Verification parse 164.6/777.6/1752.2 ms. Main renderer heap after export/parse/reopen old/new MB 194.05/174.96,309.98/310.11,603.40/605.82. New 100k before export 286.74 MB, returned 713.87/673.54/677.50, after verification parse 564.86, before project save 543.64, after reopen 605.82. TextEncoder measurement allocation and asynchronous GC can affect probes; workers/GPU excluded; no leak or peak memory improvement claim. P95 pick/search/preview/replace at 10k 0.3/1.3/59.6/31.3,50k 0.1/3.9/44.8/40.8,100k 0.2/3.7/46.1/59.2; 100k node edit and frame P95 37.4/63.7 vs 19.3/51.5, mixed unrelated operations. No further speculative changes. All five falsifiers executed: output equivalence, imported collision, sparse ordinal/unresolved connection, unchanged normal import, comparative 9 exports+360 operations; latency supported, memory benefit not demonstrated. Stage 1 https://docs.google.com/document/d/175svEtyrabtAB80jkVKx92yabVSEL5ZGzkM_N1Fv5zE/edit ; Stage 2 coordinator-only https://docs.google.com/document/d/12TXiQD8KlMhnFMcr8YMCLNrsr9MSIknfshFaIc3azrM/edit . Existing WBS; new reviewer recipient not nominated; no dispatch/merge. No code changes in receipt commit.
