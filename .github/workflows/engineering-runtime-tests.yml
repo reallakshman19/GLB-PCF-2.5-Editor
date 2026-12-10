@@ -6,6 +6,8 @@ on:
       - 'runtime/engineering/**'
       - 'editor/**'
       - 'hud/**'
+      - 'data/masterdb-*.js'
+      - 'js/tabs/viewer-route-ops.js'
       - 'tests/engineering-*'
       - '.github/workflows/engineering-runtime-tests.yml'
   workflow_dispatch:
@@ -17,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node --test tests/engineering-runtime.smoke.mjs tests/engineering-attachments.smoke.mjs tests/engineering-r04.smoke.mjs tests/engineering-project.smoke.mjs tests/engineering-r06.smoke.mjs tests/engineering-r07.smoke.mjs tests/engineering-r08.smoke.mjs tests/engineering-r10.smoke.mjs tests/engineering-batch-a.smoke.mjs
+      - run: node --test tests/engineering-runtime.smoke.mjs tests/engineering-attachments.smoke.mjs tests/engineering-r04.smoke.mjs tests/engineering-project.smoke.mjs tests/engineering-r06.smoke.mjs tests/engineering-r07.smoke.mjs tests/engineering-r08.smoke.mjs tests/engineering-r10.smoke.mjs tests/engineering-batch-a.smoke.mjs tests/engineering-cat01-resolver.smoke.mjs
 
       - name: Independent DXF physical mesh roundtrip
         run: |
