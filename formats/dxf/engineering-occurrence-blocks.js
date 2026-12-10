@@ -1,5 +1,6 @@
 // Explicitly opt-in generated occurrences, not guessed identities from
 // third-party block names. Only unbound standalone pipe/valve/annotation records.
+import {networkMapping,translateConnectedNetwork} from './connected-network-occurrence.js';
 export const zero=Object.freeze({x:0,y:0,z:0});
 const points=['origin','ep1','ep2','cp','bp'];
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
@@ -28,6 +29,10 @@ export function applyOccurrenceTranslations(project,doc,mapping){
   const rows=inserts.get(name)||[];
   if(rows.length!==1||!finite(rows[0].geometry.insertionPoint))throw Error('Occurrence missing or ambiguous');
   shifts.set(id,rows[0].geometry.insertionPoint);
+ }
+ if(mapping.some(row=>row[2]==='connected-network')){
+  if(mapping.length!==1||mapping[0].length!==3||!networkMapping.every((v,i)=>mapping[0][i]===v))throw Error('Invalid connected network occurrence mapping');
+  return translateConnectedNetwork(project,shifts.get(networkMapping[0]));
  }
  const found=new Set();
  const components=project.model.components.map(c=>{

@@ -35,7 +35,14 @@ export async function runFullApplicationScale(context,address,samples=30){
     const {serializeProject,createProject,parseProject}=await import('/core/engineering/project-format.js');const tSave=now(),saved=serializeProject(createProject(e.getState()),{compact:true}),restored=parseProject(saved);if(restored.project.model.routes.reduce((n,r)=>n+r.segments.length,0)!==count)throw Error('Scale project save lost segments');const saveReloadMs=now()-tSave;
     const {runDesignerScaleOperations}=await import('/tests/engineering-designer-scale-operations.mjs');
     const operations=await runDesignerScaleOperations({shell,engine:e,renderer:r,count,samples,library:lib,valve:matches[0].row??matches[0],probe:phase=>window.__designerHeapProbe(count+':'+phase)});
-    out.push({count,samples,loops,branches,explicitConnections:model.connections.length,operations,editCommit:stats(edits.map(e=>e.commitMs)),publishedFrame:stats(edits.map(e=>e.publishedFrameMs)),heapBefore,heapAfter:heap(),peakSampledJsHeap:edits.some(e=>e.heapBytes!==null)?Math.max(...edits.map(e=>e.heapBytes??0)):null,searchMs,saveReloadMs,saveBytes:new TextEncoder().encode(saved).length,environment,load2dMs,load3dMs,warmMs,edits,pages:r._pipeBatches.pages.size,drawCalls:r._renderer.info.render.calls,triangles:r._renderer.info.render.triangles,lines:r._renderer.info.render.lines,webglResourceCounts:{...r._renderer.info.memory}});
+    out.push({count,samples,loops,branches,explicitConnections:model.connections.length,operations,editCommit:stats(edits.map(e=>e.commitMs)),publishedFrame:stats(edits.map(e=>e.publishedFrameMs)),heapBefore,heapAfter:heap(),peakSampledJsHeap:edits.some(e=>e.heapBytes!==null)?Math.max(...edits.map(e=>e.heapBytes??0)):null,searchMs,saveReloadMs,saveBytes:new TextEncoder().encode(saved).length,environment,load2dMs,load3dMs,warmMs,edits,pages:r._pipeBatches.pages.size,drawCalls:r._renderer.info.render.calls,triangles:r._renderer.info.render.triangles,lines:r._renderer.info.render.lines,webglResourceCounts:{...r._renderer.info.memory},fittingOwnership:r._liveFittings?.shapes.stats()??null});
+    const resources=()=>({webgl:{...r._renderer.info.memory},fittings:r._liveFittings?.shapes.stats()??null,material:r._liveFittings?.materials.stats()??null,pipeRecords:r._pipeBatches.size});
+    r.applyVisualProfile('3d');r._liveFittings?.flushLocal();r.renderNow();const beforeClose=resources();
+    e.replaceProject({model:{routes:[],components:[],guides:[],connections:[]},selection:{ids:[]}});await frame();r.renderNow();const afterClose=resources();
+    if(afterClose.pipeRecords!==0||afterClose.fittings?.liveMeshes>0||afterClose.fittings?.cachedShapes>0)throw Error('Closed project retained live fitting or pipe ownership');
+    e.replaceProject(restored.project);r._liveFittings?.flushLocal();await frame();r.renderNow();const afterReopen=resources();
+    if(afterReopen.pipeRecords!==count)throw Error('Resource lifecycle reopen lost pipe spans');
+    out.at(-1).resourceLifecycle={beforeClose,afterClose,afterReopen};
    }
    return out;
   },samples);

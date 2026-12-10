@@ -13,16 +13,18 @@
  * @param {Object} graph Canonical Edit Graph.
  * @returns {string} DXF file contents.
  */
+import {networkMapping} from './connected-network-occurrence.js';
 import {appendOccurrenceBlock} from './engineering-occurrence-blocks.js';
 import {physicalDxfMesh,wantsPhysicalDxfMesh,appendDxfMesh} from './engineering-mesh-export.js';
 import {appendNativeArc,appendNativeGuide,appendNativeLine,finitePoint} from './ceg-native-entities.js';
 import {TextWriter} from './writer/entity-writers/text-writer.js';
 import {normalizeRuntimeSettings} from '../../core/engineering/runtime-settings.js';
-export function cegToDxf(graph,{engineering=false,policy={},warnings=[],metrics=null,occurrenceBlocks=new Map(),writtenOccurrences=[]}={}) {
+export function cegToDxf(graph,{engineering=false,policy={},warnings=[],metrics=null,occurrenceBlocks=new Map(),writtenOccurrences=[],connectedNetworkBlock=false}={}) {
   policy=normalizeRuntimeSettings(policy);
   const lines = [],blocks=[];
   lines.push('0','SECTION','2','HEADER','9','$ACADVER','1','AC1027','9','$INSUNITS','70','4','0','ENDSEC');
   lines.push('0', 'SECTION', '2', 'ENTITIES');
+  const entityStart=lines.length;
 
   for (const compId of Object.keys(graph.components)) {
     const comp    = graph.components[compId];
@@ -127,6 +129,7 @@ export function cegToDxf(graph,{engineering=false,policy={},warnings=[],metrics=
     }
     }finally{if(block&&appendOccurrenceBlock(lines,start,blocks,block,layer))writtenOccurrences.push([compId,block]);}
   }
+  if(connectedNetworkBlock&&appendOccurrenceBlock(lines,entityStart,blocks,networkMapping[1],'0'))writtenOccurrences.push([...networkMapping]);
   if(blocks.length)lines.splice(14,0,'0','SECTION','2','BLOCKS',...blocks,'0','ENDSEC');
 
   lines.push('0','ENDSEC','0','EOF','');

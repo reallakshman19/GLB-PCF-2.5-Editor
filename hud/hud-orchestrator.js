@@ -16,6 +16,7 @@ import { addSplineAbsolutePoint, addSplinePoint, clearSplineDraft, createSplineD
 import { getInsertDefaults, resolveInsertContext, commitInsertDraft, buildInsertPayload, editInsertionField } from './hud-component-insert.js';
 import { CadSnapController } from '../js/renderer/cad-snap-controller.js';
 import { resolveRouteBreakPlacement } from './route-break-placement.js';
+import {commitPreparedRiser} from './catalogue-riser.js';
 import { commitPreparedLine, commitPreparedPolyline, commitPreparedBreak } from './prepared-route-actions.js';
 
 const clone = (value) => (typeof structuredClone === 'function' ? structuredClone(value) : JSON.parse(JSON.stringify(value)));
@@ -34,7 +35,7 @@ function buildInitialLineDraft(shellApi, prev = {}) {
     axis, sign: prev.sign < 0 ? -1 : 1, lengthMm: Number(prev.lengthMm) > 0 ? Number(prev.lengthMm) : (defaults.lineLengthMm??1000),
     routeId, inputMode: prev.inputMode || 'Length', angleDeg: Number(prev.angleDeg) || 0, dx: Number(prev.dx) || 0,
     dy: Number(prev.dy) || 0, dz: Number(prev.dz) || 0, commandText: String(prev.commandText || ''), anchorPoint,
-    cornerMode:prev.cornerMode||'manual',elbowSubtype:prev.elbowSubtype??defaults.elbowSubtype??'',elbowEndType:prev.elbowEndType??'',elbowRecordId:prev.elbowRecordId??'',
+    cornerMode:prev.cornerMode||'manual',elbowSubtype:prev.elbowSubtype??defaults.elbowSubtype??'',elbowEndType:prev.elbowEndType??'',elbowRecordId:prev.elbowRecordId??'',riseMm:prev.riseMm??'',runMm:prev.runMm??'',
     previewPoint: prev.previewPoint || null, size: prev.size || defaults.size || '', rating: prev.rating || defaults.rating || '', pipelineRef: prev.pipelineRef || '', startElevationMm:prev.startElevationMm??defaults.startElevationMm??0,
   });
 }
@@ -142,7 +143,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     store.patch({ draft, errors: draft.errors || [] });
   };
   let lineTail=Promise.resolve(),lineGeneration=0;
-  const commitCurrentLine = (traceName = 'LINE_COMMIT') => {
+  const commitCurrentLine = (traceName = 'LINE_COMMIT',riser=false) => {
     const generation=lineGeneration;
     const requested=store.getState();
     const run=async()=>{
@@ -152,7 +153,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
       const engine=shellApi.getRouteEngine?.();
       const current=()=>generation===lineGeneration&&store.getState().mode==='line-draw'&&!_isCadActive?.()&&shellApi.getRouteEngine?.()===engine;
       const input={...requested,draft:{...requested.draft,routeId:state.draft?.routeId||requested.draft?.routeId,anchorPoint:state.draft?.anchorPoint||requested.draft?.anchorPoint}};
-      const result = engine?.executePrepared?await commitPreparedLine(input,shellApi,current):await commitLineDraft(input,shellApi);
+      const result = riser?await commitPreparedRiser(input,shellApi,current):engine?.executePrepared?await commitPreparedLine(input,shellApi,current):await commitLineDraft(input,shellApi);
       if(!result||!current())return;
       const latest=store.getState().draft||state.draft||{};
       const nextDraft = buildInitialLineDraft(shellApi, { ...latest, routeId: result.routeId, anchorPoint: result.anchorPoint, lengthMm: latest.lengthMm });
@@ -230,6 +231,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
       }}catch(err){if(current())store.patch({errors:[String(err?.message||err)]});}
     },
     commitLine: () => { if (store.getState().mode === 'line-draw') commitCurrentLine(); },
+    commitRiser: () => {if(store.getState().mode==='line-draw')commitCurrentLine('RISER_RUN_COMMIT',true);},
     repeatLine: () => {
       const state = store.getState();
       if (state.mode !== 'line-draw') return;

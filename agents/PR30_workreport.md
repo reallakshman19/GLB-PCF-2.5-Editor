@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | dd3015bf34280259a7e8d7a646c1294ad75cfa92 (verified parent; Stage23 candidate follows PR metadata) |
+| Current HEAD | 23a518c5b53784290f5eaafe87483a2933b09ddf (verified parent; Stage24 candidate follows PR metadata) |
 | PR status | Draft OPEN |
-| Current stage | 23 — catalogue corner routing, native edit fidelity, bounded renderer work |
+| Current stage | 24 — parallel riser, connected rigid translation, resource lifetime |
 | Last completed stage | 22 — exact head 4/4 CI, 8 external occurrence cases, 76 designer and 24 native |
-| Engineering status | Stage22 validated; Stage23 candidate pending execution |
-| Exact next action | Verify Stage23 catalogue corner, native edits and bounded queue in exact Linux/Windows CI; no merge |
+| Engineering status | Stage23 Linux validated; Windows job failed despite green workflow; Stage24 corrective candidate pending |
+| Exact next action | Verify actual HUD focus journey, two-corner riser, connected native translation, three resource lifecycle trials; inspect job results, no merge |
 ### Handover in 60 seconds
-Stage22 exact dd3015bf34280259a7e8d7a646c1294ad75cfa92: 4/4 CI, eight independent ezdxf occurrence cases, 76 designer and 24 native exchange cases. 100k pick 3.5ms, preview 55.1ms, replacement 64.9ms P95, 118497 WebGL geometries; 50k pick P95 55.1ms/max1070.3ms, main heap peak sampled 1.466GB. Stage23 integrates exact catalogue elbow in existing atomic route append, strengthens native INSERT visibility/thickness witness, and bounds live fitting selection work. Remaining: true UI automatic corner/riser journeys, connected external physical edit authority, memory profiling. Contributor not independent; no merge.
+Stage23 exact 23a518c: four workflows report success but Windows 149251525402 FAILED at CAT02 browser line112 focus; Linux 149251524851 success including 10 external occurrences and 3 bounded queue sizes. Do not treat workflow conclusion as browser pass. Stage24 preserves same-key HUD controls across blur/focus, implements atomic parallel riser + run with source takeout, preserves provisional trim datum, opt-in connected route-only rigid native translation, and real renderer ownership counters and close/reopen checks. Remaining broad connected fitting edits and 12 actual journeys; no merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -301,3 +301,14 @@ Stage22 verified runtime 48570490856 Linux 149236870695 and Windows D-drive 1492
 Falsifiers: source elbow cannot trim beyond span or silently fabricate dimensions; unavailable source keeps original corner; hidden/thick INSERT cannot restore stale engineering record; valid exact source corner and ordinary native rewrite retain authority; queue preserves current ordering and bounded visits. Source tests use actual pinned catalogue pack. Exact CI pending; no independent rerun, no merge.
 
 Stage23 initial first Linux suite succeeded (run 48574145525 job 149249955732). Further source inspection exposed pre-existing legacy HUD DOM patch null liveSpec access while input focused. Correct via focused-node preserving sibling patch and always-present error slot; add actual D-drive designer corner action with explicitly selected source ID and undo. Add connected multi-route native negative control: displace PIPE-B mesh while fixed/link topology metadata unchanged; stale recovery refused, ordinary CAD available. This is not implementation of arbitrary connected edit reconciliation. Final exact candidate verification pending.
+
+## Stage 24 — Owner: execute remaining three packages
+Stage23 exact head 23a518c5b53784290f5eaafe87483a2933b09ddf, run 48574576288. Linux 149251524851 successful: source corner/negative control, ten ezdxf occurrences, queue traversal 10k/50k/100k. Windows 149251525402 FAILED despite green workflow (browser line112 focused command input). No new full-scale results from failed job. Root cause hypothesis: legacy same-key rebuild on blur/change before next field focus, leading to detached DOM. Preserve controls on same layout; original assertion retained.
+| ID | Priority | Status | Scope |
+|---|---|---|---|
+| ISS-IR24-01 | P0 | IMPLEMENTED | Preserve same-key HUD fields across focus handoff; patch structural and non-field slots without unconditional rebuild. Actual focus rerun pending. |
+| IMP-IR24-02 | P0 | IMPLEMENTED | Signed rise and parallel run from horizontal route endpoint in one prepared transaction; exact source elbow with two takeouts, overlap warning and centerline retained. Preserve unresolved datum for generated tangent nodes. No default rise/run. |
+| IMP-IR24-03 | P1 | IMPLEMENTED | New opt-in UI runtime setting for single rigid connected route-only network block. Exact explicit links, finite known unconstrained nodes, no attachments/other geometry, unchanged native body. Translation moves all nodes, retains IDs/spec/topology. Unsupported fixed, disconnected or edited/scaled geometry uses ordinary CAD. Four actual ezdxf cases authored. Broader connected fitting movement not claimed. |
+| IMP-IR24-04 | P1 | IMPLEMENTED | Temporary lease around worker geometry publication, real live mesh/unique geometry/byte counters, release unattached mesh on failed publication, three close/reopen observations added to existing mixed workload. Counters not VRAM or memory leak proof. |
+| RISK-IR24-05 | P0 | INVESTIGATING | Windows failed prior UI; exact new CI and independent reader, 12 journeys and broader geometry/support/fixed-end cases pending. No merge. |
+Falsifiers authored: short riser cannot fabricate tangent fit, provisional datum not resolved by derived trim, fixed/displaced/scaled connected network cannot regain stale authority; general exact source two-corner undo, rigid native translation and harmless rewrite, close releases owned resources. Actual new test outcomes pending. Reuse existing WBS and workreport.

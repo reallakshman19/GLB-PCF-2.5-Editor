@@ -111,3 +111,18 @@ for(const count of [10000,50000,100000])test('IR23 bounded fitting queue travers
  while(pending.size){const batch=takeCurrentFittingEntries(pending,e=>{visits++;return !e.stale;},64);assert.ok(batch.length<=64);for(const e of batch){assert.ok(e.id>prior);prior=e.id;selected++;pending.delete(e.id);}}
  assert.equal(visits,count);assert.equal(selected,count-Math.ceil(count/7));console.log('IR23_QUEUE '+JSON.stringify({count,visits,selected}));
 });
+
+import {eligibleConnectedNetwork,translateConnectedNetwork,networkMapping} from '../formats/dxf/connected-network-occurrence.js';
+const rigidModel={routes:[{id:'A',nodes:[n('a',0,0,0),n('b',1000,0,0)],segments:[{id:'p',from:'a',to:'b',kind:'PIPE'}],spec:{size:'100',odMm:114.3,wallThicknessMm:6.02}},{id:'B',nodes:[n('a',1000,0,0),n('b',1000,0,1000)],segments:[{id:'p',from:'a',to:'b',kind:'PIPE'}],spec:{size:'100',odMm:114.3,wallThicknessMm:6.02}}],components:[],guides:[],connections:[{id:'AB',a:{routeId:'A',nodeId:'b'},b:{routeId:'B',nodeId:'a'}}]};
+test('IR24 opt-in connected network native export retains exact source topology and translation',()=>{
+ assert.equal(eligibleConnectedNetwork(rigidModel),true);
+ const x=serializeEngineeringExport('dxf',{model:rigidModel,policy:{exportDxfConnectedNetworkBlock:1}});assert.match(x.text,/GLBPCF_CONNECTED_NETWORK/);assert.deepEqual(readEngineeringDxfProject(x.text).project.model,rigidModel);
+ const result=applyOccurrenceTranslations({model:rigidModel},{entities:[{type:'INSERT',attributes:{blockName:networkMapping[1]},geometry:{insertionPoint:point(25,-50,100)}}]},[[...networkMapping]]);
+ assert.deepEqual(result.model.routes[0].nodes[1],n('b',1025,-50,100));assert.deepEqual(result.model.routes[1].nodes[0],n('a',1025,-50,100));assert.deepEqual(result.model.connections,rigidModel.connections);
+ assert.deepEqual(result.model.routes[1].spec,rigidModel.routes[1].spec);assert.deepEqual(rigidModel.routes[0].nodes[1],n('b',1000,0,0));
+});
+test('IR24 fixed, unresolved, displaced or disconnected network cannot obtain rigid external authority',()=>{
+ for(const modify of [m=>m.routes[0].nodes[0].fixed=true,m=>m.routes[0].nodes[0].elevationBasis='UNRESOLVED',m=>m.routes[0].nodes[1].x++,m=>m.connections=[],m=>m.guides.push({id:'g'})]){
+  const m=structuredClone(rigidModel);modify(m);assert.equal(eligibleConnectedNetwork(m),false);assert.throws(()=>translateConnectedNetwork({model:m},point(0,0,100)),/not authorized/);
+ }
+});

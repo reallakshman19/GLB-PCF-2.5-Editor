@@ -1,3 +1,4 @@
+import {inheritElevation} from './route-elevation.js';
 import {appendTee} from './route-append-tee.js';
 import {appendRouteCollections} from '../core/engineering/route-append-change.js';
 import {routeDependencies} from '../core/engineering/route-dependencies.js';
@@ -51,7 +52,7 @@ export function appendRouteRecord(route,command,lookup=null){
  else if(dims.odMm!==other.odMm||dims.wallThicknessMm!==other.wallThicknessMm||dims.odMm&&radius<=dims.odMm/2)reason='Pipe dimensions differ or bend radius is smaller than pipe radius';
  if(reason){record.warning=reason+'; original centerline retained';warnings.push(record.warning);}
  else{
-  const ep1=add(a,u,-trim),ep2=add(a,dir,trim),n1=createRouteNode(uid('node'),ep1.x,ep1.y,ep1.z),n2=createRouteNode(uid('node'),ep2.x,ep2.y,ep2.z);
+  const ep1=add(a,u,-trim),ep2=add(a,dir,trim),n1=inheritElevation(createRouteNode(uid('node'),ep1.x,ep1.y,ep1.z),old,a),n2=inheritElevation(createRouteNode(uid('node'),ep2.x,ep2.y,ep2.z),a,b);
   trimSegmentEndpoint(next,index.segments.get(prior.id),n1,'to');trimSegmentEndpoint(next,next.segments.length-1,n2,'from');
   record.ports={runIn:n1.id,runOut:n2.id,center:a.id};record.payload.length=radius*angle;record.payload.centerToEnd=trim;
   // Preserve legacy UI continuation order while identity-based continuation

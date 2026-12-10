@@ -93,3 +93,27 @@ test('IR23 unavailable exact elbow preserves corner without fabricated radius',a
  const e=createRouteEngine(),rid=e.createPolyline([{x:0,y:0,z:3000},{x:1000,y:0,z:3000}],{size:'99999'}),r=e.getRoutes()[0],target={x:1000,y:0,z:4000},query=catalogueCornerQuery(r,r.nodes.at(-1),target,{cornerMode:'catalogue',elbowSubtype:'LR',elbowEndType:'BW'}),bend=catalogueBendFromResolution(query,resolver.resolveComponent(query));assert.ok(bend.sourceWarning);
  await e.executePrepared([createCommand(CommandTypes.ROUTE_SEGMENT_ADD,{routeId:rid,to:target,bend})]);const after=e.getRoutes()[0],f=after.engineering.at(-1);assert.equal(f.payload.radiusMm,null);assert.equal(f.ports,undefined);assert.match(f.warning,/original centerline retained/);assert.deepEqual(after.segments[0],r.segments[0]);
 });
+
+import {planCatalogueRiser,riserCommands} from '../hud/catalogue-riser.js';
+for(const rise of [3000,-3000])test('IR24 exact source parallel riser and atomic undo '+rise,async()=>{
+ const row=all.get('FITTING').find(r=>r.component==='ELBOW'&&r.angle===90&&r.centerToEnd>0&&r.centerToEnd<1000&&r.odMm>0&&r.size&&!lib.hasConflict(r.id));assert.ok(row);
+ const hit=resolver.resolveComponent({...identity(row),recordId:row.id});assert.ok(hit.ok);
+ const e=createRouteEngine(),id=e.createPolyline([{x:0,y:0,z:3000},{x:3000,y:0,z:3000}],{size:row.size,schedule:row.schedule,odMm:row.odMm});
+ const before=e.getRoutes()[0],plan=planCatalogueRiser(before,{riseMm:rise,runMm:3000,cornerMode:'catalogue',elbowRecordId:row.id,elbowSubtype:row.subtype,elbowEndType:row.endType});
+ await e.executePrepared(riserCommands(before,plan,hit));
+ const after=e.getRoutes()[0];assert.equal(after.engineering.length,2);assert.ok(after.engineering.every(f=>f.ports&&f.payload.catalogueRecordId===row.id),JSON.stringify(after.engineering));assert.equal(after.nodes.at(-1).z,3000+rise);assert.equal(after.nodes.at(-1).x,6000);
+ const mid=after.segments[1],a=after.nodes.find(n=>n.id===mid.from),b=after.nodes.find(n=>n.id===mid.to);assert.ok(Math.abs(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)-(Math.abs(rise)-2*row.centerToEnd))<1e-6);
+ assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getRoutes()[0],before);e.dispose();
+});
+test('IR24 overlapping two-corner takeouts retain unresolved centreline and no fabricated radius',async()=>{
+ const row=all.get('FITTING').find(r=>r.component==='ELBOW'&&r.angle===90&&r.centerToEnd>0&&r.centerToEnd<1000&&r.odMm>0&&r.size&&!lib.hasConflict(r.id));assert.ok(row);
+ const hit=resolver.resolveComponent({...identity(row),recordId:row.id}),e=createRouteEngine();e.createPolyline([{x:0,y:0,z:0},{x:3000,y:0,z:0}],{size:row.size,schedule:row.schedule,odMm:row.odMm});
+ const r=e.getRoutes()[0],plan=planCatalogueRiser(r,{riseMm:row.centerToEnd,runMm:3000,cornerMode:'catalogue'});
+ await e.executePrepared(riserCommands(r,plan,hit));const result=e.getRoutes()[0];assert.equal(result.engineering.length,2);assert.ok(result.engineering.every(f=>!f.ports&&f.payload.radiusMm===null));e.dispose();
+});
+test('IR24 source elbow tangent nodes retain unresolved elevation provenance',async()=>{
+ const row=all.get('FITTING').find(r=>r.component==='ELBOW'&&r.angle===90&&r.centerToEnd>0&&r.centerToEnd<1000&&r.odMm>0&&r.size&&!lib.hasConflict(r.id));assert.ok(row);
+ const hit=resolver.resolveComponent({...identity(row),recordId:row.id}),e=createRouteEngine();e.createPolyline([{x:0,y:0,z:0,elevationBasis:'UNRESOLVED'},{x:3000,y:0,z:0,elevationBasis:'UNRESOLVED'}],{size:row.size,schedule:row.schedule,odMm:row.odMm});
+ const r=e.getRoutes()[0],plan=planCatalogueRiser(r,{riseMm:3000,runMm:3000,cornerMode:'catalogue'});
+ await e.executePrepared(riserCommands(r,plan,hit));const next=e.getRoutes()[0];assert.ok(next.engineering.every(f=>f.ports));assert.ok(next.nodes.every(n=>n.elevationBasis==='UNRESOLVED'));e.dispose();
+});

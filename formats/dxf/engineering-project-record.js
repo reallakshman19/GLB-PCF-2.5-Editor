@@ -46,7 +46,7 @@ export function readEngineeringDxfProject(input){
   if(envelope.payloadWitness!==witness(envelope.payload))throw Error('Engineering payload changed');
   if(envelope.occurrences&&envelope.occurrenceWitness!==witness(JSON.stringify(envelope.occurrences)))throw Error('Occurrence mapping changed');
   const result=parseProject(envelope.payload);
-  if(!exact&&envelope.occurrences?.length){result.project=applyOccurrenceTranslations(result.project,doc,envelope.occurrences);result.warnings.push('Explicit standalone occurrence translations applied; connected geometry unchanged.');}
+  if(!exact&&envelope.occurrences?.length){result.project=applyOccurrenceTranslations(result.project,doc,envelope.occurrences);result.warnings.push(envelope.occurrences.some(r=>r[2]==='connected-network')?'Explicit rigid connected route network translation applied.':'Explicit standalone occurrence translations applied; connected geometry unchanged.');}
   if(!exact)result.warnings.push('CAD rewrite: supported native geometry unchanged; restored engineering record. External styling and CAD resources remain in native drawing.');
   return result;
  }catch(e){return {project:null,warnings:[String(e.message)+'; ordinary CAD opening remains available.']};}
