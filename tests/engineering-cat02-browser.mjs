@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 export async function runDesignerCatalogueBrowser(context,address){
  const page=await context.newPage(),cases=[],errors=[];
  page.on('pageerror',error=>errors.push(error.message));
- const check=async(name,fn)=>{await fn();cases.push(name);console.log('CAT02_CASE '+JSON.stringify({name,result:'PASS'}));};
+ const check=async(name,fn)=>{try{await fn();cases.push(name);console.log('CAT02_CASE '+JSON.stringify({name,result:'PASS'}));}catch(error){console.log('CAT02_CASE '+JSON.stringify({name,result:'FAIL',message:error.message}));throw error;}};
  try{
   await page.goto(address.replace('/__engineering-test','/index.html'),{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>Boolean(window.__viewerShell?.renderer&&window.__viewerShell?.getRouteEngine?.()),{},{timeout:60000});
@@ -17,9 +17,9 @@ export async function runDesignerCatalogueBrowser(context,address){
   const inspector=page.locator('#hifi-inspector-shell'),canvas=page.locator('#hifi-viewer-canvas');
   const selection=target=>page.waitForFunction(id=>window.__viewerShell.getSelectedComponent()?.id===id,target.id,{timeout:10000});
   async function points(){
-   return page.evaluate(async f=>{const r=window.__viewerShell.renderer;await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);
-    const rect=r.container?.getBoundingClientRect?.()||document.getElementById('hifi-viewer-canvas').getBoundingClientRect();
-    return f.map(t=>{const n=r.projectWorldToNdc(t.origin.x,t.origin.y,t.origin.z);if(!n)throw Error('Cannot project route point');return {x:rect.left+(n.x+1)*rect.width/2,y:rect.top+(1-n.y)*rect.height/2};});
+   return page.evaluate(async f=>{const r=window.__viewerShell.renderer,{toThree}=await import('/geometry/pipe-geometry.js');await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);r.renderNow();r._scene.updateMatrixWorld(true);r._camera.updateMatrixWorld(true);
+    const rect=document.getElementById('hifi-viewer-canvas').getBoundingClientRect();
+    return f.map(t=>{const v=toThree(t.origin),n=r.projectWorldToNdc(v.x,v.y,v.z);if(!n)throw Error('Cannot project route point');const hit=r.pick(n.x,n.y);if(hit?.comp?.id!==t.id)throw Error('Real renderer pick mismatch '+JSON.stringify({expected:t.id,actual:hit?.comp?.id,ndc:n,view:r._view}));return {x:rect.left+(n.x+1)*rect.width/2,y:rect.top+(1-n.y)*rect.height/2};});
    },fixture);
   }
   for(const [view,button] of [['2D','#hifi-btn-mode-draft2d'],['3D','#hifi-btn-mode-3d']]){
