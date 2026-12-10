@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | a5232eb14157392ad989c198673e63f27fc24f35 (last executed parent; exact new head from PR metadata) |
+| Current HEAD | 9cb43f0b2c6651f47ad59eb1d7f34559bbd86467 (verified parent; new candidate from PR metadata) |
 | PR status | Draft OPEN |
-| Current stage | 13 — IR-01/02/03 consolidated implementation |
+| Current stage | 14 — native physical fidelity, file transport and spatial constraints |
 | Last completed stage | 11 — 4/4 CI; 684/684 tests; 24 connected exchanges; 6 glTF validations; 24 designer workflows |
-| Engineering status | Previous 3/4 workflows, Linux 239/240; IR01 constraint tests passed, IR02 adapter-path regression corrected. All three packages authorized; new CI pending |
-| Exact next action | Reconcile exact-head CI and remaining external reader / performance results; no merge |
+| Engineering status | Stage 13 Linux 711/711 and browser complete, concealed DXF losses and 30/30 byte fallback; Stage 14 production corrections pending exact CI |
+| Exact next action | Inspect exact-head Linux and D-drive browser, raw file transport and all 31 solid comparisons; no merge |
 ### Handover in 60 seconds
-Owner authorized all three packages. Parent a5232eb14157392ad989c198673e63f27fc24f35 exact run 48517424553: Linux 239/240, Windows pass, 3/4 workflows. Four constrained geometry tests passed; PCF link test bypassed normalized-to-generic adapter. Stage 13 corrects test adapter; adds real source traces, explicit reducer OD authority, actual orthogonal closed-loop transaction, six distinct native models x four formats, independent DXF pipe volumes and same-host paired file-worker byte transfer. Source CSV to upstream pack 18/18 independently compared; projected UI and full CI pending. No fabricated source dimensions; no merge.
+Owner authorized next three. Stage 13 exact 9cb43f0: Linux 711/711, 24/24 browser native assertions, 6 Khronos validators, 2 reopens, 30 paired hash matches but every byte export fell back to local. DXF assembly F/V unresolved and G omitted; eccentric alias omitted physical reducer mesh. Stage 14 adds explicit profiles in fixtures, annular gasket and reducer aliases in production, sparse oblique equations, format-isolated PCF worker and raw transport diagnostics. Independent 31 solid audit, 3 oblique cases, 2 worker lifecycles pending. No merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -170,3 +170,16 @@ Owner: "ok do 3". Parent exact a5232eb14157392ad989c198673e63f27fc24f35, Linux j
 | IMP-IR13-03 | IMPLEMENTED | Actual orthogonal loop transaction, 24 native exchanges and independent DXF pipe volume fixtures |
 | IMP-IR13-04 | IMPLEMENTED | Transferable byte file publication via existing I/O pool and 30 paired comparisons |
 | RISK-IR13-05 | INVESTIGATING | External UXML/PCF consumer and fitting solid fidelity, full memory, oblique constraints remain unverified |
+
+
+## Stage 14 — Owner authorized next three (IR-02/03/01)
+Exact prior 9cb43f0b2c6651f47ad59eb1d7f34559bbd86467, run 48525694856, Linux 711/711; Windows 149079710175 success. 24/24 native assertions, 6 Khronos validators 0 errors/warnings, 2 portable reopen assertions. Not full fidelity: assembly DXF F/V physical profiles unresolved, G omitted; eccentric RED exported only centerline representation (2 meshes for 3 components), previously masked by pipe-count check. Explicit authored fixture hub and valve profile corrected; no catalogue values invented. Gasket production OD/bore/installed thickness and annular kernel, rendering, DXF fallback line, native PCF/GLB geometry; aliases REDUCER-ECCENTRIC and REDUCER-CONCENTRIC recognized. New full native mesh count and independent ezdxf 19 pipes + 12 fitting volume/incidence checks (incl. independent tee quadrature). Partial or missing profiles remain editable with warnings.
+30/30 paired hashes matched but all byte trials local fallback; medians text/bytes milliseconds 10k 228.8/230.65, 50k 1288.10/1322.95, 100k 2708.65/2797.20. No valid worker comparison; actual exception omitted in prior logs and text path also did not disclose fallback. 360 interactions measured; 100k P95 pick/search/preview/replace .2/35.4/76.8/62.8 ms; edit/frame 36/81.9 ms. Separate run vs Stage 11; no causal attribution. Format-isolate PCF graph/writer from unrelated DXF/UXML imports, retain public synchronous API and local fallback, structured transport/error and timing, three direct browser file-worker requests + dispose rejection, paired benchmark distinguishes actual worker. Root exception not yet confirmed; no speed/total-memory claim. Worker/GPU full process profiling remains pending.
+Spatial fit extends existing union-find classes with sparse oblique equality elimination, stationary unconstrained classes, exact positive span and transverse postcheck; not a full inequality feasibility or least-displacement optimizer, fill-in scalability unknown. Five isolated sparse equation controls PASS (consistent oblique, inconsistent fixed, two constraints, duplicate rank, inconsistent relations), three actual oblique replacement cases and two worker-backed undo/redo/reopen cases added; execution pending. No new modelling authority.
+| ID | Status | Evidence / next action |
+|---|---|---|
+| ISS-IR14-01 | IMPLEMENTED | Native gasket annulus + reducer aliases; explicit flange/valve fixture inputs; full mesh and independent volume checks pending |
+| ISS-IR14-02 | INVESTIGATING | 30/30 byte fallback observed; dependency isolation and structured worker diagnostics implemented; exact exception and actual worker success pending |
+| IMP-IR14-03 | IMPLEMENTED | Sparse oblique constraints; 5 isolated controls passed, integrated cases pending |
+| RISK-IR14-04 | INVESTIGATING | External PCF/UXML engineering reader, ASME licensed grade corpus, full process memory, general inequality/large sparse fill-in remain open |
+No merge. Native work report remains same. Three critical and two general application falsifiers not all closed. Owner requested next three packages; no new qualification workflow.

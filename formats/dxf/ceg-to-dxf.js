@@ -72,6 +72,7 @@ export function cegToDxf(graph,{engineering=false,policy={},warnings=[],metrics=
       case 'CONCENTRIC-REDUCER':
       case 'ECCENTRIC-REDUCER':
       case 'VALVE':
+      case 'GASKET':
       case 'BLIND-FLANGE':
       case 'FLANGE':
       case 'TEE':

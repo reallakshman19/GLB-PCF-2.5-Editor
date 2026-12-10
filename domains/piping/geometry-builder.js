@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { toThree, SCALE } from '../../geometry/pipe-geometry.js';
 import {
   buildPipeDraft, buildBendDraft, buildTeeDraft,
-  buildFlangeDraft, buildValveDraft, buildGenericDraft, buildReducerDraft,
+  buildFlangeDraft, buildValveDraft, buildGenericDraft, buildReducerDraft, buildGasketDraft,
   setUserData,
 } from '../../js/vendor/buildDraftingScene.js';
 import {
@@ -301,11 +301,13 @@ const MESH_DISPATCH = {
   'REDUCER':             buildReducerDraft,
   'CONCENTRIC-REDUCER':  buildReducerDraft,
   'ECCENTRIC-REDUCER':   buildReducerDraft,
+  'REDUCER-CONCENTRIC':  buildReducerDraft,
+  'REDUCER-ECCENTRIC':   buildReducerDraft,
   'CAP':                 buildGenericDraft,
   'COUPLING':            buildGenericDraft,
   'UNION':               buildGenericDraft,
   'CROSS':               buildGenericDraft,
-  'GASKET':              buildGenericDraft,
+  'GASKET':              buildGasketDraft,
   'STRAINER':            buildGenericDraft,
   'FILTER':              buildGenericDraft,
   'INSTRUMENT':          buildGenericDraft,

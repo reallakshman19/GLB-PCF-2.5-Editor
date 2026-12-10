@@ -1,4 +1,4 @@
-import {bendBuffers,flangePlateBuffers,reducerBuffers,valveBuffers,teeBuffers} from '../../geometry/annular-wall-kernel.js';
+import {bendBuffers,flangePlateBuffers,reducerBuffers,valveBuffers,teeBuffers,gasketBuffers} from '../../geometry/annular-wall-kernel.js';
 import {wallGeometry} from '../../geometry/annular-fitting-geometry.js';
 import {axialValveBody,hubFlange} from '../../geometry/dimensioned-fitting-bodies.js';
 import {normalizeRuntimeSettings} from '../../core/engineering/runtime-settings.js';
@@ -259,3 +259,5 @@ export function buildReducerDraft(comp,theme){
  if(!geo)return buildGenericDraft(comp,theme);
  const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'pipe')}));setUserData(mesh,comp);return mesh;
 }
+
+export function buildGasketDraft(comp,theme){const geo=wallGeometry(gasketBuffers(comp,fittingPolicy.flangeRadialSegments));if(!geo){const g=comp.geometry||{};if(g.ep1&&g.ep2){const mesh=new THREE.Line(new THREE.BufferGeometry().setFromPoints([toThree(g.ep1),toThree(g.ep2)]),new THREE.LineBasicMaterial({color:themeColor(theme,'generic')}));setUserData(mesh,comp);mesh.userData.geometryWarning='Gasket physical dimensions unavailable';return mesh;}return null;}const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'flange')}));setUserData(mesh,comp);return mesh;}

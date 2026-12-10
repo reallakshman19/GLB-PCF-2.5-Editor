@@ -54,7 +54,7 @@ export function axialValveBuffers(a,b,p,n){
  return annularSweepBuffers(stations.map((z,i)=>({center:add(a,f.dir,z),u:f.u,v:f.v,outer:radii[i],inner:bore/2})),n);
 }
 export function reducerProfile(comp){
- const g=comp.geometry||{},od=componentOutsideDiameter(comp),ratio=pipeInnerRatio(comp),small=Number(g.reducerSmallOdMm),wall=Number(g.reducerSmallWallThicknessMm),eccentric=comp.type==='ECCENTRIC-REDUCER'||String(comp.attributes?.SUBTYPE||'').toUpperCase().includes('ECC');
+ const g=comp.geometry||{},od=componentOutsideDiameter(comp),ratio=pipeInnerRatio(comp),small=Number(g.reducerSmallOdMm),wall=Number(g.reducerSmallWallThicknessMm),eccentric=['ECCENTRIC-REDUCER','REDUCER-ECCENTRIC'].includes(comp.type)||String(comp.attributes?.SUBTYPE||'').toUpperCase().includes('ECC');
  const axis=eccentric&&finite(g.reducerAxis)?scene(g.reducerAxis):null;
  if(!finite(g.ep1)||!finite(g.ep2)||od===null||ratio===null||!(small>0&&small<=od&&wall>0&&wall<small/2)||(eccentric&&!axis))return null;
  const a=scene(g.ep1),b=scene(g.ep2);
@@ -148,10 +148,12 @@ export function flangePlateBuffers(c,policy){
  if(out)out.basis='dimensioned annular flange plate; hub and bolt holes not inferred';return out;
 }
 
-const bends=new Set(['ELBOW','BEND']),tees=new Set(['TEE','EQUAL-TEE','REDUCING-TEE']),reducers=new Set(['REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER']),valves=new Set(['VALVE','CHECK-VALVE','CONTROL-VALVE','SAFETY-VALVE']);
-export const workerGeometryType=c=>c.type==='SUPPORT'&&c.geometry?.supportProfile==='SOLID_ASSEMBLY'||bends.has(c.type)||tees.has(c.type)||reducers.has(c.type)||valves.has(c.type)||c.type==='FLANGE'||c.type==='BLIND-FLANGE';
+const bends=new Set(['ELBOW','BEND']),tees=new Set(['TEE','EQUAL-TEE','REDUCING-TEE']),reducers=new Set(['REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER','REDUCER-CONCENTRIC','REDUCER-ECCENTRIC']),valves=new Set(['VALVE','CHECK-VALVE','CONTROL-VALVE','SAFETY-VALVE']);
+export function gasketBuffers(c,n){const g=c.geometry||{},od=Number(g.gasketOdMm),id=Number(g.gasketBoreMm),t=Number(g.gasketThicknessMm);if(!finite(g.ep1)||!finite(g.ep2)||!(od>id&&id>0&&t>0))return null;const a=scene(g.ep1),b=scene(g.ep2);if(Math.abs(length(sub(b,a))-t*.001)>1e-6)return null;const out=taperedWallBuffers(a,b,od*.0005,id*.0005,od*.0005,id*.0005,n);if(out)out.basis='explicit annular gasket, installed thickness; no material or compression inferred';return out;}
+export const workerGeometryType=c=>c.type==='GASKET'||c.type==='SUPPORT'&&c.geometry?.supportProfile==='SOLID_ASSEMBLY'||bends.has(c.type)||tees.has(c.type)||reducers.has(c.type)||valves.has(c.type)||c.type==='FLANGE'||c.type==='BLIND-FLANGE';
 export function componentWallBuffers(c,policy,{precision=Float32Array}={}){
  if(c.type==='SUPPORT'&&c.geometry?.supportProfile==='SOLID_ASSEMBLY')return supportSolidAssembly(c,{mesh:true,precision});
+ if(c.type==='GASKET')return gasketBuffers(c,policy.flangeRadialSegments);
  if(bends.has(c.type))return bendBuffers(c,policy);
  if(tees.has(c.type))return teeBuffers(c,policy);
  if(reducers.has(c.type))return reducerBuffers(c,policy.reducerRadialSegments);
