@@ -1,4 +1,5 @@
 import {bendBuffers,flangePlateBuffers,reducerBuffers,valveBuffers,teeBuffers,gasketBuffers} from '../../geometry/annular-wall-kernel.js';
+import {radialEquipmentWallBuffers} from '../../geometry/radial-equipment-wall.js';
 import {wallGeometry} from '../../geometry/annular-fitting-geometry.js';
 import {axialValveBody,hubFlange} from '../../geometry/dimensioned-fitting-bodies.js';
 import {normalizeRuntimeSettings} from '../../core/engineering/runtime-settings.js';
@@ -68,6 +69,11 @@ export function buildGenericDraft(comp, theme) {
   mesh.position.copy(toVec3(comp.geometry.origin));
   setUserData(mesh, comp);
   return mesh;
+}
+
+export function buildRadialEquipmentDraft(comp,theme){
+ const g=wallGeometry(radialEquipmentWallBuffers(comp,fittingPolicy.equipmentJointRadialSegments));if(!g)return null;
+ const mesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:themeColor(theme,'pipe')}));mesh.position.copy(toVec3(comp.geometry.ep1));setUserData(mesh,comp);return mesh;
 }
 
 export function buildPipeDraft(comp, theme) {

@@ -36,7 +36,7 @@ export class RouteGroupReconciler{
       next.set(key,{source,records});
     };
     for(const route of model.routes||[])reconcile('route:'+route.id,route,()=>iterateImmutableRoute(route));
-    reconcile('legacy:inline',model.components,()=>model.components||[]);
+    reconcile('legacy:inline',model.components,()=>routeModelToComponents([],model.components||[],[]));
     reconcile('legacy:guides',model.guides,()=>routeModelToComponents([],[],model.guides||[]));
     for(const [key,old] of this.groups)if(!next.has(key))for(const id of old.records.keys())removedIds.push(id);
     this.groups=next;this.sources=sources;

@@ -1,3 +1,4 @@
+import {validEquipmentJoint} from './equipment-joint-projection.js';
 import {derivedMeshRecord} from './derived-solid.js';
 export const PHYSICAL_DIMENSION_FIELDS=Object.freeze(['gasketOdMm','gasketBoreMm','gasketThicknessMm','flangeOdMm','flangeThicknessMm','flangeBoreMm','faceToFaceMm','branchOdMm','wallThicknessMm','branchWallThicknessMm','reducerSmallOdMm','reducerSmallWallThicknessMm','flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm','flangeBoltCircleMm','flangeBoltHoleMm','flangeBoltCount','valveBodyOdMm','valveBoreMm','valveEndOdMm','valveBodyLengthMm','valveEndLengthMm','supportPlateLengthMm','supportPlateWidthMm','supportPlateThicknessMm','supportUnionMaxWork','supportUnionToleranceUm']);
 const own=(o,k)=>Object.hasOwn(o||{},k);
@@ -29,6 +30,7 @@ export function physicalGeometryFields(values={}){
  for(const key of ['valveSections','valveTrimSections']){const sections=own(values,key)?values[key]:values.custom?.[key];if(typeof sections==='string'&&sections.trim())out[key]=sections;}
  const valveClock=own(values,'valveSectionClockDeg')?values.valveSectionClockDeg:values.custom?.valveSectionClockDeg;if(valveClock!==null&&valveClock!==undefined&&valveClock!==''&&Number.isFinite(Number(valveClock)))out.valveSectionClockDeg=Number(valveClock);
  for(const key of ['reducerAxis','fittingRadialReference','supportPlateNormal','supportPlateLengthDirection']){const axis=own(values,key)?values[key]:values.custom?.[key];if(axis&&[axis.x,axis.y,axis.z].every(Number.isFinite)&&Math.hypot(axis.x,axis.y,axis.z)>0)out[key]={x:axis.x,y:axis.y,z:axis.z};}
+ const joint=validEquipmentJoint(values.equipmentJoint);if(joint)out.equipmentJoint=joint;
  const solid=derivedMeshRecord(values.solidMesh);if(solid)out.solidMesh=solid;
  return out;
 }

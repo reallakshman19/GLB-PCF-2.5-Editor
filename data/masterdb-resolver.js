@@ -19,6 +19,7 @@ function scoreRecord(query, record) {
   else if (query.endType && record.endType !== query.endType) warnings.push('ENDTYPE_FALLBACK');
   if (query.facing && record.facing === query.facing) score += 5;
   else if (query.facing && record.facing !== query.facing) warnings.push('FACING_FALLBACK');
+  if(query.materialGrade){const grade=String(record.materialGrade??'').trim().toUpperCase();if(!grade)warnings.push('MATERIAL_GRADE_UNSPECIFIED');else if(grade!==query.materialGrade)warnings.push('MATERIAL_GRADE_MISMATCH');else score+=5;}
   if (query.angle != null && record.angle === query.angle) score += 5;
   else if (query.angle != null && record.angle !== query.angle) warnings.push('ANGLE_FALLBACK');
   if (query.branchSize && record.branchSize === query.branchSize) score += 5;

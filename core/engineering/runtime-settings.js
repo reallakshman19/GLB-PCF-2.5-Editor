@@ -84,6 +84,7 @@ export const RUNTIME_SETTINGS=Object.freeze({
  bendRadialSegments:{label:'Elbow circumferential segments',initial:12,min:6,max:128},
  bendLongitudinalSegments:{label:'Elbow longitudinal segments',initial:24,min:4,max:256},
  reducerRadialSegments:{label:'Reducer circumferential segments',initial:24,min:6,max:128},
+ equipmentJointRadialSegments:{label:'Equipment radial joint circumferential segments',initial:48,min:8,max:128},
  teeRadialSegments:{label:'Tee circumferential segments',initial:48,min:8,max:128},
  valveRadialSegments:{label:'Valve circumferential segments',initial:24,min:6,max:128},
  flangeRadialSegments:{label:'Flange circumferential segments',initial:24,min:6,max:128}

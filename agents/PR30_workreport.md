@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | 8ed582a57ea19950b9bc770d21a04052c109ffb2 (verified Stage28 parent; Stage29 candidate follows commit) |
+| Current HEAD | Stage 31 candidate based on verified 3a0330f791a8310a9f5176fd712d44cfee251d5c; exact new SHA is the PR head carrying this report |
 | PR status | Draft OPEN |
-| Current stage | 29 — authored equipment geometry, automatic constrained fit and synchronized physical previews |
-| Last completed stage | 28 — exact 4/4 workflows, both runtime jobs success |
-| Engineering status | Stage28 validated; Stage29 production prepared |
-| Exact next action | Verify Stage29 geometry, native exchange and automatic placement; no merge |
+| Current stage | 31 — Owner-approved IR production continuation |
+| Last completed stage | 30 — producer exact-head workflows success, independent targeted source MCDA recorded |
+| Engineering status | Stage 31 bounded increment implemented; isolated kernel falsifiers executed, integrated CI pending |
+| Exact next action | Verify exact Stage31 CI; expand multi-nozzle topology and native cases; no merge |
 ### Handover in 60 seconds
-Owner authorized the three Stage29 production tasks. Exact Stage28 8ed582a5: 4/4 CI and both jobs 149303068444/149303069208 passed. Stage29 explicit open cylindrical equipment shells and nozzle necks, actual geometry and native export, automatic feasible local fitting placement, corrected branch fit readback, common-scale 3-plane physical routing preview and coalesced pending preview work. No vessel heads, cutouts or nozzle/shell intersections inferred. Remaining: full equipment-body/nozzle joint modelling, independent native exchange and actual UI journeys, broader multi-route reducer/tee constraints, actual mixed-model memory and browser measurements. No merge.
+Owner approved Stage 2 MCDA tasks A/B/C. Role changed from scoped reviewer to contributor; Stage 1 and Stage 2 Drive records remain unchanged; this increment is self-assessed. Single radial shell/nozzle pair now has separate actual through-bore and saddle-trimmed closed mesh projections, unknown/stale or multiple-nozzle cases remain explicit warnings. Connected fitting dispatch covers other linked ports of the same route, unknown compatibility is advisory, grade-aware catalogue resolution and changed multi-route preview are extended. Highest risk: native export and real renderer integration plus multiple openings. Exact next action: run integrated CI, then expand equipment topology and original-source/native falsifiers. No merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -59,6 +59,10 @@ Protect correct component physical sizes and connections while reducing designer
 | Stage20 connected datum | P0 | IMPLEMENTED | 20 | Explicit coincident links; three tests authored |
 | Stage20 native occurrence blocks | P0 | IMPLEMENTED | 20 | Opt-in standalone annotation/valve exact block witness and translation; six external cases authored |
 | Stage20 indexed draft picking | P1 | IMPLEMENTED | 20 | Reuse existing broad phase, exact hit parity tests and existing mixed workload |
+
+| Stage31 physical radial joint | P0 | IMPLEMENTED | 31 | Isolated closed mesh/ray/rotation/stale/unknown checks; actual browser/native not run |
+| Stage31 catalogue authority | P0 | IMPLEMENTED | 31 | Explicit source grade and exact grade requested; integrated tests pending |
+| Stage31 network and preview | P0 | IMPLEMENTED | 31 | Broader network dispatch, advisory unknown compatibility, all affected route preview; tests pending |
 
 ## 3. Engineering Item Register
 | ID | Type | Priority | Status | Summary | Current PR? |
@@ -370,3 +374,15 @@ Targeted source tests: explicit equipment geometry, native mesh and centerline w
 
 ## Stage 30 — Owner: complete production batch then prepare IR
 Prior d4d00fb8 Linux runtime succeeded; Windows running at reconciliation. Owner requested physical equipment/nozzle integration, generalized connected fitting modification and interactive workspace/resource optimization then IR. Scoped production changes: radial shell joint surface registration, exact root/station/saddle depth and explicit no-cutout/weld warning; connect through existing fixed nozzle authoring. Connected reducer auto uses existing network solver; valve/flange/tee with explicitly linked fitting ports use existing sparse span solver, preserve constrained endpoints and adjacent OD/wall, no proximity inference. Orthographic prepared preview groups paths by kind (at most six paths), no measured renderer resource reduction asserted. Six targeted tests added (connected reducer/valve/tee positive/negative, radial shell positive DXF reopen and invalid footprint). Exact execution pending. Full pressure-vessel cutout/weld, general editing and measured large model results remain outstanding. No merge. Fresh independent reviewer Stage 1 cold assignment and Stage 2 coordinator packet to Drive; reviewer receipt and actual independent execution not claimed.
+
+## Stage 31 — Owner-approved IR production contribution
+Source: Stage 1 https://docs.google.com/document/d/1n6LXPxobdaeDneOgQWg2gld4bZs5YvcDYjy55NcUiHc/edit ; Stage 2 https://docs.google.com/document/d/1PmXpQ_7baZMtRbz09_ssSuERXgYa89Cu1XvBTJmOr5M/edit . Owner authorized the three consolidated packages. Contributor role; independent verdict preserved, no self-certification. Existing report retained; no additional PR or merge.
+| ID | Priority | Status | Evidence |
+|---|---|---|---|
+| IMP-IR31-01 | P0 | IMPLEMENTED | Derived physical single radial joint with actual shell bore and distinct closed saddle neck; shared projected descriptor and native DXF mesh kernel. Isolated kernel closed/oriented meshes, unobstructed bore ray, off-bore wall, rotation/volume, stale/unknown/multiple-nozzle negatives executed. |
+| IMP-IR31-02 | P0 | IMPLEMENTED | Network fitting dispatch includes route-bound or indirectly connected ports; advisory unresolved OD/wall compatibility. |
+| IMP-IR31-03 | P0 | IMPLEMENTED | Explicit source-backed material grade preservation; exact requested grade mismatch/unknown rejected without blocking manual modelling. |
+| IMP-IR31-04 | P1 | IMPLEMENTED | Prepared preview includes changed existing fittings, tee branch and remote affected routes, with grouped SVG paths retained. |
+| RISK-IR31-05 | P0 | INVESTIGATING | Multiple/nozzle-overlapping openings, oblique equipment joints, full native roundtrips and independent source CSV/edition coverage not completed; no fabricated geometry. |
+| RISK-IR31-06 | P1 | INVESTIGATING | Full renderer resource/performance targets and synchronized editable workspace remain unmeasured. |
+Isolated actual new geometry kernel checks passed in execution environment; no full local Git checkout (DNS resolution failure), browser or external native execution; authored five targeted node tests not yet integrated-run. Full CI and source-native evidence pending, no qualification gates. Next: finish physical multi-opening ownership and network tests; complete native/source reconciliation; measured renderer and UI optimization. Keep 80/15/5 effort focus. No merge.

@@ -10,7 +10,7 @@ export function networkEditForCommands(state,commands){
    const route=routeRecords(state.model.routes).get(routeId),old=route?.engineering?.find(e=>e.id===p.id);
    const ports=new Set(Object.values(old?.ports||{}));
    const linked=(connectionRecords(state.model.connections).get(routeId)||[]).some(l=>[l.a,l.b].some(r=>r.routeId===routeId&&ports.has(r.nodeId)));
-   if(linked&&['VALVE','FLANGE','TEE'].includes(p.component)&&old?.type===p.component)return {type:'replaceConnectedFitting',routeId,payload:{...p,routeId}};
+   if((linked||connectionRecords(state.model.connections).has(routeId)||componentRecords(state.model.components).bound.has(routeId))&&ports.size>=2&&['VALVE','FLANGE','TEE'].includes(p.component)&&old?.type===p.component)return {type:'replaceConnectedFitting',routeId,payload:{...p,routeId}};
   }
  }
  if(!routeId||!commands.every(c=>connectedTypes.has(c.type)))return null;

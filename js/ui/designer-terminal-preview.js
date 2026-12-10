@@ -1,14 +1,25 @@
-// Draw three orthographic views from actual prepared physical port records.
+// Draw changed prepared physical spans and fitting ports across all affected routes.
 import {routeNode,routeDependencies} from '../../core/engineering/route-dependencies.js';
+const same=(a,b)=>a===b||Boolean(a&&b&&['x','y','z'].every(k=>a[k]===b[k]));
+const midpoint=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2});
 export function physicalTerminalPreview(before,result,routeId){
- const route=result.routes?.find(r=>r.id===routeId);if(!route)return [];
- const original=before.routes.find(r=>r.id===routeId);if(!original)return [];const known=routeDependencies(original),index=routeDependencies(route),rows=[];
- for(const s of route.segments){const old=original.segments[known.segments.get(s.id)],a=routeNode(route,s.from,index),b=routeNode(route,s.to,index);if(!a||!b)continue;
-  if(old){const x=routeNode(original,old.from,known),y=routeNode(original,old.to,known);if(x===a&&y===b||x&&y&&['x','y','z'].every(k=>x[k]===a[k]&&y[k]===b[k]))continue;}
-  rows.push({kind:'pipe',points:[a,b]});
+ const changed=result.routes||[];if(!changed.length)return [];
+ const originals=new Map((before.routes||[]).map(r=>[r.id,r])),rows=[];
+ for(const route of changed){
+  const original=originals.get(route.id),known=original&&routeDependencies(original),index=routeDependencies(route);
+  for(const s of route.segments||[]){
+   const old=original?.segments[known?.segments.get(s.id)],a=routeNode(route,s.from,index),b=routeNode(route,s.to,index);if(!a||!b)continue;
+   if(old&&same(routeNode(original,old.from,known),a)&&same(routeNode(original,old.to,known),b))continue;
+   rows.push({kind:'pipe',routeId:route.id,componentId:s.id,points:[a,b]});
+  }
+  for(const e of route.engineering||[]){
+   if(!e.ports)continue;const old=original?.engineering?.[known?.attachments.get(e.id)],a=routeNode(route,e.ports.runIn,index),b=routeNode(route,e.ports.runOut,index),branch=e.ports.branch&&routeNode(route,e.ports.branch,index);
+   if(!a||!b)continue;
+   if(old===e&&same(routeNode(original,old.ports.runIn,known),a)&&same(routeNode(original,old.ports.runOut,known),b)&&same(old.ports.branch&&routeNode(original,old.ports.branch,known),branch))continue;
+   rows.push({kind:'fitting',routeId:route.id,componentId:e.id,points:[a,b]});
+   if(branch)rows.push({kind:'fitting',routeId:route.id,componentId:e.id,points:[midpoint(a,b),branch]});
+  }
  }
- const ids=new Set((original.engineering||[]).map(e=>e.id));
- for(const e of route.engineering||[]){if(ids.has(e.id)||!e.ports)continue;const a=routeNode(route,e.ports.runIn,index),b=routeNode(route,e.ports.runOut,index);if(a&&b)rows.push({kind:'fitting',points:[a,b]});}
  return rows;
 }
 export function renderTerminalPreview(container,rows){

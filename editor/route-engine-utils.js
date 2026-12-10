@@ -1,3 +1,4 @@
+import {projectEquipmentJoints} from '../core/engineering/equipment-joint-projection.js';
 import {routeInputPoint,elevationUnresolved,elevationSummary} from './route-elevation.js';
 import {circularBend,bendDimensions} from '../core/engineering/circular-bend.js';
 import {physicalGeometryFields} from '../core/engineering/physical-dimensions.js';
@@ -259,6 +260,6 @@ export function routeModelToComponents(routes = [], inlineComponents = [], guide
     }
   }
   for (const g of guides || []) components.push({ id: g.id, type: 'GUIDE', label: `${g.type || 'LINE'} GUIDE`, geometry: { points: g.points, origin: g.points?.[0] || { x: 0, y: 0, z: 0 } }, attributes: g.attributes || {}, metadata: { source: { guideId: g.id }, squareText: null, squarePos: null, circleText: null, circleCoord: null, warnings: [] } });
-  return [...components, ...(inlineComponents || [])];
+  return [...components, ...projectEquipmentJoints(inlineComponents || [])];
 }
 export { normalizeAxisDelta, normalizePoint, pointsEqual, classifySegmentOrientation, routeNodeIndex, createRouteNode, createRouteSegment };

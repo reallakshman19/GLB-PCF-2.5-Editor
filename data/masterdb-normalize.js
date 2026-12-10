@@ -20,6 +20,7 @@ export function normalizeMasterRow(row = {}) {
     rating: cleanString(row.Rating || row.rating) || null,
     schedule: cleanString(row.Schedule || row.schedule) || null,
     facing: cleanString(row.Facing || row.facing).toUpperCase() || null,
+    materialGrade: cleanString(row.MaterialGrade || row.materialGrade).toUpperCase() || null,
     endType: cleanString(row.EndType || row.endType).toUpperCase() || null,
     length: toFiniteNumber(row.Length ?? row.length),
     weight: toFiniteNumber(row.Weight ?? row.weight),
@@ -72,6 +73,7 @@ export function toVisibleRow(record = {}) {
     Schedule: record.schedule || '',
     EndType: record.endType || '',
     Facing: record.facing || '',
+    MaterialGrade: record.materialGrade || '',
     Angle: record.angle ?? '',
     RadiusType: record.radiusType || '',
     CenterToEnd: record.centerToEnd ?? '',
@@ -122,6 +124,7 @@ export function normalizeQuery(query = {}) {
     schedule: cleanString(query.schedule) || null,
     endType: cleanString(query.endType).toUpperCase() || null,
     facing: cleanString(query.facing).toUpperCase() || null,
+    materialGrade: cleanString(query.materialGrade).toUpperCase() || null,
     angle: toFiniteNumber(query.angle),
     branchSize: cleanString(query.branchSize) || null,
   };

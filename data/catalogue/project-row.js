@@ -41,6 +41,8 @@ export function projectCatalogueRow(row,family,nominals,revision){
   datasetVersion:row.datasetVersion??source.datasetVersion??null,revision,
   sourceRow:row.sourceRowNumber??row.sourceRow??source.sourceRowNumber??source.sourceRow??null,
   dataStatus:row.dataStatus??source.dataStatus??null,catalogueFamily:family};
+ const rawGrade=row.materialGrade??row.grade,grade=typeof rawGrade==='string'?rawGrade.trim():rawGrade&&typeof rawGrade.value==='string'&&!['UNAVAILABLE','PROJECT_DEFAULT','MISSING_DIMENSION'].includes(rawGrade.basis)?rawGrade.value.trim():'';
+ if(grade&&r.source&&!['UNAVAILABLE','PROJECT_DEFAULT','MISSING_DIMENSION'].includes(row.valueBasis?.materialGrade))r.materialGrade=grade.toUpperCase();
  if(r.endType==='BUTTWELD')r.endType='BW';
  if(!r.endType&&family==='FITTING'&&String(r.source).includes('/Ftbw/'))r.endType='BW';
  if(component==='ELBOW'){const ce=read(row,'centerToEndMm');Object.assign(r,{centerToEnd:ce,length:ce,odMm:read(row,'odMm'),wallThicknessMm:read(row,'wallMm')});}
@@ -61,6 +63,7 @@ export function projectCatalogueRow(row,family,nominals,revision){
  if(component==='FLANGE')fields.length=subtype==='BLIND'?['blindThicknessMm','flangeThicknessMm']:['wnLengthMm'];
  if(component==='VALVE')fields.length=fields.faceToFaceMm=r.endType==='BW'?['buttWeldLengthMm','faceToFaceMm']:r.facing==='RF'?['faceToFaceRfMm','faceToFaceMm']:r.facing==='RTJ'?['faceToFaceRtjMm','faceToFaceMm']:['faceToFaceMm'];
  r.fieldSources={};
+ if(r.materialGrade)r.fieldSources.materialGrade={recordId:r.id,revision:r.revision,source:r.source,sourceRow:r.sourceRow,sourceColumn:rawGrade?.sourceColumn??(row.materialGrade!=null?'materialGrade':'grade'),sourceValue:r.materialGrade,basis:'SOURCE_MATERIAL_GRADE'};
  for(const [field,keys] of Object.entries(fields)){
   if(r[field]==null)continue;
   const group=['weight','weightKgPerM'].includes(field)?'weights':'dimensions',factor=component==='TEE'&&field==='length'?2:1,key=keys.find(k=>{const v=read(row,k,group);return v!==null&&factor*v===r[field];});
