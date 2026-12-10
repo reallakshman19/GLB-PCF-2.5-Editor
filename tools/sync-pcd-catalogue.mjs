@@ -14,7 +14,7 @@ const json=async p=>JSON.parse(await readFile(join(source,p),'utf8'));
 const db=await json('pipetools/data/db-index.json');
 const publicIndex=await json('data/indexes/component-search.index.json');
 const publicIds=new Set(publicIndex.entries.map(e=>e.id));
-const manifest={schema:'editor-pcd-snapshot/v1',repository:PCD_REPOSITORY,revision:head,families:[],publicEntries:publicIndex.entries.length};
+const manifest={schema:'editor-pcd-snapshot/v1',repository:PCD_REPOSITORY,revision:head,families:[],publicEntries:publicIndex.entries.length,publicUnique:publicIds.size,publicDuplicateEntries:publicIndex.entries.length-publicIds.size};
 const allIds=new Set();
 await mkdir(target,{recursive:true});
 for(const family of PCD_FAMILIES){
@@ -34,6 +34,7 @@ for(const family of PCD_FAMILIES){
 }
 manifest.rows=allIds.size;
 manifest.runtimeOnly=[...allIds].filter(id=>!publicIds.has(id)).length;
-manifest.publicOnly=[...publicIds].filter(id=>!allIds.has(id)).length;
+manifest.publicOnlyIds=[...publicIds].filter(id=>!allIds.has(id));
+manifest.publicOnly=manifest.publicOnlyIds.length;
 await writeFile(join(target,'manifest.json'),JSON.stringify(manifest,null,2)+'\n');
 console.log('CATALOGUE_SNAPSHOT '+JSON.stringify(manifest));
