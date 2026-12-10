@@ -1,4 +1,4 @@
-| Exact next action | Verify Stage 10 exact candidate; fix actual regressions; no merge |ngineering status | Stage 9: 628/628 Linux, 24/24 isolated and 24/24 connected native, 64/64 designer, 90 scale samples. Two BM1 macro failures. Stage 10 changes awaiting exact-head CI |ntime; 24/24 connected native; 90 edit samples; 3/4 CI |nt stage | 10 — Macro regression, actual source trace and connected designer workflow |nt HEAD | 0ba38c79bca7a139bc43abba5b88460a03b91805 (verified parent; Stage 10 candidate follows) |nsolidation and designer UX
+# CAT-01/CAT-02 catalogue consolidation and designer UX
 ## 0. PR Mission Control
 | Item | Current |
 |---|---|
@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | 326229836dea6b3ac59b68478e7000114db1befe (starting head) |
+| Current HEAD | b64df645523700b1b0c0dae2d94ad187c10ef47f (Stage 10 production candidate; report-only successor) |
 | PR status | Draft OPEN |
-| Current stage | 9 — Owner-authorized physical, native exchange and scale continuation |
-| Last completed stage | 8 — 43 new module/connected regressions and full-app scale extension |
-| Engineering status | 614/614 Linux; 88/88 named Windows designer/isolated exchange; 30/30 command scale; 3 full-app sizes; broader physical and native connected exchange work open |
-| Exact next action | Implement CAT-05/06 and CAT-07A/B on existing draft; no merge |
+| Current stage | 10 — Macro regression, actual source trace and connected designer workflow |
+| Last completed stage | 9 — 628/628 runtime, 24/24 connected native, 90 edits, 3/4 CI |
+| Engineering status | Stage 9 passed all 628 runtime tests; 2 BM1 macro regressions; Stage 10 candidate awaiting exact CI |
+| Exact next action | Reconcile exact Stage 10 code CI; resolve failures, report source limitations and measured workflows; no merge |
 ### Handover in 60 seconds
-Owner authorized CAT-05/06/07, then OnBoard IR. Source elbow validation, explicit blind inlet closure, separate physical MTO identity, connected topology and 100k full-app workload implemented. Exact 457cb35: 614/614 Linux, 64/64 designer + 24/24 isolated exchange Windows, 30/30 command scale, all 4 workflows successful. New 18+25 cases passed. Highest remaining risk: real source dimensions and physical topology for eccentric reducer, legacy bend, blind import; 24 connected checks cover PCF, DXF, portable project and MTO, not four-format native connected matrix; no full pick/replace/export P95/memory proof. Cold assignment and separate Owner evidence prepared. No merge or independent signoff.
+Stage 10 candidate b64df645523700b1b0c0dae2d94ad187c10ef47f published after Owner approved all three next tasks. Prior code 0ba38c7: 628/628 Linux, 24/24 connected exchange, 64/64 designer, 90 full-app edits. BM1 2/66 failures corrected in production but exact CI pending. New 30 exact identities and 18 traces, material provenance, external GLTF validator, 24 designer workflows with CDP main heap. Highest risks: complete ASME source authority not available, UXML external engineering dialect unverified, scale test runner and new changes require verification. No merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -33,6 +33,10 @@ Protect correct component physical sizes and connections while reducing designer
 | Full-app scale | P1 | VALIDATED | 8 | 10k/50k/100k loading, four edits, history, search, project roundtrip |
 | Remaining native connected exchange / physical completion | P0 | ACCEPTED | Follow-up | independent IR and dedicated geometry work |
 | OnBoard IR II | P0 | ACCEPTED | 9 | cold and coordinator documents prepared; not dispatched |
+| Stage 10 macro compatibility | P0 | IMPLEMENTED | 10 | Prior 2 failures; exact-head retest pending |
+| Stage 10 catalogue field authority | P0 | IMPLEMENTED | 10 | 30 identities + 18 traces planned; 9 families |
+| Stage 10 native and designer-scale | P1 | IMPLEMENTED | 10 | 24 native/6 validator + 24 workflows planned |
+
 ## 3. Engineering Item Register
 | ID | Type | Priority | Status | Summary | Current PR? |
 |---|---|---|---|---|---|
@@ -119,3 +123,5 @@ CAT-05/06: dedicated reducer network transaction traverses authored incidence wi
 
 ### Stage 10 — Owner approved all three next tasks (10 Dec 2026)
 Exact parent 0ba38c79: CAD, deployment and runtime workflows success, Phase Gates failed 2/66 BM1 macro compatibility at job 149000943977. Runtime job 149000944727: 178+388+62=628/628. Windows job 149000945100: 64 designer, 24 isolated native, 24 connected native, 90 full-app edit samples. P95 commit/frame ms 10k 16.6/70.8; 50k 11.4/50.6; 100k 64.3/92.6. Heap constant 31.2 MB not reliable. Root cause: dimensionless manual macro dropped elbow occurrence. Preserve unresolved request with no pipe cut, explicit node retry with RADIUS_MM/CENTER_TO_END, no fabricated physical dimensions. New actual snapshot audit 30 identities, 18 raw traces across 6 types, 9 family coverage; per-field source projection through HUD and PCF; matching wall distinct from fitting source, manual overrides clear field trace. ASME-only source policy: pinned upstream docs/engineering-material-data-v1.md says exact-grade authority not verified; no fabricated source corpus. Material trace edition/product form/condition/locator and explicit unverified classification. Extend 24 connected native tests to assert UXML actual incidence and raw XML, independent Khronos glTF validator 6 GLBs; external engineering UXML reader remains unavailable. Add 8 full-app workflows per 3 model sizes, 30 renderer picks/searches/previews/replacements per size, 3 full PCF export samples each, CDP main renderer heap. Scope: renderer pick API (not repeated DOM click), worker transaction, 3 exports not P95, CDP excludes worker and GPU memory. All new tests pending exact-head CI. No merge, no new release gate.
+
+Stage 10 production head b64df645523700b1b0c0dae2d94ad187c10ef47f; report-only repair corrects malformed mission-control heading and refreshes living status. Production code unchanged in report successor.
