@@ -1,0 +1,42 @@
+import {createCommand,CommandTypes} from '../../editor/command-types.js';
+const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
+const basic=[['pipingClass','Piping class'],['material','Material'],['insulation','Insulation'],['isonote','Tag / note']];
+function targetFor(component,engine){
+ const a=component?.attributes||{},routeId=a.ROUTE_ID,segmentId=a.SEGMENT_ID,id=a.ENGINEERING_ATTACHMENT_ID;
+ if(!routeId||(!id&&!segmentId))return null;
+ const route=engine?.getRoutes()?.find(r=>r.id===routeId),record=id?route?.engineering?.find(r=>r.id===id):route?.segments?.find(s=>s.id===segmentId);
+ return record?{routeId,...(id?{id}:{segmentId}),route,record}:null;
+}
+export function renderDesignerProperties(container,component,engine,{isCurrent,onChange,onCatalogue}){
+ container.replaceChildren();container.classList.remove('empty');
+ const a=component.attributes||{},g=component.geometry||{},t=targetFor(component,engine),root=el('section');
+ root.className='designer-properties';root.dataset.componentId=component.id;
+ root.append(el('h3',component.type||'Component'),el('small',component.label||component.id));
+ const general=el('dl');general.className='designer-property-summary';
+ const summary=[['Line',a['PIPELINE-REFERENCE']],['Nominal size',a.SIZE??t?.route.spec?.size],['Schedule',a.SCHEDULE??t?.route.spec?.schedule],['Rating',a.RATING],['Actual OD (mm)',g.odMm??a.odMm??a['OUTSIDE-DIAMETER']],['Source',a['CATALOGUE-SOURCE']??t?.record.payload?.catalogueSource]];
+ for(const [label,value] of summary)if(value!==null&&value!==undefined&&value!==''){general.append(el('dt',label),el('dd',String(value)));}
+ root.append(general);
+ if(t&&engine?.executePrepared){
+  const form=el('form'),fields=[],local={...t.record.payload,...t.record.properties},spec=t.route.spec||{};
+  for(const [key,label] of basic){
+   const wrap=el('label'),input=el('input');input.setAttribute('aria-label','Component '+label);input.value=String(local[key]??spec[key]??'');const original=input.value;
+   wrap.append(el('span',label),input,el('small',Object.hasOwn(local,key)?'Local value':spec[key]!=null?'Inherited':'Unspecified'));
+   fields.push({key,input,original});form.append(wrap);
+   if(key==='material'){
+    const saved=engine.getState().model.materials||[];
+    if(saved.length){const choices=el('select');choices.setAttribute('aria-label','Select project material');const empty=el('option','Choose saved material');empty.value='';choices.append(empty);for(const m of saved){const o=el('option',m.id+' · '+(m.densityKgM3??'density unknown'));o.value=m.id;choices.append(o);}choices.onchange=()=>{if(choices.value)input.value=choices.value;};wrap.append(choices);}
+   }
+  }
+  const apply=el('button','Apply selected properties'),status=el('p');status.setAttribute('aria-live','polite');apply.type='submit';
+  form.append(apply,status);
+  form.onsubmit=async event=>{
+   event.preventDefault();if(!isCurrent())return;
+   const changed=fields.filter(f=>f.input.value!==f.original);if(!changed.length){status.textContent='No changes';return;}
+   const commands=changed.map(f=>createCommand(CommandTypes.SET_ENGINEERING_PROPERTY,{routeId:t.routeId,...(t.id?{id:t.id}:{segmentId:t.segmentId}),key:f.key,value:f.input.value||null},{source:'designer-properties'}));
+   try{const r=await engine.executePrepared(commands,{isCurrent});if(r&&isCurrent())onChange();}catch(e){status.textContent=e.message;}
+  };
+  root.append(form);
+ }
+ const browse=el('button','Find in catalogue');browse.type='button';browse.onclick=()=>onCatalogue?.(component.type);root.append(browse);container.append(root);
+}
+export function propertyDetails(label){const root=el('details');root.className='designer-details';root.append(el('summary',label));return root;}
