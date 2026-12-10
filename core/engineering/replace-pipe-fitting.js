@@ -3,7 +3,7 @@ import {routeDependencies,routeNode} from './route-dependencies.js';
 import {replaceFixedRecords} from '../../editor/fixed-collection-change.js';
 import {uid} from '../../editor/route-engine-utils.js';
 const types=new Set(['VALVE','FLANGE','TEE','REDUCER']);
-const dimensional=new Set([...PHYSICAL_DIMENSION_FIELDS,'odMm','OD_MM','OUTSIDE-DIAMETER','length','branchLength','branchCenterToEnd','branchSize','reducerAxis','eccentricFacing','fittingRadialReference','flangeBoltClockDeg','valveProfile','valveSections','valveTrimSections','valveSectionClockDeg','dryMassKg','subtype','facing','endType','matchKey','provenance','catalogueRecordId','catalogueSource','datasetVersion','revision','rating','schedule','size','weight','angle','standard','centerToEnd','tangentLength','runCenterToEnd','runSize','radiusType','boreType']);
+const dimensional=new Set([...PHYSICAL_DIMENSION_FIELDS,'odMm','OD_MM','OUTSIDE-DIAMETER','length','branchLength','branchCenterToEnd','branchSize','reducerAxis','eccentricFacing','fittingRadialReference','flangeBoltClockDeg','valveProfile','valveSections','valveTrimSections','valveSectionClockDeg','dryMassKg','subtype','facing','endType','matchKey','provenance','catalogueRecordId','catalogueSource','datasetVersion','revision','rating','schedule','size','weight','angle','standard','centerToEnd','tangentLength','runCenterToEnd','runSize','radiusType','boreType','catalogueNominalNps','catalogueNominalDn','catalogueOverrides']);
 const clear=o=>Object.fromEntries(Object.entries(o||{}).filter(([k])=>!dimensional.has(k)&&k!=='custom'));
 const cleaned=o=>({...clear(o),...(o?.custom?{custom:clear(o.custom)}:{})});
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
@@ -22,7 +22,8 @@ export function replacePipeFitting(route,{id,component,fields={},retainDimension
  const props={...properties,custom:{...properties?.custom}};
  for(const k of Object.keys(fields)){delete props[k];delete props.custom[k];}
  for(const k of Object.keys(fields.custom||{}))delete props.custom[k];
- const next={...old,type:component,payload,properties:props},warnings=[];delete next.warning;
+ const next={...old,type:component,payload,properties:props},warnings=[];
+ if(payload.catalogueRecordId&&old.payload?.size&&payload.size&&String(old.payload.size)!==String(payload.size))warnings.push('Replacement nominal size differs from previous fitting; existing physical ports retained');delete next.warning;
  let nodes=route.nodes;
  if(old.ports){
   next.ports={...old.ports};const a=routeNode(route,old.ports.runIn,index),b=routeNode(route,old.ports.runOut,index);
