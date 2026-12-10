@@ -1,3 +1,4 @@
+import {componentOutsideDiameter,pipeInnerRatio} from '../../core/engineering/physical-dimensions.js';
 import {buildDerivedSolid} from '../../geometry/derived-solid-mesh.js';
 import {buildSupportPlate} from '../../geometry/support-plate-mesh.js';
 import * as THREE from 'three';
@@ -283,6 +284,8 @@ const MESH_DISPATCH = {
   'ARC_SHAPE':           buildArcShapeMesh,
   'ARC':                 buildArcMesh,
   'PIPE':                buildPipeDraft,
+  'NOZZLE':              buildAuthoredTube,
+  'EQUIPMENT-SHELL':     buildAuthoredTube,
   'ELBOW':               buildBendDraft,
   'BEND':                buildBendDraft,
   'TEE':                 buildTeeDraft,
@@ -318,6 +321,13 @@ const MESH_DISPATCH = {
   'ANNOTATION':          null,           // DXF TEXT/MTEXT — label only, no mesh
   'BLOCK_COMPONENT':     null,           // DXF INSERT — no standalone geometry
 };
+
+// Unknown wall is shown as the actual authored axis, not a fabricated solid.
+function buildAuthoredTube(comp,theme){
+ const g=comp.geometry||{};
+ if(!g.ep1||!g.ep2||componentOutsideDiameter(comp)===null)return null;
+ return pipeInnerRatio(comp)!==null?buildPipeDraft(comp,theme):buildLineMesh(comp,theme);
+}
 
 export function buildMesh(comp, theme, options = {}) {
   if(comp.type==='DERIVED-SOLID')return buildDerivedSolid(comp,theme);

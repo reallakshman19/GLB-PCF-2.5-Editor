@@ -8,7 +8,7 @@ export function appendFittingReplacement(root,record,run){
  select.value=record.type;retain.type='checkbox';
  const keep=el('label','Retain existing dimensions (same type only) ');keep.append(retain);
  const placement=el('select');placement.setAttribute('aria-label','Replacement placement');
- for(const [value,label] of [['keep','Keep existing ports'],['inlet','Fix inlet'],['centre','Fix centre'],['outlet','Fix outlet']]){const o=el('option',label);o.value=value;placement.append(o);}
+ for(const [value,label] of [['keep','Keep existing ports'],['auto','Automatic feasible fit'],['inlet','Fix inlet'],['centre','Fix centre'],['outlet','Fix outlet']]){const o=el('option',label);o.value=value;placement.append(o);}
  {const o=el('option','Close inlet with blind flange');o.value='close-inlet';placement.append(o);}
  section.append(select,keep,placement);
  function input(key,label,type='number'){

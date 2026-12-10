@@ -395,7 +395,7 @@ export function buildDraft2dGeneric(comp, theme) {
 export function buildDraft2dMesh(comp, theme) {
   if (!comp) return null;
   const type = String(comp.type || '').toUpperCase();
-  if (type === 'PIPE') return buildDraft2dPipe(comp, theme);
+  if (['PIPE','NOZZLE','EQUIPMENT-SHELL'].includes(type)) return buildDraft2dPipe(comp, theme);
   if (type === 'LINE') return buildDraft2dLine(comp, theme);
   if (type === 'ARC' || type === 'ARC_SHAPE' || type === 'CIRCLE_SHAPE') {
     return buildDraft2dArc(comp, theme);

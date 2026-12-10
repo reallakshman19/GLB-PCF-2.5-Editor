@@ -33,3 +33,19 @@ test('IR prepared placement preview, commit and history agree',async()=>{
   assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,before);assert.equal(await e.redoAsync(),true);
  }finally{e.dispose();}
 });
+
+test('IR29 automatic local fit selects fixed inlet or outlet, or centre when both free',()=>{
+ for(const [fixed,mode,a,b] of [['A','inlet',0,305],['B','outlet',-76,229],['','centre',-38,267]]){
+  const before=make();if(fixed)point(before,fixed).fixed=true;const r=run(before,'auto').route;
+  assert.equal(point(r,'A').x,a);assert.equal(point(r,'B').x,b);assert.equal(r.engineering[0].placement.mode,mode);assert.equal(r.engineering[0].geometryStatus,'SPAN_MATCHED');
+ }
+});
+test('IR29 both fixed fitting ports remain unchanged when auto fit is infeasible',()=>{
+ const before=make();point(before,'A').fixed=true;point(before,'B').fixed=true;const r=run(before,'auto').route;
+ assert.equal(r.nodes,before.nodes);assert.equal(r.engineering[0].geometryStatus,'UNRESOLVED');assert.match(r.engineering[0].warning,/No feasible local placement/);
+});
+test('IR29 mismatch on stationary inlet cannot be silently admitted',()=>{
+ const before=make();before.spec={odMm:114.3};before.segments[1].properties={odMm:168.3};
+ const r=run(before,'inlet',305,{fields:{length:305,size:'100',odMm:168.3}}).route;
+ assert.equal(r.nodes,before.nodes);assert.match(r.engineering[0].warning,/OD differs/);
+});

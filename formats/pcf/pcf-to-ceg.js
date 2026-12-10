@@ -19,7 +19,7 @@ function normalizePoint(value) {
 
 function geometryRoleForType(type) {
   const t = String(type || '').toUpperCase();
-  if (t === 'PIPE' || t === 'LINE') return 'LINEAR';
+  if (['PIPE','LINE','NOZZLE','EQUIPMENT-SHELL'].includes(t)) return 'LINEAR';
   if (t === 'ELBOW' || t === 'BEND' || t === 'ARC') return 'CURVE';
   if (t === 'TEE' || t === 'EQUAL-TEE' || t === 'REDUCING-TEE') return 'BRANCH';
   return 'POINT';

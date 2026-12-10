@@ -9,6 +9,13 @@ const xyz=p=>({x:p.x,y:p.y,z:p.z});
 // Local fit only: leave original geometry editable if a network relocation is needed.
 export function planReplacementFit(route,old,payload,{placementMode,protectedPorts=[],hasUnboundRouteComponents=false}={}){
  const reject=reason=>({ok:false,reason,nodes:route.nodes,engineering:route.engineering});
+ if(placementMode==='auto'){
+  const attempts=['centre','inlet','outlet'].map(mode=>({mode,result:planReplacementFit(route,old,payload,{placementMode:mode,protectedPorts,hasUnboundRouteComponents})}));
+  // Prefer feasible placement retaining all stations; use centre first only on a tie.
+  const viable=attempts.filter(a=>a.result.ok).sort((a,b)=>(a.result.warnings?.length||0)-(b.result.warnings?.length||0));
+  if(viable.length)return {...viable[0].result,selectedMode:viable[0].mode};
+  return reject('No feasible local placement: '+attempts.map(a=>a.mode+': '+a.result.reason).join('; '));
+ }
  if(!['inlet','centre','outlet'].includes(placementMode))return reject('Existing ports retained by placement choice');
  const index=routeDependencies(route),ports=old.ports||{},a=routeNode(route,ports.runIn,index),b=routeNode(route,ports.runOut,index);
  const target=Number(payload.length??payload.faceToFaceMm),span=a&&b?length(sub(b,a)):0;
@@ -28,6 +35,7 @@ export function planReplacementFit(route,old,payload,{placementMode,protectedPor
   if(old.payload?.branchSize&&payload.branchSize&&String(old.payload.branchSize)!==String(payload.branchSize))return reject('Tee branch specification differs');
   const radial=sub(branch,centre),radialLength=length(radial);if(radialLength<=EPS||Math.abs(dot(radial,axis))>EPS)return reject('Existing tee branch is not perpendicular to run');
   const direction=radial.map(x=>x/radialLength),newCentre=point(centre,axis,(shifts[0]+shifts[1])/2),targetBranch={...branch,...xyz(point(newCentre,direction,branchLength))};
+  for(const sid of index.incident.get(branch.id)||[]){const s=routeSegment(route,sid,index);if(!s)continue;const spec=effectivePipeSpecification(route,s);if(payload.branchOdMm>0&&spec.odMm>0&&Math.abs(payload.branchOdMm-spec.odMm)>EPS)return reject('Tee branch outside diameter differs from adjacent pipe');}
   if(length(sub(targetBranch,branch))>EPS){
    if(branch.fixed||branch.locked||protectedPorts.includes(branch.id)||(index.byNode.get(branch.id)||[]).some(id=>id!==old.id))return reject('Tee branch port is fixed or linked');
    const incident=index.incident.get(branch.id)||[];if(incident.length>1)return reject('Tee branch needs a single straight adjacent span');
@@ -41,6 +49,7 @@ export function planReplacementFit(route,old,payload,{placementMode,protectedPor
  const changes=[],affected=[];
  if(branchEdit){changes.push([index.nodes.get(branchEdit.branch.id),branchEdit.targetBranch]);if(branchEdit.affected)affected.push(branchEdit.affected);}
  for(const [i,p] of [a,b].entries()){
+  for(const sid of index.incident.get(p.id)||[]){const s=routeSegment(route,sid,index);if(!s)continue;const spec=effectivePipeSpecification(route,s);if(payload.odMm>0&&spec.odMm>0&&Math.abs(payload.odMm-spec.odMm)>EPS)return reject('Replacement OD differs from adjacent pipe');}
   if(Math.abs(shifts[i])<=EPS)continue;
   if(p.fixed||p.locked||protectedPorts.includes(p.id)||(index.byNode.get(p.id)||[]).some(id=>id!==old.id))return reject('Run port is linked or shared with another component');
   const incident=index.incident.get(p.id)||[];
@@ -68,5 +77,5 @@ export function planReplacementFit(route,old,payload,{placementMode,protectedPor
   if(!next.anchor)warnings.push(e.id+': '+next.warning);
   edits.push([j,next]);
  }
- return {ok:true,nodes,engineering:replaceFixedRecords(route.engineering,edits),warnings};
+ return {ok:true,nodes,engineering:replaceFixedRecords(route.engineering,edits),warnings,selectedMode:placementMode};
 }

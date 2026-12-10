@@ -32,3 +32,11 @@ export function nozzleBindingWarning(component,route){
   return null;
  }catch(e){return e.message;}
 }
+
+// Open cylindrical shell only: the ends are axis stations, not inferred heads.
+export function createAuthoredEquipmentShell({id,equipment,start,end,odMm,wallThicknessMm=null}){
+ if(!id||!String(equipment??'').trim()||!finite(start)||!finite(end)||start.elevationBasis==='UNRESOLVED'||end.elevationBasis==='UNRESOLVED')throw Error('Enter equipment ID and both authored shell axis points');
+ unit(delta(end,start));
+ if(!(Number.isFinite(odMm)&&odMm>0)||wallThicknessMm!==null&&!(Number.isFinite(wallThicknessMm)&&wallThicknessMm>0&&wallThicknessMm<odMm/2))throw Error('Enter actual shell OD and valid wall, or leave wall unresolved');
+ return {id,type:'EQUIPMENT-SHELL',label:String(equipment).trim(),fixed:true,geometry:{origin:{x:(start.x+end.x)/2,y:(start.y+end.y)/2,z:(start.z+end.z)/2},ep1:{...start},ep2:{...end},odMm,wallThicknessMm},attributes:{'EQUIPMENT-ID':String(equipment).trim(),'EQUIPMENT-PROFILE':'OPEN-CYLINDRICAL-SHELL'},metadata:{source:{kind:'user-authored-equipment-shell'},warnings:['Open cylindrical shell only; heads, penetrations and nozzle-to-shell joints are not inferred']}};
+}

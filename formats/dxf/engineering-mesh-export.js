@@ -32,7 +32,7 @@ export function physicalDxfMesh(component,graph,policy){
  }
  if(!finite(g.ep1)||!finite(g.ep2))return null;
  const o=g.ep1,copy={...c,geometry:local(g,o)};
- if(c.type==='PIPE'){
+ if(['PIPE','NOZZLE','EQUIPMENT-SHELL'].includes(c.type)){
   const od=componentOutsideDiameter(c),ratio=pipeInnerRatio(c);if(od===null||ratio===null)return null;
   const r=od*.0005,b=taperedWallBuffers(scene(copy.geometry.ep1),scene(copy.geometry.ep2),r,r*ratio,r,r*ratio,policy.exportDxfPipeRadialSegments);
   return fromBuffers(b,o);
@@ -41,7 +41,7 @@ export function physicalDxfMesh(component,graph,policy){
 }
 export function wantsPhysicalDxfMesh(c,policy){
  if(c.type==='DERIVED-SOLID')return true;
- if(c.type==='PIPE')return policy.exportDxfPipeMeshes===1;
+ if(['PIPE','NOZZLE','EQUIPMENT-SHELL'].includes(c.type))return policy.exportDxfPipeMeshes===1;
  return policy.exportDxfFittingMeshes===1&&(c.type==='SUPPORT'||workerGeometryType(c));
 }
 export function appendDxfMesh(lines,mesh,layer){

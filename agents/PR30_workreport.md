@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | 8862895b2964295be1f268b1d7a8ca205f656fc8 (verified Stage27 parent; Stage28 candidate follows commit) |
+| Current HEAD | 8ed582a57ea19950b9bc770d21a04052c109ffb2 (verified Stage28 parent; Stage29 candidate follows commit) |
 | PR status | Draft OPEN |
-| Current stage | 28 — fixed nozzle routing, connected tee fit and physical preview |
-| Last completed stage | 27 — exact 4/4 workflows, both runtime jobs success |
-| Engineering status | Stage27 validated; Stage28 production prepared |
-| Exact next action | Execute targeted Stage28 falsifiers; continue equipment and connected fitting integration without merge |
+| Current stage | 29 — authored equipment geometry, automatic constrained fit and synchronized physical previews |
+| Last completed stage | 28 — exact 4/4 workflows, both runtime jobs success |
+| Engineering status | Stage28 validated; Stage29 production prepared |
+| Exact next action | Verify Stage29 geometry, native exchange and automatic placement; no merge |
 ### Handover in 60 seconds
-Owner authorized three production packages with 80/15/5 effort priority. Exact Stage27 8862895 passed 4/4 and actual Linux/Windows jobs 149293535501/149293536266. Stage28 extends existing terminal solver to explicit fixed nozzle faces/axes with authored components and physical worker preview, supports local tee branch takeout adjustment and protects nozzle binding during network editing. Remaining: full equipment shell/nozzle rendering/export, generalized multi-route valve/tee constraints and browser/scale verification. No merge.
+Owner authorized the three Stage29 production tasks. Exact Stage28 8ed582a5: 4/4 CI and both jobs 149303068444/149303069208 passed. Stage29 explicit open cylindrical equipment shells and nozzle necks, actual geometry and native export, automatic feasible local fitting placement, corrected branch fit readback, common-scale 3-plane physical routing preview and coalesced pending preview work. No vessel heads, cutouts or nozzle/shell intersections inferred. Remaining: full equipment-body/nozzle joint modelling, independent native exchange and actual UI journeys, broader multi-route reducer/tee constraints, actual mixed-model memory and browser measurements. No merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -358,3 +358,12 @@ Stage 27 targeted correction: initial Linux job 149290742686 passed 321/324, inc
 Six targeted tests in existing Linux suite: direct fixed nozzle bind, preview/reopen/undo, wrong OD/opposed axis, three geometric plans, fixed nozzle edit and tee feasible/infeasible branch cases. Fixtures are authored deterministic engineering inputs, no fabricated production defaults. Exact execution pending. No qualification infrastructure or merge.
 
 Stage28 initial exact head 124a9e75: first Linux runtime suite 330/331, 5/6 new tests passed including direct nozzle bind/reopen/undo, incompatible OD/opposed approach, three geometric plans and fixed-face edit. Feasible tee test failed fixed collection identity because the target branch point inherited run-in identity through the centre point helper. Corrected by retaining original branch node fields and copying XYZ only. No test weakened. Added three exact pinned catalogue production nozzle routes (one 90-degree elbow, two 45-degree elbows, two 90-degree elbows) with actual prepared preview, port binding and exact undo. Corrected execution pending. Initial logs job 149301638648. No merge.
+
+## Stage 29 — Production equipment, fitting and preview integration
+| ID | Priority | Status | Action |
+|---|---|---|---|
+| IMP-IR29-01 | P0 | IMPLEMENTED | Author fixed open cylindrical equipment shell using explicit axis end points, OD and optional wall; nozzle neck and shell use existing straight annular shape and native DXF mesh/centreline path. PCF portable instrument alias with explicit application component type and warning, not an external vendor nozzle guarantee. Equipment tag grouping is not a physical nozzle-to-shell joint. |
+| IMP-IR29-02 | P0 | IMPLEMENTED | Automatic local fitting placement tries centre/inlet/outlet under actual fixed constraints; uses existing solver and reports selected feasible mode, no invented geometry. Verify both stationary/moving run and branch OD, use fitted branch coordinate for readback, preserve original ports when infeasible. Reducer remains dedicated network path. |
+| IMP-IR29-03 | P1 | IMPLEMENTED | Physical route previews share common metric scale in XY/XZ/YZ, label axis and scale, coalesce obsolete pending worker requests, retain latest preview/commit guard. No claimed renderer memory gain. |
+| RISK-IR29-04 | P0 | INVESTIGATING | Full industrial equipment shells/heads/cutouts and connected nozzle geometry, external vendor interoperability, general multi-route reducer constraints, actual UI/scale evidence. |
+Targeted source tests: explicit equipment geometry, native mesh and centerline with project restore, portable PCF component identity, no inferred wall; automatic fit fixed ports, mismatch on unchanged port, infeasible alternatives. CI pending. No additional qualification infrastructure, no merge. 80/15/5 priority, actual allocation not measured.

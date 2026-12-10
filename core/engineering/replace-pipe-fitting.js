@@ -40,14 +40,14 @@ export function replacePipeFitting(route,{id,component,fields={},retainDimension
   if(a&&b){
    const measured=dist(a,b),nominal=Number(payload.length??payload.faceToFaceMm);
    next.lastPoint={x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2};
-   next.placement={mode:placementMode||'keep',nominalLengthMm:Number.isFinite(nominal)&&nominal>0?nominal:null,installedLengthMm:measured};
+   next.placement={mode:fit?.selectedMode||placementMode||'keep',nominalLengthMm:Number.isFinite(nominal)&&nominal>0?nominal:null,installedLengthMm:measured};
    if(!(Number.isFinite(nominal)&&nominal>0))warnings.push('Replacement nominal face-to-face dimension missing; existing physical ports retained');
    else if(Math.abs(measured-nominal)>1e-4)warnings.push('Replacement nominal face-to-face '+nominal+' mm differs from existing '+measured.toFixed(3)+' mm; pipe geometry retained');
   }else warnings.push('Replacement run port unresolved; existing reference retained');
   if(component!=='TEE'&&next.ports.branch){
    warnings.push('Previous tee branch pipe and node retained as an open endpoint');delete next.ports.branch;delete next.branchDirection;
   }else if(component==='TEE'){
-   const branch=routeNode(route,next.ports.branch,index);
+   const branch=routeNode(fittedRoute,next.ports.branch,index);
    if(!branch&&validPoint(branchPoint)&&a&&b&&dist(branchPoint,next.lastPoint)>1e-6){
     const node={id:uid('node'),...xyz(branchPoint)};nodes=nodes.concat(node);next.ports.branch=node.id;
     const l=dist(node,next.lastPoint);next.branchDirection={x:(node.x-next.lastPoint.x)/l,y:(node.y-next.lastPoint.y)/l,z:(node.z-next.lastPoint.z)/l};

@@ -47,7 +47,9 @@ export function cegToDxf(graph,{engineering=false,policy={},warnings=[],metrics=
         break;
       }
       case 'LINE':
-      case 'PIPE': {
+      case 'PIPE':
+      case 'NOZZLE':
+      case 'EQUIPMENT-SHELL': {
         const [a1Id, a2Id] = comp.anchorIds || [];
         const a1 = anchors[a1Id]; const a2 = anchors[a2Id];
         if (!a1 || !a2) break;

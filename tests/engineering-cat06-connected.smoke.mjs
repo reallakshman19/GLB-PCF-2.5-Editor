@@ -20,3 +20,26 @@ for(let i=0;i<6;i++){
  test('connected '+i+' independent MTO mass and length',()=>{const inv=new EngineeringInventory();for(const r of model.routes)inv.updateRoute(r);const result=inv.result(),mass=Math.PI/4*(.1143**2-(.1143-2*.00602)**2)*2*length/1000*7850;assert.equal(result.pipeLengthMm,2*length);assert.equal(result.componentCount,2);assert.ok(Math.abs(result.quantities.dryMassKg.value-mass)<1e-8);});
 }
 test('physical MTO separates rating, facing and catalogue record',()=>{const inv=new EngineeringInventory(),c={id:'a',type:'FLANGE',geometry:{},attributes:{SIZE:'100',RATING:'150',FACING:'RF','CATALOGUE-RECORD-ID':'source-a'}};inv.updateInline([c,{...c,id:'b',attributes:{...c.attributes,RATING:'300','CATALOGUE-RECORD-ID':'source-b'}}]);assert.equal(inv.result().physicalRows.length,2);});
+
+import {createAuthoredNozzle,createAuthoredEquipmentShell} from '../core/engineering/authored-nozzle.js';
+import {readEngineeringDxfProject} from '../formats/dxf/engineering-project-record.js';
+const shell=createAuthoredEquipmentShell({id:'V100',equipment:'V100',start:p(0,0,0),end:p(0,0,3000),odMm:2000,wallThicknessMm:12});
+const nozzle=createAuthoredNozzle({id:'N1',equipment:'V100',tag:'N1',root:p(1000,0,1500),face:p(1200,0,1500),odMm:114.3,wallThicknessMm:6.02,size:'100'});
+test('IR29 authored equipment native DXF centerline and physical meshes preserve identity',()=>{
+ const model={routes:[],connections:[],guides:[],components:[shell,nozzle]};
+ const line=serializeEngineeringExport('dxf',{model,policy:{exportDxfPipeMeshes:0}}),doc=DxfDocumentParser.parse(line.text);
+ assert.equal(doc.entities.filter(e=>e.type==='LINE').length,2);assert.deepEqual(readEngineeringDxfProject(line.text).project.model,model);
+ const solid=serializeEngineeringExport('dxf',{model,policy:{exportDxfPipeMeshes:1}});
+ assert.equal(solid.metrics.meshes,2);assert.equal(DxfDocumentParser.parse(solid.text).entities.filter(e=>e.type==='MESH').length,2);assert.deepEqual(readEngineeringDxfProject(solid.text).project.model,model);
+});
+test('IR29 unresolved wall never fabricates equipment solid',()=>{
+ const c=createAuthoredEquipmentShell({id:'E',equipment:'E',start:p(0),end:p(1000),odMm:500});
+ const model={routes:[],connections:[],guides:[],components:[c]},d=serializeEngineeringExport('dxf',{model,policy:{exportDxfPipeMeshes:1}});
+ assert.equal(d.metrics.meshes,0);assert.equal(d.metrics.unresolved,1);assert.equal(DxfDocumentParser.parse(d.text).entities.filter(e=>e.type==='LINE').length,1);
+ assert.throws(()=>createAuthoredEquipmentShell({id:'E',equipment:'E',start:p(0),end:p(0),odMm:500}),/distinct/);
+});
+test('IR29 PCF equipment extensions retain explicit native component identifiers',()=>{
+ const model={routes:[],connections:[],guides:[],components:[shell,nozzle]},r=serializeEngineeringExport('pcf',{model});
+ assert.match(r.text,/ENGINEERING-COMPONENT-TYPE EQUIPMENT-SHELL/);assert.match(r.text,/ENGINEERING-COMPONENT-TYPE NOZZLE/);
+ assert.match(r.text,/ENGINEERING-ID N1/);assert.ok(r.warnings.some(w=>w.includes('external readers')));
+});
