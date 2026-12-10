@@ -106,9 +106,11 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     store.patch({ visible: true, mode: 'arc-draw', draftPoints: [], errors: [] });
     emitHudTrace('ARC_MODE_OPEN');
   };
-  const activateInsert = (component) => {
+  const activateInsert = (component,record=null) => {
     autoCollapseBm1();
-    const ctx = resolveInsertDefaults(component, shellApi);
+    let ctx = resolveInsertDefaults(component, shellApi);
+    if(record){const currentSize=ctx.size,attached=Boolean(ctx.segmentId);ctx={...ctx,subtype:record.subtype||'',size:attached&&currentSize?currentSize:record.size||currentSize,rating:record.rating||ctx.rating,schedule:record.schedule||ctx.schedule,endType:record.endType||'',facing:component==='TEE'?ctx.facing:record.facing||'',angle:record.angle??'',branchSize:record.branchSize||'',selectedCatalogueRecordId:record.id,manualFields:{}};ctx=resolveInsertContext(ctx,shellApi).insertContext;}
+    if(shellApi.prepareCatalogue)Promise.resolve(shellApi.prepareCatalogue(component)).then(()=>{const state=store.getState();if(state.mode!=='insert-component'||state.insertContext?.component!==component||_isCadActive?.())return;const next=resolveInsertContext(state.insertContext,shellApi).insertContext;store.patch({insertContext:next,provenance:next.provenance});}).catch(error=>{const state=store.getState();if(state.mode==='insert-component'&&state.insertContext?.component===component)store.patch({insertContext:{...state.insertContext,warnings:[...(state.insertContext.warnings||[]),'Catalogue unavailable: '+error.message]}});});
     store.patch({ visible: true, mode: 'insert-component', insertContext: ctx, provenance: ctx.provenance || 'default', errors: [] });
     emitHudTrace('INSERT_MODE_OPEN', { component: ctx.component, point: ctx.point, provenance: ctx.provenance || 'default', matchKey: ctx.resolvedMatchKey || null }, true);
   };
@@ -489,7 +491,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
 
   const api = {
     getState: () => store.getState(), showLineMode: activateLine, showPolylineMode: activatePolyline, showSplineMode: activateSpline,
-    showCircleMode: activateCircle, showArcMode: activateArc, activateModifyTool, showInsertMode: (component = 'VALVE') => activateInsert(component),
+    showCircleMode: activateCircle, showArcMode: activateArc, activateModifyTool, showInsertMode: (component = 'VALVE',record=null) => activateInsert(component,record),
     getSnapController: () => snapController,
     setCadBridge: (bridge, cadCheckFn = null) => {
       _cadBridge = bridge || null;
