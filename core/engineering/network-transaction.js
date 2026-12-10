@@ -175,8 +175,10 @@ export function mergeNetworkTransaction(state,capture,result){
   const changed=new Map(result.components.map(c=>[c.id,c])),removed=new Set(result.removedRouteIds||[]),replacements=new Map(result.routes.map(r=>[r.id,r]));
   return {model:{...model,routes:removed.size?model.routes.filter(r=>!removed.has(r.id)).map(r=>replacements.get(r.id)||r):model.routes,components:changed.size?(model.components||[]).map(c=>changed.get(c.id)||c):model.components,connections:result.connections},selection:{...state.selection,activeRouteId:result.activeRouteId,ids:[result.activeRouteId]},diagnostics:{...state.diagnostics,networkWarnings:result.warnings}};
  }
+ const changedConnections=['link','unlink','routeToPort'].includes(capture.command.type)&&result.connections.length!==capture.connections.length;
+ if(['routeToPort','trimPipeEnd'].includes(capture.command.type)&&!result.routes.length&&!result.components.length&&!changedConnections)return {diagnostics:{...state.diagnostics,networkWarnings:result.warnings}};
  return {model:{...model,routes:result.routes.length?replaceRecordsById(model.routes,result.routes):model.routes,
-  components:result.components.length?replaceRecordsById(componentRows,result.components):model.components,connections:['link','unlink','routeToPort'].includes(capture.command.type)?result.connections:model.connections,...(result.specifications?{specifications:result.specifications}:{}),...(result.projectDefaults?{projectDefaults:result.projectDefaults}:{}),...(result.propertySchema?{propertySchema:result.propertySchema}:{}),...(result.materials?{materials:result.materials}:{})},
+  components:result.components.length?replaceRecordsById(componentRows,result.components):model.components,...(changedConnections?{connections:result.connections}:{}),...(result.specifications?{specifications:result.specifications}:{}),...(result.projectDefaults?{projectDefaults:result.projectDefaults}:{}),...(result.propertySchema?{propertySchema:result.propertySchema}:{}),...(result.materials?{materials:result.materials}:{})},
   diagnostics:{...state.diagnostics,networkWarnings:result.warnings}};
 }
 

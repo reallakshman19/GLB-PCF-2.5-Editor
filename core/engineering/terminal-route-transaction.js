@@ -21,7 +21,7 @@ export function prepareTerminalConnection(capture){
   const nextId=uid('node'),payload={routeId:route.id,fromNodeId:nodeId,nodeId:nextId,to:step.point,properties:start.segment.properties};
   if(step.bendAngle){
    const bend=c.bends?.[String(step.bendAngle)],source=bend?.source;
-   if(!bend?.catalogue||bend.angle!==step.bendAngle||!source?.id||!source.source||!(source.centerToEnd>0)||!(bend.radiusMm>0)||Math.abs(source.odMm-start.spec.odMm)>1e-6||Math.abs(source.centerToEnd-bend.radiusMm*Math.tan(step.bendAngle*Math.PI/360))>1e-6)
+   if(!bend?.catalogue||bend.angle!==step.bendAngle||!source?.id||!source.source||!(source.centerToEnd>0)||!(bend.radiusMm>0)||!Number.isFinite(source.odMm)||Math.abs(source.odMm-start.spec.odMm)>1e-6||Math.abs(source.centerToEnd-bend.radiusMm*Math.tan(step.bendAngle*Math.PI/360))>1e-6)
     return result(capture,[],['Exact physical catalogue elbow missing for '+step.bendAngle+'°; no automatic connection made. Ordinary drafting remains available.']);
    payload.bend=bend;
   }
@@ -39,7 +39,7 @@ export function prepareTerminalConnection(capture){
  const endpoint=prepared.route.nodes.find(n=>n.id===nodeId);
  if(!endpoint||Math.hypot(endpoint.x-end.p.x,endpoint.y-end.p.y,endpoint.z-end.p.z)>1e-6)
   return result(capture,[],['Prepared route did not reach the selected terminal']);
- const link={id:c.connectionId||uid('connection'),a:{routeId:route.id,nodeId},b:{...c.b},gapAtLink:0};
+ const link={id:c.connectionId||uid('connection'),a:{routeId:route.id,nodeId},b:{...c.b},gapAtLink:Math.hypot(endpoint.x-end.p.x,endpoint.y-end.p.y,endpoint.z-end.p.z)};
  if(capture.connections.some(l=>l.id===link.id))throw Error('Connection identity collision');
  return result(capture,prepared.route===route?[]:[prepared.route],warnings,[...capture.connections,link]);
 }
@@ -53,7 +53,7 @@ export function prepareTerminalTrim(capture){
   return result(capture,[],['Choose an unrestrained terminal and a positive physical pipe length']);
  if(capture.components.some(x=>(x.attributes?.ROUTE_ID===route.id||x.metadata?.source?.routeId===route.id)&&!fittingRefs(x).length))
   return result(capture,[],['Unbound external component retained; use explicit connected editing']);
- const next=copyRouteNodes(route,[p.id],n=>({...n,x:other.x+axis.x*requested,y:other.y+axis.y*requested,z:other.z+axis.z*requested}));
+ const next=copyRouteNodes(route,[p.id],n=>({...n,x:other.x+axis.x*requested,y:other.y+axis.y*requested,z:other.z+axis.z*requested,...([p,other].some(v=>v.elevationBasis==='UNRESOLVED')?{elevationBasis:'UNRESOLVED'}:{})}));
  const deps=routeDependencies(route),edits=[],warnings=[],before=segment.from===p.id?[p,other]:[other,p],moved=next.nodes[deps.nodes.get(p.id)],after=segment.from===p.id?[moved,other]:[other,moved];
  for(const id of deps.bySegment.get(segment.id)||[]){
   const i=deps.attachments.get(id),e=route.engineering[i],f=e.anchor?.fraction;

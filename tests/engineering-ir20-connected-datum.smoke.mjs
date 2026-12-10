@@ -16,7 +16,7 @@ const setup=({target=p(6000,0,0),direction=p(1000,0,0),spec={size:'100',odMm:114
  return {e,r,s,cmd:{type:'routeToPort',routeId:a,a:{routeId:a,nodeId:r.nodes.at(-1).id},b:{routeId:b,nodeId:s.nodes[0].id},offsetAngle:45}};
 };
 test('IR27 direct authored terminal route and explicit link share atomic undo',async()=>{
- const {e,r,s,cmd}=setup(),before=structuredClone(e.getState().model);const result=await e.executeNetwork(cmd);
+ const {e,r,s,cmd}=setup(),before=structuredClone(e.getState().model);const result=await e.executeNetwork({...cmd,offsetAngle:''});
  assert.equal(result.connections.length,1);const out=e.getRoutes().find(x=>x.id===r.id);assert.deepEqual([out.nodes.at(-1).x,out.nodes.at(-1).y,out.nodes.at(-1).z],[6000,0,0]);assert.deepEqual(e.getRoutes().find(x=>x.id===s.id),s);
  assert.equal(result.connections[0].a.nodeId,out.nodes.at(-1).id);assert.equal(result.connections[0].b.nodeId,s.nodes[0].id);assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,before);e.dispose();
 });
@@ -32,4 +32,9 @@ test('IR27 missing physical elbow never creates a partial route or explicit link
 test('IR27 axial trim holds opposite endpoint and supports undo',async()=>{
  const {e,r}=setup(),before=structuredClone(e.getState().model);
  const result=await e.executeNetwork({type:'trimPipeEnd',routeId:r.id,segmentId:r.segments[0].id,nodeId:r.nodes.at(-1).id,lengthMm:2500});assert.equal(result.routes.length,1);assert.deepEqual(result.routes[0].nodes[0],r.nodes[0]);assert.equal(result.routes[0].nodes.at(-1).x,2500);assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,before);e.dispose();
+});
+
+test('IR27 linked terminals refuse axial trim without model changes',async()=>{
+ const {e,r,cmd}=setup({target:p(3000,0,0)});await e.executeNetwork(cmd);const before=structuredClone(e.getState().model);
+ const result=await e.executeNetwork({type:'trimPipeEnd',routeId:r.id,segmentId:r.segments[0].id,nodeId:r.nodes.at(-1).id,lengthMm:2500});assert.match(result.warnings.join(' '),/connection/);assert.deepEqual(e.getState().model,before);e.dispose();
 });

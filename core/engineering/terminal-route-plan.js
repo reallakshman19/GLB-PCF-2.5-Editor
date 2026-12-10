@@ -38,7 +38,6 @@ export function planTerminalRoute(model,{a,b,offsetAngle,leadMm}){
  const start=terminal(model,a),end=terminal(model,b),warnings=matchingSpec(start.spec,end.spec);
  const u=start.axis,v=add({x:0,y:0,z:0},end.axis,-1),w=sub(end.p,start.p),gap=length(w),c=dot(u,v),axial=dot(w,u);
  const angle=Number(offsetAngle);
- if(![45,90].includes(angle))throw Error('Choose a 45° or 90° parallel offset');
  const lead=leadMm==null||String(leadMm).trim()===''?0:Number(leadMm);
  if(!Number.isFinite(lead)||lead<0)throw Error('Enter a nonnegative inlet lead length');
  const steps=[];
@@ -50,9 +49,10 @@ export function planTerminalRoute(model,{a,b,offsetAngle,leadMm}){
    if(gap>EPS)step(end.p);
    return {start,end,steps,warnings,kind:gap>EPS?'straight':'coincident'};
   }
+  if(![45,90].includes(angle))throw Error('Choose a 45° or 90° parallel offset');
   const advance=angle===90?0:offset;
   if(axial-lead-advance<=EPS)throw Error('Insufficient axial run for the chosen offset; try 90° or reduce the inlet lead');
-  if(!lead&&(fixed(start.p)||start.segment.to!==start.p.id))throw Error('Enter a positive inlet lead to retain the fixed or reverse-oriented inlet terminal');
+  if(lead<=EPS&&(fixed(start.p)||fixed(start.segment)||start.segment.to!==start.p.id))throw Error('Enter a positive inlet lead to retain the fixed or reverse-oriented inlet terminal');
   const corner=add(start.p,u,lead);
   if(lead>EPS)step(corner);
   step(add(add(corner,u,advance),perpendicular),angle);

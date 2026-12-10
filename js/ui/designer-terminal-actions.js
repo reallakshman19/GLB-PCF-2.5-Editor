@@ -43,8 +43,8 @@ export function appendDesignerTerminalActions(root,t,engine,{isCurrent,onChange,
  detail.append(button('Preview terminal route',preview),button('Connect fixed destination',async()=>{
   if(!prepared||currentModel()!==prepared.model){status.textContent='Preview current terminal route before applying';return;}
   try{const model=prepared.model,cmd=prepared.command,result=await engine.executeNetwork(cmd,{isCurrent:()=>isCurrent()&&currentModel()===model});
-   if(!result)return;const message=result.warnings?.join('; ')||'Physical route and explicit connection applied';status.textContent=message;onStatus?.(message);
-   if(result.connections?.length>model.connections?.length)onChange();
+   if(!result)return;const applied=(result.connections?.length??0)>(model.connections?.length??0),message=[applied?'Physical route and explicit connection applied':'No automatic connection applied',...(result.warnings||[])].join('; ');status.textContent=message;onStatus?.(message);
+   if(applied)onChange();
   }catch(error){status.textContent=error.message;}
  }));
  const cut=field(detail,'New straight pipe length (mm)',el('input'));cut.type='number';cut.step='any';cut.min='0';
