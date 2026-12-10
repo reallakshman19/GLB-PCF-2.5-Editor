@@ -1,3 +1,4 @@
+import {editEquipmentRecords} from '../core/engineering/equipment-edit.js';
 import {routeInputPoint} from './route-elevation.js';
 import {sourceBendWarning} from '../core/engineering/source-bend-validation.js';
 import {normalizeHostedInsertion,isUnhostedPhysicalComponent} from './hosted-insertion-command.js';
@@ -146,6 +147,7 @@ export function registerDefaultRouteHandlers() {
     routes[index]=next;
     return patchStateWithRoute(state,routes,route.id,command.type);
   });
+  registerCommandHandler(CommandTypes.EDIT_AUTHORED_EQUIPMENT,(state,command)=>{const result=editEquipmentRecords(state.model.components||[],command.payload);return {model:{...state.model,components:result.components},diagnostics:{...state.diagnostics,networkWarnings:result.warnings}};});
   registerCommandHandler(CommandTypes.ADD_AUTHORED_COMPONENTS,(state,command)=>{
     const rows=command.payload.components||[],existing=state.model.components||[],used=new Set(existing.map(c=>c.id));
     for(const c of rows){if(!c?.id||!c.type||used.has(c.id))throw Error('Invalid or duplicate authored component identity: '+c?.id);used.add(c.id);}

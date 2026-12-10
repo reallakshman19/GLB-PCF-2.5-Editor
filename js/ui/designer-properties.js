@@ -1,3 +1,5 @@
+import {appendEquipmentEditor} from './designer-equipment-editor.js';
+import {appendSpanDesigner} from './designer-span-editor.js';
 import {appendDesignerTerminalActions} from './designer-terminal-actions.js';
 import {pipeEndpointDatums} from '../../core/engineering/pipe-elevation-datum.js';
 import {explicitOutsideDiameter} from '../../core/engineering/physical-dimensions.js';
@@ -30,6 +32,8 @@ export function renderDesignerProperties(container,component,engine,{isCurrent,o
  }
  for(const [label,value] of summary)if(value!==null&&value!==undefined&&value!==''){general.append(el('dt',label),el('dd',String(value)));}
  root.append(general);
+ if(engine?.executeAsync)appendEquipmentEditor(root,component,engine,{isCurrent,onChange,onStatus});
+ if(t?.record.kind==='PIPE'&&engine?.executeNetwork)appendSpanDesigner(root,t,engine,{isCurrent,onChange,onStatus,onViewPreset});
  if(t?.record.kind==='PIPE'&&engine?.executePrepared){appendEndpointElevationEditor(root,t,engine,{isCurrent,onChange});if(engine.executeNetwork)appendDesignerTerminalActions(root,t,engine,{isCurrent,onChange,prepareCatalogue,resolveComponent,onStatus,onViewPreset});}
  if(t&&engine?.executePrepared){
   const form=el('form'),fields=[],local={...t.record.payload,...t.record.properties},spec=t.route.spec||{};

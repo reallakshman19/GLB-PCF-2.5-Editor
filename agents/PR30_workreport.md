@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | Stage33 candidate based on verified 9f9a4210248bbaf9c91999a3bf0b7b1867088776; exact SHA is PR head carrying this report |
+| Current HEAD | Stage34 candidate based on f9bd72d65c389fb05f0cabd687be427986975962; exact SHA is PR head carrying this report |
 | PR status | Draft OPEN |
-| Current stage | 33 — circumferential/meridional trim, native slope authority, equipment workers |
-| Last completed stage | 32 — all four exact-head workflows completed successfully |
-| Engineering status | Stage33 isolated physical mesh/ray falsifiers executed; integrated CI pending |
-| Exact next action | Check exact head CI; complete external native and resource benchmarks; no merge |
+| Current stage | 34 — production-first equipment and connected graphical editing |
+| Last completed stage | 33 — physical trim, native slope and worker integration; 3/4 workflows passed at reconciliation |
+| Engineering status | Stage34 production increment; isolated equipment and solver/view calculations executed; integrated CI pending |
+| Exact next action | Check exact-head CI; expand connected fitting families and native CAD entity editing; no merge |
 ### Handover in 60 seconds
-Stage32 all four exact-head workflows passed. Stage33 extends shell trim to circumferentially separated windows within axial bands, meridionally inclined necks authored by explicit root/face, native descriptor slope reconciliation and actual equipment geometry worker dispatch. Isolated kernel tests executed. Skew/tangential axes and interacting trim windows remain unresolved warnings, no false weld or pressure claim. Highest risk integrated worker/native fidelity; next exact CI then full native/industrial cases. No merge.
+Owner rejected verification-first roadmap, approved 80% production / 15% targeted validation / 5% records. Stage34 adds authoritative shell/nozzle edits and assembly translation via existing auxiliary/worker command system, new axis-preserving pipe length/endpoint/span manipulation via existing solver, four linked interactive selected-span views. Bound nozzle face and approach preserved unless explicit pipe release; unknown or interacting trims warn. Isolated actual production kernel checks executed. Highest risk live browser integration and full native CAD editing; next production batch broadens connected fitting modifications and native mapping. No merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -67,6 +67,9 @@ Protect correct component physical sizes and connections while reducing designer
 | Stage32 multiple radial openings | P0 | IMPLEMENTED | 32 | Three bore rays, closed shell/neck, rotation and unaffected valid openings tested |
 | Stage32 native and catalogue authority | P0 | IMPLEMENTED | 32 | Stale native face challenge executed; UI/CSV/JSON and external readers pending integrated CI |
 | Stage32 resource ownership and link indexing | P1 | IMPLEMENTED | 32 | 10k/50k/100k endpoint-link differential; renderer generation/retention runtime pending |
+
+| Stage34 equipment edits | P0 | IMPLEMENTED | 34 | Isolated resize, fixed face, release/translation and source immutability checks |
+| Stage34 axis-preserving graphical pipe editing | P0 | IMPLEMENTED | 34 | Actual shared solver tested on spatially constrained route, UI wiring pending CI |
 
 ## 3. Engineering Item Register
 | ID | Type | Priority | Status | Summary | Current PR? |
@@ -411,3 +414,13 @@ Isolated actual candidate functions: three open bores, three closed nozzle meshe
 | RISK-IR33-04 | P0 | INVESTIGATING | General skew axes and interacting angular windows in transitive axial bands remain unresolved; conservative authored geometry retained. Full external native/source checks not executed. |
 | RISK-IR33-05 | P1 | INVESTIGATING | Worker timing, native GLB, UI/renderer scale not yet independently measured. |
 Executed isolated actual new functions: [{"nozzles":3,"volume":0.1838239579155118,"triangles":1692},{"nozzles":3,"volume":0.18383398663252976,"triangles":2268},{"nozzles":1,"volume":0.18402041362417168,"triangles":948},{"nozzles":3,"volume":0.18388614144406923,"triangles":2844}]; overlapping trim and skew rejected, rigid rotation preserves volume, source immutable. Integrated tests authored, not yet run against exact candidate. No release qualification, no merge. Next A: general skew/connected network cases; B: 30 identities/18 traces/24 exchanges/6 external edits; C: 10k/50k/100k, 30 exports/360 interactions/12 memory samples. Existing report preserved.
+
+## Stage 34 — Owner-approved production-first designer operations
+| ID | Priority | Status | Evidence |
+|---|---|---|---|
+| IMP-IR34-01 | P0 | IMPLEMENTED | Three equipment edit modes: OD/wall, fixed-face nozzle axis, assembly translation; explicit pipe release, no silent link relocation. |
+| IMP-IR34-02 | P0 | IMPLEMENTED | Axis-preserving connected span length, endpoint and translation operations use existing sparse solver and network transactions; protected terminals, positive pipe spans and rigid attachments retained. |
+| IMP-IR34-03 | P1 | IMPLEMENTED | Four synchronized selected-span projections with drag endpoints, length both fixed-end options, translate and split controls; existing worker command path. |
+| RISK-IR34-04 | P0 | INVESTIGATING | Native CAD entity conversion/editing, arbitrary skew intersection, generalized fitting families and full scene synchronized editable views remain outstanding. |
+| RISK-IR34-05 | P1 | INVESTIGATING | Integrated browser execution, worker timings, native export and undo/reopen not observed in this increment. |
+Executed actual isolated equipment edit code and existing sparse axis-span solver: 1000→1040 shell OD re-seated inclined root 500/1500→520/1512 mm with unchanged fixed face/pipe ref; bound axis rejected; explicit release and rigid translation preserved trim; immutable source; length 100→150 mm propagated 50 mm along downstream branch while start fixed; fixed downstream and reversed spans rejected; four projection inverses exact. Five focused integration tests authored. No fabricated performance or engineering source data. No new qualification infrastructure. No merge. Next: generalized connected fitting commands, arbitrary skew and native entity editing, full-scene multi-view editing using existing worker renderer. 80/15/5 priority not measured effort.

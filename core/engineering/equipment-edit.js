@@ -1,0 +1,64 @@
+// Edits operate on authoritative equipment records, not derived display meshes.
+import {projectEquipmentJoints} from './equipment-joint-projection.js';
+export function equipmentEditScope(rows,p){
+ const selected=rows.find(c=>c.id===p.id);
+ if(!selected||!['EQUIPMENT-SHELL','NOZZLE'].includes(selected.type))return [];
+ const shellId=selected.type==='EQUIPMENT-SHELL'?selected.id:selected.metadata?.shellJoint?.shellId;
+ return rows.filter(c=>c.id===selected.id||Boolean(shellId&&(c.id===shellId||c.metadata?.shellJoint?.shellId===shellId)));
+}
+export function editEquipmentRecords(rows,p){
+ const finite=v=>v&&[v.x,v.y,v.z].every(Number.isFinite)&&v.elevationBasis!=='UNRESOLVED';
+ const sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z}),add=(a,b)=>({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z}),scale=(a,k)=>({x:a.x*k,y:a.y*k,z:a.z*k}),dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z,mag=a=>Math.hypot(a.x,a.y,a.z),unit=a=>scale(a,1/mag(a));
+ const changed=new Map(),warnings=[],selected=rows.find(c=>c.id===p.id);
+ if(!selected||!['NOZZLE','EQUIPMENT-SHELL'].includes(selected.type)||selected.fixed!==true)throw Error('Select authored fixed equipment');
+ const bound=c=>Object.keys(c.metadata?.portRefs||{}).length>0;
+ const children=c=>rows.filter(n=>n.type==='NOZZLE'&&n.metadata?.shellJoint?.shellId===c.id);
+ const valid=g=>finite(g.ep1)&&finite(g.ep2)&&mag(sub(g.ep2,g.ep1))>1e-6&&Number.isFinite(g.odMm)&&g.odMm>0&&(g.wallThicknessMm==null||Number.isFinite(g.wallThicknessMm)&&g.wallThicknessMm>0&&g.wallThicknessMm<g.odMm/2);
+ function record(c,g,detach=false){
+  if(!valid(g))throw Error('Enter distinct finite XYZ, actual OD and valid wall or leave wall unresolved');
+  const geometry={...g,origin:c.type==='NOZZLE'?{...g.ep2}:scale(add(g.ep1,g.ep2),.5)};
+  delete geometry.equipmentJoint;delete geometry.equipmentJoints;
+  const metadata={...c.metadata};if(detach&&bound(c)){delete metadata.portRefs;warnings.push('Pipe connection explicitly released: '+c.id+'; existing pipe remains unchanged');}
+  if(metadata.shellJoint)metadata.shellJoint={shellId:metadata.shellJoint.shellId,geometryStatus:'AUTHORED_AXIS',warnings:[]};
+  const attributes={...c.attributes};delete attributes['ENGINEERING-WARNING'];
+  changed.set(c.id,{...c,geometry,metadata,attributes,warnings:[]});
+ }
+ const g=selected.geometry;
+ if(p.operation==='translate'){
+  if(selected.type!=='EQUIPMENT-SHELL'||!finite(p.delta))throw Error('Enter explicit assembly XYZ displacement');
+  const move=c=>record(c,{...c.geometry,ep1:add(c.geometry.ep1,p.delta),ep2:add(c.geometry.ep2,p.delta)},p.releasePipe===true);
+  move(selected);
+  for(const n of children(selected)){if(bound(n)&&p.releasePipe!==true){warnings.push('Connected nozzle '+n.id+' held at fixed pipe face; shell attachment may be unresolved');continue;}move(n);}
+ }else if(p.operation==='dimensions'){
+  const next={...g,odMm:p.odMm,wallThicknessMm:p.wallThicknessMm};
+  if(selected.type==='NOZZLE'&&bound(selected)&&p.releasePipe!==true&&(next.odMm!==g.odMm||next.wallThicknessMm!==g.wallThicknessMm)){
+   warnings.push('Connected nozzle dimensions retained; explicitly release the pipe connection to change physical end compatibility');return {components:rows,warnings};
+  }
+  record(selected,next,p.releasePipe===true);
+  if(selected.type==='EQUIPMENT-SHELL'){
+   const axis=unit(sub(g.ep2,g.ep1)),R=next.odMm/2;
+   for(const n of children(selected)){
+    const ng=n.geometry;if(!valid(ng)){warnings.push('Nozzle '+n.id+' geometry unresolved; retained');continue;}
+    // Intersect the existing nozzle centreline with the changed cylinder;
+    // preserve the face and pipe approach direction, including inclined axes.
+    const dir=unit(sub(ng.ep2,ng.ep1)),base=sub(ng.ep2,g.ep1),rad=sub(base,scale(axis,dot(base,axis))),v=sub(dir,scale(axis,dot(dir,axis))),A=dot(v,v),B=dot(rad,v),C=dot(rad,rad)-R*R,disc=B*B-A*C;
+    const t=A>1e-12&&disc>=0?(B-Math.sqrt(disc))/A:NaN;
+    if(!(t>1e-6)){warnings.push('Nozzle '+n.id+' cannot re-seat on resized shell without moving face; retained');continue;}
+    const root=sub(ng.ep2,scale(dir,t)),station=dot(sub(root,g.ep1),axis);
+    if(!(station>0&&station<mag(sub(g.ep2,g.ep1)))){warnings.push('Nozzle '+n.id+' root falls outside resized shell; retained');continue;}
+    record(n,{...ng,ep1:root},false);
+   }
+  }
+ }else if(p.operation==='nozzleAxis'){
+  if(selected.type!=='NOZZLE'||!finite(p.root)||!finite(p.face))throw Error('Enter explicit nozzle root and face XYZ');
+  const next={...g,ep1:p.root,ep2:p.face};
+  if(bound(selected)&&p.releasePipe!==true){
+   const old=unit(sub(g.ep2,g.ep1)),v=sub(p.face,p.root);
+   if(mag(sub(p.face,g.ep2))>1e-6||!(mag(v)>1e-6)||mag(sub(unit(v),old))>1e-8){warnings.push('Connected fixed face and approach axis retained; release pipe connection to relocate nozzle');return {components:rows,warnings};}
+  }
+  record(selected,next,p.releasePipe===true);
+ }else throw Error('Unknown equipment edit operation');
+ const components=rows.map(c=>changed.get(c.id)||c),projected=projectEquipmentJoints(components);
+ for(const c of projected)if(c.type==='NOZZLE'&&c.metadata?.shellJoint?.shellId&&!c.geometry.equipmentJoint)warnings.push('Physical shell trim unresolved for '+c.id+'; authored geometry retained');
+ return {components,warnings:[...new Set(warnings)]};
+}
