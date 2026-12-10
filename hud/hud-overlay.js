@@ -76,6 +76,7 @@ function lineDraftHtml(state) {
     fieldRow([{ id:'axis', label:'Axis', type:'seg', opts:['X','Y','Z'], val: draft.axis || 'X', flex:1 }, { id:'sign', label:'Dir', type:'seg', opts:['+','−'], val: (draft.sign >= 0 ? '+' : '−'), flex:1 }]),
     fieldRow([{ id:'lengthMm', label:'Length mm', type:'number', val: String(draft.lengthMm || ''), flex:2 }, { id:'routeId', label:'Pipeline', type:'text', val: draft.routeId || 'new', flex:3 }]),
     fieldRow([{ id:'commandText', label:'Input', type:'text', val: draft.commandText || '', flex:1 }]),
+    fieldRow([{id:'cornerMode',label:'Corner',type:'select',opts:[{value:'manual',label:'Manual / sharp'},{value:'catalogue',label:'Catalogue elbow'}],val:draft.cornerMode||'manual',flex:2},{id:'elbowSubtype',label:'Elbow subtype',type:'text',val:draft.elbowSubtype||'',flex:1},{id:'elbowEndType',label:'End type',type:'text',val:draft.elbowEndType||'',flex:1}]),
     '</div>',
     infoStrip(['Mode', draft.inputMode || draft.lastParsed?.mode || 'Length', 'Anchor', formatPt(draft.anchorPoint), 'Preview', formatPt(draft.previewPoint), 'Last', formatMm(state.lastLengthMm)]),
     actionsBar([{ label:'↵ Commit', action:'commit-line', primary:true }, { label:'Repeat', action:'repeat-line' }, { label:'↑ Rise', action:'rise' }, { label:'↓ Drop', action:'drop' }, { label:'Esc', action:'cancel', danger:true }], ac),

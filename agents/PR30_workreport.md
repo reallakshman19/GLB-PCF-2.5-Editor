@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | 43ce0bc1bb2bbb5834d853dfac8fcbdf28e05d09 (verified parent; Stage22 candidate follows PR metadata) |
+| Current HEAD | dd3015bf34280259a7e8d7a646c1294ad75cfa92 (verified parent; Stage23 candidate follows PR metadata) |
 | PR status | Draft OPEN |
-| Current stage | 22 — datum-safe drafting, endpoint properties, detached pipe native translation, renderer lifecycle |
-| Last completed stage | 21 — exact head 4/4 CI and six new tests |
-| Engineering status | Stage21 validated; Stage22 candidate pending execution |
-| Exact next action | Verify actual Stage22 UI/native/scale; complete remaining integrated workflow and resource measurements; no merge |
+| Current stage | 23 — catalogue corner routing, native edit fidelity, bounded renderer work |
+| Last completed stage | 22 — exact head 4/4 CI, 8 external occurrence cases, 76 designer and 24 native |
+| Engineering status | Stage22 validated; Stage23 candidate pending execution |
+| Exact next action | Verify Stage23 catalogue corner, native edits and bounded queue in exact Linux/Windows CI; no merge |
 ### Handover in 60 seconds
-Stage21 exact 43ce0bc1: four workflows and both runtime jobs successful, six new IR21 tests pass. Windows mixed 100k pick 2.8ms, preview 59.7ms, replacement 42.3ms P95 (max 43.3ms), 2D load 2547.4ms, 118497 geometries. Cross-run variation, not causal attribution. Stage22 adds explicit endpoint CL edit and EL token, preserves unresolved relative datum, supports detached authored PIPE translation under existing opt-in policy, and prunes stale live fitting work. Full integrated route auto-fitting and physical connected native transformations remain unfinished; benchmark renderer resource lifetimes. Contributor, not independent. No merge.
+Stage22 exact dd3015bf34280259a7e8d7a646c1294ad75cfa92: 4/4 CI, eight independent ezdxf occurrence cases, 76 designer and 24 native exchange cases. 100k pick 3.5ms, preview 55.1ms, replacement 64.9ms P95, 118497 WebGL geometries; 50k pick P95 55.1ms/max1070.3ms, main heap peak sampled 1.466GB. Stage23 integrates exact catalogue elbow in existing atomic route append, strengthens native INSERT visibility/thickness witness, and bounds live fitting selection work. Remaining: true UI automatic corner/riser journeys, connected external physical edit authority, memory profiling. Contributor not independent; no merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -289,3 +289,13 @@ Stage21 verified exact head 43ce0bc1, CI 4/4; Linux job 149225281106 six IR21 ca
 | ISS-IR22-04 | P1 | IMPLEMENTED | Remove only stale entries from actual live fitting pending map before batching; prevents view change or stale component from creating empty drain loops. Index inspector node/segment lookup. No claimed resource reduction. |
 | RISK-IR22-05 | P1 | INVESTIGATING | Complete actual UI journeys, fixed-end constraints, arbitrary native editing and real renderer memory lifecycle; exact-head integrated validation pending. |
 Falsifiers authored: relative route does not turn provisional Z into authoritative elevation; explicit elevation endpoint preserves XY and undo; native scaled block not accepted, detached pipe valid translation retains dimensions, newer pending entries not deleted by stale work cleanup. Existing WBS, no new release gates, no merge. 
+
+## Stage 23 — Owner: next three consolidated packages
+Stage22 verified runtime 48570490856 Linux 149236870695 and Windows D-drive 149236871243, exact 4/4. Four IR22 tests pass; eight external occurrence cases PASS. Mixed 10k/50k/100k picking P95 .5/55.1/3.5 ms, preview 42.8/27.6/55.1 ms, replacement 14.9/14.6/64.9 ms; geometry counts 9767/58097/118497. Main heap peaked 1.466GB at 100k paired export; not VRAM/leak. Cross-run variation. 
+| ID | Priority | Status | Engineering action |
+|---|---|---|---|
+| IMP-IR23-01 | P0 | IMPLEMENTED | Opt-in line HUD catalogue corner mode with explicit subtype/end; actual spatial angle and adjacent pipe spec resolve existing catalogue, derive radius from source centre-to-end, retain provenance and authored dimensions, warn and preserve centreline if source unavailable or geometry constrained. Atomic ROUTE_SEGMENT_ADD with existing bend handler; no fabricated radius or fitting wall. |
+| ISS-IR23-02 | P1 | IMPLEMENTED | Native witness no longer ignores nonzero INSERT thickness or visibility overrides; actual external ezdxf tests for hidden and thick occurrence; connected model arbitrary edit recovery remains unsupported; native opening still available. |
+| IMP-IR23-03 | P1 | IMPLEMENTED | Bounded queue selection replaces repeated full pending-map scan per worker batch; removes stale entries while selecting current bounded batch, preserving insertion order. Linear total traversal for draining unchanged queue, not proof of actual GPU-memory reduction. |
+| RISK-IR23-04 | P0 | INVESTIGATING | Native connected transformations and automatic multi-corner transitions, actual UI journeys, renderer ownership/close-reopen and tail measurements remain. |
+Falsifiers: source elbow cannot trim beyond span or silently fabricate dimensions; unavailable source keeps original corner; hidden/thick INSERT cannot restore stale engineering record; valid exact source corner and ordinary native rewrite retain authority; queue preserves current ordering and bounded visits. Source tests use actual pinned catalogue pack. Exact CI pending; no independent rerun, no merge.

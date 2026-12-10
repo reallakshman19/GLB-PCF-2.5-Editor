@@ -34,6 +34,7 @@ function buildInitialLineDraft(shellApi, prev = {}) {
     axis, sign: prev.sign < 0 ? -1 : 1, lengthMm: Number(prev.lengthMm) > 0 ? Number(prev.lengthMm) : (defaults.lineLengthMm??1000),
     routeId, inputMode: prev.inputMode || 'Length', angleDeg: Number(prev.angleDeg) || 0, dx: Number(prev.dx) || 0,
     dy: Number(prev.dy) || 0, dz: Number(prev.dz) || 0, commandText: String(prev.commandText || ''), anchorPoint,
+    cornerMode:prev.cornerMode||'manual',elbowSubtype:prev.elbowSubtype??defaults.elbowSubtype??'',elbowEndType:prev.elbowEndType??'',
     previewPoint: prev.previewPoint || null, size: prev.size || defaults.size || '', rating: prev.rating || defaults.rating || '', pipelineRef: prev.pipelineRef || '', startElevationMm:prev.startElevationMm??defaults.startElevationMm??0,
   });
 }
@@ -156,7 +157,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
       const latest=store.getState().draft||state.draft||{};
       const nextDraft = buildInitialLineDraft(shellApi, { ...latest, routeId: result.routeId, anchorPoint: result.anchorPoint, lengthMm: latest.lengthMm });
       nextDraft.previewPoint = result.previewPoint;
-      store.patch({ visible: true, mode: 'line-draw', draft: nextDraft, lastLengthMm: result.lastLengthMm, errors: [] });
+      store.patch({ visible: true, mode: 'line-draw', draft: nextDraft, lastLengthMm: result.lastLengthMm, errors: result.warnings||[] });
       emitHudTrace(traceName, { routeId: result.routeId, axis: nextDraft.axis, lengthMm: result.lastLengthMm }, true);
     } catch (err) { if(generation===lineGeneration)store.patch({ errors: [errMsg(err)] }); emitHudTrace(`${traceName}_FAIL`, { message: errMsg(err) }, false); }
     };

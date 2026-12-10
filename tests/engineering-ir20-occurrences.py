@@ -2,7 +2,7 @@ import sys
 from pathlib import Path
 import ezdxf
 root=Path(sys.argv[1])
-for name in ['rewrite','translation','definition','duplicate','rotation','removed','pipe-translation','scale']:
+for name in ['rewrite','translation','definition','duplicate','rotation','removed','pipe-translation','scale','hidden-insert','thick-insert']:
     doc=ezdxf.readfile(root/'ir20-original.dxf')
     msp=doc.modelspace()
     rows=list(msp.query('INSERT'))
@@ -18,4 +18,17 @@ for name in ['rewrite','translation','definition','duplicate','rotation','remove
     elif name=='removed': msp.delete_entity(valve)
     elif name=='pipe-translation': next(e for e in rows if e.dxf.name=='GLBPCF_OCC_3').dxf.insert=(10,-20,30)
     elif name=='scale': next(e for e in rows if e.dxf.name=='GLBPCF_OCC_3').dxf.xscale=2
+    elif name=='hidden-insert': valve.dxf.invisible=1
+    elif name=='thick-insert':
+        # INSERT thickness is not a standard ezdxf INSERT attribute. Add an
+        # actual native group 39 to the saved entity, then challenge decoder.
+        pass
     doc.saveas(root/('ir20-'+name+'.dxf'))
+    if name=='thick-insert':
+        file=root/('ir20-'+name+'.dxf'); lines=file.read_text().splitlines()
+        for i in range(0,len(lines)-1,2):
+            if lines[i].strip()=='0' and lines[i+1].strip()=='INSERT':
+                j=i+2
+                while j<len(lines)-1 and lines[j].strip()!='0': j+=2
+                lines[j:j]=[' 39','10.0']; break
+        file.write_text('\n'.join(lines)+'\n')

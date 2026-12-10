@@ -39,10 +39,13 @@ export function appendRouteRecord(route,command,lookup=null){
  const id=p.bend.id||uid('elbow'),radius=Number(p.bend.radiusMm),old=prior&&get('nodes',prior.from),v=old&&sub(a,old),w=sub(b,a),l=v&&mag(v),r=mag(w);
  const u=l?add({x:0,y:0,z:0},v,1/l):null,dir=add({x:0,y:0,z:0},w,1/r),angle=u?Math.acos(Math.max(-1,Math.min(1,dot(u,dir)))):NaN,trim=radius*Math.tan(angle/2);
  const left={...route.spec,...prior?.properties},right={...route.spec,...props},dims=physicalGeometryFields(left),other=physicalGeometryFields(right);
- const record={id,type:'ELBOW',anchor:null,lastPoint:xyz(a),payload:{id,component:'ELBOW',routeId:route.id,...left,...dims,radiusMm:p.bend.radiusMm??null,angle:Number.isFinite(angle)?angle*180/Math.PI:null,requestedAngle:p.bend.angle??null,requestedDirection:p.bend.direction||null}};
+ const source=p.bend.source,sourceFields=p.bend.catalogue?{subtype:source?.subtype??null,endType:source?.endType??null,odMm:source?.odMm??null,wallThicknessMm:source?.wallThicknessMm??null,weight:source?.weight??null,catalogueRecordId:source?.id??null,catalogueSource:source?.source??null,revision:source?.revision??null,datasetVersion:source?.datasetVersion??null,standard:source?.standard??null,catalogueFieldSources:source?.fieldSources??{},matchKey:source?.matchKey??null,provenance:source?'pipe-component-data':'manual'}:{};
+ const record={id,type:'ELBOW',anchor:null,lastPoint:{...xyz(a),...(a.elevationBasis?{elevationBasis:a.elevationBasis}:{})},payload:{id,component:'ELBOW',routeId:route.id,...left,...dims,...sourceFields,radiusMm:p.bend.radiusMm??null,angle:Number.isFinite(angle)?angle*180/Math.PI:null,requestedAngle:p.bend.angle??null,requestedDirection:p.bend.direction||null}};
  const expected=directions[p.bend.direction],protectedCorner=(p.protectedPorts||[]).includes(a.id)||(index.byNode.get(a.id)||[]).length;
  let reason;
- if(!old||incident.length!==1||protectedCorner)reason='Corner has additional or unresolved constraints';
+ if(p.bend.sourceWarning)reason=p.bend.sourceWarning;
+ else if(!old||incident.length!==1||protectedCorner||a.fixed||a.locked||p.hasUnboundRouteComponents)reason='Corner has additional or unresolved constraints';
+ else if(p.bend.catalogue&&(!source||!(source.odMm>0)||dims.odMm&&Math.abs(source.odMm-dims.odMm)>1e-6))reason='Source elbow outside diameter does not match the adjacent pipe';
  else if(!Number.isFinite(angle)||angle<=1e-6||angle>=Math.PI-1e-6||p.bend.angle!=null&&Math.abs(angle*180/Math.PI-Number(p.bend.angle))>1e-4||expected&&dot(expected,dir)<1-1e-8)reason='Requested elbow direction or angle differs from actual spans';
  else if(!(radius>0&&trim>1e-6&&trim<l-1e-6&&trim<r-1e-6))reason='Explicit elbow radius missing or tangent trim exceeds available pipe';
  else if(dims.odMm!==other.odMm||dims.wallThicknessMm!==other.wallThicknessMm||dims.odMm&&radius<=dims.odMm/2)reason='Pipe dimensions differ or bend radius is smaller than pipe radius';

@@ -5,7 +5,7 @@ import {serializeEngineeringExport} from '../formats/engineering/export-snapshot
 import {readEngineeringDxfProject} from '../formats/dxf/engineering-project-record.js';
 const dir=process.argv[2],p=(x,y,z)=>({x,y,z}),model={routes:[],guides:[],connections:[],components:[{id:'tag',type:'ANNOTATION',geometry:{origin:p(100,200,300)},attributes:{text:'TAG-100',dxfTextHeight:20}},{id:'valve',type:'VALVE',geometry:{origin:p(1000,0,100),ep1:p(900,0,100),ep2:p(1100,0,100),odMm:114.3,wallThicknessMm:6.02},attributes:{'CATALOGUE-RECORD-ID':'authored-valve','SIZE':'100'}},{id:'detached-pipe',type:'PIPE',geometry:{origin:p(400,500,600),ep1:p(400,500,600),ep2:p(3400,500,2100),odMm:114.3,wallThicknessMm:6.02},attributes:{'CATALOGUE-RECORD-ID':'authored-pipe','SIZE':'100'}}]};
 if(process.argv[3]==='verify'){
- for(const name of ['rewrite','translation','definition','duplicate','rotation','removed','pipe-translation','scale']){
+ for(const name of ['rewrite','translation','definition','duplicate','rotation','removed','pipe-translation','scale','hidden-insert','thick-insert']){
   const result=readEngineeringDxfProject(readFileSync(join(dir,'ir20-'+name+'.dxf'),'utf8'));
   if(name==='rewrite')assert.deepEqual(result.project?.model,model,result.warnings.join('; '));
   else if(name==='translation'){assert.ok(result.project,result.warnings.join('; '));const [tag,valve]=result.project.model.components;assert.deepEqual(tag,model.components[0]);assert.deepEqual(valve.geometry.ep1,p(925,50,175));assert.deepEqual(valve.geometry.ep2,p(1125,50,175));assert.equal(valve.attributes['CATALOGUE-RECORD-ID'],'authored-valve');}

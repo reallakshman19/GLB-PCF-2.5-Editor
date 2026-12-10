@@ -1,4 +1,4 @@
-import {pruneStaleFittingEntries} from './pending-fitting-entries.js';
+import {takeCurrentFittingEntries} from './pending-fitting-entries.js';
 import {translatedFittingShape} from '../../geometry/translated-fitting-shape.js';
 import {normalizeRuntimeSettings} from '../../core/engineering/runtime-settings.js';
 import {FittingShapeCache,FittingMaterialPool} from './fitting-shape-ownership.js';
@@ -40,10 +40,9 @@ export class LiveFittingGeometry{
   if(this.running||this.closed)return;this.running=true;let sliceStart=performance.now();
   try{
    while(this.pending.size&&!this.closed){
-    pruneStaleFittingEntries(this.pending,entry=>this.current(entry));if(!this.pending.size)break;
-    const policy=normalizeRuntimeSettings(this.settings?.get()),size=policy.geometryBatchSize,entries=[],limit=size*this.client.pool.capacity(),cacheLimit=policy.fittingShapeCacheEntries,cacheBytes=policy.fittingShapeCacheMiB*1024*1024;
+    const policy=normalizeRuntimeSettings(this.settings?.get()),size=policy.geometryBatchSize,limit=size*this.client.pool.capacity(),cacheLimit=policy.fittingShapeCacheEntries,cacheBytes=policy.fittingShapeCacheMiB*1024*1024;
+    const entries=takeCurrentFittingEntries(this.pending,entry=>this.current(entry),Math.max(1,limit));if(!entries.length)break;
     this.shapes.trim(cacheLimit,cacheBytes);
-    for(const entry of this.pending.values()){entries.push(entry);if(entries.length>=limit)break;}
     const groups=new Map(),byId=new Map();
     for(const entry of entries){
      if(!this.current(entry))continue;

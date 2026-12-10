@@ -104,3 +104,10 @@ test('IR22 stale renderer entries cannot keep an empty live worker drain running
  assert.equal(pruneStaleFittingEntries(pending,e=>e===current),1);assert.deepEqual([...pending.values()],[current]);
  assert.equal(pruneStaleFittingEntries(pending,()=>false),1);assert.equal(pending.size,0);
 });
+
+import {takeCurrentFittingEntries} from '../js/renderer/pending-fitting-entries.js';
+for(const count of [10000,50000,100000])test('IR23 bounded fitting queue traversal '+count,()=>{
+ const pending=new Map(Array.from({length:count},(_,i)=>[i,{id:i,stale:i%7===0}]));let visits=0,prior=-1,selected=0;
+ while(pending.size){const batch=takeCurrentFittingEntries(pending,e=>{visits++;return !e.stale;},64);assert.ok(batch.length<=64);for(const e of batch){assert.ok(e.id>prior);prior=e.id;selected++;pending.delete(e.id);}}
+ assert.equal(visits,count);assert.equal(selected,count-Math.ceil(count/7));console.log('IR23_QUEUE '+JSON.stringify({count,visits,selected}));
+});

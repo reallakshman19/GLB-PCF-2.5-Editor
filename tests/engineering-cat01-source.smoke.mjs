@@ -79,3 +79,17 @@ test('import preserves authored dimensions and ports, adds only missing source f
  const g={components:{'import-1':c}};const hit=await enrichCegFromCatalogue(g,resolver);const out=hit.ceg.components['import-1'];assert.equal(hit.enriched,1);assert.equal(out.derived.dimensions.odMm,167.9);assert.equal(out.derived.dimensions.wallMm,pipe.wallThicknessMm);assert.deepEqual(out.ports,c.ports);assert.equal(out.derived.pipeData.fieldSources.wallMm.recordId,pipe.id);assert.equal(c.derived.dimensions.wallMm,undefined);
 });
 test('import retains existing revision rather than mixing engineering sources',async()=>{const c={id:'old',type:'PIPE',attributes:{NPS:pipe.nominalNps,SCHEDULE:pipe.schedule,'CATALOGUE-RECORD-ID':pipe.id},derived:{dimensions:{odMm:167.9},pipeData:{revision:'older-source',catalogueRecordId:pipe.id}}};const out=await enrichCegFromCatalogue({components:{old:c}},resolver);assert.equal(out.enriched,0);assert.deepEqual(out.ceg.components.old.derived,c.derived);assert.ok(out.ceg.components.old.diagnostics.some(d=>d.code==='CATALOGUE_EXISTING_SOURCE_RETAINED'));});
+
+import {catalogueCornerQuery,catalogueBendFromResolution} from '../hud/catalogue-corner.js';
+import {createRouteEngine} from '../editor/route-engine.js';
+import {createCommand,CommandTypes} from '../editor/command-types.js';
+test('IR23 pinned source elbow routes through atomic physical append and undo',async()=>{
+ const row=all.get('FITTING').find(r=>r.component==='ELBOW'&&r.angle===90&&r.centerToEnd>0&&r.odMm>0&&r.size&&!lib.hasConflict(r.id));assert.ok(row);
+ const hit=resolver.resolveComponent({...identity(row),recordId:row.id});assert.ok(hit.ok);
+ const e=createRouteEngine(),rid=e.createPolyline([{x:0,y:0,z:3000},{x:3000,y:0,z:3000}],{size:row.size,schedule:row.schedule,odMm:row.odMm});const before=e.getRoutes()[0],target={x:3000,y:0,z:6000},query=catalogueCornerQuery(before,before.nodes.at(-1),target,{cornerMode:'catalogue',elbowSubtype:row.subtype,elbowEndType:row.endType});assert.equal(query.angle,90);const bend=catalogueBendFromResolution(query,hit);assert.equal(bend.source.id,row.id);
+ await e.executePrepared([createCommand(CommandTypes.ROUTE_SEGMENT_ADD,{routeId:rid,to:target,bend})]);const after=e.getRoutes()[0],f=after.engineering.at(-1);assert.ok(f.ports,f.warning);assert.equal(f.payload.catalogueRecordId,row.id);assert.equal(f.payload.wallThicknessMm,row.wallThicknessMm??null);assert.ok(Math.abs(f.payload.centerToEnd-row.centerToEnd)<1e-6);assert.deepEqual(after.nodes.at(-1).z,6000);assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getRoutes()[0],before);
+});
+test('IR23 unavailable exact elbow preserves corner without fabricated radius',async()=>{
+ const e=createRouteEngine(),rid=e.createPolyline([{x:0,y:0,z:3000},{x:1000,y:0,z:3000}],{size:'99999'}),r=e.getRoutes()[0],target={x:1000,y:0,z:4000},query=catalogueCornerQuery(r,r.nodes.at(-1),target,{cornerMode:'catalogue',elbowSubtype:'LR',elbowEndType:'BW'}),bend=catalogueBendFromResolution(query,resolver.resolveComponent(query));assert.ok(bend.sourceWarning);
+ await e.executePrepared([createCommand(CommandTypes.ROUTE_SEGMENT_ADD,{routeId:rid,to:target,bend})]);const after=e.getRoutes()[0],f=after.engineering.at(-1);assert.equal(f.payload.radiusMm,null);assert.equal(f.ports,undefined);assert.match(f.warning,/original centerline retained/);assert.deepEqual(after.segments[0],r.segments[0]);
+});
