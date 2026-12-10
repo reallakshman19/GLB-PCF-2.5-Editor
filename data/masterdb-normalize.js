@@ -136,6 +136,9 @@ export function buildMatchKey(record = {}) {
     record.endType || '',
     record.facing || '',
     record.angle ?? '',
-    record.branchSize || ''
+    record.branchSize || '',
+    record.schedule || '',
+    record.id || '',
+    record.datasetVersion || ''
   ].join('|');
 }
