@@ -117,3 +117,30 @@ test('IR24 source elbow tangent nodes retain unresolved elevation provenance',as
  const r=e.getRoutes()[0],plan=planCatalogueRiser(r,{riseMm:3000,runMm:3000,cornerMode:'catalogue'});
  await e.executePrepared(riserCommands(r,plan,hit));const next=e.getRoutes()[0];assert.ok(next.engineering.every(f=>f.ports));assert.ok(next.nodes.every(n=>n.elevationBasis==='UNRESOLVED'));e.dispose();
 });
+
+import {eligibleConnectedNetwork,translateConnectedNetwork} from '../formats/dxf/connected-network-occurrence.js';
+import {serializeEngineeringExport} from '../formats/engineering/export-snapshot.js';
+import {readEngineeringDxfProject} from '../formats/dxf/engineering-project-record.js';
+for(const [rise,lateral] of [[3000,4000],[-3000,-4000],[0,5000]])test('IR25 true spatial perpendicular offset '+rise+','+lateral,async()=>{
+ const row=all.get('FITTING').find(r=>r.component==='ELBOW'&&r.angle===90&&r.centerToEnd>0&&r.centerToEnd<1000&&r.odMm>0&&r.size&&!lib.hasConflict(r.id));assert.ok(row);
+ const hit=resolver.resolveComponent({...identity(row),recordId:row.id});assert.ok(hit.ok);
+ const e=createRouteEngine();e.createPolyline([{x:0,y:0,z:3000},{x:3000,y:0,z:3000}],{size:row.size,schedule:row.schedule,odMm:row.odMm});
+ const before=e.getRoutes()[0],plan=planCatalogueRiser(before,{riseMm:rise,lateralMm:lateral,runMm:3000,cornerMode:'catalogue',elbowRecordId:row.id});
+ await e.executePrepared(riserCommands(before,plan,hit));const after=e.getRoutes()[0];assert.equal(after.engineering.length,2);assert.ok(after.engineering.every(f=>f.ports&&f.payload.catalogueRecordId===row.id));
+ assert.equal(after.nodes.at(-1).x,6000);assert.equal(after.nodes.at(-1).y,lateral);assert.equal(after.nodes.at(-1).z,3000+rise);
+ const mid=after.segments[1],a=after.nodes.find(n=>n.id===mid.from),b=after.nodes.find(n=>n.id===mid.to);assert.ok(Math.abs(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)-(5000-2*row.centerToEnd))<1e-6);
+ assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getRoutes()[0],before);e.dispose();
+});
+test('IR25 authored source elbow network translation preserves ports, tangent and identity',async()=>{
+ const row=all.get('FITTING').find(r=>r.component==='ELBOW'&&r.angle===90&&r.centerToEnd>0&&r.centerToEnd<1000&&r.odMm>0&&r.size&&!lib.hasConflict(r.id));assert.ok(row);
+ const hit=resolver.resolveComponent({...identity(row),recordId:row.id}),e=createRouteEngine();e.createPolyline([{x:0,y:0,z:3000},{x:3000,y:0,z:3000}],{size:row.size,schedule:row.schedule,odMm:row.odMm});
+ const before=e.getRoutes()[0],plan=planCatalogueRiser(before,{riseMm:3000,runMm:3000,cornerMode:'catalogue',elbowRecordId:row.id});
+ await e.executePrepared(riserCommands(before,plan,hit));const first=e.getRoutes()[0],end=first.nodes.at(-1);
+ const next={id:'continued',nodes:[{id:'a',x:end.x,y:end.y,z:end.z},{id:'b',x:end.x+3000,y:end.y,z:end.z}],segments:[{id:'p',from:'a',to:'b',kind:'PIPE'}],spec:first.spec};
+ const model={routes:[first,next],components:[],guides:[],connections:[{id:'AB',a:{routeId:first.id,nodeId:end.id},b:{routeId:next.id,nodeId:'a'}}]};
+ assert.equal(eligibleConnectedNetwork(model),true,JSON.stringify(first.engineering));
+ const x=serializeEngineeringExport('dxf',{model,policy:{exportDxfConnectedNetworkBlock:1}});assert.match(x.text,/GLBPCF_CONNECTED_NETWORK/);assert.deepEqual(readEngineeringDxfProject(x.text).project.model,model);
+ const t=translateConnectedNetwork({model},{x:25,y:-50,z:100}).model;assert.deepEqual(t.connections,model.connections);assert.deepEqual(t.routes[0].engineering[0].ports,first.engineering[0].ports);assert.deepEqual(t.routes[0].engineering[0].payload,first.engineering[0].payload);assert.equal(t.routes[0].engineering[0].lastPoint.z,first.engineering[0].lastPoint.z+100);
+ for(const edit of [m=>m.routes[0].engineering[0].warning='unresolved',m=>m.routes[0].engineering[0].payload.centerToEnd++,m=>m.routes[0].nodes.push({id:'island',x:500,y:500,z:500})]){const copy=structuredClone(model);edit(copy);assert.equal(eligibleConnectedNetwork(copy),false);}
+ e.dispose();
+});

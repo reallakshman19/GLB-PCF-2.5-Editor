@@ -48,7 +48,7 @@ export class LiveFittingGeometry{
      if(!this.current(entry))continue;
      const keyStart=performance.now(),shape=cacheLimit?translatedFittingShape(entry.comp,policy):null,key=shape?.key??null,cached=key&&this.shapes.get(key);
      this.stats.shapeKeyMs+=performance.now()-keyStart;
-     if(cached){try{if(this.publish(entry,cached,shape.origin))this.stats.reused++;}catch(e){this.pending.delete(entry.comp.id);appLogger.error('LIVE_GEOMETRY_RENDER',{compId:entry.comp.id,message:e.message});}continue;}
+     if(cached){try{if(this.publish(entry,cached,shape.origin))this.stats.reused++;}catch(e){if(this.pending.get(entry.comp.id)===entry)this.pending.delete(entry.comp.id);appLogger.error('LIVE_GEOMETRY_RENDER',{compId:entry.comp.id,message:e.message});}continue;}
      const groupKey=key??entry.comp.id;let group=groups.get(groupKey);
      if(!group){group={key,component:shape?.component||entry.comp,entries:[]};groups.set(groupKey,group);byId.set(group.component.id,group);this.shapes.misses++;}
      group.entries.push({entry,origin:shape?.origin});
@@ -80,7 +80,7 @@ export class LiveFittingGeometry{
  flushLocal(){
   if(!this.pending.size)return;
   const policy=normalizeRuntimeSettings(this.settings?.get());
-  for(const entry of [...this.pending.values()])if(this.current(entry)){
+  for(const entry of [...this.pending.values()]){if(!this.current(entry)){if(this.pending.get(entry.comp.id)===entry)this.pending.delete(entry.comp.id);continue;}
    const shape=policy.fittingShapeCacheEntries?translatedFittingShape(entry.comp,policy):null,cached=shape&&this.shapes.get(shape.key);
    if(cached){if(this.publish(entry,cached,shape.origin))this.stats.reused++;}else this.publish(entry,null);
   }

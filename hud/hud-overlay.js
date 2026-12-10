@@ -78,10 +78,10 @@ function lineDraftHtml(state) {
     fieldRow([{ id:'commandText', label:'Input', type:'text', val: draft.commandText || '', flex:1 }]),
     fieldRow([{id:'cornerMode',label:'Corner',type:'select',opts:[{value:'manual',label:'Manual / sharp'},{value:'catalogue',label:'Catalogue elbow'}],val:draft.cornerMode||'manual',flex:2},{id:'elbowSubtype',label:'Elbow subtype',type:'text',val:draft.elbowSubtype||'',flex:1},{id:'elbowEndType',label:'End type',type:'text',val:draft.elbowEndType||'',flex:1}]),
     fieldRow([{id:'elbowRecordId',label:'Explicit catalogue ID (optional)',type:'text',val:draft.elbowRecordId||'',flex:1}]),
-    fieldRow([{id:'riseMm',label:'Signed rise mm',type:'number',val:draft.riseMm??'',flex:1},{id:'runMm',label:'Parallel run mm',type:'number',val:draft.runMm??'',flex:1}]),
+    fieldRow([{id:'riseMm',label:'Signed rise mm',type:'number',val:draft.riseMm??'',flex:1},{id:'lateralMm',label:'Lateral left + mm',type:'number',val:draft.lateralMm??'',flex:1},{id:'runMm',label:'Parallel run mm',type:'number',val:draft.runMm??'',flex:1}]),
     '</div>',
     infoStrip(['Mode', draft.inputMode || draft.lastParsed?.mode || 'Length', 'Anchor', formatPt(draft.anchorPoint), 'Preview', formatPt(draft.previewPoint), 'Last', formatMm(state.lastLengthMm)]),
-    actionsBar([{ label:'↵ Commit', action:'commit-line', primary:true }, { label:'Repeat', action:'repeat-line' }, { label:'↑ Rise', action:'rise' }, { label:'↓ Drop', action:'drop' }, { label:'Riser + run', action:'riser-run' }, { label:'Esc', action:'cancel', danger:true }], ac),
+    actionsBar([{ label:'↵ Commit', action:'commit-line', primary:true }, { label:'Repeat', action:'repeat-line' }, { label:'↑ Rise', action:'rise' }, { label:'↓ Drop', action:'drop' }, { label:'Offset + run', action:'riser-run' }, { label:'Esc', action:'cancel', danger:true }], ac),
   ].join('');
 }
 

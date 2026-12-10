@@ -4,20 +4,22 @@ import {catalogueCornerQuery,catalogueBendFromResolution} from './catalogue-corn
 import {createCommand,CommandTypes} from '../editor/command-types.js';
 const finiteInput=v=>String(v??'').trim()===''?NaN:Number(v);
 export function planCatalogueRiser(route,draft){
- const rise=finiteInput(draft.riseMm),run=finiteInput(draft.runMm);
- if(!Number.isFinite(rise)||rise===0||!Number.isFinite(run)||run<=0)throw Error('Enter a nonzero signed rise and positive continuation length');
+ const rise=String(draft.riseMm??'').trim()===''?0:finiteInput(draft.riseMm),lateral=String(draft.lateralMm??'').trim()===''?0:finiteInput(draft.lateralMm),run=finiteInput(draft.runMm),offset=Math.hypot(rise,lateral);
+ if(!Number.isFinite(offset)||offset===0||!Number.isFinite(run)||run<=0)throw Error('Enter a signed rise and/or lateral offset and positive continuation length');
  const a=route?.nodes?.at(-1);if(!a)throw Error('Start from an existing horizontal route endpoint');
  const d=routeDependencies(route),incident=d.incident.get(a.id)||[],s=incident.length===1?route.segments[d.segments.get(incident[0])]:null;
  const p=s?.to===a.id?route.nodes[d.nodes.get(s.from)]:null;
  const l=p&&Math.hypot(a.x-p.x,a.y-p.y);
  if(!p||!(l>0)||Math.abs(a.z-p.z)>1e-7)throw Error('Parallel riser starts from an unambiguous horizontal incoming pipe; use ordinary routing for other directions');
- const up=inheritElevation({x:a.x,y:a.y,z:a.z+rise},a);
+ // Left of incoming XY direction is positive lateral offset. Both corners
+ // are 90 degrees in the actual plane spanned by incoming and offset.
+ const up=inheritElevation({x:a.x-(a.y-p.y)*lateral/l,y:a.y+(a.x-p.x)*lateral/l,z:a.z+rise},a);
  const end=inheritElevation({x:up.x+(a.x-p.x)*run/l,y:up.y+(a.y-p.y)*run/l,z:up.z},up);
- return {up,end,rise,run,incomingLength:l,query:catalogueCornerQuery(route,a,up,draft)};
+ return {up,end,rise,lateral,offset,run,incomingLength:l,query:catalogueCornerQuery(route,a,up,draft)};
 }
 export function riserCommands(route,plan,resolution){
  let bend=catalogueBendFromResolution(plan.query,resolution);
- if(bend?.source&&!(bend.source.centerToEnd<plan.incomingLength-1e-6&&2*bend.source.centerToEnd<Math.abs(plan.rise)-1e-6&&bend.source.centerToEnd<plan.run-1e-6)){
+ if(bend?.source&&!(bend.source.centerToEnd<plan.incomingLength-1e-6&&2*bend.source.centerToEnd<plan.offset-1e-6&&bend.source.centerToEnd<plan.run-1e-6)){
   bend={catalogue:true,angle:90,radiusMm:null,sourceWarning:'Two catalogue tangent takeouts exceed the requested riser or run; original centerline retained'};
  }
  return [plan.up,plan.end].map(to=>createCommand(CommandTypes.ROUTE_SEGMENT_ADD,{routeId:route.id,to,...(bend?{bend}:{})},{source:'hud-riser'}));

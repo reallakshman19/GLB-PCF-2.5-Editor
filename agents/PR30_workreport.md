@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | 23a518c5b53784290f5eaafe87483a2933b09ddf (verified parent; Stage24 candidate follows PR metadata) |
+| Current HEAD | fb8a350b9cc34599ee92e1184e6352b0d3c55b58 (verified Stage24 parent; Stage25 follows PR metadata) |
 | PR status | Draft OPEN |
-| Current stage | 24 — parallel riser, connected rigid translation, resource lifetime |
+| Current stage | 25 — spatial offset, tangent elbow network eligibility, resource lifecycle |
 | Last completed stage | 22 — exact head 4/4 CI, 8 external occurrence cases, 76 designer and 24 native |
-| Engineering status | Stage23 Linux validated; Windows job failed despite green workflow; Stage24 corrective candidate pending |
-| Exact next action | Verify actual HUD focus journey, two-corner riser, connected native translation, three resource lifecycle trials; inspect job results, no merge |
+| Engineering status | Stage24 Linux PASS; Windows failed at undo assertion; Stage25 implementation pending CI |
+| Exact next action | Run exact-head Linux, native and D-drive browser regression; complete remaining physical and memory work |
 ### Handover in 60 seconds
-Stage23 exact 23a518c: four workflows report success but Windows 149251525402 FAILED at CAT02 browser line112 focus; Linux 149251524851 success including 10 external occurrences and 3 bounded queue sizes. Do not treat workflow conclusion as browser pass. Stage24 preserves same-key HUD controls across blur/focus, implements atomic parallel riser + run with source takeout, preserves provisional trim datum, opt-in connected route-only rigid native translation, and real renderer ownership counters and close/reopen checks. Remaining broad connected fitting edits and 12 actual journeys; no merge.
+Stage24 4/4 workflow summaries but Windows job 149258476469 failed at browser line119 accessing optional engineering array after successful undo. Linux 149258475892 PASS. Stage25 adds signed lateral + rise spatial offset, narrowly scoped authored tangent-elbow rigid network recovery, per-node connectivity and stale publication/lifecycle fixes; browser undo now asserts complete original route, plus real offset action. Actual new CI pending. No merge, no claim of independent review.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -312,3 +312,14 @@ Stage23 exact head 23a518c5b53784290f5eaafe87483a2933b09ddf, run 48574576288. Li
 | IMP-IR24-04 | P1 | IMPLEMENTED | Temporary lease around worker geometry publication, real live mesh/unique geometry/byte counters, release unattached mesh on failed publication, three close/reopen observations added to existing mixed workload. Counters not VRAM or memory leak proof. |
 | RISK-IR24-05 | P0 | INVESTIGATING | Windows failed prior UI; exact new CI and independent reader, 12 journeys and broader geometry/support/fixed-end cases pending. No merge. |
 Falsifiers authored: short riser cannot fabricate tangent fit, provisional datum not resolved by derived trim, fixed/displaced/scaled connected network cannot regain stale authority; general exact source two-corner undo, rigid native translation and harmless rewrite, close releases owned resources. Actual new test outcomes pending. Reuse existing WBS and workreport.
+
+## Stage 25 — Owner approved continuation
+Prior stage runtime https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48576543032 : Linux success, Windows job 149258476469 failure at engineering-cat02-browser.mjs:119 reading undefined engineering.length after undo; source optional array legitimately absent. Preserve complete pre-edit route as stronger undo assertion and add actual offset HUD interaction. Workflow-level success is misleading; underlying job authoritative.
+| ID | Priority | Status | Engineering action |
+|---|---|---|---|
+| ISS-IR25-01 | P0 | IMPLEMENTED | Actual browser undo now compares complete original route rather than assuming optional array exists. Additional real signed offset journey and atomic undo. |
+| IMP-IR25-02 | P0 | IMPLEMENTED | Horizontal incoming direction plus signed lateral left/right and rise/drop; actual perpendicular offset length hypot(rise,lateral), exact two 90-degree source elbows and shared prepared transaction. General oblique 45-degree rolling offsets and constrained endpoint solver remain outside this slice. |
+| ISS-IR25-03 | P1 | IMPLEMENTED | Whole-network node-level connectivity, duplicate segment identity, strict resolved authored tangent elbow eligibility; translate every node plus elbow lastPoint, preserve IDs/ports/dimensions. Reject disconnected islands, unresolved fittings, unsupported payload spatial fields. Independent external rewrite for elbow network remains to execute. |
+| IMP-IR25-04 | P1 | IMPLEMENTED | Retain newer pending fitting entries on stale publication failure, remove stale local drain entries; cache immutable geometry byte count per actual geometry. Full lifecycle benchmark remains pending after prior browser failure. |
+| RISK-IR25-05 | P0 | INVESTIGATING | Browser undo/offset, source-backed elbow eligibility and exact native/scale verification; full 12 UI/18 physical/3 network coverage not complete. No general fitting authority or memory savings claimed. |
+Falsifiers: signed 3D offset physical takeout and atomic undo, invalid tangent or unresolved elbow refuses rigid edit, internally disconnected pipe island not considered a connected network, unchanged native model and rigid movement preserve IDs/source; exact CI pending. No new gate, no merge.

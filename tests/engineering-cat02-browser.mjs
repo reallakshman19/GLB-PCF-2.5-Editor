@@ -102,6 +102,7 @@ export async function runDesignerCatalogueBrowser(context,address){
     await s.prepareCatalogue('ELBOW');
     await e.executePrepared([{type:'ROUTE_POLYLINE_CREATE',payload:{routeId:'ir23-ui-corner',points:[{x:0,y:15000,z:3000},{x:3000,y:15000,z:3000}],spec:{size:row.size,schedule:row.schedule,odMm:row.odMm}}}]);return row;
    });
+   const original=await page.evaluate(()=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='ir23-ui-corner'));
    await page.locator('#hifi-tool-line').click();
    await page.waitForFunction(()=>window.__viewerShell.getHudState()?.mode==='line-draw'&&window.__viewerShell.getHudState()?.draft?.routeId==='ir23-ui-corner');
    await page.locator('[data-field="cornerMode"]').selectOption('catalogue');
@@ -115,8 +116,16 @@ export async function runDesignerCatalogueBrowser(context,address){
    const result=await page.evaluate(()=>{const r=window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='ir23-ui-corner');return {record:r.engineering[0],end:r.nodes.at(-1)};});
    assert.ok(result.record.ports,result.record.warning);assert.equal(result.record.payload.catalogueRecordId,row.id);assert.ok(Math.abs(result.record.payload.centerToEnd-row.centerToEnd)<1e-6);assert.equal(result.end.z,6000);
    await page.keyboard.press('Escape');
-   await page.evaluate(()=>window.__viewerShell.getRouteEngine().undoAsync());
-   assert.equal(await page.evaluate(()=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='ir23-ui-corner').engineering.length),0);
+   assert.equal(await page.evaluate(()=>window.__viewerShell.getRouteEngine().undoAsync()),true);
+   assert.deepEqual(await page.evaluate(()=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='ir23-ui-corner')),original);
+   // Exercise the real combined elevation/lateral action after reopening HUD.
+   await page.locator('#hifi-tool-line').click();await page.waitForFunction(()=>window.__viewerShell.getHudState()?.mode==='line-draw'&&window.__viewerShell.getHudState()?.draft?.routeId==='ir23-ui-corner');
+   await page.locator('[data-field="cornerMode"]').selectOption('catalogue');await page.locator('[data-field="elbowSubtype"]').fill(row.subtype);await page.locator('[data-field="elbowEndType"]').fill(row.endType||'');await page.locator('[data-field="elbowRecordId"]').fill(row.id);
+   await page.locator('[data-field="riseMm"]').fill('3000');await page.locator('[data-field="lateralMm"]').fill('4000');await page.locator('[data-field="runMm"]').fill('3000');await page.locator('[data-action="riser-run"]').click();
+   await page.waitForFunction(()=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='ir23-ui-corner')?.engineering?.length===2,{},{timeout:15000});
+   const offset=await page.evaluate(()=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='ir23-ui-corner'));
+   assert.ok(offset.engineering.every(f=>f.ports&&f.payload.catalogueRecordId===row.id));assert.equal(offset.nodes.at(-1).x,6000);assert.equal(offset.nodes.at(-1).y,19000);assert.equal(offset.nodes.at(-1).z,6000);
+   await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>window.__viewerShell.getRouteEngine().undoAsync()),true);assert.deepEqual(await page.evaluate(()=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='ir23-ui-corner')),original);
   });
   assert.deepEqual(errors,[]);return {cases:cases.length,names:cases};
  }finally{await page.close();}

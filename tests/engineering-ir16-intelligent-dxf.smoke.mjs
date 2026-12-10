@@ -126,3 +126,7 @@ test('IR24 fixed, unresolved, displaced or disconnected network cannot obtain ri
   const m=structuredClone(rigidModel);modify(m);assert.equal(eligibleConnectedNetwork(m),false);assert.throws(()=>translateConnectedNetwork({model:m},point(0,0,100)),/not authorized/);
  }
 });
+
+test('IR25 route adjacency cannot disguise an internally disconnected pipe island',()=>{
+ const m=structuredClone(rigidModel);m.routes[0].nodes.push(n('island1',10,50,0),n('island2',20,50,0));m.routes[0].segments.push({id:'isolated',from:'island1',to:'island2',kind:'PIPE'});assert.equal(eligibleConnectedNetwork(m),false);
+});
