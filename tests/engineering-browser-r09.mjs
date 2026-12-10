@@ -417,6 +417,7 @@ try{
    const ra=e.getRoutes().find(r=>r.id===a),rb=e.getRoutes().find(r=>r.id===b),pipe=e.getDerivedComponents().find(c=>c.attributes?.ROUTE_ID===a&&c.attributes?.SEGMENT_ID===ra.segments[0].id);
    shell.selectComponent(pipe,null,'browser-engineering-inspector');return {a,b,aEnd:ra.nodes.at(-1).id,bStart:rb.nodes[0].id};
   });
+  await full.getByText('Connections and component operations',{exact:true}).click();
   const network=full.getByText('Connected network',{exact:true}).locator('..');
   await network.locator('select').nth(0).selectOption(uiFixture.aEnd);
   await network.getByRole('button',{name:'Find nearby pipe ends',exact:true}).click();
