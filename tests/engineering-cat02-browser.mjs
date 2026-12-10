@@ -94,6 +94,30 @@ export async function runDesignerCatalogueBrowser(context,address){
    await check('elevation input '+name,async()=>{assert.equal(await page.getByText('Unresolved datum (provisional XYZ)',{exact:true}).count(),unknown?1:0);});
    await check('elevation resolve '+name,async()=>{await page.evaluate(async t=>{const shell=window.__viewerShell,e=shell.getRouteEngine();await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:t.id,nodeId:t.nodeId,absolute:{x:0,y:9000,z:125}}}]);shell.selectComponent(e.getDerivedComponents().find(c=>c.id===t.componentId),null,'elevation-test');},target);assert.equal(await page.getByText('Unresolved datum (provisional XYZ)',{exact:true}).count(),0);});
   }
+  await check('IR23 actual route HUD catalogue corner and focused input',async()=>{
+   await page.keyboard.press('Escape');
+   const row=await page.evaluate(async()=>{
+    const s=window.__viewerShell,e=s.getRouteEngine(),{createCatalogueLibrary}=await import('/data/catalogue/library.js'),lib=createCatalogueLibrary(),rows=await lib.loadFamily('FITTING');
+    const row=rows.find(r=>r.component==='ELBOW'&&r.angle===90&&r.centerToEnd>0&&r.centerToEnd<1000&&r.odMm>0&&r.size&&!lib.hasConflict(r.id));if(!row)throw Error('No pinned source elbow');
+    await s.prepareCatalogue('ELBOW');
+    await e.executePrepared([{type:'ROUTE_POLYLINE_CREATE',payload:{routeId:'ir23-ui-corner',points:[{x:0,y:15000,z:3000},{x:3000,y:15000,z:3000}],spec:{size:row.size,schedule:row.schedule,odMm:row.odMm}}}]);return row;
+   });
+   await page.locator('#hifi-tool-line').click();
+   await page.waitForFunction(()=>window.__viewerShell.getHudState()?.mode==='line-draw'&&window.__viewerShell.getHudState()?.draft?.routeId==='ir23-ui-corner');
+   await page.locator('[data-field="cornerMode"]').selectOption('catalogue');
+   await page.locator('[data-field="elbowSubtype"]').fill(row.subtype);
+   await page.locator('[data-field="elbowEndType"]').fill(row.endType||'');
+   await page.locator('[data-field="elbowRecordId"]').fill(row.id);
+   const field=page.locator('[data-field="commandText"]');await field.fill('Z3000');
+   assert.equal(await field.evaluate(n=>document.activeElement===n),true);
+   await page.locator('[data-action="commit-line"]').click();
+   await page.waitForFunction(()=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='ir23-ui-corner')?.engineering?.length===1,{},{timeout:15000});
+   const result=await page.evaluate(()=>{const r=window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='ir23-ui-corner');return {record:r.engineering[0],end:r.nodes.at(-1)};});
+   assert.ok(result.record.ports,result.record.warning);assert.equal(result.record.payload.catalogueRecordId,row.id);assert.ok(Math.abs(result.record.payload.centerToEnd-row.centerToEnd)<1e-6);assert.equal(result.end.z,6000);
+   await page.keyboard.press('Escape');
+   await page.evaluate(()=>window.__viewerShell.getRouteEngine().undoAsync());
+   assert.equal(await page.evaluate(()=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='ir23-ui-corner').engineering.length),0);
+  });
   assert.deepEqual(errors,[]);return {cases:cases.length,names:cases};
  }finally{await page.close();}
 }

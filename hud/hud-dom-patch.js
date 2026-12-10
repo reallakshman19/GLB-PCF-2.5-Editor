@@ -157,6 +157,25 @@ export function patchHudRoot(root, structuralKey, buildFullHtml, liveSpec = null
     return;
   }
 
+  if(!liveSpec){
+    // Legacy route HUD uses HTML builders rather than a CAD liveSpec.
+    // Update its sibling controls and slots without detaching the focused input.
+    const template=document.createElement('template');template.innerHTML=buildFullHtml();
+    const next=template.content;
+    for(const ctrl of root.querySelectorAll('[data-field]')){
+      if(ctrl===activeEl)continue;
+      const fresh=[...next.querySelectorAll('[data-field]')].find(n=>n.dataset.field===ctrl.dataset.field);
+      if(fresh&&ctrl.value!==fresh.value)ctrl.value=fresh.value;
+    }
+    for(const btn of root.querySelectorAll('.hud-seg-btn')){
+      const fresh=[...next.querySelectorAll('.hud-seg-btn')].find(n=>n.dataset.action===btn.dataset.action&&n.dataset.val===btn.dataset.val);
+      if(fresh)btn.classList.toggle('active',fresh.classList.contains('active'));
+    }
+    for(const selector of ['[data-hud-slot="info"]','[data-hud-slot="table"]','[data-hud-slot="actions"]','[data-hud-slot="errors"]']){
+      const current=root.querySelector(selector),fresh=next.querySelector(selector);if(current&&fresh&&current.outerHTML!==fresh.outerHTML)current.replaceWith(fresh.cloneNode(true));
+    }
+    return;
+  }
   const badgeEl = root.querySelector('.hud-badge');
   if (badgeEl && liveSpec.stepBadge != null) {
     badgeEl.hidden = !liveSpec.stepBadge;

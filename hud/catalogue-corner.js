@@ -10,7 +10,7 @@ export function catalogueCornerQuery(route,anchor,target,draft={}){
  const measured=Math.acos(Math.max(-1,Math.min(1,u.reduce((sum,x,i)=>sum+x*v[i],0)/(l*r))))*180/Math.PI;
  if(measured<1e-4)return null;
  const angle=Math.abs(measured-Math.round(measured))<1e-4?Math.round(measured):measured,spec={...route.spec,...prior.properties};
- return {component:'ELBOW',subtype:draft.elbowSubtype||'',endType:draft.elbowEndType||'',size:spec.size||'',schedule:spec.schedule||'',rating:spec.rating||'',angle};
+ return {component:'ELBOW',...(draft.elbowRecordId?.trim()?{recordId:draft.elbowRecordId.trim()}:{}),subtype:draft.elbowSubtype||'',endType:draft.elbowEndType||'',size:spec.size||'',schedule:spec.schedule||'',rating:spec.rating||'',angle};
 }
 export function catalogueBendFromResolution(query,result){
  if(!query)return null;

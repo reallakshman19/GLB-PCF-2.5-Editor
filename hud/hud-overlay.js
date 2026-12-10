@@ -77,6 +77,7 @@ function lineDraftHtml(state) {
     fieldRow([{ id:'lengthMm', label:'Length mm', type:'number', val: String(draft.lengthMm || ''), flex:2 }, { id:'routeId', label:'Pipeline', type:'text', val: draft.routeId || 'new', flex:3 }]),
     fieldRow([{ id:'commandText', label:'Input', type:'text', val: draft.commandText || '', flex:1 }]),
     fieldRow([{id:'cornerMode',label:'Corner',type:'select',opts:[{value:'manual',label:'Manual / sharp'},{value:'catalogue',label:'Catalogue elbow'}],val:draft.cornerMode||'manual',flex:2},{id:'elbowSubtype',label:'Elbow subtype',type:'text',val:draft.elbowSubtype||'',flex:1},{id:'elbowEndType',label:'End type',type:'text',val:draft.elbowEndType||'',flex:1}]),
+    fieldRow([{id:'elbowRecordId',label:'Explicit catalogue ID (optional)',type:'text',val:draft.elbowRecordId||'',flex:1}]),
     '</div>',
     infoStrip(['Mode', draft.inputMode || draft.lastParsed?.mode || 'Length', 'Anchor', formatPt(draft.anchorPoint), 'Preview', formatPt(draft.previewPoint), 'Last', formatMm(state.lastLengthMm)]),
     actionsBar([{ label:'↵ Commit', action:'commit-line', primary:true }, { label:'Repeat', action:'repeat-line' }, { label:'↑ Rise', action:'rise' }, { label:'↓ Drop', action:'drop' }, { label:'Esc', action:'cancel', danger:true }], ac),
@@ -326,7 +327,7 @@ export function createHudOverlay(container, handlers = {}) {
     }
 
     const sKey = `${mode}:${state.activeTool || ''}:${state.insertContext?.component || ''}:${Boolean(state.awaitingAnchorClick || !state.draft?.anchorPoint)}`;
-    const errors = (state.errors || []).length ? `<div class="hud-errors">${state.errors.map((m) => `<div>${esc(m)}</div>`).join('')}</div>` : '';
+    const errors = (state.errors || []).length ? `<div class="hud-errors" data-hud-slot="errors">${state.errors.map((m) => `<div>${esc(m)}</div>`).join('')}</div>` : '<div class="hud-errors" data-hud-slot="errors" hidden></div>';
     const buildLegacy = () => {
       let body = legacyHeaderHtml(state);
       if (mode === 'line-draw') body += lineDraftHtml(state);

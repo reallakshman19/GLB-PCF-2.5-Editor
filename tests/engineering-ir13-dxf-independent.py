@@ -78,6 +78,8 @@ for case in json.loads((root/'ledger.json').read_text()):
         changed=ezdxf.readfile(root/(case['name']+'.dxf'));changed.modelspace().add_line((1,2,3),(4,5,6));changed.saveas(root/'added-line.dxf')
         changed=ezdxf.readfile(root/(case['name']+'.dxf'));changed.modelspace().query('MESH')[0].dxf.layer='OTHER';changed.saveas(root/'changed-layer.dxf')
         changed=ezdxf.readfile(root/(case['name']+'.dxf'));del changed.rootdict['GLBPCF_ENGINEERING_PROJECT'];changed.saveas(root/'stripped-record.dxf')
+    if case['name']=='multi-route-support':
+        changed=ezdxf.readfile(root/(case['name']+'.dxf'));span=next(e for e in changed.modelspace().query('MESH') if e.dxf.layer=='PIPE-B');span.translate(0,0,250);changed.saveas(root/'connected-span-displaced.dxf')
     print('IR17_EXTERNAL_PROJECT '+json.dumps({'model':case['name'],'reader':ezdxf.__version__,'routes':len(case['model']['routes']),'components':len(case['model']['components']),'connections':len(case['model']['connections'])}))
     checks=[(p['layer'],'PIPE',area(p['odMm'],p['odMm']-2*p['wallMm'])*p['lengthMm']) for p in case['expected']]
     checks += [(f['layer'],f['type'],fitting_volume(f)) for f in case['fittings']]
