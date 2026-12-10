@@ -31,9 +31,12 @@ export async function enrichCegFromCatalogue(ceg,resolver){
   const result=cache.get(key);
   if(!result.ok||!result.resolved){missed++;component.diagnostics=[...(component.diagnostics||[]),{severity:'WARNING',code:'CATALOGUE_UNRESOLVED',componentId:component.id,details:result.warnings}];continue;}
   const row=result.resolved,existing=component.derived||{},dims={...existing.dimensions};
+  const previous=existing.pipeData;
+  if(previous&&((previous.catalogueRecordId&&previous.catalogueRecordId!==row.id)||(previous.revision&&previous.revision!==row.revision)||(previous.datasetVersion&&previous.datasetVersion!==row.datasetVersion))){missed++;component.diagnostics=[...(component.diagnostics||[]),{severity:'WARNING',code:'CATALOGUE_EXISTING_SOURCE_RETAINED',componentId:component.id}];continue;}
   // Never replace imported dimensions (including authored explicit nulls).
-  for(const [from,to] of Object.entries(fieldMap))if(!Object.hasOwn(dims,to)&&typeof row[from]==='number'&&Number.isFinite(row[from]))dims[to]=row[from];
-  component.derived={...existing,dimensions:dims,pipeData:{...(existing.pipeData||{}),catalogueRecordId:row.id,matchKey:result.matchKey,source:row.source,datasetVersion:row.datasetVersion,revision:row.revision,dataStatus:row.dataStatus}};
+  const fieldSources={...(previous?.fieldSources||{})};
+  for(const [from,to] of Object.entries(fieldMap))if(!Object.hasOwn(dims,to)&&typeof row[from]==='number'&&Number.isFinite(row[from])){dims[to]=row[from];fieldSources[to]={recordId:row.id,revision:row.revision,source:row.source};}
+  component.derived={...existing,dimensions:dims,pipeData:{...(existing.pipeData||{}),catalogueRecordId:row.id,matchKey:result.matchKey,source:row.source,datasetVersion:row.datasetVersion,revision:row.revision,dataStatus:row.dataStatus,fieldSources}};
   if(result.warnings.length)component.diagnostics=[...(component.diagnostics||[]),{severity:'WARNING',code:'CATALOGUE_SOURCE_ADVISORY',componentId:component.id,details:result.warnings}];
   enriched++;
  }
