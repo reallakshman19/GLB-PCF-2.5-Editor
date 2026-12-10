@@ -93,23 +93,23 @@ function insertDraftHtml(state) {
   let rows = '';
   if (comp === 'VALVE') {
     rows = fieldRow([{ id:'subtype', label:'Type', type:'select', opts:[{value:'',label:'Not specified'},{ value:'GATE', label:'Gate' }, { value:'BALL', label:'Ball' }, { value:'CHECK', label:'Check' }, { value:'BUTTERFLY', label:'Butterfly' }, { value:'GLOBE', label:'Globe' }], val: ctx.subtype || '', flex:2 }, { id:'rating', label:'Rating', type:'text', val: ctx.rating || '', flex:1 }])
-      + fieldRow([{ id:'size', label:'OD', type:'text', val: ctx.size || '', flex:1 }, { id:'facing', label:'Facing', type:'select', opts:[{value:'',label:'Not specified'},'FW','RTJ','RF'], val: ctx.facing || '', flex:1 }]);
+      + fieldRow([{ id:'size', label:'Nominal DN / NPS', type:'text', val: ctx.size || '', flex:1 }, { id:'facing', label:'Facing', type:'select', opts:[{value:'',label:'Not specified'},'FW','RTJ','RF'], val: ctx.facing || '', flex:1 }]);
   } else if (comp === 'FLANGE') {
     rows = fieldRow([{ id:'subtype', label:'Type', type:'select', opts:[{value:'',label:'Not specified'},{ value:'WN', label:'Weld Neck' }, { value:'SO', label:'Slip-on' }, { value:'BLIND', label:'Blind' }, { value:'SW', label:'SW' }], val: ctx.subtype || '', flex:2 }, { id:'rating', label:'Rating', type:'text', val: ctx.rating || '', flex:1 }])
-      + fieldRow([{ id:'size', label:'OD', type:'text', val: ctx.size || '', flex:1 }, { id:'endType', label:'Std', type:'text', val: ctx.endType || '', flex:1 }]);
+      + fieldRow([{ id:'size', label:'Nominal DN / NPS', type:'text', val: ctx.size || '', flex:1 }, { id:'endType', label:'End type', type:'text', val: ctx.endType || '', flex:1 }]);
   } else if (comp === 'TEE') {
-    rows = fieldRow([{ id:'size', label:'Header OD', type:'text', val: ctx.size || '', flex:1 }, { id:'branchSize', label:'Branch OD', type:'text', val: ctx.branchSize || ctx.size || '', flex:1 }])
+    rows = fieldRow([{ id:'size', label:'Run DN / NPS', type:'text', val: ctx.size || '', flex:1 }, { id:'branchSize', label:'Branch DN / NPS', type:'text', val: ctx.branchSize || ctx.size || '', flex:1 }])
       + fieldRow([{ id:'rating', label:'Rating', type:'text', val: ctx.rating || '', flex:1 }, { id:'facing', label:'Branch', type:'select', opts:[{value:'',label:'Not specified'},'AUTO','X+','X-','Y+','Y-','Z+','Z-'], val: ctx.facing || '', flex:2 }]);
   } else if (comp === 'ELBOW') {
-    rows = fieldRow([{ id:'angle', label:'Angle', type:'select', opts:[{value:'',label:'Not specified'},{ value:'90', label:'90°' }, { value:'45', label:'45°' }, { value:'22.5', label:'22.5°' }], val: String(ctx.angle || ''), flex:1 }, { id:'facing', label:'Radius', type:'select', opts:[{value:'',label:'Not specified'},'LR','SR'], val: ctx.facing || '', flex:1 }])
-      + fieldRow([{ id:'size', label:'OD', type:'text', val: ctx.size || '', flex:1 }]);
+    rows = fieldRow([{ id:'angle', label:'Angle', type:'select', opts:[{value:'',label:'Not specified'},{ value:'90', label:'90°' }, { value:'45', label:'45°' }, { value:'22.5', label:'22.5°' }], val: String(ctx.angle || ''), flex:1 }, { id:'subtype', label:'Radius', type:'select', opts:[{value:'',label:'Not specified'},'LR','SR'], val: ctx.facing || '', flex:1 }])
+      + fieldRow([{ id:'size', label:'Nominal DN / NPS', type:'text', val: ctx.size || '', flex:1 }]);
   } else if (comp === 'SUPPORT') {
-    rows = fieldRow([{ id:'subtype', label:'Type', type:'select', opts:[{value:'',label:'Not specified'},{ value:'REST', label:'Rest' }, { value:'REST+GUIDE', label:'Rest + guide' }, { value:'REST+GUIDE+LINESTOP', label:'Rest + guide + line stop' }, { value:'REST+LIMITSTOP', label:'Rest + limit stop' }, { value:'GUIDE', label:'Guide' }, { value:'ANCHOR', label:'Anchor' }, { value:'SPRING', label:'Spring' }, { value:'HANGER', label:'Hanger' }], val: ctx.subtype || '', flex:2 }, { id:'size', label:'OD', type:'text', val: ctx.size || '', flex:1 }]);
+    rows = fieldRow([{ id:'subtype', label:'Type', type:'select', opts:[{value:'',label:'Not specified'},{ value:'REST', label:'Rest' }, { value:'REST+GUIDE', label:'Rest + guide' }, { value:'REST+GUIDE+LINESTOP', label:'Rest + guide + line stop' }, { value:'REST+LIMITSTOP', label:'Rest + limit stop' }, { value:'GUIDE', label:'Guide' }, { value:'ANCHOR', label:'Anchor' }, { value:'SPRING', label:'Spring' }, { value:'HANGER', label:'Hanger' }], val: ctx.subtype || '', flex:2 }, { id:'size', label:'Nominal DN / NPS', type:'text', val: ctx.size || '', flex:1 }]);
   } else if (comp === 'REDUCER') {
-    rows = fieldRow([{ id:'size', label:'From OD', type:'text', val: ctx.size || '', flex:1 }, { id:'branchSize', label:'To OD', type:'text', val: ctx.branchSize || '', flex:1 }])
+    rows = fieldRow([{ id:'size', label:'Large DN / NPS', type:'text', val: ctx.size || '', flex:1 }, { id:'branchSize', label:'Small DN / NPS', type:'text', val: ctx.branchSize || '', flex:1 }])
       + fieldRow([{ id:'subtype', label:'Type', type:'select', opts:[{value:'',label:'Not specified'},{ value:'CONCENTRIC', label:'Concentric' }, { value:'ECCENTRIC', label:'Eccentric' }], val: ctx.subtype || '', flex:1 }]);
   } else {
-    rows = fieldRow([{ id:'size', label:'OD', type:'text', val: ctx.size || '', flex:1 }, { id:'rating', label:'Rating', type:'text', val: ctx.rating || '', flex:1 }]);
+    rows = fieldRow([{ id:'size', label:'Nominal DN / NPS', type:'text', val: ctx.size || '', flex:1 }, { id:'rating', label:'Rating', type:'text', val: ctx.rating || '', flex:1 }]);
   }
 
   if(ctx.candidates?.length>1)rows+=fieldRow([{id:'selectedCandidate',label:'Elevation stack',type:'select',opts:candidateOptions(ctx.candidates),val:ctx.selectedCandidate,flex:2}]);
