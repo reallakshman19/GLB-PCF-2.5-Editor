@@ -15,6 +15,7 @@ import {
   toUxmlXml,
   fromUxmlXml,
 } from '../../vendor/pipe-component-data/src/index.js';
+import {enrichCegFromCatalogue} from '../../data/catalogue/ceg-enrichment.js';
 import { enrichCegWithPipeData } from '../../domains/piping/pipe-data-enrichment.js';
 import { graphToGenericComponents } from '../../core/geometry/geometry-view.js';
 import { derivePipingCegFromDxfDocument } from '../dxf/semantic/piping-semantic-projector.js';
@@ -89,7 +90,7 @@ export function uxmlToCeg(text, options = {}) {
       if(link.anchorIds.some(id=>!Object.hasOwn(cegRaw.anchors,id)))(c.diagnostics||=[]).push('ENGINEERING_CONNECTION_UNRESOLVED');
     }
   }
-  const { ceg, enriched, missed } = enrichCegWithPipeData(cegRaw);
+  const { ceg, enriched, missed } = options.skipCatalogueEnrichment?{ceg:cegRaw,enriched:0,missed:0}:enrichCegWithPipeData(cegRaw);
   return { ceg, components: graphToGenericComponents(ceg), enrichment: { enriched, missed } };
 }
 
@@ -98,6 +99,13 @@ export function uxmlToCeg(text, options = {}) {
  * @param {string} text
  * @returns {boolean}
  */
+export async function uxmlToCegWithCatalogue(text,options,resolver){
+ const raw=uxmlToCeg(text,{...options,skipCatalogueEnrichment:true});
+ if(!resolver)return raw;
+ const {ceg,enriched,missed}=await enrichCegFromCatalogue(raw.ceg,resolver);
+ return {ceg,components:graphToGenericComponents(ceg),enrichment:{enriched,missed}};
+}
+
 export function looksLikeUxml(text) {
   return /<UXML\b/i.test(String(text || ''));
 }
