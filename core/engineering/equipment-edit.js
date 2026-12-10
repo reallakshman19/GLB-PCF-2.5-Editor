@@ -46,6 +46,11 @@ export function editEquipmentRecords(rows,p){
   if(selected.type==='EQUIPMENT-SHELL'){
    for(const n of children(selected)){const warning=reseat(next,n);if(warning)warnings.push(warning);}
   }
+ }else if(p.operation==='reseatNozzle'){
+  if(selected.type!=='NOZZLE')throw Error('Select a nozzle to re-seat');
+  const shell=rows.find(c=>c.type==='EQUIPMENT-SHELL'&&c.id===selected.metadata?.shellJoint?.shellId);
+  if(!shell||!valid(shell.geometry)){warnings.push('Referenced shell unresolved; nozzle retained');return {components:rows,warnings};}
+  const warning=reseat(shell.geometry,selected);if(warning){warnings.push(warning);return {components:rows,warnings};}
  }else if(p.operation==='nozzleAxis'){
   if(selected.type!=='NOZZLE'||!finite(p.root)||!finite(p.face))throw Error('Enter explicit nozzle root and face XYZ');
   const next={...g,ep1:p.root,ep2:p.face};

@@ -24,6 +24,7 @@ export function appendEquipmentEditor(root,component,engine,{isCurrent,onChange,
  }else{
   const r=pointFields(detail,'Nozzle root',c.geometry.ep1),f=pointFields(detail,'Nozzle face',c.geometry.ep2);
   button('Apply nozzle axis / face',()=>run('nozzleAxis',{root:r(),face:f()}));
+  if(c.metadata?.shellJoint?.shellId){detail.append(el('p','Re-seat the root on its current shell using the existing nozzle approach axis and fixed face.'));button('Re-seat root on shell',()=>run('reseatNozzle',{}));}
  }
  detail.append(status);root.append(detail);
 }

@@ -6,7 +6,7 @@ export function definitionGeometryFields(entity){
  const g=entity.geometry||{},type=entity.type;
  if(type==='LINE'&&finite(g.start)&&finite(g.end))return {start:g.start,end:g.end};
  if(['CIRCLE','ARC'].includes(type)&&finite(g.center)&&g.radius>0&&(type==='CIRCLE'||[g.startAngle,g.endAngle].every(Number.isFinite)))return {center:g.center,radius:g.radius,...(type==='ARC'?{startAngle:g.startAngle,endAngle:g.endAngle}:{})};
- if(type==='INSERT'&&finite(g.insertionPoint)&&Number.isFinite(g.rotation??0))return {insertionPoint:g.insertionPoint,rotation:g.rotation??0};
+ if(type==='INSERT'&&finite(g.insertionPoint)&&Number.isFinite(g.rotation??0))return {insertionPoint:g.insertionPoint,rotation:g.rotation??0,...(finite(g.scale)?{scale:g.scale}:{})};
  return null;
 }
 export function appendNativeBlockDefinitionEditor(root,occurrence,session,apply){

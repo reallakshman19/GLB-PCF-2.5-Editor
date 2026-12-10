@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | Stage41 candidate based on 3d2e323d021c4920995748dc5368a41f545ec2cd; exact SHA is PR head carrying report |
+| Current HEAD | Stage42 candidate based on 1fad7d8c28789711c436bb1bc0e3ede031414c18; exact SHA is PR head carrying report |
 | PR status | Draft OPEN |
-| Current stage | 41 — cross-route elbow, native member editing and cached overview raster |
+| Current stage | 42 — explicit tangent link closure, nozzle re-seat, native scale, indexed overview picking |
 | Last completed stage | 38 — 4/4 exact-head workflows passed; runtime and Windows browser jobs passed |
-| Engineering status | Stage40 3/4; one nozzle projection assertion failed; Stage41 reconciles projection and advances three production tasks |
-| Exact next action | Verify exact-head CI and actual browser, independent CAD, scale execution; no merge |
+| Engineering status | Stage41 Linux runtime passed; Windows in progress at observation. Stage42 implemented, six targeted tests authored |
+| Exact next action | Verify Stage42 exact CI and execute actual browser/independent CAD/scale coverage; no merge |
 ### Handover in 60 seconds
-Stage40 exact CI 3/4, Windows Chromium passed, Linux failed on authored record equipmentJoint assertion. Projected physical joint must be checked via projectEquipmentJoints; preserve authored/derived distinction. Stage41 extends bound elbow radius through three explicit route refs, captures affected routes in existing auxiliary worker, enables shared native LINE/CIRCLE/ARC/INSERT member edits, and caches model overview raster and identity overlay per view/model. Four added tests plus corrected nozzle projection assertion. Exact-head CI pending. Remaining risks external CAD interoperability and large interactive scope. No merge.
+Stage41 exact Linux runtime passed, Windows Chromium still running at observation. Stage42 reuses endpoint closure for explicitly coincident elbow tangent aliases, captures linked routes in existing transaction, exposes nozzle root reseat with retained face, permits existing native nested INSERT scale controls when source scale is present, and uses existing SpatialIndex2D for overview pick broad phase with exact ordered refinement. Six new tests authored (including six nozzle configurations and 10k pick parity); not yet run. Highest remaining risk generalized multi-fitting networks and actual external CAD/browser/scale execution. No merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -470,3 +470,6 @@ Existing native writer already overlays member records in BLOCK definitions. Ext
 
 ## Stage 41 — consolidated production continuation
 Parent 3d2e323d021c4920995748dc5368a41f545ec2cd exact CI 3/4; Windows job 149426393145 passed. Linux 149426393869 failed one assertion IR39 shell translation: derived equipmentJoint is intentionally projected, not stored. Corrected test asserts actual projected joint, physical radius/face distance, preserved fixed face and no warning; no production geometry relaxation. Cross-route bound elbow editing now uses explicit inlet/outlet/center route refs and same tangent kernel, worker capture scoped to all referenced routes; other linked/protected tangents remain advisory non-editable until explicitly reconciled. Shared BLOCK editor expanded to LINE/CIRCLE/ARC/INSERT with existing native command and writer. Overview selection-only redraw now blits cached raster and draws selected identity only, no full path reconstruction; model change invalidates cache, hit testing remains linear. Four targeted tests authored, exact CI pending. Full 6-family/3 network/18 geometry, external 6 edits/6 nozzle cases/3 reopen, 12 actual browser/10k-50k-100k new measurement scope not complete. No mocks, no new gates, no merge.
+
+## Stage42 — linked geometry and interactive operation
+Parent 1fad7d8c28789711c436bb1bc0e3ede031414c18 Linux runtime job 149435968167 passed; Windows job 149435967822 in progress at observation; three other workflows passed. Connected elbow tangent alias closure uses existing endpoint-link index, exact coincidence/physical pipe and protected record checks, no proximity links. Scope includes transitive endpoint aliases; one adjustable adjacent pipe per side, fixed far ends retained. Added explicit nozzle re-seat operation using existing physical intersection; warns and retains nozzle when no forward intersection. Native shared INSERT scale exposed if native scale exists; existing source writer/history. Overview lazy per-view R-tree using existing SpatialIndex2D, exact ordered refinement preserves pick parity and stale overlap choices guarded. Six tests authored in existing suites, includes six analytical nozzle configurations, 10k spatial pick parity, alias capture/merge and native scale reopen. No full industrial network, actual independent CAD, or browser performance claim. No merge.

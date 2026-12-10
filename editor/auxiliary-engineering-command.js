@@ -1,3 +1,4 @@
+import {boundElbowRouteScope} from '../core/engineering/bound-elbow-edit.js';
 import {equipmentEditScope} from '../core/engineering/equipment-edit.js';
 import {CommandTypes} from './command-types.js';
 import {registerDefaultRouteHandlers} from './route-engine-handlers.js';
@@ -35,7 +36,7 @@ export function captureAuxiliaryCommand(state,command){
  else if(command.type===CommandTypes.RECOVER_LEGACY_FITTINGS){scoped.routes=model.routes||[];scoped.components=model.components||[];full.push('routes','components');}
  else if(fittings.has(command.type)){
   const editedElbow=command.type===CommandTypes.AUTO_BEND&&command.payload.editBoundElbow===true?(model.components||[]).find(c=>c.id===command.payload.id):null;
-  const elbowRoutes=new Set(Object.values(editedElbow?.metadata?.portRefs||{}).map(r=>r.routeId));
+  const elbowRoutes=editedElbow?boundElbowRouteScope(editedElbow,model.connections||[]):new Set();
   scoped.routes=command.type===CommandTypes.AUTO_TEE?model.routes||[]:editedElbow?(model.routes||[]).filter(r=>elbowRoutes.has(r.id)):route?[route]:[];
   if(command.type===CommandTypes.AUTO_TEE)full.push('routes');
   scoped.components=model.components||[];full.push('components');

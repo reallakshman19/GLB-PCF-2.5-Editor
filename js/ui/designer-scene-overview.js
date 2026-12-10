@@ -1,3 +1,4 @@
+import {SpatialIndex2D} from '../../core/spatial/spatial-index-2d.js';
 import {routeNode,routeDependencies} from '../../core/engineering/route-dependencies.js';
 import {spanViewPoint,spanViewDisplacement} from './designer-span-editor.js';
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
@@ -19,7 +20,7 @@ export function createSceneOverviewCache(){
   previousModel=model;previousRows=next;routes=nextRoutes;components=nextComponents;projections=new Map();viewLayers=new Map();return next;
  }
  function projection(model,view,width,height){const r=rows(model),key=JSON.stringify([view,width,height]);if(!projections.has(key))projections.set(key,sceneProjection(r,view,width,height));return projections.get(key);}
- return {rows,projection,layer(model,view,width,height,color){const items=projection(model,view,width,height),key=JSON.stringify([view,width,height,color]);if(!viewLayers.has(key)){const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;const ctx=canvas.getContext('2d');if(!ctx)return null;ctx.beginPath();ctx.strokeStyle=color;ctx.globalAlpha=.6;ctx.lineWidth=1.5;const byId=new Map();for(const item of items){ctx.moveTo(...item.points[0]);ctx.lineTo(...item.points[1]);const id=sceneRowKey(item.row);if(!byId.has(id))byId.set(id,[]);byId.get(id).push(item);}ctx.stroke();viewLayers.set(key,{canvas,items,byId});}return viewLayers.get(key);}};
+ return {rows,projection,layer(model,view,width,height,color){const items=projection(model,view,width,height),key=JSON.stringify([view,width,height,color]);if(!viewLayers.has(key)){const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;const ctx=canvas.getContext('2d');if(!ctx)return null;ctx.beginPath();ctx.strokeStyle=color;ctx.globalAlpha=.6;ctx.lineWidth=1.5;const byId=new Map();for(const item of items){ctx.moveTo(...item.points[0]);ctx.lineTo(...item.points[1]);const id=sceneRowKey(item.row);if(!byId.has(id))byId.set(id,[]);byId.get(id).push(item);}ctx.stroke();let picker=null;viewLayers.set(key,{canvas,items,byId,pick(x,y,radius){picker??=createScenePicker(items);return picker(x,y,radius);}});}return viewLayers.get(key);}};
 }
 export const sceneRowKey=r=>JSON.stringify([r.routeId??null,r.componentId]);
 const engineCaches=new WeakMap();
@@ -32,6 +33,10 @@ export function sceneProjection(rows,view,width,height,pad=10){
 }
 export function scenePickCandidates(rows,x,y,radius){
  const hits=new Map();for(const r of rows){const [[a,b],[c,d]]=r.points,dx=c-a,dy=d-b,l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/l)):0,dist=(x-a-t*dx)**2+(y-b-t*dy)**2,key=sceneRowKey(r.row);if(dist<=radius*radius&&(!hits.has(key)||dist<hits.get(key).dist))hits.set(key,{row:r.row,dist});}return [...hits.values()].sort((a,b)=>a.dist-b.dist).map(h=>h.row);
+}
+export function createScenePicker(items){
+ const tree=new SpatialIndex2D();tree.load(items.map((item,order)=>{const [[a,b],[c,d]]=item.points;return {minX:Math.min(a,c),minY:Math.min(b,d),maxX:Math.max(a,c),maxY:Math.max(b,d),item,order};}));
+ return (x,y,radius)=>{if(![x,y,radius].every(Number.isFinite)||radius<0)return [];const candidates=tree.search({minX:x-radius,minY:y-radius,maxX:x+radius,maxY:y+radius}).sort((a,b)=>a.order-b.order).map(r=>r.item);return scenePickCandidates(candidates,x,y,radius);};
 }
 export function scenePick(rows,x,y,radius){return scenePickCandidates(rows,x,y,radius)[0]??null;}
 export function sceneDragPoint(item,endpoint,dx,dy,view){
@@ -63,7 +68,7 @@ export function appendSceneOverview(root,component,engine,{onSelectScene,onViewP
     canvas.addEventListener('pointercancel',()=>{drag=null;});
     canvas.addEventListener('pointerup',async ev=>{if(!drag||drag.id!==ev.pointerId)return;const {start,i}=drag;drag=null;const q=pos(ev),dx=q[0]-start[0],dy=q[1]-start[1];if(!live()||Math.hypot(dx,dy)<2)return;suppressClick=true;const point=sceneDragPoint(editable,i,dx,dy,view);if(!point)return;try{const result=await engine.executeNetwork({type:'fitSpan',routeId:editable.row.routeId,segmentId:editable.row.componentId,operation:'endpoint',nodeId:editable.row.nodeIds[i],point},{isCurrent:live});if(!result)return;const message=result.warnings?.join('; ')||'Connected pipe geometry updated';status.textContent=message;onStatus?.(message);if(result.routes?.length)onChange?.();}catch(error){status.textContent=error.message;}});
    }
-   canvas.onclick=ev=>{if(suppressClick){suppressClick=false;return;}if(!live())return;const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;const hits=scenePickCandidates(items,(ev.clientX-rect.left)*canvas.width/rect.width,(ev.clientY-rect.top)*canvas.height/rect.height,8*canvas.width/rect.width);choices.replaceChildren();if(hits.length===1){if(!onSelectScene(hits[0]))status.textContent='Model record not currently available';}else if(hits.length){status.textContent='Choose overlapping component';for(const r of hits){const choice=el('button',(r.routeId?r.routeId+' / ':'')+r.componentId);choice.type='button';choice.onclick=()=>{if(isCurrent())onSelectScene(r);};choices.append(choice);}}else status.textContent='No centreline at selection';};
+   canvas.onclick=ev=>{if(suppressClick){suppressClick=false;return;}if(!live())return;const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;const hits=layer.pick((ev.clientX-rect.left)*canvas.width/rect.width,(ev.clientY-rect.top)*canvas.height/rect.height,8*canvas.width/rect.width);choices.replaceChildren();if(hits.length===1){if(!onSelectScene(hits[0]))status.textContent='Model record not currently available';}else if(hits.length){status.textContent='Choose overlapping component';for(const r of hits){const choice=el('button',(r.routeId?r.routeId+' / ':'')+r.componentId);choice.type='button';choice.onclick=()=>{if(live())onSelectScene(r);};choices.append(choice);}}else status.textContent='No centreline at selection';};
   }
   status.textContent=rows.length+' authored centreline chords · select to edit';
  }
