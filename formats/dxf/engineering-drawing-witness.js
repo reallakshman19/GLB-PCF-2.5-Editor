@@ -1,3 +1,4 @@
+import {networkMapping} from './connected-network-occurrence.js';
 import {zero} from './engineering-occurrence-blocks.js';
 import {DxfDocumentParser} from './parser/dxf-document-parser.js';
 // Accidental-change witness, not authentication. Stable across exact
@@ -31,11 +32,11 @@ export function nativeDrawingWitness(doc,occurrences=[]){
  }
  for(const e of doc.entities){
   if(e.type==='INSERT'){
-   const a=e.attributes,g=e.geometry,name=a.blockName,block=doc.getBlock(name);
+   const a=e.attributes,g=e.geometry,name=a.blockName,block=doc.getBlock(name),network=occurrences.length===1&&occurrences[0].length===3&&networkMapping.every((v,i)=>occurrences[0][i]===v)&&name===networkMapping[1];
    if(e.source.rawTags.some(t=>[39,60].includes(t.code)&&Number(t.value)!==0))return null;
-   if(e.space!=='model'||!mapped.has(name)||seen.has(name)||!block||block.flags||block.basePoint.x||block.basePoint.y||block.basePoint.z||a.attribs?.length||a.rows!==1||a.columns!==1||a.rowSpacing||a.columnSpacing||g.rotation||g.scale.x!==1||g.scale.y!==1||g.scale.z!==1||g.extrusion.x||g.extrusion.y||g.extrusion.z!==1)return null;
+   if(e.space!=='model'||!mapped.has(name)||seen.has(name)||!block||block.flags||block.basePoint.x||block.basePoint.y||block.basePoint.z||a.attribs?.length||a.rows!==1||a.columns!==1||a.rowSpacing||a.columnSpacing||!Number.isFinite(g.rotation)||(!network&&g.rotation)||g.scale.x!==1||g.scale.y!==1||g.scale.z!==1||g.extrusion.x||g.extrusion.y||g.extrusion.z!==1)return null;
    const body=block.entities.map(entityHash);if(!body.length||body.some(x=>!x))return null;seen.add(name);
-   hashes.push(drawingWitness(JSON.stringify([e.type,name,e.layerId,e.style,{...g,insertionPoint:zero},block.layerId,body.sort()])));
+   hashes.push(drawingWitness(JSON.stringify([e.type,name,e.layerId,e.style,{...g,insertionPoint:zero,...(network?{rotation:0}:{})},block.layerId,body.sort()])));
   }else{const h=entityHash(e);if(!h)return null;hashes.push(h);}
  }
  if(seen.size!==mapped.size)return null;

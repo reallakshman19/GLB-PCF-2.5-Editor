@@ -127,6 +127,22 @@ export async function runDesignerCatalogueBrowser(context,address){
    assert.ok(offset.engineering.every(f=>f.ports&&f.payload.catalogueRecordId===row.id));assert.equal(offset.nodes.at(-1).x,6000);assert.equal(offset.nodes.at(-1).y,19000);assert.equal(offset.nodes.at(-1).z,6000);
    await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>window.__viewerShell.getRouteEngine().undoAsync()),true);assert.deepEqual(await page.evaluate(()=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='ir23-ui-corner')),original);
   });
+  await check('IR26 actual 45 degree destination offset HUD and undo',async()=>{
+   const row=await page.evaluate(async()=>{
+    const s=window.__viewerShell,e=s.getRouteEngine(),{createCatalogueLibrary}=await import('/data/catalogue/library.js'),lib=createCatalogueLibrary(),rows=await lib.loadFamily('FITTING');
+    const row=rows.find(r=>r.component==='ELBOW'&&r.angle===45&&r.centerToEnd>0&&r.centerToEnd<1000&&r.odMm>0&&r.size&&!lib.hasConflict(r.id));if(!row)throw Error('No pinned 45 degree source elbow');
+    await s.prepareCatalogue('ELBOW');await e.executePrepared([{type:'ROUTE_POLYLINE_CREATE',payload:{routeId:'ir26-ui-offset',points:[{x:0,y:25000,z:3000},{x:3000,y:25000,z:3000}],spec:{size:row.size,schedule:row.schedule,odMm:row.odMm}}}]);return row;
+   });
+   const original=await page.evaluate(()=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='ir26-ui-offset'));
+   await page.locator('#hifi-tool-line').click();await page.waitForFunction(()=>window.__viewerShell.getHudState()?.mode==='line-draw'&&window.__viewerShell.getHudState()?.draft?.routeId==='ir26-ui-offset');
+   await page.locator('[data-field="cornerMode"]').selectOption('catalogue');await page.locator('[data-field="elbowSubtype"]').fill(row.subtype);await page.locator('[data-field="elbowEndType"]').fill(row.endType||'');await page.locator('[data-field="elbowRecordId"]').fill(row.id);
+   await page.locator('[data-field="offsetAngle"]').selectOption('45');await page.locator('[data-field="offsetMode"]').selectOption('target');
+   await page.locator('[data-field="targetX"]').fill('11000');await page.locator('[data-field="targetY"]').fill('29000');await page.locator('[data-field="targetZ"]').fill('6000');await page.locator('[data-action="riser-run"]').click();
+   await page.waitForFunction(()=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='ir26-ui-offset')?.engineering?.length===2,{},{timeout:15000});
+   const r=await page.evaluate(()=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='ir26-ui-offset'));
+   assert.ok(r.engineering.every(f=>f.ports&&f.payload.catalogueRecordId===row.id));assert.deepEqual([r.nodes.at(-1).x,r.nodes.at(-1).y,r.nodes.at(-1).z],[11000,29000,6000]);
+   await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>window.__viewerShell.getRouteEngine().undoAsync()),true);assert.deepEqual(await page.evaluate(()=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='ir26-ui-offset')),original);
+  });
   assert.deepEqual(errors,[]);return {cases:cases.length,names:cases};
  }finally{await page.close();}
 }

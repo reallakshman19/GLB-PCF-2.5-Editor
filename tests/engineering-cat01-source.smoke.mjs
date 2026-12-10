@@ -144,3 +144,13 @@ test('IR25 authored source elbow network translation preserves ports, tangent an
  for(const edit of [m=>m.routes[0].engineering[0].warning='unresolved',m=>m.routes[0].engineering[0].payload.centerToEnd++,m=>delete m.routes[0].engineering[0].payload.angle,m=>m.routes[0].segments.push({id:'false-corner',from:m.routes[0].engineering[0].ports.center,to:m.routes[0].engineering[0].ports.runOut,kind:'PIPE'}),m=>m.routes[0].nodes.push({id:'island',x:500,y:500,z:500})]){const copy=structuredClone(model);edit(copy);assert.equal(eligibleConnectedNetwork(copy),false);}
  e.dispose();
 });
+
+test('IR26 source-backed 45-degree rolling offset to a fixed XYZ destination and undo',async()=>{
+ const row=all.get('FITTING').find(r=>r.component==='ELBOW'&&r.angle===45&&r.centerToEnd>0&&r.centerToEnd<1000&&r.odMm>0&&r.size&&!lib.hasConflict(r.id));assert.ok(row,'45-degree catalogue source');
+ const hit=resolver.resolveComponent({...identity(row),recordId:row.id});assert.ok(hit.ok);
+ const e=createRouteEngine();e.createPolyline([{x:0,y:0,z:3000},{x:3000,y:0,z:3000}],{size:row.size,schedule:row.schedule,odMm:row.odMm});
+ const before=e.getRoutes()[0],draft={offsetAngle:45,offsetMode:'target',targetX:11000,targetY:4000,targetZ:6000,cornerMode:'catalogue',elbowRecordId:row.id};
+ const plan=planCatalogueRiser(before,draft);assert.equal(plan.advance,5000);assert.equal(plan.run,3000);assert.equal(plan.query.angle,45);assert.ok(Math.abs(plan.diagonal-Math.sqrt(2)*5000)<1e-8);
+ assert.throws(()=>planCatalogueRiser(before,{...draft,targetX:7000}),/positive parallel/);
+ await e.executePrepared(riserCommands(before,plan,hit));const r=e.getRoutes()[0];assert.equal(r.engineering.length,2);assert.ok(r.engineering.every(f=>f.ports&&f.payload.catalogueRecordId===row.id),JSON.stringify(r.engineering));assert.deepEqual([r.nodes.at(-1).x,r.nodes.at(-1).y,r.nodes.at(-1).z],[11000,4000,6000]);const middle=r.segments[1],a=r.nodes.find(n=>n.id===middle.from),b=r.nodes.find(n=>n.id===middle.to);assert.ok(Math.abs(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)-(Math.sqrt(2)*5000-2*row.centerToEnd))<1e-6);assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getRoutes()[0],before);e.dispose();
+});

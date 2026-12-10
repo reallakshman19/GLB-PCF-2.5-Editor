@@ -16,7 +16,7 @@ import { addSplineAbsolutePoint, addSplinePoint, clearSplineDraft, createSplineD
 import { getInsertDefaults, resolveInsertContext, commitInsertDraft, buildInsertPayload, editInsertionField } from './hud-component-insert.js';
 import { CadSnapController } from '../js/renderer/cad-snap-controller.js';
 import { resolveRouteBreakPlacement } from './route-break-placement.js';
-import {commitPreparedRiser} from './catalogue-riser.js';
+import {commitPreparedRiser,describeOffsetDraft} from './catalogue-riser.js';
 import { commitPreparedLine, commitPreparedPolyline, commitPreparedBreak } from './prepared-route-actions.js';
 
 const clone = (value) => (typeof structuredClone === 'function' ? structuredClone(value) : JSON.parse(JSON.stringify(value)));
@@ -35,7 +35,7 @@ function buildInitialLineDraft(shellApi, prev = {}) {
     axis, sign: prev.sign < 0 ? -1 : 1, lengthMm: Number(prev.lengthMm) > 0 ? Number(prev.lengthMm) : (defaults.lineLengthMm??1000),
     routeId, inputMode: prev.inputMode || 'Length', angleDeg: Number(prev.angleDeg) || 0, dx: Number(prev.dx) || 0,
     dy: Number(prev.dy) || 0, dz: Number(prev.dz) || 0, commandText: String(prev.commandText || ''), anchorPoint,
-    cornerMode:prev.cornerMode||'manual',elbowSubtype:prev.elbowSubtype??defaults.elbowSubtype??'',elbowEndType:prev.elbowEndType??'',elbowRecordId:prev.elbowRecordId??'',riseMm:prev.riseMm??'',lateralMm:prev.lateralMm??'',runMm:prev.runMm??'',
+    cornerMode:prev.cornerMode||'manual',elbowSubtype:prev.elbowSubtype??defaults.elbowSubtype??'',elbowEndType:prev.elbowEndType??'',elbowRecordId:prev.elbowRecordId??'',riseMm:prev.riseMm??'',lateralMm:prev.lateralMm??'',runMm:prev.runMm??'',offsetAngle:prev.offsetAngle??'90',offsetMode:prev.offsetMode??'relative',targetX:prev.targetX??'',targetY:prev.targetY??'',targetZ:prev.targetZ??'',offsetSummary:prev.offsetSummary??'',
     previewPoint: prev.previewPoint || null, size: prev.size || defaults.size || '', rating: prev.rating || defaults.rating || '', pipelineRef: prev.pipelineRef || '', startElevationMm:prev.startElevationMm??defaults.startElevationMm??0,
   });
 }
@@ -194,6 +194,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
       }
       if (state.mode === 'line-draw') {
         const draft = updateLineDraftField(state.draft || {}, field, value);
+        if(['riseMm','lateralMm','runMm','offsetAngle','offsetMode','targetX','targetY','targetZ'].includes(field)){const e=shellApi.getRouteEngine?.(),route=e?.getRoutes().find(r=>r.id===(draft.routeId||e.getActiveRoute()?.id));draft.offsetSummary=describeOffsetDraft(route,draft);}
         store.patch({ draft, axisLock: draft.axis, errors: draft.errors || [] });
       } else if (state.mode === 'polyline-draw') patchDraft(updatePolylineDraftField(state.draft || {}, field, value));
       else if (state.mode === 'spline-draw') patchDraft(updateSplineDraftField(state.draft || {}, field, value));

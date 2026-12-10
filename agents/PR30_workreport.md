@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | fb8a350b9cc34599ee92e1184e6352b0d3c55b58 (verified Stage24 parent; Stage25 follows PR metadata) |
+| Current HEAD | 3e036e7a125eff351240568e8e082150c409a2da (verified Stage25 parent; Stage26 follows PR metadata) |
 | PR status | Draft OPEN |
-| Current stage | 25 — spatial offset, tangent elbow network eligibility, resource lifecycle |
+| Current stage | 26 — consolidated production drafting and native editing |
 | Last completed stage | 22 — exact head 4/4 CI, 8 external occurrence cases, 76 designer and 24 native |
-| Engineering status | Stage24 Linux PASS; Windows failed at undo assertion; Stage25 implementation pending CI |
-| Exact next action | Run exact-head Linux, native and D-drive browser regression; complete remaining physical and memory work |
+| Engineering status | Stage25 native 18 cases passed; Linux final suite failed duplicate import; Stage26 implements production scope and correction |
+| Exact next action | Verify exact-head actual UI, physical offsets, native rotation and resource release; continue larger production batches |
 ### Handover in 60 seconds
-Stage24 4/4 workflow summaries but Windows job 149258476469 failed at browser line119 accessing optional engineering array after successful undo. Linux 149258475892 PASS. Stage25 adds signed lateral + rise spatial offset, narrowly scoped authored tangent-elbow rigid network recovery, per-node connectivity and stale publication/lifecycle fixes; browser undo now asserts complete original route, plus real offset action. Actual new CI pending. No merge, no claim of independent review.
+Owner explicitly redirected development to 80% production/15% validation/5% coordination. Stage25 native four elbow cases PASS, final Linux failed duplicate test import. Stage26 adds true 45/90° rolling offset and fixed-coordinate destination, slope-aware CL/BOP/TOP endpoint control, contextual catalogue facets, mapped connected Z rotation, live worker publication resilience; correct duplicate test import. Remaining equipment constraint solver, non-elbow connected fitting changes, workspace and resource profiling. No merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -325,3 +325,14 @@ Prior stage runtime https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions
 Falsifiers: signed 3D offset physical takeout and atomic undo, invalid tangent or unresolved elbow refuses rigid edit, internally disconnected pipe island not considered a connected network, unchanged native model and rigid movement preserve IDs/source; exact CI pending. No new gate, no merge.
 
 Stage25 initial candidate c80df944 first and second Linux runtime test steps completed successfully (run 48581236496, job 149275246884), including new source offset and elbow eligibility tests. Additional consolidated correction: require finite OD/radius/angle/takeout, distinct tangent ports with one incident straight segment and no straight incident to theoretical corner, real source-based independent ezdxf elbow-network fixture (rewrite, translate, scale, duplicate) and actual Three geometry/cache/material final-lease test. Exact corrected candidate execution pending; no claim of close/reopen success or memory reduction.
+## Stage 26 — Production-focused consolidated development
+Owner requires 80/15/5 approximate effort, fewer CI cycles. Prior exact Stage25 Linux job 149276584643: 18 native occurrence cases passed including four elbow-network external cases; final solid pipe suite failed duplicate FittingShapeCache import (syntax); Windows in progress at reconciliation. Existing WBS and workreport retained.
+| ID | Priority | Status | Production action |
+|---|---|---|---|
+| IMP-IR26-01 | P0 | IMPLEMENTED | 45/90-degree parallel offset with signed displacement or explicit destination XYZ. True diagonal and axial advance, exact source takeout checks, existing atomic prepared commands and HUD readout. Fixed destination coordinate is not automatic equipment connection. Infeasible target retains ordinary drafting path. |
+| IMP-IR26-02 | P0 | IMPLEMENTED | Bare pipe CL/BOP/TOP endpoint properties from actual OD and slope; inverse CL solver with opposite endpoint fixed in calculation. Missing/ambiguous dimensions remain unresolved; CL remains editable. |
+| IMP-IR26-03 | P1 | IMPLEMENTED | Existing mapped eligible whole network accepts rigid native Z rotation plus translation; preserve native body witness, unit scale and normal; standalone rotation and arbitrary connected fitting edits still unsupported. |
+| IMP-IR26-04 | P1 | IMPLEMENTED | Contextual catalogue facets, explicit use selected context and clear; existing source authority unchanged. Worker group namespaces and isolated failure recovery preserve current work. |
+| ISS-IR26-05 | P1 | IMPLEMENTED | Consolidate duplicate test imports, retain actual Three lease test. |
+| RISK-IR26-06 | P0 | INVESTIGATING | Fixed equipment connectivity/constraint solver, general valve/reducer/tee transformations, actual browser user journeys and resource attribution. No measured improvement claimed. |
+Targeted tests: actual pinned 45-degree fitting and fixed XYZ/negative feasibility/undo; slope-aware BOP/TOP inverse and missing OD/vertical challenge; actual ezdxf Z rotation of existing elbow network with independent expected coordinate transform; actual browser 45-degree destination/undo journey. Exact-head execution pending. No new qualification machinery, no merge.

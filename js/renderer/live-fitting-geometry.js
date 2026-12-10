@@ -49,7 +49,7 @@ export class LiveFittingGeometry{
      const keyStart=performance.now(),shape=cacheLimit?translatedFittingShape(entry.comp,policy):null,key=shape?.key??null,cached=key&&this.shapes.get(key);
      this.stats.shapeKeyMs+=performance.now()-keyStart;
      if(cached){try{if(this.publish(entry,cached,shape.origin))this.stats.reused++;}catch(e){if(this.pending.get(entry.comp.id)===entry)this.pending.delete(entry.comp.id);appLogger.error('LIVE_GEOMETRY_RENDER',{compId:entry.comp.id,message:e.message});}continue;}
-     const groupKey=key??entry.comp.id;let group=groups.get(groupKey);
+     const groupKey=key===null?'occurrence:'+entry.comp.id:'shape:'+key;let group=groups.get(groupKey);
      if(!group){group={key,component:shape?.component||entry.comp,entries:[]};groups.set(groupKey,group);byId.set(group.component.id,group);this.shapes.misses++;}
      group.entries.push({entry,origin:shape?.origin});
     }
@@ -66,7 +66,7 @@ export class LiveFittingGeometry{
       }finally{if(geometry)releaseFittingGeometry(geometry);}
      }
      awaiting=performance.now();
-    }}catch(e){for(const entry of entries)if(this.current(entry))this.publish(entry,null,null,e.message);}
+    }}catch(e){for(const entry of entries)if(this.current(entry)){try{this.publish(entry,null,null,e.message);}catch(error){if(this.pending.get(entry.comp.id)===entry)this.pending.delete(entry.comp.id);appLogger.error('LIVE_GEOMETRY_RENDER',{compId:entry.comp.id,message:error.message});}}}
     // Cache hits need no worker turn. Coalesce cheap publication batches
     // until the configurable UI slice is exhausted instead of forcing a
     // complete browser render opportunity after every fixed-size group.

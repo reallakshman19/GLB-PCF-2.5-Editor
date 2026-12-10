@@ -1,5 +1,6 @@
 // Explicit, rigid translation of a complete connected engineering network.
 // Only known route-only spans and physically resolved authored tangent elbows.
+import {rotationTransform} from '../../core/engineering/network-rigid-transform.js';
 export const networkMapping=Object.freeze(['@connected-network','GLBPCF_CONNECTED_NETWORK','connected-network']);
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
 const only=(o,keys)=>Object.keys(o||{}).every(k=>keys.includes(k));
@@ -41,9 +42,10 @@ export function eligibleConnectedNetwork(model){
  for(let i=0;i<q.length;i++)for(const n of graph.get(q[i]))if(!seen.has(n)){seen.add(n);q.push(n);}
  return seen.size===graph.size;
 }
-export function translateConnectedNetwork(project,delta){
- if(!finite(delta)||!eligibleConnectedNetwork(project.model))throw Error('Connected network translation is not authorized for this model');
- const point=p=>{const n={...p,x:p.x+delta.x,y:p.y+delta.y,z:p.z+delta.z};if(!finite(n))throw Error('Translated network coordinate is not finite');return n;};
+export function translateConnectedNetwork(project,delta,rotation=0){
+ if(!finite(delta)||!Number.isFinite(rotation)||!eligibleConnectedNetwork(project.model))throw Error('Connected network translation is not authorized for this model');
+ const transform=rotation%360?rotationTransform({x:0,y:0,z:0},'Z',rotation%360):null;
+ const point=p=>{const q=transform?transform.point(p):p,n={...p,x:q.x+delta.x,y:q.y+delta.y,z:q.z+delta.z};if(!finite(n))throw Error('Translated network coordinate is not finite');return n;};
  const routes=project.model.routes.map(r=>({...r,nodes:r.nodes.map(point),...(r.engineering?{engineering:r.engineering.map(e=>({...e,lastPoint:point(e.lastPoint)}))}:{})}));
  return {...project,model:{...project.model,routes}};
 }

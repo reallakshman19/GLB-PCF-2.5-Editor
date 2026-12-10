@@ -46,3 +46,16 @@ if(process.argv[3]!=='verify'){
   console.log('IR25_ELBOW_NETWORK '+JSON.stringify({name,result:'PASS'}));
  }
 }
+
+if(process.argv[3]==='verify'){
+ const expected=JSON.parse(readFileSync(join(dir,'ir25-elbow-expected.json'),'utf8')),actual=readEngineeringDxfProject(readFileSync(join(dir,'ir26-elbow-rotation.dxf'),'utf8'));
+ assert.ok(actual.project,actual.warnings.join('; '));const out=actual.project.model;
+ assert.deepEqual(out.connections,expected.connections);
+ for(const [i,r] of expected.routes.entries()){
+  const next=out.routes[i];assert.deepEqual(next.segments,r.segments);assert.deepEqual(next.spec,r.spec);
+  const check=(a,b)=>{assert.ok(Math.abs(b.x-(-a.y+25))<1e-7);assert.ok(Math.abs(b.y-(a.x-50))<1e-7);assert.ok(Math.abs(b.z-(a.z+100))<1e-7);};
+  r.nodes.forEach((n,j)=>{assert.equal(next.nodes[j].id,n.id);check(n,next.nodes[j]);});
+  (r.engineering||[]).forEach((f,j)=>{const g=next.engineering[j];assert.deepEqual(g.ports,f.ports);assert.deepEqual(g.payload,f.payload);check(f.lastPoint,g.lastPoint);});
+ }
+ console.log('IR26_ELBOW_NETWORK_ROTATION PASS');
+}

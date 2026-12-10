@@ -22,21 +22,22 @@ export function appendOccurrenceBlock(lines,start,blocks,name,layer){
  lines.push('0','INSERT','8',layer,'2',name,'10','0','20','0','30','0');return true;
 }
 export function applyOccurrenceTranslations(project,doc,mapping){
- const shifts=new Map(),ids=new Set(),names=new Set(),inserts=new Map();
+ const rotations=new Map(),shifts=new Map(),ids=new Set(),names=new Set(),inserts=new Map();
  for(const e of doc.entities){if(e.type!=='INSERT')continue;const name=e.attributes.blockName;if(!inserts.has(name))inserts.set(name,[]);inserts.get(name).push(e);}
  for(const [id,name] of mapping){
   if(typeof id!=='string'||!id||typeof name!=='string'||!name||ids.has(id)||names.has(name.toUpperCase()))throw Error('Duplicate or invalid engineering occurrence identity');ids.add(id);names.add(name.toUpperCase());
   const rows=inserts.get(name)||[];
   if(rows.length!==1||!finite(rows[0].geometry.insertionPoint))throw Error('Occurrence missing or ambiguous');
-  shifts.set(id,rows[0].geometry.insertionPoint);
+  shifts.set(id,rows[0].geometry.insertionPoint);rotations.set(id,rows[0].geometry.rotation??0);
  }
  if(mapping.some(row=>row[2]==='connected-network')){
   if(mapping.length!==1||mapping[0].length!==3||!networkMapping.every((v,i)=>mapping[0][i]===v))throw Error('Invalid connected network occurrence mapping');
-  return translateConnectedNetwork(project,shifts.get(networkMapping[0]));
+  return translateConnectedNetwork(project,shifts.get(networkMapping[0]),rotations.get(networkMapping[0]));
  }
  const found=new Set();
  const components=project.model.components.map(c=>{
   const delta=shifts.get(c.id);if(!delta)return c;if(found.has(c.id))throw Error('Duplicate engineering component identity');found.add(c.id);
+  if(rotations.get(c.id)!==0)throw Error('Detached rotation not supported');
   if(!detachedOccurrence(c))throw Error('Occurrence not eligible for detached translation');
   if(!delta.x&&!delta.y&&!delta.z)return c;
   const g={...c.geometry};for(const k of points)if(finite(g[k]))g[k]={...g[k],x:g[k].x+delta.x,y:g[k].y+delta.y,z:g[k].z+delta.z};

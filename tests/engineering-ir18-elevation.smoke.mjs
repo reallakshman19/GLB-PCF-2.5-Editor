@@ -52,3 +52,14 @@ test('IR22 endpoint inspector command changes CL only and undo restores datum',a
  const next=e.getRoutes()[0];assert.deepEqual([next.nodes[0].x,next.nodes[0].y,next.nodes[0].z],[100,200,3000]);assert.ok(!elevationUnresolved(next.nodes[0]));assert.deepEqual(next.nodes[1],r.nodes[1]);
  assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getRoutes()[0],r);
 });
+
+import {pipeEndpointDatums,solveEndpointCentreline} from '../core/engineering/pipe-elevation-datum.js';
+test('IR26 slope-aware bare-pipe BOP/TOP derives actual OD and inverse endpoint CL',async()=>{
+ const a={x:0,y:0,z:3000},b={x:3000,y:0,z:4500},od=168.3;
+ const v=pipeEndpointDatums(a,b,od);assert.ok(Math.abs(v.BOP-(3000-84.15*3000/Math.hypot(3000,1500)))<1e-8);
+ const z=solveEndpointCentreline(a,b,od,'TOP',3500);assert.ok(Math.abs(pipeEndpointDatums({...a,z},b,od).TOP-3500)<1e-8);
+ assert.equal(pipeEndpointDatums(a,b,null).BOP,null);assert.equal(pipeEndpointDatums({...a,elevationBasis:'UNRESOLVED'},b,od).CL,null);
+ assert.throws(()=>solveEndpointCentreline(a,{x:0,y:0,z:4500},od,'BOP',3500),/ambiguous/);
+ const e=createRouteEngine();e.createPolyline([a,b],{odMm:od});const r=e.getRoutes()[0];
+ await e.executePrepared([endpointElevationCommand(r,r.nodes[0].id,3500,{basis:'TOP',otherNodeId:r.nodes[1].id,od})]);const out=e.getRoutes()[0];assert.ok(Math.abs(pipeEndpointDatums(out.nodes[0],out.nodes[1],od).TOP-3500)<1e-8);assert.deepEqual(out.nodes[1],r.nodes[1]);assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getRoutes()[0],r);e.dispose();
+});

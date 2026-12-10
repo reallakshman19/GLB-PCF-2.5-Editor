@@ -56,3 +56,11 @@ for name in ['rewrite','translation','scale','duplicate']:
     elif name=='scale': block.dxf.xscale=2
     elif name=='duplicate': msp.add_blockref(block.dxf.name,(0,0,0))
     doc.saveas(root/('ir25-elbow-'+name+'.dxf'))
+
+# Independent ezdxf writes an actual rotated network INSERT; only the whole
+# explicitly mapped connected block can obtain that rigid edit authority.
+doc=ezdxf.readfile(root/'ir25-elbow-original.dxf')
+block=list(doc.modelspace().query('INSERT'))[0]
+block.dxf.rotation=90
+block.dxf.insert=(25,-50,100)
+doc.saveas(root/'ir26-elbow-rotation.dxf')

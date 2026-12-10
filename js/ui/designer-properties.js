@@ -1,3 +1,5 @@
+import {pipeEndpointDatums} from '../../core/engineering/pipe-elevation-datum.js';
+import {explicitOutsideDiameter} from '../../core/engineering/physical-dimensions.js';
 import {routeDependencies,routeNode,routeSegment} from '../../core/engineering/route-dependencies.js';
 import {appendEndpointElevationEditor} from './designer-endpoint-elevation.js';
 import {createCommand,CommandTypes} from '../../editor/command-types.js';
@@ -20,7 +22,9 @@ export function renderDesignerProperties(container,component,engine,{isCurrent,o
   const p=routeNode(t.route,t.record.from),q=routeNode(t.route,t.record.to);
   if(p&&q&&[p.x,p.y,p.z,q.x,q.y,q.z].every(Number.isFinite)){
    const known=![p,q].some(n=>n.elevationBasis==='UNRESOLVED');
-   summary.push(['Start CL (mm)',known?p.z:'Unresolved'],['End CL (mm)',known?q.z:'Unresolved'],[known?'3D length (mm)':'Provisional 3D length (mm)',Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z).toFixed(3)]);
+   const od=explicitOutsideDiameter({...t.route.spec,...t.record.properties}),start=pipeEndpointDatums(p,q,od),end=pipeEndpointDatums(q,p,od);
+   for(const [label,v] of [['Start',start],['End',end]])for(const k of ['CL','BOP','TOP'])summary.push([label+' '+k+' (mm)',v[k]===null?'Unresolved':Number(v[k].toFixed(3))]);
+   summary.push([known?'3D length (mm)':'Provisional 3D length (mm)',Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z).toFixed(3)]);
   }
  }
  for(const [label,value] of summary)if(value!==null&&value!==undefined&&value!==''){general.append(el('dt',label),el('dd',String(value)));}
