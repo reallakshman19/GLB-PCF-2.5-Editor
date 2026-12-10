@@ -129,14 +129,14 @@ export class RecognitionPolicy {
     }
 
     // Rule 2: LINE classification
-    if (type === 'LINE') {
+    if (type === 'LINE' || type === 'POLYLINE' || type === 'LWPOLYLINE') {
       if (this.isPipingLayer(layer)) {
         return {
           recognized: true,
           componentType: 'PIPE',
           confidence: 0.95,
-          ruleId: 'PIPE_FROM_LINE_ON_PIPING_LAYER',
-          reasons: [`Line on recognized piping layer '${layer}'`],
+          ruleId: type==='LINE'?'PIPE_FROM_LINE_ON_PIPING_LAYER':'PIPE_FROM_POLYLINE_ON_PIPING_LAYER',
+          reasons: [`${type} on recognized piping layer '${layer}'`],
         };
       }
       return {

@@ -9,9 +9,10 @@ export function spanEditPrescriptions(route,segment,command,nodeOf){
  const a=nodeOf(route,segment.from),b=nodeOf(route,segment.to),v={x:b.x-a.x,y:b.y-a.y,z:b.z-a.z},length=Math.hypot(v.x,v.y,v.z),finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite),zero={x:0,y:0,z:0},key=n=>JSON.stringify([route.id,n.id]),out=new Map();
  if(!(length>1e-7)||![a,b].every(finite))throw Error('Selected pipe span has unresolved or degenerate XYZ');
  if(command.operation==='length'){
-  const target=command.lengthMm;if(!(Number.isFinite(target)&&target>1e-7)||!['start','end'].includes(command.fixedEnd))throw Error('Enter positive length and choose fixed end');
+  const target=command.lengthMm;if(!(Number.isFinite(target)&&target>1e-7)||!['start','end','centre'].includes(command.fixedEnd))throw Error('Enter positive length and choose fixed end');
   const f=(target-length)/length,d={x:v.x*f,y:v.y*f,z:v.z*f};
-  out.set(key(a),command.fixedEnd==='start'?zero:{x:-d.x,y:-d.y,z:-d.z});out.set(key(b),command.fixedEnd==='end'?zero:d);
+  const t=command.fixedEnd==='start'?0:command.fixedEnd==='end'?1:.5;
+  out.set(key(a),{x:-t*d.x,y:-t*d.y,z:-t*d.z});out.set(key(b),{x:(1-t)*d.x,y:(1-t)*d.y,z:(1-t)*d.z});
  }else if(command.operation==='translate'){
   if(!finite(command.delta))throw Error('Enter finite XYZ displacement');out.set(key(a),command.delta);out.set(key(b),command.delta);
  }else if(command.operation==='endpoint'){
@@ -22,7 +23,18 @@ export function spanEditPrescriptions(route,segment,command,nodeOf){
 }
 const key=(r,n)=>JSON.stringify([r,n]),zero={x:0,y:0,z:0},eps=1e-7;
 const protectedItem=e=>!!(e?.fixed||e?.locked||e?.payload?.fixed||e?.payload?.locked||/SUPPORT|ANCHOR|NOZZLE|EQUIPMENT/i.test(e?.type||''));
+export function chooseSpanPlacement(attempts,originals){
+ const old=new Map(originals.map(r=>[r.id,new Map(r.nodes.map(n=>[n.id,n]))])),rank=[];
+ for(const {mode,result} of attempts){if(result.warnings?.length)continue;let movedNodes=0,maxDisplacement=0,totalDisplacement=0;for(const r of result.routes||[]){const rows=old.get(r.id);for(const n of r.nodes){const p=rows?.get(n.id);if(!p)continue;const d=Math.hypot(n.x-p.x,n.y-p.y,n.z-p.z);if(d>1e-7)movedNodes++;maxDisplacement=Math.max(maxDisplacement,d);totalDisplacement+=d;}}rank.push({mode,result,movedNodes,maxDisplacement,totalDisplacement});}
+ return rank.sort((a,b)=>a.totalDisplacement-b.totalDisplacement||a.maxDisplacement-b.maxDisplacement||a.movedNodes-b.movedNodes)[0]??null;
+}
 export function prepareConnectedSpanEdit(capture){
+ if(capture.command.operation==='length'&&capture.command.fixedEnd==='auto'){
+  const attempts=['start','end','centre'].map(mode=>({mode,result:prepareConnectedSpanEdit({...capture,command:{...capture.command,fixedEnd:mode}})})),chosen=chooseSpanPlacement(attempts,capture.originals);
+  if(chosen)return {...chosen.result,placement:{mode:chosen.mode,movedNodes:chosen.movedNodes,maxDisplacement:chosen.maxDisplacement,totalDisplacement:chosen.totalDisplacement}};
+  return {kind:'network',routes:[],components:[],connections:capture.connections||[],warnings:['No feasible spool placement: '+attempts.map(a=>a.mode+': '+a.result.warnings.join('; ')).join(' | ')]};
+ }
+
  const {command,originals,components=[],connections=[],localConnections}=capture,links=localConnections??connections,records=routeRecords(originals),root=records.get(command.routeId),deps=routeDependencies(root),segment=root.segments[deps.segments.get(command.segmentId)];
  const fail=message=>({kind:'network',routes:[],components:[],connections,warnings:[message+'; original geometry retained']});
  if(!segment||segment.kind&&segment.kind!=='PIPE')return fail('Select a physical pipe span');

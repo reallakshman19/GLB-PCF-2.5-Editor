@@ -13,6 +13,7 @@ import { SourceRef, SemanticComponentRef } from '../../cad/semantic-links/source
 import { SemanticLinkManager } from '../../cad/semantic-links/semantic-link-manager.js';
 import { RecognitionPolicy, createDefaultRecognitionPolicy } from './recognition-policy.js';
 import { DXF_INSUNITS, scalePointToMm } from '../dxf-units.js';
+import {nativePipingGeometry} from './native-piping-geometry.js';
 import {createInferredNodeIndex} from './inferred-node-index.js';
 
 const SOURCE_UNIT_MM = {
@@ -42,7 +43,7 @@ const SOURCE_UNIT_MM = {
   YARDS: 914.4,
 };
 
-function resolveEngineeringUnitPolicy(document) {
+export function resolveEngineeringUnitPolicy(document) {
   const units = document?.units || {};
   const insunits = Number(units.insunits);
   const insunitDef = Number.isFinite(insunits) ? DXF_INSUNITS[insunits] : null;
@@ -191,6 +192,7 @@ export function derivePipingCegFromDxfDocument(document, options = {}) {
   let compCounter = 1;
 
   for (const entity of initialEntities) {
+    if(entity?.state?.deleted)continue;
     const classification = policy.classifyEntity(entity);
 
     if (classification.recognized && classification.confidence >= confidenceThreshold) {
@@ -218,6 +220,10 @@ export function derivePipingCegFromDxfDocument(document, options = {}) {
         const dy = (props.end.y || 0) - (props.start.y || 0);
         const dz = (props.end.z || 0) - (props.start.z || 0);
         props.length = Math.hypot(dx, dy, dz);
+      } else if (entity.type === 'POLYLINE'||entity.type === 'LWPOLYLINE') {
+        const native=nativePipingGeometry(entity);
+        if(native?.kind==='centreline'){props.vertices=native.vertices.map(p=>scalePointToMm(p,unitPolicy.mmPerSourceUnit));props.length=native.length*unitPolicy.mmPerSourceUnit;props.closed=native.closed;props.curved=native.curved;props.nativeGeometryNotes=native.notes;}
+        else props.nativeGeometryNotes=native?.notes||['Unresolved native vertices'];
       } else if (entity.type === 'INSERT') {
         props.blockName = entity.attributes?.blockName || entity.geometry?.blockName || '';
         props.position = scalePointToMm(
@@ -255,7 +261,9 @@ export function derivePipingCegFromDxfDocument(document, options = {}) {
   const {nodes,findOrCreate:findOrCreateNode}=index;
 
   for (const comp of components) {
-    if (comp.componentType === 'PIPE' && comp.properties.start && comp.properties.end) {
+    if(comp.componentType==='PIPE'&&Array.isArray(comp.properties.vertices)&&!comp.properties.curved){
+      const ps=comp.properties.vertices,count=ps.length-(comp.properties.closed?0:1);for(let i=0;i<count;i++){const a=ps[i],b=ps[(i+1)%ps.length];segments.push({componentId:comp.componentId,sourceSegmentIndex:i,startNode:findOrCreateNode(a),endNode:findOrCreateNode(b),length:Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z)});}
+    } else if (comp.componentType === 'PIPE' && comp.properties.start && comp.properties.end) {
       const startNode = findOrCreateNode(comp.properties.start);
       const endNode = findOrCreateNode(comp.properties.end);
       segments.push({

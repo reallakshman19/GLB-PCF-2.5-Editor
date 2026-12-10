@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | Stage35 candidate based on verified d2d80c3e6e6e4ed6fb2876b8589df39f14917992; exact SHA is PR head carrying this report |
+| Current HEAD | Stage36 candidate based on verified e1b9dbd91ef77e52d173a65aaa95f5ffca04052e; exact SHA is PR head carrying this report |
 | PR status | Draft OPEN |
-| Current stage | 35 — spatial nozzle trims, shell axis edits, connected fitting substitutions and network previews |
-| Last completed stage | 34 — three workflows passed at reconciliation, runtime running |
-| Engineering status | Stage35 isolated physical mesh, native descriptor, axis editing and topology checks executed; integration pending |
-| Exact next action | Reconcile exact CI; continue native CAD editing and full-scene interactive production; no merge |
+| Current stage | 36 — native source editing, auto spool placement and linked scene selection |
+| Last completed stage | 35 — three workflows passed, runtime running at initial reconciliation |
+| Engineering status | Stage36 isolated source geometry, solver and view calculations executed; integrated CI pending |
+| Exact next action | Check exact CI; extend native-to-authored route conversion and fitting editing; no merge |
 ### Handover in 60 seconds
-Owner approved all three production packages. Stage35 uses the existing analytic trim for tangential and axial nozzle axes, shell-axis/length edits re-seat roots against actual new cylinder while preserving fixed faces, two-port valve/flange substitutions use existing connected solver, four-view optional actual network preview and catalogue downstream preview wired. Isolated kernel and native descriptor tests executed. Highest risk native CAD entity mapping and browser/worker integration; next extend direct native editing and connected fitting/scene capabilities. No merge.
+Stage36 implements automatic three-candidate spool length placement with existing axis constraints and summed node movement objective, direct source LINE/POLYLINE/INSERT occurrence editing via existing CAD command history, source-linked straight polyline semantic spans with curved lengths preserved, and four linked selectable engineering centreline views. Highest risk actual browser/native reopen and native-to-authored model conversion; no claim of full solids editing. No merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -438,3 +438,12 @@ Executed actual isolated equipment edit code and existing sparse axis-span solve
 | RISK-IR35-05 | P0 | INVESTIGATING | Native CAD entity conversion/editing, broader fitting families, grazing or interacting trims and full-scene editing not complete. |
 | RISK-IR35-06 | P1 | INVESTIGATING | Integrated runtime, browser and native external reader results pending. |
 Executed isolated actual code: [{"nozzles":1,"volume":0.18405704631720424,"triangles":948},{"nozzles":2,"volume":0.1839027105972485,"triangles":1320},{"nozzles":2,"volume":0.18400180056729268,"triangles":1896},{"nozzles":2,"volume":0.18392736421332262,"triangles":1320}]; all shell and neck closed and positive signed volume, bore rays open/off-bore wall, rotation invariant, grazing rejected, stale tangential native descriptor removed without suppressing other opening, axis re-seat fixed face and source unchanged, compatible two-port topology. New tests authored but full application not run. No new defaults/gates, no merge. Remaining production: native entity conversion, broader fittings and full-scene direct edits. 80/15/5 priority not measured.
+
+## Stage 36 — Owner-approved production continuation
+| ID | Priority | Status | Evidence |
+|---|---|---|---|
+| IMP-IR36-01 | P0 | IMPLEMENTED | Auto spool length compares start/end/centre feasible placements with summed node movement; same solver and preview. |
+| IMP-IR36-02 | P0 | IMPLEMENTED | Native LINE and polyline vertex edits and INSERT occurrence position/rotation through existing CAD session/history; native units preserved, source lengths and polyline segment indices. |
+| IMP-IR36-03 | P1 | IMPLEMENTED | Four linked selectable authored centreline views, same scene selection and inspector, lazy canvas rendering. |
+| RISK-IR36-04 | P0 | INVESTIGATING | Native-to-authored component conversion, BLOCK definition editing, global fitting/spool optimization, external roundtrip and simultaneous solid editing remain incomplete. |
+Executed isolated actual helper/solver functions: oblique line length 1300, bulged semicircle + line length 257.0796327, planar vertex datum 50, collapsed and elevation-invalid edits rejected, immutable source, fixed-start spool length 100→150 with 100 summed/50 maximum node movement, four projection picks. Four tests authored; no browser/worker or external CAD run claimed. No merge.

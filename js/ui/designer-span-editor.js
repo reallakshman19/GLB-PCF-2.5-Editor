@@ -20,7 +20,7 @@ export function appendSpanDesigner(root,target,engine,{isCurrent,onChange,onStat
  async function edit(values,apply=false){
   if(!live()||active)return;active=true;
   try{const command={type:'fitSpan',routeId:route.id,segmentId:s.id,...values};
-   if(previewOnly.checked&&!apply){pending=null;applyPreview.disabled=true;const result=await engine.previewNetwork(command);if(!live())return;renderTerminalPreview(preview,networkPreviewRows(model,result,route.id),{includeIso:true});status.textContent=(result.warnings||[]).join('; ')||((result.routes||[]).length+' route(s) affected');if(result.routes?.length){pending=values;applyPreview.disabled=false;}else{proposed=[a,b];paint();}return;}
+   if(previewOnly.checked&&!apply){pending=null;applyPreview.disabled=true;const result=await engine.previewNetwork(command);if(!live())return;renderTerminalPreview(preview,networkPreviewRows(model,result,route.id),{includeIso:true});status.textContent=(result.warnings||[]).join('; ')||((result.routes||[]).length+' route(s) affected'+(result.placement?' · '+result.placement.mode+' · '+result.placement.totalDisplacement.toFixed(3)+' mm summed node movement':''));if(result.routes?.length){pending=values;applyPreview.disabled=false;}else{proposed=[a,b];paint();}return;}
    pending=null;applyPreview.disabled=true;const result=await engine.executeNetwork(command,{isCurrent:live});if(!result)return;
    const message=result.warnings?.join('; ')||'Connected pipe geometry updated';status.textContent=message;onStatus?.(message);
    if(result.routes?.length)onChange();else{proposed=[a,b];paint();}
@@ -44,6 +44,8 @@ export function appendSpanDesigner(root,target,engine,{isCurrent,onChange,onStat
  const read=v=>v.value.trim()===''?NaN:Number(v.value),length=number('New pipe length (mm)',Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z)),delta=Object.fromEntries(xyz.map(k=>[k,number('Span displacement '+k.toUpperCase()+' (mm)')]));
  function button(label,action){const b=el('button',label);b.type='button';b.onclick=action;controls.append(b);}
  button('Set length — fixed start',()=>edit({operation:'length',fixedEnd:'start',lengthMm:read(length)}));button('Set length — fixed end',()=>edit({operation:'length',fixedEnd:'end',lengthMm:read(length)}));
+ button('Set length — fixed centre',()=>edit({operation:'length',fixedEnd:'centre',lengthMm:read(length)}));
+ button('Set length — auto least movement',()=>edit({operation:'length',fixedEnd:'auto',lengthMm:read(length)}));
  button('Translate pipe span',()=>edit({operation:'translate',delta:Object.fromEntries(xyz.map(k=>[k,read(delta[k])]))}));
  const fraction=number('Split at fraction (0–1)');button('Split selected span',async()=>{if(!live()||active)return;const f=read(fraction);if(!(f>0&&f<1)){status.textContent='Enter an interior split fraction';return;}active=true;
   try{const point=Object.fromEntries(xyz.map(k=>[k,a[k]+(b[k]-a[k])*f])),result=await engine.executePrepared([createCommand(CommandTypes.ROUTE_SPLIT_SEGMENT,{routeId:route.id,segmentId:s.id,point},{source:'designer-graphical-split'})],{isCurrent:live});if(result)onChange();}catch(e){status.textContent=e.message;}finally{active=false;}
