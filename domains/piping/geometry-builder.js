@@ -326,7 +326,7 @@ const MESH_DISPATCH = {
 function buildAuthoredTube(comp,theme){
  const g=comp.geometry||{};
  if(!g.ep1||!g.ep2||componentOutsideDiameter(comp)===null)return null;
- if(g.equipmentJoint){const mesh=buildRadialEquipmentDraft(comp,theme);if(mesh)return mesh;}
+ if(g.equipmentJoint||g.equipmentJoints){const mesh=buildRadialEquipmentDraft(comp,theme);if(mesh)return mesh;}
  return pipeInnerRatio(comp)!==null?buildPipeDraft(comp,theme):buildLineMesh(comp,theme);
 }
 

@@ -1,3 +1,4 @@
+import {createEndpointLinkIndex,endpointLinkClosure} from './endpoint-link-index.js';
 import {solveAxisSpanDisplacements} from './reducer-axis-span-fit.js';
 import {connectedPortGraph,routeRecords} from './network-record-index.js';
 import {routeDependencies,routeNode} from './route-dependencies.js';
@@ -36,10 +37,9 @@ export function prepareConnectedFittingReplacement(capture){
  if(queue.some(k=>graph.resolve(k)?.elevationBasis==='UNRESOLVED'))return fail('Connected network datum unresolved');
  // Inspect pipes immediately incident to each port, including explicit
  // coincident cross-route endpoint links, without treating rigid fittings as pipe.
- const compatibilityWarnings=new Set();
+ const compatibilityWarnings=new Set(),endpointLinks=createEndpointLinkIndex(links);
  for(const [i,port] of ports.entries()){
-  const portKey=key(root.id,port.id),refs=new Set([portKey]),todo=[portKey];
-  for(let j=0;j<todo.length;j++)for(const l of links){const ka=key(l.a.routeId,l.a.nodeId),kb=key(l.b.routeId,l.b.nodeId),other=ka===todo[j]?kb:kb===todo[j]?ka:null;if(other&&!refs.has(other)){refs.add(other);todo.push(other);}}
+  const portKey=key(root.id,port.id),refs=endpointLinkClosure(endpointLinks,portKey);
   for(const k of refs){const [rid,nid]=JSON.parse(k),r=records.get(rid),d=routeDependencies(r);for(const sid of d.incident.get(nid)||[]){const s=r.segments[d.segments.get(sid)],spec=effectivePipeSpecification(r,s),od=i===2?v.branchOdMm:v.odMm,wall=i===2?v.branchWallThicknessMm:v.wallThicknessMm;if(s.kind&&s.kind!=='PIPE')continue;if(!(od>0&&spec.odMm>0&&wall>0&&spec.wallThicknessMm>0))compatibilityWarnings.add('Unresolved physical OD/wall compatibility at '+rid+'/'+s.id+'; authored dimensions retained');if(od>0&&spec.odMm>0&&Math.abs(od-spec.odMm)>eps||wall>0&&spec.wallThicknessMm>0&&Math.abs(wall-spec.wallThicknessMm)>eps)return fail('Adjacent pipe OD or wall differs from replacement');}}
  }
  const modes=p.placementMode==='auto'?['centre','inlet','outlet']:[p.placementMode],reasons=[];

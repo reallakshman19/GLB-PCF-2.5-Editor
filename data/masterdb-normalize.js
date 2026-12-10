@@ -141,6 +141,7 @@ export function buildMatchKey(record = {}) {
     record.angle ?? '',
     record.branchSize || '',
     record.schedule || '',
+    ...(record.materialGrade?['GRADE:'+String(record.materialGrade).trim().toUpperCase()]:[]),
     record.id || '',
     record.datasetVersion || ''
   ].join('|');

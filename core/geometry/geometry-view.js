@@ -6,6 +6,7 @@
 import { AnchorRoles } from './anchor-roles.js';
 import { clonePoint3, midpointPoint3, toPoint3 } from './point3.js';
 import {portablePortLinks} from '../../formats/pcf/engineering-port-links.js';
+import {validateNativeEquipmentGeometry} from '../engineering/native-equipment-authority.js';
 import { physicalGeometryFields } from '../engineering/physical-dimensions.js';
 
 export const GEOMETRY_VIEW_VERSION = 'M1-GEOMETRY-VIEW-1.0.0';
@@ -223,13 +224,14 @@ export function componentToGeometryView(component, graph) {
 
   copyPipeDataDimensions(geometry, derived);
   Object.assign(geometry, physicalGeometryFields(derived.engineeringGeometry || {}));
+  const equipmentWarnings=validateNativeEquipmentGeometry(component,graph,geometry);
 
   if (['ARC', 'ELBOW', 'BEND'].includes(String(component?.type || '').toUpperCase())) {
     copyCurveDerivedFields(geometry, component);
   }
   return {
     geometry,
-    warnings: buildWarnings(component, mappedAnchors),
+    warnings: [...buildWarnings(component, mappedAnchors),...equipmentWarnings],
     anchorMap: mappedAnchors.map((anchor) => ({
       id: anchor.id,
       role: anchor.role,

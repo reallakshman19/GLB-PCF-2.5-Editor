@@ -10,14 +10,14 @@ import {appLogger} from '../debug/logger.js';
 // by component identity; no stale surface or speculative mesh is substituted.
 // Save/export never waits on a worker: drain with the same local builder.
 export class LiveFittingGeometry{
- constructor(renderer,client,settings){this.renderer=renderer;this.client=client;this.settings=settings;this.pending=new Map();this.running=false;this.scheduled=false;this.closed=false;this.fit=null;this.shapes=new FittingShapeCache();this.materials=new FittingMaterialPool();this.stats={worker:0,local:0,discarded:0,workerShapes:0,reused:0,shapeKeyMs:0,geometryAwaitMs:0,geometryQueueMs:0,geometryComputeMs:0,geometryPostMs:0,geometryReplyMs:0,meshConstructionMs:0,rootAttachmentMs:0,publicationYieldMs:0,publicationYields:0};}
+ constructor(renderer,client,settings){this.renderer=renderer;this.client=client;this.settings=settings;this.pending=new Map();this.running=false;this.scheduled=false;this.closed=false;this.generation=0;this.fit=null;this.shapes=new FittingShapeCache();this.materials=new FittingMaterialPool();this.stats={worker:0,local:0,discarded:0,workerShapes:0,reused:0,shapeKeyMs:0,geometryAwaitMs:0,geometryQueueMs:0,geometryComputeMs:0,geometryPostMs:0,geometryReplyMs:0,meshConstructionMs:0,rootAttachmentMs:0,publicationYieldMs:0,publicationYields:0};}
  accept(comp,domain){
   if(this.closed||this.renderer._visualProfile!=='3d'||domain.name!=='piping'||!workerGeometryType(comp)||this.settings?.get().liveGeometryWorkers===0)return false;
   this.pending.set(comp.id,{comp,domain});this.renderer._compIndex.set(comp.id,comp);this.schedule();return true;
  }
  schedule(){if(this.running||this.scheduled||this.closed)return;this.scheduled=true;queueMicrotask(()=>{this.scheduled=false;this.drain();});}
  cancel(id){return this.pending.delete(id);}
- clear(){this.pending.clear();this.fit=null;this.shapes.clear();}
+ clear(){this.generation++;this.pending.clear();this.fit=null;this.shapes.clear();}
  markFit(){if(!this.pending.size)return;const revision=new EngineeringCameraRevision();revision.capture(this.renderer._camera);this.fit=revision;}
  current(entry){return !this.closed&&this.pending.get(entry.comp.id)===entry&&this.renderer._compIndex.get(entry.comp.id)===entry.comp&&this.renderer._visualProfile==='3d'&&!this.renderer._isCadMode;}
  publish(entry,geometry,origin,warning){
@@ -53,8 +53,9 @@ export class LiveFittingGeometry{
      if(!group){group={key,component:shape?.component||entry.comp,entries:[]};groups.set(groupKey,group);byId.set(group.component.id,group);this.shapes.misses++;}
      group.entries.push({entry,origin:shape?.origin});
     }
-    let awaiting=performance.now();
-    try{if(groups.size)for await(const batch of this.client.batches([...groups.values()].map(g=>g.component),{render:true,visible:true,isCurrent:()=>!this.closed,policy})){
+    let awaiting=performance.now();const generation=this.generation;
+    try{if(groups.size)for await(const batch of this.client.batches([...groups.values()].map(g=>g.component),{render:true,visible:true,isCurrent:()=>!this.closed&&this.generation===generation,policy})){
+     if(this.generation!==generation||this.closed)break;
      const arrived=performance.now();this.stats.geometryAwaitMs+=arrived-awaiting;sliceStart=arrived;
      const timing=batch.timing;if(timing){this.stats.geometryQueueMs+=timing.queueMs??0;this.stats.geometryComputeMs+=timing.workerMs??0;this.stats.geometryPostMs+=timing.postMs??0;this.stats.geometryReplyMs+=timing.replyDelayMs??0;}
      const records=new Map((batch.records||[]).map(r=>[r.id,r]));

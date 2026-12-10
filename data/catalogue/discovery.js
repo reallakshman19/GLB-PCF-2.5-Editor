@@ -18,7 +18,7 @@ export function contextCompatibility(row,attrs={}){
  return {conflicts,unknown,matches};
 }
 export function createDiscoveryIndex(rows){
- const entries=rows.map(row=>({row,text:discoveryText([row.component,row.subtype,row.id,row.standard,row.nominalNps?'NPS '+row.nominalNps:'',row.size?'DN '+row.size:'',row.rating?'CL '+row.rating:'',row.schedule?'SCH '+row.schedule:'',row.endType,row.facing,row.branchSize,row.angle].filter(Boolean).join(' '))}));
+ const entries=rows.map(row=>({row,text:discoveryText([row.component,row.subtype,row.id,row.standard,row.nominalNps?'NPS '+row.nominalNps:'',row.size?'DN '+row.size:'',row.rating?'CL '+row.rating:'',row.schedule?'SCH '+row.schedule:'',row.endType,row.facing,row.branchSize,row.angle,row.materialGrade].filter(Boolean).join(' '))}));
  return ({text='',size='',subtype='',context={},compatibleOnly=false,facets={}}={})=>{
   const tokens=discoveryText(text).split(' ').filter(Boolean),exactTokens=new Set(['WN','SO','LR','SR','BW','RF','RTJ','DN','NPS','CL','SCH','CONCENTRIC','ECCENTRIC']);
   return entries.filter(e=>nominalMatches(size,e.row)&&(!subtype||e.row.subtype===subtype)&&Object.entries(facets).every(([k,v])=>!v||key(e.row[k])===key(v))&&tokens.every(t=>/^\d/.test(t)||exactTokens.has(t)?e.text.split(' ').includes(t):e.text.includes(t)))

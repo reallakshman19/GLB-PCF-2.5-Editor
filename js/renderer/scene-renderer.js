@@ -179,7 +179,7 @@ export class SceneRenderer {
     }
     const changed = removed > 0 || updatedCount > 0 || addedCount > 0;
     if(changed&&this._activeHeatmapField!=='none'&&this._pipeBatches.size)this._pipeBatches.setHeatmap(this._activeHeatmapField,this._lastComponents);
-    if(changed&&this._selectedEntityIds?.length){const ids=new Set(this._selectedEntityIds);if(updated.some(c=>ids.has(c.id))||added.some(c=>ids.has(c.id))||removedIds.some(id=>ids.has(id)))this.highlightEntityIds(this._selectedEntityIds.filter(id=>!removedIds.includes(id)));}
+    if(changed&&this._selectedEntityIds?.length){const ids=new Set(this._selectedEntityIds);if(updated.some(c=>ids.has(c.id))||added.some(c=>ids.has(c.id))||removedIds.some(id=>ids.has(id))){const removedSet=new Set(removedIds);this.highlightEntityIds(this._selectedEntityIds.filter(id=>!removedSet.has(id)));}}
     if (changed && options.autoFit) this.fitAll();
     return { added: addedCount, updated: updatedCount, removed, changed };
   }
@@ -322,7 +322,7 @@ export class SceneRenderer {
   clearReferenceGLB(){this._glbReference.clear();}
   clear({keepReference=false}={}) {
     this._liveFittings?.clear();
-    if(keepReference)this._glbReference.detach();else this._glbReference.clear();
+    if(keepReference)this._glbReference.detach();else{this._glbReference.clear();this._lastComponents=null;this._lastDomain=null;this._lastCadModel=null;}
     this._renderDirty=true;this._lastHudPreviewState=null;this._pipeBatches.clear();this._hoverHighlighter?.clear();
     this._highlighter?.clear();this._labelPublication.clear(root=>this._disposeObjectTree(root));
     [this._meshGroup, this._labelGroup, this._symbolGroup, this._previewGroup].forEach((group) => {

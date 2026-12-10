@@ -9,7 +9,7 @@ function escapeCsvValue(value) {
 export function exportMasterDbCsv(rows = []) {
   const visible = rows.map(toVisibleRow);
   const headers = [
-    'Component', 'Subtype', 'Size', 'Rating', 'Schedule', 'EndType', 'Facing',
+    'Component', 'Subtype', 'Size', 'Rating', 'Schedule', 'EndType', 'Facing', 'MaterialGrade',
     'Angle', 'RadiusType', 'CenterToEnd', 'TangentLength', 'RunSize', 'BranchSize',
     'RunCenterToEnd', 'BranchCenterToEnd', 'Standard', 'BoreType', 'Revision',
     'DatasetVersion', 'Source', 'Length', 'Weight',

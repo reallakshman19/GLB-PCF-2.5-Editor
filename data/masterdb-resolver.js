@@ -57,10 +57,10 @@ export function createMasterDbResolver(store) {
     // catalogue row is not evidence that the row is dimensionally compatible.
     const exact = ranked.filter(row => row.warnings.length === 0
       && (!query.recordId || row.record.id === query.recordId));
-    const identityFields = ['subtype', 'size', 'rating', 'schedule', 'endType', 'facing', 'angle', 'branchSize'];
+    const identityFields = ['subtype', 'size', 'rating', 'schedule', 'endType', 'facing', 'angle', 'branchSize', 'materialGrade'];
     const complete = row => query.recordId || (normalized.size &&
       identityFields.every(key => row.record[key] == null || row.record[key] === ''
-        || normalized[key] === row.record[key]));
+        || (key==='materialGrade'?normalized[key]===String(row.record[key]).trim().toUpperCase():normalized[key]===row.record[key])));
     const chosen = exact.length === 1 && complete(exact[0]) ? exact[0] : null;
     const warnings = chosen ? [] : exact.length > 1
       ? ['AMBIGUOUS_MATCH']

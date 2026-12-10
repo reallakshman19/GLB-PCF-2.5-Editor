@@ -9,8 +9,9 @@ export function buildEngineeringExportGraph({sourceGraph=null,sourceComponents=[
  const extras=sourceComponents.filter(c=>!sourceGraph?.components?.[c.id]);
  const graph=sourceGraph?structuredClone(sourceGraph):null;
  const used=new Set(Object.keys(graph?.components||{}));
+ const remap=new Map();
  const entries=[...extras,...authored].map(c=>{
-  let id=String(c.id),n=0;while(used.has(id))id=String(c.id)+':engineering:'+ ++n;used.add(id);
+  let id=String(c.id),n=0;while(used.has(id))id=String(c.id)+':engineering:'+ ++n;used.add(id);remap.set(String(c.id),id);
   const attributes={...c.attributes};
   if(c.metadata?.restraints?.length)attributes['ENGINEERING-RESTRAINTS']=JSON.stringify(c.metadata.restraints);
   if(c.metadata?.ports)attributes['ENGINEERING-PORTS']=JSON.stringify(c.metadata.ports);
@@ -19,6 +20,7 @@ export function buildEngineeringExportGraph({sourceGraph=null,sourceComponents=[
   if(c.type==='SUPPORT'&&attributes['SUPPORT-KIND'])attributes.SUPPORT_KIND=attributes['SUPPORT-KIND'];
   return {...c,id,attributes};
  });
+ for(const c of entries){const g=c.geometry;if(!g?.equipmentJoint&&!g?.equipmentJoints)continue;const joint=j=>({...j,shellId:remap.get(j.shellId)||j.shellId,nozzleId:remap.get(j.nozzleId)||j.nozzleId});c.geometry={...g,...(g.equipmentJoint?{equipmentJoint:joint(g.equipmentJoint)}:{}),...(g.equipmentJoints?{equipmentJoints:g.equipmentJoints.map(joint)}:{})};}
  const added=pcfComponentsToCeg(entries,{name:graph?'Authored engineering':'Engineering export',graphOnly:true}).graph;
  // No imported envelope means these anchors and components already belong
  // exclusively to this export. Avoid a duplicate graph and renderer projection.

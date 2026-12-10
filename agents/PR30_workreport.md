@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | Stage 31 candidate based on verified 3a0330f791a8310a9f5176fd712d44cfee251d5c; exact new SHA is the PR head carrying this report |
+| Current HEAD | Stage32 candidate based on verified 8c9c6b86c50a718de05d547f51150f49b18e2096; exact SHA is PR head carrying this report |
 | PR status | Draft OPEN |
-| Current stage | 31 — Owner-approved IR production continuation |
-| Last completed stage | 30 — producer exact-head workflows success, independent targeted source MCDA recorded |
-| Engineering status | Stage 31 bounded increment implemented; isolated kernel falsifiers executed, integrated CI pending |
-| Exact next action | Verify exact Stage31 CI; expand multi-nozzle topology and native cases; no merge |
+| Current stage | 32 — separated multi-nozzle geometry, native ownership, catalogue persistence and lifecycle |
+| Last completed stage | 31 — isolated geometry and Linux runtime passed; 3/4 workflows passed; Windows WebGL running at reconciliation |
+| Engineering status | Stage32 production increment; isolated physical/native descriptor and endpoint-index experiments executed; CI pending |
+| Exact next action | Verify Stage32 workflows; extend same-station/oblique geometry, native reader replay and mixed-model measurements; no merge |
 ### Handover in 60 seconds
-Owner approved Stage 2 MCDA tasks A/B/C. Role changed from scoped reviewer to contributor; Stage 1 and Stage 2 Drive records remain unchanged; this increment is self-assessed. Single radial shell/nozzle pair now has separate actual through-bore and saddle-trimmed closed mesh projections, unknown/stale or multiple-nozzle cases remain explicit warnings. Connected fitting dispatch covers other linked ports of the same route, unknown compatibility is advisory, grade-aware catalogue resolution and changed multi-route preview are extended. Highest risk: native export and real renderer integration plus multiple openings. Exact next action: run integrated CI, then expand equipment topology and original-source/native falsifiers. No merge.
+Owner approved continuing A/B/C. Stage31 Linux runtime and CAD/Phase/Deploy succeeded; Windows D-drive Chromium running at last check. Stage32 supports multiple axially separated radial nozzle bores, true shell/neck ownership and conservative overlap/missing-wall warnings without suppressing unrelated valid openings. Native geometry view rechecks both owner records and actual XYZ; catalogue grade UI/CSV/JSON and match identity wired; connected endpoint compatibility indexed; document clear releases renderer snapshot and stale worker generation. Highest risk: same-station/oblique trim, actual native external-reader and large renderer workloads. Next: integrated CI and production closure. No merge; reviewer contributor scope self-assessed.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -63,6 +63,10 @@ Protect correct component physical sizes and connections while reducing designer
 | Stage31 physical radial joint | P0 | IMPLEMENTED | 31 | Isolated closed mesh/ray/rotation/stale/unknown checks; actual browser/native not run |
 | Stage31 catalogue authority | P0 | IMPLEMENTED | 31 | Explicit source grade and exact grade requested; integrated tests pending |
 | Stage31 network and preview | P0 | IMPLEMENTED | 31 | Broader network dispatch, advisory unknown compatibility, all affected route preview; tests pending |
+
+| Stage32 multiple radial openings | P0 | IMPLEMENTED | 32 | Three bore rays, closed shell/neck, rotation and unaffected valid openings tested |
+| Stage32 native and catalogue authority | P0 | IMPLEMENTED | 32 | Stale native face challenge executed; UI/CSV/JSON and external readers pending integrated CI |
+| Stage32 resource ownership and link indexing | P1 | IMPLEMENTED | 32 | 10k/50k/100k endpoint-link differential; renderer generation/retention runtime pending |
 
 ## 3. Engineering Item Register
 | ID | Type | Priority | Status | Summary | Current PR? |
@@ -386,3 +390,14 @@ Source: Stage 1 https://docs.google.com/document/d/1n6LXPxobdaeDneOgQWg2gld4bZs5
 | RISK-IR31-05 | P0 | INVESTIGATING | Multiple/nozzle-overlapping openings, oblique equipment joints, full native roundtrips and independent source CSV/edition coverage not completed; no fabricated geometry. |
 | RISK-IR31-06 | P1 | INVESTIGATING | Full renderer resource/performance targets and synchronized editable workspace remain unmeasured. |
 Isolated actual new geometry kernel checks passed in execution environment; no full local Git checkout (DNS resolution failure), browser or external native execution; authored five targeted node tests not yet integrated-run. Full CI and source-native evidence pending, no qualification gates. Next: finish physical multi-opening ownership and network tests; complete native/source reconciliation; measured renderer and UI optimization. Keep 80/15/5 effort focus. No merge.
+
+## Stage 32 — A/B/C production continuation
+| ID | Priority | Status | Evidence |
+|---|---|---|---|
+| IMP-IR32-01 | P0 | IMPLEMENTED | Multiple conservative nonoverlapping axial nozzle footprints, real radial bore and saddle geometry, closed oriented shell/neck, rotation and unaffected-opening contrasts |
+| IMP-IR32-02 | P0 | IMPLEMENTED | Native descriptor pair checked against IDs, actual dimensions and XYZ. A moved face removes only stale projection; export remaps owner IDs on collision. |
+| IMP-IR32-03 | P0 | IMPLEMENTED | Grade UI/search, override schema, edit, CSV/JSON and exact match identity; no inferred grade. |
+| IMP-IR32-04 | P1 | IMPLEMENTED | Explicit endpoint adjacency index; document clear releases snapshot, worker generation invalidates stale batches, selection removal uses Set. |
+| RISK-IR32-05 | P0 | INVESTIGATING | Same-station or oblique openings unsupported, overlapping axial bands unresolved, no weld qualification; external native/source bytes still needed. |
+| RISK-IR32-06 | P1 | INVESTIGATING | Integrated runtime, full renderer workload, actual UI and multiview measurements pending. |
+Isolated actual candidate functions: three open bores, three closed nozzle meshes; shell volume 0.18388633473379118 m³; rigidly rotated volume 0.18388633473379118 m³; single-hole 0.18409461348173212 m³; ray hits [{"id":"N1","near":0,"off":2},{"id":"N2","near":0,"off":2},{"id":"N3","near":0,"off":2}]. Unknown wall, overlaps and stale native face preserve unaffected geometry. Previous isolated differential timing for exact new index versus previous scan: 10k links old 40/39/42 ms vs 15/11/9; 50k 210/238/219 vs 85/63/64; 100k 370/412/406 vs 144/177/148; each reached the same 11 endpoints. These are constructed explicit-link workloads, not full app benchmarks. Five integration tests authored; actual CI pending. No qualification infrastructure or merge. Next A/B/C closure as in Stage31 roadmap; 80/15/5 priority, actual effort split unmeasured.

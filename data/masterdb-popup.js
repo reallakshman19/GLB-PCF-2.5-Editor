@@ -26,6 +26,7 @@ function fieldPatchFromVisible(col, value) {
     Schedule: 'schedule',
     EndType: 'endType',
     Facing: 'facing',
+    MaterialGrade: 'materialGrade',
     Angle: 'angle',
     RadiusType: 'radiusType',
     CenterToEnd: 'centerToEnd',
