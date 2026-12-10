@@ -16,7 +16,10 @@ export function nativeDrawingWitness(doc){
   // Non-default line thickness or invisible geometry must not be ignored.
   if(e.source.rawTags.some(t=>[39,60].includes(t.code)&&Number(t.value)!==0))return null;
   const attrs=e.type==='MESH'?[a.meshVersion,a.blendCrease,a.subdivisionLevel]:[];
-  hashes.push(drawingWitness(JSON.stringify([e.type,e.layerId,e.style,g,attrs])));
+  // ezdxf writes absent crease weights as explicit zero per edge. These
+  // are geometrically equivalent; preserve any nonzero crease exactly.
+  const geometry=e.type==='MESH'&&g.creases.every(v=>v===0)?{...g,creases:[]}:g;
+  hashes.push(drawingWitness(JSON.stringify([e.type,e.layerId,e.style,geometry,attrs])));
  }
  // Only generated LINE/MESH geometry is supported by this equivalence
  // policy; unknown or additional entities never disappear into a restore.

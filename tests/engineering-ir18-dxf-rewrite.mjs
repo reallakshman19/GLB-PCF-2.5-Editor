@@ -8,7 +8,7 @@ for(const {name,model} of cases){
  assert.deepEqual(result.project?.model,model,name+': '+result.warnings.join('; '));
  console.log('IR18_EXTERNAL_REWRITE '+JSON.stringify({name,result:'PASS',warnings:result.warnings}));
 }
-for(const name of ['changed-geometry','changed-units','added-line','changed-layer','stripped-record']){
+for(const name of ['changed-geometry','changed-crease','changed-units','added-line','changed-layer','stripped-record']){
  const result=readEngineeringDxfProject(readFileSync(join(dir,name+'.dxf'),'utf8'));
  assert.equal(result.project,null,name);console.log('IR18_EXTERNAL_REWRITE '+JSON.stringify({name,result:'PASS',warnings:result.warnings}));
 }

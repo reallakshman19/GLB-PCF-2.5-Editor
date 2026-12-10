@@ -7,7 +7,7 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | f5f998255efa92fc4562f67d35acea473f7c070a (verified parent; new candidate follows PR metadata) |
+| Current HEAD | 29e7b6be9faf9a0faf555c2d1db06a5652eb8dee (verified parent; new candidate follows PR metadata) |
 | PR status | Draft OPEN |
 | Current stage | 18 — elevation authority, native DXF rewrite equivalence and branched-loop scalability |
 | Last completed stage | 17 — 4/4 CI, 746/746 Linux, 3/3 actual worker formats, 24/24 native assertions, 2/2 DXF UI opens |
@@ -234,3 +234,5 @@ Stage17 f5f9982 all 4 workflows success; Windows job 149136328427 IR17_DXF_UI 2/
 | IMP-IR18-03 | IMPLEMENTED | Actual constraint solver branch/loop benchmark 10k/50k/100k, 2 samples each, explicit linked root, protected endpoint, positive spans, transverse residual; process RSS sampled, not GPU. |
 | RISK-IR18-04 | INVESTIGATING | Native witness parsing overhead, full mixed browser model, per-worker GPU memory, physical grade authentication and complete unknown-datum propagation remain. |
 Falsifiers authored: explicit datum versus absent, incompatible horizontal elevation, external geometry changed while metadata survives; general native harmless rewrite and branched-loop residual/connection. Exact candidate execution pending. No merge, existing WBS and workreport retained, self-review.
+
+Stage18 initial Linux job 149147039313: 285+388=673/673, all 8 elevation tests PASS; independent rewrite test failed at eccentric-fixed. Reproduced with local ezdxf 1.4.4 on native MESH: absent crease list (95/0) becomes one explicit zero group 140 per edge (95/edge count), equivalent smooth geometry. Canonicalize zero-only crease array, preserve nonzero values; add actual nonzero crease edit falsifier. No tolerance relaxation, no new gate. Exact candidate rerun pending; remaining branch/loop cases were skipped in failed initial job.

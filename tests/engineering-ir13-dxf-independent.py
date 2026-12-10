@@ -73,6 +73,7 @@ for case in json.loads((root/'ledger.json').read_text()):
     doc.saveas(root/(case['name']+'.rewrite.dxf'))
     if case['name']=='eccentric-fixed':
         changed=ezdxf.readfile(root/(case['name']+'.dxf'));changed.modelspace().query('MESH')[0].translate(1,0,0);changed.saveas(root/'changed-geometry.dxf')
+        changed=ezdxf.readfile(root/(case['name']+'.dxf'));mesh=changed.modelspace().query('MESH')[0];mesh.creases=[1.0]+[0.0]*(len(mesh.edges)-1);changed.saveas(root/'changed-crease.dxf')
         changed=ezdxf.readfile(root/(case['name']+'.dxf'));changed.units=1;changed.saveas(root/'changed-units.dxf')
         changed=ezdxf.readfile(root/(case['name']+'.dxf'));changed.modelspace().add_line((1,2,3),(4,5,6));changed.saveas(root/'added-line.dxf')
         changed=ezdxf.readfile(root/(case['name']+'.dxf'));changed.modelspace().query('MESH')[0].dxf.layer='OTHER';changed.saveas(root/'changed-layer.dxf')
