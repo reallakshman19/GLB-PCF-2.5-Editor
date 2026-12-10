@@ -32,7 +32,9 @@ export function renderDesignerProperties(container,component,engine,{isCurrent,o
   form.onsubmit=async event=>{
    event.preventDefault();if(!isCurrent())return;
    const changed=fields.filter(f=>f.input.value!==f.original);if(!changed.length){status.textContent='No changes';return;}
-   const commands=changed.map(f=>createCommand(CommandTypes.SET_ENGINEERING_PROPERTY,{routeId:t.routeId,...(t.id?{id:t.id}:{segmentId:t.segmentId}),key:f.key,value:f.input.value||null},{source:'designer-properties'}));
+   const command=(key,value)=>createCommand(CommandTypes.SET_ENGINEERING_PROPERTY,{routeId:t.routeId,...(t.id?{id:t.id}:{segmentId:t.segmentId}),key,value},{source:'designer-properties'});
+   const commands=changed.map(f=>command(f.key,f.input.value||null));
+   const material=changed.find(f=>f.key==='material');if(material){const record=(engine.getState().model.materials||[]).find(m=>m.id===material.input.value);if(record){commands.push(command('materialDensityKgM3',record.densityKgM3??null),command('materialDensitySource',record.source||null));}}
    try{const r=await engine.executePrepared(commands,{isCurrent});if(r&&isCurrent())onChange();}catch(e){status.textContent=e.message;}
   };
   root.append(form);
