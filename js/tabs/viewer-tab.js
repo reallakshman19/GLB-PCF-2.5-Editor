@@ -22,6 +22,9 @@ import { createCommand } from '../../editor/command-types.js';
 import { createHudOrchestrator } from '../../hud/hud-orchestrator.js';
 import { createHudCadBridge } from '../../hud/hud-cad-bridge.js';
 import { createMasterDbStore } from '../../data/masterdb-store.js';
+import {createDesignerCatalogue} from '../ui/designer-catalogue.js';
+import {renderDesignerProperties,propertyDetails} from '../ui/designer-properties.js';
+import {installDesignerInteractions} from '../ui/designer-interaction.js';
 import { createCatalogueLibrary, createDesignerCatalogueResolver } from '../../data/catalogue/library.js';
 import { createMasterDbPopup } from '../../data/masterdb-popup.js';
 import { initMacroTerminal } from '../../macro/macro-terminal.js';
@@ -44,7 +47,7 @@ let _resizeObserver = null;
 let _routeSpatial = null, _engineeringScheduler = null, _engineeringWorkspace = null;
 let _disposeFittingPolicy=null,_engineeringGeometry=null;
 let _viewerUiStore = null, _viewerUiBindings = null, _routeEngine = null, _hudApi = null, _cadHudBridge = null;
-let _masterDbStore = null, _masterDbResolver = null, _masterDbPopup = null, _macroTerminalApi = null;
+let _designerCatalogue=null,_disposeDesignerInteractions=null,_masterDbStore = null, _masterDbResolver = null, _masterDbPopup = null, _macroTerminalApi = null;
 let _cegGraph = null, _routeRenderSnapshot = new RouteGroupReconciler(), _autoFitEnabled = false;
 
 function _exposeSceneRenderer(renderer) { if (typeof window !== 'undefined') window._sceneRenderer = renderer; }
@@ -103,14 +106,16 @@ function openComponentPanel(component, mesh = null) {
   if (_cad.syncPanel(component, mesh, sidePanel)) return;
   if (!component) { clearPanel(sidePanel); return; }
   const domain = getDomain();
-  renderPanel(domain?.getInfoPanelSections?.(component) || [], sidePanel);
+  const opened=new Set([...sidePanel.querySelectorAll('details[open]>summary')].map(n=>n.textContent));
   const engine=_routeEngine,id=component.id;
   const editOptions={querySpatial:(point,opts)=>_routeSpatial?.query(point,opts),
     isCurrent:()=>_routeEngine===engine&&_selectedComponent?.id===id&&!_cad.hasDocument(),
     onChange:()=>{if(_selectedComponent?.id===id)openComponentPanel(_selectedComponent);}
   };
-  appendEngineeringPropertyEditor(sidePanel,component,engine,editOptions);
-  appendEngineeringAttachmentEditor(sidePanel,component,engine,editOptions);
+  renderDesignerProperties(sidePanel,component,engine,{...editOptions,onCatalogue:type=>_designerCatalogue?.open(type)});
+  const geometry=propertyDetails('Geometry and source data'),advanced=propertyDetails('Advanced engineering properties'),network=propertyDetails('Connections and component operations');
+  const info=document.createElement('div');renderPanel(domain?.getInfoPanelSections?.(component)||[],info);geometry.append(info);appendEngineeringPropertyEditor(advanced,component,engine,editOptions);appendEngineeringAttachmentEditor(network,component,engine,editOptions);
+  for(const d of [geometry,advanced,network])if(d.children.length>1){d.open=opened.has(d.querySelector('summary').textContent);sidePanel.append(d);}
 }
 function selectComponent(component, mesh = null, reason = 'select-component') {
   _selectedComponent = component || null;
@@ -121,23 +126,9 @@ function selectComponent(component, mesh = null, reason = 'select-component') {
   if(_cad.hasDocument())_cad.syncSelection(_selectedComponentId);
   emit('component-selected', { id: _selectedComponentId, comp: _selectedComponent, component: _selectedComponent, mesh: mesh || null, reason, at: Date.now() });
 }
-function handleScenePick(ev) {
-  if (!_sceneRenderer || _cad.hasDocument?.()) return;
-  if (ev.target?.closest?.('.hud-overlay')) return;
-  const hudMode = _hudApi?.getState?.()?.mode;
-  if (hudMode && hudMode !== 'idle') return;
-  if (_cad.shouldSuppressCanvasClick?.()) return;
-  if (_cad.isAnyToolActive()) return;
-  const container = byId(VIEWER_UI_IDS.canvas);
-  if (!container) return;
-  const rect = container.getBoundingClientRect();
-  if (!rect.width || !rect.height) return;
-  const ndcX = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
-  const ndcY = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
-  const hit = _sceneRenderer.pick(ndcX, ndcY);
-  if (!hit?.comp) { selectComponent(null, null, 'pick-empty'); return; }
-  selectComponent(hit.comp, hit.mesh, 'pick');
-}
+function showInspector(){_viewerUiStore?.dispatch({type:VIEWER_UI_ACTIONS.setPanelVisibility,panelKey:'inspector',open:true});}
+function canDesignerPick(){const mode=_hudApi?.getState?.()?.mode;return Boolean(_sceneRenderer&&!_cad.hasDocument()&&!_cad.isAnyToolActive()&&!_cad.shouldSuppressCanvasClick?.()&&(!mode||mode==='idle'));}
+function pickDesigner(ev){const rect=byId(VIEWER_UI_IDS.canvas)?.getBoundingClientRect();if(!rect?.width||!rect.height)return null;return _sceneRenderer?.pick(((ev.clientX-rect.left)/rect.width)*2-1,1-((ev.clientY-rect.top)/rect.height)*2);}
 async function openTextModel(textOrBytes, sourceName = 'text-model') {
   const domain = getDomain();
   if (!domain) throw new Error('No active domain registered');
@@ -282,7 +273,7 @@ function buildViewerUiBindingsConfig() {
       });
       setViewerStatus(res.ok ? 'UXML download requested (scene.uxml)' : res.message, res.ok ? 'ok' : 'error');
     },
-    onOpenMasterDb: () => _masterDbPopup?.open?.(),
+    onOpenMasterDb: () => _designerCatalogue?.open(),
     onShowHudLineMode: () => (ensureCadWorkspace() ? _cad.activateDraftTool('line') : _hudApi?.showLineMode?.()),
     onShowHudPolylineMode: () => (ensureCadWorkspace() ? _cad.activateDraftTool('polyline') : _hudApi?.showPolylineMode?.()),
     onShowHudRectangleMode: () => (ensureCadWorkspace() ? _cad.activateDraftTool('rectangle') : _hudApi?.showPolylineMode?.()),
@@ -344,7 +335,7 @@ function onNonCadKeyDown(ev) {
 function destroyViewerTab() {
   if (typeof window !== 'undefined') window.removeEventListener('keydown', onNonCadKeyDown);
   const container = byId(VIEWER_UI_IDS.canvas);
-  if (container) container.removeEventListener('click', handleScenePick);
+  _disposeDesignerInteractions?.();_disposeDesignerInteractions=null;_designerCatalogue?.destroy();_designerCatalogue=null;
   if (_resizeObserver && container) _resizeObserver.unobserve(container);
   if (_resizeObserver) _resizeObserver.disconnect();
   _resizeObserver = null;
@@ -419,11 +410,11 @@ export function getViewerShellApi() {
     showHudLineMode: () => _hudApi?.showLineMode?.(),
     showHudPolylineMode: () => _hudApi?.showPolylineMode?.(),
     showHudSplineMode: () => _hudApi?.showSplineMode?.(),
-    showHudInsertMode: (component) => _hudApi?.showInsertMode?.(component),
+    showHudInsertMode: (component,record=null) => _hudApi?.showInsertMode?.(component,record),
     activateModifyTool: (tool) => _hudApi?.activateModifyTool?.(tool),
     getMasterDbState: () => _masterDbStore?.getState?.() || null,
-    openMasterDb: () => _masterDbPopup?.open?.(),
-    closeMasterDb: () => _masterDbPopup?.close?.(),
+    openMasterDb: () => _designerCatalogue?.open(),
+    closeMasterDb: () => {_designerCatalogue?.close();_masterDbPopup?.close?.();},
     prepareCatalogue: (component) => _masterDbResolver?.prepare(component),
     resolveComponent: (query) => {
       const result = _masterDbResolver?.resolveComponent?.(query) || null;
@@ -463,7 +454,7 @@ export function initViewerTab() {
     setActiveToolUi: (tool) => _viewerUiStore?.dispatch({ type: VIEWER_UI_ACTIONS.setActiveTool, tool: tool || null }),
     clearActiveToolUi: () => _viewerUiStore?.dispatch({ type: VIEWER_UI_ACTIONS.setActiveTool, tool: null }),
     syncEscModeUi: (mode) => _viewerUiStore?.dispatch({ type: VIEWER_UI_ACTIONS.toggleEscMode, mode }),
-    isMasterDbOpen: () => Boolean(_masterDbPopup?.isOpen?.()),
+    showInspector,isMasterDbOpen: () => Boolean(_designerCatalogue?.isOpen()||_masterDbPopup?.isOpen?.()),
     closeMasterDb: () => _masterDbPopup?.close?.(),
     syncCadHud: (prompt, tool = null, options = {}) => { _hudApi?.setCadStatus?.(prompt, tool); _cadHudBridge?.sync?.(options); },
     syncDraftAidUi: (kind, enabled, extra = {}) => {
@@ -510,6 +501,7 @@ export function initViewerTab() {
   _masterDbStore = createMasterDbStore();
   _masterDbResolver = createDesignerCatalogueResolver(_masterDbStore,createCatalogueLibrary());
   _masterDbPopup = createMasterDbPopup({ store: _masterDbStore, container: document.body });
+  _designerCatalogue=createDesignerCatalogue({library:_masterDbResolver.library,getSelected:getSelectedComponent,openOverrides:()=>_masterDbPopup?.open?.(),onInsert:record=>{if(_cad.hasDocument())setViewerStatus('Native CAD drawing retained; use Piping 2.5D to insert a piping component','active');else _hudApi?.showInsertMode?.(record.component,record);}});
   _masterDbStore.subscribe((state) => {
     emit('debug:trace', { scope: 'masterdb', event: 'STATE_CHANGE', ok: true, timestamp: Date.now(), details: { rowCount: (state.rows || []).length, open: Boolean(state.open), dirty: Boolean(state.dirty), lastResolution: state.lastResolution || null } });
   });
@@ -530,7 +522,7 @@ export function initViewerTab() {
   _exposeSceneRenderer(_sceneRenderer);
   if (sidePanel) clearPanel(sidePanel);
   setViewerStatus('Viewer ready', 'idle');
-  container.addEventListener('click', handleScenePick);
+  _disposeDesignerInteractions=installDesignerInteractions(container,{canPick:canDesignerPick,pick:pickDesigner,select:selectComponent,showInspector,getSelected:getSelectedComponent,onCatalogue:type=>_designerCatalogue?.open(type),onInsert:type=>_hudApi?.showInsertMode?.(type),onDelete:deleteSelectedRouteComponent,onFit:()=>_sceneRenderer?.fitAll?.()});
   if (typeof window !== 'undefined') {
     window.removeEventListener('keydown', onNonCadKeyDown);
     window.addEventListener('keydown', onNonCadKeyDown);
