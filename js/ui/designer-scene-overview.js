@@ -33,9 +33,11 @@ export function sceneProjection(rows,view,width,height,pad=10){
  return data.map(r=>({row:r.row,points:r.points.map(([x,y])=>[width/2+(x-cx)*scale,height/2-(y-cy)*scale])}));
 }
 function refineSceneHits(entries,x,y,radius){
- const hits=new Map();for(const {item:r,order} of entries){const [[a,b],[c,d]]=r.points,dx=c-a,dy=d-b,l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/l)):0,dist=(x-a-t*dx)**2+(y-b-t*dy)**2;if(dist>radius*radius)continue;const key=sceneRowKey(r.row),old=hits.get(key);if(!old)hits.set(key,{row:r.row,dist,first:order,best:order});else{old.first=Math.min(old.first,order);if(dist<old.dist||dist===old.dist&&order<old.best){old.row=r.row;old.dist=dist;old.best=order;}}}return [...hits.values()].sort((a,b)=>a.dist-b.dist||a.first-b.first).map(h=>h.row);
+ const hits=new Map();for(const {item:r,order} of entries){const [[a,b],[c,d]]=r.points,dx=c-a,dy=d-b,l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/l)):0,dist=(x-a-t*dx)**2+(y-b-t*dy)**2;if(!(dist<=radius*radius))continue;const key=sceneRowKey(r.row),old=hits.get(key);if(!old)hits.set(key,{row:r.row,dist,first:order,best:order});else{old.first=Math.min(old.first,order);if(dist<old.dist||dist===old.dist&&order<old.best){old.row=r.row;old.dist=dist;old.best=order;}}}return [...hits.values()].sort((a,b)=>a.dist-b.dist||a.first-b.first).map(h=>h.row);
 }
-export function scenePickCandidates(rows,x,y,radius){return refineSceneHits(rows.map((item,order)=>({item,order})),x,y,radius);}
+export function scenePickCandidates(rows,x,y,radius){
+ const hits=new Map();for(const r of rows){const [[a,b],[c,d]]=r.points,dx=c-a,dy=d-b,l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/l)):0,dist=(x-a-t*dx)**2+(y-b-t*dy)**2,key=sceneRowKey(r.row);if(dist<=radius*radius&&(!hits.has(key)||dist<hits.get(key).dist))hits.set(key,{row:r.row,dist});}return [...hits.values()].sort((a,b)=>a.dist-b.dist).map(h=>h.row);
+}
 export function createScenePicker(items){
  const tree=new SpatialIndex2D();tree.load(items.map((item,order)=>{const [[a,b],[c,d]]=item.points;return {minX:Math.min(a,c),minY:Math.min(b,d),maxX:Math.max(a,c),maxY:Math.max(b,d),item,order};}));
  return (x,y,radius)=>{if(![x,y,radius].every(Number.isFinite)||radius<0)return [];const candidates=tree.search({minX:x-radius,minY:y-radius,maxX:x+radius,maxY:y+radius});return refineSceneHits(candidates,x,y,radius);};

@@ -7,7 +7,7 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | Stage45 candidate based on 2c7051babee909dd8cf1b09e335768638ecad499; exact SHA is PR head carrying report |
+| Current HEAD | Stage45 candidate based on 2c7051babee909dd8cf1b09e335768638ecad499; corrected parity reference follows 846c63a8270406c7ab00a6c8ac74bd725510344b; exact SHA is PR head carrying report |
 | PR status | Draft OPEN |
 | Current stage | 45 — downstream physical port consistency, shell-wide reseat, dense overlap navigation |
 | Last completed stage | 44 — 4/4 exact-head workflows passed; 850 Node tests, 18 spatial cases, 6 nozzle mesh cases, 12 browser journeys |
@@ -482,3 +482,5 @@ Stage43 exact parent a9f88a4f15595f21f0975b078d11bc447426f2b5 verified 4/4 workf
 
 ## Stage45 — connected physical authority and dense designer operation
 Parent 2c7051babee909dd8cf1b09e335768638ecad499 verified all four workflows; 850 Node tests, 18 spatial cases, six independent nozzle exports and 12 linked browser journeys. Stage45 extends shared rigid translation with explicit physical port before/after congruence validation, adds batch shell nozzle reseat (unchanged faces/refs), and indexed exact hit refinement without pre-sort, with bounded searchable overlap UI (rows adjustable). Added three network tests, two dense identity tests, three-nozzle independent export/bore checks, 360 clustered pairs at 10k/50k/100k and four actual app inspector selection journeys. Tests authored only, exact results pending. No new solver or gates, no merge.
+
+Stage45 same-batch correction: retain original independent linear scan code verbatim as benchmark reference; indexed refinement excludes non-finite distances exactly as original. Added targeted reference check. Prior candidate CI does not qualify this revision.
