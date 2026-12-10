@@ -43,7 +43,7 @@ export function getInsertDefaults(component = 'VALVE', shellApi) {
   const frame=selectedRoute&&segmentFrame(selectedRoute,segmentId);
   if(frame){defaults.routeId=routeId;defaults.segmentId=segmentId;defaults.stationMm=frame.length/2;defaults.pipeLength=frame.length;defaults.point=selected.geometry.origin;
     const spec={...selectedRoute.spec,...frame.segment.properties};defaults.size=selected.attributes.SIZE||spec.size||defaults.size;
-    defaults.schedule=spec.schedule||'';defaults.pipingClass=spec.pipingClass||'';defaults.insulation=spec.insulation||'';}
+    defaults.rating=spec.rating||selected.attributes.RATING||'';defaults.schedule=spec.schedule||'';defaults.pipingClass=spec.pipingClass||'';defaults.insulation=spec.insulation||'';}
 
   // Resolve immediately against Master DB
   const query = {
@@ -84,7 +84,7 @@ export function applyResolverResult(insertContext = {}, result = null) {
   // match. Keep genuinely manual dimensions only when explicitly manual.
   const legacyManual=!insertContext.manualFields&&String(insertContext.provenance||'').toLowerCase()==='manual',manual=insertContext.manualFields||{},prior=legacyManual?physicalGeometryFields(insertContext):physicalGeometryFields(manual);
   const keepManual=legacyManual||Object.keys(manual).length>0,retained={...insertContext};
-  for(const k of [...PHYSICAL_DIMENSION_FIELDS,'odMm','flangeBoltClockDeg','valveProfile','valveSections','reducerAxis','length','branchLength','weight','centerToEnd','tangentLength','runCenterToEnd','branchCenterToEnd','datasetVersion','revision','standard','boreType','catalogueSource','catalogueRecordId'])if(!legacyManual&&!Object.hasOwn(manual,k))delete retained[k];
+  for(const k of [...PHYSICAL_DIMENSION_FIELDS,'odMm','flangeBoltClockDeg','valveProfile','valveSections','reducerAxis','length','branchLength','weight','centerToEnd','tangentLength','runCenterToEnd','branchCenterToEnd','datasetVersion','revision','standard','boreType','catalogueSource','catalogueRecordId','catalogueNominalNps','catalogueNominalDn'])if(!legacyManual&&!Object.hasOwn(manual,k))delete retained[k];
   Object.assign(retained,manual);
   insertContext=retained;
   if (!result?.ok || !result?.resolved) {
@@ -117,7 +117,7 @@ export function applyResolverResult(insertContext = {}, result = null) {
     boreType: insertContext.boreType || resolved.boreType || '',
     revision: insertContext.revision || resolved.revision || '',
     datasetVersion: resolved.datasetVersion || '',
-    catalogueSource:resolved.source||null,catalogueRecordId:resolved.id||null,
+    catalogueSource:resolved.source||null,catalogueRecordId:resolved.id||null,catalogueNominalNps:resolved.nominalNps||null,catalogueNominalDn:resolved.size||null,
     length: (legacyManual&&insertContext.length!=null&&insertContext.length!==''||Object.hasOwn(manual,'length')) ? insertContext.length : (resolved.length ?? insertContext.length ?? ''),
     branchLength: (legacyManual&&insertContext.branchLength!=null&&insertContext.branchLength!==''||Object.hasOwn(manual,'branchLength')) ? insertContext.branchLength : (resolved.branchCenterToEnd ?? resolved.branchLength ?? insertContext.branchLength ?? ''),
     weight: (legacyManual&&insertContext.weight!=null&&insertContext.weight!==''||Object.hasOwn(manual,'weight')) ? insertContext.weight : (resolved.weight ?? insertContext.weight ?? ''),
@@ -189,7 +189,7 @@ export function buildInsertPayload(insertContext = {}, shellApi) {
     boreType: insertContext.boreType || '',
     revision: insertContext.revision || '',
     datasetVersion: insertContext.datasetVersion || '',
-    matchKey:insertContext.resolvedMatchKey||'',catalogueRecordId:insertContext.catalogueRecordId||null,catalogueSource:insertContext.catalogueSource||null,
+    matchKey:insertContext.resolvedMatchKey||'',catalogueRecordId:insertContext.catalogueRecordId||null,catalogueSource:insertContext.catalogueSource||null,catalogueNominalNps:insertContext.catalogueNominalNps||null,catalogueNominalDn:insertContext.catalogueNominalDn||null,catalogueOverrides:{...(insertContext.manualFields||{})},
     provenance: insertContext.provenance || 'manual',
     pipelineRef: insertContext.pipelineRef || 'ROUTE-AUTHORED',
     facing: insertContext.facing || '',
