@@ -141,6 +141,6 @@ test('IR25 authored source elbow network translation preserves ports, tangent an
  assert.equal(eligibleConnectedNetwork(model),true,JSON.stringify(first.engineering));
  const x=serializeEngineeringExport('dxf',{model,policy:{exportDxfConnectedNetworkBlock:1}});assert.match(x.text,/GLBPCF_CONNECTED_NETWORK/);assert.deepEqual(readEngineeringDxfProject(x.text).project.model,model);
  const t=translateConnectedNetwork({model},{x:25,y:-50,z:100}).model;assert.deepEqual(t.connections,model.connections);assert.deepEqual(t.routes[0].engineering[0].ports,first.engineering[0].ports);assert.deepEqual(t.routes[0].engineering[0].payload,first.engineering[0].payload);assert.equal(t.routes[0].engineering[0].lastPoint.z,first.engineering[0].lastPoint.z+100);
- for(const edit of [m=>m.routes[0].engineering[0].warning='unresolved',m=>m.routes[0].engineering[0].payload.centerToEnd++,m=>m.routes[0].nodes.push({id:'island',x:500,y:500,z:500})]){const copy=structuredClone(model);edit(copy);assert.equal(eligibleConnectedNetwork(copy),false);}
+ for(const edit of [m=>m.routes[0].engineering[0].warning='unresolved',m=>m.routes[0].engineering[0].payload.centerToEnd++,m=>delete m.routes[0].engineering[0].payload.angle,m=>m.routes[0].segments.push({id:'false-corner',from:m.routes[0].engineering[0].ports.center,to:m.routes[0].engineering[0].ports.runOut,kind:'PIPE'}),m=>m.routes[0].nodes.push({id:'island',x:500,y:500,z:500})]){const copy=structuredClone(model);edit(copy);assert.equal(eligibleConnectedNetwork(copy),false);}
  e.dispose();
 });

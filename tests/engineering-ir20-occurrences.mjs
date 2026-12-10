@@ -22,3 +22,27 @@ if(process.argv[3]==='verify'){
   console.log('IR24_NETWORK '+JSON.stringify({name,result:'PASS'}));
  }
 }else{const net=serializeEngineeringExport('dxf',{model:connected,policy:{exportDxfConnectedNetworkBlock:1}});assert.equal(net.metrics.projectMetadata,1);assert.deepEqual(readEngineeringDxfProject(net.text).project?.model,connected);writeFileSync(join(dir,'ir24-network-original.dxf'),net.text);const result=serializeEngineeringExport('dxf',{model,policy:{exportDxfOccurrenceBlocks:1,exportDxfFittingMeshes:0}});assert.equal(result.metrics.projectMetadata,1);assert.deepEqual(readEngineeringDxfProject(result.text).project?.model,model);writeFileSync(join(dir,'ir20-original.dxf'),result.text);}
+
+import {createCatalogueLibrary,createDesignerCatalogueResolver} from '../data/catalogue/library.js';
+import {createMasterDbStore} from '../data/masterdb-store.js';
+import {createRouteEngine} from '../editor/route-engine.js';
+import {planCatalogueRiser,riserCommands} from '../hud/catalogue-riser.js';
+if(process.argv[3]!=='verify'){
+ const lib=createCatalogueLibrary({read:async name=>JSON.parse(readFileSync(new URL('../data/catalogue/snapshot/'+name,import.meta.url),'utf8'))}),rows=await lib.loadFamily('FITTING'),row=rows.find(r=>r.component==='ELBOW'&&r.angle===90&&r.centerToEnd>0&&r.centerToEnd<1000&&r.odMm>0&&r.size&&!lib.hasConflict(r.id));assert.ok(row);
+ const resolver=createDesignerCatalogueResolver(createMasterDbStore(),lib),q=Object.fromEntries(['component','subtype','size','rating','schedule','endType','facing','angle','branchSize'].filter(k=>row[k]!=null&&row[k]!=='').map(k=>[k,row[k]])),hit=resolver.resolveComponent({...q,recordId:row.id});assert.ok(hit.ok);
+ const e=createRouteEngine();e.createPolyline([p(0,0,3000),p(3000,0,3000)],{size:row.size,schedule:row.schedule,odMm:row.odMm});
+ const start=e.getRoutes()[0],plan=planCatalogueRiser(start,{riseMm:3000,lateralMm:4000,runMm:3000,cornerMode:'catalogue',elbowRecordId:row.id});await e.executePrepared(riserCommands(start,plan,hit));const first=e.getRoutes()[0],end=first.nodes.at(-1);
+ assert.equal(first.engineering.length,2);assert.ok(first.engineering.every(f=>f.ports&&f.payload.catalogueRecordId===row.id));
+ const second={id:'continuation',nodes:[{id:'a',...p(end.x,end.y,end.z)},{id:'b',...p(end.x+3000,end.y,end.z)}],segments:[{id:'p',from:'a',to:'b',kind:'PIPE'}],spec:first.spec};
+ const fixture={routes:[first,second],components:[],guides:[],connections:[{id:'AB',a:{routeId:first.id,nodeId:end.id},b:{routeId:second.id,nodeId:'a'}}]};
+ const x=serializeEngineeringExport('dxf',{model:fixture,policy:{exportDxfConnectedNetworkBlock:1}});assert.match(x.text,/GLBPCF_CONNECTED_NETWORK/);assert.deepEqual(readEngineeringDxfProject(x.text).project.model,fixture);writeFileSync(join(dir,'ir25-elbow-original.dxf'),x.text);writeFileSync(join(dir,'ir25-elbow-expected.json'),JSON.stringify(fixture));e.dispose();
+}else{
+ const expected=JSON.parse(readFileSync(join(dir,'ir25-elbow-expected.json'),'utf8'));
+ for(const name of ['rewrite','translation','scale','duplicate']){
+  const result=readEngineeringDxfProject(readFileSync(join(dir,'ir25-elbow-'+name+'.dxf'),'utf8'));
+  if(name==='rewrite')assert.deepEqual(result.project?.model,expected,result.warnings.join('; '));
+  else if(name==='translation'){const moved=structuredClone(expected);for(const r of moved.routes){for(const n of r.nodes){n.x+=25;n.y-=50;n.z+=100;}for(const f of r.engineering||[]){f.lastPoint.x+=25;f.lastPoint.y-=50;f.lastPoint.z+=100;}}assert.deepEqual(result.project?.model,moved,result.warnings.join('; '));}
+  else assert.equal(result.project,null,name);
+  console.log('IR25_ELBOW_NETWORK '+JSON.stringify({name,result:'PASS'}));
+ }
+}

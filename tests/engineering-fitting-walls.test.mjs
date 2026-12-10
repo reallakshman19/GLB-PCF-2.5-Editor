@@ -535,3 +535,16 @@ test('G03D4 heterogeneous support actual renderer and contact worker geometry ag
  const mesh=buildPolygonSupport(c,'NavisDark'),packet=buildSolidGeometryPacket([c],{}, {render:true}).records[0];
  try{assert.ok(mesh.geometry.userData.physicalSolid);assert.ok(Math.abs(wallVolume(mesh.geometry)-.0003)<1e-10);assert.deepEqual(mesh.geometry.attributes.position.array,packet.geometries[0].positions);assert.deepEqual(mesh.position.toArray(),packet.parts[0].matrix.slice(12,15));}finally{mesh.geometry.dispose();mesh.material.dispose();}
 });
+
+import {FittingShapeCache,FittingMaterialPool,retainFittingGeometry,releaseFittingGeometry,releaseFittingMeshGeometry,releaseFittingMeshMaterial} from '../js/renderer/fitting-shape-ownership.js';
+test('IR25 actual shared Three geometry remains alive through cache eviction and closes on final lease',()=>{
+ const c={id:'lease-elbow',type:'ELBOW',geometry:{ep1:{x:0,y:0,z:0},cp:{x:1000,y:0,z:0},ep2:{x:1000,y:0,z:1000},odMm:200,wallThicknessMm:10},attributes:{}};
+ const record=buildSolidGeometryPacket([c],{}, {render:true}).records[0],cache=new FittingShapeCache(),pool=new FittingMaterialPool(),g=cache.create(record);assert.ok(g);
+ let disposed=0;g.addEventListener('dispose',()=>disposed++);retainFittingGeometry(g);cache.put('source-shape',g,1);
+ const a=cache.mesh(g,pool.material(0x333333),{x:0,y:0,z:0});pool.retain(a,0x333333);
+ const b=cache.mesh(g,pool.material(0x333333),{x:1,y:0,z:0});pool.retain(b,0x333333);
+ releaseFittingGeometry(g);const bytes=cache.bytes(g);assert.ok(bytes>0);assert.equal(cache.stats().liveMeshes,2);assert.equal(cache.stats().liveUniqueShapes,1);assert.equal(cache.stats().liveShapeBytes,bytes);
+ cache.clear();assert.equal(disposed,0);assert.equal(cache.stats().cachedBytes,0);
+ releaseFittingMeshGeometry(a);releaseFittingMeshMaterial(a);assert.equal(disposed,0);assert.equal(pool.stats().sharedMaterials,1);
+ releaseFittingMeshGeometry(b);releaseFittingMeshMaterial(b);assert.equal(disposed,1);assert.equal(cache.stats().liveMeshes,0);assert.equal(cache.stats().liveUniqueShapes,0);assert.equal(cache.stats().liveShapeBytes,0);assert.equal(pool.stats().sharedMaterials,0);
+});

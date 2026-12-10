@@ -44,3 +44,15 @@ for name in ['network-rewrite','network-translation','network-scale','network-bo
         line=doc.blocks.get(block.dxf.name).query('LINE')[0]
         line.dxf.end=line.dxf.end+(0,0,250)
     doc.saveas(root/('ir24-'+name+'.dxf'))
+
+for name in ['rewrite','translation','scale','duplicate']:
+    doc=ezdxf.readfile(root/'ir25-elbow-original.dxf')
+    msp=doc.modelspace()
+    rows=list(msp.query('INSERT'))
+    assert len(rows)==1 and not doc.audit().errors
+    block=rows[0]
+    assert len(doc.blocks.get(block.dxf.name))>=5
+    if name=='translation': block.dxf.insert=(25,-50,100)
+    elif name=='scale': block.dxf.xscale=2
+    elif name=='duplicate': msp.add_blockref(block.dxf.name,(0,0,0))
+    doc.saveas(root/('ir25-elbow-'+name+'.dxf'))

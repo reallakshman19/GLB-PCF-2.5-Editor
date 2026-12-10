@@ -15,7 +15,7 @@ function resolvedElbow(e,route,index){
  if(Object.entries(p).some(([k,v])=>!scalar(v)&&!['catalogueFieldSources'].includes(k)))return false;
  const u=[a.x-c.x,a.y-c.y,a.z-c.z],v=[b.x-c.x,b.y-c.y,b.z-c.z],l=Math.hypot(...u),r=Math.hypot(...v),angle=Math.acos(Math.max(-1,Math.min(1,-u.reduce((s,x,i)=>s+x*v[i],0)/(l*r))));
  const t=p.centerToEnd,R=p.radiusMm;
- if(!Number.isFinite(angle)||!(t>0&&R>0&&angle>1e-6&&angle<Math.PI-1e-6)||Math.abs(l-t)>1e-6||Math.abs(r-t)>1e-6||Math.abs(t-R*Math.tan(angle/2))>1e-6||Math.abs(p.angle-angle*180/Math.PI)>1e-4)return false;
+ if(![angle,t,R,p.angle,p.odMm].every(Number.isFinite)||!(t>0&&R>p.odMm/2&&p.odMm>0&&angle>1e-6&&angle<Math.PI-1e-6)||Math.abs(l-t)>1e-6||Math.abs(r-t)>1e-6||Math.abs(t-R*Math.tan(angle/2))>1e-6||Math.abs(p.angle-angle*180/Math.PI)>1e-4)return false;
  return true;
 }
 export function eligibleConnectedNetwork(model){
@@ -24,10 +24,10 @@ export function eligibleConnectedNetwork(model){
  const nodes=new Map(),graph=new Map(),key=(r,n)=>JSON.stringify([r,n]),edge=(a,b)=>{graph.get(a).add(b);graph.get(b).add(a);};
  for(const r of routes){
   if(!only(r,['id','contractVersion','nodes','segments','spec','specTemplateId','engineering','convertedBendNodes','convertedTeeNodes'])||r.convertedTeeNodes?.length||!r.segments?.length||!r.nodes?.length||nodes.has(r.id))return false;
-  const index=new Map(),segmentIds=new Set(),fittingIds=new Set(),centers=new Set();
+  const index=new Map(),segmentIds=new Set(),fittingIds=new Set(),centers=new Set(),incidence=new Map(),ports=new Set();
   for(const n of r.nodes){if(!only(n,['id','x','y','z'])||!finite(n)||index.has(n.id))return false;index.set(n.id,n);graph.set(key(r.id,n.id),new Set());}
-  for(const s of r.segments){if(!only(s,['id','from','to','kind','orientation'])||s.kind!=='PIPE'||!index.has(s.from)||!index.has(s.to)||s.from===s.to||segmentIds.has(s.id))return false;segmentIds.add(s.id);edge(key(r.id,s.from),key(r.id,s.to));}
-  for(const e of r.engineering||[]){if(fittingIds.has(e.id)||!resolvedElbow(e,r,index)||centers.has(e.ports.center))return false;fittingIds.add(e.id);centers.add(e.ports.center);edge(key(r.id,e.ports.runIn),key(r.id,e.ports.center));edge(key(r.id,e.ports.center),key(r.id,e.ports.runOut));}
+  for(const s of r.segments){if(!only(s,['id','from','to','kind','orientation'])||s.kind!=='PIPE'||!index.has(s.from)||!index.has(s.to)||s.from===s.to||segmentIds.has(s.id))return false;segmentIds.add(s.id);for(const n of [s.from,s.to])incidence.set(n,(incidence.get(n)||0)+1);edge(key(r.id,s.from),key(r.id,s.to));}
+  for(const e of r.engineering||[]){if(fittingIds.has(e.id)||!resolvedElbow(e,r,index)||centers.has(e.ports.center))return false;if(incidence.get(e.ports.runIn)!==1||incidence.get(e.ports.runOut)!==1||incidence.has(e.ports.center)||[e.ports.runIn,e.ports.runOut,e.ports.center].some(n=>ports.has(n)))return false;for(const n of Object.values(e.ports))ports.add(n);fittingIds.add(e.id);centers.add(e.ports.center);edge(key(r.id,e.ports.runIn),key(r.id,e.ports.center));edge(key(r.id,e.ports.center),key(r.id,e.ports.runOut));}
   if((r.convertedBendNodes||[]).length!==centers.size||(r.convertedBendNodes||[]).some(n=>!centers.has(n)))return false;
   nodes.set(r.id,index);
  }
