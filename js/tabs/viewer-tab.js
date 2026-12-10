@@ -18,7 +18,7 @@ import { emit } from '../../core/event-bus.js';
 import { appLogger } from '../debug/logger.js';
 import { createRouteEngine } from '../../editor/route-engine.js';
 import { RouteSpatialClient } from '../../runtime/engineering/spatial-client.js';
-import { createCommand } from '../../editor/command-types.js';
+import { createCommand,CommandTypes } from '../../editor/command-types.js';
 import { createHudOrchestrator } from '../../hud/hud-orchestrator.js';
 import { createHudCadBridge } from '../../hud/hud-cad-bridge.js';
 import { createMasterDbStore } from '../../data/masterdb-store.js';
@@ -112,7 +112,7 @@ function openComponentPanel(component, mesh = null) {
     isCurrent:()=>_routeEngine===engine&&_selectedComponent?.id===id&&!_cad.hasDocument(),
     onChange:()=>{if(_selectedComponent?.id===id)openComponentPanel(_selectedComponent);}
   };
-  renderDesignerProperties(sidePanel,component,engine,{...editOptions,onCatalogue:type=>_designerCatalogue?.open(type)});
+  renderDesignerProperties(sidePanel,component,engine,{...editOptions,onCatalogue:(type,mode)=>_designerCatalogue?.open(type,mode)});
   const geometry=propertyDetails('Geometry and source data'),advanced=propertyDetails('Advanced engineering properties'),network=propertyDetails('Connections and component operations');
   const info=document.createElement('div');renderPanel(domain?.getInfoPanelSections?.(component)||[],info);geometry.append(info);appendEngineeringPropertyEditor(advanced,component,engine,editOptions);appendEngineeringAttachmentEditor(network,component,engine,editOptions);
   for(const d of [geometry,advanced,network])if(d.children.length>1){d.open=opened.has(d.querySelector('summary').textContent);sidePanel.append(d);}
@@ -501,7 +501,7 @@ export function initViewerTab() {
   _masterDbStore = createMasterDbStore();
   _masterDbResolver = createDesignerCatalogueResolver(_masterDbStore,createCatalogueLibrary());
   _masterDbPopup = createMasterDbPopup({ store: _masterDbStore, container: document.body });
-  _designerCatalogue=createDesignerCatalogue({library:_masterDbResolver.library,getSelected:getSelectedComponent,openOverrides:()=>_masterDbPopup?.open?.(),onInsert:record=>{if(_cad.hasDocument())setViewerStatus('Native CAD drawing retained; use Piping 2.5D to insert a piping component','active');else _hudApi?.showInsertMode?.(record.component,record);}});
+  _designerCatalogue=createDesignerCatalogue({library:_masterDbResolver.library,getSelected:getSelectedComponent,openOverrides:()=>_masterDbPopup?.open?.(),onPreviewReplacement:(payload,target)=>_routeEngine.previewFitting(createCommand(CommandTypes.REPLACE_PIPE_FITTING,payload,{source:'catalogue-replacement-preview'})),onReplace:async(payload,target)=>{const engine=_routeEngine,model=engine.getState().model,current=()=>_routeEngine===engine&&engine.getState().model===model&&getSelectedComponent()?.id===target.id&&!_cad.hasDocument();if(!current())return false;const result=await engine.executePrepared([createCommand(CommandTypes.REPLACE_PIPE_FITTING,payload,{source:'catalogue-replacement'})],{isCurrent:current});if(result)setViewerStatus('Catalogue replacement applied; existing ports retained','active');return Boolean(result);},onInsert:record=>{if(_cad.hasDocument())setViewerStatus('Native CAD drawing retained; use Piping 2.5D to insert a piping component','active');else _hudApi?.showInsertMode?.(record.component,record);}});
   _masterDbStore.subscribe((state) => {
     emit('debug:trace', { scope: 'masterdb', event: 'STATE_CHANGE', ok: true, timestamp: Date.now(), details: { rowCount: (state.rows || []).length, open: Boolean(state.open), dirty: Boolean(state.dirty), lastResolution: state.lastResolution || null } });
   });
