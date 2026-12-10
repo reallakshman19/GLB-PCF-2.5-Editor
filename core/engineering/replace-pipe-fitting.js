@@ -3,7 +3,7 @@ import {routeDependencies,routeNode} from './route-dependencies.js';
 import {replaceFixedRecords} from '../../editor/fixed-collection-change.js';
 import {uid} from '../../editor/route-engine-utils.js';
 const types=new Set(['VALVE','FLANGE','TEE','REDUCER']);
-const dimensional=new Set([...PHYSICAL_DIMENSION_FIELDS,'odMm','OD_MM','OUTSIDE-DIAMETER','length','branchLength','branchCenterToEnd','branchSize','reducerAxis','eccentricFacing','fittingRadialReference','flangeBoltClockDeg','valveProfile','valveSections','valveTrimSections','valveSectionClockDeg','dryMassKg','subtype','facing','endType','matchKey','provenance']);
+const dimensional=new Set([...PHYSICAL_DIMENSION_FIELDS,'odMm','OD_MM','OUTSIDE-DIAMETER','length','branchLength','branchCenterToEnd','branchSize','reducerAxis','eccentricFacing','fittingRadialReference','flangeBoltClockDeg','valveProfile','valveSections','valveTrimSections','valveSectionClockDeg','dryMassKg','subtype','facing','endType','matchKey','provenance','catalogueRecordId','catalogueSource','datasetVersion','revision']);
 const clear=o=>Object.fromEntries(Object.entries(o||{}).filter(([k])=>!dimensional.has(k)&&k!=='custom'));
 const cleaned=o=>({...clear(o),...(o?.custom?{custom:clear(o.custom)}:{})});
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
