@@ -45,6 +45,8 @@ jobs:
           node tests/engineering-ir13-dxf-fixtures.mjs "$RUNNER_TEMP/industrial-dxf"
           python tests/engineering-ir13-dxf-independent.py "$RUNNER_TEMP/industrial-dxf"
 
+      - name: Advisory oblique connected span scalability
+        run: node tests/engineering-ir15-spatial-scale.mjs
       - name: Advisory engineering processing measurements
         continue-on-error: true
         run: node tests/engineering-r08-benchmark.mjs

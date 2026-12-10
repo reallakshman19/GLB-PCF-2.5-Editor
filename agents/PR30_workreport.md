@@ -9,10 +9,10 @@
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
 | Current HEAD | 9cb43f0b2c6651f47ad59eb1d7f34559bbd86467 (verified parent; new candidate from PR metadata) |
 | PR status | Draft OPEN |
-| Current stage | 14 — native physical fidelity, file transport and spatial constraints |
+| Current stage | 15 — final native transport and spatial scalability |
 | Last completed stage | 11 — 4/4 CI; 684/684 tests; 24 connected exchanges; 6 glTF validations; 24 designer workflows |
-| Engineering status | Stage 13 Linux 711/711 and browser complete, concealed DXF losses and 30/30 byte fallback; Stage 14 production corrections pending exact CI |
-| Exact next action | Inspect exact-head Linux and D-drive browser, raw file transport and all 31 solid comparisons; no merge |
+| Engineering status | Stage14 4/4 workflows, 716/716, 31 solids, PCF worker 30/30 pairs; DXF/UXML worker errors. Stage15 fixes pending exact CI |
+| Exact next action | Reconcile exact-head Stage15 raw worker tests and 3 spatial networks + 3 scale sizes; prepare cold IR, no merge |
 ### Handover in 60 seconds
 Owner authorized next three. Stage 13 exact 9cb43f0: Linux 711/711, 24/24 browser native assertions, 6 Khronos validators, 2 reopens, 30 paired hash matches but every byte export fell back to local. DXF assembly F/V unresolved and G omitted; eccentric alias omitted physical reducer mesh. Stage 14 adds explicit profiles in fixtures, annular gasket and reducer aliases in production, sparse oblique equations, format-isolated PCF worker and raw transport diagnostics. Independent 31 solid audit, 3 oblique cases, 2 worker lifecycles pending. No merge.
 ## 1. Mission and Engineering Intent
@@ -183,3 +183,7 @@ Spatial fit extends existing union-find classes with sparse oblique equality eli
 | IMP-IR14-03 | IMPLEMENTED | Sparse oblique constraints; 5 isolated controls passed, integrated cases pending |
 | RISK-IR14-04 | INVESTIGATING | External PCF/UXML engineering reader, ASME licensed grade corpus, full process memory, general inequality/large sparse fill-in remain open |
 No merge. Native work report remains same. Three critical and two general application falsifiers not all closed. Owner requested next three packages; no new qualification workflow.
+
+
+## Stage 15 — Owner: do next three then plan OnBoard IR
+Exact prior 0b7e68b6d2dfa0a30f65c8ef84be358d110d9147, all four workflows success, Linux 716/716, 31 independent native solids max .122630686%, Windows 24/24 industrial, 6 validators no errors/warnings, 2 portable reopen. Actual PCF worker text and bytes 30/30 each, zero fallback, 30/30 hashes. Median text/bytes ms 10k 186.75/182.25, 50k 906.5/912.2, 100k 2143.3/2211.4. No general latency or whole-process memory benefit established. 360 measurements; 100k P95 pick/search/preview/replace .2/.2/57.4/42.2 ms, edit/frame 12.9/39.1. Direct DXF/UXML worker failed dynamic import of combined export-snapshot.js; PCF and disposal passed. ISS-IR15-01: isolate DXF and UXML worker entries, separate pure UXML writer from import/enrichment barrel; maintain one graph and public synchronous export API. UXML comparison ignores only generated Header.createdAt; no geometry/metadata relaxation. IMP-IR15-02: 3 rotated spatial two-reducer closed-loop transaction tests, 10k/50k/100k connected oblique span benchmark (kernel only, collinear, not arbitrary loop-heavy scalability). No additional solver, no new product gate, no merge. RISK-IR14-04 remains: external PCF/UXML semantics, authenticated ASME grades, worker/GPU total peak, general inequality constraints, mixed large connected topology. Exact new CI pending. Cold IR plan separate from producer-only disclosure; no reviewer nominated/dispatched. Existing WBS CAT-05/06/07 retained.

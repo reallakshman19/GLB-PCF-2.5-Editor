@@ -1,0 +1,3 @@
+import {buildEngineeringExportGraph} from './export-graph.js';
+import {cegToDxf} from '../dxf/ceg-to-dxf.js';
+export function serializeEngineeringDxf(snapshot){const graph=buildEngineeringExportGraph(snapshot);const warnings=[],metrics={meshes:0,unresolved:0,omitted:0},text=cegToDxf(graph,{engineering:true,policy:snapshot.policy,warnings,metrics});return {text,filename:'engineering.dxf',mime:'application/dxf',warnings,metrics,warning:'DXF: '+metrics.meshes+' native mesh entities, '+metrics.unresolved+' unresolved physical profiles; '+metrics.omitted+' unsupported components omitted, '+warnings.length+' conversion warnings; available remaining geometry uses centerlines/points. Use Save project for complete editable engineering data.'};}
