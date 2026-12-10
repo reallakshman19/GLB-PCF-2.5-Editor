@@ -37,6 +37,7 @@ export async function autoBendRouteOp(ctx, meta = {}) {
   if (!candidate) throw new Error('No bend conversion candidate found');
   const route = routeEngine.getRoutes?.().find((item) => item.id === candidate.routeId) || routeEngine.getActiveRoute?.() || null;
   const query = { component: 'ELBOW', subtype: 'LR', size: candidate.size || route?.spec?.size || '', rating: candidate.rating || route?.spec?.rating || '', angle: candidate.angle };
+  try { await masterDbResolver?.prepare?.(query.component); } catch(error) { setViewerStatus('Catalogue unavailable; using manual dimensions: '+error.message,'active'); }
   const result = masterDbResolver?.resolveComponent?.(query) || null;
   const payload = {
     routeId: candidate.routeId, nodeId: candidate.nodeId,
@@ -61,6 +62,7 @@ export async function autoTeeRouteOp(ctx, meta = {}) {
   const candidate = routeEngine.getAutoTeeCandidate?.(ref.routeId, null) || routeEngine.getAutoTeeCandidate?.(null, null);
   if (!candidate) throw new Error('No tee conversion candidate found');
   const query = { component: 'TEE', subtype: candidate.subtype || 'EQUAL', size: candidate.runSize || '', branchSize: candidate.branchSize || candidate.runSize || '', rating: candidate.rating || '' };
+  try { await masterDbResolver?.prepare?.(query.component); } catch(error) { setViewerStatus('Catalogue unavailable; using manual dimensions: '+error.message,'active'); }
   const result = masterDbResolver?.resolveComponent?.(query) || null;
   const payload = {
     routeId: candidate.routeId, nodeId: candidate.nodeId, candidate,
