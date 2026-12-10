@@ -7,12 +7,12 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | 795bff48304e199e2fbded3b1a5bd711e4102361 (fully verified production candidate; documentation-only receipt follows) |
+| Current HEAD | 0bbd0b5679e48af9e581c8ac8a3b76c30144802a (parent of authorized IR batch) |
 | PR status | Draft OPEN |
-| Current stage | 11 — Performance reconciliation complete; IR III prepared |
+| Current stage | 12 — IR-01 / IR-02 implementation in progress |
 | Last completed stage | 11 — 4/4 CI; 684/684 tests; 24 connected exchanges; 6 glTF validations; 24 designer workflows |
-| Engineering status | Stage 11 verified; PCF mean latency reductions 9.0%, 24.9%, 34.3% at 10k/50k/100k. Mixed interactive latency; no memory reduction proven. IR III ready; no merge. |
-| Exact next action | Owner provides Stage 1 cold assignment to genuinely independent reviewer; Stage 2 only after recorded Stage 1 return |
+| Engineering status | Owner authorized IR-01/02; prior Stage 11 evidence retained; candidate validation pending |
+| Exact next action | Implement constrained geometry and portable topology corrections; run exact-head verification; no merge |
 ### Handover in 60 seconds
 Stage 11 exact code 795bff4: all 4 CI workflows passed; 684/684 runtime, 64 designer, 24 isolated and 24 connected exchange, 6 independent Khronos glTF validations, 24 large-model workflows and 360 operation samples. At 100k mean PCF 4.105 → 2.696 s (34.3% reduction), warm mean 3.670 → 2.342 s (36.2%). Main heap after native parse/reopen 603.40 → 605.82 MB; new sampled max 713.87 MB, not comparable to prior sparse probes and includes added encoding/probe effects. Mixed interactive performance, not universal improvement. Source ASME grade and external UXML semantics unverified. IR III cold and separate coordinator evidence ready; recipient not dispatched. No merge.
 ## 1. Mission and Engineering Intent
@@ -139,3 +139,11 @@ Stage 10 exact run 48507143834 jobs 149015800801,149015800306: 229+388+62=679 te
 ### Stage 11 — exact-head performance reconciliation (10 December 2026)
 Owner: do it; create IR prompts. Production 795bff48304e199e2fbded3b1a5bd711e4102361, prior b683c2a63f7514bfe1db21489cd1f73d756a3ae3. Run 48511416336 jobs 149030361566 and 149030362064; all four workflows passed. Runtime 234+388+62=684, 5/5 CAT11; 24 isolated, 24 connected, 6 Khronos zero errors/warnings, 64 designer, 24 scale workflows. Same reported browser 147.0.7727.15, 4 cores, SwiftShader; separate CI runs, not randomized paired same-host trial.
 PCF old/new milliseconds: 10k [1217.7,433.6,289.6] → [1265,267.7,234]; 50k [2897.2,1642.1,1669.8] → [2279.9,1271.1,1111.7]; 100k [4974.7,3514.3,3825.8] → [3402.2,2382.1,2302.2]. Means reduction 9.0/24.9/34.3%; warm means 30.6/28.1/36.2%; first export -3.9/21.3/31.6%. Export size 7.770/39.164/78.407 MB. Verification parse 164.6/777.6/1752.2 ms. Main renderer heap after export/parse/reopen old/new MB 194.05/174.96,309.98/310.11,603.40/605.82. New 100k before export 286.74 MB, returned 713.87/673.54/677.50, after verification parse 564.86, before project save 543.64, after reopen 605.82. TextEncoder measurement allocation and asynchronous GC can affect probes; workers/GPU excluded; no leak or peak memory improvement claim. P95 pick/search/preview/replace at 10k 0.3/1.3/59.6/31.3,50k 0.1/3.9/44.8/40.8,100k 0.2/3.7/46.1/59.2; 100k node edit and frame P95 37.4/63.7 vs 19.3/51.5, mixed unrelated operations. No further speculative changes. All five falsifiers executed: output equivalence, imported collision, sparse ordinal/unresolved connection, unchanged normal import, comparative 9 exports+360 operations; latency supported, memory benefit not demonstrated. Stage 1 https://docs.google.com/document/d/175svEtyrabtAB80jkVKx92yabVSEL5ZGzkM_N1Fv5zE/edit ; Stage 2 coordinator-only https://docs.google.com/document/d/12TXiQD8KlMhnFMcr8YMCLNrsr9MSIknfshFaIc3azrM/edit . Existing WBS; new reviewer recipient not nominated; no dispatch/merge. No code changes in receipt commit.
+
+## Stage 12 — IR-01 / IR-02 Owner authorization
+Mission: preserve equipment constraints and explicit engineering topology while reusing the existing network transaction and native exporters. Authorization: Owner selected Next two tasks, interpreted as IR-01 and IR-02, not merge. Stage 1 and 2 evidence: https://docs.google.com/document/d/1lBhTJcNWmBdEoZgPMrwX9gz_dFgZR072xziGNmSi4ho/edit and https://docs.google.com/document/d/1dMZ3r40KEe5iTniD_umrZRWi6XlzuzwGgOmxFXhQ55s/edit .
+| Work item | Priority | Status | Stage | Evidence |
+|---|---|---|---|---|
+| IR-01 constrained physical replacement | P0 | IN_PROGRESS | 12 | existing rigid displacement limitation |
+| IR-02 native connection fidelity | P0 | IN_PROGRESS | 12 | portable link identity deduplication |
+| IR-03 performance | P1 | DEFERRED | 13 | separate roadmap |
