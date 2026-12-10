@@ -1,5 +1,6 @@
 import {projectEquipmentJoints} from '../../core/engineering/equipment-joint-projection.js';
 import {createCommand,CommandTypes} from '../../editor/command-types.js';
+const expandedEquipment=new WeakMap();
 const el=(t,s)=>{const n=document.createElement(t);if(s!==undefined)n.textContent=s;return n;};
 function field(root,label,value){const w=el('label',label+' '),input=el('input');input.type='number';input.step='any';input.setAttribute('aria-label',label);input.value=value==null?'':String(value);w.append(input);root.append(w);return input;}
 const num=i=>i.value.trim()===''?NaN:Number(i.value);
@@ -9,8 +10,8 @@ export function appendEquipmentEditor(root,component,engine,{isCurrent,onChange,
  if(!c||!c.fixed||!['NOZZLE','EQUIPMENT-SHELL'].includes(c.type))return;
  const detail=el('details');detail.append(el('summary','Edit physical equipment'));const status=el('p');status.setAttribute('aria-live','polite');
  const release=el('input');release.type='checkbox';release.setAttribute('aria-label','Release connected pipe explicitly');const label=el('label','Release affected pipe connection (pipe remains in place) ');label.append(release);detail.append(label);
- async function run(operation,values){if(!isCurrent()||engine.getState().model!==model){status.textContent='Selection changed; reopen properties';return;}
-  try{const result=await engine.executeAsync(createCommand(CommandTypes.EDIT_AUTHORED_EQUIPMENT,{id:c.id,operation,...values,releasePipe:release.checked},{source:'designer-equipment-edit'}),{isCurrent:()=>isCurrent()&&engine.getState().model===model});if(!result)return;
+ async function run(operation,values,id=c.id){if(!isCurrent()||engine.getState().model!==model){status.textContent='Selection changed; reopen properties';return;}
+  try{const result=await engine.executeAsync(createCommand(CommandTypes.EDIT_AUTHORED_EQUIPMENT,{id,operation,...values,releasePipe:release.checked},{source:'designer-equipment-edit'}),{isCurrent:()=>isCurrent()&&engine.getState().model===model});if(!result)return;
    const message=(engine.getState().diagnostics?.networkWarnings||[]).join('; ')||'Equipment geometry updated';status.textContent=message;onStatus?.(message);onChange();
   }catch(e){status.textContent=e.message;}
  }
@@ -19,7 +20,7 @@ export function appendEquipmentEditor(root,component,engine,{isCurrent,onChange,
  button('Apply OD / wall',()=>run('dimensions',{odMm:num(od),wallThicknessMm:wall.value.trim()===''?null:num(wall)}));
  if(c.type==='EQUIPMENT-SHELL'){
   detail.append(el('p','Diameter changes re-seat nozzle roots along their existing axes; connected faces remain fixed. Assembly translation retains bound nozzles unless explicitly released.'));
-  const attached=(model.components||[]).filter(n=>n.type==='NOZZLE'&&n.metadata?.shellJoint?.shellId===c.id);if(attached.length){const projected=projectEquipmentJoints([c,...attached]),list=el('details');list.append(el('summary','Physical nozzle opening status'));for(const n of projected.slice(1)){const j=n.geometry.equipmentJoint;list.append(el('p',n.id+' · '+(j?'Physical opening · station '+j.stationMm.toFixed(3)+' mm':'Unresolved opening · '+(n.metadata?.warnings||[]).join('; '))));}detail.append(list);detail.append(el('p',attached.length+' attached nozzle(s). Re-seat all roots along their existing axes; faces and pipe references remain unchanged.'));button('Re-seat all nozzle roots',()=>run('reseatAllNozzles',{}));}
+  const attached=(model.components||[]).filter(n=>n.type==='NOZZLE'&&n.metadata?.shellJoint?.shellId===c.id);if(attached.length){const projected=projectEquipmentJoints([c,...attached]),list=el('details');list.append(el('summary','Physical nozzle opening status'));for(const n of projected.slice(1)){const j=n.geometry.equipmentJoint;const row=el('div'),action=el('button','Re-seat '+n.id+' root');action.type='button';action.onclick=()=>run('reseatNozzle',{},n.id);row.append(el('p',n.id+' · '+(j?'Physical opening · station '+j.stationMm.toFixed(3)+' mm':'Unresolved opening · '+(n.metadata?.warnings||[]).join('; '))),action);list.append(row);}detail.append(list);detail.append(el('p',attached.length+' attached nozzle(s). Re-seat all roots along their existing axes; faces and pipe references remain unchanged.'));button('Re-seat all nozzle roots',()=>run('reseatAllNozzles',{}));}
   const start=pointFields(detail,'Shell start',c.geometry.ep1),end=pointFields(detail,'Shell end',c.geometry.ep2);
   button('Apply shell axis / length',()=>run('shellAxis',{start:start(),end:end()}));
   const delta=pointFields(detail,'Assembly displacement');button('Translate shell and nozzles',()=>run('translate',{delta:delta()}));
@@ -28,5 +29,5 @@ export function appendEquipmentEditor(root,component,engine,{isCurrent,onChange,
   button('Apply nozzle axis / face',()=>run('nozzleAxis',{root:r(),face:f()}));
   if(c.metadata?.shellJoint?.shellId){detail.append(el('p','Re-seat the root on its current shell using the existing nozzle approach axis and fixed face.'));button('Re-seat root on shell',()=>run('reseatNozzle',{}));}
  }
- detail.append(status);root.append(detail);
+ detail.append(status);root.append(detail);let state=expandedEquipment.get(engine);if(!state){state={};expandedEquipment.set(engine,state);}const opening=detail.querySelector('details');if(state.id===c.id){detail.open=!!state.open;if(opening)opening.open=!!state.openings;}detail.addEventListener('toggle',()=>{if(detail.isConnected&&isCurrent()){state.id=c.id;state.open=detail.open;}});opening?.addEventListener('toggle',()=>{if(opening.isConnected&&isCurrent()){state.id=c.id;state.openings=opening.open;}});
 }

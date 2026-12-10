@@ -1,3 +1,4 @@
+import {appendNativeCopyPorts} from './designer-native-copy-ports.js';
 import {appendElbowEditor} from './designer-elbow-editor.js';
 import {appendSceneOverview} from './designer-scene-overview.js';
 import {appendEquipmentEditor} from './designer-equipment-editor.js';
@@ -35,7 +36,7 @@ export function renderDesignerProperties(container,component,engine,{isCurrent,o
  for(const [label,value] of summary)if(value!==null&&value!==undefined&&value!==''){general.append(el('dt',label),el('dd',String(value)));}
  root.append(general);
  appendSceneOverview(root,component,engine,{onSelectScene,onViewPreset,isCurrent,onChange,onStatus});
- if(engine?.executeAsync){appendEquipmentEditor(root,component,engine,{isCurrent,onChange,onStatus});appendElbowEditor(root,component,engine,{isCurrent,onChange,onStatus});}
+ if(engine?.executeAsync){appendEquipmentEditor(root,component,engine,{isCurrent,onChange,onStatus});appendElbowEditor(root,component,engine,{isCurrent,onChange,onStatus});appendNativeCopyPorts(root,component,engine,{isCurrent,onChange,onStatus});}
  if(t?.record.kind==='PIPE'&&engine?.executeNetwork)appendSpanDesigner(root,t,engine,{isCurrent,onChange,onStatus,onViewPreset});
  if(t?.record.kind==='PIPE'&&engine?.executePrepared){appendEndpointElevationEditor(root,t,engine,{isCurrent,onChange});if(engine.executeNetwork)appendDesignerTerminalActions(root,t,engine,{isCurrent,onChange,prepareCatalogue,resolveComponent,onStatus,onViewPreset});}
  if(t&&engine?.executePrepared){

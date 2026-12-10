@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | Stage46 candidate based on 4d4e455a06d93561c585ca1d27658211114e8503; exact SHA is PR head carrying report |
+| Current HEAD | Stage47 candidate based on b9e28488246a22baeceed5c7a1257989780273e7; exact SHA is PR head carrying report |
 | PR status | Draft OPEN |
-| Current stage | 46 — route-owned tangent fittings, physical opening diagnostics and linked geometry selection |
-| Last completed stage | 44 — 4/4 exact-head workflows passed; 850 Node tests, 18 spatial cases, 6 nozzle mesh cases, 12 browser journeys |
-| Engineering status | Stage45 first Linux suite 383/385 (floating point strict equality); Stage46 production and corrected tests authored |
-| Exact next action | Verify Stage46 exact runtime and full application, reconcile physical mesh and dense picker results; no merge |
+| Current stage | 47 — native copy connectivity, shell individual reseat and dense overlap navigation |
+| Last completed stage | 46 — 4/4 exact-head workflows passed; 861 Node tests, 10 nozzle exports, 5 full-app journeys, 360 clustered pairs |
+| Engineering status | Stage46 fully validated; Stage47 production and targeted tests authored, exact-head pending |
+| Exact next action | Verify Stage47 exact runtime, native connection provenance and actual equipment/overlap UI; no merge |
 ### Handover in 60 seconds
-Stage45 first Linux suite 383/385, job 149467373221: strict equality mismatches at -249.99999999999997/-250 and -149.99999999999997/-150; later Linux suites skipped. Windows in progress at observation. Stage46 fixes numeric comparison at existing 1e-7 mm tolerance (unchanged solver). Adjacent route-owned fittings use existing resolvePipeAttachment, physical dimensions and rigid tangent checks; actual route attachment remains authority. Linked overview uses actual branch and tangent chords. Shell opening status and precise warning details exposed, three rotated multi-nozzle export cases and interacting opening diagnostic authored. Full app pointer edit/history and new mixed attachment tests authored. Exact head pending; no merge.
+Stage46 exact 4/4 success Linux 149470964023 Windows 149470964657. 390+388+83 Node tests; ten independent nozzle exports and interacting opening diagnostics; five full-app selection/drag/history journeys and 360 clustered query pairs passed. Stage47 explicit native-copy valve/flange two-terminal connection/release uses existing ADD_NATIVE_PIPING auxiliary authority, checks actual coincident compatible aligned open pipe ends, preserves native source snapshot and body-profile warning; individual nozzle reseat from shell and inspector continuity; retains adjustable overlap page size across selection, actual DOM navigation coverage. Six native cases in three orientations and two negative/lifecycle tests, two equipment UI and three dense DOM journeys authored. Exact-head pending; no merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -487,3 +487,6 @@ Stage45 same-batch correction: retain original independent linear scan code verb
 
 ## Stage46 — mixed route attachment authority and physical workspace
 Parent 4d4e455a06d93561c585ca1d27658211114e8503 first suite 383/385; only observed strict equality errors were IEEE rounding. Correct tests use existing 1e-7 mm tolerance, preserve exact fixed-node and identity assertions. Production adapter derives temporary physical port views from existing route-owned fittings, not duplicate authoring; shares rigid tangent and sparse span solver. Extends linked scene rows using actual attachment geometry and inline tee branch/elbow tangent chords, resets stale drag-click suppression at new pointerdown. Shell opening status lists per nozzle and unresolved diagnostic; adds three rotated shell multi-nozzle independent exports and overlapping opening advisory assertion. Five route-owned fitting cases plus mixed cross-route chain, unresolved fixture and scene chord tests, full app drag/history and overlap page sizes authored. Exact-head verification pending, no merge.
+
+## Stage47 — explicit native connectivity and operational workspace
+Parent b9e28488246a22baeceed5c7a1257989780273e7 fully validated 861 tests, 10 independent nozzle exports, 5 full-app journeys, 360 dense paired selection results. Cluster median linear 1.839743/8.694880/17.598361ms vs indexed .056015/.200086/.413977ms at 10k/50k/100k; max hits 1100/5500/11000. Stage47 adds explicit native valve/flange two-end connection and release using actual endpoint identities and current physical OD/wall/axis, source snapshot unchanged; no native live-link inference or new solver. Scope includes chosen routes, occupancy and connections via existing worker transaction. Shell inspector individual root reseat and expansion retention. Existing overlap page size retained per engine; 3 dense DOM cases at 1k/10k/100k using actual production component/picker, 2 full-app equipment journeys. Six native source cases across three orientations, negative gap/wall/occupied/reversed and release tests authored. Latest results pending. No merge.
