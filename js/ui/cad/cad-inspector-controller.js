@@ -83,7 +83,7 @@ export class CadInspectorController {
       this._renderDrawingOverview();
     } else if (list.length === 1) {
       this._renderSingleEntitySheet(list[0]);
-      appendNativePipingEditor(this.container,list[0],this.cadSession,cmd=>this._commitInspectorCommand(cmd,[list[0].id]));
+      appendNativePipingEditor(this.container,list[0],this.cadSession,cmd=>this._commitInspectorCommand(cmd,[list[0].id]),this.onConvertNative);
     } else {
       this._renderMultiEntitySheet(list);
     }

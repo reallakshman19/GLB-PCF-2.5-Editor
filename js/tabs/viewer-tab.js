@@ -439,6 +439,7 @@ export function initViewerTab() {
     setViewerStatus,
     emit,
     setViewerMode,
+    onConvertNative:async(record,isCurrent)=>{const engine=_routeEngine;if(!engine)throw Error('Piping workspace unavailable');const result=await engine.executeAsync(createCommand(CommandTypes.ADD_NATIVE_PIPING,record,{source:'native-cad-conversion'}),{isCurrent:()=>_routeEngine===engine&&isCurrent()});if(!result)throw Error('Source changed before conversion');return result;},
     resetNonCadModel: () => {
       _cegGraph = null;
       if (typeof window !== 'undefined') window.__cegGraph = null;

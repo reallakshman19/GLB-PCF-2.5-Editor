@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | Stage36 candidate based on verified e1b9dbd91ef77e52d173a65aaa95f5ffca04052e; exact SHA is PR head carrying this report |
+| Current HEAD | Stage37 candidate based on e2458ed56092a7307c3ec69d7a9a4c06c8a7d8a0; exact SHA is PR head carrying report |
 | PR status | Draft OPEN |
-| Current stage | 36 — native source editing, auto spool placement and linked scene selection |
-| Last completed stage | 35 — three workflows passed, runtime running at initial reconciliation |
-| Engineering status | Stage36 isolated source geometry, solver and view calculations executed; integrated CI pending |
-| Exact next action | Check exact CI; extend native-to-authored route conversion and fitting editing; no merge |
+| Current stage | 37 — native-to-authored conversion, placement ranking and view disambiguation |
+| Last completed stage | 36 — engineering/deploy/phase passed; CAD F11 failed |
+| Engineering status | Stage37 isolated helpers executed; integrated CI pending |
+| Exact next action | Reconcile exact CI and independently audit production scope; no merge |
 ### Handover in 60 seconds
-Stage36 implements automatic three-candidate spool length placement with existing axis constraints and summed node movement objective, direct source LINE/POLYLINE/INSERT occurrence editing via existing CAD command history, source-linked straight polyline semantic spans with curved lengths preserved, and four linked selectable engineering centreline views. Highest risk actual browser/native reopen and native-to-authored model conversion; no claim of full solids editing. No merge.
+Stage37 fixes CAD F11 selection compatibility using existing DOM primitives; creates editable source-linked native LINE/POLYLINE route copies and explicitly mapped two-port INSERT fittings through existing auxiliary transactions. Ranks connected valve/flange/tee feasible placements by movement and exposes overlapping view choices. Isolated calculations passed. Highest risk real CAD-to-piping worker/UI persistence and full-scene endpoint editing. No merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -447,3 +447,13 @@ Executed isolated actual code: [{"nozzles":1,"volume":0.18405704631720424,"trian
 | IMP-IR36-03 | P1 | IMPLEMENTED | Four linked selectable authored centreline views, same scene selection and inspector, lazy canvas rendering. |
 | RISK-IR36-04 | P0 | INVESTIGATING | Native-to-authored component conversion, BLOCK definition editing, global fitting/spool optimization, external roundtrip and simultaneous solid editing remain incomplete. |
 Executed isolated actual helper/solver functions: oblique line length 1300, bulged semicircle + line length 257.0796327, planar vertex datum 50, collapsed and elevation-invalid edits rejected, immutable source, fixed-start spool length 100→150 with 100 summed/50 maximum node movement, four projection picks. Four tests authored; no browser/worker or external CAD run claimed. No merge.
+
+## Stage 37 — Production and CAD regression reconciliation
+| ID | Priority | Status | Evidence |
+|---|---|---|---|
+| ISS-IR37-01 | P0 | IMPLEMENTED | Stage36 CAD 48613109686 F11 TypeError detail.append is not a function; native inspector now uses appendChild and existing commit path. Existing test unchanged. CI rerun pending. |
+| IMP-IR37-02 | P0 | IMPLEMENTED | Explicit units, physical dimensions, LINE/POLYLINE topology incl shared closing node, explicit valve/flange INSERT port mapping; immutable native copy authority and duplicate prevention through existing auxiliary command. |
+| IMP-IR37-03 | P0 | IMPLEMENTED | Rank feasible fitting placements with existing objective, preserve advisories and zero displacement replacements. |
+| IMP-IR37-04 | P1 | IMPLEMENTED | Overlapping projection hits deduplicated by route/component identity; explicit selection chooser. |
+| RISK-IR37-05 | P0 | INVESTIGATING | Source copy not live-linked; BLOCK definition editing, native external reopen, generalized fitting families and direct overview drag remain incomplete. |
+Isolated actual functions: 330.2mm oblique line conversion at 25.4 mm/unit, closed polyline three segments with shared closing node and 76.2mm elevation, explicit fitting face length 200mm, four invalid source/physical contrasts rejected, source immutable, two overlapping identities, least movement ranking. Six integration tests authored. No browser/worker/roundtrip claims. Independent review handover requested after cumulative work. No merge.
