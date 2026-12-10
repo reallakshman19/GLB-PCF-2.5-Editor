@@ -36,45 +36,7 @@ function buildResult(commandText, mode, fromPoint, toPoint, delta, axisLock, ang
 }
 
 const NUM_PAT = '[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?';
-const EL_RE = new RegExp(`^EL(${NUM_PAT})/**
- * editor/draft-command-parser.js
- * Shared precision token parser for HUD + Macro + future command palette.
- */
-
-import { addPoint3, clonePoint3, distancePoint3, toPoint3 } from '../core/geometry/point3.js';
-
-export const DRAFT_COMMAND_PARSER_VERSION = 'M4-DRAFT-PARSER-1.0.0';
-
-function parseNumberStrict(token, label) {
-  const value = Number(token);
-  if (!Number.isFinite(value)) throw new Error(`Invalid ${label}: ${token}`);
-  return value;
-}
-
-function normalizeAxisLock(axisLock) {
-  const value = String(axisLock || '').trim().toUpperCase();
-  if (value === 'X' || value === 'Y' || value === 'Z') return value;
-  return 'X';
-}
-
-function buildResult(commandText, mode, fromPoint, toPoint, delta, axisLock, angleDeg, diagnostics) {
-  return {
-    ok: true,
-    mode,
-    fromPoint: clonePoint3(fromPoint),
-    toPoint: clonePoint3(toPoint),
-    delta: clonePoint3(delta),
-    lengthMm: distancePoint3(fromPoint, toPoint),
-    axisLock: axisLock || null,
-    angleDeg: Number.isFinite(Number(angleDeg)) ? Number(angleDeg) : null,
-    commandText,
-    diagnostics: Array.isArray(diagnostics) ? diagnostics : [],
-    parserVersion: DRAFT_COMMAND_PARSER_VERSION,
-  };
-}
-
-const NUM_PAT = '[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?';
-, 'i');
+const EL_RE = new RegExp(`^EL(${NUM_PAT})$`, 'i');
 const AXIS_RE = new RegExp(`^([XYZRD])(${NUM_PAT})$`, 'i');
 const RELATIVE_RE = new RegExp(`^@(${NUM_PAT})\\s*,\\s*(${NUM_PAT})(?:\\s*,\\s*(${NUM_PAT}))?$`);
 const ABSOLUTE_RE = new RegExp(`^(${NUM_PAT})\\s*,\\s*(${NUM_PAT})(?:\\s*,\\s*(${NUM_PAT}))?$`);
