@@ -1,3 +1,4 @@
+import {inheritElevation} from './route-elevation.js';
 import {appendRouteRecord} from './route-append-record.js';
 import {replacePipeFitting} from '../core/engineering/replace-pipe-fitting.js';
 import {preserveStation} from '../core/engineering/attachment-station-remap.js';
@@ -20,7 +21,7 @@ export function splitRouteRecord(route,command,lookup=null){
  if(!a||!b)throw Error('Pipe endpoint no longer exists');
  const placement=splitPlacement(p.point,a,b),point=placement.point;
  if(placement.endpoint)return route;
- const middle=createRouteNode(p.nodeId||uid('node'),point.x,point.y,point.z);
+ const middle=inheritElevation(createRouteNode(p.nodeId||uid('node'),point.x,point.y,point.z),a,b);
  const first={...segment,...createRouteSegment(p.firstSegmentId||uid('segment'),segment.from,middle.id,segment.kind||'PIPE',classifySegmentOrientation(a,middle))};
  const second={...segment,...createRouteSegment(p.secondSegmentId||uid('segment'),middle.id,segment.to,segment.kind||'PIPE',classifySegmentOrientation(middle,b))};
  const engineering=(route.engineering||[]).slice(),t=placement.station/placement.length;

@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | 29e7b6be9faf9a0faf555c2d1db06a5652eb8dee (verified parent; new candidate follows PR metadata) |
+| Current HEAD | d176a66b973584aa41fcf6d7b23ed20dac096e7c (verified parent; new candidate follows PR metadata) |
 | PR status | Draft OPEN |
-| Current stage | 18 — elevation authority, native DXF rewrite equivalence and branched-loop scalability |
-| Last completed stage | 17 — 4/4 CI, 746/746 Linux, 3/3 actual worker formats, 24/24 native assertions, 2/2 DXF UI opens |
-| Engineering status | Stage18 implementation, candidate CI pending |
-| Exact next action | Reconcile exact-head elevation UI, independent rewritten DXF outcomes, mixed branch/loop kernel and actual browser performance; no merge |
+| Current stage | 19 — derived datum continuity, additional native DXF equivalence and mixed full-app memory |
+| Last completed stage | 18 — 4/4 CI, 754/754 Linux, 76 designer, 12 external rewrite, 6 branch-loop samples |
+| Engineering status | Stage19 implementation; integrated candidate verification pending |
+| Exact next action | Verify datum split/trim, six native entity rewrite/alteration cases and full application mixed-topology performance; no merge |
 ### Handover in 60 seconds
-Stage17 full actual evidence: 746 Linux, 24 native, 2 DXF UI reopens, PCF/DXF exact bytes and UXML semantic worker equality (generated timestamp differs), 30/30 paired worker PCF, 360 interactions, 64 designer cases. Stage18 retains unresolved input elevation as explicit node provenance, fixes horizontal station/elevation contradiction and exposes endpoint status in inspector. Native DXF rewrites accepted only when named XRECORD payload and supported native LINE/MESH geometry witness agree; changed geometry remains ordinary CAD. Mixed branch/loop benchmark extends actual kernel. Highest risk: externally edited geometry reconciliation, full worker/GPU memory, unknown elevation propagation through all topology edits. Exact next: inspect raw candidate outcomes, correct failures; no merge.
+Stage18 exact d176a66: 4/4 workflows, 754/754 Linux, 76/76 designer incl 12 datum UI, 24/24 native, 3/3 actual worker formats, 2/2 DXF UI opens, 12/12 external rewrite/alteration and six branch-loop samples. Stage19 propagates unknown datum through derived nodes and fitting projection, extends supported native equivalence to ARC/CIRCLE/TEXT/POINT/ordinary polylines, adds actual mixed-model app measurements and OS process memory sampling. Highest risk: full-app mixed load and export cost, nontrivial CAD geometry edits still require authoritative association. No merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -51,6 +51,10 @@ Protect correct component physical sizes and connections while reducing designer
 | Stage18 elevation provenance and designer selection | P0 | IMPLEMENTED | 18 | Input, relative continuation, inspector, invalid elevation warning; integrated tests authored |
 | Stage18 DXF native rewrite | P0 | IMPLEMENTED | 18 | Semantic witness for LINE/MESH only, external rewrite and alteration cases |
 | Stage18 branched loop performance | P1 | IMPLEMENTED | 18 | 3 scales x 2 samples, actual solver with explicit cross-route link |
+
+| Stage19 datum split and trim | P0 | IMPLEMENTED | 19 | Derived point provenance and fitting projection; three network tests authored |
+| Stage19 native entity equivalence | P0 | IMPLEMENTED | 19 | Existing native codecs, six independently resaved/changed cases authored |
+| Stage19 mixed browser workload | P1 | IMPLEMENTED | 19 | Existing 30 paired/360 interaction runner with connected branches/loops and process memory |
 
 ## 3. Engineering Item Register
 | ID | Type | Priority | Status | Summary | Current PR? |
@@ -236,3 +240,13 @@ Stage17 f5f9982 all 4 workflows success; Windows job 149136328427 IR17_DXF_UI 2/
 Falsifiers authored: explicit datum versus absent, incompatible horizontal elevation, external geometry changed while metadata survives; general native harmless rewrite and branched-loop residual/connection. Exact candidate execution pending. No merge, existing WBS and workreport retained, self-review.
 
 Stage18 initial Linux job 149147039313: 285+388=673/673, all 8 elevation tests PASS; independent rewrite test failed at eccentric-fixed. Reproduced with local ezdxf 1.4.4 on native MESH: absent crease list (95/0) becomes one explicit zero group 140 per edge (95/edge count), equivalent smooth geometry. Canonicalize zero-only crease array, preserve nonzero values; add actual nonzero crease edit falsifier. No tolerance relaxation, no new gate. Exact candidate rerun pending; remaining branch/loop cases were skipped in failed initial job.
+
+## Stage 19 — Owner: proceed on these
+Stage18 d176a66 exact 4/4 workflows; Windows 149148327857: 76/76 designer incl 12/12 elevation, 24/24 exchanges, 2/2 actual DXF UI, 3/3 actual workers (UXML semantic equality), 30/30 paired PCF hashes/worker transport, 360 interactions. 100k p95 pick/search/preview/replace 0.2/3.2/73.9/88.5 ms. Linux 754/754, 12/12 external rewrite, 6/6 branch-loop samples. Shared https://docs.google.com/document/d/1gxvj5mFBk_5MYKeOJYcPikmnXayN_5AUBmHLGTwtoZk/edit .
+| ID | Status | Action |
+|---|---|---|
+| ISS-IR19-01 | IMPLEMENTED | Derived split, hosted ports, branch extension, trim and tee branch inherit unresolved datum from source anchors. Fitting and schematic elbow projections carry warning; explicit authored coordinates remain independent. Three networks and save/undo controls authored. |
+| IMP-IR19-02 | IMPLEMENTED | Native ARC/CIRCLE/POINT/TEXT and non-mesh polylines use existing decoded geometry, explicit attributes, no handle-dependent geometry; unsupported entity/INSERT still exact-file only. Six actual ezdxf rewrite/change cases authored. No automatic association of edited native coordinates with engineering records. |
+| IMP-IR19-03 | IMPLEMENTED | Existing full-app runner extended to 10k/50k/100k with connected multi-route mixed topology, branch/loop groups, 30 paired exports and 360 interaction samples. OS Chromium process working set and private bytes sampled by process type; worker heap separately sampled only if runtime exposes it; GPU process memory not VRAM. No performance improvement claimed before measurement. |
+| RISK-IR19-04 | INVESTIGATING | External geometry-edit mapping and native INSERT resources; broader legacy datum propagation, full memory attribution/VRAM, benchmark runtime and parser cost. |
+Falsifiers: derived datum lost through split or fitting; changed ARC/TEXT/POLYLINE accepted as unchanged; explicit datum contaminated; general 3 harmless independent rewrites and mixed workload topology/export preservation. Candidate verification pending. Existing WBS retained, no merge, no independent acceptance.

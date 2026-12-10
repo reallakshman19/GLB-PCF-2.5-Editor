@@ -10,18 +10,24 @@ export function nativeDrawingWitness(doc){
  if(doc.diagnostics.some(d=>d.severity==='error')||doc.units.insunits!==4)return null;
  const hashes=[];
  for(const e of doc.entities){
-  if(e.space!=='model'||!['LINE','MESH'].includes(e.type))return null;
+  if(e.space!=='model'||!['LINE','MESH','ARC','CIRCLE','POINT','TEXT','POLYLINE','LWPOLYLINE'].includes(e.type))return null;
   const a=e.attributes||{},g=e.geometry;
   if(e.type==='MESH'&&(a.meshPayloadError||a.meshTail?.some(t=>t.code!==90||Number(t.value)!==0)))return null;
   // Non-default line thickness or invisible geometry must not be ignored.
   if(e.source.rawTags.some(t=>[39,60].includes(t.code)&&Number(t.value)!==0))return null;
-  const attrs=e.type==='MESH'?[a.meshVersion,a.blendCrease,a.subdivisionLevel]:[];
+  if(e.type==='POLYLINE'&&((a.flags&~9)!==0||g.vertices.some(v=>v.flags&~32||v.faceIndices)))return null;
+  // TEXT codec does not represent arbitrary OCS; accept only standard normal.
+  if(e.type==='TEXT'&&e.source.rawTags.some(t=>[210,220,230].includes(t.code)&&Number(t.value)!==(t.code===230?1:0)))return null;
+  const attrs=e.type==='MESH'?[a.meshVersion,a.blendCrease,a.subdivisionLevel]:e.type==='TEXT'?a:['POLYLINE','LWPOLYLINE'].includes(e.type)?[a.flags]:[];
   // ezdxf writes absent crease weights as explicit zero per edge. These
   // are geometrically equivalent; preserve any nonzero crease exactly.
-  const geometry=e.type==='MESH'&&g.creases.every(v=>v===0)?{...g,creases:[]}:g;
+  let geometry=e.type==='MESH'&&g.creases.every(v=>v===0)?{...g,creases:[]}:g;
+  if(e.type==='POLYLINE')geometry={...g,vertices:g.vertices.map(({handle,rawTags,...v})=>v)};
+  // Default TEXT alignment is not used for baseline-left justification.
+  if(e.type==='TEXT'&&!a.horizJust&&!a.vertJust)geometry={...g,alignmentPoint:null};
   hashes.push(drawingWitness(JSON.stringify([e.type,e.layerId,e.style,geometry,attrs])));
  }
- // Only generated LINE/MESH geometry is supported by this equivalence
+ // Only explicitly decoded supported geometry is included in this equivalence
  // policy; unknown or additional entities never disappear into a restore.
  if(!hashes.length)return null;
  return drawingWitness(JSON.stringify([doc.units.insunits,hashes.sort()]));

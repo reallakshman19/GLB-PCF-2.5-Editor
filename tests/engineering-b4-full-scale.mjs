@@ -1,10 +1,11 @@
+import {sampleChromiumProcesses} from './engineering-ir19-process-memory.mjs';
 // The actual full application (not a substitute renderer) owns the routes,
 // spatial index, history, recovery and WebGL scene for these scale samples.
 export async function runFullApplicationScale(context,address,samples=30){
- const page=await context.newPage(),errors=[],heapSamples=[];let cdp=null;page.on('pageerror',e=>errors.push(e.message));
+ const page=await context.newPage(),errors=[],heapSamples=[];let cdp=null,browserCdp=null;page.on('pageerror',e=>errors.push(e.message));
  try{
-  cdp=await context.newCDPSession(page).catch(()=>null);
-  await page.exposeFunction('__designerHeapProbe',async phase=>{try{const h=await cdp?.send('Runtime.getHeapUsage');heapSamples.push({phase,...(h||{unavailable:true})});}catch(e){heapSamples.push({phase,unavailable:true,reason:e.message});}});
+  cdp=await context.newCDPSession(page).catch(()=>null);browserCdp=await context.browser()?.newBrowserCDPSession().catch(()=>null);
+  await page.exposeFunction('__designerHeapProbe',async phase=>{try{const h=await cdp?.send('Runtime.getHeapUsage');const sample={phase,...(h||{unavailable:true})};if(/beforeDesigner|afterReplacement|beforeNativeExport|afterNativeAndProject/.test(phase))sample.chromiumProcesses=await sampleChromiumProcesses(browserCdp);heapSamples.push(sample);}catch(e){heapSamples.push({phase,unavailable:true,reason:e.message});}});
   await page.goto(address.replace('/__engineering-test','/index.html'),{waitUntil:'domcontentloaded',timeout:60000});
   await page.waitForFunction(()=>Boolean(window.__viewerShell?.renderer&&window.__viewerShell?.getRouteEngine?.()),{},{timeout:60000});
   await page.locator('#hifi-btn-piping').click();
@@ -16,8 +17,7 @@ export async function runFullApplicationScale(context,address,samples=30){
    const gl=r._renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');
    const environment={userAgent:navigator.userAgent,cores:navigator.hardwareConcurrency,webgl:gl.getParameter(gl.VERSION),gpuVendor:ext?gl.getParameter(ext.UNMASKED_VENDOR_WEBGL):null,gpuRenderer:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):null};
    for(const count of [10000,50000,100000]){
-    const routes=Array.from({length:count/1000},(_,j)=>({id:'scale-route-'+j,spec:{size:'100',odMm:100,wallThicknessMm:5},nodes:Array.from({length:1001},(_,i)=>({id:'n'+i,x:i*(j===0?1000:100),y:j*1000,z:0})),segments:Array.from({length:1000},(_,i)=>({id:'s'+i,from:'n'+i,to:'n'+(i+1),kind:'PIPE'})),engineering:[]}));
-    const model={routes,components:[],guides:[],connections:[]};
+    const {mixedFullApplicationModel}=await import('/tests/engineering-ir19-mixed-model.mjs'),{model,loops,branches}=mixedFullApplicationModel(count),routes=model.routes;
     r.applyVisualProfile('draft2d');let t=now();e.replaceProject({model,selection:{activeRouteId:routes[0].id,ids:[routes[0].id]}});r.renderNow();const load2dMs=now()-t;
     if(r._pipeBatches.size!==count)throw Error('Full application 2D pipe count mismatch');
     t=now();r.applyVisualProfile('3d');r.renderNow();const load3dMs=now()-t;
@@ -35,11 +35,11 @@ export async function runFullApplicationScale(context,address,samples=30){
     const {serializeProject,createProject,parseProject}=await import('/core/engineering/project-format.js');const tSave=now(),saved=serializeProject(createProject(e.getState()),{compact:true}),restored=parseProject(saved);if(restored.project.model.routes.reduce((n,r)=>n+r.segments.length,0)!==count)throw Error('Scale project save lost segments');const saveReloadMs=now()-tSave;
     const {runDesignerScaleOperations}=await import('/tests/engineering-designer-scale-operations.mjs');
     const operations=await runDesignerScaleOperations({shell,engine:e,renderer:r,count,samples,library:lib,valve:matches[0].row??matches[0],probe:phase=>window.__designerHeapProbe(count+':'+phase)});
-    out.push({count,samples,operations,editCommit:stats(edits.map(e=>e.commitMs)),publishedFrame:stats(edits.map(e=>e.publishedFrameMs)),heapBefore,heapAfter:heap(),peakSampledJsHeap:edits.some(e=>e.heapBytes!==null)?Math.max(...edits.map(e=>e.heapBytes??0)):null,searchMs,saveReloadMs,saveBytes:new TextEncoder().encode(saved).length,environment,load2dMs,load3dMs,warmMs,edits,pages:r._pipeBatches.pages.size,drawCalls:r._renderer.info.render.calls,triangles:r._renderer.info.render.triangles,lines:r._renderer.info.render.lines});
+    out.push({count,samples,loops,branches,explicitConnections:model.connections.length,operations,editCommit:stats(edits.map(e=>e.commitMs)),publishedFrame:stats(edits.map(e=>e.publishedFrameMs)),heapBefore,heapAfter:heap(),peakSampledJsHeap:edits.some(e=>e.heapBytes!==null)?Math.max(...edits.map(e=>e.heapBytes??0)):null,searchMs,saveReloadMs,saveBytes:new TextEncoder().encode(saved).length,environment,load2dMs,load3dMs,warmMs,edits,pages:r._pipeBatches.pages.size,drawCalls:r._renderer.info.render.calls,triangles:r._renderer.info.render.triangles,lines:r._renderer.info.render.lines});
    }
    return out;
   },samples);
   if(errors.length)throw Error('Full scale page errors '+JSON.stringify(errors));
   return result.map(row=>({...row,mainRendererHeapSamples:heapSamples.filter(h=>h.phase.startsWith(row.count+':'))}));
- }finally{await cdp?.detach().catch(()=>{});await page.close();}
+ }finally{await cdp?.detach().catch(()=>{});await browserCdp?.detach().catch(()=>{});await page.close();}
 }

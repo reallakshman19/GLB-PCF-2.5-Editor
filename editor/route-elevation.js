@@ -18,3 +18,6 @@ export function routeNodeElevation(node,point){
 export function elevationSummary(a,b){
  return elevationUnresolved(a)||elevationUnresolved(b)?'Unresolved engineering datum — displayed XYZ is provisional':null;
 }
+
+// New geometry derived from provisional source anchors is not a new datum.
+export function inheritElevation(point,...sources){return sources.some(elevationUnresolved)?{...point,elevationBasis:'UNRESOLVED'}:point;}

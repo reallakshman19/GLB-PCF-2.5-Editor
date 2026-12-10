@@ -1,3 +1,4 @@
+import {inheritElevation,elevationUnresolved} from '../../editor/route-elevation.js';
 import {projectPointOnSegment3D} from './segment-spatial-index.js';
 import {routeDependencies} from './route-dependencies.js';
 import {radialFittingDirection,teeBranchDirection} from './fitting-direction.js';
@@ -82,7 +83,7 @@ export function insertPipeAttachment(route,payload,access=null){
   if(!hasStation&&requestedPoint&&!projected)throw Error('Pipe attachment point requires finite XYZ');
   const station=hasStation?Number(payload.stationMm):projected?.station??f.length/2;
   if(!Number.isFinite(station)||station<0||station>f.length)throw Error('Station must be within the selected pipe');
-  const point=add(f.a,f.axis,station);
+  const point=inheritElevation(add(f.a,f.axis,station),f.a,f.b);
   const record={id,type,payload:{...payload,id,routeId:route.id},anchor:{segmentId:f.segment.id,fraction:station/f.length},lastPoint:point};
   route.engineering ||= [];
   if(access?access.get('engineering',id):route.engineering.some(e=>e.id===id))throw Error('Duplicate attached component ID');
@@ -112,7 +113,7 @@ export function insertPipeAttachment(route,payload,access=null){
   if(plan?.warning){record.warning=plan.warning;route.engineering.push(record);return record;}
   if(plan){Object.assign(record.payload,plan.dims,{reducerAxis:plan.axis});shiftEccentricSuffix(route,plan,f.segment.id,access);}
   const a=add(point,f.axis,-length/2),b0=add(point,f.axis,length/2),b=plan?add(b0,plan.offset,1):b0;
-  const n1=createRouteNode(uid(),a.x,a.y,a.z),n2=createRouteNode(uid(),b.x,b.y,b.z);
+  const n1=inheritElevation(createRouteNode(uid(),a.x,a.y,a.z),f.a,f.b),n2=inheritElevation(createRouteNode(uid(),b.x,b.y,b.z),f.a,f.b);
   const s1={...f.segment,id:uid(),to:n1.id,orientation:classifySegmentOrientation(f.a,n1)};
   const s2={...f.segment,id:uid(),from:n2.id,orientation:classifySegmentOrientation(n2,plan?add(f.b,plan.offset,1):f.b)};
   // Keep the existing route end as the last node for LINE continuation.
@@ -120,7 +121,7 @@ export function insertPipeAttachment(route,payload,access=null){
   route.segments.splice(access?access.index.segments.get(f.segment.id):route.segments.indexOf(f.segment),1,s1,s2);
   record.anchor=null;record.ports={runIn:n1.id,runOut:n2.id};
   if(type==='TEE'){
-    const p=add(point,branch,branchLength),n=createRouteNode(uid(),p.x,p.y,p.z);
+    const p=add(point,branch,branchLength),n=inheritElevation(createRouteNode(uid(),p.x,p.y,p.z),f.a,f.b);
     route.nodes.splice(Math.max(0,route.nodes.length-1),0,n);
     record.ports.branch=n.id;record.branchDirection=branch;
   }
@@ -149,7 +150,7 @@ export function extendTeeBranch(route,{id,dx,dy,dz,nodeId,segmentId},access=null
   if(access?(access.index.incident.get(port)||[]).length:route.segments.some(s=>s.from===port||s.to===port))throw Error('Branch already connected; continue from its pipe end');
   const delta={x:Number(dx),y:Number(dy),z:Number(dz)};
   if(![delta.x,delta.y,delta.z].every(Number.isFinite)||mag(delta)<=EPS)throw Error('Enter a nonzero XYZ branch displacement');
-  const p=add(a,delta,1),b=createRouteNode(nodeId||uid(),p.x,p.y,p.z);
+  const p=add(a,delta,1),b=inheritElevation(createRouteNode(nodeId||uid(),p.x,p.y,p.z),a);
   const segment=createRouteSegment(segmentId||uid(),a.id,b.id,'PIPE',classifySegmentOrientation(a,b));
   segment.properties={size:record.payload.branchSize??null,odMm:record.payload.branchOdMm??null,wallThicknessMm:record.payload.branchWallThicknessMm??null};
   route.nodes.push(b);route.segments.push(segment);
@@ -230,12 +231,13 @@ export function resolvePipeAttachment(route,record,lookup=createAttachmentLookup
 export function trimSegmentEndpoint(route,index,node,role){
  const segment=route.segments[index],old=segmentFrame(route,segment.id);
  if(!old)throw Error('Missing pipe span during fitting trim');
+ node=inheritElevation(node,old.a,old.b);
  const next={...segment,[role]:node.id},from=role==='from'?node:old.a,to=role==='to'?node:old.b,d=sub(to,from),length=mag(d),axis=unit(d);
  next.orientation=classifySegmentOrientation(from,to);
  route.nodes.push(node);route.segments[index]=next;
  for(const [i,e] of (route.engineering||[]).entries()){
   if(e.anchor?.segmentId!==segment.id)continue;
-  const point=add(old.a,old.axis,e.anchor.fraction*old.length),delta=sub(point,from),station=axis?dot(delta,axis):NaN,off=axis?mag(add(delta,axis,-station)):Infinity;
+  const point=inheritElevation(add(old.a,old.axis,e.anchor.fraction*old.length),old.a,old.b),delta=sub(point,from),station=axis?dot(delta,axis):NaN,off=axis?mag(add(delta,axis,-station)):Infinity;
   const valid=length>EPS&&station>=-EPS&&station<=length+EPS&&off<=EPS;
   route.engineering[i]={...e,lastPoint:point,anchor:valid?{segmentId:segment.id,fraction:Math.max(0,Math.min(1,station/length))}:null,...(!valid?{warning:'Attachment lies outside trimmed pipe; reattach to pipe'}:{})};
  }
