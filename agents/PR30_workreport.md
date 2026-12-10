@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | 0bbd0b5679e48af9e581c8ac8a3b76c30144802a (parent of authorized IR batch) |
+| Current HEAD | b2532cd43faecfd48f022d7a4e27c9199229d80c (first production batch; follow-up wires existing CI and protected-span check) |
 | PR status | Draft OPEN |
 | Current stage | 12 — IR-01 / IR-02 first implementation checkpoint |
 | Last completed stage | 11 — 4/4 CI; 684/684 tests; 24 connected exchanges; 6 glTF validations; 24 designer workflows |
 | Engineering status | Orthogonal span-fit and PCF identity corrections implemented; exact-head CI and full IR-01/02 scope pending |
 | Exact next action | Implement constrained geometry and portable topology corrections; run exact-head verification; no merge |
 ### Handover in 60 seconds
-Stage 11 exact code 795bff4: all 4 CI workflows passed; 684/684 runtime, 64 designer, 24 isolated and 24 connected exchange, 6 independent Khronos glTF validations, 24 large-model workflows and 360 operation samples. At 100k mean PCF 4.105 → 2.696 s (34.3% reduction), warm mean 3.670 → 2.342 s (36.2%). Main heap after native parse/reopen 603.40 → 605.82 MB; new sampled max 713.87 MB, not comparable to prior sparse probes and includes added encoding/probe effects. Mixed interactive performance, not universal improvement. Source ASME grade and external UXML semantics unverified. IR III cold and separate coordinator evidence ready; recipient not dispatched. No merge.
+Owner authorized IR-01/02. First production batch b2532cd43faecfd48f022d7a4e27c9199229d80c: constrained orthogonal pipe spans and PCF connection identity implemented; 5/5 isolated solver checks, six integrated tests added, existing runtime workflow wiring corrected in this follow-up. Exact new CI pending. Remaining: source authority, arbitrary oblique spans, full complex native matrix and independent readers. No merge. Exact next action: inspect current head and CI, continue IR-01/02.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -157,3 +157,5 @@ Mission: preserve equipment constraints and explicit engineering topology while 
 | RISK-IR12-04 | INVESTIGATING | Full six materially distinct models x four formats, independent external readers, UI and project lifecycle pending. |
 | DEC-IR12-05 | ACCEPTED | Reuse prior rigid fast path; exact orthogonal fit on constrained fallback. No new model authority, no gates or fabricated engineering dimensions. |
 Exact isolated solver function checks: 5/5 passed in JS execution. These are not integrated product runs. Added 3 reducer integration cases, 2 PCF topology cases, 1 loop constraint case for repository CI. Current production revision to be recorded from actual commit after publication. Prior 684 tests not evidence for changed code. No merge. Next: reconcile exact-head CI and execute remaining IR-01/02 source/native matrix before IR-03.
+
+Stage 12 follow-up: wire engineering-ir12-constraints-native.smoke.mjs into existing Linux runtime regression, not a new workflow or qualification gate. Protected spans also trigger constrained fit. First batch b2532cd43faecfd48f022d7a4e27c9199229d80c; this follow-up supersedes it for CI evidence. Current exact SHA is obtained from PR metadata. No full native matrix or original source audit claimed.
