@@ -65,10 +65,27 @@ export async function runDesignerCatalogueBrowser(context,address){
    await page.getByRole('button',{name:'Replace from catalogue',exact:true}).click();
    await d.getByLabel('Catalogue family').selectOption('FLANGE');await d.getByLabel('Catalogue search').fill('weld neck');
    const row=d.locator('.designer-catalogue-row').first();await row.waitFor();const newId=await row.getAttribute('data-record-id');await row.click();
-   await d.getByText(/2 physical ports retained/).waitFor({timeout:15000});
+   await d.getByText(/2 physical ports\. Installed/).waitFor({timeout:15000});
    await d.getByRole('button',{name:'Replace at existing ports',exact:true}).click();
    await page.waitForFunction(({id,newId})=>window.__viewerShell.getRouteEngine().getDerivedComponents().some(c=>c.id===id&&c.attributes?.['CATALOGUE-RECORD-ID']===newId),{id:prior.id,newId});
    const actual=await page.evaluate(id=>{const c=window.__viewerShell.getRouteEngine().getDerivedComponents().find(c=>c.id===id);return {ep1:c.geometry.ep1,ep2:c.geometry.ep2};},prior.id);assert.deepEqual(actual,{ep1:prior.ep1,ep2:prior.ep2});
+   await page.evaluate(()=>window.__viewerShell.getRouteEngine().undoAsync());await page.waitForFunction(id=>window.__viewerShell.getRouteEngine().getDerivedComponents().some(c=>c.id===id&&c.type==='VALVE'),prior.id);
+  });
+  for(const [mode,shift] of [['inlet',0],['centre',0.5],['outlet',1]])await check('IR real replacement placement '+mode,async()=>{
+   const prior=await page.evaluate(()=>{const s=window.__viewerShell,e=s.getRouteEngine(),f=e.getDerivedComponents().find(c=>c.type==='VALVE'&&c.attributes?.ENGINEERING_ATTACHMENT_ID);if(!f)throw Error('Valve missing');s.selectComponent(f,null,'ir-placement-browser');return {id:f.id,ep1:f.geometry.ep1,ep2:f.geometry.ep2};});
+   await page.getByRole('button',{name:'Replace from catalogue',exact:true}).click();
+   await d.getByLabel('Catalogue family').selectOption('FLANGE');await d.getByLabel('Catalogue nominal size').fill('DN 100');await d.getByLabel('Catalogue search').fill('weld neck CL 150 RF');
+   const row=d.locator('.designer-catalogue-row').first();await row.waitFor();const recordId=await row.getAttribute('data-record-id');await row.click();
+   const expected=await page.evaluate(async id=>{const {createCatalogueLibrary}=await import('/data/catalogue/library.js');const library=createCatalogueLibrary();return (await library.loadFamily('FLANGE')).find(r=>r.id===id)?.length;},recordId);
+   assert.ok(expected>0);
+   await d.getByLabel('Replacement placement').selectOption(mode);
+   await d.getByText(/SPAN_MATCHED/).waitFor({timeout:15000});
+   await d.getByRole('button',{name:'Replace using selected placement',exact:true}).click();
+   await page.waitForFunction(({id,recordId})=>window.__viewerShell.getRouteEngine().getDerivedComponents().some(c=>c.id===id&&c.attributes?.['CATALOGUE-RECORD-ID']===recordId),{id:prior.id,recordId});
+   const actual=await page.evaluate(id=>{const c=window.__viewerShell.getRouteEngine().getDerivedComponents().find(c=>c.id===id);return {ep1:c.geometry.ep1,ep2:c.geometry.ep2,status:c.attributes['ENGINEERING-PLACEMENT-STATUS']};},prior.id);
+   const axis=['x','y','z'].map(k=>prior.ep2[k]-prior.ep1[k]),old=Math.hypot(...axis),delta=expected-old;
+   assert.ok(Math.abs(delta)>1e-6);assert.equal(actual.status,'SPAN_MATCHED');
+   for(const [i,k] of ['x','y','z'].entries()){assert.ok(Math.abs(actual.ep1[k]-(prior.ep1[k]-shift*delta*axis[i]/old))<1e-6);assert.ok(Math.abs(actual.ep2[k]-(prior.ep2[k]+(1-shift)*delta*axis[i]/old))<1e-6);}
    await page.evaluate(()=>window.__viewerShell.getRouteEngine().undoAsync());await page.waitForFunction(id=>window.__viewerShell.getRouteEngine().getDerivedComponents().some(c=>c.id===id&&c.type==='VALVE'),prior.id);
   });
   assert.deepEqual(errors,[]);return {cases:cases.length,names:cases};
