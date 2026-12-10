@@ -1,6 +1,5 @@
 // Pure CEG publication path; no import, catalogue or renderer dependencies.
-import {fromCeg} from '../../vendor/pipe-component-data/src/ceg/fromCeg.js';
-import {toUxmlXml} from '../../vendor/pipe-component-data/src/uxml/toUxmlXml.js';
+import {fromCeg,toUxmlXml} from '../../vendor/pipe-component-data/src/index.js';
 export function cegToUxmlXml(ceg) {
   if (!ceg) throw new Error('cegToUxmlXml: no CEG provided');
   const adapter=fromCeg(ceg),byAnchor=new Map(adapter.anchors.map(a=>[a.id,a.componentId])),byComponent=new Map(adapter.components.map(c=>[c.id,c]));
