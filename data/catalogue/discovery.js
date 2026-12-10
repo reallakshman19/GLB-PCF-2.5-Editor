@@ -10,8 +10,10 @@ export function contextCompatibility(row,attrs={}){
  if(size){if(!row.size&&!row.nominalNps)unknown.push('Nominal size');else (nominalMatches(size,row)?matches:conflicts).push('Nominal size');}
  for(const [field,attr,label] of [['rating','RATING','Pressure class'],['schedule','SCHEDULE','Schedule'],['facing','FACING','Facing'],['endType','END-TYPE','End type'],['branchSize','BRANCH-SIZE','Branch nominal size'],['materialGrade','MATERIAL-GRADE','Material grade']]){
   const value=attrs[attr]??attrs[field];if(!value)continue;
-  if(!row[field]){unknown.push(label);continue;}
-  (key(value)===key(row[field])?matches:conflicts).push(label);
+  const actual=field==='materialGrade'?(row.materialGrade??row.grade):row[field];
+  if(!actual){unknown.push(label);continue;}
+  const normalized=v=>field==='branchSize'?clean(v).replace(/^DN\s*/,''):key(v);
+  (normalized(value)===normalized(actual)?matches:conflicts).push(label);
  }
  return {conflicts,unknown,matches};
 }

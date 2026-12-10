@@ -26,6 +26,7 @@ for (const file of [
   'css/app.css',
   'vendor/pipe-component-data/src/index.js',
   'capabilities-status.json',
+  'runtime/engineering/generated-uxml-export.js',
   'benchmarks/bm1-ui-hud-command-contract.js',
   'benchmarks/bm1-ui-hud-surface.js',
 ]) assertFile(file);

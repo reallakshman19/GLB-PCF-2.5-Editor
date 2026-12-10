@@ -174,6 +174,7 @@ function copyCurveDerivedFields(geometry, component) {
   if (startAngle !== null) geometry.startAngle = startAngle;
   if (endAngle !== null) geometry.endAngle = endAngle;
   if (bulge !== null) geometry.bulge = bulge;
+  if (derived.extrusion && ['x','y','z'].every(k=>Number.isFinite(derived.extrusion[k]))) geometry.extrusion={...derived.extrusion};
   if (derived.clockwise != null) geometry.clockwise = Boolean(derived.clockwise);
   if (derived.closed != null) geometry.closed = Boolean(derived.closed);
 }

@@ -64,6 +64,13 @@ def solid_volume(e):
 for case in json.loads((root/'ledger.json').read_text()):
     doc=ezdxf.readfile(root/(case['name']+'.dxf'))
     assert doc.units==4 and not doc.audit().errors,case['name']
+    # Read the native named object, not the editor reader or a text regex.
+    record=doc.rootdict.get('GLBPCF_ENGINEERING_PROJECT')
+    assert record is not None and record.dxftype()=='XRECORD',case['name']
+    envelope=json.loads(''.join(tag.value for tag in record.tags if tag.code==1))
+    assert envelope['schema']=='engineering-dxf-project/v1',case['name']
+    assert json.loads(envelope['payload'])['model']==case['model'],case['name']
+    print('IR17_EXTERNAL_PROJECT '+json.dumps({'model':case['name'],'reader':ezdxf.__version__,'routes':len(case['model']['routes']),'components':len(case['model']['components']),'connections':len(case['model']['connections'])}))
     checks=[(p['layer'],'PIPE',area(p['odMm'],p['odMm']-2*p['wallMm'])*p['lengthMm']) for p in case['expected']]
     checks += [(f['layer'],f['type'],fitting_volume(f)) for f in case['fittings']]
     assert case['metrics']['unresolved']==case['metrics']['omitted']==0,(case['name'],case['warnings'])

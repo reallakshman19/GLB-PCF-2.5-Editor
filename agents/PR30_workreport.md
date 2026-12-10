@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | ed1686b37d1593368afa6033593f3ab20c23396f (verified parent; candidate follows PR metadata) |
+| Current HEAD | 8ddce655ac91780c1f2e81f0ab7c0fbeda0ae4cd (verified parent; new candidate follows PR metadata) |
 | PR status | Draft OPEN |
-| Current stage | 16 — intelligent DXF, catalogue context and inferred topology indexing |
-| Last completed stage | 15 — 4/4 workflows, 719/719 Linux; UXML actual worker unresolved |
-| Engineering status | Stage16 initial implementation; exact-head tests pending |
-| Exact next action | Verify exact-head XRECORD native readers, Open project restore, indexed XYZ inference; continue UXML worker root cause; no merge |
+| Current stage | 17 — spatial drafting curves, independent DXF project witness, worker-safe UXML and mixed topology |
+| Last completed stage | 16 — 4/4 workflows, 727/727 Linux, 24/24 native assertions, 2/3 direct worker formats |
+| Engineering status | Stage17 implementation, exact-head integrated tests pending |
+| Exact next action | Inspect actual Windows UXML transport, 6 independent native XRECORD audits, 18 spatial curves, two UI DXF restores and mixed scale; no merge |
 ### Handover in 60 seconds
-Owner authorized CAT-05/06/07 together. Stage16 initial checkpoint reuses portable project inside native DXF XRECORD, adds explicit Open project DXF path, improves catalogue compatibility and indexes inferred XYZ topology. Remaining highest risk: third-party rewrite, unknown engineering elevation, complete physical geometry and actual UXML worker. Exact next: verify native reader and browser restore, catalogue and mixed scale, no merge.
+Owner approved continuation of CAT-05/06/07. Stage17 corrects ARC versus tangent elbow semantics, carries extrusion to draft geometry, uses build-time worker-safe bundle of unchanged public PCD API, extends existing external ezdxf and real browser journeys to full DXF project witness, and exercises mixed XYZ constrained spans. Root source of UXML error is public barrel importing node:assert/strict without worker import maps. Remaining highest risks are actual transport after deployment, external rewrite staleness, missing elevation authority and full mixed-model memory. Exact next: verify candidate logs and close actual failures, no merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -43,6 +43,10 @@ Protect correct component physical sizes and connections while reducing designer
 | Stage16 catalogue compatibility | P0 | IMPLEMENTED | 16 | Facing/end type/branch/grade comparison; broader source and geometry cases remain |
 | Stage16 intelligent DXF recovery | P0 | IMPLEMENTED | 16 | Portable project XRECORD; explicit Open project; external validation pending |
 | Stage16 inference scaling | P1 | IMPLEMENTED | 16 | XYZ tolerance index; 10k/50k/100k tests authored |
+
+| Stage17 spatial draft geometry | P0 | IMPLEMENTED | 17 | Native OCS arc + shared tangent curve, 18 cases authored |
+| Stage17 native intelligent interoperability | P0 | IMPLEMENTED | 17 | Six ezdxf XRECORD checks, six internal full model comparisons, 2 UI reopen cases |
+| Stage17 worker and mixed scale | P1 | IMPLEMENTED | 17 | Browser-safe bundle built from public API; mixed-axis kernel cases |
 
 ## 3. Engineering Item Register
 | ID | Type | Priority | Status | Summary | Current PR? |
@@ -204,3 +208,15 @@ Source MCDA https://docs.google.com/document/d/14EBxypCZ3NFgQiY25E0hJWo5HFFBUswB
 | ISS-IR16-04 | INVESTIGATING | UXML actual worker import fails despite green CI; cause not yet established |
 | RISK-IR16-05 | INVESTIGATING | Full block/attribute representation, unknown elevation semantics, spatial arc/fitting projection, external reader and rewrite handling remain. Fingerprint is accidental-change detection, not authentication |
 Three critical falsifiers: distinct catalogue identity on same geometry, disconnected coincident routes, nonzero XYZ. Two general: altered drawing/metadata and indexed proximity equivalence. Tests authored, not independently run. Existing workflow extended, not a new qualification gate. Prior exposure means SELF_REVIEW. No merge.
+
+## Stage 17 — Owner: next three continuation packages
+Parent 8ddce65 exact 4/4 workflow success; Linux 727/727; Windows 149125409668 industrial 24/24, six glTF validator results zero issues, two portable reopens, PCF/DXF direct workers equal, UXML dynamic import still fails. Stage16 index 10k/50k/100k 69.647/384.083/854.714 ms, 6000 differential points 0 mismatch. Evidence https://docs.google.com/document/d/1Wz0bkpouBDF1YUpf0cGdItjtN4qxcbcbksLsdPA1YYk/edit .
+| ID | Status | Finding / action |
+|---|---|---|
+| ISS-IR17-01 | IMPLEMENTED | Draft bend incorrectly treated tangent intersection as circle center; now uses existing tangentBendCurve and native OCS arc basis. Unresolved curves retain actual control polygon and warning, no invented arcs. 18 spatial geometry cases authored. |
+| ISS-IR16-04 | IMPLEMENTED | Public vendor index statically imports node:assert/strict (validate/assertExactGraphKeySet.js et al); page import map works, worker lacks it. Bundle unchanged public API with pinned esbuild and existing browser assertion mapping, generated at deploy/dev/Windows test. No vendor change or gate relaxation. Actual worker proof pending. |
+| IMP-IR17-02 | IMPLEMENTED | Independent ezdxf XRECORD decode checks full model in six native files and 6 native browser full-model comparisons; two actual Open project journeys added, not external CAD rewrite reconciliation. |
+| IMP-IR17-03 | IMPLEMENTED | Catalogue branch DN spelling and source grade alias comparison, no manufactured source dimensions. Existing 30 identity/18 raw trace and original cell checks retained. |
+| IMP-IR17-04 | IMPLEMENTED | Mixed axis/oblique connected spans 10k/50k/100k, residual and protected endpoint assertions, process RSS and heap samples. Not general loop-heavy production-scale benchmark. |
+| RISK-IR16-05 | INVESTIGATING | Unknown Z versus datum authority, native blocks/XDATA per entity, third-party rewrite/metadata stripping, source ASME grade authentication, whole browser/worker/GPU memory still open. |
+Falsifiers: wrong CP basis, non-XY ARC plane, stale/disconnected identity in native exchange; general real worker transport and mixed-span residual. Candidate CI pending, not independently accepted. No merge. Existing WBS CAT-05/06/07 retained. Self-review due to prior disclosure.

@@ -4,7 +4,8 @@
   "description": "Domain-agnostic 2.5D engineering viewer. Piping domain ships day one.",
   "type": "module",
   "scripts": {
-    "serve": "npx serve . -p 3000 --no-clipboard",
+    "build:uxml-worker": "npx --yes esbuild@0.25.12 formats/engineering/export-uxml.js --bundle --format=esm --platform=browser --minify --alias:node:assert/strict=./vendor/shims/node-assert.js --alias:node:assert=./vendor/shims/node-assert.js --outfile=runtime/engineering/generated-uxml-export.js",
+    "serve": "npm run build:uxml-worker && npx serve . -p 3000 --no-clipboard",
     "test": "cd tests && npx playwright test --config playwright.config.js",
     "test:pcd": "node tests/pcd-vendor.smoke.mjs && node tests/pcd-ceg-enrichment.smoke.mjs && node tests/pcd-uxml-roundtrip.smoke.mjs && node tests/pcd-solid3d-dims.smoke.mjs && node tests/pcd-semantic-dxf-contract.smoke.mjs",
     "test:no-large-modules": "node tests/no-large-modules.smoke.mjs",

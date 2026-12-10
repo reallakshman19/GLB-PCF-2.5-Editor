@@ -46,7 +46,9 @@ jobs:
           python tests/engineering-ir13-dxf-independent.py "$RUNNER_TEMP/industrial-dxf"
 
       - name: Advisory oblique connected span scalability
-        run: node tests/engineering-ir15-spatial-scale.mjs
+        run: |
+          node tests/engineering-ir15-spatial-scale.mjs
+          node tests/engineering-ir17-mixed-scale.mjs
       - name: Advisory engineering processing measurements
         continue-on-error: true
         run: node tests/engineering-r08-benchmark.mjs
@@ -61,7 +63,7 @@ jobs:
           mkdir -p node_modules
           ln -s "$RUNNER_TEMP/engineering-render-deps/node_modules/three" node_modules/three
       - name: Solid pipe instance regressions
-        run: node --test tests/engineering-pipe-batches.test.mjs tests/engineering-line-batches.test.mjs tests/engineering-fitting-walls.test.mjs
+        run: node --test tests/engineering-pipe-batches.test.mjs tests/engineering-line-batches.test.mjs tests/engineering-fitting-walls.test.mjs tests/engineering-ir17-spatial-draft.test.mjs
 
   browser-windows:
     name: Windows D-drive Chromium engineering regression
@@ -90,6 +92,8 @@ jobs:
           $env:PLAYWRIGHT_BROWSERS_PATH = $browserPath
           "PLAYWRIGHT_BROWSERS_PATH=$browserPath" >> $env:GITHUB_ENV
           node (Join-Path $deps "node_modules/playwright/cli.js") install chromium
+      - name: Build browser-safe UXML worker from public API
+        run: npm run build:uxml-worker
       - name: Real WebGL renderer and recovery roundtrip on D-drive
         shell: pwsh
         run: node tests/engineering-browser-r09.mjs
