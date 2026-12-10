@@ -16,7 +16,9 @@ const all=new Map();
 test('snapshot pinned; reconcile both actual upstream indexes',()=>{
  assert.equal(m.revision,PCD_REVISION);assert.deepEqual(m.families.map(f=>f.family),PCD_FAMILIES);
  assert.equal(m.families.reduce((n,f)=>n+f.rowCount,0),m.rows);
- assert.equal(m.rows-m.runtimeOnly,m.publicEntries-m.publicOnly);
+ assert.equal(m.rows-m.runtimeOnly,m.publicUnique-m.publicOnly);
+ assert.equal(m.publicEntries-m.publicUnique,m.publicDuplicateEntries);
+ assert.equal(m.publicOnlyIds.length,m.publicOnly);
 });
 for(const f of m.families){
  const rows=await lib.loadFamily(f.family);
@@ -69,4 +71,4 @@ test('resolved source identity cleared on miss and manual values survive',()=>{
  const next=applyResolverResult(ctx,miss);
  assert.equal(next.catalogueRecordId,null);assert.equal(next.odMm,undefined);assert.equal(next.length,123);
 });
-console.log('CATALOGUE_TEST_INVENTORY '+JSON.stringify({rows:m.rows,publicEntries:m.publicEntries,runtimeOnly:m.runtimeOnly,publicOnly:m.publicOnly,families:m.families.map(({family,rowCount,conflictingIds})=>({family,rowCount,conflictingIds}))}));
+console.log('CATALOGUE_TEST_INVENTORY '+JSON.stringify({rows:m.rows,publicEntries:m.publicEntries,publicUnique:m.publicUnique,publicDuplicateEntries:m.publicDuplicateEntries,publicOnlyIds:m.publicOnlyIds,runtimeOnly:m.runtimeOnly,publicOnly:m.publicOnly,families:m.families.map(({family,rowCount,conflictingIds})=>({family,rowCount,conflictingIds}))}));
