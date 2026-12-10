@@ -154,3 +154,17 @@ test('IR26 source-backed 45-degree rolling offset to a fixed XYZ destination and
  assert.throws(()=>planCatalogueRiser(before,{...draft,targetX:7000}),/positive parallel/);
  await e.executePrepared(riserCommands(before,plan,hit));const r=e.getRoutes()[0];assert.equal(r.engineering.length,2);assert.ok(r.engineering.every(f=>f.ports&&f.payload.catalogueRecordId===row.id),JSON.stringify(r.engineering));assert.deepEqual([r.nodes.at(-1).x,r.nodes.at(-1).y,r.nodes.at(-1).z],[11000,4000,6000]);const middle=r.segments[1],a=r.nodes.find(n=>n.id===middle.from),b=r.nodes.find(n=>n.id===middle.to);assert.ok(Math.abs(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)-(Math.sqrt(2)*5000-2*row.centerToEnd))<1e-6);assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getRoutes()[0],before);e.dispose();
 });
+
+import {planTerminalRoute,terminalRouteQueries} from '../core/engineering/terminal-route-plan.js';
+import {catalogueBendFromResolution as terminalBend} from '../hud/catalogue-corner.js';
+test('IR27 actual source-backed 45-degree terminal route reaches fixed destination and links atomically',async()=>{
+ const row=all.get('FITTING').find(r=>r.component==='ELBOW'&&r.angle===45&&r.centerToEnd>0&&r.centerToEnd<1000&&r.odMm>0&&r.size&&!lib.hasConflict(r.id));assert.ok(row);
+ const hit=resolver.resolveComponent({...identity(row),recordId:row.id});assert.ok(hit.ok);
+ const e=createRouteEngine(),spec={size:row.size,schedule:row.schedule,odMm:row.odMm};
+ const a=e.createPolyline([{x:0,y:0,z:3000},{x:3000,y:0,z:3000}],spec),b=e.createPolyline([{x:11000,y:4000,z:6000},{x:14000,y:4000,z:6000}],spec);
+ const [r,s]=e.getRoutes(),cmd={type:'routeToPort',routeId:a,a:{routeId:a,nodeId:r.nodes.at(-1).id},b:{routeId:b,nodeId:s.nodes[0].id},offsetAngle:45};
+ const before=structuredClone(e.getState().model),plan=planTerminalRoute(before,cmd),q=terminalRouteQueries(plan,{subtype:row.subtype,endType:row.endType,rating:row.rating})[0];
+ const result=await e.executeNetwork({...cmd,bends:{45:terminalBend(q,hit)}});assert.equal(result.connections.length,1,result.warnings.join('; '));
+ const out=e.getRoutes().find(x=>x.id===a);assert.equal(out.engineering.length,2);assert.ok(out.engineering.every(x=>x.ports&&x.payload.catalogueRecordId===row.id));assert.deepEqual([out.nodes.at(-1).x,out.nodes.at(-1).y,out.nodes.at(-1).z],[11000,4000,6000]);assert.deepEqual(e.getRoutes().find(x=>x.id===b),s);
+ assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,before);e.dispose();
+});

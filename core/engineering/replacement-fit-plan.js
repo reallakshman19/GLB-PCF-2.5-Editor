@@ -29,11 +29,12 @@ export function planReplacementFit(route,old,payload,{placementMode,protectedPor
  const changes=[],affected=[];
  for(const [i,p] of [a,b].entries()){
   if(Math.abs(shifts[i])<=EPS)continue;
-  if(protectedPorts.includes(p.id)||(index.byNode.get(p.id)||[]).some(id=>id!==old.id))return reject('Run port is linked or shared with another component');
+  if(p.fixed||p.locked||protectedPorts.includes(p.id)||(index.byNode.get(p.id)||[]).some(id=>id!==old.id))return reject('Run port is linked or shared with another component');
   const incident=index.incident.get(p.id)||[];
   if(incident.length!==1)return reject('Run port needs exactly one adjacent straight pipe');
   const seg=routeSegment(route,incident[0],index);
   if(!seg||seg.kind&&seg.kind!=='PIPE')return reject('Adjacent span is not a pipe');
+  if(seg.fixed||seg.locked)return reject('Adjacent pipe is fixed or locked');
   const other=routeNode(route,seg.from===p.id?seg.to:seg.from,index);
   if(!other)return reject('Adjacent pipe endpoint missing');
   const v=sub(other,p),sign=i===0?-1:1,along=dot(v,axis),off=length(v.map((x,k)=>x-along*axis[k]));

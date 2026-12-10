@@ -1,3 +1,4 @@
+import {prepareTerminalConnection,prepareTerminalTrim} from './terminal-route-transaction.js';
 import {prepareReducerReplacement} from './reducer-replacement-network.js';
 import {prepareMaterialTransaction} from './material-registry.js';
 import {normalizePropertySchema} from './property-schema.js';
@@ -51,8 +52,8 @@ export function captureNetworkTransaction(state,command){
  const {model}=state,connections=model.connections||empty,root=command.routeId,specifications=model.specifications||empty;
  let ids;
  if(command.type==='saveSpecification')ids=new Set((specificationRoutes(model.routes).get(command.specId)||empty).map(r=>r.id));
- else if(['assignSpecification','detachSpecification','applyMaterial','splitRoute'].includes(command.type))ids=new Set([root]);
- else if(command.type==='link'||command.type==='joinRoutes'){
+ else if(['assignSpecification','detachSpecification','applyMaterial','splitRoute','trimPipeEnd'].includes(command.type))ids=new Set([root]);
+ else if(['link','joinRoutes','routeToPort'].includes(command.type)){
   if(command.a?.routeId===command.b?.routeId)throw Error('Choose endpoints on different routes');
   ids=new Set([command.a?.routeId,command.b?.routeId]);
  }else if(command.type==='nodeEdit'){
@@ -83,6 +84,8 @@ export function prepareNetworkTransaction(capture){
  if(['setMaterialRegistry','applyMaterial'].includes(command.type))return prepareMaterialTransaction(capture);
  if(command.type==='setPropertySchema')return {kind:'network',routes:[],components:[],connections,warnings:[],propertySchema:normalizePropertySchema(command.rows)};
  if(command.type==='setProjectDefaults')return {kind:'network',routes:[],components:[],connections,warnings:[],projectDefaults:normalizeProjectDefaults(command.values)};
+ if(command.type==='routeToPort')return prepareTerminalConnection(capture);
+ if(command.type==='trimPipeEnd')return prepareTerminalTrim(capture);
  if(command.type==='joinRoutes')return prepareRouteJoin(capture);
  if(command.type==='splitRoute')return prepareRouteSplit(capture);
  if(command.type==='link'){
@@ -150,7 +153,7 @@ export function mergeNetworkTransaction(state,capture,result){
  const componentRows=model.components||empty,positions=recordPositions(componentRows);
  for(const original of capture.components)if(componentRows[positions.get(original.id)]!==original)throw Error('Connected component changed; repeat operation');
  // Detect inline components inserted while a network transform was preparing.
- if(['replaceReducer','moveBranch','translate','rotateNetwork','rotateNodes','copyNetwork','joinRoutes','splitRoute','nodeEdit'].includes(capture.command.type)){
+ if(['replaceReducer','moveBranch','translate','rotateNetwork','rotateNodes','copyNetwork','joinRoutes','splitRoute','nodeEdit','routeToPort','trimPipeEnd'].includes(capture.command.type)){
   const ids=new Set(capture.originals.map(r=>r.id));
   if(componentRecords(componentRows).scoped.collect(ids).length!==capture.components.length)throw Error('Connected component list changed; repeat operation');
  }
@@ -173,7 +176,7 @@ export function mergeNetworkTransaction(state,capture,result){
   return {model:{...model,routes:removed.size?model.routes.filter(r=>!removed.has(r.id)).map(r=>replacements.get(r.id)||r):model.routes,components:changed.size?(model.components||[]).map(c=>changed.get(c.id)||c):model.components,connections:result.connections},selection:{...state.selection,activeRouteId:result.activeRouteId,ids:[result.activeRouteId]},diagnostics:{...state.diagnostics,networkWarnings:result.warnings}};
  }
  return {model:{...model,routes:result.routes.length?replaceRecordsById(model.routes,result.routes):model.routes,
-  components:result.components.length?replaceRecordsById(componentRows,result.components):model.components,connections:['link','unlink'].includes(capture.command.type)?result.connections:model.connections,...(result.specifications?{specifications:result.specifications}:{}),...(result.projectDefaults?{projectDefaults:result.projectDefaults}:{}),...(result.propertySchema?{propertySchema:result.propertySchema}:{}),...(result.materials?{materials:result.materials}:{})},
+  components:result.components.length?replaceRecordsById(componentRows,result.components):model.components,connections:['link','unlink','routeToPort'].includes(capture.command.type)?result.connections:model.connections,...(result.specifications?{specifications:result.specifications}:{}),...(result.projectDefaults?{projectDefaults:result.projectDefaults}:{}),...(result.propertySchema?{propertySchema:result.propertySchema}:{}),...(result.materials?{materials:result.materials}:{})},
   diagnostics:{...state.diagnostics,networkWarnings:result.warnings}};
 }
 

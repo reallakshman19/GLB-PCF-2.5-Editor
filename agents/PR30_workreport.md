@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | 3e036e7a125eff351240568e8e082150c409a2da (verified Stage25 parent; Stage26 follows PR metadata) |
+| Current HEAD | 184ecd2a09080cd9ff7d7045efe7577d3e456a67 (verified Stage26 parent; Stage27 follows PR metadata) |
 | PR status | Draft OPEN |
-| Current stage | 26 — consolidated production drafting and native editing |
+| Current stage | 27 — explicit terminal routing, axial editing and workspace |
 | Last completed stage | 22 — exact head 4/4 CI, 8 external occurrence cases, 76 designer and 24 native |
-| Engineering status | Stage25 native 18 cases passed; Linux final suite failed duplicate import; Stage26 implements production scope and correction |
-| Exact next action | Verify exact-head actual UI, physical offsets, native rotation and resource release; continue larger production batches |
+| Engineering status | Stage26 Linux and Windows runtime passed; Stage27 production changes prepared |
+| Exact next action | Verify atomic terminal routing, axial editing and actual UI; continue equipment-specific ports and connected fitting geometry |
 ### Handover in 60 seconds
-Owner explicitly redirected development to 80% production/15% validation/5% coordination. Stage25 native four elbow cases PASS, final Linux failed duplicate test import. Stage26 adds true 45/90° rolling offset and fixed-coordinate destination, slope-aware CL/BOP/TOP endpoint control, contextual catalogue facets, mapped connected Z rotation, live worker publication resilience; correct duplicate test import. Remaining equipment constraint solver, non-elbow connected fitting changes, workspace and resource profiling. No merge.
+Owner approved all three production packages. Stage26 exact Linux and Windows jobs passed (149283479229, 149283478395). Stage27 builds explicit terminal-to-terminal connection as atomic prepared network operation, including physical catalogue bends and axial trim with original station preservation. Adds contextual destination search, preview, view shortcuts, and fixed-port protection. Standalone equipment nozzles and generalized connected fitting solver remain incomplete. Highest remaining risk: actual browser interaction and connected topology; verify exact candidate without repeated test-only batches. No merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -336,3 +336,12 @@ Owner requires 80/15/5 approximate effort, fewer CI cycles. Prior exact Stage25 
 | ISS-IR26-05 | P1 | IMPLEMENTED | Consolidate duplicate test imports, retain actual Three lease test. |
 | RISK-IR26-06 | P0 | INVESTIGATING | Fixed equipment connectivity/constraint solver, general valve/reducer/tee transformations, actual browser user journeys and resource attribution. No measured improvement claimed. |
 Targeted tests: actual pinned 45-degree fitting and fixed XYZ/negative feasibility/undo; slope-aware BOP/TOP inverse and missing OD/vertical challenge; actual ezdxf Z rotation of existing elbow network with independent expected coordinate transform; actual browser 45-degree destination/undo journey. Exact-head execution pending. No new qualification machinery, no merge.
+
+## Stage 27 — Production consolidation
+| ID | Priority | Status | Engineering action |
+|---|---|---|---|
+| IMP-IR27-01 | P0 | IMPLEMENTED | Plan direct, one-elbow coplanar and parallel 45/90 terminal routes from authored pipe axes; use exact source bend and atomic network operation with explicit link. Destination untouched. Missing takeout/invalid orientation leaves existing geometry editable. Equipment nozzle objects without authored pipe terminals are not yet supported. |
+| IMP-IR27-02 | P0 | IMPLEMENTED | Axial trim/extend free pipe end with station remap, preserve opposite endpoint and guard fixed/linked fitting ports. Fixed flags honored in branch movement and local replacement. General connected valve/tee/reducer placement remains partial. |
+| IMP-IR27-03 | P1 | IMPLEMENTED | Contextual source/target terminal lookup, preview, explicit route commit, trim length and existing camera presets in shared inspector. No second renderer. Measured resource reduction not claimed. |
+| RISK-IR27-04 | P0 | INVESTIGATING | Actual browser target selection, standalone equipment port authority, source dimensions, generalized constrained branch/valve/tee solution, renderer lifecycle. |
+Five targeted production tests authored: direct atomic link/undo, mismatch and opposed port, missing bend no partial publication, axial trim/undo, real pinned source 45-degree explicit connection/undo. Exact-head runtime pending. No new qualification infrastructure. No merge.

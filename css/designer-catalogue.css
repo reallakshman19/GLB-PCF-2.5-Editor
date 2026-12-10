@@ -4,3 +4,5 @@
 .designer-properties{display:grid;gap:8px;padding:8px 0}.designer-properties h3{margin:0}.designer-properties form{display:grid;gap:8px}.designer-properties label{display:grid;gap:3px}.designer-properties input,.designer-properties select{width:100%;box-sizing:border-box}.designer-properties small{color:var(--text-secondary,#93a5b5);overflow-wrap:anywhere}.designer-details{padding:8px 0;border-top:1px solid var(--steel,#526075)}.designer-details summary{cursor:pointer;font-weight:600}
 .designer-context-menu{position:absolute;z-index:100;min-width:175px;padding:4px;background:var(--bg-1,#202a35);border:1px solid var(--steel,#526075);border-radius:5px;box-shadow:0 6px 20px #0005}.designer-context-menu button{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--text-primary,#e8eaf0);padding:7px 10px}.designer-context-menu button:hover{background:var(--steel,#526075)}
 @media(max-width:650px){.designer-catalogue-columns{grid-template-columns:1fr}.designer-catalogue-results{max-height:28vh}}
+
+.designer-view-shortcuts{display:flex;flex-wrap:wrap;gap:.25rem;margin:.4rem 0}.designer-view-shortcuts button{flex:1 1 auto}

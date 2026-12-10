@@ -1,0 +1,56 @@
+import {planTerminalRoute,terminalFrame,terminalRouteQueries,describeTerminalPlan} from '../../core/engineering/terminal-route-plan.js';
+import {catalogueBendFromResolution} from '../../hud/catalogue-corner.js';
+const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
+const option=(value,label)=>{const n=el('option',label);n.value=value;return n;};
+const button=(label,action)=>{const b=el('button',label);b.type='button';b.onclick=action;return b;};
+function field(root,label,control){const w=el('label',label+' ');control.setAttribute('aria-label',label);w.append(control);root.append(w);return control;}
+const pt=p=>[p.x,p.y,p.z].map(v=>v.toFixed(3)).join(', ');
+export function appendDesignerTerminalActions(root,t,engine,{isCurrent,onChange,prepareCatalogue,resolveComponent,onStatus,onViewPreset}){
+ const detail=el('details');detail.append(el('summary','Connect / trim pipe terminal'));
+ const from=field(detail,'Source terminal',el('select'));from.append(option(t.record.from,'Start'),option(t.record.to,'End'));
+ const status=el('p');status.setAttribute('aria-live','polite');
+ const currentModel=()=>engine.getState().model,ref=()=>({routeId:t.routeId,nodeId:from.value});
+ const search=field(detail,'Target route ID or line number',el('input')),dest=field(detail,'Target terminal',el('select'));dest.append(option('','Choose target'));
+ let candidates=[],prepared=null,generation=0;
+ function invalidate(){generation++;prepared=null;}
+ function find(){invalidate();candidates=[];dest.replaceChildren(option('','Choose target'));
+  const q=search.value.trim().toLowerCase();if(!q){status.textContent='Enter an existing route ID or line number';return;}
+  const model=currentModel();
+  for(const r of model.routes){if(r.id===t.routeId||![r.id,r.spec?.pipelineRef,r.spec?.pipeline].some(v=>String(v||'').toLowerCase()===q))continue;
+   // Enumerate only one-incidence terminals on explicitly requested routes.
+   const counts=new Map();for(const s of r.segments||[])for(const n of [s.from,s.to])counts.set(n,(counts.get(n)||0)+1);
+   for(const n of r.nodes||[]){if(counts.get(n.id)!==1)continue;try{terminalFrame(model,{routeId:r.id,nodeId:n.id});const i=candidates.length;candidates.push({routeId:r.id,nodeId:n.id});dest.append(option(String(i),(r.spec?.pipelineRef||r.id)+' · '+n.id+' · '+pt(n)));}catch{}}
+  }
+  status.textContent=candidates.length?candidates.length+' explicit free terminals; select one':'No eligible authored terminal found. Manual drafting remains available.';
+ }
+ detail.append(button('Find target terminals',find));
+ const angle=field(detail,'Parallel offset angle',el('select'));angle.append(option('','Choose angle'),option('45','45°'),option('90','90°'));
+ const lead=field(detail,'Inlet lead (mm; blank = no lead)',el('input'));lead.type='number';lead.min='0';lead.step='any';
+ const defaults=engine.getProjectDefaults?.()||{},subtype=field(detail,'Elbow subtype',el('input')),endType=field(detail,'Elbow end type',el('input'));subtype.value=defaults.elbowSubtype??'';endType.value=defaults.elbowEndType??'';
+ for(const c of [from,search,dest,angle,lead,subtype,endType])c.addEventListener('input',invalidate);
+ const describe=()=>{const b=dest.value===''?null:candidates[Number(dest.value)];if(!b)throw Error('Select an explicit destination terminal');return {type:'routeToPort',routeId:t.routeId,a:ref(),b,offsetAngle:angle.value,leadMm:lead.value};};
+ async function preview(){
+  const ticket=++generation,model=currentModel();prepared=null;
+  try{const command=describe(),plan=planTerminalRoute(model,command),queries=terminalRouteQueries(plan,{subtype:subtype.value,endType:endType.value}),bends={};
+   if(queries.length)await prepareCatalogue?.('ELBOW');
+   for(const q of queries)bends[q.angle]=catalogueBendFromResolution(q,resolveComponent?.(q));
+   if(ticket!==generation||!isCurrent()||currentModel()!==model)return;
+   const missing=queries.filter(q=>!bends[q.angle]?.source),takeouts=queries.map(q=>bends[q.angle]?.source?.centerToEnd).filter(Number.isFinite);
+   status.textContent=describeTerminalPlan(plan)+(takeouts.length?' · source takeout(s) '+takeouts.join(', ')+' mm':'')+(missing.length?' · Exact elbow unresolved; revise catalogue selection':'')+(plan.warnings.length?' · '+plan.warnings.join('; '):'');
+   prepared={model,command:{...command,bends}};
+  }catch(error){if(ticket===generation)status.textContent=error.message;}
+ }
+ detail.append(button('Preview terminal route',preview),button('Connect fixed destination',async()=>{
+  if(!prepared||currentModel()!==prepared.model){status.textContent='Preview current terminal route before applying';return;}
+  try{const model=prepared.model,cmd=prepared.command,result=await engine.executeNetwork(cmd,{isCurrent:()=>isCurrent()&&currentModel()===model});
+   if(!result)return;const message=result.warnings?.join('; ')||'Physical route and explicit connection applied';status.textContent=message;onStatus?.(message);
+   if(result.connections?.length>model.connections?.length)onChange();
+  }catch(error){status.textContent=error.message;}
+ }));
+ const cut=field(detail,'New straight pipe length (mm)',el('input'));cut.type='number';cut.step='any';cut.min='0';
+ detail.append(button('Use current pipe length',()=>{try{cut.value=String(terminalFrame(currentModel(),ref(),{allowProvisional:true}).l);}catch(error){status.textContent=error.message;}}),button('Trim / extend free end',async()=>{
+  try{const model=currentModel(),result=await engine.executeNetwork({type:'trimPipeEnd',...ref(),segmentId:t.segmentId,lengthMm:cut.value},{isCurrent:()=>isCurrent()&&currentModel()===model});if(!result)return;const message=result.warnings?.join('; ')||'Pipe length updated; opposite endpoint retained';status.textContent=message;onStatus?.(message);if(result.routes?.length)onChange();}catch(error){status.textContent=error.message;}
+ }));
+ detail.append(status);root.append(detail);
+ if(onViewPreset){const bar=el('div');bar.className='designer-view-shortcuts';bar.setAttribute('aria-label','Selected pipe workspace views');for(const [key,label] of [['plan','Plan'],['front','Front elevation'],['right','Right elevation'],['iso-ne','ISO']])bar.append(button(label,()=>onViewPreset(key)));root.append(bar);}
+}
