@@ -53,6 +53,8 @@ export function createDesignerCatalogueResolver(store,library){
   // Line pressure class is not a dimensional key for schedule-based pipe/BW records.
   // Only omit the contextual class for families whose source key has no class rating.
   if(['ELBOW','TEE','REDUCER','PIPE'].includes(clean(normalized.component)))delete normalized.rating;
+  // A route schedule can coexist with a class-keyed component; it must not be mistaken for a source schedule.
+  if(['VALVE','FLANGE','GASKET','LINE_BLANK'].includes(family)&&rows.every(r=>!r.schedule))delete normalized.schedule;
   const result=resolvers.get(family).resolveComponent(normalized);
   if(result.ok&&library.hasConflict(result.resolved.id)&&!query.recordId){
    result.alternatives=[result.resolved,...result.alternatives];result.ok=false;result.resolved=null;result.matchKey=null;result.source='manual';result.warnings=['CATALOGUE_SOURCE_CONFLICT'];
