@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | 0ebc54cca0a1a9addf825cb875ce44ddd508d4fc (code/test candidate; report revision follows) |
+| Current HEAD | aa54dc346b3d96dc3a9fec164a7cf19a386fb5b5 (code/test candidate; report-only descendant follows) |
 | PR status | Draft OPEN |
-| Current stage | 7 — IR-informed corrective implementation: contract, replacement, integration |
-| Last completed stage | 5 — CAT-02 60/60 Windows browser cases |
-| Engineering status | Prior producer tests passed; independent module witnesses: 3/5 supported, 2/5 contradicted; 30/30 selected projection checks |
-| Exact next action | Repair normalized contract, then opt-in physical placement; verify integrated paths |
+| Current stage | 7 — selected corrective packages implemented and validated in bounded scope |
+| Last completed stage | 7 — contract, local replacement, integrated verification |
+| Engineering status | 571/571 Linux tests, 64/64 designer and 24/24 native exchange Windows cases, 30/30 scalability cases; dedicated physical semantics remain open |
+| Exact next action | Owner review of draft; then component-specific elbow/reducer/blind closure and source completeness; no merge without approval |
 ### Handover in 60 seconds
-Owner instructed ‘ok next 2’. PCD canonical runtime snapshot contains 13,022 unique rows across nine families. 74/74 source + 388/388 engineering + 62/62 geometry passed at 0e53317; Windows step also passed. Latest e332b60 runtime: 76/76 source, 388/388 engineering, 62/62 geometry. New browser suite failed first pointer case; test projected raw piping coordinates instead of toThree. Corrected at 054bf7b; rerun pending. Highest remaining risk: selected geometry and source record consistency at insertion/replace/export. Next read exact job logs, fix observed issues, then CAT-03. No merge.
+Owner authorized the next three selected tasks. Restored 13 numeric fields and one valve profile; direct 29/29 numeric and 1/1 profile roundtrips. Local opt-in fixed inlet/centre/outlet placement verified, preserves protected spans/supports with explicit unresolved warnings. Exact aa54dc3: 571/571 Linux, 64/64 designer + 24/24 native exchange Windows, 30/30 scale cases, all four workflows success. Highest remaining risk: dedicated elbow/reducer/blind physical topology and incomplete source dimensions; DXF witness only native centreline/point, GLB native mesh bounds not solid certification. Next component-specific physical closure, then mixed-model exchange and measured designer scale. No merge. Reviewer now contributor, verification is self-review.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -23,6 +23,11 @@ Protect correct component physical sizes and connections while reducing designer
 | Exact resolution | P0 | VALIDATED | 3 | 65/65 catalogue tests, runtime job 148920890478 |
 | PCD catalogue integration | P0 | VALIDATED | 4 | 74/74 source tests, 13,022 unique IDs, job 148928901801 |
 | UI context and inspector | P1 | VALIDATED | 5 | 60/60 actual D-drive browser cases, 148932030525 |
+| Restored normalized contract | P0 | VALIDATED | 7 | 29 numeric roundtrips + profile; 2 regression tests |
+| Local physical replacement | P0 | VALIDATED | 7 | 11 direct + 1 worker; 3 actual browser modes |
+| Native format witnesses | P1 | VALIDATED | 7 | 24/24 exact-head browser; bounded assertions |
+| Command/renderer scalability | P1 | VALIDATED | 7 | 30/30 command cases; 10k/50k/100k projection/load/hydration |
+| Dedicated component semantics | P0 | ACCEPTED | Follow-up | Elbow/reducer/blind topology; incomplete source geometry |
 ## 3. Engineering Item Register
 | ID | Type | Priority | Status | Summary | Current PR? |
 |---|---|---|---|---|---|
@@ -35,7 +40,7 @@ Protect correct component physical sizes and connections while reducing designer
 | RISK-007 | risk | P0 | IMPLEMENTED | resolver supplies no incompatible record; downstream manual geometry still needs end-to-end verification | Yes |
 | RISK-008 | risk | P0 | INVESTIGATING | nominal size unit identity and incomplete query ambiguity | Yes |
 | DEC-001 | decision | P0 | VALIDATED | ranked alternatives separate from exact authority; manual path remains | Yes |
-| ISS-009 | defect | P1 | ACCEPTED | masterdb record contract drops some normalized flange/valve geometry fields | CAT-01B |
+| ISS-009 | defect | P1 | VALIDATED | restored 13 numeric flange/valve fields and valve profile; roundtrip and exact CI | Yes |
 | RISK-010 | risk | P0 | VALIDATED | 10,780 public entries = 8,959 IDs + 1,821 repeats; 4,064 runtime-only IDs; 1 public-only unresolved gasket. Use canonical runtime dataset | Yes |
 | RISK-011 | risk | P0 | IMPLEMENTED | browser import requires explicit nominal or record ID; existing dimensions and previous revision retained | Yes |
 | ISS-012 | defect | P1 | IMPLEMENTED | custom catalogue add initialized arbitrary size and zero mass/dimensions; now blank | Yes |
@@ -47,7 +52,7 @@ Protect correct component physical sizes and connections while reducing designer
 | ISS-018 | defect | P1 | IMPLEMENTED | fixed crosshair replaced by production port preview | Yes |
 | ISS-019 | usability | P1 | IMPLEMENTED | aliases and compatibility ranking; token fix validated | Yes |
 | ISS-020 | usability | P1 | IMPLEMENTED | catalogue replacement through existing command | Yes |
-| RISK-021 | risk | P0 | VALIDATED | wrong source nominal versus host preserves uncut pipe; override provenance stored | Yes |
+| RISK-021 | risk | P0 | VALIDATED | local span correction and mismatch/linked/short/noncollinear unresolved handling verified; dedicated fitting topology remains follow-up | Yes |
 | RISK-022 | risk | P0 | VALIDATED | no model mutation on preview; single in-flight preview; scoped worker | Yes |
 | ISS-023 | defect | P1 | IMPLEMENTED | WN alias substring matched UNKNOWN; whole-token correction at 0ebc54c, runtime passed | Yes |
 ## 4. Planned falsifiers
@@ -83,3 +88,9 @@ Stage 6 corrected runtime: at 0ebc54cca0a1a9addf825cb875ce44ddd508d4fc, job 1489
 
 ### Stage 7 — initial findings and intent (before production changes)
 Owner authorized the next three tasks on 10 December 2026. Exact starting candidate cf31d7f9cbd17ff5932489d11325b80dc39a7395. Stage-2 independent evidence: https://docs.google.com/document/d/1uAWuueAnoZaQW0qPRkb41WdUR035Kv_7zbcvxKZfjMQ/edit . ISS-009 confirmed: normalized bolt circle/hole/count silently dropped. Retain every supported normalized geometry field in the existing contract. RISK-021 confirmed: 229 mm fitted span remains 229 mm for 242/305/200/250 mm nominal replacements; blind replacement retains run ports. Use explicit placement choice, conservative local topology fit, unresolved/custom state when infeasible, no artificial gates. Preserve prior manual keep-port workflow; do not silently reposition existing model by default. Test contract roundtrip, valid/invalid placement and topology, real browser and exchange where feasible. Exact candidate CI and independent tests are separate. As this reviewer is now contributing code, subsequent review of this scope is self-review, not independent. No merge. 
+
+
+### Stage 7 — implementation and exact-head verification
+Owner instruction: ok proceed next 3. MCDA: bounded reuse/refactor versus UI-only patch or rewrite, because field loss and physical length contradiction require real contract/geometry corrections. Stage intent recorded at c414621; contract d9f52f9; planner f258c8b; UI/test 6e5d493; browser assertion correction dcc216c; native matrix aa54dc346b3d96dc3a9fec164a7cf19a386fb5b5. Contributor-authored changes are self-review, not independent IR signoff. Prior independent witness retained: https://docs.google.com/document/d/1uAWuueAnoZaQW0qPRkb41WdUR035Kv_7zbcvxKZfjMQ/edit.
+ISS-009: restored 13 numeric geometry fields and valve profile; 29/29 direct numeric roundtrips and 1/1 profile. RISK-021: local opt-in fixed inlet/centre/outlet; 229→305 mm gives 0/305, -38/267, -76/229; shortening verified. 11/11 direct and worker preview/commit/undo/redo passed. Linked, noncollinear or insufficient spans keep editable original and mark unresolved; support station retained or unresolved at original location when overtaken. Blind closure remains unresolved. No fabricated dimensions or new gates. Existing keep-port default preserved; physical policy is user-selectable. Earlier 6e5d493 Windows failed stale text expectation, corrected; dcc run 64/64 actual designer cases. Exact latest Linux 121/121 catalogue/source/placement + 388/388 runtime + 62/62 solid = 571/571, independent DXF mesh step success; Windows 64/64 designer + 24/24 native exchange (6 types × 4 formats). All four workflows completed successfully. Linux https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48494220371/job/148972349341 ; Windows https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48494220371/job/148972349943 . PCF 6/6 coordinates/attributes zero warnings; UXML 6/6 geometry and app attributes; DXF 6/6 native centreline/point (not metadata); GLB 6/6 native reload mesh bounds and editable metadata (not independent solid validation). Authored fixture dimensions, not source-certified solids. Scale 30/30 command cases including 500k segments. Exact Windows 10k/50k/100k projection ms 62.2/156.1/296.5, renderer load 44.5/133.7/224, hydration 143.1/190.1/248.4. Earlier dcc measurements differ; single-run variation not proof of regression. Three critical falsifiers: contradictory keep-port unresolved; protected/insufficient/noncollinear span remains unchanged; source geometry survives normalization with missing vs invalid distinguished. Two general: support station preservation and overtaken warning; worker preview read-only with matching commit and history. All passed in bounded tests. Still open: dedicated connected elbow, reducer outlet relocation, blind closure; missing source dimensions, exact-grade material, full native topology/external reader semantics, end-to-end scale search/pick/replace/save/export and independent review. No manual merge or deployment. Shared verified Drive receipt: https://docs.google.com/document/d/1TMTCJTdc32pcJISOh1p9WM4C3uiL-70IyvEQKrHu-bM/edit.
+Next 1: component-specific physical completion, 6 families / 18 geometry-source cases. Extend existing kernels instead of new solver. Next 2: 24 mixed connected-model native topology and MTO cases; verify available external readers rather than self-import alone. Next 3: 10k/50k/100k with 24 representative designer workflows and measured p95/memory; independent review of contributor changes. No merge without explicit Approved.
