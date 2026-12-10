@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | e332b60a693f9e5d360331aea7e0ed9679b194b9 (latest code/test revision; report commit follows) |
+| Current HEAD | 054bf7b2e96768c8673b84232ff07314b95c7991 (latest test correction; report commit follows) |
 | PR status | Draft OPEN |
 | Current stage | 5 — CAT-01B source verified; CAT-02 implementation and exact-head browser matrix |
 | Last completed stage | 4 — source reconciliation and initial Windows regression |
 | Engineering status | CAT-01B source tests pass; CAT-02 implemented, new browser matrix not yet proven |
-| Exact next action | Read run 48481731278 actual job logs; fix any failing CAT02_CASE; proceed CAT-03 preview/replacement |
+| Exact next action | Read corrected run 48482127665 actual job logs; fix any failing CAT02_CASE; proceed CAT-03 preview/replacement |
 ### Handover in 60 seconds
-Owner instructed ‘ok next 2’. PCD canonical runtime snapshot contains 13,022 unique rows across nine families. 74/74 source + 388/388 engineering + 62/62 geometry passed at 0e53317; Windows step also passed. Latest e332b60 adds import provenance falsifiers and 60 planned real-browser scenarios. New source step passed; final browser evidence pending. Highest remaining risk: selected geometry and source record consistency at insertion/replace/export. Next read exact job logs, fix observed issues, then CAT-03. No merge.
+Owner instructed ‘ok next 2’. PCD canonical runtime snapshot contains 13,022 unique rows across nine families. 74/74 source + 388/388 engineering + 62/62 geometry passed at 0e53317; Windows step also passed. Latest e332b60 runtime: 76/76 source, 388/388 engineering, 62/62 geometry. New browser suite failed first pointer case; test projected raw piping coordinates instead of toThree. Corrected at 054bf7b; rerun pending. Highest remaining risk: selected geometry and source record consistency at insertion/replace/export. Next read exact job logs, fix observed issues, then CAT-03. No merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -43,6 +43,7 @@ Protect correct component physical sizes and connections while reducing designer
 | IMP-014 | improvement | P1 | ACCEPTED | live preview, replacement and alias/ranked search | CAT-03 |
 | QST-015 | question | P1 | DEFERRED | exact ASME grade library; upstream only has project materials / incomplete grade identity | Follow-up |
 | RISK-016 | risk | P0 | ACCEPTED | PCF, legacy synchronous UXML, all exchange fields and geometry fidelity need cross-view validation | CAT-04 |
+| ISS-017 | defect | P0 | IMPLEMENTED | new CAT-02 test omitted piping-to-Three transform; corrected and added actual hit assertion; browser rerun pending | Yes |
 ## 4. Planned falsifiers
 Critical: wrong size/rating; missing schedule/ambiguous record; wrong branch/end/angle. General: no match retains suggestions without dimensions; exact match remains stable and cache updates on data replacement. Runtime and cross-view tests pending.
 ## 5. Stage log
@@ -60,3 +61,6 @@ Critical falsifiers verified: wrong DN cannot resolve (60 sampled rows + pipe); 
 ### Stage 5 — CAT-02 implemented
 Shared compact inspector with direct class/material/insulation/tag-note, existing route command and undo pathway, collapsible advanced properties/connections, project material and property definitions grouped. Piping single/double/right click uses real hit picking; native CAD nontext double click and Properties context entry use existing inspector; text editing preserved. Catalogue source modal family/type/size/text filters, source inspection and insertion. No fabricated grade library, no claim of smart alias ranking or live preview/replacement yet. Added 48 repeated click/double/right scenarios on two authored pipes in both 2D and 3D plus right-drag, scoped edit/undo, nine-family browse and source valve insertion = 60 planned cases. Latest code e332b60a693f9e5d360331aea7e0ed9679b194b9, exact run 48481731278; expanded source step passed, new browser matrix pending at observation. https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48481731278 . Browser case count is planned, not pass count. No merge.
 Next 1: verify CAT-02 exact-head browser matrix and fix actual defects, then CAT-03 context-aware insertion/replacement: 6 supported component types, 30 geometry/port compatibility scenarios, search alias/index mapping. Prefer existing route transactions over new engine. Next 2: CAT-04 exchange/ownership: PCF/UXML/DXF/GLB 4 format paths, 24 roundtrip comparisons across 6 component types. Prefer shared source provenance and existing exporters over independent geometry reconstruction. Owner approval required for merge.
+
+### Stage 5 follow-up — actual failed browser falsifier
+At e332b60 runtime job 148930716688 passed 76/76 source, 388/388 engineering, 62/62 geometry; both added CEG import tests passed. Browser job 148930716320 passed existing full application selection/undo/redo/delete and join span before new CAT-02 suite timed out at its first click. No CAT02_CASE pass reported. Root-cause candidate: test projected raw piping coordinates, unlike existing renderer test using toThree. Corrected test at 054bf7b2e96768c8673b84232ff07314b95c7991 to use production transform, update matrices and assert real renderer hit before actual clicks; failed case logs now named. Fresh runtime run 48482127665 pending. Source tests validated; CAT-02 not validated yet. Evidence https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48481731278/job/148930716320 and https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48482127665 .
