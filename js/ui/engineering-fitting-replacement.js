@@ -9,11 +9,12 @@ export function appendFittingReplacement(root,record,run){
  const keep=el('label','Retain existing dimensions (same type only) ');keep.append(retain);
  const placement=el('select');placement.setAttribute('aria-label','Replacement placement');
  for(const [value,label] of [['keep','Keep existing ports'],['inlet','Fix inlet'],['centre','Fix centre'],['outlet','Fix outlet']]){const o=el('option',label);o.value=value;placement.append(o);}
+ {const o=el('option','Close inlet with blind flange');o.value='close-inlet';placement.append(o);}
  section.append(select,keep,placement);
  function input(key,label,type='number'){
   const wrap=el('label',label+' '),control=el('input');control.type=type;control.step='any';control.style.width='100%';wrap.append(control);section.append(wrap);fields.set(key,{control,wrap});return control;
  }
- input('subtype','Subtype','text');input('length','Nominal face-to-face (mm)');input('odMm','Run OD (mm)');input('wallThicknessMm','Run wall (mm)');input('branchSize','Outlet / branch nominal size','text');input('branchOdMm','Tee branch OD (mm)');input('branchWallThicknessMm','Tee branch wall (mm)');input('reducerSmallOdMm','Reducer outlet OD (mm)');input('reducerSmallWallThicknessMm','Reducer outlet wall (mm)');input('branchX','New tee branch X (mm)');input('branchY','New tee branch Y (mm)');input('branchZ','New tee branch Z (mm)');
+ input('subtype','Subtype','text');input('length','Nominal face-to-face (mm)');input('flangeThicknessMm','Blind / flange plate thickness (mm)');input('flangeOdMm','Flange OD (mm)');input('odMm','Run OD (mm)');input('wallThicknessMm','Run wall (mm)');input('branchSize','Outlet / branch nominal size','text');input('branchOdMm','Tee branch OD (mm)');input('branchWallThicknessMm','Tee branch wall (mm)');input('reducerSmallOdMm','Reducer outlet OD (mm)');input('reducerSmallWallThicknessMm','Reducer outlet wall (mm)');input('branchX','New tee branch X (mm)');input('branchY','New tee branch Y (mm)');input('branchZ','New tee branch Z (mm)');
  function refresh(){
   retain.disabled=select.value!==record.type;if(retain.disabled)retain.checked=false;
   for(const [k,{wrap}] of fields)wrap.hidden=k.startsWith('reducer')?select.value!=='REDUCER':k.startsWith('branch')&&k!=='branchSize'?select.value!=='TEE':k==='branchSize'?!['TEE','REDUCER'].includes(select.value):false;

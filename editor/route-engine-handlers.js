@@ -1,3 +1,4 @@
+import {sourceBendWarning} from '../core/engineering/source-bend-validation.js';
 import {normalizeHostedInsertion,isUnhostedPhysicalComponent} from './hosted-insertion-command.js';
 import {transformDerivedSolid} from '../core/engineering/derived-solid-transform.js';
 import {editSupportRestraints} from '../core/engineering/support-restraints.js';
@@ -164,6 +165,8 @@ export function registerDefaultRouteHandlers() {
   registerCommandHandler(CommandTypes.AUTO_BEND, (state, command) => {
     const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = ensureRouteFlags(clone(route)), candidate = routeBendCandidate(nextRoute, command.payload.nodeId);
     if (!candidate) throw new Error('No eligible bend conversion candidate found');
+    const sourceWarning=sourceBendWarning(nextRoute,candidate,command.payload.resolved||{},command.payload,state.model);
+    if(sourceWarning)return {diagnostics:{...state.diagnostics,networkWarnings:[sourceWarning]}};
     if (!nextRoute.convertedBendNodes.includes(candidate.nodeId)) nextRoute.convertedBendNodes.push(candidate.nodeId);
     const payload = buildAutoBendPayload(nextRoute, candidate, command.payload.resolved || {}, command.payload), component = normalizeInlineComponent(payload, { model: state.model, selection: state.selection });
     const prevSegIndex = nextRoute.segments.findIndex((seg) => seg.id === candidate.prevSegId), nextSegIndex = nextRoute.segments.findIndex((seg) => seg.id === candidate.nextSegId);

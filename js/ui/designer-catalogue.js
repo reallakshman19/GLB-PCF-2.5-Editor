@@ -37,6 +37,7 @@ export function createDesignerCatalogue({library,getSelected,onInsert,openOverri
     const status=node('p','Preparing existing-port comparison…'),button=node('button','Replace at existing ports'),modeSelect=node('select');
     modeSelect.setAttribute('aria-label','Replacement placement');
     for(const [value,label] of [['keep','Keep ports / unresolved if different'],['inlet','Fix inlet, adjust outlet pipe'],['centre','Fix centre, adjust both pipes'],['outlet','Fix outlet, adjust inlet pipe']])modeSelect.append(option(value,label));
+    if(r.component==='FLANGE'&&r.subtype==='BLIND')modeSelect.append(option('close-inlet','Close inlet; retain separate outlet pipe'));
     button.type='button';source.append(modeSelect,status,button);
     let previewEpoch=0;
     const request=()=>({...replacement.payload,placementMode:modeSelect.value});

@@ -2,6 +2,7 @@ import {PHYSICAL_DIMENSION_FIELDS} from './physical-dimensions.js';
 import {routeDependencies,routeNode} from './route-dependencies.js';
 import {replaceFixedRecords} from '../../editor/fixed-collection-change.js';
 import {planReplacementFit} from './replacement-fit-plan.js';
+import {closeFittingInlet} from './blind-closure.js';
 import {uid} from '../../editor/route-engine-utils.js';
 const types=new Set(['VALVE','FLANGE','TEE','REDUCER']);
 const dimensional=new Set([...PHYSICAL_DIMENSION_FIELDS,'odMm','OD_MM','OUTSIDE-DIAMETER','length','branchLength','branchCenterToEnd','branchSize','reducerAxis','eccentricFacing','fittingRadialReference','flangeBoltClockDeg','valveProfile','valveSections','valveTrimSections','valveSectionClockDeg','dryMassKg','subtype','facing','endType','matchKey','provenance','catalogueRecordId','catalogueSource','datasetVersion','revision','rating','schedule','size','weight','angle','standard','centerToEnd','tangentLength','runCenterToEnd','runSize','radiusType','boreType','catalogueNominalNps','catalogueNominalDn','catalogueOverrides']);
@@ -26,6 +27,9 @@ export function replacePipeFitting(route,{id,component,fields={},retainDimension
  const next={...old,type:component,payload,properties:props},warnings=[];
  if(payload.catalogueRecordId&&old.payload?.size&&payload.size&&String(old.payload.size)!==String(payload.size))warnings.push('Replacement nominal size differs from previous fitting; existing physical ports retained');delete next.warning;
  delete next.geometryStatus;delete next.placement;
+ if(placementMode==='close-inlet'&&component==='FLANGE'&&String(payload.subtype||'').toUpperCase()==='BLIND'){
+  const closure=closeFittingInlet(route,old,next,index);if(closure.ok)return {route:{...route,engineering:replaceFixedRecords(route.engineering,[[i,closure.record]])},warnings:closure.warnings};warnings.push(closure.reason);
+ }
  let nodes=route.nodes,engineering=route.engineering;
  const fit=placementMode&&placementMode!=='keep'?planReplacementFit(route,old,payload,{placementMode,protectedPorts,hasUnboundRouteComponents}):null;
  if(fit?.ok){nodes=fit.nodes;engineering=fit.engineering;warnings.push(...(fit.warnings||[]));}

@@ -202,6 +202,11 @@ export function resolvePipeAttachment(route,record,lookup=createAttachmentLookup
   const nodes=lookup.nodes;
   if(record.ports){
     const a=nodes.get(record.ports.runIn),b=nodes.get(record.ports.runOut),branch=nodes.get(record.ports.branch);
+    if(a&&record.closure?.kind==='BLIND_INLET'){
+      const deps=routeDependencies(route),ids=deps.incident.get(a.id)||[],seg=ids.length===1&&route.segments[deps.segments.get(ids[0])],other=seg&&nodes.get(seg.from===a.id?seg.to:seg.from),axis=other&&unit(sub(a,other)),thickness=Number(record.payload.flangeThicknessMm);
+      if(!axis||!(thickness>0))return {origin:xyz(a),ep1:xyz(a),warning:'Blind closure axis or thickness unresolved'};
+      const back=add(a,axis,thickness);return {origin:add(a,axis,thickness/2),ep1:xyz(a),ep2:back,axis,warning:record.warning};
+    }
     if(a&&b&&record.type==='ELBOW'){
       const cp=nodes.get(record.ports.center);return cp?{origin:xyz(cp),ep1:xyz(a),ep2:xyz(b),cp:xyz(cp),warning:record.warning}:{origin:record.lastPoint,warning:'Elbow tangent center reference missing'};
     }

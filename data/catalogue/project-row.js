@@ -47,7 +47,7 @@ export function projectCatalogueRow(row,family,nominals,revision){
  if(component==='TEE'){const run=read(row,'centerToEndMm');Object.assign(r,{length:run===null?null:2*run,runCenterToEnd:run,branchCenterToEnd:read(row,'branchCenterToEndMm'),odMm:read(row,'odMm'),branchOdMm:read(row,'branchOdMm')});}
  if(component==='PIPE')Object.assign(r,{odMm:read(row,'odMm'),wallThicknessMm:read(row,'wallMm'),weightKgPerM:read(row,'weightKgPerM','weights')});
  if(component==='REDUCER')Object.assign(r,{length:read(row,'overallLengthMm'),odMm:read(row,'largeEndOdMm'),reducerSmallOdMm:read(row,'smallEndOdMm')});
- if(component==='FLANGE')Object.assign(r,{length:read(row,'wnLengthMm'),flangeOdMm:read(row,'flangeOdMm'),flangeThicknessMm:read(row,'flangeThicknessMm'),flangeBoltCircleMm:read(row,'pcdMm'),flangeBoltCount:read(row,'boltCount'),flangeBoreMm:read(row,'boreMm')});
+ if(component==='FLANGE')Object.assign(r,{length:subtype==='BLIND'?first(row,['blindThicknessMm','flangeThicknessMm']):read(row,'wnLengthMm'),flangeOdMm:read(row,'flangeOdMm'),flangeThicknessMm:read(row,'flangeThicknessMm'),flangeBoltCircleMm:read(row,'pcdMm'),flangeBoltCount:read(row,'boltCount'),flangeBoreMm:read(row,'boreMm'),flangeBoltHoleMm:read(row,'boltHoleMm')});
  if(component==='VALVE'){
   const face=r.facing==='RF'?['faceToFaceRfMm','faceToFaceMm']:r.facing==='RTJ'?['faceToFaceRtjMm','faceToFaceMm']:r.endType==='BW'?['buttWeldLengthMm','faceToFaceMm']:['faceToFaceMm'];
   r.faceToFaceMm=first(row,face);r.length=r.faceToFaceMm;

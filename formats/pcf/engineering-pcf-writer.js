@@ -26,7 +26,8 @@ export function writeEngineeringPcf(graph){
   const entry=[type],add=(k,v)=>{if(v!==null&&v!==undefined&&v!=='')entry.push('    '+k+' '+clean(v));};
   // Preserve actual coordinates and never synthesize an absent endpoint.
   if(a)add('END-POINT',point(a)+(runBore?' '+runBore:''));
-  if(b)add('END-POINT',point(b)+(outletBore?' '+outletBore:''));
+  if(attrs['ENGINEERING-CLOSURE']==='BLIND_INLET'){if(b)add('ENGINEERING-BLIND-BACK-FACE',point(b));warnings.push(c.id+': single connected blind inlet; physical back face stored in application extension');}
+  else if(b)add('END-POINT',point(b)+(outletBore?' '+outletBore:''));
   if(!a&&b)add('ENGINEERING-ENDPOINT-ROLES',JSON.stringify(['EP2']));
   if(center)add('CENTRE-POINT',point(center));
   if(branch)add('BRANCH1-POINT',point(branch)+(branchBore?' '+branchBore:''));
