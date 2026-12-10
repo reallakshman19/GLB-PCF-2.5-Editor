@@ -1,9 +1,11 @@
 // Stable component/role references survive anchor renumbering by the native
 // parser. Native endpoint coordinates remain authoritative, even at a gap.
 export function portablePortLinks(graph){
- const owners=new Map(),byOwner=new Map();
+ const owners=new Map(),byOwner=new Map(),linked=new Set();
+ for(const link of graph.topologyLinks||[])for(const id of link.anchorIds||[])linked.add(id);
+ if(!linked.size)return byOwner;
  for(const c of Object.values(graph.components||{})){
-  const count=new Map();for(const id of c.anchorIds||[]){const role=graph.anchors[id]?.role;if(!role)continue;const ordinal=count.get(role)||0;count.set(role,ordinal+1);owners.set(id,{componentId:c.id,role,ordinal});}
+  const count=new Map();for(const id of c.anchorIds||[]){const role=graph.anchors[id]?.role;if(!role)continue;const ordinal=count.get(role)||0;count.set(role,ordinal+1);if(linked.has(id))owners.set(id,{componentId:c.id,role,ordinal});}
  }
  for(const link of graph.topologyLinks||[]){
   const refs=[...new Set(link.anchorIds||[])].map(id=>owners.get(id));
@@ -14,12 +16,16 @@ export function portablePortLinks(graph){
  return byOwner;
 }
 export function restorePortablePortLinks(graph,components){
+ const linked=components.filter(c=>Array.isArray(c.metadata?.engineeringPortLinks)&&c.metadata.engineeringPortLinks.length);
+ if(!linked.length)return;
+ const referenced=new Set();for(const c of linked)for(const l of c.metadata.engineeringPortLinks)if(Array.isArray(l?.refs))for(const r of l.refs)if(typeof r?.componentId==='string')referenced.add(r.componentId);
  const seen=new Set(),index=new Map();
  for(const c of Object.values(graph.components||{})){
+  if(!referenced.has(c.id))continue;
   const roles=new Map();for(const id of c.anchorIds||[]){const role=graph.anchors[id]?.role;if(!roles.has(role))roles.set(role,[]);roles.get(role).push(id);}
   index.set(c.id,roles);
  }
- for(const c of components){
+ for(const c of linked){
   const links=c.metadata?.engineeringPortLinks;if(!Array.isArray(links))continue;
   for(const link of links){
    if(!Array.isArray(link?.refs)||link.refs.length<2)continue;

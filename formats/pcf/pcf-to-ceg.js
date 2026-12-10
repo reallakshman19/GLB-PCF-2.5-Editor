@@ -112,6 +112,6 @@ export function pcfComponentsToCeg(components, options) {
   restorePortablePortLinks(graph,list);
   return {
     graph,
-    components: graphToGenericComponents(graph),
+    ...(opts.graphOnly===true?{}:{components:graphToGenericComponents(graph)}),
   };
 }

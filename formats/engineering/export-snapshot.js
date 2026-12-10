@@ -10,8 +10,8 @@ import {appendAuthoredTopology} from './export-topology.js';
 export function buildEngineeringExportGraph({sourceGraph=null,sourceComponents=[],model={}}={}){
  const authored=routeModelToComponents(model.routes||[],model.components||[],model.guides||[]);
  const extras=sourceComponents.filter(c=>!sourceGraph?.components?.[c.id]);
- const graph=sourceGraph?structuredClone(sourceGraph):pcfComponentsToCeg([],{name:'Engineering export'}).graph;
- const used=new Set(Object.keys(graph.components));
+ const graph=sourceGraph?structuredClone(sourceGraph):null;
+ const used=new Set(Object.keys(graph?.components||{}));
  const entries=[...extras,...authored].map(c=>{
   let id=String(c.id),n=0;while(used.has(id))id=String(c.id)+':engineering:'+ ++n;used.add(id);
   const attributes={...c.attributes};
@@ -22,7 +22,12 @@ export function buildEngineeringExportGraph({sourceGraph=null,sourceComponents=[
   if(c.type==='SUPPORT'&&attributes['SUPPORT-KIND'])attributes.SUPPORT_KIND=attributes['SUPPORT-KIND'];
   return {...c,id,attributes};
  });
- const added=pcfComponentsToCeg(entries,{name:'Authored engineering'}).graph;
+ const added=pcfComponentsToCeg(entries,{name:graph?'Authored engineering':'Engineering export',graphOnly:true}).graph;
+ // No imported envelope means these anchors and components already belong
+ // exclusively to this export. Avoid a duplicate graph and renderer projection.
+ if(!graph){for(const c of Object.values(added.components))c.derived={...c.derived,engineeringAttributes:{...c.attributes}};
+  appendAuthoredTopology(added,model,entries.slice(extras.length));return added;}
+ // Preserve the previous imported-envelope merge and collision behavior.
  // Components have distinct IDs, but imported anchor IDs may use arbitrary
  // names. Remap only colliding authored anchor IDs.
  const anchors=new Map();
