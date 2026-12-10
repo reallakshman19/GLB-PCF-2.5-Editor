@@ -106,17 +106,20 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     store.patch({ visible: true, mode: 'arc-draw', draftPoints: [], errors: [] });
     emitHudTrace('ARC_MODE_OPEN');
   };
+  let catalogueEpoch=0;
   const activateInsert = (component,record=null) => {
+    const ticket=++catalogueEpoch;
     autoCollapseBm1();
     let ctx = resolveInsertDefaults(component, shellApi);
-    if(record){const currentSize=ctx.size,attached=Boolean(ctx.segmentId);ctx={...ctx,subtype:record.subtype||'',size:attached&&currentSize?currentSize:record.size||currentSize,rating:record.rating||ctx.rating,schedule:record.schedule||ctx.schedule,endType:record.endType||'',facing:component==='TEE'?ctx.facing:record.facing||'',angle:record.angle??'',branchSize:record.branchSize||'',selectedCatalogueRecordId:record.id,manualFields:{}};ctx=resolveInsertContext(ctx,shellApi).insertContext;}
+    if(record){const currentSize=ctx.size,attached=Boolean(ctx.segmentId);ctx={...ctx,subtype:record.subtype||'',size:attached&&currentSize?currentSize:record.size||currentSize,rating:attached&&ctx.rating?ctx.rating:record.rating||ctx.rating,schedule:attached&&ctx.schedule?ctx.schedule:record.schedule||ctx.schedule,endType:record.endType||'',facing:component==='TEE'?ctx.facing:record.facing||'',angle:record.angle??'',branchSize:record.branchSize||'',selectedCatalogueRecordId:record.id,manualFields:{}};ctx=resolveInsertContext(ctx,shellApi).insertContext;}
     // Explicit source selections were already loaded by the catalogue browser.
-    if(shellApi.prepareCatalogue&&!record)Promise.resolve(shellApi.prepareCatalogue(component)).then(()=>{const state=store.getState();if(state.mode!=='insert-component'||state.insertContext?.component!==component||_isCadActive?.())return;const next=resolveInsertContext(state.insertContext,shellApi).insertContext;store.patch({insertContext:next,provenance:next.provenance});}).catch(error=>{const state=store.getState();if(state.mode==='insert-component'&&state.insertContext?.component===component)store.patch({insertContext:{...state.insertContext,warnings:[...(state.insertContext.warnings||[]),'Catalogue unavailable: '+error.message]}});});
+    if(shellApi.prepareCatalogue&&!record)Promise.resolve(shellApi.prepareCatalogue(component)).then(()=>{const state=store.getState();if(ticket!==catalogueEpoch||state.mode!=='insert-component'||state.insertContext?.component!==component||_isCadActive?.())return;const next=resolveInsertContext(state.insertContext,shellApi).insertContext;store.patch({insertContext:next,provenance:next.provenance});}).catch(error=>{const state=store.getState();if(ticket===catalogueEpoch&&state.mode==='insert-component'&&state.insertContext?.component===component)store.patch({insertContext:{...state.insertContext,warnings:[...(state.insertContext.warnings||[]),'Catalogue unavailable: '+error.message]}});});
     store.patch({ visible: true, mode: 'insert-component', insertContext: ctx, provenance: ctx.provenance || 'default', errors: [] });
     emitHudTrace('INSERT_MODE_OPEN', { component: ctx.component, point: ctx.point, provenance: ctx.provenance || 'default', matchKey: ctx.resolvedMatchKey || null }, true);
   };
   const activateModifyTool = (tool) => { store.patch({ visible: true, mode: 'modify-tool', activeTool: tool, modifyDraft: null, errors: [] }); emitHudTrace('MODIFY_TOOL_OPEN', { tool }); };
   const cancelHud = () => {
+    catalogueEpoch++;
     shellApi.renderer?.clearSnapGlyph?.();
     const state = store.getState();
     if (['polyline-draw', 'spline-draw', 'circle-draw', 'arc-draw'].includes(state.mode)) { store.patch({ draftPoints: [], errors: [], mode: 'idle' }); emitHudTrace('DRAFT_CANCELLED'); }
