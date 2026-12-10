@@ -101,7 +101,7 @@ function insertDraftHtml(state) {
     rows = fieldRow([{ id:'size', label:'Run DN / NPS', type:'text', val: ctx.size || '', flex:1 }, { id:'branchSize', label:'Branch DN / NPS', type:'text', val: ctx.branchSize || ctx.size || '', flex:1 }])
       + fieldRow([{ id:'rating', label:'Rating', type:'text', val: ctx.rating || '', flex:1 }, { id:'facing', label:'Branch', type:'select', opts:[{value:'',label:'Not specified'},'AUTO','X+','X-','Y+','Y-','Z+','Z-'], val: ctx.facing || '', flex:2 }]);
   } else if (comp === 'ELBOW') {
-    rows = fieldRow([{ id:'angle', label:'Angle', type:'select', opts:[{value:'',label:'Not specified'},{ value:'90', label:'90°' }, { value:'45', label:'45°' }, { value:'22.5', label:'22.5°' }], val: String(ctx.angle || ''), flex:1 }, { id:'subtype', label:'Radius', type:'select', opts:[{value:'',label:'Not specified'},'LR','SR'], val: ctx.facing || '', flex:1 }])
+    rows = fieldRow([{ id:'angle', label:'Angle', type:'select', opts:[{value:'',label:'Not specified'},{ value:'90', label:'90°' }, { value:'45', label:'45°' }, { value:'22.5', label:'22.5°' }], val: String(ctx.angle || ''), flex:1 }, { id:'subtype', label:'Radius', type:'select', opts:[{value:'',label:'Not specified'},'LR','SR'], val: ctx.subtype || '', flex:1 }])
       + fieldRow([{ id:'size', label:'Nominal DN / NPS', type:'text', val: ctx.size || '', flex:1 }]);
   } else if (comp === 'SUPPORT') {
     rows = fieldRow([{ id:'subtype', label:'Type', type:'select', opts:[{value:'',label:'Not specified'},{ value:'REST', label:'Rest' }, { value:'REST+GUIDE', label:'Rest + guide' }, { value:'REST+GUIDE+LINESTOP', label:'Rest + guide + line stop' }, { value:'REST+LIMITSTOP', label:'Rest + limit stop' }, { value:'GUIDE', label:'Guide' }, { value:'ANCHOR', label:'Anchor' }, { value:'SPRING', label:'Spring' }, { value:'HANGER', label:'Hanger' }], val: ctx.subtype || '', flex:2 }, { id:'size', label:'Nominal DN / NPS', type:'text', val: ctx.size || '', flex:1 }]);
@@ -129,6 +129,7 @@ function insertDraftHtml(state) {
   return `<div class="hud-fields-section">${rows}</div>`
     + infoStrip(['At', formatPt(ctx.point), 'Match', ctx.resolvedMatchKey || '—', 'Prov.', formatProvenanceLabel(ctx.provenance)])
     + warnHtml
+    + (state.placementPreview?infoStrip(['Placement preview',state.placementPreview.portCount?`${state.placementPreview.portCount} physical ports`:'No pipe cut / no resolved run ports'])+((state.placementPreview.warnings||[]).length?`<div class="hud-warn-row">${esc(state.placementPreview.warnings.join('; '))}</div>`:''):'')
     + actionsBar([{ label:'↵ Insert', action:'commit-insert', primary:true }, { label:'Esc', action:'cancel', danger:true }], ac);
 }
 
