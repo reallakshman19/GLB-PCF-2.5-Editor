@@ -7,12 +7,12 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | 054bf7b2e96768c8673b84232ff07314b95c7991 (latest test correction; report commit follows) |
+| Current HEAD | 0ebc54cca0a1a9addf825cb875ce44ddd508d4fc (code/test candidate; report revision follows) |
 | PR status | Draft OPEN |
-| Current stage | 6 — CAT-03 intelligent placement and replacement |
+| Current stage | 6 — CAT-03 implemented; source placement verified; alias fix and Windows rerun pending |
 | Last completed stage | 5 — CAT-02 60/60 Windows browser cases |
-| Engineering status | CAT-01B and CAT-02 validated; CAT-03 in progress |
-| Exact next action | Integrate contextual discovery and non-mutating production command preview; source-backed replacement |
+| Engineering status | CAT-02 validated (60/60); CAT-03 placement and replacement 30/30; latest exact-head CI pending |
+| Exact next action | Verify 48484353179 actual runtime and browser job logs; then CAT-04 exchange fidelity |
 ### Handover in 60 seconds
 Owner instructed ‘ok next 2’. PCD canonical runtime snapshot contains 13,022 unique rows across nine families. 74/74 source + 388/388 engineering + 62/62 geometry passed at 0e53317; Windows step also passed. Latest e332b60 runtime: 76/76 source, 388/388 engineering, 62/62 geometry. New browser suite failed first pointer case; test projected raw piping coordinates instead of toThree. Corrected at 054bf7b; rerun pending. Highest remaining risk: selected geometry and source record consistency at insertion/replace/export. Next read exact job logs, fix observed issues, then CAT-03. No merge.
 ## 1. Mission and Engineering Intent
@@ -22,7 +22,7 @@ Protect correct component physical sizes and connections while reducing designer
 |---|---|---|---|---|
 | Exact resolution | P0 | VALIDATED | 3 | 65/65 catalogue tests, runtime job 148920890478 |
 | PCD catalogue integration | P0 | VALIDATED | 4 | 74/74 source tests, 13,022 unique IDs, job 148928901801 |
-| UI context and inspector | P1 | IMPLEMENTED | 5 | Actual shell, selection, right click and catalogue integrated; new matrix pending |
+| UI context and inspector | P1 | VALIDATED | 5 | 60/60 actual D-drive browser cases, 148932030525 |
 ## 3. Engineering Item Register
 | ID | Type | Priority | Status | Summary | Current PR? |
 |---|---|---|---|---|---|
@@ -44,6 +44,12 @@ Protect correct component physical sizes and connections while reducing designer
 | QST-015 | question | P1 | DEFERRED | exact ASME grade library; upstream only has project materials / incomplete grade identity | Follow-up |
 | RISK-016 | risk | P0 | ACCEPTED | PCF, legacy synchronous UXML, all exchange fields and geometry fidelity need cross-view validation | CAT-04 |
 | ISS-017 | defect | P0 | IMPLEMENTED | new CAT-02 test omitted piping-to-Three transform; corrected and added actual hit assertion; browser rerun pending | Yes |
+| ISS-018 | defect | P1 | IMPLEMENTED | fixed crosshair replaced by production port preview | Yes |
+| ISS-019 | usability | P1 | IMPLEMENTED | aliases and compatibility ranking; token fix awaiting rerun | Yes |
+| ISS-020 | usability | P1 | IMPLEMENTED | catalogue replacement through existing command | Yes |
+| RISK-021 | risk | P0 | VALIDATED | wrong source nominal versus host preserves uncut pipe; override provenance stored | Yes |
+| RISK-022 | risk | P0 | VALIDATED | no model mutation on preview; single in-flight preview; scoped worker | Yes |
+| ISS-023 | defect | P1 | IMPLEMENTED | WN alias substring matched UNKNOWN; whole-token correction at 0ebc54c | Yes |
 ## 4. Planned falsifiers
 Critical: wrong size/rating; missing schedule/ambiguous record; wrong branch/end/angle. General: no match retains suggestions without dimensions; exact match remains stable and cache updates on data replacement. Runtime and cross-view tests pending.
 ## 5. Stage log
@@ -67,3 +73,8 @@ At e332b60 runtime job 148930716688 passed 76/76 source, 388/388 engineering, 62
 
 ### Stage 6 — CAT-03 initial findings and intent (before implementation)
 Owner instruction: ok next. Reconciled previous exact corrected run 48482127665, Windows job 148932030525: all 60 CAT02_CASE passed; report-only descendant 09646cd all four workflows success. Browser scope is two pipes in 2D/3D, nine catalogue families and actual valve insert. New findings: ISS-018 insertion preview currently draws fixed cross rather than actual port geometry; ISS-019 catalogue filters text fragments but no synonym or route compatibility rank; ISS-020 manual fitting replacement already preserves ports but no catalogue record entry; RISK-021 source identity can survive an incompatible changed host or manual dimensions unless explicitly differentiated; RISK-022 preview must not mutate model or rerun whole scene. Plan: indexed discovery and exact row selection remain separate, reuse captureRouteCommand/RoutePreparationClient and routeAttachmentToComponent for read-only port preview, source replacement through REPLACE_PIPE_FITTING. Preserve manual workflow and warnings, no new product gates. 30 geometry/compatibility cases plus real browser paths; elbow remains distinct from straight pipe attachment, use existing route corner tools, no fabricated elbow connections. Do not merge.
+
+### Stage 6 — implementation and evidence
+CAT-02 corrected prior Windows run 48482127665 job 148932030525: 60/60 passed. Descendant 09646cd all 4 workflows successful. CAT-03 implements indexed discovery aliases and selected-context ranking, distinct from exact authority; preview uses existing route preparation worker with captureRouteCommand and production routeAttachmentToComponent. Rendered preview depicts actual run/branch port lines and markers, not full solid. Source replacement uses existing REPLACE_PIPE_FITTING with physical ports retained; nominal incompatibility advisory, old mass/dimension/source fields cleared. Nominal mismatch on host is retained as an unresolved attached record without cutting pipe; manual workflow remains. Catalogue source revision and explicit manual override metadata propagated. Elbow connected corner preview still pending; existing Auto Bend remains; support preview is station/anchor only. Five source families tested for placement; four for replacement. No claim six connected types fully supported.
+Actual runtime run 48484251498 job 148939090586: 76 source tests + 30 actual-source placement/replacement tests passed, one discovery assertion failed (106/107 overall). 25 insertions: valve/flange/tee/reducer/support, five each; 5 replacements. Critical falsifiers: source nominal mismatch leaves host uncut, independent hand-coordinate run/branch lengths agree with actual committed geometry, replacement removes prior physical data and preserves existing ports. General falsifiers: preview leaves model unchanged and matches committed geometry; undo restores original model. All passed within 30-case scope. Alias failure: substring WN matched other identities such as UNKNOWN; corrected abbreviation/numeric token matching at 0ebc54cca0a1a9addf825cb875ce44ddd508d4fc. Fresh run 48484353179 pending at observation; added browser source replacement and preview checks (61 total cases), actual completion not yet verified. Evidence https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48484251498/job/148939090586 and https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48484353179 .
+Next: CAT-04 PCF/UXML/DXF/GLB 24 round trips across 6 types; CAT-05 scale 10k/50k/100k model entities; CAT-06 reconcile missing connected elbow preview and source-grade material integration, separately scoped. Preserve prior architecture. No merge.
