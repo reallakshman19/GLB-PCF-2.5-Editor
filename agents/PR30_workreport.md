@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | Stage37 candidate based on e2458ed56092a7307c3ec69d7a9a4c06c8a7d8a0; exact SHA is PR head carrying report |
+| Current HEAD | Stage39 consolidated candidate based on b924133dba29ddec735a341b201e6d67ba1ca05c; exact SHA is PR head carrying report |
 | PR status | Draft OPEN |
-| Current stage | 38 — consolidated connected reducer ranking, native refresh, linked overview editing |
-| Last completed stage | 37 — four exact-head workflows passed |
-| Engineering status | Stage38 production implementation and targeted tests authored; runtime not yet verified |
-| Exact next action | Run exact-head CI; finish elbow/physical equipment and native BLOCK definition editing; no merge |
+| Current stage | 39 — bound elbow edit, explicit INSERT refresh, nozzle reseating, overview cache |
+| Last completed stage | 38 — 4/4 exact-head workflows passed; runtime and Windows browser jobs passed |
+| Engineering status | Stage39 production implementation and seven targeted regression tests authored; runtime pending |
+| Exact next action | Verify exact-head tests; complete native BLOCK definition authority and multi-route elbow/large-view execution; no merge |
 ### Handover in 60 seconds
-Stage37 fixes CAD F11 selection compatibility using existing DOM primitives; creates editable source-linked native LINE/POLYLINE route copies and explicitly mapped two-port INSERT fittings through existing auxiliary transactions. Ranks connected valve/flange/tee feasible placements by movement and exposes overlapping view choices. Isolated calculations passed. Highest risk real CAD-to-piping worker/UI persistence and full-scene endpoint editing. No merge.
+Stage38 exact head passed four workflows, including D-drive Chromium and the added native refresh tests. Stage39 extends bound manual elbow radius edits using circularBend and existing auxiliary command, explicit unconnected INSERT source refresh, bound nozzle root reseating on shell translation, and immutable model overview projection cache. Seven tests authored; exact-head CI pending. Highest risk full UI/worker interaction, block-definition editing and broader network geometry. No merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -461,3 +461,6 @@ Isolated actual functions: 330.2mm oblique line conversion at 25.4 mm/unit, clos
 
 ## Stage 38 — consolidated production increment (Owner authorized roadmap)
 Parent 0bab5bceae767c5b8af0b213ca94a9d0ebd3f861; Stage37 exact-head 4/4 workflows success. Reuse existing reducer network and chooseSpanPlacement; automatic reducer now ranks feasible solutions by actual displacement instead of first feasible. Native independent centreline copies retain original geometry snapshot; explicit same-topology source refresh retains authored properties and refuses overwrite of edited, connected or protected copies. Existing auxiliary route command/worker transaction reused. Selected pipe endpoint drag added to linked centreline overview using fitSpan and existing projection transform; no second solver or viewport. Five targeted regression tests added to existing runtime suite. Runtime/browser/scale not executed locally: container GitHub DNS unavailable, Windows D unavailable. CI pending. Full six-family connected operations, block-definition editing, nozzle engineering, external exchange and large-scene incremental publication remain open. No merge.
+
+## Stage 39 consolidated production increment
+Owner approved all three remaining roadmap packages. Parent b924133dba29ddec735a341b201e6d67ba1ca05c verified 4/4 CI; runtime job 149413679492 and D-drive browser job 149413680200 successful. Added bounded same-route elbow radius edit with fixed remote endpoints, retained port IDs, real circular tangent, explicit OD/wall, manual provenance and invalidated mass; existing AUTO_BEND auxiliary transaction reused. Explicit same-source INSERT refresh updates user-authored faces without changing physical dimensions, rejects connected/edited copies. Existing nozzle intersection math factored and applied to shell translations retaining connected faces. Overview caches unchanged route/inline rows and four projections per engine/model; invalidates on model change. Seven targeted tests included in existing runtime job. No actual new browser/worker/scale execution yet; local repo DNS unavailable. Definition member edit is not yet implemented: command validation currently admits root entities only and updater does not publish nested definition changes. No misleading claim of bidirectional native synchronization. Six-family multi-route editing and all 18 geometry/12 journeys/3 scales remaining verification. No merge.

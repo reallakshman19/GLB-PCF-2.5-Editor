@@ -1,4 +1,5 @@
-import {refreshNativePipingRoute} from '../formats/dxf/semantic/native-piping-conversion.js';
+import {editBoundElbow} from '../core/engineering/bound-elbow-edit.js';
+import {refreshNativePipingRoute,refreshNativePipingComponent} from '../formats/dxf/semantic/native-piping-conversion.js';
 import {editEquipmentRecords} from '../core/engineering/equipment-edit.js';
 import {routeInputPoint} from './route-elevation.js';
 import {sourceBendWarning} from '../core/engineering/source-bend-validation.js';
@@ -149,7 +150,7 @@ export function registerDefaultRouteHandlers() {
     return patchStateWithRoute(state,routes,route.id,command.type);
   });
   registerCommandHandler(CommandTypes.EDIT_AUTHORED_EQUIPMENT,(state,command)=>{const result=editEquipmentRecords(state.model.components||[],command.payload);return {model:{...state.model,components:result.components},diagnostics:{...state.diagnostics,networkWarnings:result.warnings}};});
-  registerCommandHandler(CommandTypes.ADD_NATIVE_PIPING,(state,command)=>{const {route,component}=command.payload,model=state.model;if(Boolean(route)===Boolean(component))throw Error('Exactly one native conversion record required');const key=route?'routes':'components',record=route||component,rows=model[key]||[];const i=rows.findIndex(c=>c.id===record.id);if(command.payload.refresh){if(!route||i<0)throw Error('No existing centreline engineering copy to refresh');const updated=refreshNativePipingRoute(rows[i],route,model);return {model:{...model,[key]:replaceFixedRecords(rows,[[i,updated]])},diagnostics:buildDiagnostics(state,route.id,command.type)};}if(!record.id||i>=0)throw Error('Native source already converted; existing engineering copy retained');return {model:{...model,[key]:[...rows,record]},diagnostics:buildDiagnostics(state,route?.id??state.selection?.activeRouteId,command.type)};});
+  registerCommandHandler(CommandTypes.ADD_NATIVE_PIPING,(state,command)=>{const {route,component}=command.payload,model=state.model;if(Boolean(route)===Boolean(component))throw Error('Exactly one native conversion record required');const key=route?'routes':'components',record=route||component,rows=model[key]||[];const i=rows.findIndex(c=>c.id===record.id);if(command.payload.refresh){if(i<0)throw Error('No existing engineering copy to refresh');const updated=route?refreshNativePipingRoute(rows[i],route,model):refreshNativePipingComponent(rows[i],component);return {model:{...model,[key]:replaceFixedRecords(rows,[[i,updated]])},diagnostics:buildDiagnostics(state,route?.id??state.selection?.activeRouteId,command.type)};}if(!record.id||i>=0)throw Error('Native source already converted; existing engineering copy retained');return {model:{...model,[key]:[...rows,record]},diagnostics:buildDiagnostics(state,route?.id??state.selection?.activeRouteId,command.type)};});
   registerCommandHandler(CommandTypes.ADD_AUTHORED_COMPONENTS,(state,command)=>{
     const rows=command.payload.components||[],existing=state.model.components||[],used=new Set(existing.map(c=>c.id));
     for(const c of rows){if(!c?.id||!c.type||used.has(c.id))throw Error('Invalid or duplicate authored component identity: '+c?.id);used.add(c.id);}
@@ -168,6 +169,7 @@ export function registerDefaultRouteHandlers() {
   });
   registerCommandHandler(CommandTypes.DELETE_COMPONENT, (state, command) => modelPatch(state, [...(state.model?.routes || [])], (state.model?.components || []).filter((item) => item.id !== command.payload.id), command.payload.routeId || state.selection?.activeRouteId || null, command.type));
   registerCommandHandler(CommandTypes.AUTO_BEND, (state, command) => {
+    if(command.payload.editBoundElbow===true){const r=editBoundElbow(state.model,command.payload);return modelPatch(state,r.routes,r.components,command.payload.routeId,command.type);}
     const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = ensureRouteFlags(clone(route));
     const retry=command.payload.nodeId;if(retry&&(state.model.components||[]).some(c=>c.id===`route:${route.id}:auto-bend:${retry}`&&c.attributes?.['ENGINEERING-PLACEMENT-STATUS']==='UNRESOLVED'))nextRoute.convertedBendNodes=nextRoute.convertedBendNodes.filter(id=>id!==retry);
     const candidate = routeBendCandidate(nextRoute, retry);

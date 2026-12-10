@@ -14,7 +14,7 @@ export function nativeConversionRecord(entity,options){
  }
  if(native?.kind==='occurrence'&&['VALVE','FLANGE'].includes(fittingType)&&finite(ep1)&&finite(ep2)&&dist(ep1,ep2)>1e-6){
   const origin={x:(ep1.x+ep2.x)/2,y:(ep1.y+ep2.y)/2,z:(ep1.z+ep2.z)/2};
-  return {component:{id,type:fittingType,label:fittingType+' '+native.blockName,fixed:false,geometry:{ep1:{...ep1},ep2:{...ep2},origin,odMm,wallThicknessMm,faceToFaceMm:dist(ep1,ep2),bore:odMm-2*wallThicknessMm},attributes:{SOURCE:'native-cad-copy',SIZE:String(size)},metadata:{nativeSource:{...source,blockName:native.blockName,position:scale(native.position,mmPerUnit),rotation:native.rotation},warnings:['Explicitly mapped native block; body profile and pipe connections unresolved.']}}};
+  return {component:{id,type:fittingType,label:fittingType+' '+native.blockName,fixed:false,geometry:{ep1:{...ep1},ep2:{...ep2},origin,odMm,wallThicknessMm,faceToFaceMm:dist(ep1,ep2),bore:odMm-2*wallThicknessMm},attributes:{SOURCE:'native-cad-copy',SIZE:String(size)},metadata:{nativeSource:{...source,blockName:native.blockName,position:scale(native.position,mmPerUnit),rotation:native.rotation,originalGeometry:{ep1:{...ep1},ep2:{...ep2},origin:{...origin}}},warnings:['Explicitly mapped native block; body profile and pipe connections unresolved.']}}};
  }
  throw Error('Source curve or fitting mapping unresolved; native geometry retained');
 }
@@ -35,4 +35,16 @@ export function refreshNativePipingRoute(prior,incoming,model){
  const nodes=prior.nodes.map((n,i)=>({...n,x:incoming.nodes[i].x,y:incoming.nodes[i].y,z:incoming.nodes[i].z}));
  const segments=prior.segments.map((s,i)=>({...s,orientation:incoming.segments[i].orientation,nativeSource:incoming.segments[i].nativeSource}));
  return {...prior,nodes,segments,nativeSource:next};
+}
+
+export function refreshNativePipingComponent(prior,incoming){
+ const old=prior?.metadata?.nativeSource,next=incoming?.metadata?.nativeSource;
+ if(!old?.copyOnly||!next?.copyOnly||prior.id!==incoming.id||old.documentId!==next.documentId||old.cadEntityId!==next.cadEntityId||old.rawType!=='INSERT'||next.rawType!=='INSERT')throw Error('Select the same native INSERT engineering copy');
+ if(next.sourceRevision<old.sourceRevision||old.mmPerSourceUnit!==next.mmPerSourceUnit||old.blockName!==next.blockName||prior.type!==incoming.type)throw Error('Source revision, units, definition or fitting type changed; reconcile explicitly');
+ if(prior.fixed||prior.locked||Object.keys(prior.metadata.portRefs||{}).length)throw Error('Connected or protected fitting copy retained');
+ const g=prior.geometry,og=old.originalGeometry;
+ if(!og||!['ep1','ep2','origin'].every(k=>finite(g[k])&&finite(og[k])&&dist(g[k],og[k])<1e-6))throw Error('Engineering fitting geometry changed or has no source snapshot; retain it');
+ const n=incoming.geometry,L=dist(n.ep1,n.ep2);
+ if(Math.abs(L-g.faceToFaceMm)>1e-6||n.odMm!==g.odMm||n.wallThicknessMm!==g.wallThicknessMm)throw Error('Physical fitting dimensions changed; edit engineering properties explicitly');
+ return {...prior,geometry:{...g,ep1:n.ep1,ep2:n.ep2,origin:n.origin},metadata:{...prior.metadata,nativeSource:next}};
 }
