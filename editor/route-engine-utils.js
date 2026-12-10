@@ -180,7 +180,7 @@ function normalizeInlineAttributes(payload, routeId) {
     PROVENANCE: payload.provenance || 'manual',
     ANGLE: payload.angle || '',
     MATCHKEY: payload.matchKey || '',
-    'CATALOGUE-RECORD-ID':payload.catalogueRecordId||'', 'CATALOGUE-SOURCE':payload.catalogueSource||'', 'CATALOGUE-VERSION':payload.datasetVersion||'',
+    'CATALOGUE-RECORD-ID':payload.catalogueRecordId||'', 'CATALOGUE-SOURCE':payload.catalogueSource||'', 'CATALOGUE-VERSION':payload.datasetVersion||'', 'CATALOGUE-REVISION':payload.revision||'', 'CATALOGUE-OVERRIDES':Object.keys(payload.catalogueOverrides||{}).length?JSON.stringify(payload.catalogueOverrides):'',
     BRANCH_SIZE: payload.branchSize || '',
     BRANCH_ROUTE_ID: payload.branchRouteId || '',
     NAME: name,
