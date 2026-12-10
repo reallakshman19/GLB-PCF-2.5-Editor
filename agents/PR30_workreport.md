@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | Stage44 candidate based on a9f88a4f15595f21f0975b078d11bc447426f2b5; exact SHA is PR head carrying report |
+| Current HEAD | Stage45 candidate based on 2c7051babee909dd8cf1b09e335768638ecad499; exact SHA is PR head carrying report |
 | PR status | Draft OPEN |
-| Current stage | 44 — tee/reducer tangent compatibility, persistent linked overview, physical nozzle exchange |
-| Last completed stage | 43 — 4/4 exact-head workflows passed; 848 Node tests, 6 external edits, 360 matched pick queries |
-| Engineering status | Stage43 validated; Stage44 production and targeted independent tests authored; exact-head pending |
-| Exact next action | Verify Stage44 exact runtime, six independent nozzle meshes and 12 linked browser journeys; no merge |
+| Current stage | 45 — downstream physical port consistency, shell-wide reseat, dense overlap navigation |
+| Last completed stage | 44 — 4/4 exact-head workflows passed; 850 Node tests, 18 spatial cases, 6 nozzle mesh cases, 12 browser journeys |
+| Engineering status | Stage44 fully validated; Stage45 production committed, exact-head validation pending |
+| Exact next action | Verify Stage45 exact-head runtime, multi-nozzle export, dense picking and full app overview; no merge |
 ### Handover in 60 seconds
-Stage43 exact 4/4 success, Linux 149445266275 Windows 149445266890; 377+388+83 Node tests, six ezdxf external edits and three app/external reopen files; 360/360 selection parity. Indexed median 0.013387/0.026245/0.026706 ms vs linear 1.368823/7.194042/13.866742 ms at 10k/50k/100k. Stage44 extends compatible explicit tee and concentric/eccentric reducer rigid neighbour handling, preserves linked overview expansion across selected record refresh, authors 18 geometry variants in three spatial orientations, six independent nozzle DXF mesh bore/incidence checks and 12 real browser overview selection/drag/history journeys. Exact Stage44 verification pending, no merge.
+Stage44 4/4 passed exact head, Linux 149454818742 and Windows 149454819307. 379+388+83 tests passed; 18 spatial cases, 6 independent nozzle meshes and 12 production-control browser journeys verified. Stage45 production validates moved explicit physical port coordinates before/after rigid translation, adds shell-wide nozzle re-seat, removes unnecessary index candidate sorting, and pages/filter dense overlap identities with adjustable page size. Tests authored for multi-fitting alias chain, stale downstream/protected branch, reducer small side, 3-nozzle independent mesh, 360 clustered pairs and 4 full app selection journeys. Exact head pending. No merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -479,3 +479,6 @@ Stage42 job 149439411042 374/375 first suite; fixed-port rejection diagnostic mi
 
 ## Stage44 — physical connected neighbourhood and workspace continuity
 Stage43 exact parent a9f88a4f15595f21f0975b078d11bc447426f2b5 verified 4/4 workflows, 848 Node tests, 6 independent external edits/3 paired native reopen cases, 360/360 picker parity; index times 14.323526/70.379675/42.360099ms, median query 0.013387/0.026245/0.026706ms vs linear 1.368823/7.194042/13.866742ms, process heap 14640320/40135592/138001336 bytes. Stage44 uses existing constrained span solver and explicit physical port validation for tee (run or branch) and reducer (explicit axial direction and both OD/walls; eccentric explicit signed offset). No new solver. Linked overview expansion persists across selection/model inspector rebuilds. Added 18 geometry cases over 3 spatial orientations, negative stale tee/offset cases; six edited nozzle exports using existing DXF writer, independent ezdxf manifold/positive volume/clear axial bore checks; 12 browser journeys (4 views x selection, real pointer drag, history) using production engine and overview control mounted in existing browser fixture, not full app selection integration. Tests not yet run; no merge.
+
+## Stage45 — connected physical authority and dense designer operation
+Parent 2c7051babee909dd8cf1b09e335768638ecad499 verified all four workflows; 850 Node tests, 18 spatial cases, six independent nozzle exports and 12 linked browser journeys. Stage45 extends shared rigid translation with explicit physical port before/after congruence validation, adds batch shell nozzle reseat (unchanged faces/refs), and indexed exact hit refinement without pre-sort, with bounded searchable overlap UI (rows adjustable). Added three network tests, two dense identity tests, three-nozzle independent export/bore checks, 360 clustered pairs at 10k/50k/100k and four actual app inspector selection journeys. Tests authored only, exact results pending. No new solver or gates, no merge.

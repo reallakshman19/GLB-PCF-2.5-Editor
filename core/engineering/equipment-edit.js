@@ -46,6 +46,10 @@ export function editEquipmentRecords(rows,p){
   if(selected.type==='EQUIPMENT-SHELL'){
    for(const n of children(selected)){const warning=reseat(next,n);if(warning)warnings.push(warning);}
   }
+ }else if(p.operation==='reseatAllNozzles'){
+  if(selected.type!=='EQUIPMENT-SHELL'||!valid(g))throw Error('Select a resolved cylindrical shell');
+  const attached=children(selected);if(!attached.length)warnings.push('No authored nozzles reference this shell');
+  for(const n of attached){const warning=reseat(g,n);if(warning)warnings.push(warning);}
  }else if(p.operation==='reseatNozzle'){
   if(selected.type!=='NOZZLE')throw Error('Select a nozzle to re-seat');
   const shell=rows.find(c=>c.type==='EQUIPMENT-SHELL'&&c.id===selected.metadata?.shellJoint?.shellId);
