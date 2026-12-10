@@ -58,7 +58,7 @@ export function createMasterDbPopup({ store, container = document.body } = {}) {
     renderMasterDbGrid(content, state, {
       onFilter: (value) => store.setFilterText(value),
       onAdd: () => {
-        store.addRow({ Component: 'VALVE', Size: '100', Length: 0, Weight: 0 });
+        store.addRow({});
         emit('debug:trace', { scope: 'masterdb', event: 'ADD_ROW', ok: true, timestamp: Date.now() });
       },
       onDelete: (id) => {
