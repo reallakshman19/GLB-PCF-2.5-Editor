@@ -9,10 +9,10 @@
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
 | Current HEAD | Stage37 candidate based on e2458ed56092a7307c3ec69d7a9a4c06c8a7d8a0; exact SHA is PR head carrying report |
 | PR status | Draft OPEN |
-| Current stage | 37 — native-to-authored conversion, placement ranking and view disambiguation |
-| Last completed stage | 36 — engineering/deploy/phase passed; CAD F11 failed |
-| Engineering status | Stage37 isolated helpers executed; integrated CI pending |
-| Exact next action | Reconcile exact CI and independently audit production scope; no merge |
+| Current stage | 38 — consolidated connected reducer ranking, native refresh, linked overview editing |
+| Last completed stage | 37 — four exact-head workflows passed |
+| Engineering status | Stage38 production implementation and targeted tests authored; runtime not yet verified |
+| Exact next action | Run exact-head CI; finish elbow/physical equipment and native BLOCK definition editing; no merge |
 ### Handover in 60 seconds
 Stage37 fixes CAD F11 selection compatibility using existing DOM primitives; creates editable source-linked native LINE/POLYLINE route copies and explicitly mapped two-port INSERT fittings through existing auxiliary transactions. Ranks connected valve/flange/tee feasible placements by movement and exposes overlapping view choices. Isolated calculations passed. Highest risk real CAD-to-piping worker/UI persistence and full-scene endpoint editing. No merge.
 ## 1. Mission and Engineering Intent
@@ -457,3 +457,7 @@ Executed isolated actual helper/solver functions: oblique line length 1300, bulg
 | IMP-IR37-04 | P1 | IMPLEMENTED | Overlapping projection hits deduplicated by route/component identity; explicit selection chooser. |
 | RISK-IR37-05 | P0 | INVESTIGATING | Source copy not live-linked; BLOCK definition editing, native external reopen, generalized fitting families and direct overview drag remain incomplete. |
 Isolated actual functions: 330.2mm oblique line conversion at 25.4 mm/unit, closed polyline three segments with shared closing node and 76.2mm elevation, explicit fitting face length 200mm, four invalid source/physical contrasts rejected, source immutable, two overlapping identities, least movement ranking. Six integration tests authored. No browser/worker/roundtrip claims. Independent review handover requested after cumulative work. No merge.
+
+
+## Stage 38 — consolidated production increment (Owner authorized roadmap)
+Parent 0bab5bceae767c5b8af0b213ca94a9d0ebd3f861; Stage37 exact-head 4/4 workflows success. Reuse existing reducer network and chooseSpanPlacement; automatic reducer now ranks feasible solutions by actual displacement instead of first feasible. Native independent centreline copies retain original geometry snapshot; explicit same-topology source refresh retains authored properties and refuses overwrite of edited, connected or protected copies. Existing auxiliary route command/worker transaction reused. Selected pipe endpoint drag added to linked centreline overview using fitSpan and existing projection transform; no second solver or viewport. Five targeted regression tests added to existing runtime suite. Runtime/browser/scale not executed locally: container GitHub DNS unavailable, Windows D unavailable. CI pending. Full six-family connected operations, block-definition editing, nozzle engineering, external exchange and large-scene incremental publication remain open. No merge.

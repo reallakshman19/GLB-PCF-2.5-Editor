@@ -33,7 +33,7 @@ export function renderDesignerProperties(container,component,engine,{isCurrent,o
  }
  for(const [label,value] of summary)if(value!==null&&value!==undefined&&value!==''){general.append(el('dt',label),el('dd',String(value)));}
  root.append(general);
- appendSceneOverview(root,component,engine,{onSelectScene,onViewPreset,isCurrent});
+ appendSceneOverview(root,component,engine,{onSelectScene,onViewPreset,isCurrent,onChange,onStatus});
  if(engine?.executeAsync)appendEquipmentEditor(root,component,engine,{isCurrent,onChange,onStatus});
  if(t?.record.kind==='PIPE'&&engine?.executeNetwork)appendSpanDesigner(root,t,engine,{isCurrent,onChange,onStatus,onViewPreset});
  if(t?.record.kind==='PIPE'&&engine?.executePrepared){appendEndpointElevationEditor(root,t,engine,{isCurrent,onChange});if(engine.executeNetwork)appendDesignerTerminalActions(root,t,engine,{isCurrent,onChange,prepareCatalogue,resolveComponent,onStatus,onViewPreset});}

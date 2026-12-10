@@ -1,3 +1,4 @@
+import {chooseSpanPlacement} from './connected-span-edit.js';
 import {solveAxisSpanDisplacements} from './reducer-axis-span-fit.js';
 import {connectedPortGraph,routeRecords} from './network-record-index.js';
 import {routeDependencies,routeNode} from './route-dependencies.js';
@@ -24,7 +25,9 @@ function adjacent(r,n,d){const ids=d.incident.get(n.id)||[];if(ids.length!==1)re
 export function prepareReducerReplacement(capture){
  if(capture.command.payload.placementMode!=='auto')return prepareReducerMode(capture);
  const attempts=['centre','inlet','outlet'].map(mode=>({mode,result:prepareReducerMode({...capture,command:{...capture.command,payload:{...capture.command.payload,placementMode:mode}}})}));
- return attempts.find(a=>!a.result.warnings.length)?.result||{...attempts[0].result,warnings:['No feasible reducer placement: '+attempts.map(a=>a.mode+': '+a.result.warnings.join('; ')).join(' | ')]};
+ const chosen=chooseSpanPlacement(attempts,capture.originals);
+ if(chosen)return {...chosen.result,placement:{mode:chosen.mode,movedNodes:chosen.movedNodes,maxDisplacement:chosen.maxDisplacement,totalDisplacement:chosen.totalDisplacement}};
+ return {...attempts[0].result,warnings:['No feasible reducer placement: '+attempts.map(a=>a.mode+': '+a.result.warnings.join('; ')).join(' | ')]};
 }
 function prepareReducerMode({command,originals,components,connections,localConnections}){
  const records=routeRecords(originals),root=records.get(command.routeId),d=routeDependencies(root),p=command.payload,i=d.attachments.get(p.id),old=root.engineering[i],base=replacePipeFitting(root,{...p,placementMode:'keep'}),record=base.route.engineering[i],v=record.payload;

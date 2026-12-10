@@ -29,7 +29,7 @@ export function captureAuxiliaryCommand(state,command){
  }
  else if(command.type===CommandTypes.INSERT_COMPONENT){if(route)scoped.routes=[route];}
  else if(command.type===CommandTypes.EDIT_AUTHORED_EQUIPMENT){scoped.components=equipmentEditScope(model.components||[],command.payload);}
- else if(command.type===CommandTypes.ADD_NATIVE_PIPING){const {route,component}=command.payload;if(route){const prior=routeRecords(model.routes).get(route.id);if(prior)scoped.routes=[prior];}if(component)scoped.components=recordsByIds(model.components||[],[component.id]);}
+ else if(command.type===CommandTypes.ADD_NATIVE_PIPING){const {route,component}=command.payload;if(route){const prior=routeRecords(model.routes).get(route.id);if(prior){scoped.routes=[prior];if(command.payload.refresh){scoped.connections=(model.connections||[]).filter(l=>[l.a,l.b].some(r=>r?.routeId===prior.id));scoped.components=(model.components||[]).filter(c=>c.attributes?.ROUTE_ID===prior.id||c.metadata?.source?.routeId===prior.id||Object.values(c.metadata?.portRefs||{}).some(r=>r?.routeId===prior.id));}}}if(component)scoped.components=recordsByIds(model.components||[],[component.id]);}
  else if(command.type===CommandTypes.ADD_AUTHORED_COMPONENTS){const ids=new Set((command.payload.components||[]).map(c=>c.id));scoped.components=recordsByIds(model.components||[],ids);}
  else if(command.type===CommandTypes.ROUTE_DELETE){if(route)scoped.routes=[route];}
  else if(command.type===CommandTypes.RECOVER_LEGACY_FITTINGS){scoped.routes=model.routes||[];scoped.components=model.components||[];full.push('routes','components');}
