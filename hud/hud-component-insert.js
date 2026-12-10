@@ -1,5 +1,5 @@
 import {physicalGeometryFields,PHYSICAL_DIMENSION_FIELDS} from '../core/engineering/physical-dimensions.js';
-const incompatibleDimension=result=>result?.warnings?.some(w=>['SIZE_FALLBACK','SUBTYPE_FALLBACK','RATING_FALLBACK','BRANCH_SIZE_FALLBACK','ANGLE_FALLBACK','SCHEDULE_FALLBACK','ENDTYPE_FALLBACK','FACING_FALLBACK'].includes(w));
+const incompatibleDimension=result=>result?.warnings?.some(w=>['SIZE_FALLBACK','SUBTYPE_FALLBACK','RATING_FALLBACK','BRANCH_SIZE_FALLBACK','ANGLE_FALLBACK','SCHEDULE_FALLBACK','SCHEDULE_UNSPECIFIED','ENDTYPE_FALLBACK','FACING_FALLBACK'].includes(w));
 import {segmentFrame} from '../core/engineering/pipe-attachments.js';
 export function getInsertDefaults(component = 'VALVE', shellApi) {
   const selected = shellApi?.getSelectedComponent?.();
@@ -68,6 +68,10 @@ export function getInsertDefaults(component = 'VALVE', shellApi) {
     Object.assign(defaults,physicalGeometryFields(result.resolved));
     defaults.provenance = result.source || 'master-db';
     defaults.resolvedMatchKey = result.matchKey || null;
+  } else if (result) {
+    defaults.warnings = result.warnings || ['NO_EXACT_MATCH'];
+    defaults.alternatives = result.alternatives || [];
+    defaults.provenance = 'manual';
   }
 
   return defaults;
