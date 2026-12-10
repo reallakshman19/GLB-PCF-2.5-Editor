@@ -10,16 +10,18 @@ function routeRows(r){
 }
 function componentRows(c){const a=c.geometry?.ep1,b=c.geometry?.ep2;return finite(a)&&finite(b)?[{componentId:c.id,kind:'inline',points:[a,b]}]:[];}
 export function createSceneOverviewCache(){
- let previousModel=null,previousRows=[],routes=new Map(),components=new Map(),projections=new Map();
+ let previousModel=null,previousRows=[],routes=new Map(),components=new Map(),projections=new Map(),viewLayers=new Map();
  function rows(model){
   if(previousModel===model)return previousRows;
   const next=[],nextRoutes=new Map(),nextComponents=new Map();
   for(const r of model.routes||[]){const prior=routes.get(r.id),entry=prior?.record===r?prior:{record:r,rows:routeRows(r)};nextRoutes.set(r.id,entry);for(const row of entry.rows)next.push(row);}
   for(const c of model.components||[]){const prior=components.get(c.id),entry=prior?.record===c?prior:{record:c,rows:componentRows(c)};nextComponents.set(c.id,entry);for(const row of entry.rows)next.push(row);}
-  previousModel=model;previousRows=next;routes=nextRoutes;components=nextComponents;projections=new Map();return next;
+  previousModel=model;previousRows=next;routes=nextRoutes;components=nextComponents;projections=new Map();viewLayers=new Map();return next;
  }
- return {rows,projection(model,view,width,height){const r=rows(model),key=JSON.stringify([view,width,height]);if(!projections.has(key))projections.set(key,sceneProjection(r,view,width,height));return projections.get(key);}};
+ function projection(model,view,width,height){const r=rows(model),key=JSON.stringify([view,width,height]);if(!projections.has(key))projections.set(key,sceneProjection(r,view,width,height));return projections.get(key);}
+ return {rows,projection,layer(model,view,width,height,color){const items=projection(model,view,width,height),key=JSON.stringify([view,width,height,color]);if(!viewLayers.has(key)){const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;const ctx=canvas.getContext('2d');if(!ctx)return null;ctx.beginPath();ctx.strokeStyle=color;ctx.globalAlpha=.6;ctx.lineWidth=1.5;const byId=new Map();for(const item of items){ctx.moveTo(...item.points[0]);ctx.lineTo(...item.points[1]);const id=sceneRowKey(item.row);if(!byId.has(id))byId.set(id,[]);byId.get(id).push(item);}ctx.stroke();viewLayers.set(key,{canvas,items,byId});}return viewLayers.get(key);}};
 }
+export const sceneRowKey=r=>JSON.stringify([r.routeId??null,r.componentId]);
 const engineCaches=new WeakMap();
 export function sceneCentrelineRows(model){return createSceneOverviewCache().rows(model);}
 export function sceneProjection(rows,view,width,height,pad=10){
@@ -29,7 +31,7 @@ export function sceneProjection(rows,view,width,height,pad=10){
  return data.map(r=>({row:r.row,points:r.points.map(([x,y])=>[width/2+(x-cx)*scale,height/2-(y-cy)*scale])}));
 }
 export function scenePickCandidates(rows,x,y,radius){
- const hits=new Map();for(const r of rows){const [[a,b],[c,d]]=r.points,dx=c-a,dy=d-b,l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/l)):0,dist=(x-a-t*dx)**2+(y-b-t*dy)**2,key=JSON.stringify([r.row.routeId??null,r.row.componentId]);if(dist<=radius*radius&&(!hits.has(key)||dist<hits.get(key).dist))hits.set(key,{row:r.row,dist});}return [...hits.values()].sort((a,b)=>a.dist-b.dist).map(h=>h.row);
+ const hits=new Map();for(const r of rows){const [[a,b],[c,d]]=r.points,dx=c-a,dy=d-b,l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/l)):0,dist=(x-a-t*dx)**2+(y-b-t*dy)**2,key=sceneRowKey(r.row);if(dist<=radius*radius&&(!hits.has(key)||dist<hits.get(key).dist))hits.set(key,{row:r.row,dist});}return [...hits.values()].sort((a,b)=>a.dist-b.dist).map(h=>h.row);
 }
 export function scenePick(rows,x,y,radius){return scenePickCandidates(rows,x,y,radius)[0]??null;}
 export function sceneDragPoint(item,endpoint,dx,dy,view){
@@ -44,14 +46,14 @@ export function appendSceneOverview(root,component,engine,{onSelectScene,onViewP
  let cache=engineCaches.get(engine);if(!cache){cache=createSceneOverviewCache();engineCaches.set(engine,cache);}
  const detail=el('details');detail.append(el('summary','Linked model views'));const grid=el('div'),status=el('p');grid.style.display='grid';grid.style.gridTemplateColumns='repeat(2,minmax(0,1fr))';grid.style.gap='4px';detail.append(el('p','Select an authored pipe, fitting or equipment centreline in any view to edit its real record. Main viewport selection follows. Drag a visible endpoint of the selected pipe to apply connected editing.'),grid,status);
  let built=false;const choices=el('div');detail.append(choices);
- function draw(){if(built||!detail.open||!isCurrent())return;built=true;const model=engine.getState().model,rows=cache.rows(model),a=component.attributes||{},selected=r=>r.routeId?r.routeId===a.ROUTE_ID&&r.componentId===(a.ENGINEERING_ATTACHMENT_ID||a.SEGMENT_ID):r.componentId===component.id;
+ function draw(){if(built||!detail.open||!isCurrent())return;built=true;const model=engine.getState().model,rows=cache.rows(model),a=component.attributes||{},selectedId=sceneRowKey(a.ROUTE_ID&&(a.ENGINEERING_ATTACHMENT_ID||a.SEGMENT_ID)?{routeId:a.ROUTE_ID,componentId:a.ENGINEERING_ATTACHMENT_ID||a.SEGMENT_ID}:{componentId:component.id});
   const style=getComputedStyle(root).color;
   for(const [view,label,preset] of [['xy','Plan XY','plan'],['xz','Front XZ','front'],['yz','Right YZ','right'],['iso','ISO','iso-ne']]){
    const wrap=el('div'),b=el('button',label),canvas=el('canvas');b.type='button';b.onclick=()=>onViewPreset?.(preset);canvas.width=320;canvas.height=220;canvas.style.width='100%';canvas.style.border='1px solid currentColor';canvas.setAttribute('aria-label',label+' selectable model centrelines');wrap.append(b,canvas);grid.append(wrap);
-   const items=cache.projection(model,view,canvas.width,canvas.height),ctx=canvas.getContext('2d');if(!ctx)continue;
-   for(const highlight of [false,true]){ctx.beginPath();ctx.strokeStyle=highlight?'#d97706':style;ctx.globalAlpha=highlight?1:.6;ctx.lineWidth=highlight?4:1.5;for(const r of items){if(selected(r.row)!==highlight)continue;ctx.moveTo(...r.points[0]);ctx.lineTo(...r.points[1]);}ctx.stroke();}
+   const layer=cache.layer(model,view,canvas.width,canvas.height,style),ctx=canvas.getContext('2d');if(!ctx||!layer)continue;
+   const {items}=layer,selectedItems=layer.byId.get(selectedId)||[];ctx.drawImage(layer.canvas,0,0);ctx.beginPath();ctx.strokeStyle='#d97706';ctx.globalAlpha=1;ctx.lineWidth=4;for(const r of selectedItems){ctx.moveTo(...r.points[0]);ctx.lineTo(...r.points[1]);}ctx.stroke();
    let drag=null,suppressClick=false;
-   const editable=items.find(r=>selected(r.row)&&r.row.kind==='pipe'&&r.row.nodeIds);
+   const editable=selectedItems.find(r=>r.row.kind==='pipe'&&r.row.nodeIds);
    const live=()=>isCurrent()&&engine.getState().model===model;
    const pos=ev=>{const rect=canvas.getBoundingClientRect();return [(ev.clientX-rect.left)*canvas.width/rect.width,(ev.clientY-rect.top)*canvas.height/rect.height];};
    if(editable&&engine.executeNetwork&&Math.hypot(editable.points[1][0]-editable.points[0][0],editable.points[1][1]-editable.points[0][1])>16){

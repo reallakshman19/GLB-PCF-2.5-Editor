@@ -34,10 +34,12 @@ export function captureAuxiliaryCommand(state,command){
  else if(command.type===CommandTypes.ROUTE_DELETE){if(route)scoped.routes=[route];}
  else if(command.type===CommandTypes.RECOVER_LEGACY_FITTINGS){scoped.routes=model.routes||[];scoped.components=model.components||[];full.push('routes','components');}
  else if(fittings.has(command.type)){
-  scoped.routes=command.type===CommandTypes.AUTO_TEE?model.routes||[]:route?[route]:[];
+  const editedElbow=command.type===CommandTypes.AUTO_BEND&&command.payload.editBoundElbow===true?(model.components||[]).find(c=>c.id===command.payload.id):null;
+  const elbowRoutes=new Set(Object.values(editedElbow?.metadata?.portRefs||{}).map(r=>r.routeId));
+  scoped.routes=command.type===CommandTypes.AUTO_TEE?model.routes||[]:editedElbow?(model.routes||[]).filter(r=>elbowRoutes.has(r.id)):route?[route]:[];
   if(command.type===CommandTypes.AUTO_TEE)full.push('routes');
   scoped.components=model.components||[];full.push('components');
-  if(command.type===CommandTypes.AUTO_BEND)scoped.connections=(model.connections||[]).filter(l=>[l.a,l.b].some(p=>p?.routeId===id));
+  if(command.type===CommandTypes.AUTO_BEND)scoped.connections=(model.connections||[]).filter(l=>[l.a,l.b].some(p=>editedElbow?elbowRoutes.has(p?.routeId):p?.routeId===id));
  }
  return {model,request:{kind:'auxiliary',model:scoped,selection,command:structuredClone(command),full}};
 }

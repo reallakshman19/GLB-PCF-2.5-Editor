@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | Stage40 candidate based on c601f0214c173825a769725801391159bde35de9; exact SHA is PR head carrying report |
+| Current HEAD | Stage41 candidate based on 3d2e323d021c4920995748dc5368a41f545ec2cd; exact SHA is PR head carrying report |
 | PR status | Draft OPEN |
-| Current stage | 40 — explicit native BLOCK LINE member edit with shared occurrence publication |
+| Current stage | 41 — cross-route elbow, native member editing and cached overview raster |
 | Last completed stage | 38 — 4/4 exact-head workflows passed; runtime and Windows browser jobs passed |
-| Engineering status | Stage39/40 production implementation, ten targeted tests authored; exact head verification pending |
-| Exact next action | Verify exact-head CI and actual native/worker/browser/scale execution; no merge |
+| Engineering status | Stage40 3/4; one nozzle projection assertion failed; Stage41 reconciles projection and advances three production tasks |
+| Exact next action | Verify exact-head CI and actual browser, independent CAD, scale execution; no merge |
 ### Handover in 60 seconds
-Stage38 4/4 passed. Stage39 bounded physical elbow radius, explicit INSERT refresh, nozzle reseating and projection cache. Stage40 adds explicit native shared BLOCK definition LINE member editing via existing command history and native writer, with resource invalidation on edit and undo. Ten new tests authored, exact-head runtime pending. Highest risk native actual UI occurrence refresh, broader multi-route elbow and large-scene interaction. No merge.
+Stage40 exact CI 3/4, Windows Chromium passed, Linux failed on authored record equipmentJoint assertion. Projected physical joint must be checked via projectEquipmentJoints; preserve authored/derived distinction. Stage41 extends bound elbow radius through three explicit route refs, captures affected routes in existing auxiliary worker, enables shared native LINE/CIRCLE/ARC/INSERT member edits, and caches model overview raster and identity overlay per view/model. Four added tests plus corrected nozzle projection assertion. Exact-head CI pending. Remaining risks external CAD interoperability and large interactive scope. No merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -467,3 +467,6 @@ Owner approved all three remaining roadmap packages. Parent b924133dba29ddec735a
 
 ## Stage 40 production — explicit shared native definition edit
 Existing native writer already overlays member records in BLOCK definitions. Extended EDIT_GEOMETRY validation only for explicitly selected LINE member of the named non-reserved block definition. Existing command snapshots and redo transition retained; change set resource marks BLOCK so native authority republishes all dependent instances, including nested occurrences, without changing insertion transforms. Existing occurrence editor remains independent. New inspector definition-local member editor. Three actual native DocumentAuthority tests authored (occurrence vs definition, full republish, native save/undo/redo/reopen); exact runtime not yet executed. Other member families, broader network editing, real browser and industrial scale remain unverified. No release gate, no merge.
+
+## Stage 41 — consolidated production continuation
+Parent 3d2e323d021c4920995748dc5368a41f545ec2cd exact CI 3/4; Windows job 149426393145 passed. Linux 149426393869 failed one assertion IR39 shell translation: derived equipmentJoint is intentionally projected, not stored. Corrected test asserts actual projected joint, physical radius/face distance, preserved fixed face and no warning; no production geometry relaxation. Cross-route bound elbow editing now uses explicit inlet/outlet/center route refs and same tangent kernel, worker capture scoped to all referenced routes; other linked/protected tangents remain advisory non-editable until explicitly reconciled. Shared BLOCK editor expanded to LINE/CIRCLE/ARC/INSERT with existing native command and writer. Overview selection-only redraw now blits cached raster and draws selected identity only, no full path reconstruction; model change invalidates cache, hit testing remains linear. Four targeted tests authored, exact CI pending. Full 6-family/3 network/18 geometry, external 6 edits/6 nozzle cases/3 reopen, 12 actual browser/10k-50k-100k new measurement scope not complete. No mocks, no new gates, no merge.
