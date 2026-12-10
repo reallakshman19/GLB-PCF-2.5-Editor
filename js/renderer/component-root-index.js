@@ -1,4 +1,3 @@
-import {DraftPickIndex} from './engineering-draft-pick-index.js';
 // Direct ownership of authored component roots. Imported GLB/CAD objects may
 // not have this index and continue to use the existing tree lookup.
 export function treeHasComponent(root,id){
@@ -7,14 +6,14 @@ export function treeHasComponent(root,id){
  return found;
 }
 export class ComponentRootIndex{
- constructor(){this.roots=new Map();this.overview=null;this.draftPick=new DraftPickIndex();}
+ constructor(){this.roots=new Map();this.overview=null;this.draftPick=null;}
  add(id,root){if(!root)return;if(!this.roots.has(id))this.roots.set(id,new Set());this.roots.get(id).add(root);}
  remove(id,renderer){
   this.overview?.remove(id);renderer._labelPublication?.remove(id);const roots=this.roots.get(id);
   let removed=0;
   if(roots){
    for(const root of roots){
-    this.draftPick.remove(root);root.parent?.remove(root);renderer._disposeObjectTree(root);renderer._meshIndex.delete(root.uuid);removed++;
+    this.draftPick?.remove(root);root.parent?.remove(root);renderer._disposeObjectTree(root);renderer._meshIndex.delete(root.uuid);removed++;
    }
    this.roots.delete(id);
   }else{
@@ -32,7 +31,7 @@ export class ComponentRootIndex{
   if(renderer._highlighter?.hasEntityId?.(id))renderer.highlight(null);
   return removed;
  }
- clear(){this.overview?.clear();this.draftPick.clear();this.roots.clear();}
+ clear(){this.overview?.clear();this.draftPick?.clear();this.roots.clear();}
 }
 
 export function attachComponentRoots(renderer,comp,domain,mesh){
@@ -50,7 +49,7 @@ export function attachComponentRoots(renderer,comp,domain,mesh){
     }
     if (label) {renderer._labelGroup.add(label);renderer._labelPublication?.add(comp.id,label,comp.type);renderer._compIndex.set(comp.id,comp);}
     for(const root of [mesh,symbol,label])renderer._componentRoots.add(comp.id,root);
-    if(domain.name==='piping'){if(renderer._visualProfile==='3d')renderer._componentRoots.overview?.add(comp,mesh,symbol,renderer._engineeringSettings?.get());else{renderer._componentRoots.draftPick.add(mesh);renderer._componentRoots.draftPick.add(symbol);}}
+    if(domain.name==='piping'){if(renderer._visualProfile==='3d')renderer._componentRoots.overview?.add(comp,mesh,symbol,renderer._engineeringSettings?.get());else{renderer._componentRoots.draftPick?.add(mesh);renderer._componentRoots.draftPick?.add(symbol);}}
     if(renderer._selectedEntityIds?.includes(comp.id))renderer.highlightEntityIds(renderer._selectedEntityIds);
   }
 

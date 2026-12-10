@@ -7,7 +7,7 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | 74e94c4e4295fc0aa15899f88dd40cd832c46859 (verified parent; new candidate follows PR metadata) |
+| Current HEAD | a4ded37d1ada951ed171d6dac54b606c2006453e (verified parent; new candidate follows PR metadata) |
 | PR status | Draft OPEN |
 | Current stage | 20 — connected datum, explicitly mapped native occurrence blocks, indexed draft picking |
 | Last completed stage | 19 — 4/4 CI, 757/757 Linux, 76 designer, 24 exchanges, 30 pairs, 360 interactions, 12 memory samples |
@@ -266,3 +266,5 @@ Stage19 verified parent 74e94c4, 4/4 workflows, 757/757 Linux, 76/76 UI, 24/24 n
 | IMP-IR20-03 | IMPLEMENTED | Existing spatial ray index for stable draft component roots, retain group transform fallback and exact Three raycast ordering; measured bottleneck pick. No claimed improvement before exact browser results. |
 | RISK-IR20-04 | INVESTIGATING | Replacement publication 618ms P95, GPU/renderer memory and full native CAD arbitrary edit coverage remain. Dedicated worker memory unavailable; actual VRAM unknown. |
 Falsifiers authored: known datum propagation only through explicit co-located links, edited native block geometry/rotation/duplicate cannot restore stale model, indexed picks equal full scan including removal and translated group fallback. General: harmless external save and translation preserves exact occurrence, mixed model regressions. Independent IR requested; fresh agent must receive cold baseline and later coordinator evidence, self-review not acceptance. No merge.
+
+Stage20 initial Linux job 149181210663: 291/291 first suite (including all three new datum tests), then 377/378 due engineering-r08 module import failure, not geometry failure. RCA: pure ComponentRootIndex gained transitive Three dependency, before the existing isolated Three install step. Inject draft index from actual scene renderer; preserve pure module and optional index ownership lifecycle. No test removed, no dependency gate. Native occurrence tests skipped by initial job. Exact corrected candidate verification pending.

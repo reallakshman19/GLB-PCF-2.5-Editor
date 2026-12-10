@@ -5,6 +5,7 @@ import {pipeBatchOptions,pipeLineOptions} from './engineering-insulation.js';
 import {LiveFittingGeometry} from './live-fitting-geometry.js';
 import {GlbReferenceScene} from './glb-reference-scene.js';
 import {EngineeringCameraRevision} from './engineering-camera-revision.js';
+import {DraftPickIndex} from './engineering-draft-pick-index.js';
 import {pickSceneComponent} from './engineering-scene-picking.js';
 import {EngineeringLineBatches} from './engineering-line-batches.js';
 import {EngineeringPipeBatches} from './engineering-pipe-batches.js';
@@ -71,7 +72,7 @@ export class SceneRenderer {
     this._grid = new CadGridBuilder(THREE);
     this._snapOverlay = new CadSnapOverlay(THREE);
     this._scene.add(this._meshGroup, this._labelGroup, this._symbolGroup, this._previewGroup, this._grid.group, this._snapOverlay.group);
-    this._compIndex = new Map(); this._componentRoots=new ComponentRootIndex();this._componentRoots.overview=new FittingOverview(this._scene);this._glbReference=new GlbReferenceScene(this); this._pipeBatches=new EngineeringLineBatches(this._meshGroup,'draft2d');
+    this._compIndex = new Map(); this._componentRoots=new ComponentRootIndex();this._componentRoots.draftPick=new DraftPickIndex();this._componentRoots.overview=new FittingOverview(this._scene);this._glbReference=new GlbReferenceScene(this); this._pipeBatches=new EngineeringLineBatches(this._meshGroup,'draft2d');
     this._meshIndex = new Map();
     this._highlighter = new SceneSelectionHighlighter();
     this._hoverHighlighter = new SceneSelectionHighlighter(0x38bdf8, 0x164e63);
