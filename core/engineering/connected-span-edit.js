@@ -38,15 +38,21 @@ export function prepareConnectedSpanEdit(capture){
  const {command,originals,components=[],connections=[],localConnections}=capture,links=localConnections??connections,records=routeRecords(originals),root=records.get(command.routeId),deps=routeDependencies(root),segment=root.segments[deps.segments.get(command.segmentId)];
  const fail=message=>({kind:'network',routes:[],components:[],connections,warnings:[message+'; original geometry retained']});
  if(!segment||segment.kind&&segment.kind!=='PIPE')return fail('Select a physical pipe span');
- const graph=connectedPortGraph(originals,links,components),prescribed=spanEditPrescriptions(root,segment,command,routeNode);
- const keys=new Set([key(root.id,segment.from),key(root.id,segment.to)]),queue=[...keys];
+ const prescribed=spanEditPrescriptions(root,segment,command,routeNode);
+ return preparePrescribedSpanEdit({originals,components,connections,localConnections:links,rootId:root.id,prescribed});
+}
+// Shared constrained displacement path for designer span and fitting edits.
+export function preparePrescribedSpanEdit({originals,components=[],connections=[],localConnections=connections,rootId,prescribed}){
+ const links=localConnections,records=routeRecords(originals),graph=connectedPortGraph(originals,links,components);
+ const fail=message=>({kind:'network',routes:[],components:[],connections,warnings:[message+'; original geometry retained']});
+ const keys=new Set(prescribed.keys()),queue=[...keys];
  const visit=k=>{if(!keys.has(k)){keys.add(k);queue.push(k);}};
- for(let i=0;i<queue.length;i++){const k=queue[i],[rid,nid]=JSON.parse(k),r=records.get(rid),d=routeDependencies(r);
+ for(let i=0;i<queue.length;i++){const k=queue[i],[rid,nid]=JSON.parse(k),r=records.get(rid);if(!r||!graph.resolve(k))return fail('Unresolved connected port '+k);const d=routeDependencies(r);
   for(const next of graph.adj.get(k)||[])visit(next);
   for(const sid of d.incident.get(nid)||[]){const s=r.segments[d.segments.get(sid)];visit(key(rid,s.from===nid?s.to:s.from));}
  }
  if(queue.some(k=>graph.resolve(k)?.elevationBasis==='UNRESOLVED'))return fail('Resolve the engineering datum before axis-constrained adjustment');
- const fit=solveAxisSpanDisplacements({keys,graph,records,links,components,rootId:root.id,oldId:null,protectedPorts:[],protectedItem,fittingRefs,prescribed});
+ const fit=solveAxisSpanDisplacements({keys,graph,records,links,components,rootId,oldId:null,protectedPorts:[],protectedItem,fittingRefs,prescribed});
  if(fit.warning)return fail(fit.warning);
  const shifts=fit.shifts,byRoute=new Map();
  for(const [k,d] of shifts){const [rid,nid]=JSON.parse(k);if(!byRoute.has(rid))byRoute.set(rid,new Map());byRoute.get(rid).set(nid,d);}
@@ -68,6 +74,6 @@ export function prepareConnectedSpanEdit(capture){
   const next=copyRouteNodes(r,ds.keys(),n=>shifted(n,ds.get(n.id)));return edits.length?{...next,engineering:replaceFixedRecords(r.engineering,edits)}:next;
  });
  if(problem)return fail(problem);
- const moved=translateBoundFittings(components,originals,routes);if(moved.warnings.length)return fail(moved.warnings.join('; '));
+ const moved=translateBoundFittings(components.filter(c=>fittingRefs(c).some(r=>keys.has(key(r.routeId,r.nodeId)))),originals,routes);if(moved.warnings.length)return fail(moved.warnings.join('; '));
  return {kind:'network',routes:routes.filter((r,i)=>r!==originals[i]),components:moved.updated,connections,warnings:[]};
 }

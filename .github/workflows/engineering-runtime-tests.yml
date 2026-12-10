@@ -51,6 +51,9 @@ jobs:
           node tests/engineering-ir20-occurrences.mjs "$RUNNER_TEMP/industrial-dxf"
           python tests/engineering-ir20-occurrences.py "$RUNNER_TEMP/industrial-dxf"
           node tests/engineering-ir20-occurrences.mjs "$RUNNER_TEMP/industrial-dxf" verify
+          python tests/engineering-ir43-external-dxf.py "$RUNNER_TEMP/ir43-native"
+          node tests/engineering-ir43-external-dxf.mjs "$RUNNER_TEMP/ir43-native"
+          python tests/engineering-ir43-external-dxf.py "$RUNNER_TEMP/ir43-native" verify
 
       - name: Advisory oblique connected span scalability
         run: |
@@ -59,7 +62,9 @@ jobs:
           node tests/engineering-ir18-branch-loop-scale.mjs
       - name: Advisory engineering processing measurements
         continue-on-error: true
-        run: node tests/engineering-r08-benchmark.mjs
+        run: |
+          node tests/engineering-r08-benchmark.mjs
+          node tests/engineering-ir43-picker-benchmark.mjs
 
       - name: Advisory 30-case command scalability matrix
         continue-on-error: true

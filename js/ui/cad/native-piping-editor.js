@@ -24,8 +24,8 @@ export function appendNativePipingEditor(root,entity,session,apply,onConvert){
   let fields;function refresh(){panel.innerHTML='';fields=points(panel,'Native vertex',native.vertices[Number(picker.value)]);if(type!=='LINE'&&!entity.geometry.is3D&&!(entity.attributes?.flags&8))fields.z.readOnly=true;}picker.onchange=refresh;refresh();
   button('Apply source vertex',()=>{const i=Number(picker.value),p=validateNativeVertexEdit(entity,i,coords(fields));return type==='LINE'?new EditGeometryCommand(entity.id,{[i?'end':'start']:p}):new GripEditCommand(entity.id,i,p);});
  }else if(native.kind==='occurrence'){
-  append(detail,el('p','Block: '+native.blockName+' (edit this occurrence only)'));const fields=points(detail,'Block occurrence position',native.position),angle=field(detail,'Block rotation (deg)',native.rotation);
-  button('Apply native block occurrence',()=>new EditGeometryCommand(entity.id,{insertionPoint:coords(fields),rotation:read(angle)}));
+  append(detail,el('p','Block: '+native.blockName+' (edit this occurrence only)'));const fields=points(detail,'Block occurrence position',native.position),angle=field(detail,'Block rotation (deg)',native.rotation),nativeScale=entity.geometry?.scale,scales=nativeScale&&['x','y','z'].every(k=>Number.isFinite(nativeScale[k]))?Object.fromEntries(['x','y','z'].map(k=>[k,field(detail,'Block occurrence scale '+k.toUpperCase(),nativeScale[k])])):null;
+  button('Apply native block occurrence',()=>new EditGeometryCommand(entity.id,{insertionPoint:coords(fields),rotation:read(angle),...(scales?{scale:Object.fromEntries(Object.entries(scales).map(([k,i])=>[k,read(i)]))}:{})}));
   appendNativeBlockDefinitionEditor(detail,entity,session,apply);
  }
  if(onConvert&&(native.kind==='centreline'&&!native.curved||native.kind==='occurrence')){

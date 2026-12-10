@@ -1,14 +1,16 @@
+import {preparePrescribedSpanEdit} from './connected-span-edit.js';
+import {connectionRecords,componentRecords} from './network-record-index.js';
 import {createEndpointLinkIndex,endpointLinkClosure} from './endpoint-link-index.js';
 import {circularBend} from './circular-bend.js';
 import {routeDependencies,routeNode} from './route-dependencies.js';
 import {effectivePipeSpecification} from './connected-pipe-specification.js';
 import {replaceFixedRecords} from '../../editor/fixed-collection-change.js';
-import {copyRouteNodes} from '../../editor/route-copy-on-write.js';
 import {fittingRefs} from './legacy-fitting-ports.js';
 const eps=1e-6,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),protectedItem=e=>e?.fixed||e?.locked||e?.payload?.fixed||e?.payload?.locked;
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite)&&p.elevationBasis!=='UNRESOLVED';
-export function boundElbowRouteScope(component,connections=[]){
- const links=createEndpointLinkIndex(connections),ids=new Set();for(const r of fittingRefs(component||{}))for(const k of endpointLinkClosure(links,JSON.stringify([r.routeId,r.nodeId])))ids.add(JSON.parse(k)[0]);return ids;
+export function boundElbowRouteScope(component,connections=[],components=[]){
+ const ids=new Set(fittingRefs(component||{}).map(r=>r.routeId)),queue=[...ids],links=connectionRecords(connections),bound=componentRecords(components).bound;
+ const visit=id=>{if(id&&!ids.has(id)){ids.add(id);queue.push(id);}};for(let i=0;i<queue.length;i++){const id=queue[i];for(const l of links.get(id)||[]){visit(l.a.routeId);visit(l.b.routeId);}for(const c of bound.get(id)||[])for(const r of fittingRefs(c))visit(r.routeId);}return ids;
 }
 export function editBoundElbow(model,{id,routeId,radiusMm}){
  const component=(model.components||[]).find(c=>c.id===id),refs=component?.metadata?.portRefs||{},roles=['ep1','ep2','center'];
@@ -22,22 +24,38 @@ export function editBoundElbow(model,{id,routeId,radiusMm}){
  const links=createEndpointLinkIndex(model.connections||[]),groups=ports.map(p=>[...endpointLinkClosure(links,key(p.ref))].map(k=>{const [rid,nid]=JSON.parse(k),route=routesById.get(rid),d=route&&routeDependencies(route);return {ref:{routeId:rid,nodeId:nid},route,d,node:route&&routeNode(route,nid,d)};}));
  for(const [i,group] of groups.entries())if(group.some(p=>!finite(p.node)||dist(p.node,ports[i].node)>eps||i!==2&&protectedItem(p.node)))throw Error('Unresolved, separated or protected linked elbow port');
  const all=groups.flat(),affected=new Set(all.map(p=>key(p.ref)));if(affected.size!==all.length)throw Error('Linked elbow ports overlap');
- const owners=new Set(all.map(p=>p.route.id)),onAffected=r=>r&&affected.has(key(r));
- const adjacent=group=>{const found=[];for(const {route,d,node} of group)for(const sid of d.incident.get(node.id)||[]){const s=route.segments[d.segments.get(sid)];if(!s||s.kind&&s.kind!=='PIPE'||protectedItem(s))return null;const far=routeNode(route,s.from===node.id?s.to:s.from,d);if(!finite(far)||affected.has(key({routeId:route.id,nodeId:far.id})))return null;found.push({route,s,far});}return found.length===1?found[0]:null;};
- const left=adjacent(groups[0]),right=adjacent(groups[1]);if(!left||!right||left.s===right.s)throw Error('Elbow requires two distinct adjacent physical pipe spans');
- if(groups[2].some(p=>(p.d.incident.get(p.node.id)||[]).length)||[...owners].some(rid=>(routesById.get(rid).engineering||[]).some(e=>Object.values(e.ports||{}).some(n=>onAffected({routeId:rid,nodeId:n}))||[left,right].some(x=>x.route.id===rid&&e.anchor?.segmentId===x.s.id)))||(model.components||[]).some(e=>e!==component&&(fittingRefs(e).some(onAffected)||(!fittingRefs(e).length&&(owners.has(e.attributes?.ROUTE_ID)||owners.has(e.metadata?.source?.routeId))))))throw Error('Other attached, linked or unbound geometry must be reconciled explicitly; original elbow retained');
- const od=component.geometry.odMm,wall=component.geometry.wallThicknessMm;
- for(const {route,s} of [left,right]){const spec=effectivePipeSpecification(route,s);if(!(od>0&&wall>0&&wall<od/2&&spec.odMm>0&&spec.wallThicknessMm>0)||Math.abs(spec.odMm-od)>eps||Math.abs(spec.wallThicknessMm-wall)>eps)throw Error('Elbow and adjoining pipe OD/wall must be explicitly compatible');}
+ const od=component.geometry.odMm,wall=component.geometry.wallThicknessMm,others=(model.components||[]).filter(e=>e!==component);
+ if(!(od>0&&wall>0&&wall<od/2))throw Error('Explicit elbow OD/wall required');
+ const compatible=spec=>spec.odMm>0&&spec.wallThicknessMm>0&&Math.abs(spec.odMm-od)<=eps&&Math.abs(spec.wallThicknessMm-wall)<=eps;
+ const adjacent=(group,port)=>{
+  const ids=new Set(group.map(p=>key(p.ref))),found=[];
+  for(const {route,d,node} of group)for(const sid of d.incident.get(node.id)||[]){const s=route.segments[d.segments.get(sid)];if(!s||s.kind&&s.kind!=='PIPE'||protectedItem(s))throw Error('Protected or non-pipe elbow neighbour');const far=routeNode(route,s.from===node.id?s.to:s.from,d);if(!finite(far)||affected.has(key({routeId:route.id,nodeId:far.id})))throw Error('Unresolved elbow neighbour');if(!compatible(effectivePipeSpecification(route,s)))throw Error('Elbow and adjoining pipe OD/wall must be explicitly compatible');found.push({far,rigid:false});}
+  for(const fitting of others){const refs=fitting.metadata?.portRefs||{},entries=Object.entries(refs),hits=entries.filter(([,r])=>ids.has(key(r)));if(!hits.length)continue;
+   if(!['VALVE','FLANGE'].includes(fitting.type)||hits.length!==1||entries.length!==2||!refs.ep1||!refs.ep2||protectedItem(fitting)||!compatible(fitting.geometry||{}))throw Error('Linked fitting requires explicit compatible straight port geometry; original elbow retained');
+   const [role]=hits[0],other=role==='ep1'?'ep2':'ep1',ref=refs[other],r=routesById.get(ref.routeId),far=r&&routeNode(r,ref.nodeId);
+   if(!finite(far)||affected.has(key(ref))||!finite(fitting.geometry?.[role])||!finite(fitting.geometry?.[other])||dist(fitting.geometry[role],port)>eps||dist(fitting.geometry[other],far)>eps)throw Error('Linked fitting port geometry differs');
+   const u={x:port.x-c.x,y:port.y-c.y,z:port.z-c.z},v={x:far.x-port.x,y:far.y-port.y,z:far.z-port.z},l=Math.hypot(u.x,u.y,u.z),m=Math.hypot(v.x,v.y,v.z);
+   if(!(l>eps&&m>eps)||Math.hypot(v.x/m-u.x/l,v.y/m-u.y/l,v.z/m-u.z/l)>eps)throw Error('Linked straight fitting not aligned to elbow tangent');
+   found.push({far,rigid:true});
+  }
+  return found.length===1?found[0]:null;
+ };
+ const left=adjacent(groups[0],a),right=adjacent(groups[1],b);if(!left||!right)throw Error('Elbow requires exactly one physical pipe or compatible straight fitting per tangent');
+ if(groups[2].some(p=>(p.d.incident.get(p.node.id)||[]).length)||others.some(e=>fittingRefs(e).some(r=>groups[2].some(p=>key(p.ref)===key(r)))))throw Error('Linked elbow corner is not a physical tangent');
  const old=circularBend(left.far,c,right.far,{centerToEnd:dist(a,c),odMm:od});
  if(old.warning||dist(old.ep1,a)>eps||dist(old.ep2,b)>eps)throw Error('Existing elbow tangent geometry is inconsistent');
- const bend=circularBend(left.far,c,right.far,{radiusMm,expectedAngle:old.angle,odMm:od});if(bend.warning)throw Error(bend.warning+'; original elbow retained');
- const byRoute=new Map();for(const [group,point] of [[groups[0],bend.ep1],[groups[1],bend.ep2]])for(const port of group){if(!byRoute.has(port.route.id))byRoute.set(port.route.id,new Map());byRoute.get(port.route.id).set(port.node.id,point);}
- const routeEdits=[...byRoute].map(([rid,points])=>{const r=routesById.get(rid);return [model.routes.indexOf(r),copyRouteNodes(r,points.keys(),n=>({...n,...points.get(n.id)}))];});
+ // Use the existing bend kernel on the proven approach directions; actual physical spans are checked by the shared constrained solver.
+ const extend=(side)=>{if(!side.rigid)return side.far;const l=dist(side.far,c),k=Math.max(1,(radiusMm*Math.tan(old.angle*Math.PI/360)+1)/l);return {x:c.x+(side.far.x-c.x)*k,y:c.y+(side.far.y-c.y)*k,z:c.z+(side.far.z-c.z)*k};};
+ const bend=circularBend(extend(left),c,extend(right),{radiusMm,expectedAngle:old.angle,odMm:od});if(bend.warning)throw Error(bend.warning+'; original elbow retained');
+ const prescribed=new Map();for(const [group,point] of [[groups[0],bend.ep1],[groups[1],bend.ep2],[groups[2],c]])for(const port of group)prescribed.set(key(port.ref),{x:point.x-port.node.x,y:point.y-port.node.y,z:point.z-port.node.z});
+ const scope=boundElbowRouteScope(component,model.connections||[],model.components||[]),originals=model.routes.filter(r=>scope.has(r.id)),components=others.filter(e=>fittingRefs(e).some(r=>scope.has(r.routeId))||scope.has(e.attributes?.ROUTE_ID)||scope.has(e.metadata?.source?.routeId)),connections=(model.connections||[]).filter(l=>scope.has(l.a.routeId)||scope.has(l.b.routeId));
+ const result=preparePrescribedSpanEdit({originals,components,connections,rootId:routeId,prescribed});if(result.warnings.length)throw Error(result.warnings.join('; '));
+ const routeEdits=result.routes.map(r=>[model.routes.findIndex(x=>x.id===r.id),r]),componentEdits=result.components.map(e=>[model.components.findIndex(x=>x.id===e.id),e]);
  const source={...component.metadata.source,ep1:bend.ep1,ep2:bend.ep2,cp:bend.cp,length:bend.centerToEnd,centerToEnd:bend.centerToEnd,radiusMm,arcLengthMm:bend.arcLengthMm,angle:bend.angle,provenance:'manual-radius-override',catalogueOverrides:{...component.metadata.source?.catalogueOverrides,radiusMm,centerToEnd:bend.centerToEnd}};
  delete source.weight;delete source.dryMassKg;delete source.matchKey;
  const attributes={...component.attributes,LENGTH:bend.centerToEnd,ANGLE:bend.angle,WEIGHT:'',MATCHKEY:'',PROVENANCE:source.provenance,'CATALOGUE-OVERRIDES':JSON.stringify(source.catalogueOverrides)};
  delete attributes['DRY-MASS-KG'];delete attributes['ENGINEERING-WARNING'];
  const geometry={...component.geometry,ep1:bend.ep1,ep2:bend.ep2,cp:bend.cp};delete geometry.dryMassKg;
  const next={...component,geometry,attributes,metadata:{...component.metadata,source,warnings:['Manual elbow radius override; previous catalogue mass is no longer authoritative.']}};
- return {routes:replaceFixedRecords(model.routes,routeEdits),components:replaceFixedRecords(model.components,[[model.components.indexOf(component),next]])};
+ return {routes:replaceFixedRecords(model.routes,routeEdits),components:replaceFixedRecords(model.components,[...componentEdits,[model.components.indexOf(component),next]])};
 }

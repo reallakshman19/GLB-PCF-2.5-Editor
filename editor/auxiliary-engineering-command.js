@@ -36,7 +36,7 @@ export function captureAuxiliaryCommand(state,command){
  else if(command.type===CommandTypes.RECOVER_LEGACY_FITTINGS){scoped.routes=model.routes||[];scoped.components=model.components||[];full.push('routes','components');}
  else if(fittings.has(command.type)){
   const editedElbow=command.type===CommandTypes.AUTO_BEND&&command.payload.editBoundElbow===true?(model.components||[]).find(c=>c.id===command.payload.id):null;
-  const elbowRoutes=editedElbow?boundElbowRouteScope(editedElbow,model.connections||[]):new Set();
+  const elbowRoutes=editedElbow?boundElbowRouteScope(editedElbow,model.connections||[],model.components||[]):new Set();
   scoped.routes=command.type===CommandTypes.AUTO_TEE?model.routes||[]:editedElbow?(model.routes||[]).filter(r=>elbowRoutes.has(r.id)):route?[route]:[];
   if(command.type===CommandTypes.AUTO_TEE)full.push('routes');
   scoped.components=model.components||[];full.push('components');
