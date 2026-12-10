@@ -211,7 +211,7 @@ export function createRouteEngine(options = {}) {
       if(getState().model!==state.model)throw Error('Model changed; preview refreshed from current geometry');
       const record=prepared.route.engineering?.find(e=>e.id===command.payload.id);if(!record)throw Error('Prepared fitting missing');
       const component=routeAttachmentToComponent(prepared.route,record),warnings=[...new Set([...(prepared.warnings||[]),...(component.metadata?.warnings||[])])];
-      return {geometry:component.geometry,portCount:Object.keys(record.ports||{}).length,warnings,recordId:record.payload.catalogueRecordId||null,type:record.type};
+      return {geometry:component.geometry,portCount:Object.keys(record.ports||{}).length,warnings,placement:record.placement||null,geometryStatus:record.geometryStatus||null,recordId:record.payload.catalogueRecordId||null,type:record.type};
     },
     getAuthorityWarmProfile:()=>authority?.lastWarmTiming??null,
     warmActiveRoute:({foreground=true}={})=>authority?authority.warm(getState(),{foreground}):preparation.warm(getActiveRoute()),

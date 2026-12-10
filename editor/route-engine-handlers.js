@@ -105,7 +105,7 @@ export function registerDefaultRouteHandlers() {
     const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice(),result=editTopologyRecord(route,protectFittingCommand(state,{...command,payload:{...command.payload}}));routes[index]=result.route;const patch=patchStateWithRoute(state,routes,route.id,command.type);patch.diagnostics.networkWarnings=result.warnings;return patch;
   });
   registerCommandHandler(CommandTypes.REPLACE_PIPE_FITTING,(state,command)=>{
-    const {index,route}=getRouteOrThrow(state,command.payload.routeId),result=editTopologyRecord(route,command),routes=replaceFixedRecords(state.model.routes,[[index,result.route]]),patch=patchStateWithRoute(state,routes,route.id,command.type);patch.diagnostics.networkWarnings=result.warnings;return patch;
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),result=editTopologyRecord(route,protectFittingCommand(state,{...command,payload:{...command.payload}})),routes=replaceFixedRecords(state.model.routes,[[index,result.route]]),patch=patchStateWithRoute(state,routes,route.id,command.type);patch.diagnostics.networkWarnings=result.warnings;return patch;
   });
   registerCommandHandler(CommandTypes.INSERT_PIPE_ATTACHMENT,(state,command)=>{
     const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice(),result=editTopologyRecord(route,protectFittingCommand(state,{...command,payload:{...command.payload}}));
