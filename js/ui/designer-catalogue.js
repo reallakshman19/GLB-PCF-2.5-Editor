@@ -1,3 +1,4 @@
+import {useMatchingPipeEndWalls} from '../../data/catalogue/pipe-end-authority.js';
 import {createDiscoveryIndex,contextCompatibility} from '../../data/catalogue/discovery.js';
 import {catalogueReplacement} from '../../data/catalogue/replacement.js';
 import {PCD_FAMILIES,familyForComponent} from '../../data/catalogue/source-pin.js';
@@ -32,7 +33,7 @@ export function createDesignerCatalogue({library,getSelected,onInsert,openOverri
    source.append(items,node('p',r.source||'Source unspecified'),node('small',[r.id,r.datasetVersion||'Version unspecified'].join(' · ')),rawFields);
    if(library.hasConflict(r.id))source.append(node('p','Upstream source conflict: selected canonical record must be reviewed.'));
    const compat=contextCompatibility(r,selection?.attributes);if(compat.conflicts.length)source.append(node('p','Context differs: '+compat.conflicts.join(', ')));if(compat.unknown.length)source.append(node('p','Not specified in source: '+compat.unknown.join(', ')));
-   const replacement=catalogueReplacement(r,selection);
+   const wallChoice=node('input');wallChoice.type='checkbox';const side=node('select');side.setAttribute('aria-label','Eccentric flat side');side.append(option('','Choose flat side'),...['X+','X-','Y+','Y-','Z+','Z-'].map(x=>option(x)));if(r.component==='REDUCER'){const label=node('label','Explicitly adopt matching pipe-end wall dimensions (not certified fitting wall) ');label.append(wallChoice);const detail=node('details');detail.append(node('summary','Matching pipe-end provenance'),node('pre',JSON.stringify({ends:r.matingPipeEnds,warnings:r.matingPipeWarnings},null,2)));source.append(detail,label);if(/ECC/i.test(r.subtype))source.append(side);}const chosenRow=()=>wallChoice.checked?useMatchingPipeEndWalls(r):r;const replacement=catalogueReplacement(r,selection);
    if(mode==='replace'&&replacement&&onReplace){
     const status=node('p','Preparing existing-port comparison…'),button=node('button','Replace at existing ports'),modeSelect=node('select');
     modeSelect.setAttribute('aria-label','Replacement placement');
@@ -40,16 +41,16 @@ export function createDesignerCatalogue({library,getSelected,onInsert,openOverri
     if(r.component==='FLANGE'&&r.subtype==='BLIND')modeSelect.append(option('close-inlet','Close inlet; retain separate outlet pipe'));
     button.type='button';source.append(modeSelect,status,button);
     let previewEpoch=0;
-    const request=()=>({...replacement.payload,placementMode:modeSelect.value});
+    const request=()=>{const p=catalogueReplacement(chosenRow(),selection).payload;return {...p,fields:{...p.fields,...(side.value?{eccentricFacing:side.value}:{})},placementMode:modeSelect.value};};
     function preview(){
      const generation=++previewEpoch,mode=modeSelect.value;button.textContent=mode==='keep'?'Replace at existing ports':'Replace using selected placement';
      status.textContent='Preparing physical fit…';
      Promise.resolve(onPreviewReplacement?.(request(),selection)).then(p=>{if(dialog!==d||ticket!==inspectEpoch||selected!==r||generation!==previewEpoch)return;const span=p?.placement;status.textContent=p?`${p.portCount} physical ports. ${span?`Installed ${span.installedLengthMm.toFixed(3)} mm; nominal ${span.nominalLengthMm??'unknown'} mm. `:''}${p.geometryStatus||''} ${p.warnings.join('; ')}`:'Preview unavailable; review physical placement.';}).catch(e=>{if(dialog===d&&ticket===inspectEpoch&&generation===previewEpoch)status.textContent=e.message;});
     }
-    modeSelect.onchange=preview;preview();
+    modeSelect.onchange=preview;side.onchange=preview;wallChoice.onchange=preview;preview();
     button.onclick=async()=>{try{const applied=await onReplace(request(),selection);if(applied&&dialog===d)close();else status.textContent='Selection or model changed; reopen catalogue for current target.';}catch(e){status.textContent=e.message;}};
    }else if(insertable.has(r.component)){
-    const button=node('button','Use in insertion');button.type='button';button.onclick=()=>{const chosen=selected;close();onInsert(chosen);};source.append(button);
+    const button=node('button','Use in insertion');button.type='button';button.onclick=()=>{const chosen=chosenRow();close();onInsert(chosen);};source.append(button);
    }else source.append(node('p','Reference catalogue only for this component family; existing modelling tools remain available.'));
   }
   function render(){

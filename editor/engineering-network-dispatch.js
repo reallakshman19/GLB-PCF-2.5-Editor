@@ -3,6 +3,7 @@ import {CommandTypes} from './command-types.js';
 const connectedTypes=new Set([CommandTypes.ROUTE_NODE_MOVE,CommandTypes.ROUTE_STRETCH,CommandTypes.ROUTE_SEGMENT_EDIT,CommandTypes.ROUTE_ROTATE]);
 export function networkEditForCommands(state,commands){
  const routeId=commands[0]?.payload?.routeId||state.selection?.activeRouteId;
+ if(routeId&&commands.length===1&&commands[0].type===CommandTypes.REPLACE_PIPE_FITTING&&commands[0].payload.component==='REDUCER'&&['inlet','centre','outlet'].includes(commands[0].payload.placementMode))return {type:'replaceReducer',routeId,payload:{...commands[0].payload,routeId}};
  if(!routeId||!commands.every(c=>connectedTypes.has(c.type)))return null;
  const normalized=commands.map(c=>({...c,payload:{...c.payload,routeId:c.payload.routeId||routeId}})),ids=new Set(normalized.map(c=>c.payload.routeId)),records=routeRecords(state.model.routes);
  if([...ids].some(id=>!records.has(id)))return null;

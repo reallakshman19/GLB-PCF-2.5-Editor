@@ -7,7 +7,7 @@ export function normalizeMaterialRegistry(rows){
   const id=String(row.id??'').trim(),density=row.densityKgM3===null||row.densityKgM3===undefined||row.densityKgM3===''?null:Number(row.densityKgM3);
   if(!id||used.has(id))throw Error('Enter unique material IDs');used.add(id);
   if(density!==null&&(!Number.isFinite(density)||density<=0))throw Error('Density must be positive or unspecified: '+id);
-  return {id,description:String(row.description??'').trim(),densityKgM3:density,source:String(row.source??'').trim()};
+  const specification=String(row.specification??'').trim(),grade=String(row.grade??'').trim();return {id,description:String(row.description??'').trim(),densityKgM3:density,source:String(row.source??'').trim(),...(specification?{specification}:{}),...(grade?{grade}:{})};
  });
 }
 export function prepareMaterialTransaction(capture){
@@ -24,5 +24,5 @@ export function prepareMaterialTransaction(capture){
   else delete next.spec.materialDensityKgM3;
  }else setRouteSpecificationProperty(next,'materialDensityKgM3',material.densityKgM3);
  setRouteSpecificationProperty(next,'materialDensitySource',material.source||null);
- return {kind:'network',routes:[next],components:[],connections,warnings:material.densityKgM3===null?['Material assigned; density unspecified']:[]};
+ return {kind:'network',routes:[next],components:[],connections,warnings:[...(material.densityKgM3===null?['Material assigned; density unspecified']:[]),...(!material.specification||!material.grade||!material.source?['Material specification, grade or source not documented; verify before engineering use']:[])]};
 }

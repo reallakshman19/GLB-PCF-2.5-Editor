@@ -1,3 +1,4 @@
+import {circularBend,bendDimensions} from '../core/engineering/circular-bend.js';
 import {physicalGeometryFields} from '../core/engineering/physical-dimensions.js';
 import {recordPosition} from './fixed-collection-change.js';
 import {cachedRouteMetrics} from './incremental-route-metrics.js';
@@ -128,8 +129,8 @@ export function routeTeeCandidate(routes, targetRoute, preferredNodeId = null) {
 export function buildAutoBendPayload(route, candidate, resolved = {}, payload = {}) {
   const nodeIndex = routeNodeIndex(route), prevSeg = (route.segments || []).find((seg) => seg.id === candidate.prevSegId) || candidate.prevSeg, nextSeg = (route.segments || []).find((seg) => seg.id === candidate.nextSegId) || candidate.nextSeg;
   const prevNode = clonePoint(nodeIndex[prevSeg.from]), cornerNode = clonePoint(nodeIndex[prevSeg.to]), nextNode = clonePoint(nodeIndex[nextSeg.to]);
-  const elbow = orthogonalElbowControl(prevNode, cornerNode, nextNode, resolved.length || payload.length,resolved.centerToEnd||payload.centerToEnd);
-  return { id: `route:${route.id}:auto-bend:${candidate.nodeId}`, routeId: route.id, component: 'ELBOW', ...physicalGeometryFields({...resolved,...payload}), point: cornerNode, origin: cornerNode, ep1: elbow.ep1, ep2: elbow.ep2, cp: elbow.cp, subtype: resolved.subtype || payload.subtype || payload.radiusType || 'LR', size: resolved.size || payload.size || route.spec?.size || '', rating: resolved.rating || payload.rating || route.spec?.rating || '', angle: resolved.angle || payload.angle || 90, length: resolved.centerToEnd || resolved.length || payload.length || '', weight: resolved.weight || payload.weight || '', provenance: payload.provenance || 'manual', matchKey: payload.matchKey || '', catalogueRecordId:resolved.id||null,catalogueSource:resolved.source||null,datasetVersion:resolved.datasetVersion||null,pipelineRef: route.spec?.pipelineRef || route.spec?.pipeline || 'ROUTE-AUTHORED' };
+  const elbow = circularBend(prevNode,cornerNode,nextNode,bendDimensions(resolved,payload));if(elbow.warning)throw Error(elbow.warning);
+  return { id: `route:${route.id}:auto-bend:${candidate.nodeId}`, routeId: route.id, component: 'ELBOW', ...physicalGeometryFields({...resolved,...payload}), point: cornerNode, origin: cornerNode, ep1: elbow.ep1, ep2: elbow.ep2, cp: elbow.cp, subtype: resolved.subtype || payload.subtype || payload.radiusType || 'LR', size: resolved.size || payload.size || route.spec?.size || '', rating: resolved.rating || payload.rating || route.spec?.rating || '', angle:elbow.angle,length:elbow.centerToEnd,radiusMm:elbow.radiusMm,arcLengthMm:elbow.arcLengthMm, weight: resolved.weight || payload.weight || '', provenance: payload.provenance || 'manual', matchKey: payload.matchKey || '', catalogueRecordId:resolved.id||null,catalogueSource:resolved.source||null,datasetVersion:resolved.datasetVersion||null,pipelineRef: route.spec?.pipelineRef || route.spec?.pipeline || 'ROUTE-AUTHORED' };
 }
 export function buildAutoTeePayload(routes, route, candidate, resolved = {}, payload = {}) {
   const nodeIndex = routeNodeIndex(route), point = clonePoint(nodeIndex[candidate.nodeId]), runLen = Number(resolved.runCenterToEnd || payload.runCenterToEnd || resolved.length || payload.length || 0), branchLen = Number(resolved.branchCenterToEnd || payload.branchCenterToEnd || payload.branchLength || resolved.branchLength || runLen);
@@ -237,7 +238,7 @@ export function routeAttachmentToComponent(route,record,attachmentLookup){
     comp.attributes['SUPPORT-NAME']=record.payload.supportName||record.payload.id;
   }
   if(record.closure?.kind==='BLIND_INLET'){comp.attributes['ENGINEERING-CLOSURE']='BLIND_INLET';comp.metadata.closure=record.closure;}
-   if(record.geometryStatus){const span=g.ep1&&g.ep2?Math.hypot(g.ep2.x-g.ep1.x,g.ep2.y-g.ep1.y,g.ep2.z-g.ep1.z):null;const nominal=Number(record.payload?.length??record.payload?.faceToFaceMm);const status=g.warning||span===null||!(nominal>0)||Math.abs(span-nominal)>1e-4?'UNRESOLVED':record.geometryStatus;comp.metadata.placement={...record.placement,installedLengthMm:span,nominalLengthMm:nominal>0?nominal:null,status};comp.attributes['ENGINEERING-PLACEMENT-STATUS']=status;}
+   if(record.geometryStatus){const axis=g.reducerAxis,span=g.ep1&&g.ep2?(axis?Math.abs((g.ep2.x-g.ep1.x)*axis.x+(g.ep2.y-g.ep1.y)*axis.y+(g.ep2.z-g.ep1.z)*axis.z)/Math.hypot(axis.x,axis.y,axis.z):Math.hypot(g.ep2.x-g.ep1.x,g.ep2.y-g.ep1.y,g.ep2.z-g.ep1.z)):null;const nominal=Number(record.payload?.length??record.payload?.faceToFaceMm);const status=g.warning||span===null||!(nominal>0)||Math.abs(span-nominal)>1e-4?'UNRESOLVED':record.geometryStatus;comp.metadata.placement={...record.placement,installedLengthMm:span,nominalLengthMm:nominal>0?nominal:null,status};comp.attributes['ENGINEERING-PLACEMENT-STATUS']=status;}
    if(g.warning){comp.metadata.warnings=[g.warning];comp.attributes['ENGINEERING-WARNING']=g.warning;}
   return comp;
 }

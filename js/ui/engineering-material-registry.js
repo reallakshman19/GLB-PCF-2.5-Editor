@@ -6,10 +6,10 @@ export function attachMaterialRegistry(anchor,engine,status){
   const d=dialog=el('dialog'),rows=[],table=el('table'),head=el('tr'),message=el('p',''),select=el('select');
   d.style.maxWidth='90vw';d.style.maxHeight='80vh';d.style.overflow='auto';
   d.append(el('h3','Project material registry'),el('p','Enter actual density and its source. Saving the registry does not modify existing pipes. Apply a saved material explicitly to the active route; component overrides are retained.'),table);
-  for(const h of ['Material ID','Description','Density (kg/m³)','Source / reference',''])head.append(el('th',h));table.append(head);
+  for(const h of ['Material ID','Description','ASME specification','Grade','Density (kg/m³)','Source / reference',''])head.append(el('th',h));table.append(head);
   function append(row={}){
    const tr=el('tr'),controls={};
-   for(const key of ['id','description','densityKgM3','source']){
+   for(const key of ['id','description','specification','grade','densityKgM3','source']){
     const input=el('input');input.setAttribute('aria-label',key);input.value=row[key]??'';if(key==='densityKgM3'){input.type='number';input.step='any';input.min='0';}
     const td=el('td');td.append(input);tr.append(td);controls[key]=input;
    }

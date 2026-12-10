@@ -1,10 +1,11 @@
+import {createPipeEndAuthority,enrichReducerPipeEnds} from './pipe-end-authority.js';
 import {PCD_REVISION,familyForComponent} from './source-pin.js';
 import {projectCatalogueRow,createNominalMap} from './project-row.js';
 import {createMasterDbResolver} from '../masterdb-resolver.js';
 import {createResolverResult} from '../masterdb-contract.js';
 const base=new URL('./snapshot/',import.meta.url);
 export function createCatalogueLibrary({read=async name=>{const response=await fetch(new URL(name,base));if(!response.ok)throw Error('Catalogue snapshot unavailable: '+response.status);return response.json();}}={}){
- let manifestPromise;
+ let manifestPromise,pipeEndLookup;
  const packs=new Map(),pending=new Map(),mapped=new Map(),byId=new Map(),conflicts=new Set();
  const manifest=()=>manifestPromise??=read('manifest.json').then(m=>{if(m.revision!==PCD_REVISION||!Array.isArray(m.families))throw Error('Catalogue version mismatch');return m;}).catch(e=>{manifestPromise=null;throw e;});
  async function rawFamily(family){
@@ -21,7 +22,7 @@ export function createCatalogueLibrary({read=async name=>{const response=await f
   if(mapped.has(family))return mapped.get(family);
   const [rows,pipes]=await Promise.all([rawFamily(family),rawFamily('PIPE')]);
   if(mapped.has(family))return mapped.get(family);
-  const nominalMap=createNominalMap(pipes),result=rows.map(row=>projectCatalogueRow(row,family,nominalMap,PCD_REVISION));
+  const nominalMap=createNominalMap(pipes);let result=rows.map(row=>projectCatalogueRow(row,family,nominalMap,PCD_REVISION));if(family==='REDUCER'){pipeEndLookup??=createPipeEndAuthority(pipes.map(row=>projectCatalogueRow(row,'PIPE',nominalMap,PCD_REVISION)),id=>conflicts.has(id));result=result.map(row=>enrichReducerPipeEnds(row,pipeEndLookup));}
   mapped.set(family,result);return result;
  }
  return {manifest,loadFamily,rows:family=>mapped.get(family)||null,raw:id=>byId.get(id)||null,hasConflict:id=>conflicts.has(id)};
