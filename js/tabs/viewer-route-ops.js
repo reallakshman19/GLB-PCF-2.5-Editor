@@ -47,7 +47,9 @@ export async function autoBendRouteOp(ctx, meta = {}) {
   let list;
   if(routeEngine.executeAsync){if(!await routeEngine.executeAsync(command))return null;list=routeEngine.getInlineComponents();}
   else{list=routeEngine.autoBend(payload,command.meta);refreshScene('auto-bend',{sourceName:'viewer-auto-bend',sourceType:'route'});}
-  const inserted = Array.isArray(list) ? list.find((item) => item.id === `route:${candidate.routeId}:auto-bend:${candidate.nodeId}`) || list[list.length - 1] : null;
+  const inserted = Array.isArray(list) ? list.find((item) => item.id === `route:${candidate.routeId}:auto-bend:${candidate.nodeId}`) : null;
+  const warnings=routeEngine.getState?.().diagnostics?.networkWarnings||[];
+  if(!inserted&&warnings.length){setViewerStatus(warnings.join('; '),'active');return null;}
   if (inserted) selectComponent(inserted, null, 'auto-bend');
   emit('debug:trace', { scope: 'viewer', event: 'AUTO_BEND', ok: true, timestamp: Date.now(), details: { candidate, result } });
   setViewerStatus(result?.ok?'Auto Bend converted':'Auto Bend: catalogue dimensions unresolved; review manual geometry',result?.ok?'ok':'active');

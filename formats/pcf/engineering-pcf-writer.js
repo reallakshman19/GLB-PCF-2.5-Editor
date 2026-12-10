@@ -10,7 +10,7 @@ function bore(v){const n=Number(v);return Number.isFinite(n)&&n>0?n:null;}
 export function writeEngineeringPcf(graph){
  const lines=['ISOGEN-FILES','UNITS-BORE MM','UNITS-CO-ORDS MM','UNITS-WEIGHT KGS'],warnings=[],portLinks=portablePortLinks(graph);
  for(const c of Object.values(graph.components||{})){
-  const attrs=c.attributes||{},originalType=String(c.type||'').toUpperCase(),type=PCF_TYPE_ALIASES[originalType]||originalType;
+  const attrs=c.attributes||{},originalType=String(c.type||'').toUpperCase(),type=attrs['ENGINEERING-CLOSURE']==='BLIND_INLET'?'BLIND-FLANGE':PCF_TYPE_ALIASES[originalType]||originalType;
   if(!PCF_BLOCK_TYPES.has(type)){warnings.push(c.id+': unsupported PCF component '+type);continue;}
   const anchors=(c.anchorIds||[]).map(id=>graph.anchors[id]).filter(Boolean);
   const at=(...roles)=>anchors.find(a=>roles.includes(a.role)&&finite(a.point))?.point;

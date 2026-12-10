@@ -89,6 +89,9 @@ function normalizeBlock(block, log, idx) {
       roles.forEach((r,i)=>{comp[r.toLowerCase()]=endPoints[i];});
     }catch{comp.warnings.push('Invalid ENGINEERING-ENDPOINT-ROLES; native endpoint ordering retained');comp.ep1=endPoints[0]||null;comp.ep2=endPoints[1]||null;}
   }else{comp.ep1=endPoints[0]||null;comp.ep2=endPoints[1]||null;}
+  if(comp.attributes['ENGINEERING-CLOSURE']==='BLIND_INLET'&&endPoints.length===1){
+    const back=parsePoint(comp.attributes['ENGINEERING-BLIND-BACK-FACE'],false);if(back)comp.ep2=back;else comp.warnings.push('Blind physical back face unavailable');
+  }
   if(endPoints.length>2)comp.warnings.push('Additional PCF endpoints retained in original source; two-port projection is incomplete');
 
   if (comp.attributes['BORE'] && Number.isFinite(parseFloat(comp.attributes['BORE']))) {

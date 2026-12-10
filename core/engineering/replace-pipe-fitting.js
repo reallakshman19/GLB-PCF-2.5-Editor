@@ -26,7 +26,7 @@ export function replacePipeFitting(route,{id,component,fields={},retainDimension
  for(const k of Object.keys(fields.custom||{}))delete props.custom[k];
  const next={...old,type:component,payload,properties:props},warnings=[];
  if(payload.catalogueRecordId&&old.payload?.size&&payload.size&&String(old.payload.size)!==String(payload.size))warnings.push('Replacement nominal size differs from previous fitting; existing physical ports retained');delete next.warning;
- delete next.geometryStatus;delete next.placement;
+ delete next.geometryStatus;delete next.placement;delete next.closure;
  if(placementMode==='close-inlet'&&component==='FLANGE'&&String(payload.subtype||'').toUpperCase()==='BLIND'){
   const closure=closeFittingInlet(route,old,next,index);if(closure.ok)return {route:{...route,engineering:replaceFixedRecords(route.engineering,[[i,closure.record]])},warnings:closure.warnings};warnings.push(closure.reason);
  }

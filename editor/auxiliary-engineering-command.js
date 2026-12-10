@@ -34,6 +34,7 @@ export function captureAuxiliaryCommand(state,command){
   scoped.routes=command.type===CommandTypes.AUTO_TEE?model.routes||[]:route?[route]:[];
   if(command.type===CommandTypes.AUTO_TEE)full.push('routes');
   scoped.components=model.components||[];full.push('components');
+  if(command.type===CommandTypes.AUTO_BEND)scoped.connections=(model.connections||[]).filter(l=>[l.a,l.b].some(p=>p?.routeId===id));
  }
  return {model,request:{kind:'auxiliary',model:scoped,selection,command:structuredClone(command),full}};
 }
@@ -69,6 +70,6 @@ export function mergeAuxiliaryCommand(state,capture,result){
   const order=d.order||[...old.filter(v=>index.has(v.id)).map(v=>v.id),...d.upserts.filter(e=>!existingIds.has(e.id)).map(e=>e.id)];
   model[k]=order.map(id=>index.get(id));
  }
- const diagnostics={...state.diagnostics,...(capture.request.command.type===CommandTypes.RECOVER_LEGACY_FITTINGS?{legacyFittingRecovery:result.diagnostics?.legacyFittingRecovery??0,networkWarnings:result.diagnostics?.networkWarnings||[]}:{}),metrics:{...state.diagnostics?.metrics,lastRouteId:result.diagnostics?.metrics?.lastRouteId??state.selection?.activeRouteId,lastCommandType:capture.request.command.type}};
+ const diagnostics={...state.diagnostics,...(fittings.has(capture.request.command.type)?{networkWarnings:result.diagnostics?.networkWarnings||[]}:{}),...(capture.request.command.type===CommandTypes.RECOVER_LEGACY_FITTINGS?{legacyFittingRecovery:result.diagnostics?.legacyFittingRecovery??0,networkWarnings:result.diagnostics?.networkWarnings||[]}:{}),metrics:{...state.diagnostics?.metrics,lastRouteId:result.diagnostics?.metrics?.lastRouteId??state.selection?.activeRouteId,lastCommandType:capture.request.command.type}};
  return {model,selection:result.selection||state.selection,diagnostics};
 }

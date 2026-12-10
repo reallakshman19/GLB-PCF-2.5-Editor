@@ -11,7 +11,7 @@ export async function runFullApplicationScale(context,address){
    const frame=()=>new Promise(requestAnimationFrame),now=()=>performance.now();
    const gl=r._renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');
    const environment={userAgent:navigator.userAgent,cores:navigator.hardwareConcurrency,webgl:gl.getParameter(gl.VERSION),gpuVendor:ext?gl.getParameter(ext.UNMASKED_VENDOR_WEBGL):null,gpuRenderer:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):null};
-   for(const count of [10000,50000]){
+   for(const count of [10000,50000,100000]){
     const routes=Array.from({length:count/1000},(_,j)=>({id:'scale-route-'+j,spec:{size:'100',odMm:100,wallThicknessMm:5},nodes:Array.from({length:1001},(_,i)=>({id:'n'+i,x:i*100,y:j*1000,z:0})),segments:Array.from({length:1000},(_,i)=>({id:'s'+i,from:'n'+i,to:'n'+(i+1),kind:'PIPE'})),engineering:[]}));
     const model={routes,components:[],guides:[],connections:[]};
     r.applyVisualProfile('draft2d');let t=now();e.replaceProject({model,selection:{activeRouteId:routes[0].id,ids:[routes[0].id]}});r.renderNow();const load2dMs=now()-t;
@@ -27,7 +27,9 @@ export async function runFullApplicationScale(context,address){
      edits.push({commitMs,publishedFrameMs:now()-t,profile,frameProfile:r._lastFrameProfile,sceneMaterializations:publicationAfter.materializations-publicationBefore.materializations});
     }
     if(!await e.undoAsync()||e.getRoutes()[0].nodes[500].z!==50||!await e.redoAsync()||e.getRoutes()[0].nodes[500].z!==0)throw Error('Full scale history mismatch');
-    out.push({count,environment,load2dMs,load3dMs,warmMs,edits,pages:r._pipeBatches.pages.size,drawCalls:r._renderer.info.render.calls,triangles:r._renderer.info.render.triangles,lines:r._renderer.info.render.lines});
+    const {createCatalogueLibrary}=await import('/data/catalogue/library.js'),{createDiscoveryIndex}=await import('/data/catalogue/discovery.js');let tSearch=now();const lib=createCatalogueLibrary(),rows=await lib.loadFamily('VALVE'),matches=createDiscoveryIndex(rows)({text:'gate class 150 raised face',size:'DN 100'});if(!matches.length)throw Error('Catalogue scale search returned no matching record');const searchMs=now()-tSearch;
+    const {serializeProject,createProject,parseProject}=await import('/core/engineering/project-format.js');const tSave=now(),saved=serializeProject(createProject(e.getState()),{compact:true}),restored=parseProject(saved);if(restored.project.model.routes.reduce((n,r)=>n+r.segments.length,0)!==count)throw Error('Scale project save lost segments');const saveReloadMs=now()-tSave;
+    out.push({count,searchMs,saveReloadMs,saveBytes:new TextEncoder().encode(saved).length,environment,load2dMs,load3dMs,warmMs,edits,pages:r._pipeBatches.pages.size,drawCalls:r._renderer.info.render.calls,triangles:r._renderer.info.render.triangles,lines:r._renderer.info.render.lines});
    }
    return out;
   });
