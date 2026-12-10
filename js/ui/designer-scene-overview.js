@@ -23,7 +23,7 @@ export function createSceneOverviewCache(){
  return {rows,projection,layer(model,view,width,height,color){const items=projection(model,view,width,height),key=JSON.stringify([view,width,height,color]);if(!viewLayers.has(key)){const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;const ctx=canvas.getContext('2d');if(!ctx)return null;ctx.beginPath();ctx.strokeStyle=color;ctx.globalAlpha=.6;ctx.lineWidth=1.5;const byId=new Map();for(const item of items){ctx.moveTo(...item.points[0]);ctx.lineTo(...item.points[1]);const id=sceneRowKey(item.row);if(!byId.has(id))byId.set(id,[]);byId.get(id).push(item);}ctx.stroke();let picker=null;viewLayers.set(key,{canvas,items,byId,pick(x,y,radius){picker??=createScenePicker(items);return picker(x,y,radius);}});}return viewLayers.get(key);}};
 }
 export const sceneRowKey=r=>JSON.stringify([r.routeId??null,r.componentId]);
-const engineCaches=new WeakMap();
+const engineCaches=new WeakMap(),overviewOpen=new WeakMap();
 export function sceneCentrelineRows(model){return createSceneOverviewCache().rows(model);}
 export function sceneProjection(rows,view,width,height,pad=10){
  const data=rows.map(r=>({row:r,points:r.points.map(p=>spanViewPoint(p,view))}));if(!data.length)return [];
@@ -75,5 +75,5 @@ export function appendSceneOverview(root,component,engine,{onSelectScene,onViewP
   }
   status.textContent=rows.length+' authored centreline chords · select to edit';
  }
- detail.addEventListener('toggle',draw);root.append(detail);
+ detail.addEventListener('toggle',()=>{if(!detail.isConnected||!isCurrent())return;overviewOpen.set(engine,detail.open);draw();});root.append(detail);if(overviewOpen.get(engine)){detail.open=true;draw();}
 }

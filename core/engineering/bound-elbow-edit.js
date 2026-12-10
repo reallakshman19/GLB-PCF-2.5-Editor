@@ -1,3 +1,4 @@
+import {rigidTangentNeighbour} from './rigid-tangent-neighbour.js';
 import {preparePrescribedSpanEdit} from './connected-span-edit.js';
 import {connectionRecords,componentRecords} from './network-record-index.js';
 import {createEndpointLinkIndex,endpointLinkClosure} from './endpoint-link-index.js';
@@ -31,12 +32,8 @@ export function editBoundElbow(model,{id,routeId,radiusMm}){
   const ids=new Set(group.map(p=>key(p.ref))),found=[];
   for(const {route,d,node} of group)for(const sid of d.incident.get(node.id)||[]){const s=route.segments[d.segments.get(sid)];if(!s||s.kind&&s.kind!=='PIPE'||protectedItem(s))throw Error('Protected or non-pipe elbow neighbour');const far=routeNode(route,s.from===node.id?s.to:s.from,d);if(!finite(far)||affected.has(key({routeId:route.id,nodeId:far.id})))throw Error('Unresolved elbow neighbour');if(!compatible(effectivePipeSpecification(route,s)))throw Error('Elbow and adjoining pipe OD/wall must be explicitly compatible');found.push({far,rigid:false});}
   for(const fitting of others){const refs=fitting.metadata?.portRefs||{},entries=Object.entries(refs),hits=entries.filter(([,r])=>ids.has(key(r)));if(!hits.length)continue;
-   if(!['VALVE','FLANGE'].includes(fitting.type)||hits.length!==1||entries.length!==2||!refs.ep1||!refs.ep2||protectedItem(fitting)||!compatible(fitting.geometry||{}))throw Error('Linked fitting requires explicit compatible straight port geometry; original elbow retained');
-   const [role]=hits[0],other=role==='ep1'?'ep2':'ep1',ref=refs[other],r=routesById.get(ref.routeId),far=r&&routeNode(r,ref.nodeId);
-   if(!finite(far)||affected.has(key(ref))||!finite(fitting.geometry?.[role])||!finite(fitting.geometry?.[other])||dist(fitting.geometry[role],port)>eps||dist(fitting.geometry[other],far)>eps)throw Error('Linked fitting port geometry differs');
-   const u={x:port.x-c.x,y:port.y-c.y,z:port.z-c.z},v={x:far.x-port.x,y:far.y-port.y,z:far.z-port.z},l=Math.hypot(u.x,u.y,u.z),m=Math.hypot(v.x,v.y,v.z);
-   if(!(l>eps&&m>eps)||Math.hypot(v.x/m-u.x/l,v.y/m-u.y/l,v.z/m-u.z/l)>eps)throw Error('Linked straight fitting not aligned to elbow tangent');
-   found.push({far,rigid:true});
+   if(hits.length!==1)throw Error('Linked fitting shares multiple elbow tangent identities');
+   found.push(rigidTangentNeighbour(fitting,hits[0][0],port,c,routesById,compatible));
   }
   return found.length===1?found[0]:null;
  };

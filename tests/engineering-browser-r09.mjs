@@ -439,6 +439,7 @@ try{
   console.log('F01_JOIN_SPAN_UI '+JSON.stringify({joined:true,replaced:true,...verified}));
  }catch(e){console.log('R11_FULL_APP_FAILURE '+JSON.stringify({error:e.message,appErrors,failedRequests:failedRequests.slice(0,12)}));throw e;}
  finally{await full.close();}
+ const {runLinkedOverviewBrowser}=await import('./engineering-ir44-linked-browser.mjs');console.log('IR44_LINKED_BROWSER '+JSON.stringify(await runLinkedOverviewBrowser(page)));
  const {runIrNativeExchange}=await import('./engineering-ir-native-exchange-browser.mjs');console.log('IR_NATIVE_BROWSER '+JSON.stringify(await runIrNativeExchange(page)));
  const {runDesignerCatalogueBrowser}=await import('./engineering-cat02-browser.mjs');console.log('CAT02_BROWSER '+JSON.stringify(await runDesignerCatalogueBrowser(context,address)));
  const scale=await context.newPage();try{await scale.goto(address);const large=await scale.evaluate(async()=>{const {runLargeInventoryBenchmark}=await import('/tests/engineering-b3-browser-scale.mjs');return runLargeInventoryBenchmark();});console.log('B3_LARGE_INVENTORY '+JSON.stringify(large));}finally{await scale.close();}
