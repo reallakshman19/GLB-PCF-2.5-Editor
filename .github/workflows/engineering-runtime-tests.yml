@@ -7,6 +7,10 @@ on:
       - 'editor/**'
       - 'hud/**'
       - 'data/masterdb-*.js'
+      - 'data/catalogue/**'
+      - 'tools/sync-pcd-catalogue.mjs'
+      - 'js/ui/designer-*'
+      - 'js/tabs/viewer-tab.js'
       - 'js/tabs/viewer-route-ops.js'
       - 'tests/engineering-*'
       - '.github/workflows/engineering-runtime-tests.yml'
@@ -19,6 +23,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - uses: actions/checkout@v4
+        with:
+          repository: reallakshman19/PipeComponentData
+          ref: 85e2c1ae0c49703ebbe3e23ae42942852d24ba7d
+          path: .pcd-upstream
+          persist-credentials: false
+      - run: node tools/sync-pcd-catalogue.mjs .pcd-upstream
+      - run: node --test tests/engineering-cat01-source.smoke.mjs
       - run: node --test tests/engineering-runtime.smoke.mjs tests/engineering-attachments.smoke.mjs tests/engineering-r04.smoke.mjs tests/engineering-project.smoke.mjs tests/engineering-r06.smoke.mjs tests/engineering-r07.smoke.mjs tests/engineering-r08.smoke.mjs tests/engineering-r10.smoke.mjs tests/engineering-batch-a.smoke.mjs tests/engineering-cat01-resolver.smoke.mjs
 
       - name: Independent DXF physical mesh roundtrip
