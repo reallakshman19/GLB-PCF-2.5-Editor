@@ -34,9 +34,19 @@ export function createDesignerCatalogue({library,getSelected,onInsert,openOverri
    const compat=contextCompatibility(r,selection?.attributes);if(compat.conflicts.length)source.append(node('p','Context differs: '+compat.conflicts.join(', ')));if(compat.unknown.length)source.append(node('p','Not specified in source: '+compat.unknown.join(', ')));
    const replacement=catalogueReplacement(r,selection);
    if(mode==='replace'&&replacement&&onReplace){
-    const status=node('p','Preparing existing-port comparison…'),button=node('button','Replace at existing ports');button.type='button';source.append(status,button);
-    Promise.resolve(onPreviewReplacement?.(replacement.payload,selection)).then(p=>{if(dialog!==d||ticket!==inspectEpoch||selected!==r)return;status.textContent=p?`${p.portCount} physical ports retained. ${p.warnings.join('; ')}`:'Preview unavailable; review existing ports.';}).catch(e=>{if(dialog===d&&ticket===inspectEpoch)status.textContent=e.message;});
-    button.onclick=async()=>{try{const applied=await onReplace(replacement.payload,selection);if(applied&&dialog===d)close();else status.textContent='Selection or model changed; reopen catalogue for current target.';}catch(e){status.textContent=e.message;}};
+    const status=node('p','Preparing existing-port comparison…'),button=node('button','Replace at existing ports'),modeSelect=node('select');
+    modeSelect.setAttribute('aria-label','Replacement placement');
+    for(const [value,label] of [['keep','Keep ports / unresolved if different'],['inlet','Fix inlet, adjust outlet pipe'],['centre','Fix centre, adjust both pipes'],['outlet','Fix outlet, adjust inlet pipe']])modeSelect.append(option(value,label));
+    button.type='button';source.append(modeSelect,status,button);
+    let previewEpoch=0;
+    const request=()=>({...replacement.payload,placementMode:modeSelect.value});
+    function preview(){
+     const generation=++previewEpoch,mode=modeSelect.value;button.textContent=mode==='keep'?'Replace at existing ports':'Replace using selected placement';
+     status.textContent='Preparing physical fit…';
+     Promise.resolve(onPreviewReplacement?.(request(),selection)).then(p=>{if(dialog!==d||ticket!==inspectEpoch||selected!==r||generation!==previewEpoch)return;const span=p?.placement;status.textContent=p?`${p.portCount} physical ports. ${span?`Installed ${span.installedLengthMm.toFixed(3)} mm; nominal ${span.nominalLengthMm??'unknown'} mm. `:''}${p.geometryStatus||''} ${p.warnings.join('; ')}`:'Preview unavailable; review physical placement.';}).catch(e=>{if(dialog===d&&ticket===inspectEpoch&&generation===previewEpoch)status.textContent=e.message;});
+    }
+    modeSelect.onchange=preview;preview();
+    button.onclick=async()=>{try{const applied=await onReplace(request(),selection);if(applied&&dialog===d)close();else status.textContent='Selection or model changed; reopen catalogue for current target.';}catch(e){status.textContent=e.message;}};
    }else if(insertable.has(r.component)){
     const button=node('button','Use in insertion');button.type='button';button.onclick=()=>{const chosen=selected;close();onInsert(chosen);};source.append(button);
    }else source.append(node('p','Reference catalogue only for this component family; existing modelling tools remain available.'));

@@ -49,6 +49,7 @@ export function replacePipeFitting(route,{id,component,fields={},retainDimension
     const l=dist(node,next.lastPoint);next.branchDirection={x:(node.x-next.lastPoint.x)/l,y:(node.y-next.lastPoint.y)/l,z:(node.z-next.lastPoint.z)/l};
    }else if(!branch)warnings.push('Replacement tee branch port unresolved; enter explicit branch XYZ before extending');
    else if(validPoint(branchPoint)&&dist(branch,branchPoint)>1e-6)warnings.push('Existing connected tee branch retained; move it using network editing');
+   if(branch&&next.lastPoint){const branchNominal=Number(payload.branchLength??payload.branchCenterToEnd);if(Number.isFinite(branchNominal)&&branchNominal>0&&Math.abs(dist(branch,next.lastPoint)-branchNominal)>1e-4)warnings.push('Existing tee branch length differs from nominal; branch retained');}
   }
   if(component==='REDUCER')warnings.push('Verify replacement reducer outlet diameter and adjacent pipe specification; existing pipe properties retained');
   if(component==='FLANGE'&&String(payload.subtype||'').toUpperCase()==='BLIND')warnings.push('Blind flange replacement retains existing run ports; review open/closed connection intent');

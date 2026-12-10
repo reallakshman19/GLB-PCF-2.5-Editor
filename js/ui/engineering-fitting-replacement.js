@@ -7,7 +7,9 @@ export function appendFittingReplacement(root,record,run){
  for(const type of ['VALVE','FLANGE','TEE','REDUCER']){const option=el('option',type);option.value=type;select.append(option);}
  select.value=record.type;retain.type='checkbox';
  const keep=el('label','Retain existing dimensions (same type only) ');keep.append(retain);
- section.append(select,keep);
+ const placement=el('select');placement.setAttribute('aria-label','Replacement placement');
+ for(const [value,label] of [['keep','Keep existing ports'],['inlet','Fix inlet'],['centre','Fix centre'],['outlet','Fix outlet']]){const o=el('option',label);o.value=value;placement.append(o);}
+ section.append(select,keep,placement);
  function input(key,label,type='number'){
   const wrap=el('label',label+' '),control=el('input');control.type=type;control.step='any';control.style.width='100%';wrap.append(control);section.append(wrap);fields.set(key,{control,wrap});return control;
  }
@@ -23,7 +25,7 @@ export function appendFittingReplacement(root,record,run){
   const branchKeys=['branchX','branchY','branchZ'],has=branchKeys.some(k=>Object.hasOwn(values,k)),branchPoint=has?Object.fromEntries(branchKeys.map((k,i)=>[['x','y','z'][i],values[k]])):undefined;
   for(const k of branchKeys)delete values[k];
   if(Object.values(values).some(v=>typeof v==='number'&&!Number.isFinite(v))||has&&!Object.values(branchPoint).every(Number.isFinite)){status.textContent='Enter valid numbers and all three coordinates for a new branch';return;}
-  status.textContent='';run(CommandTypes.REPLACE_PIPE_FITTING,{component:select.value,fields:values,retainDimensions:retain.checked,branchPoint});
+  status.textContent='';run(CommandTypes.REPLACE_PIPE_FITTING,{component:select.value,fields:values,retainDimensions:retain.checked,branchPoint,placementMode:placement.value});
  };
  section.append(button,status);root.append(section);
 }
