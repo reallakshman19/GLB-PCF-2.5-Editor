@@ -52,18 +52,24 @@ export function createMasterDbResolver(store) {
       return result;
     }
 
-    const best = ranked[0];
-    // Prefer a compatible dimension record over a higher-scoring incompatible one.
-    const compatible=ranked.find(row=>!row.warnings.some(w=>w!=='SCHEDULE_UNSPECIFIED'));
-    const chosen=compatible||best;
-    const chosenExact=chosen.warnings.length===0;
+    // Ranking is a discovery tool only. A requested value absent in a
+    // catalogue row is not evidence that the row is dimensionally compatible.
+    const exact = ranked.filter(row => row.warnings.length === 0
+      && (!query.recordId || row.record.id === query.recordId));
+    const chosen = exact.length === 1 && (normalized.size || query.recordId)
+      ? exact[0] : null;
+    const warnings = chosen ? [] : exact.length > 1
+      ? ['AMBIGUOUS_MATCH']
+      : exact.length === 1 ? ['INCOMPLETE_QUERY']
+      : [...new Set([...ranked[0].warnings, 'NO_EXACT_MATCH'])];
     const result = createResolverResult({
-      ok: true,
-      source: chosenExact ? 'master-db' : 'fallback',
-      matchKey: buildMatchKey(chosen.record),
-      resolved: chosen.record,
-      alternatives: ranked.filter(row=>row!==chosen).slice(0,3).map(row=>row.record),
-      warnings: chosenExact ? [] : Array.from(new Set(chosen.warnings.concat('FALLBACK_MATCH'))),
+      ok: Boolean(chosen),
+      source: chosen ? 'master-db' : 'manual',
+      matchKey: chosen ? buildMatchKey(chosen.record) : null,
+      resolved: chosen ? chosen.record : null,
+      // Suggestions remain available for explicit selection/manual modelling.
+      alternatives: ranked.filter(row => row !== chosen).slice(0, 3).map(row => row.record),
+      warnings,
     });
     store.setLastResolution(result);
     return result;
