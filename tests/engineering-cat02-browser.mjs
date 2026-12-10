@@ -55,7 +55,21 @@ export async function runDesignerCatalogueBrowser(context,address){
    await page.waitForFunction(id=>window.__viewerShell.getHudState()?.insertContext?.catalogueRecordId===id,id,{timeout:10000});
    const state=await page.evaluate(()=>window.__viewerShell.getHudState().insertContext);
    assert.equal(state.provenance,'pipe-component-data');assert.ok(state.catalogueSource);assert.ok(state.length>0);
+   await page.waitForFunction(id=>window.__viewerShell.getHudState()?.placementPreview?.recordId===id,id,{timeout:15000});
+   const preview=await page.evaluate(()=>window.__viewerShell.getHudState().placementPreview);assert.equal(preview.portCount,2);assert.ok(preview.geometry.ep1&&preview.geometry.ep2);
    await page.locator('[data-action="commit-insert"]').click();await page.waitForFunction(id=>window.__viewerShell.getRouteEngine().getRoutes().some(r=>r.engineering?.some(e=>e.payload?.catalogueRecordId===id))||window.__viewerShell.getRouteEngine().getInlineComponents().some(c=>c.attributes?.['CATALOGUE-RECORD-ID']===id),id,{timeout:15000});
+  });
+  await check('source replacement uses existing physical ports and undo',async()=>{
+   await page.keyboard.press('Escape');
+   const prior=await page.evaluate(()=>{const s=window.__viewerShell,e=s.getRouteEngine(),f=e.getDerivedComponents().find(c=>c.type==='VALVE'&&c.attributes?.ENGINEERING_ATTACHMENT_ID);if(!f)throw Error('Source fitting missing');s.selectComponent(f,null,'cat03-browser');return {id:f.id,ep1:f.geometry.ep1,ep2:f.geometry.ep2};});
+   await page.getByRole('button',{name:'Replace from catalogue',exact:true}).click();
+   await d.getByLabel('Catalogue family').selectOption('FLANGE');await d.getByLabel('Catalogue search').fill('weld neck');
+   const row=d.locator('.designer-catalogue-row').first();await row.waitFor();const newId=await row.getAttribute('data-record-id');await row.click();
+   await d.getByText(/2 physical ports retained/).waitFor({timeout:15000});
+   await d.getByRole('button',{name:'Replace at existing ports',exact:true}).click();
+   await page.waitForFunction(({id,newId})=>window.__viewerShell.getRouteEngine().getDerivedComponents().some(c=>c.id===id&&c.attributes?.['CATALOGUE-RECORD-ID']===newId),{id:prior.id,newId});
+   const actual=await page.evaluate(id=>{const c=window.__viewerShell.getRouteEngine().getDerivedComponents().find(c=>c.id===id);return {ep1:c.geometry.ep1,ep2:c.geometry.ep2};},prior.id);assert.deepEqual(actual,{ep1:prior.ep1,ep2:prior.ep2});
+   await page.evaluate(()=>window.__viewerShell.getRouteEngine().undoAsync());await page.waitForFunction(id=>window.__viewerShell.getRouteEngine().getDerivedComponents().some(c=>c.id===id&&c.type==='VALVE'),prior.id);
   });
   assert.deepEqual(errors,[]);return {cases:cases.length,names:cases};
  }finally{await page.close();}
