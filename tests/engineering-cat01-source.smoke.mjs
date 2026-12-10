@@ -72,3 +72,10 @@ test('resolved source identity cleared on miss and manual values survive',()=>{
  assert.equal(next.catalogueRecordId,null);assert.equal(next.odMm,undefined);assert.equal(next.length,123);
 });
 console.log('CATALOGUE_TEST_INVENTORY '+JSON.stringify({rows:m.rows,publicEntries:m.publicEntries,publicUnique:m.publicUnique,publicDuplicateEntries:m.publicDuplicateEntries,publicOnlyIds:m.publicOnlyIds,runtimeOnly:m.runtimeOnly,publicOnly:m.publicOnly,families:m.families.map(({family,rowCount,conflictingIds})=>({family,rowCount,conflictingIds}))}));
+
+import {enrichCegFromCatalogue} from '../data/catalogue/ceg-enrichment.js';
+test('import preserves authored dimensions and ports, adds only missing source fields',async()=>{
+ const c={id:'import-1',type:'PIPE',attributes:{NPS:pipe.nominalNps,SCHEDULE:pipe.schedule,'CATALOGUE-RECORD-ID':pipe.id},ports:[{id:'end',point:[1,2,3]}],derived:{dimensions:{odMm:167.9}}};
+ const g={components:{'import-1':c}};const hit=await enrichCegFromCatalogue(g,resolver);const out=hit.ceg.components['import-1'];assert.equal(hit.enriched,1);assert.equal(out.derived.dimensions.odMm,167.9);assert.equal(out.derived.dimensions.wallMm,pipe.wallThicknessMm);assert.deepEqual(out.ports,c.ports);assert.equal(out.derived.pipeData.fieldSources.wallMm.recordId,pipe.id);assert.equal(c.derived.dimensions.wallMm,undefined);
+});
+test('import retains existing revision rather than mixing engineering sources',async()=>{const c={id:'old',type:'PIPE',attributes:{NPS:pipe.nominalNps,SCHEDULE:pipe.schedule,'CATALOGUE-RECORD-ID':pipe.id},derived:{dimensions:{odMm:167.9},pipeData:{revision:'older-source',catalogueRecordId:pipe.id}}};const out=await enrichCegFromCatalogue({components:{old:c}},resolver);assert.equal(out.enriched,0);assert.deepEqual(out.ceg.components.old.derived,c.derived);assert.ok(out.ceg.components.old.diagnostics.some(d=>d.code==='CATALOGUE_EXISTING_SOURCE_RETAINED'));});
