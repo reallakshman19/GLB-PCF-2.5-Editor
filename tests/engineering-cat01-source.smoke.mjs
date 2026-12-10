@@ -168,3 +168,21 @@ test('IR27 actual source-backed 45-degree terminal route reaches fixed destinati
  const out=e.getRoutes().find(x=>x.id===a);assert.equal(out.engineering.length,2);assert.ok(out.engineering.every(x=>x.ports&&x.payload.catalogueRecordId===row.id));assert.deepEqual([out.nodes.at(-1).x,out.nodes.at(-1).y,out.nodes.at(-1).z],[11000,4000,6000]);assert.deepEqual(e.getRoutes().find(x=>x.id===b),s);
  assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,before);e.dispose();
 });
+
+import {createAuthoredNozzle,nozzleBindingWarning} from '../core/engineering/authored-nozzle.js';
+for(const [angle,face,root,expected] of [
+ [90,{x:5000,y:3500,z:3000},{x:5000,y:4000,z:3000},1],
+ [45,{x:15000,y:4000,z:6000},{x:15500,y:4000,z:6000},2],
+ [90,{x:15000,y:-4000,z:0},{x:15500,y:-4000,z:0},2]
+])test('IR28 physical catalogue nozzle routing '+angle+' '+expected+' bends '+face.y,async()=>{
+ const row=all.get('FITTING').find(r=>r.component==='ELBOW'&&r.angle===angle&&r.centerToEnd>0&&r.centerToEnd<1000&&r.odMm>0&&r.size&&!lib.hasConflict(r.id));assert.ok(row);
+ const hit=resolver.resolveComponent({...identity(row),recordId:row.id});assert.ok(hit.ok);
+ const e=createRouteEngine(),spec={size:row.size,schedule:row.schedule,odMm:row.odMm},rid=e.createPolyline([{x:0,y:0,z:3000},{x:3000,y:0,z:3000}],spec),r=e.getRoutes()[0];
+ const nozzle=createAuthoredNozzle({id:'fixed-nozzle',equipment:'E-28',tag:'N1',root,face,odMm:row.odMm,size:row.size});
+ await e.executeAsync(createCommand(CommandTypes.ADD_AUTHORED_COMPONENTS,{components:[nozzle]}));
+ const before=structuredClone(e.getState().model),cmd={type:'routeToPort',routeId:rid,a:{routeId:rid,nodeId:r.nodes.at(-1).id},nozzleId:nozzle.id,offsetAngle:angle,leadMm:1500};
+ const plan=planTerminalRoute(before,cmd),q=terminalRouteQueries(plan,{subtype:row.subtype,endType:row.endType,rating:row.rating})[0],prepared={...cmd,bends:{[angle]:terminalBend(q,hit)}};
+ const preview=await e.previewNetwork(prepared);assert.ok(preview.components.some(c=>c.id===nozzle.id&&c.metadata.portRefs?.EP2),preview.warnings.join('; '));assert.deepEqual(e.getState().model,before);
+ const result=await e.executeNetwork(prepared),out=e.getRoutes()[0],bound=e.getState().model.components.find(c=>c.id===nozzle.id);assert.ok(bound.metadata.portRefs?.EP2,result.warnings.join('; '));
+ assert.equal(out.engineering.length,expected);assert.ok(out.engineering.every(x=>x.ports&&x.payload.catalogueRecordId===row.id));assert.deepEqual(bound.geometry,nozzle.geometry);assert.equal(nozzleBindingWarning(bound,out),null);assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,before);e.dispose();
+});

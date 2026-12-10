@@ -27,7 +27,7 @@ export function planReplacementFit(route,old,payload,{placementMode,protectedPor
   if(type!=='TEE'||old.type!=='TEE'||!branch||!(branchLength>EPS))return reject('Connected tee branch requires explicit branch placement');
   if(old.payload?.branchSize&&payload.branchSize&&String(old.payload.branchSize)!==String(payload.branchSize))return reject('Tee branch specification differs');
   const radial=sub(branch,centre),radialLength=length(radial);if(radialLength<=EPS||Math.abs(dot(radial,axis))>EPS)return reject('Existing tee branch is not perpendicular to run');
-  const direction=radial.map(x=>x/radialLength),newCentre=point(centre,axis,(shifts[0]+shifts[1])/2),targetBranch=point(newCentre,direction,branchLength);
+  const direction=radial.map(x=>x/radialLength),newCentre=point(centre,axis,(shifts[0]+shifts[1])/2),targetBranch={...branch,...xyz(point(newCentre,direction,branchLength))};
   if(length(sub(targetBranch,branch))>EPS){
    if(branch.fixed||branch.locked||protectedPorts.includes(branch.id)||(index.byNode.get(branch.id)||[]).some(id=>id!==old.id))return reject('Tee branch port is fixed or linked');
    const incident=index.incident.get(branch.id)||[];if(incident.length>1)return reject('Tee branch needs a single straight adjacent span');
