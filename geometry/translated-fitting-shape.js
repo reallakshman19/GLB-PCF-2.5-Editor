@@ -10,7 +10,7 @@ function stable(value){
  return Object.fromEntries(Object.keys(value).sort().map(k=>[k,stable(value[k])]));
 }
 export function translatedFittingShape(component,policy){
- if(component.type==='SUPPORT')return null; // worker packet carries its authored local-origin transform
+ if(['SUPPORT','NOZZLE','EQUIPMENT-SHELL'].includes(component.type))return null; // worker packet carries its authored local-origin transform
  const g=component.geometry||{},origin=g.ep1;if(!finite(origin)||!finite(g.ep2))return null;
  const geometry={...g};delete geometry.origin;
  for(const k of pointKeys){const p=g[k];if(p==null)continue;if(!finite(p))return null;geometry[k]={x:p.x-origin.x,y:p.y-origin.y,z:p.z-origin.z};}

@@ -10,7 +10,7 @@ function nativeEquipmentJointMatches(j,graph){
  }
  const s=get(shell),n=get(nozzle);
  if(![s.ep1,s.ep2,n.ep1,n.ep2].every(finitePoint))return false;
- const matches=q=>q&&q.shellId===j.shellId&&q.nozzleId===j.nozzleId&&['shellLengthMm','stationMm','shellRadiusMm','shellInnerRadiusMm','neckOuterRadiusMm','neckInnerRadiusMm','faceDistanceMm'].every(k=>Math.abs(q[k]-j[k])<=1e-6)&&vectorNorm(vectorSub(q.axis,j.axis))<=1e-8&&vectorNorm(vectorSub(q.normal,j.normal))<=1e-8;
+ const matches=q=>q&&q.shellId===j.shellId&&q.nozzleId===j.nozzleId&&['shellLengthMm','stationMm','shellRadiusMm','shellInnerRadiusMm','neckOuterRadiusMm','neckInnerRadiusMm','faceDistanceMm'].every(k=>Math.abs(q[k]-j[k])<=1e-6)&&Math.abs((q.axialSlope??0)-(j.axialSlope??0))<=1e-8&&vectorNorm(vectorSub(q.axis,j.axis))<=1e-8&&vectorNorm(vectorSub(q.normal,j.normal))<=1e-8;
  const peerShell=validEquipmentJoints(s.equipmentJoints??(s.equipmentJoint?[s.equipmentJoint]:[])),peerNozzle=validEquipmentJoint(n.equipmentJoint);
  if(!peerShell?.some(matches)||!matches(peerNozzle))return false;
  const actual=deriveRadialEquipmentJoint({id:shell.id,type:shell.type,fixed:true,geometry:s},{id:nozzle.id,type:nozzle.type,fixed:true,geometry:n,metadata:{shellJoint:{shellId:shell.id}}});

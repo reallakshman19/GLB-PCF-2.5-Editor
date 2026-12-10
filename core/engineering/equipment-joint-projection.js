@@ -1,4 +1,4 @@
-// Derived equipment geometry is a projection of current authored shell and nozzle records.
+// Current authored geometry owns equipment joints; no inferred weld or material.
 export function finitePoint(p){return p&&[p.x,p.y,p.z].every(Number.isFinite);}
 export function vectorSub(a,b){return {x:a.x-b.x,y:a.y-b.y,z:a.z-b.z};}
 export function vectorScale(a,k){return {x:a.x*k,y:a.y*k,z:a.z*k};}
@@ -7,67 +7,68 @@ export function vectorDot(a,b){return a.x*b.x+a.y*b.y+a.z*b.z;}
 export function vectorCross(a,b){return {x:a.y*b.z-a.z*b.y,y:a.z*b.x-a.x*b.z,z:a.x*b.y-a.y*b.x};}
 export function vectorNorm(a){return Math.hypot(a.x,a.y,a.z);}
 export function positive(v){return Number.isFinite(v)&&v>0;}
+export function jointFootprint(j){
+ const {shellRadiusMm:R,shellInnerRadiusMm:I,neckOuterRadiusMm:r,neckInnerRadiusMm:b,stationMm:s}=j,q=j.axialSlope??0,k=Math.hypot(1,q);
+ const spread=Math.max(r*k+Math.abs(q)*(R-Math.sqrt(R*R-r*r)),b*k+Math.abs(q)*(R-Math.sqrt(I*I-b*b)));
+ return {lo:s-spread,hi:s+spread,alpha:Math.max(Math.asin(r/R),Math.asin(b/I))};
+}
 export function validEquipmentJoint(j){
  if(!j||j.version!==1||typeof j.shellId!=='string'||typeof j.nozzleId!=='string'||!j.shellId||!j.nozzleId||!finitePoint(j.axis)||!finitePoint(j.normal))return null;
- const {shellLengthMm:L,stationMm:s,shellRadiusMm:R,shellInnerRadiusMm:I,neckOuterRadiusMm:r,neckInnerRadiusMm:b,faceDistanceMm:h}=j;
- if(![L,s,R,I,r,b,h].every(positive)||!(R>I&&R>r&&I>b&&r>b&&s>r&&L-s>r&&h>R)||Math.abs(vectorNorm(j.axis)-1)>1e-8||Math.abs(vectorNorm(j.normal)-1)>1e-8||Math.abs(vectorDot(j.axis,j.normal))>1e-8)return null;
- return {version:1,shellId:j.shellId,nozzleId:j.nozzleId,axis:{...j.axis},normal:{...j.normal},shellLengthMm:L,stationMm:s,shellRadiusMm:R,shellInnerRadiusMm:I,neckOuterRadiusMm:r,neckInnerRadiusMm:b,faceDistanceMm:h};
+ const {shellLengthMm:L,stationMm:s,shellRadiusMm:R,shellInnerRadiusMm:I,neckOuterRadiusMm:r,neckInnerRadiusMm:b,faceDistanceMm:h}=j,q=j.axialSlope??0;
+ if(![L,s,R,I,r,b,h].every(positive)||!Number.isFinite(q)||!(R>I&&R>r&&I>b&&r>b&&h>R+r*Math.abs(q)/Math.hypot(1,q))||Math.abs(vectorNorm(j.axis)-1)>1e-8||Math.abs(vectorNorm(j.normal)-1)>1e-8||Math.abs(vectorDot(j.axis,j.normal))>1e-8)return null;
+ const f=jointFootprint(j);if(!(f.lo>0&&f.hi<L))return null;
+ return {version:1,shellId:j.shellId,nozzleId:j.nozzleId,axis:{...j.axis},normal:{...j.normal},shellLengthMm:L,stationMm:s,shellRadiusMm:R,shellInnerRadiusMm:I,neckOuterRadiusMm:r,neckInnerRadiusMm:b,faceDistanceMm:h,...(q!==0?{axialSlope:q}:{})};
 }
 export function deriveRadialEquipmentJoint(shell,nozzle){
  const s=shell?.geometry,n=nozzle?.geometry;
  if(shell?.type!=='EQUIPMENT-SHELL'||shell.fixed!==true||nozzle?.type!=='NOZZLE'||nozzle.fixed!==true||nozzle.metadata?.shellJoint?.shellId!==shell.id||![s?.ep1,s?.ep2,n?.ep1,n?.ep2].every(finitePoint))return null;
- if(![s.odMm,s.wallThicknessMm,n.odMm,n.wallThicknessMm].every(positive))return null;
- if([s.ep1,s.ep2,n.ep1,n.ep2].some(p=>p.elevationBasis==='UNRESOLVED'))return null;
+ if(![s.odMm,s.wallThicknessMm,n.odMm,n.wallThicknessMm].every(positive)||[s.ep1,s.ep2,n.ep1,n.ep2].some(p=>p.elevationBasis==='UNRESOLVED'))return null;
  const d=vectorSub(s.ep2,s.ep1),L=vectorNorm(d);if(!positive(L))return null;
- const axis=vectorScale(d,1/L),face=vectorSub(n.ep2,s.ep1),station=vectorDot(face,axis),axisPoint=vectorAdd(s.ep1,vectorScale(axis,station)),radial=vectorSub(n.ep2,axisPoint),h=vectorNorm(radial);
- if(!positive(h))return null;
- const normal=vectorScale(radial,1/h),R=s.odMm/2,root=vectorAdd(axisPoint,vectorScale(normal,R));
- if(vectorNorm(vectorSub(root,n.ep1))>1e-6)return null;
- return validEquipmentJoint({version:1,shellId:shell.id,nozzleId:nozzle.id,axis,normal,shellLengthMm:L,stationMm:station,shellRadiusMm:R,shellInnerRadiusMm:R-s.wallThicknessMm,neckOuterRadiusMm:n.odMm/2,neckInnerRadiusMm:n.odMm/2-n.wallThicknessMm,faceDistanceMm:h});
+ const axis=vectorScale(d,1/L),root=vectorSub(n.ep1,s.ep1),station=vectorDot(root,axis),radial=vectorSub(root,vectorScale(axis,station)),R=s.odMm/2;
+ if(Math.abs(vectorNorm(radial)-R)>1e-6)return null;
+ const normal=vectorScale(radial,1/R),face=vectorSub(n.ep2,n.ep1),axial=vectorDot(face,axis),outward=vectorDot(face,normal);
+ if(!(outward>1e-6)||vectorNorm(vectorSub(face,vectorAdd(vectorScale(axis,axial),vectorScale(normal,outward))))>1e-6)return null;
+ return validEquipmentJoint({version:1,shellId:shell.id,nozzleId:nozzle.id,axis,normal,shellLengthMm:L,stationMm:station,shellRadiusMm:R,shellInnerRadiusMm:R-s.wallThicknessMm,neckOuterRadiusMm:n.odMm/2,neckInnerRadiusMm:n.odMm/2-n.wallThicknessMm,faceDistanceMm:R+outward,axialSlope:axial/outward});
+}
+export function angularConflict(a,b){
+ const angle=Math.atan2(vectorNorm(vectorCross(a.normal,b.normal)),vectorDot(a.normal,b.normal));
+ return angle<=jointFootprint(a).alpha+jointFootprint(b).alpha+1e-10;
+}
+export function equipmentBands(joints){
+ const sorted=joints.map(j=>({j,...jointFootprint(j)})).sort((a,b)=>a.lo-b.lo||a.j.nozzleId.localeCompare(b.j.nozzleId)),bands=[];
+ for(const item of sorted){let band=bands[bands.length-1];if(!band||item.lo>band.hi+1e-6){band={lo:item.lo,hi:item.hi,joints:[]};bands.push(band);}band.hi=Math.max(band.hi,item.hi);band.joints.push(item.j);}
+ return bands;
+}
+export function nonoverlappingEquipmentJoints(candidates){
+ const rows=candidates.filter(Boolean),bad=new Set();
+ for(const band of equipmentBands(rows))for(let i=0;i<band.joints.length;i++)for(let k=i+1;k<band.joints.length;k++){
+  const a=band.joints[i],b=band.joints[k];if(angularConflict(a,b)){bad.add(a.nozzleId);bad.add(b.nozzleId);}
+ }
+ // A band can be tessellated exactly when its angular trim windows are disjoint.
+ return rows.filter(j=>!bad.has(j.nozzleId)).sort((a,b)=>a.stationMm-b.stationMm||a.nozzleId.localeCompare(b.nozzleId));
 }
 export function validEquipmentJoints(input){
  if(!Array.isArray(input)||!input.length)return null;
- const rows=input.map(validEquipmentJoint);
- if(rows.some(x=>!x))return null;
- rows.sort((a,b)=>a.stationMm-b.stationMm||a.nozzleId.localeCompare(b.nozzleId));
+ const rows=input.map(validEquipmentJoint);if(rows.some(x=>!x))return null;
  const first=rows[0],ids=new Set();
- for(let i=0;i<rows.length;i++){
-  const j=rows[i],prev=rows[i-1];
-  if(ids.has(j.nozzleId)||j.shellId!==first.shellId||Math.abs(j.shellLengthMm-first.shellLengthMm)>1e-6||Math.abs(j.shellRadiusMm-first.shellRadiusMm)>1e-6||Math.abs(j.shellInnerRadiusMm-first.shellInnerRadiusMm)>1e-6||vectorNorm(vectorSub(j.axis,first.axis))>1e-8)return null;
-  if(prev&&j.stationMm-j.neckOuterRadiusMm<=prev.stationMm+prev.neckOuterRadiusMm+1e-6)return null;
-  ids.add(j.nozzleId);
- }
- return rows;
-}
-export function nonoverlappingEquipmentJoints(candidates){
- // Conservative axial footprint separation: coincident axial bands at different
- // azimuths need a general shell trim, not an invented non-intersection.
- const rows=candidates.filter(Boolean).sort((a,b)=>(a.stationMm-a.neckOuterRadiusMm)-(b.stationMm-b.neckOuterRadiusMm)),conflicts=new Set();
- let furthest=null,end=-Infinity;
- for(const j of rows){const lo=j.stationMm-j.neckOuterRadiusMm,hi=j.stationMm+j.neckOuterRadiusMm;
-  if(lo<=end+1e-6){conflicts.add(j.nozzleId);conflicts.add(furthest.nozzleId);}
-  if(hi>end){end=hi;furthest=j;}
- }
- return rows.filter(j=>!conflicts.has(j.nozzleId)).sort((a,b)=>a.stationMm-b.stationMm);
+ for(const j of rows){if(ids.has(j.nozzleId)||j.shellId!==first.shellId||Math.abs(j.shellLengthMm-first.shellLengthMm)>1e-6||Math.abs(j.shellRadiusMm-first.shellRadiusMm)>1e-6||Math.abs(j.shellInnerRadiusMm-first.shellInnerRadiusMm)>1e-6||vectorNorm(vectorSub(j.axis,first.axis))>1e-8)return null;ids.add(j.nozzleId);}
+ const accepted=nonoverlappingEquipmentJoints(rows);return accepted.length===rows.length?accepted:null;
 }
 export function projectEquipmentJoints(rows){
  const groups=new Map(),shells=new Map(),changes=new Map();
  for(const c of rows){if(c.type==='EQUIPMENT-SHELL')shells.set(c.id,c);const id=c.type==='NOZZLE'&&c.metadata?.shellJoint?.shellId;if(id){if(!groups.has(id))groups.set(id,[]);groups.get(id).push(c);}}
  if(!groups.size)return rows;
- const modeled='Physical radial bore and saddle are tessellated; weld, reinforcement, end heads and pressure qualification are not inferred.';
+ const modeled='Physical shell bore and saddle are tessellated for radial or meridionally inclined nozzle; weld, reinforcement, heads and pressure qualification are not inferred.';
  function set(c,joints,warning){
-  if(!c)return;
-  const g={...c.geometry};delete g.equipmentJoint;delete g.equipmentJoints;
+  if(!c)return;const g={...c.geometry};delete g.equipmentJoint;delete g.equipmentJoints;
   if(joints.length===1)g.equipmentJoint=joints[0];else if(joints.length>1)g.equipmentJoints=joints;
   const previous=[...(c.warnings||[]),...(c.metadata?.warnings||[])];
   const warnings=[...new Set(previous.filter(w=>!String(w).startsWith('Shell penetration and weld are not represented')&&!String(w).startsWith('Open cylindrical shell only; heads, penetrations')&&!String(w).startsWith('Shell wall unresolved; inner intersection unavailable')).concat(warning))];
   changes.set(c.id,{...c,geometry:g,warnings,attributes:{...c.attributes,'ENGINEERING-WARNING':warnings.join('; ')},metadata:{...c.metadata,warnings}});
  }
- for(const [id,nozzles] of groups){
-  const shell=shells.get(id),candidate=nozzles.map(n=>shell&&deriveRadialEquipmentJoint(shell,n)),accepted=nonoverlappingEquipmentJoints(candidate),byId=new Map(accepted.map(j=>[j.nozzleId,j]));
-  const invalid=nozzles.filter(n=>!byId.has(n.id)).map(n=>n.id);
-  set(shell,accepted,[...(accepted.length?[modeled]:[]),...(invalid.length?['Unresolved shell opening(s): '+invalid.join(', ')+'; missing wall, stale reference or overlapping axial footprint. Original geometry retained for these openings.']:[])]);
-  for(const n of nozzles){const j=byId.get(n.id);set(n,j?[j]:[],j?[modeled]:[!shell?'Referenced shell unavailable; original fixed nozzle retained.':'Physical radial joint unresolved (wall, footprint, overlapping axial band or stale reference); original fixed nozzle retained.']);}
+ for(const [id,nozzles] of groups){const shell=shells.get(id),accepted=nonoverlappingEquipmentJoints(nozzles.map(n=>shell&&deriveRadialEquipmentJoint(shell,n))),byId=new Map(accepted.map(j=>[j.nozzleId,j])),invalid=nozzles.filter(n=>!byId.has(n.id)).map(n=>n.id);
+  set(shell,accepted,[...(accepted.length?[modeled]:[]),...(invalid.length?['Unresolved shell opening(s): '+invalid.join(', ')+'; missing wall, stale reference, nonmeridional axis or interacting trim windows. Original geometry retained for these openings.']:[])]);
+  for(const n of nozzles){const j=byId.get(n.id);set(n,j?[j]:[],j?[modeled]:[!shell?'Referenced shell unavailable; original fixed nozzle retained.':'Physical joint unresolved (wall, footprint, axis, interacting trim windows or stale reference); original fixed nozzle retained.']);}
  }
  return rows.map(c=>changes.get(c.id)||c);
 }

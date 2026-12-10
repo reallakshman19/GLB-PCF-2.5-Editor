@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | Stage32 candidate based on verified 8c9c6b86c50a718de05d547f51150f49b18e2096; exact SHA is PR head carrying this report |
+| Current HEAD | Stage33 candidate based on verified 9f9a4210248bbaf9c91999a3bf0b7b1867088776; exact SHA is PR head carrying this report |
 | PR status | Draft OPEN |
-| Current stage | 32 — separated multi-nozzle geometry, native ownership, catalogue persistence and lifecycle |
-| Last completed stage | 31 — isolated geometry and Linux runtime passed; 3/4 workflows passed; Windows WebGL running at reconciliation |
-| Engineering status | Stage32 production increment; isolated physical/native descriptor and endpoint-index experiments executed; CI pending |
-| Exact next action | Verify Stage32 workflows; extend same-station/oblique geometry, native reader replay and mixed-model measurements; no merge |
+| Current stage | 33 — circumferential/meridional trim, native slope authority, equipment workers |
+| Last completed stage | 32 — all four exact-head workflows completed successfully |
+| Engineering status | Stage33 isolated physical mesh/ray falsifiers executed; integrated CI pending |
+| Exact next action | Check exact head CI; complete external native and resource benchmarks; no merge |
 ### Handover in 60 seconds
-Owner approved continuing A/B/C. Stage31 Linux runtime and CAD/Phase/Deploy succeeded; Windows D-drive Chromium running at last check. Stage32 supports multiple axially separated radial nozzle bores, true shell/neck ownership and conservative overlap/missing-wall warnings without suppressing unrelated valid openings. Native geometry view rechecks both owner records and actual XYZ; catalogue grade UI/CSV/JSON and match identity wired; connected endpoint compatibility indexed; document clear releases renderer snapshot and stale worker generation. Highest risk: same-station/oblique trim, actual native external-reader and large renderer workloads. Next: integrated CI and production closure. No merge; reviewer contributor scope self-assessed.
+Stage32 all four exact-head workflows passed. Stage33 extends shell trim to circumferentially separated windows within axial bands, meridionally inclined necks authored by explicit root/face, native descriptor slope reconciliation and actual equipment geometry worker dispatch. Isolated kernel tests executed. Skew/tangential axes and interacting trim windows remain unresolved warnings, no false weld or pressure claim. Highest risk integrated worker/native fidelity; next exact CI then full native/industrial cases. No merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -401,3 +401,13 @@ Isolated actual new geometry kernel checks passed in execution environment; no f
 | RISK-IR32-05 | P0 | INVESTIGATING | Same-station or oblique openings unsupported, overlapping axial bands unresolved, no weld qualification; external native/source bytes still needed. |
 | RISK-IR32-06 | P1 | INVESTIGATING | Integrated runtime, full renderer workload, actual UI and multiview measurements pending. |
 Isolated actual candidate functions: three open bores, three closed nozzle meshes; shell volume 0.18388633473379118 m³; rigidly rotated volume 0.18388633473379118 m³; single-hole 0.18409461348173212 m³; ray hits [{"id":"N1","near":0,"off":2},{"id":"N2","near":0,"off":2},{"id":"N3","near":0,"off":2}]. Unknown wall, overlaps and stale native face preserve unaffected geometry. Previous isolated differential timing for exact new index versus previous scan: 10k links old 40/39/42 ms vs 15/11/9; 50k 210/238/219 vs 85/63/64; 100k 370/412/406 vs 144/177/148; each reached the same 11 endpoints. These are constructed explicit-link workloads, not full app benchmarks. Five integration tests authored; actual CI pending. No qualification infrastructure or merge. Next A/B/C closure as in Stage31 roadmap; 80/15/5 priority, actual effort split unmeasured.
+
+## Stage 33 — General physical trim and shared workers
+| ID | Priority | Status | Evidence |
+|---|---|---|---|
+| IMP-IR33-01 | P0 | IMPLEMENTED | Same-station disjoint angular windows, mixed separated bands, meridional inclined nozzle with explicit root and face. Analytic outer/inner hole contours; actual closed shell and neck meshes. |
+| IMP-IR33-02 | P0 | IMPLEMENTED | Native joint authority compares axial slope with actual peer XYZ. No stale inclination metadata overrides edited native coordinates. |
+| IMP-IR33-03 | P1 | IMPLEMENTED | Physical equipment meshes dispatched through existing worker packet with local origin; no duplicate renderer or shape cache for owner-specific equipment. |
+| RISK-IR33-04 | P0 | INVESTIGATING | General skew axes and interacting angular windows in transitive axial bands remain unresolved; conservative authored geometry retained. Full external native/source checks not executed. |
+| RISK-IR33-05 | P1 | INVESTIGATING | Worker timing, native GLB, UI/renderer scale not yet independently measured. |
+Executed isolated actual new functions: [{"nozzles":3,"volume":0.1838239579155118,"triangles":1692},{"nozzles":3,"volume":0.18383398663252976,"triangles":2268},{"nozzles":1,"volume":0.18402041362417168,"triangles":948},{"nozzles":3,"volume":0.18388614144406923,"triangles":2844}]; overlapping trim and skew rejected, rigid rotation preserves volume, source immutable. Integrated tests authored, not yet run against exact candidate. No release qualification, no merge. Next A: general skew/connected network cases; B: 30 identities/18 traces/24 exchanges/6 external edits; C: 10k/50k/100k, 30 exports/360 interactions/12 memory samples. Existing report preserved.
