@@ -1,3 +1,4 @@
+import {createPlacementPreview} from './catalogue-placement-preview.js';
 import {segmentFrame} from '../core/engineering/pipe-attachments.js';
 import {resolveElevationStack,selectInsertionCandidate,selectInsertionField} from './engineering-elevation-selection.js';
 import {projectPointOnSegment3D} from '../core/engineering/segment-spatial-index.js';
@@ -299,10 +300,11 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     commitAutoTee: () => commitAuto('autoTeeRoute', 'hud-auto-tee', 'AUTO_TEE_COMMIT', 'hud-auto-tee'),
   });
 
+  const placement=createPlacementPreview({store,shellApi,isCadActive:()=>_isCadActive?.()});
   let priorMode=store.getState().mode;
   const unsubscribeRender = store.subscribe((state) => {
     if(state.mode!==priorMode){lineGeneration++;priorMode=state.mode;}
-    overlay.render(state);
+    overlay.render(state);placement.update();
   });
   overlay.render(store.getState());
   const offKeyboard = installHudKeyboard(overlay.root, {
@@ -491,6 +493,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
       store.patch({ draft });
     }
     if (state.mode === 'insert-component' && state.insertContext && !state.insertContext.segmentId) store.patch({ insertContext: { ...(state.insertContext || {}), point: getActiveRouteAnchor(shellApi) } });
+    placement.update();
   }) || (() => {});
 
   const api = {
@@ -529,7 +532,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
       try { container.removeEventListener('mousemove', onPointerMove); } catch (_) {}
       try { container.removeEventListener('click', onPointerClick); } catch (_) {}
       try { container.removeEventListener('dblclick', onDoubleClick); } catch (_) {}
-      overlay.destroy();
+      placement.dispose();overlay.destroy();
     },
   };
   if (typeof window !== 'undefined') window.__hudApi = api;
