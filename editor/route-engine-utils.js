@@ -180,6 +180,7 @@ function normalizeInlineAttributes(payload, routeId) {
     PROVENANCE: payload.provenance || 'manual',
     ANGLE: payload.angle || '',
     MATCHKEY: payload.matchKey || '',
+    'CATALOGUE-RECORD-ID':payload.catalogueRecordId||'', 'CATALOGUE-SOURCE':payload.catalogueSource||'', 'CATALOGUE-VERSION':payload.datasetVersion||'',
     BRANCH_SIZE: payload.branchSize || '',
     BRANCH_ROUTE_ID: payload.branchRouteId || '',
     NAME: name,
