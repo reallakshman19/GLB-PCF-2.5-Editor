@@ -1,5 +1,5 @@
 // Shared pointer semantics for the live piping viewport; native CAD keeps its own tools.
-export function installDesignerInteractions(container,{canPick,pick,select,showInspector,onCatalogue,onInsert,onDelete,onFit}){
+export function installDesignerInteractions(container,{canPick,pick,select,showInspector,onCatalogue,onInsert,onDelete,onFit,getSelected}){
  let right=null,menu=null;
  const close=()=>{menu?.remove();menu=null;};
  const blocked=ev=>Boolean(ev.target?.closest?.('.hud-overlay,.designer-context-menu,.cad-context-menu,.hifi-layer-panel,.cad-inline-text-prompt'));
@@ -11,7 +11,7 @@ export function installDesignerInteractions(container,{canPick,pick,select,showI
   close();const hit=pick(ev);if(hit?.comp)select(hit.comp,hit.mesh,'right-click-selection');else select(null,null,'right-click-empty');
   const comp=hit?.comp,items=comp?[['Properties',showInspector],['Find in catalogue',()=>onCatalogue(comp.type)],...(comp.type==='PIPE'?[['Insert valve',()=>onInsert('VALVE')],['Insert flange',()=>onInsert('FLANGE')],['Insert tee',()=>onInsert('TEE')],['Insert reducer',()=>onInsert('REDUCER')],['Insert support',()=>onInsert('SUPPORT')]]:[]),['Fit model',onFit],['Delete selected',onDelete]]:[['Open catalogue',()=>onCatalogue()],['Fit model',onFit]];
   menu=document.createElement('div');menu.className='designer-context-menu';menu.setAttribute('role','menu');
-  for(const [label,action] of items){const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.textContent=label;b.onclick=()=>{close();if(!comp||canPick())action();};menu.append(b);}
+  for(const [label,action] of items){const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.textContent=label;b.onclick=()=>{close();if(!comp||(canPick()&&getSelected?.()?.id===comp.id))action();};menu.append(b);}
   container.append(menu);const rect=container.getBoundingClientRect();menu.style.left=Math.max(0,Math.min(ev.clientX-rect.left,rect.width-menu.offsetWidth))+'px';menu.style.top=Math.max(0,Math.min(ev.clientY-rect.top,rect.height-menu.offsetHeight))+'px';
  };
  const context=ev=>{if(canPick()&&!blocked(ev))ev.preventDefault();};
