@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+// Exercises actual application shell, WebGL picking, worker commands and the
+// generated upstream snapshot using browser pointer input (no mocked picker).
+export async function runDesignerCatalogueBrowser(context,address){
+ const page=await context.newPage(),cases=[],errors=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ const check=async(name,fn)=>{await fn();cases.push(name);console.log('CAT02_CASE '+JSON.stringify({name,result:'PASS'}));};
+ try{
+  await page.goto(address.replace('/__engineering-test','/index.html'),{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>Boolean(window.__viewerShell?.renderer&&window.__viewerShell?.getRouteEngine?.()),{},{timeout:60000});
+  await page.locator('#hifi-btn-piping').click();
+  const fixture=await page.evaluate(async()=>{
+   const shell=window.__viewerShell,e=shell.getRouteEngine(),ids=['cat02-A','cat02-B'];
+   for(const [i,id] of ids.entries())await e.executePrepared([{type:'ROUTE_POLYLINE_CREATE',payload:{routeId:id,points:[{x:0,y:i*1800,z:0},{x:4000,y:i*1800,z:0}],spec:{size:'100',schedule:'40',odMm:114.3,wallThicknessMm:6.02}}}]);
+   shell.fitAll();return ids.map(id=>{const c=e.getDerivedComponents().find(c=>c.attributes?.ROUTE_ID===id&&c.type==='PIPE');return {id:c.id,routeId:id,origin:c.geometry.origin};});
+  });
+  const inspector=page.locator('#hifi-inspector-shell'),canvas=page.locator('#hifi-viewer-canvas');
+  const selection=target=>page.waitForFunction(id=>window.__viewerShell.getSelectedComponent()?.id===id,target.id,{timeout:10000});
+  async function points(){
+   return page.evaluate(async f=>{const r=window.__viewerShell.renderer;await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);
+    const rect=r.container?.getBoundingClientRect?.()||document.getElementById('hifi-viewer-canvas').getBoundingClientRect();
+    return f.map(t=>{const n=r.projectWorldToNdc(t.origin.x,t.origin.y,t.origin.z);if(!n)throw Error('Cannot project route point');return {x:rect.left+(n.x+1)*rect.width/2,y:rect.top+(1-n.y)*rect.height/2};});
+   },fixture);
+  }
+  for(const [view,button] of [['2D','#hifi-btn-mode-draft2d'],['3D','#hifi-btn-mode-3d']]){
+   await page.locator(button).click();await page.evaluate(()=>window.__viewerShell.fitAll());
+   for(let pass=0;pass<4;pass++)for(const [i,target] of fixture.entries()){
+    const p=(await points())[i];
+    await check(view+' click '+target.routeId+' '+pass,async()=>{await page.mouse.click(p.x,p.y);await selection(target);});
+    await check(view+' double click '+target.routeId+' '+pass,async()=>{await page.mouse.dblclick(p.x,p.y);await selection(target);assert.equal(await inspector.evaluate(n=>n.classList.contains('collapsed')),false);});
+    await check(view+' right click '+target.routeId+' '+pass,async()=>{await page.mouse.click(p.x,p.y,{button:'right'});await selection(target);await page.getByRole('menuitem',{name:'Properties',exact:true}).click();assert.equal(await inspector.evaluate(n=>n.classList.contains('collapsed')),false);});
+   }
+  }
+  const p=(await points())[0];
+  await check('right drag does not open context menu',async()=>{await page.mouse.move(p.x,p.y);await page.mouse.down({button:'right'});await page.mouse.move(p.x+45,p.y+20,{steps:5});await page.mouse.up({button:'right'});assert.equal(await page.locator('.designer-context-menu').count(),0);});
+  await page.evaluate(()=>window.__viewerShell.fitAll());const first=(await points())[0];await page.mouse.click(first.x,first.y);await selection(fixture[0]);
+  await check('direct property edit is scoped to selected segment and undoable',async()=>{
+   const field=page.getByRole('textbox',{name:'Component Tag / note',exact:true});await field.fill('CAT02-REAL');await page.getByRole('button',{name:'Apply selected properties',exact:true}).click();
+   await page.waitForFunction(()=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='cat02-A')?.segments[0].properties?.isonote==='CAT02-REAL');
+   const proof=await page.evaluate(async()=>{const e=window.__viewerShell.getRouteEngine(),other=e.getRoutes().find(r=>r.id==='cat02-B').segments[0].properties?.isonote;const undo=await e.undoAsync(),value=e.getRoutes().find(r=>r.id==='cat02-A').segments[0].properties?.isonote;return {other:other??null,undo,value:value??null};});
+   assert.deepEqual(proof,{other:null,undo:true,value:null});
+  });
+  await page.locator('#hifi-btn-masterdb').click();const d=page.getByRole('dialog',{name:'Component catalogue'});
+  await d.getByLabel('Catalogue nominal size').fill('');
+  for(const family of ['PIPE','VALVE','FLANGE','FITTING','GASKET','LINE_BLANK','SUPPORT','REDUCER','OLET']){
+   await check('catalogue '+family+' source rows visible',async()=>{
+    await d.getByLabel('Catalogue family').selectOption(family);
+    await page.waitForFunction(()=>document.querySelector('.designer-catalogue-results .designer-catalogue-row')&&document.querySelector('.designer-catalogue [aria-live]')?.textContent.includes('source rows loaded'));
+    const row=d.locator('.designer-catalogue-row').first();await row.click();assert.ok(await d.locator('small').first().textContent());
+   });
+  }
+  await d.getByLabel('Catalogue family').selectOption('VALVE');await d.getByLabel('Catalogue nominal size').fill('DN 100');await d.getByLabel('Catalogue search').fill('GATE CL 150 RF');
+  await check('real source record enters existing insertion HUD',async()=>{
+   const row=d.locator('.designer-catalogue-row').first();await row.waitFor();const id=await row.getAttribute('data-record-id');await row.click();await d.getByRole('button',{name:'Use in insertion',exact:true}).click();
+   await page.waitForFunction(id=>window.__viewerShell.getHudState()?.insertContext?.catalogueRecordId===id,id,{timeout:10000});
+   const state=await page.evaluate(()=>window.__viewerShell.getHudState().insertContext);
+   assert.equal(state.provenance,'pipe-component-data');assert.ok(state.catalogueSource);assert.ok(state.length>0);
+   await page.locator('[data-action="commit-insert"]').click();await page.waitForFunction(id=>window.__viewerShell.getRouteEngine().getRoutes().some(r=>r.engineering?.some(e=>e.payload?.catalogueRecordId===id))||window.__viewerShell.getRouteEngine().getInlineComponents().some(c=>c.attributes?.['CATALOGUE-RECORD-ID']===id),id,{timeout:15000});
+  });
+  assert.deepEqual(errors,[]);return {cases:cases.length,names:cases};
+ }finally{await page.close();}
+}
