@@ -9,10 +9,10 @@
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
 | Current HEAD | 0ebc54cca0a1a9addf825cb875ce44ddd508d4fc (code/test candidate; report revision follows) |
 | PR status | Draft OPEN |
-| Current stage | 6 — CAT-03 implemented; source placement verified; alias fix and Windows rerun pending |
+| Current stage | 7 — IR-informed corrective implementation: contract, replacement, integration |
 | Last completed stage | 5 — CAT-02 60/60 Windows browser cases |
-| Engineering status | CAT-02 validated (60/60); CAT-03 placement and replacement 30/30; 107+388+62 runtime passed, browser pending |
-| Exact next action | Verify 48484353179 actual runtime and browser job logs; then CAT-04 exchange fidelity |
+| Engineering status | Prior producer tests passed; independent module witnesses: 3/5 supported, 2/5 contradicted; 30/30 selected projection checks |
+| Exact next action | Repair normalized contract, then opt-in physical placement; verify integrated paths |
 ### Handover in 60 seconds
 Owner instructed ‘ok next 2’. PCD canonical runtime snapshot contains 13,022 unique rows across nine families. 74/74 source + 388/388 engineering + 62/62 geometry passed at 0e53317; Windows step also passed. Latest e332b60 runtime: 76/76 source, 388/388 engineering, 62/62 geometry. New browser suite failed first pointer case; test projected raw piping coordinates instead of toThree. Corrected at 054bf7b; rerun pending. Highest remaining risk: selected geometry and source record consistency at insertion/replace/export. Next read exact job logs, fix observed issues, then CAT-03. No merge.
 ## 1. Mission and Engineering Intent
@@ -80,3 +80,6 @@ Actual runtime run 48484251498 job 148939090586: 76 source tests + 30 actual-sou
 Next: CAT-04 PCF/UXML/DXF/GLB 24 round trips across 6 types; CAT-05 scale 10k/50k/100k model entities; CAT-06 reconcile missing connected elbow preview and source-grade material integration, separately scoped. Preserve prior architecture. No merge.
 
 Stage 6 corrected runtime: at 0ebc54cca0a1a9addf825cb875ce44ddd508d4fc, job 148939438224 passed 107/107 source/placement/discovery, 388/388 engineering and 62/62 solid geometry (557/557). Browser job 148939438613 still running at observation. https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48484353179/job/148939438224 .
+
+### Stage 7 — initial findings and intent (before production changes)
+Owner authorized the next three tasks on 10 December 2026. Exact starting candidate cf31d7f9cbd17ff5932489d11325b80dc39a7395. Stage-2 independent evidence: https://docs.google.com/document/d/1uAWuueAnoZaQW0qPRkb41WdUR035Kv_7zbcvxKZfjMQ/edit . ISS-009 confirmed: normalized bolt circle/hole/count silently dropped. Retain every supported normalized geometry field in the existing contract. RISK-021 confirmed: 229 mm fitted span remains 229 mm for 242/305/200/250 mm nominal replacements; blind replacement retains run ports. Use explicit placement choice, conservative local topology fit, unresolved/custom state when infeasible, no artificial gates. Preserve prior manual keep-port workflow; do not silently reposition existing model by default. Test contract roundtrip, valid/invalid placement and topology, real browser and exchange where feasible. Exact candidate CI and independent tests are separate. As this reviewer is now contributing code, subsequent review of this scope is self-review, not independent. No merge. 
