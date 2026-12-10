@@ -13,6 +13,7 @@ import { SourceRef, SemanticComponentRef } from '../../cad/semantic-links/source
 import { SemanticLinkManager } from '../../cad/semantic-links/semantic-link-manager.js';
 import { RecognitionPolicy, createDefaultRecognitionPolicy } from './recognition-policy.js';
 import { DXF_INSUNITS, scalePointToMm } from '../dxf-units.js';
+import {createInferredNodeIndex} from './inferred-node-index.js';
 
 const SOURCE_UNIT_MM = {
   MM: 1,
@@ -249,22 +250,9 @@ export function derivePipingCegFromDxfDocument(document, options = {}) {
   }
 
   // Construct basic topological connectivity
-  const nodes = [];
   const segments = [];
-  const tol = policy.connectionTolerance * unitPolicy.mmPerSourceUnit;
-
-  function findOrCreateNode(pt) {
-    if (!pt) return null;
-    const existing = nodes.find(n =>
-      Math.abs(n.x - pt.x) <= tol &&
-      Math.abs(n.y - pt.y) <= tol &&
-      Math.abs(n.z - (pt.z || 0)) <= tol
-    );
-    if (existing) return existing.id;
-    const nodeId = `NODE-${String(nodes.length + 1).padStart(3, '0')}`;
-    nodes.push({ id: nodeId, x: pt.x, y: pt.y, z: pt.z || 0 });
-    return nodeId;
-  }
+  const index=createInferredNodeIndex(policy.connectionTolerance * unitPolicy.mmPerSourceUnit);
+  const {nodes,findOrCreate:findOrCreateNode}=index;
 
   for (const comp of components) {
     if (comp.componentType === 'PIPE' && comp.properties.start && comp.properties.end) {
@@ -293,6 +281,8 @@ export function derivePipingCegFromDxfDocument(document, options = {}) {
     rejectedCount: rejectedEntities.length,
     pipes: components.filter(c => c.componentType === 'PIPE').length,
     fittings: components.filter(c => c.componentType !== 'PIPE').length,
+    topologyAuthority: 'inferred-coordinate-proximity',
+    topologyComparisons: index.comparisons,
     topologyNodes: nodes.length,
     topologySegments: segments.length,
     unitConversion: { ...unitPolicy },

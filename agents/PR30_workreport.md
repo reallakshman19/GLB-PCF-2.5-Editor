@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | 9cb43f0b2c6651f47ad59eb1d7f34559bbd86467 (verified parent; new candidate from PR metadata) |
+| Current HEAD | ed1686b37d1593368afa6033593f3ab20c23396f (verified parent; candidate follows PR metadata) |
 | PR status | Draft OPEN |
-| Current stage | 15 — final native transport and spatial scalability |
-| Last completed stage | 11 — 4/4 CI; 684/684 tests; 24 connected exchanges; 6 glTF validations; 24 designer workflows |
-| Engineering status | Stage14 4/4 workflows, 716/716, 31 solids, PCF worker 30/30 pairs; DXF/UXML worker errors. Stage15 fixes pending exact CI |
-| Exact next action | Reconcile exact-head Stage15 raw worker tests and 3 spatial networks + 3 scale sizes; prepare cold IR, no merge |
+| Current stage | 16 — intelligent DXF, catalogue context and inferred topology indexing |
+| Last completed stage | 15 — 4/4 workflows, 719/719 Linux; UXML actual worker unresolved |
+| Engineering status | Stage16 initial implementation; exact-head tests pending |
+| Exact next action | Verify exact-head XRECORD native readers, Open project restore, indexed XYZ inference; continue UXML worker root cause; no merge |
 ### Handover in 60 seconds
-Owner authorized next three. Stage 13 exact 9cb43f0: Linux 711/711, 24/24 browser native assertions, 6 Khronos validators, 2 reopens, 30 paired hash matches but every byte export fell back to local. DXF assembly F/V unresolved and G omitted; eccentric alias omitted physical reducer mesh. Stage 14 adds explicit profiles in fixtures, annular gasket and reducer aliases in production, sparse oblique equations, format-isolated PCF worker and raw transport diagnostics. Independent 31 solid audit, 3 oblique cases, 2 worker lifecycles pending. No merge.
+Owner authorized CAT-05/06/07 together. Stage16 initial checkpoint reuses portable project inside native DXF XRECORD, adds explicit Open project DXF path, improves catalogue compatibility and indexes inferred XYZ topology. Remaining highest risk: third-party rewrite, unknown engineering elevation, complete physical geometry and actual UXML worker. Exact next: verify native reader and browser restore, catalogue and mixed scale, no merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -39,6 +39,10 @@ Protect correct component physical sizes and connections while reducing designer
 
 | Stage 11 export allocation optimization | P1 | VALIDATED | 11 | 5/5 differential tests; exact 795bff4; 9 PCF measurements |
 | IR III cold assignment | P0 | ACCEPTED | 11 | Prepared in Drive; actual independent recipient not yet designated |
+
+| Stage16 catalogue compatibility | P0 | IMPLEMENTED | 16 | Facing/end type/branch/grade comparison; broader source and geometry cases remain |
+| Stage16 intelligent DXF recovery | P0 | IMPLEMENTED | 16 | Portable project XRECORD; explicit Open project; external validation pending |
+| Stage16 inference scaling | P1 | IMPLEMENTED | 16 | XYZ tolerance index; 10k/50k/100k tests authored |
 
 ## 3. Engineering Item Register
 | ID | Type | Priority | Status | Summary | Current PR? |
@@ -189,3 +193,14 @@ No merge. Native work report remains same. Three critical and two general applic
 Exact prior 0b7e68b6d2dfa0a30f65c8ef84be358d110d9147, all four workflows success, Linux 716/716, 31 independent native solids max .122630686%, Windows 24/24 industrial, 6 validators no errors/warnings, 2 portable reopen. Actual PCF worker text and bytes 30/30 each, zero fallback, 30/30 hashes. Median text/bytes ms 10k 186.75/182.25, 50k 906.5/912.2, 100k 2143.3/2211.4. No general latency or whole-process memory benefit established. 360 measurements; 100k P95 pick/search/preview/replace .2/.2/57.4/42.2 ms, edit/frame 12.9/39.1. Direct DXF/UXML worker failed dynamic import of combined export-snapshot.js; PCF and disposal passed. ISS-IR15-01: isolate DXF and UXML worker entries, separate pure UXML writer from import/enrichment barrel; maintain one graph and public synchronous export API. UXML comparison ignores only generated Header.createdAt; no geometry/metadata relaxation. IMP-IR15-02: 3 rotated spatial two-reducer closed-loop transaction tests, 10k/50k/100k connected oblique span benchmark (kernel only, collinear, not arbitrary loop-heavy scalability). No additional solver, no new product gate, no merge. RISK-IR14-04 remains: external PCF/UXML semantics, authenticated ASME grades, worker/GPU total peak, general inequality constraints, mixed large connected topology. Exact new CI pending. Cold IR plan separate from producer-only disclosure; no reviewer nominated/dispatched. Existing WBS CAT-05/06/07 retained.
 
 Stage15 exact 6b53546e3c4c32a65d2d243df20598ae22fe2adb Linux job 149107057218: 269+388+62=719/719; three rotated spatial closed-loop cases PASS. Connected collinear oblique span kernel 10k/50k/100k 191.914/766.509/1368.511 ms; heap before/after MB 9.586/44.350,58.759/184.580,221.250/504.080; residual 6.512e-14 mm, min length 370.424081 mm, one moved node each. Single run, no GC control or process-wide peak, not mixed large loop scalability. Existing Phase0 architecture job 149107056133 failed due to direct PCD internal imports in UXML writer. Corrected to public package entrypoint without altering check. Exact new worker and CI verification pending. Stage1 cold assignment https://docs.google.com/document/d/12L9jcx_2AdXK4J9OL8EtzEF2xv-RpthIhZtla7ihNM0/edit ; coordinator-only disclosure https://docs.google.com/document/d/1u4JCb76mLNJrNXOZSicVZyh00qTpXJXnNIRzRCIGcko/edit . PREPARED, not dispatched or accepted. No merge.
+
+## Stage 16 — Owner approved CAT-05/06/07 combined implementation
+Source MCDA https://docs.google.com/document/d/14EBxypCZ3NFgQiY25E0hJWo5HFFBUswB1KvnUbjOFS4/edit . Parent ed1686b exact 4/4 workflows, 719 Linux tests; Windows job 149108395386 PCF/DXF direct worker equal, UXML import error. No product gate or merge. Existing WBS retained.
+| ID | Status | Finding / evidence |
+|---|---|---|
+| IMP-IR16-01 | IMPLEMENTED | Catalogue facing/end type/branch/grade compatibility without inventing missing data; 30 identities, 18 geometry and 12 UI journeys remain |
+| ISS-IR16-02 | IMPLEMENTED | Native XRECORD stores portable engineering project; exact unchanged drawing witness; explicit Open project DXF. Ordinary CAD remains usable. External metadata rewrites are not automatically reconciled |
+| IMP-IR16-03 | IMPLEMENTED | Indexed XYZ inference preserves earliest match, labels topology inferred; 10k/50k/100k tests authored; mixed network and process memory remain |
+| ISS-IR16-04 | INVESTIGATING | UXML actual worker import fails despite green CI; cause not yet established |
+| RISK-IR16-05 | INVESTIGATING | Full block/attribute representation, unknown elevation semantics, spatial arc/fitting projection, external reader and rewrite handling remain. Fingerprint is accidental-change detection, not authentication |
+Three critical falsifiers: distinct catalogue identity on same geometry, disconnected coincident routes, nonzero XYZ. Two general: altered drawing/metadata and indexed proximity equivalence. Tests authored, not independently run. Existing workflow extended, not a new qualification gate. Prior exposure means SELF_REVIEW. No merge.

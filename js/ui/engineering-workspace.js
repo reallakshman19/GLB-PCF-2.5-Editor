@@ -3,6 +3,7 @@ import {attachPropertySchema} from './engineering-property-schema.js';
 import {attachProjectDefaults} from './engineering-project-defaults.js';
 import {attachRuntimeSettings} from './engineering-runtime-settings.js';
 import {attachDiagnosticsPanel} from './engineering-diagnostics-panel.js';
+import {readEngineeringDxfProject} from '../../formats/dxf/engineering-project-record.js';
 import {EngineeringProjectClient} from '../../runtime/engineering/project-client.js';
 import {attachInventoryPanel} from './engineering-inventory-panel.js';
 const download=(text,name,mime='application/json')=>{
@@ -37,7 +38,7 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
  on(piping,'click',()=>{if(switchPiping())status('Piping 2.5D mode — plan input creates engineering pipes','ok');});
  on(save,'click',async()=>{try{const text=await client.serialize(engine.getState());if(!closed)download(text,'piping-project.eng25d');client.retry();}catch(e){status(e.message,'error');}});
  on(open,'click',()=>file.click());
- on(file,'change',async()=>{const f=file.files?.[0],id=++epoch;file.value='';if(!f)return;try{const result=await client.parse(await f.text());if(!closed&&id===epoch)await restore(result);}catch(e){status(e.message,'error');}});
+ on(file,'change',async()=>{const f=file.files?.[0],id=++epoch;file.value='';if(!f)return;try{const text=await f.text(),result=/\.dxf$/i.test(f.name)?readEngineeringDxfProject(text):await client.parse(text);if(!closed&&id===epoch){if(result.project)await restore(result);else status(result.warnings.join('; '),'active');}}catch(e){status(e.message,'error');}});
  on(recover,'click',async()=>{
   try{
    const rows=await client.list();if(closed)return;

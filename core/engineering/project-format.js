@@ -21,7 +21,7 @@ export function validateProject(project){
  if(!model||typeof model!=='object')throw Error('Missing engineering model');
  for(const k of kinds)unique(model[k]||[],k);
  const warnings=[];
- if(model.reference&&!(validGlbReference(model.reference)||(Array.isArray(model.reference.components)&&['pcf','uxml'].includes(model.reference.kind)))){warnings.push('Unsupported imported reference record; authored model retained');project={...project,model:{...model}};delete project.model.reference;}
+ if(model.reference&&!(validGlbReference(model.reference)||(Array.isArray(model.reference.components)&&['pcf','uxml','dxf'].includes(model.reference.kind)))){warnings.push('Unsupported imported reference record; authored model retained');project={...project,model:{...model}};delete project.model.reference;}
  for(const c of model.components||[])if(c.type==='DERIVED-SOLID'&&!derivedMeshRecord(c.geometry?.solidMesh))warnings.push('Derived solid '+c.id+': mesh unavailable or malformed; authored record retained');
  const nodeIndex=new Map();
  const specs=unique(model.specifications||[],'specification');
