@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | 4350643ae7193222b4350236659b3a64f8efe51f (verified parent; Stage21 candidate follows PR metadata) |
+| Current HEAD | 43ce0bc1bb2bbb5834d853dfac8fcbdf28e05d09 (verified parent; Stage22 candidate follows PR metadata) |
 | PR status | Draft OPEN |
-| Current stage | 21 — contextual discovery, elevation readout, occurrence integrity, coalesced replacement preview |
-| Last completed stage | 19 — 4/4 CI, 757/757 Linux, 76 designer, 24 exchanges, 30 pairs, 360 interactions, 12 memory samples |
-| Engineering status | Stage20 exact-head 4/4 CI successful; Stage21 scoped contributor changes under verification |
-| Exact next action | Verify Stage21 source/UI, occurrence integrity and preview coalescing; continue original 12/24/360 scope, no merge |
+| Current stage | 22 — datum-safe drafting, endpoint properties, detached pipe native translation, renderer lifecycle |
+| Last completed stage | 21 — exact head 4/4 CI and six new tests |
+| Engineering status | Stage21 validated; Stage22 candidate pending execution |
+| Exact next action | Verify actual Stage22 UI/native/scale; complete remaining integrated workflow and resource measurements; no merge |
 ### Handover in 60 seconds
-Owner authorized all three follow-up packages after reviewing ASCII UI and MCDA. Prior Stage20 candidate 4350643: exact 4/4 CI, Windows D-drive completed, P95 pick 0.7/1.7/4.0 ms at 10k/50k/100k; 100k preview 422.6 ms, replacement 197.7 ms and max 4742.1 ms. This participant is now a contributor, not independent. Stage21 initial slice: contextual catalogue discovery, authored XYZ readout, native mapping integrity/index, latest-only preview scheduling. Remaining: full designer route/EL editing, external supported transformation scope, measured publication/resource optimization; execute actual browser/native/scale verification. No merge.
+Stage21 exact 43ce0bc1: four workflows and both runtime jobs successful, six new IR21 tests pass. Windows mixed 100k pick 2.8ms, preview 59.7ms, replacement 42.3ms P95 (max 43.3ms), 2D load 2547.4ms, 118497 geometries. Cross-run variation, not causal attribution. Stage22 adds explicit endpoint CL edit and EL token, preserves unresolved relative datum, supports detached authored PIPE translation under existing opt-in policy, and prunes stale live fitting work. Full integrated route auto-fitting and physical connected native transformations remain unfinished; benchmark renderer resource lifetimes. Contributor, not independent. No merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -278,3 +278,14 @@ Mission: reduce designer friction without inventing dimensions or changing physi
 | IMP-IR21-03 | P1 | IMPLEMENTED | CAT-07: latest-only preview queue with one in-flight task and replacement of queued stale requests. Preserve epoch guards, avoid speculative renderer rewrite; no latency benefit claimed pending measurement. |
 | RISK-IR21-04 | P0 | INVESTIGATING | Complete actual designer routing/elevation UI, physical fixed endpoint cases, external native editing and cold/warm 10k/50k/100k profile. No local clone/network or D-drive browser available here; CI pending. |
 Falsifiers authored: conflicting catalogue record excluded only when requested, missing dimension remains unknown; duplicate native mappings and attached component recovery rejected; rapid requests deliver only latest queued preview; valid translation retains identity/coordinates. Actual execution pending. Existing workreport retained. No additional gate, no merge. Next: integrated UI/datum cases, native exchanges, and profile/reconcile large workloads.
+
+## Stage 22 — Owner: next three packages
+Stage21 verified exact head 43ce0bc1, CI 4/4; Linux job 149225281106 six IR21 cases PASS, Windows 149225282061 full mixed benchmark. 10k/50k/100k P95 pick .4/1.7/2.8ms, preview 23/46.7/59.7ms, replacement 14.5/43.8/42.3ms. 100k maximum replacement 43.3ms, 2D load 2547.4ms, 118497 geometries unchanged. Do not attribute cross-run differences solely to latest-only queue. Owner approved continued all three packages. 
+| ID | Priority | Status | Scope |
+|---|---|---|---|
+| ISS-IR22-01 | P0 | IMPLEMENTED | Shared command parser preserves unresolved datum in relative/XY-only continuation; explicit EL endpoint command sets absolute CL. RouteInputPoint retains finite provisional Z instead of overwriting with prior. HUD clone preserves datum. |
+| IMP-IR22-02 | P0 | IMPLEMENTED | Selected pipe endpoint CL edit through prepared existing ROUTE_NODE_MOVE, immutable route lookup, stale model guard. No separate coordinate system, BOP/TOP and automatic rerouting remain follow-ups. |
+| IMP-IR22-03 | P1 | IMPLEMENTED | Existing opt-in occurrence policy admits detached authored PIPE with finite origin and endpoints. Native translation and scale negative control through existing ezdxf runner; route-bound pipes remain excluded. |
+| ISS-IR22-04 | P1 | IMPLEMENTED | Remove only stale entries from actual live fitting pending map before batching; prevents view change or stale component from creating empty drain loops. Index inspector node/segment lookup. No claimed resource reduction. |
+| RISK-IR22-05 | P1 | INVESTIGATING | Complete actual UI journeys, fixed-end constraints, arbitrary native editing and real renderer memory lifecycle; exact-head integrated validation pending. |
+Falsifiers authored: relative route does not turn provisional Z into authoritative elevation; explicit elevation endpoint preserves XY and undo; native scaled block not accepted, detached pipe valid translation retains dimensions, newer pending entries not deleted by stale work cleanup. Existing WBS, no new release gates, no merge. 

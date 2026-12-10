@@ -1,11 +1,11 @@
 // Explicitly opt-in generated occurrences, not guessed identities from
-// third-party block names. Only unbound standalone valve/annotation records.
+// third-party block names. Only unbound standalone pipe/valve/annotation records.
 export const zero=Object.freeze({x:0,y:0,z:0});
 const points=['origin','ep1','ep2','cp','bp'];
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
 function detachedOccurrence(c){
  const a=c.attributes||{},m=c.metadata||{},g=c.geometry||{};
- return ['VALVE','ANNOTATION'].includes(c.type)&&!a.ROUTE_ID&&!a.ENGINEERING_ATTACHMENT_ID&&!m.source?.routeId&&!m.portRefs&&!m.ports&&!m.attachment&&!m.squarePos&&!m.circleCoord&&finite(g.origin)&&(c.type!=='VALVE'||(finite(g.ep1)&&finite(g.ep2)));
+ return ['PIPE','VALVE','ANNOTATION'].includes(c.type)&&!a.ROUTE_ID&&!a.ENGINEERING_ATTACHMENT_ID&&!m.source?.routeId&&!m.portRefs&&!m.ports&&!m.attachment&&!m.squarePos&&!m.circleCoord&&finite(g.origin)&&(c.type==='ANNOTATION'||(finite(g.ep1)&&finite(g.ep2)));
 }
 export function eligibleOccurrences(snapshot){
  const out=new Map();if(snapshot.policy?.exportDxfOccurrenceBlocks!==1||snapshot.sourceGraph||snapshot.sourceComponents?.length||snapshot.model?.reference)return out;

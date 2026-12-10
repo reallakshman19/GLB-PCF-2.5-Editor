@@ -6,7 +6,7 @@ export function routeInputPoint(raw={},prior=null){
  const value=Array.isArray(raw)?raw[2]:raw?.z;
  const unresolved=raw?.elevationBasis==='UNRESOLVED'||!valid(value);
  const p=normalizePoint(raw);
- if(unresolved){p.z=prior&&Number.isFinite(prior.z)?prior.z:p.z;p.elevationBasis='UNRESOLVED';}
+ if(unresolved){if(!valid(value))p.z=prior&&Number.isFinite(prior.z)?prior.z:p.z;p.elevationBasis='UNRESOLVED';}
  return p;
 }
 export const elevationUnresolved=p=>p?.elevationBasis==='UNRESOLVED';

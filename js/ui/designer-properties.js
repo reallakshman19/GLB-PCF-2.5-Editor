@@ -1,10 +1,12 @@
+import {routeDependencies,routeNode,routeSegment} from '../../core/engineering/route-dependencies.js';
+import {appendEndpointElevationEditor} from './designer-endpoint-elevation.js';
 import {createCommand,CommandTypes} from '../../editor/command-types.js';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const basic=[['pipingClass','Piping class'],['material','Material'],['insulation','Insulation'],['isonote','Tag / note']];
 function targetFor(component,engine){
  const a=component?.attributes||{},routeId=a.ROUTE_ID,segmentId=a.SEGMENT_ID,id=a.ENGINEERING_ATTACHMENT_ID;
  if(!routeId||(!id&&!segmentId))return null;
- const route=engine?.getRoutes()?.find(r=>r.id===routeId),record=id?route?.engineering?.find(r=>r.id===id):route?.segments?.find(s=>s.id===segmentId);
+ const route=engine?.getRoutes()?.find(r=>r.id===routeId),record=route?(id?route.engineering?.[routeDependencies(route).attachments.get(id)]:routeSegment(route,segmentId)):null;
  return record?{routeId,...(id?{id}:{segmentId}),route,record}:null;
 }
 export function renderDesignerProperties(container,component,engine,{isCurrent,onChange,onCatalogue}){
@@ -15,7 +17,7 @@ export function renderDesignerProperties(container,component,engine,{isCurrent,o
  const general=el('dl');general.className='designer-property-summary';
  const summary=[['Line',a['PIPELINE-REFERENCE']],['Nominal size',a.SIZE??t?.route.spec?.size],['Schedule',a.SCHEDULE??t?.route.spec?.schedule],['Rating',a.RATING],['Actual OD (mm)',g.odMm??a.odMm??a['OUTSIDE-DIAMETER']],['Elevation authority',a['ENGINEERING-ELEVATION-STATUS']==='UNRESOLVED'?'Unresolved datum (provisional XYZ)':null],['Source',a['CATALOGUE-SOURCE']??t?.record.payload?.catalogueSource]];
  if(t?.record.kind==='PIPE'&&t.record.from&&t.record.to){
-  const p=t.route.nodes.find(n=>n.id===t.record.from),q=t.route.nodes.find(n=>n.id===t.record.to);
+  const p=routeNode(t.route,t.record.from),q=routeNode(t.route,t.record.to);
   if(p&&q&&[p.x,p.y,p.z,q.x,q.y,q.z].every(Number.isFinite)){
    const known=![p,q].some(n=>n.elevationBasis==='UNRESOLVED');
    summary.push(['Start CL (mm)',known?p.z:'Unresolved'],['End CL (mm)',known?q.z:'Unresolved'],[known?'3D length (mm)':'Provisional 3D length (mm)',Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z).toFixed(3)]);
@@ -23,6 +25,7 @@ export function renderDesignerProperties(container,component,engine,{isCurrent,o
  }
  for(const [label,value] of summary)if(value!==null&&value!==undefined&&value!==''){general.append(el('dt',label),el('dd',String(value)));}
  root.append(general);
+ if(t?.record.kind==='PIPE'&&engine?.executePrepared)appendEndpointElevationEditor(root,t,engine,{isCurrent,onChange});
  if(t&&engine?.executePrepared){
   const form=el('form'),fields=[],local={...t.record.payload,...t.record.properties},spec=t.route.spec||{};
   for(const [key,label] of basic){

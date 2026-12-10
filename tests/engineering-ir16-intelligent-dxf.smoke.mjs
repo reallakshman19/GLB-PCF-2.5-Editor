@@ -97,3 +97,10 @@ test('IR21 closing preview clears pending and suppresses stale completion',async
  q.submit(()=>3,v=>{seen.push(v);finished();},assert.fail);
  release();await done;assert.deepEqual(seen,[3]);
 });
+
+import {pruneStaleFittingEntries} from '../js/renderer/pending-fitting-entries.js';
+test('IR22 stale renderer entries cannot keep an empty live worker drain running',()=>{
+ const prior={id:'old'},current={id:'new'},pending=new Map([['old',prior],['new',current]]);
+ assert.equal(pruneStaleFittingEntries(pending,e=>e===current),1);assert.deepEqual([...pending.values()],[current]);
+ assert.equal(pruneStaleFittingEntries(pending,()=>false),1);assert.equal(pending.size,0);
+});
