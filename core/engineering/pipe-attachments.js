@@ -91,6 +91,9 @@ export function insertPipeAttachment(route,payload,access=null){
     route.engineering.push(record);return record;
   }
   if(!['VALVE','FLANGE','TEE','REDUCER'].includes(type))throw Error('Unsupported inline fitting');
+  const hostSize=String(f.segment.properties?.size??route.spec?.size??'').trim().toUpperCase();
+  const sourceNominal=String(hostSize.startsWith('NPS')?payload.catalogueNominalNps??'':payload.catalogueNominalDn??'').trim().toUpperCase();
+  if(payload.catalogueRecordId&&hostSize&&sourceNominal&&hostSize.replace(/^(DN|NPS)\s*/,'')!==sourceNominal){record.warning='Catalogue nominal size differs from host; fitting retained at station, pipe not cut';route.engineering.push(record);return record;}
   const length=Number(payload.length),branchLength=Number(payload.branchLength||payload.branchCenterToEnd),branch=type==='TEE'?teeBranchDirection(f.axis,payload.branchDirection??payload.facing):null;
   // Missing or incompatible catalog geometry is kept as an unresolved
   // engineering object. Never invent a dimension or cut the host pipe.
