@@ -43,11 +43,11 @@ function nominalQuery(query,rows){
 export function createDesignerCatalogueResolver(store,library){
  const legacy=createMasterDbResolver(store),resolvers=new Map();
  return {library,async prepare(component){const family=familyForComponent(component);return family?library.loadFamily(family):[];},
- resolveComponent(query={}){
+ resolveComponent(query={}, {publish=true}={}){
   const family=familyForComponent(query.component),rows=family&&library.rows(family);
   // Explicit project record selection is retained, never automatic seed fallback.
   if(query.recordId&&store.getRows().some(r=>r.id===query.recordId))return legacy.resolveComponent(query);
-  if(!rows){const result=createResolverResult({warnings:[family?'CATALOGUE_NOT_LOADED':'NO_CATALOGUE_FAMILY']});store.setLastResolution(result);return result;}
+  if(!rows){const result=createResolverResult({warnings:[family?'CATALOGUE_NOT_LOADED':'NO_CATALOGUE_FAMILY']});if(publish)store.setLastResolution(result);return result;}
   if(!resolvers.has(family))resolvers.set(family,createMasterDbResolver({getRows:()=>library.rows(family),setLastResolution:()=>{}}));
   const normalized=nominalQuery(query,rows);
   // Line pressure class is not a dimensional key for schedule-based pipe/BW records.
@@ -60,6 +60,6 @@ export function createDesignerCatalogueResolver(store,library){
    result.alternatives=[result.resolved,...result.alternatives];result.ok=false;result.resolved=null;result.matchKey=null;result.source='manual';result.warnings=['CATALOGUE_SOURCE_CONFLICT'];
   }
   if(result.ok){result.source='pipe-component-data';if(result.resolved.dataStatus!=='READY')result.warnings.push('CATALOGUE_PARTIAL_DATA');if(library.hasConflict(result.resolved.id))result.warnings.push('CATALOGUE_SOURCE_CONFLICT_EXPLICIT_SELECTION');}
-  store.setLastResolution(result);return result;
+  if(publish)store.setLastResolution(result);return result;
  }};
 }
