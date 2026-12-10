@@ -49,7 +49,7 @@ export function projectCatalogueRow(row,family,nominals,revision){
  if(component==='REDUCER')Object.assign(r,{length:read(row,'overallLengthMm'),odMm:read(row,'largeEndOdMm'),reducerSmallOdMm:read(row,'smallEndOdMm'),wallThicknessMm:first(row,['largeEndWallMm','largeEndWallThicknessMm','wallMm']),reducerSmallWallThicknessMm:first(row,['smallEndWallMm','smallEndWallThicknessMm'])});
  if(component==='FLANGE')Object.assign(r,{length:subtype==='BLIND'?first(row,['blindThicknessMm','flangeThicknessMm']):read(row,'wnLengthMm'),flangeOdMm:read(row,'flangeOdMm'),flangeThicknessMm:read(row,'flangeThicknessMm'),flangeBoltCircleMm:read(row,'pcdMm'),flangeBoltCount:read(row,'boltCount'),flangeBoreMm:read(row,'boreMm'),flangeBoltHoleMm:read(row,'boltHoleMm')});
  if(component==='VALVE'){
-  const face=r.facing==='RF'?['faceToFaceRfMm','faceToFaceMm']:r.facing==='RTJ'?['faceToFaceRtjMm','faceToFaceMm']:r.endType==='BW'?['buttWeldLengthMm','faceToFaceMm']:['faceToFaceMm'];
+  const face=r.endType==='BW'?['buttWeldLengthMm','faceToFaceMm']:r.facing==='RF'?['faceToFaceRfMm','faceToFaceMm']:r.facing==='RTJ'?['faceToFaceRtjMm','faceToFaceMm']:['faceToFaceMm'];
   r.faceToFaceMm=first(row,face);r.length=r.faceToFaceMm;
   r.valveBoreMm=read(row,'boreMm');
  }
@@ -59,7 +59,7 @@ export function projectCatalogueRow(row,family,nominals,revision){
  if(component==='REDUCER')Object.assign(fields,{odMm:['largeEndOdMm'],wallThicknessMm:['largeEndWallMm','largeEndWallThicknessMm','wallMm'],reducerSmallOdMm:['smallEndOdMm'],reducerSmallWallThicknessMm:['smallEndWallMm','smallEndWallThicknessMm'],length:['overallLengthMm']});
  if(component==='ELBOW'||component==='TEE')fields.length=['centerToEndMm'];
  if(component==='FLANGE')fields.length=subtype==='BLIND'?['blindThicknessMm','flangeThicknessMm']:['wnLengthMm'];
- if(component==='VALVE')fields.length=fields.faceToFaceMm=r.facing==='RF'?['faceToFaceRfMm','faceToFaceMm']:r.facing==='RTJ'?['faceToFaceRtjMm','faceToFaceMm']:r.endType==='BW'?['buttWeldLengthMm','faceToFaceMm']:['faceToFaceMm'];
+ if(component==='VALVE')fields.length=fields.faceToFaceMm=r.endType==='BW'?['buttWeldLengthMm','faceToFaceMm']:r.facing==='RF'?['faceToFaceRfMm','faceToFaceMm']:r.facing==='RTJ'?['faceToFaceRtjMm','faceToFaceMm']:['faceToFaceMm'];
  r.fieldSources={};
  for(const [field,keys] of Object.entries(fields)){
   if(r[field]==null)continue;

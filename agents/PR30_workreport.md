@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | b2532cd43faecfd48f022d7a4e27c9199229d80c (first production batch; follow-up wires existing CI and protected-span check) |
+| Current HEAD | a5232eb14157392ad989c198673e63f27fc24f35 (last executed parent; exact new head from PR metadata) |
 | PR status | Draft OPEN |
-| Current stage | 12 — IR-01 / IR-02 first implementation checkpoint |
+| Current stage | 13 — IR-01/02/03 consolidated implementation |
 | Last completed stage | 11 — 4/4 CI; 684/684 tests; 24 connected exchanges; 6 glTF validations; 24 designer workflows |
-| Engineering status | Orthogonal span-fit and PCF identity corrections implemented; exact-head CI and full IR-01/02 scope pending |
-| Exact next action | Implement constrained geometry and portable topology corrections; run exact-head verification; no merge |
+| Engineering status | Previous 3/4 workflows, Linux 239/240; IR01 constraint tests passed, IR02 adapter-path regression corrected. All three packages authorized; new CI pending |
+| Exact next action | Reconcile exact-head CI and remaining external reader / performance results; no merge |
 ### Handover in 60 seconds
-Owner authorized IR-01/02. First production batch b2532cd43faecfd48f022d7a4e27c9199229d80c: constrained orthogonal pipe spans and PCF connection identity implemented; 5/5 isolated solver checks, six integrated tests added, existing runtime workflow wiring corrected in this follow-up. Exact new CI pending. Remaining: source authority, arbitrary oblique spans, full complex native matrix and independent readers. No merge. Exact next action: inspect current head and CI, continue IR-01/02.
+Owner authorized all three packages. Parent a5232eb14157392ad989c198673e63f27fc24f35 exact run 48517424553: Linux 239/240, Windows pass, 3/4 workflows. Four constrained geometry tests passed; PCF link test bypassed normalized-to-generic adapter. Stage 13 corrects test adapter; adds real source traces, explicit reducer OD authority, actual orthogonal closed-loop transaction, six distinct native models x four formats, independent DXF pipe volumes and same-host paired file-worker byte transfer. Source CSV to upstream pack 18/18 independently compared; projected UI and full CI pending. No fabricated source dimensions; no merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -159,3 +159,14 @@ Mission: preserve equipment constraints and explicit engineering topology while 
 Exact isolated solver function checks: 5/5 passed in JS execution. These are not integrated product runs. Added 3 reducer integration cases, 2 PCF topology cases, 1 loop constraint case for repository CI. Current production revision to be recorded from actual commit after publication. Prior 684 tests not evidence for changed code. No merge. Next: reconcile exact-head CI and execute remaining IR-01/02 source/native matrix before IR-03.
 
 Stage 12 follow-up: wire engineering-ir12-constraints-native.smoke.mjs into existing Linux runtime regression, not a new workflow or qualification gate. Protected spans also trigger constrained fit. First batch b2532cd43faecfd48f022d7a4e27c9199229d80c; this follow-up supersedes it for CI evidence. Current exact SHA is obtained from PR metadata. No full native matrix or original source audit claimed.
+
+
+## Stage 13 — all three IR packages authorized
+Owner: "ok do 3". Parent exact a5232eb14157392ad989c198673e63f27fc24f35, Linux job 149051023449 239/240, Windows 149051023125 success, three workflows pass; failed test fed normalized PCF directly to pcfComponentsToCeg instead of production toGenericComponent adapter. Corrected test without weakening assertion. Source CSV independently read at upstream 85e2c1ae0c49703ebbe3e23ae42942852d24ba7d: 18/18 original cells equal normalized pack values, six types and seven records, six CSVs. Actual reducer source 89mm vs pipe OD 88.9mm, explicit mating OD choice preserves prior field provenance; wall choice independent. Add actual two-reducer closed-loop transaction and six distinct native model fixtures (24 exchanges), GLB validator, independent ezdxf tube-volume/watertight checks, two portable reopen checks. UXML external dialect, PCF external engineering reader, fitting solids and undo in complex fixtures not yet verified. Existing text export retained; new worker transferable ArrayBuffer used by UI publication; 30 same-host paired text/byte Blob trials with SHA256 equality and 360 prior interaction pattern; main renderer probes include measurement allocations; worker/GPU memory not measured. Windows runtime timeout raised to accommodate paired trials; no new product gates. Tests wired into existing CI. No performance or integrated correctness claim before exact run.
+| ID | Status | Finding and action |
+|---|---|---|
+| ISS-IR13-01 | IMPLEMENTED | Test adapter mismatch corrected; full PCF identity test pending |
+| IMP-IR13-02 | IMPLEMENTED | Explicit mating OD source choice and original field provenance; BW valve dimension precedence |
+| IMP-IR13-03 | IMPLEMENTED | Actual orthogonal loop transaction, 24 native exchanges and independent DXF pipe volume fixtures |
+| IMP-IR13-04 | IMPLEMENTED | Transferable byte file publication via existing I/O pool and 30 paired comparisons |
+| RISK-IR13-05 | INVESTIGATING | External UXML/PCF consumer and fitting solid fidelity, full memory, oblique constraints remain unverified |

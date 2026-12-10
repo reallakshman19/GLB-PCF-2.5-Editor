@@ -92,6 +92,9 @@ export class EngineeringProjectClient{
  }
  retry(){this.failed=false;this.schedule();}
  async export(kind,snapshot){try{return await this.request('export',{kind,snapshot});}catch{const {serializeEngineeringExport}=await import('../../formats/engineering/export-snapshot.js');return serializeEngineeringExport(kind,snapshot);}}
+ // Transferable bytes are the file-publication path; the text API remains for parsers.
+ async exportFile(kind,snapshot){try{return await this.ioPool.run('exportFile',{kind,snapshot});}catch(e){const {serializeEngineeringExport}=await import('../../formats/engineering/export-snapshot.js'),{text,...metadata}=serializeEngineeringExport(kind,snapshot);return {...metadata,bytes:new TextEncoder().encode(text).buffer,warning:metadata.warning+'; file worker unavailable, encoded locally: '+e.message};}}
+
  // Transfer an owned copy, keeping the caller's original bytes for a
  // warning-bearing local retry if the file worker is unavailable.
  async embedGlb(buffer,state){

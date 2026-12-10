@@ -445,6 +445,7 @@ try{
  const {runConcurrentRecovery,runMeshAssetRecovery}=await import('./engineering-b4-recovery-browser.mjs');console.log('D02_MESH_ASSET_RECOVERY '+JSON.stringify(await runMeshAssetRecovery(page)));console.log('B4_CONCURRENT_RECOVERY '+JSON.stringify(await runConcurrentRecovery(context,address)));
  const {runBatchCApplication}=await import('./engineering-batch-c-browser.mjs');console.log('C04_LIVE_UI '+JSON.stringify(await runBatchCApplication(context,address)));
  const {runConnectedNativeExchange}=await import('./engineering-connected-native-browser.mjs');console.log('CONNECTED_NATIVE '+JSON.stringify(await runConnectedNativeExchange(page)));
+ const {runIndustrialNativeExchange}=await import('./engineering-ir13-industrial-browser.mjs');console.log('IR13_INDUSTRIAL_SUMMARY '+JSON.stringify(await runIndustrialNativeExchange(page)));
  const {runFullApplicationScale}=await import('./engineering-b4-full-scale.mjs');console.log('B4_FULL_SCALE '+JSON.stringify(await runFullApplicationScale(context,address)));
  const {runMixedApplicationScale}=await import('./engineering-c07-mixed-scale.mjs');console.log('C07_MIXED_SUMMARY '+JSON.stringify(await runMixedApplicationScale(context,address)));
  await context.close();

@@ -14,3 +14,12 @@ export function useMatchingPipeEndWalls(row){
  for(const [key,end] of [['wallThicknessMm',row.matingPipeEnds?.inlet],['reducerSmallWallThicknessMm',row.matingPipeEnds?.outlet]])if(r[key]==null&&end?.wallThicknessMm>0&&end.source){r[key]=end.wallThicknessMm;r.fieldSources[key]={...end.fieldSources?.wallThicknessMm,recordId:end.id,source:end.source,sourceRow:end.sourceRow,revision:end.revision,basis:'DESIGNER_SELECTED_MATCHING_PIPE_END_WALL'};}
  return r;
 }
+
+// Explicit designer decision: mating geometry, not an amendment of manufacturing dimensions.
+export function useMatchingPipeEndOds(row){
+ const r={...row,fieldSources:{...row.fieldSources}};
+ for(const [key,end] of [['odMm',row.matingPipeEnds?.inlet],['reducerSmallOdMm',row.matingPipeEnds?.outlet]]){
+  if(!(end?.odMm>0)||!end.source||!end.fieldSources?.odMm||r[key]===end.odMm)continue;
+  r.fieldSources[key]={...end.fieldSources.odMm,recordId:end.id,source:end.source,sourceRow:end.sourceRow,revision:end.revision,basis:'DESIGNER_SELECTED_MATCHING_PIPE_END_OD',previousFittingSource:r.fieldSources[key]??null,previousFittingValue:r[key]??null};r[key]=end.odMm;
+ }return r;
+}
