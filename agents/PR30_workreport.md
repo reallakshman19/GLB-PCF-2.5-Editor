@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | aa54dc346b3d96dc3a9fec164a7cf19a386fb5b5 (code/test candidate; report-only descendant follows) |
+| Current HEAD | 457cb35bdfbe16628facff4289263ef2f37c59f8 (tested code; report-only descendant follows) |
 | PR status | Draft OPEN |
-| Current stage | 8 — CAT-05/06/07 component semantics, connected exchange and scale |
-| Last completed stage | 7 — contract, local replacement, integrated verification |
-| Engineering status | 571/571 Linux tests, 64/64 designer and 24/24 native exchange Windows cases, 30/30 scalability cases; dedicated physical semantics remain open |
-| Exact next action | Correct source-backed bend trim, explicit closure and topology/MTO consistency; test and prepare fresh IR |
+| Current stage | 8 — CAT-05/06/07 bounded implementation validated; OnBoard IR II prepared |
+| Last completed stage | 8 — 43 new module/connected regressions and full-app scale extension |
+| Engineering status | 614/614 Linux; 88/88 named Windows designer/isolated exchange; 30/30 command scale; 3 full-app sizes; broader physical and native connected exchange work open |
+| Exact next action | Owner supplies Stage 1 cold document to new reviewer; record native Stage 1 before disclosing Stage 2 evidence; no merge |
 ### Handover in 60 seconds
-Owner authorized the next three selected tasks. Restored 13 numeric fields and one valve profile; direct 29/29 numeric and 1/1 profile roundtrips. Local opt-in fixed inlet/centre/outlet placement verified, preserves protected spans/supports with explicit unresolved warnings. Exact aa54dc3: 571/571 Linux, 64/64 designer + 24/24 native exchange Windows, 30/30 scale cases, all four workflows success. Highest remaining risk: dedicated elbow/reducer/blind physical topology and incomplete source dimensions; DXF witness only native centreline/point, GLB native mesh bounds not solid certification. Next component-specific physical closure, then mixed-model exchange and measured designer scale. No merge. Reviewer now contributor, verification is self-review.
+Owner authorized CAT-05/06/07, then OnBoard IR. Source elbow validation, explicit blind inlet closure, separate physical MTO identity, connected topology and 100k full-app workload implemented. Exact 457cb35: 614/614 Linux, 64/64 designer + 24/24 isolated exchange Windows, 30/30 command scale, all 4 workflows successful. New 18+25 cases passed. Highest remaining risk: real source dimensions and physical topology for eccentric reducer, legacy bend, blind import; 24 connected checks cover PCF, DXF, portable project and MTO, not four-format native connected matrix; no full pick/replace/export P95/memory proof. Cold assignment and separate Owner evidence prepared. No merge or independent signoff.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -28,6 +28,11 @@ Protect correct component physical sizes and connections while reducing designer
 | Native format witnesses | P1 | VALIDATED | 7 | 24/24 exact-head browser; bounded assertions |
 | Command/renderer scalability | P1 | VALIDATED | 7 | 30/30 command cases; 10k/50k/100k projection/load/hydration |
 | Dedicated component semantics | P0 | ACCEPTED | Follow-up | Elbow/reducer/blind topology; incomplete source geometry |
+| Source elbow checks and blind closure | P0 | VALIDATED | 8 | 18/18 module/source cases; actual worker/UI action not fully isolated |
+| Connected topology and MTO | P0 | VALIDATED | 8 | 25/25 two-pipe model/quantity cases, detailed CSV fields implemented |
+| Full-app scale | P1 | VALIDATED | 8 | 10k/50k/100k loading, four edits, history, search, project roundtrip |
+| Remaining native connected exchange / physical completion | P0 | ACCEPTED | Follow-up | independent IR and dedicated geometry work |
+| OnBoard IR II | P0 | ACCEPTED | 9 | cold and coordinator documents prepared; not dispatched |
 ## 3. Engineering Item Register
 | ID | Type | Priority | Status | Summary | Current PR? |
 |---|---|---|---|---|---|
@@ -55,6 +60,11 @@ Protect correct component physical sizes and connections while reducing designer
 | RISK-021 | risk | P0 | VALIDATED | local span correction and mismatch/linked/short/noncollinear unresolved handling verified; dedicated fitting topology remains follow-up | Yes |
 | RISK-022 | risk | P0 | VALIDATED | no model mutation on preview; single in-flight preview; scoped worker | Yes |
 | ISS-023 | defect | P1 | IMPLEMENTED | WN alias substring matched UNKNOWN; whole-token correction at 0ebc54c, runtime passed | Yes |
+| ISS-024 | defect | P0 | VALIDATED | source-backed elbow tangent, angle and protection checks; legacy/manual route remains open | Yes |
+| RISK-025 | risk | P0 | VALIDATED | explicit one-port blind closure module; downstream retained; native consumer semantics not fully verified | Yes |
+| RISK-026 | risk | P1 | VALIDATED | detailed MTO distinguishes rating/facing/end/source revision/placement; nominal summary remains aggregate | Yes |
+| RISK-027 | risk | P0 | INVESTIGATING | native PCF/DXF two-pipe witnesses and portable project/MTO passed; connected UXML/GLB/external readers remain open | Follow-up |
+| IMP-028 | improvement | P1 | IMPLEMENTED | 100k full-app load/edit/history/search/save recovery; pick/replace/export and p95/memory matrix pending | Yes |
 ## 4. Planned falsifiers
 Critical: wrong size/rating; missing schedule/ambiguous record; wrong branch/end/angle. General: no match retains suggestions without dimensions; exact match remains stable and cache updates on data replacement. Runtime and cross-view tests pending.
 ## 5. Stage log
@@ -97,3 +107,6 @@ Next 1: component-specific physical completion, 6 families / 18 geometry-source 
 
 ### Stage 8 — engineering intent before implementation
 Owner: ok do, then plan for onboard-ir. Starting head ff2338df1e4ae0274eb3092c058f951b95e7cd77. Reconcile CAT-05/06/07 with measured Stage 7. Findings: ISS-024 auto bend clips catalogue tangent and can cut zero-length spans; RISK-025 blind flange two-ended representation conflicts with closure; RISK-026 physical inventory groups omit rating/facing/source identity; RISK-027 PCF/UXML topology must preserve explicit incidence rather than coordinate coincidence; IMP-028 representative scale workflows need actual actions and not only renderer throughput. Prefer existing route commands, topology, MTO and test harness, no rewrite. Preserve editable warning paths, no invented source dimensions. Explicit blind closure only; no silent downstream cut. Scope remaining reducer network relocation and native external interoperability honestly. New independent reviewer must receive baseline and original sources first, then candidate and evidence only after Stage 1. No merge.
+
+### Stage 8 — exact execution and IR readiness (10 December 2026)
+Owner asked “ok do, then plan for onboard-ir.” Starting head ff2338d; intent cc04a84; production f7326e3; test candidate 457cb35bdfbe16628facff4289263ef2f37c59f8. Source-backed elbow validator prevents clipped catalogue tangents, wrong angle and protected corner changes; legacy/manual path remains. Blind explicit close-inlet uses single authored runIn, dynamic physical back face, preserves downstream and exports PCF native single endpoint with application extension. Missing flange bolt-hole data not inferred from bolt size. MTO physical rows and CSV include rating, facing, end type, catalogue record/revision/placement. Exact Linux job 148984854907: 164/164 first suite (18 CAT05 +25 CAT06 new tests), 388/388 runtime, 62/62 solid geometry = 614/614, independent DXF mesh step success, 30/30 command scalability. Windows job 148984855442: 64/64 designer and 24/24 isolated native exchange repeated. All 4 workflows successful. https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48497963201 . Three critical falsifiers: source elbow wrong angle/short/linked span remains unresolved; blind single port and original downstream maintained, missing/thick/size mismatch stays unresolved; explicitly linked vs coincident disconnected two-pipe PCF topology distinct. Two general falsifiers: blind physical face follows rotated inlet; independently calculated mass and length/portable connection recovery agree. All 5 supported at module/connected-fixture scope; real UI closure and independent native readers not yet isolated. Actual full-app Windows: 10k/50k/100k 2D load 102.6/313.4/587 ms, 3D switch/load 37.4/96.7/157.6 ms, warm 137.6/263.5/449.1 ms, catalogue search 61/50.1/42.9 ms, project serialize/reparse 9.5/32.4/65 ms, bytes 929298/4673698/9354198; max observed edit commit 10.9/15.1/17.8 ms, max published frame 41.3/43.9/113 ms (four samples each, not reliable p95). Mixed 100k and 500k completed. CAT06 24 connected checks are six two-pipe cases × PCF, DXF, project recovery, MTO, NOT four native formats; isolated earlier four-format matrix repeated. Reducer dedicated eccentric replacement and ASME material grade authority, legacy manual path, full connected UXML/GLB, source physical certification and actual pick/replace/export/memory remain open; no release claim. No merge. Cold stage 1: https://docs.google.com/document/d/1ztombQgz5kM8MrT1ZJ7UVf9aD3lbZOzIbORG8hG1FYE/edit ; Owner-only withheld Stage 2: https://docs.google.com/document/d/1Hz8PvkAA7Xl9in2urfaV6AspCVKu5OuIW01TJKVCWD8/edit . Do not disclose candidate or producer evidence to reviewer before recorded Stage 1. IR PREPARED, not dispatched or executed. Next three: (1) new IR Stage 1, 30 identity/18 source geometry/5 falsifiers (2) Stage 2, exact candidate and 24 connected-native cases plus 3 model sizes/24 workflows; (3) Owner MCDA reconcile and prioritize reducer/source authority, external formats and performance fixes. No merge without Approved.
