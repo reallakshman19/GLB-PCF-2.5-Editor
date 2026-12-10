@@ -30,7 +30,7 @@ jobs:
           path: .pcd-upstream
           persist-credentials: false
       - run: node tools/sync-pcd-catalogue.mjs .pcd-upstream
-      - run: node --test tests/engineering-cat01-source.smoke.mjs tests/engineering-cat03-placement.smoke.mjs tests/engineering-ir-contract.smoke.mjs tests/engineering-ir-replacement.smoke.mjs tests/engineering-cat05-physical.smoke.mjs tests/engineering-cat06-connected.smoke.mjs tests/engineering-cat09-physical.smoke.mjs
+      - run: node --test tests/engineering-cat01-source.smoke.mjs tests/engineering-cat03-placement.smoke.mjs tests/engineering-ir-contract.smoke.mjs tests/engineering-ir-replacement.smoke.mjs tests/engineering-cat05-physical.smoke.mjs tests/engineering-cat06-connected.smoke.mjs tests/engineering-cat09-physical.smoke.mjs tests/engineering-cat10-authority.smoke.mjs
       - run: node --test tests/engineering-runtime.smoke.mjs tests/engineering-attachments.smoke.mjs tests/engineering-r04.smoke.mjs tests/engineering-project.smoke.mjs tests/engineering-r06.smoke.mjs tests/engineering-r07.smoke.mjs tests/engineering-r08.smoke.mjs tests/engineering-r10.smoke.mjs tests/engineering-batch-a.smoke.mjs tests/engineering-cat01-resolver.smoke.mjs
 
       - name: Independent DXF physical mesh roundtrip
