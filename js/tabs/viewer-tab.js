@@ -12,7 +12,7 @@ import { renderPanel, clearPanel } from '../ui/component-panel.js';
 import { appendEngineeringPropertyEditor } from '../ui/engineering-property-editor.js';
 import { appendEngineeringAttachmentEditor } from '../ui/engineering-attachment-editor.js';
 import { exportToDXF, exportCegToDXF } from '../glb/exportToDXF.js';
-import { uxmlToCeg, looksLikeUxml, exportModelToUXML, pcfToUxmlCeg } from '../../formats/uxml/ceg-uxml-bridge.js';
+import { uxmlToCegWithCatalogue, looksLikeUxml, exportModelToUXML, pcfToUxmlCeg } from '../../formats/uxml/ceg-uxml-bridge.js';
 import { getActiveDomain } from '../../core/domain-registry.js';
 import { emit } from '../../core/event-bus.js';
 import { appLogger } from '../debug/logger.js';
@@ -149,7 +149,7 @@ async function openTextModel(textOrBytes, sourceName = 'text-model') {
     _cad.session?.clear?.();
     let components;
     if (isUxml) {
-      const result = uxmlToCeg(text, { name: sourceName });
+      const result = await uxmlToCegWithCatalogue(text, { name: sourceName },_masterDbResolver);
       components = result.components;
       _cegGraph  = result.ceg;
       if (typeof window !== 'undefined') window.__cegGraph = _cegGraph;
