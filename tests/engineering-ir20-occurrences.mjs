@@ -1,0 +1,15 @@
+import {writeFileSync,readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import assert from 'node:assert/strict';
+import {serializeEngineeringExport} from '../formats/engineering/export-snapshot.js';
+import {readEngineeringDxfProject} from '../formats/dxf/engineering-project-record.js';
+const dir=process.argv[2],p=(x,y,z)=>({x,y,z}),model={routes:[],guides:[],connections:[],components:[{id:'tag',type:'ANNOTATION',geometry:{origin:p(100,200,300)},attributes:{text:'TAG-100',dxfTextHeight:20}},{id:'valve',type:'VALVE',geometry:{origin:p(1000,0,100),ep1:p(900,0,100),ep2:p(1100,0,100),odMm:114.3,wallThicknessMm:6.02},attributes:{'CATALOGUE-RECORD-ID':'authored-valve','SIZE':'100'}}]};
+if(process.argv[3]==='verify'){
+ for(const name of ['rewrite','translation','definition','duplicate','rotation','removed']){
+  const result=readEngineeringDxfProject(readFileSync(join(dir,'ir20-'+name+'.dxf'),'utf8'));
+  if(name==='rewrite')assert.deepEqual(result.project?.model,model,result.warnings.join('; '));
+  else if(name==='translation'){assert.ok(result.project,result.warnings.join('; '));const [tag,valve]=result.project.model.components;assert.deepEqual(tag,model.components[0]);assert.deepEqual(valve.geometry.ep1,p(925,50,175));assert.deepEqual(valve.geometry.ep2,p(1125,50,175));assert.equal(valve.attributes['CATALOGUE-RECORD-ID'],'authored-valve');}
+  else assert.equal(result.project,null,name);
+  console.log('IR20_OCCURRENCE '+JSON.stringify({name,result:'PASS'}));
+ }
+}else{const result=serializeEngineeringExport('dxf',{model,policy:{exportDxfOccurrenceBlocks:1,exportDxfFittingMeshes:0}});assert.equal(result.metrics.projectMetadata,1);assert.deepEqual(readEngineeringDxfProject(result.text).project?.model,model);writeFileSync(join(dir,'ir20-original.dxf'),result.text);}

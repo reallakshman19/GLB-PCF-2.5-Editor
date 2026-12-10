@@ -1,3 +1,4 @@
+import {zero} from './engineering-occurrence-blocks.js';
 import {DxfDocumentParser} from './parser/dxf-document-parser.js';
 // Accidental-change witness, not authentication. Stable across exact
 // numerical reserialization and entity order; no rounding of coordinates.
@@ -6,10 +7,11 @@ export function drawingWitness(s){
  for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c;}
  return s.length+':'+(a>>>0).toString(16)+':'+(b>>>0).toString(16);
 }
-export function nativeDrawingWitness(doc){
+export function nativeDrawingWitness(doc,occurrences=[]){
  if(doc.diagnostics.some(d=>d.severity==='error')||doc.units.insunits!==4)return null;
- const hashes=[];
- for(const e of doc.entities){
+ const hashes=[],mapped=new Set(occurrences.map(row=>row[1])),seen=new Set();
+ if(mapped.size!==occurrences.length)return null;
+ function entityHash(e){
   if(e.space!=='model'||!['LINE','MESH','ARC','CIRCLE','POINT','TEXT','POLYLINE','LWPOLYLINE'].includes(e.type))return null;
   const a=e.attributes||{},g=e.geometry;
   if(e.type==='MESH'&&(a.meshPayloadError||a.meshTail?.some(t=>t.code!==90||Number(t.value)!==0)))return null;
@@ -25,15 +27,24 @@ export function nativeDrawingWitness(doc){
   if(e.type==='POLYLINE')geometry={...g,vertices:g.vertices.map(({handle,rawTags,sourceEntityId,...v})=>v)};
   // Default TEXT alignment is not used for baseline-left justification.
   if(e.type==='TEXT'&&!a.horizJust&&!a.vertJust)geometry={...g,alignmentPoint:null};
-  hashes.push(drawingWitness(JSON.stringify([e.type,e.layerId,e.style,geometry,attrs])));
+  return drawingWitness(JSON.stringify([e.type,e.layerId,e.style,geometry,attrs]));
  }
+ for(const e of doc.entities){
+  if(e.type==='INSERT'){
+   const a=e.attributes,g=e.geometry,name=a.blockName,block=doc.getBlock(name);
+   if(e.space!=='model'||!mapped.has(name)||seen.has(name)||!block||block.flags||block.basePoint.x||block.basePoint.y||block.basePoint.z||a.attribs?.length||a.rows!==1||a.columns!==1||a.rowSpacing||a.columnSpacing||g.rotation||g.scale.x!==1||g.scale.y!==1||g.scale.z!==1||g.extrusion.x||g.extrusion.y||g.extrusion.z!==1)return null;
+   const body=block.entities.map(entityHash);if(!body.length||body.some(x=>!x))return null;seen.add(name);
+   hashes.push(drawingWitness(JSON.stringify([e.type,name,e.layerId,e.style,{...g,insertionPoint:zero},block.layerId,body.sort()])));
+  }else{const h=entityHash(e);if(!h)return null;hashes.push(h);}
+ }
+ if(seen.size!==mapped.size)return null;
  // Only explicitly decoded supported geometry is included in this equivalence
  // policy; unknown or additional entities never disappear into a restore.
  if(!hashes.length)return null;
  return drawingWitness(JSON.stringify([doc.units.insunits,hashes.sort()]));
 }
-export function witnessGeneratedDrawing(drawing){
- return nativeDrawingWitness(DxfDocumentParser.parse(drawing+'0\nEOF\n'));
+export function witnessGeneratedDrawing(drawing,occurrences=[]){
+ return nativeDrawingWitness(DxfDocumentParser.parse(drawing+'0\nEOF\n'),occurrences);
 }
 export function readNativeProjectEnvelope(doc,key){
  const links=[];

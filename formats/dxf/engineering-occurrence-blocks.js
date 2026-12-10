@@ -1,0 +1,39 @@
+// Explicitly opt-in generated occurrences, not guessed identities from
+// third-party block names. Only unbound standalone valve/annotation records.
+export const zero=Object.freeze({x:0,y:0,z:0});
+const points=['origin','ep1','ep2','cp','bp'];
+const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
+export function eligibleOccurrences(snapshot){
+ const out=new Map();if(snapshot.policy?.exportDxfOccurrenceBlocks!==1||snapshot.sourceGraph||snapshot.sourceComponents?.length||snapshot.model?.reference)return out;
+ for(const c of snapshot.model?.components||[]){
+  const a=c.attributes||{},m=c.metadata||{},g=c.geometry||{};
+  if(!['VALVE','ANNOTATION'].includes(c.type)||a.ROUTE_ID||a.ENGINEERING_ATTACHMENT_ID||m.source?.routeId||m.portRefs||m.ports||m.attachment||m.squarePos||m.circleCoord||!finite(g.origin))continue;
+  if(c.type==='VALVE'&&(!finite(g.ep1)||!finite(g.ep2)))continue;
+  out.set(c.id,'GLBPCF_OCC_'+(out.size+1));
+ }
+ return out;
+}
+export function appendOccurrenceBlock(lines,start,blocks,name,layer){
+ const body=lines.splice(start);if(!body.length)return false;
+ blocks.push('0','BLOCK','8','0','2',name,'70','0','10','0','20','0','30','0','3',name,...body,'0','ENDBLK','8','0');
+ lines.push('0','INSERT','8',layer,'2',name,'10','0','20','0','30','0');return true;
+}
+export function applyOccurrenceTranslations(project,doc,mapping){
+ const shifts=new Map(),ids=new Set();
+ for(const [id,name] of mapping){
+  if(ids.has(id))throw Error('Duplicate engineering occurrence identity');ids.add(id);
+  const rows=doc.entities.filter(e=>e.type==='INSERT'&&e.attributes.blockName===name);
+  if(rows.length!==1||!finite(rows[0].geometry.insertionPoint))throw Error('Occurrence missing or ambiguous');
+  shifts.set(id,rows[0].geometry.insertionPoint);
+ }
+ const found=new Set();
+ const components=project.model.components.map(c=>{
+  const delta=shifts.get(c.id);if(!delta)return c;found.add(c.id);
+  if(!['ANNOTATION','VALVE'].includes(c.type))throw Error('Occurrence type unsupported');
+  if(!delta.x&&!delta.y&&!delta.z)return c;
+  const g={...c.geometry};for(const k of points)if(finite(g[k]))g[k]={...g[k],x:g[k].x+delta.x,y:g[k].y+delta.y,z:g[k].z+delta.z};
+  return {...c,geometry:g};
+ });
+ if(found.size!==shifts.size)throw Error('Mapped engineering occurrence no longer exists');
+ return {...project,model:{...project.model,components}};
+}

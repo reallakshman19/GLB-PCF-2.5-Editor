@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | 391e4a6a4d1711ef44d19c91c1e83f035ff2be40 (verified parent; new candidate follows PR metadata) |
+| Current HEAD | 74e94c4e4295fc0aa15899f88dd40cd832c46859 (verified parent; new candidate follows PR metadata) |
 | PR status | Draft OPEN |
-| Current stage | 19 — derived datum continuity, additional native DXF equivalence and mixed full-app memory |
-| Last completed stage | 18 — 4/4 CI, 754/754 Linux, 76 designer, 12 external rewrite, 6 branch-loop samples |
-| Engineering status | Stage19 implementation; integrated candidate verification pending |
-| Exact next action | Verify datum split/trim, six native entity rewrite/alteration cases and full application mixed-topology performance; no merge |
+| Current stage | 20 — connected datum, explicitly mapped native occurrence blocks, indexed draft picking |
+| Last completed stage | 19 — 4/4 CI, 757/757 Linux, 76 designer, 24 exchanges, 30 pairs, 360 interactions, 12 memory samples |
+| Engineering status | Stage20 implementation; exact-head integrated verification and authorized independent review pending |
+| Exact next action | Verify three connected datum cases, six external occurrence cases, indexed draft pick parity and mixed app timings; onboard independent reviewer on pinned candidate; no merge |
 ### Handover in 60 seconds
-Stage18 exact d176a66: 4/4 workflows, 754/754 Linux, 76/76 designer incl 12 datum UI, 24/24 native, 3/3 actual worker formats, 2/2 DXF UI opens, 12/12 external rewrite/alteration and six branch-loop samples. Stage19 propagates unknown datum through derived nodes and fitting projection, extends supported native equivalence to ARC/CIRCLE/TEXT/POINT/ordinary polylines, adds actual mixed-model app measurements and OS process memory sampling. Highest risk: full-app mixed load and export cost, nontrivial CAD geometry edits still require authoritative association. No merge.
+Stage19 exact 74e94c4: 4/4 workflows, 757/757 Linux, 76 designer, 24 exchanges, 3 worker formats, 2 UI reopens, 30 paired/360 interactions and 12 OS memory samples. 100k mixed P95 pick 83.4ms, replacement 618.3ms, GPU process 2.22GB sampled working set (not VRAM). Stage20 applies existing BVH to draft roots, adds explicit co-located datum resolution and opt-in standalone occurrence BLOCK/INSERT translation. Highest risk: wider topology edit mapping, replacement publication and large scene memory. Owner authorized onboarding fresh IR after this batch; no merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -55,6 +55,10 @@ Protect correct component physical sizes and connections while reducing designer
 | Stage19 datum split and trim | P0 | IMPLEMENTED | 19 | Derived point provenance and fitting projection; three network tests authored |
 | Stage19 native entity equivalence | P0 | IMPLEMENTED | 19 | Existing native codecs, six independently resaved/changed cases authored |
 | Stage19 mixed browser workload | P1 | IMPLEMENTED | 19 | Existing 30 paired/360 interaction runner with connected branches/loops and process memory |
+
+| Stage20 connected datum | P0 | IMPLEMENTED | 20 | Explicit coincident links; three tests authored |
+| Stage20 native occurrence blocks | P0 | IMPLEMENTED | 20 | Opt-in standalone annotation/valve exact block witness and translation; six external cases authored |
+| Stage20 indexed draft picking | P1 | IMPLEMENTED | 20 | Reuse existing broad phase, exact hit parity tests and existing mixed workload |
 
 ## 3. Engineering Item Register
 | ID | Type | Priority | Status | Summary | Current PR? |
@@ -252,3 +256,13 @@ Stage18 d176a66 exact 4/4 workflows; Windows 149148327857: 76/76 designer incl 1
 Falsifiers: derived datum lost through split or fitting; changed ARC/TEXT/POLYLINE accepted as unchanged; explicit datum contaminated; general 3 harmless independent rewrites and mixed workload topology/export preservation. Candidate verification pending. Existing WBS retained, no merge, no independent acceptance.
 
 Stage19 initial Linux job 149154837733: 288+388=676/676 core incl three datum networks. Independent ARC and TEXT harmless save and deliberate modification cases passed. POLYLINE harmless save failed. Local ezdxf 1.4.4 reproduced native handle reassignment with identical vertex XYZ and flags. DxfDocument.adoptEntity attaches sourceEntityId (doc-specific identity) to each classic polyline vertex; exclude exactly that field from canonical geometry in addition to handles/raw tags. No coordinate tolerance or dropped physical fields. Browser profiling also samples dedicated-worker heap only if available plus WebGL resource counts; OS GPU process working set is not VRAM. Exact corrected candidate execution pending.
+
+## Stage 20 — Owner: complete 3, then onboard-ir
+Stage19 verified parent 74e94c4, 4/4 workflows, 757/757 Linux, 76/76 UI, 24/24 native, 3 actual workers, 2 reopens, 30 pairs and 360 interactions, 12 OS process samples. P95 mixed pick 6.5/40.1/83.4ms; replacement 20.9/364.1/618.3ms; 100k main heap 1.361GB, GPU process working set 2.219GB, not VRAM, dedicated-worker heap unavailable. https://docs.google.com/document/d/1iyt5e8jAKG-3vMW-84t9rQblF573KvGQfTV6XHqL-QQ/edit .
+| ID | Status | Action |
+|---|---|---|
+| ISS-IR20-01 | IMPLEMENTED | Explicit co-located cross-route link can transfer newly resolved datum, including zero displacement, never via inferred coincident nodes or noncoincident fitting ports. Tests for direct/transitive and unlinked/noncoincident cases. |
+| IMP-IR20-02 | IMPLEMENTED | Configurable native occurrence BLOCK/INSERT mode for detached authored valve/annotation without route/port binding. Block name mapping to exact model ID; unchanged definition and only translation permitted, payload/mapping witness, one instance per identity, no fabricated geometry. Changed block/duplicate/rotation/removed occurrence ordinary CAD; no arbitrary connected fitting edit mapping. |
+| IMP-IR20-03 | IMPLEMENTED | Existing spatial ray index for stable draft component roots, retain group transform fallback and exact Three raycast ordering; measured bottleneck pick. No claimed improvement before exact browser results. |
+| RISK-IR20-04 | INVESTIGATING | Replacement publication 618ms P95, GPU/renderer memory and full native CAD arbitrary edit coverage remain. Dedicated worker memory unavailable; actual VRAM unknown. |
+Falsifiers authored: known datum propagation only through explicit co-located links, edited native block geometry/rotation/duplicate cannot restore stale model, indexed picks equal full scan including removal and translated group fallback. General: harmless external save and translation preserves exact occurrence, mixed model regressions. Independent IR requested; fresh agent must receive cold baseline and later coordinator evidence, self-review not acceptance. No merge.
