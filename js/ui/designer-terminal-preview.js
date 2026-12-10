@@ -1,4 +1,4 @@
-// Draw two orthographic views from actual prepared physical port records.
+// Draw three orthographic views from actual prepared physical port records.
 import {routeNode,routeDependencies} from '../../core/engineering/route-dependencies.js';
 export function physicalTerminalPreview(before,result,routeId){
  const route=result.routes?.find(r=>r.id===routeId);if(!route)return [];
@@ -14,14 +14,14 @@ export function physicalTerminalPreview(before,result,routeId){
 export function renderTerminalPreview(container,rows){
  container.replaceChildren();if(!rows.length)return;
  const ns='http://www.w3.org/2000/svg';
- const pts=rows.flatMap(r=>r.points),bounds={x:[Infinity,-Infinity],y:[Infinity,-Infinity],z:[Infinity,-Infinity]};
- for(const p of pts)for(const k of ['x','y','z']){bounds[k][0]=Math.min(bounds[k][0],p[k]);bounds[k][1]=Math.max(bounds[k][1],p[k]);}
+ const bounds={x:[Infinity,-Infinity],y:[Infinity,-Infinity],z:[Infinity,-Infinity]};
+ for(const row of rows)for(const p of row.points)for(const k of ['x','y','z']){bounds[k][0]=Math.min(bounds[k][0],p[k]);bounds[k][1]=Math.max(bounds[k][1],p[k]);}
  const span=k=>Math.max(bounds[k][1]-bounds[k][0],1),scale=Math.min(300/span('x'),120/span('y'),120/span('z'));
  for(const [label,horizontal,vertical] of [['Plan XY','x','y'],['Elevation XZ','x','z'],['Elevation YZ','y','z']]){
   const caption=document.createElement('p');caption.textContent=label+' — prepared pipe spans and fitting port chords; common scale '+(1/scale).toFixed(3)+' mm / view unit';container.append(caption);
   const svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 320 140');svg.setAttribute('role','img');svg.setAttribute('aria-label',label+' physical routing preview');svg.style.width='100%';
   const xy=p=>[10+(p[horizontal]-bounds[horizontal][0])*scale,130-(p[vertical]-bounds[vertical][0])*scale];
-  for(const row of rows){const l=document.createElementNS(ns,'polyline');l.setAttribute('points',row.points.map(p=>xy(p).join(',')).join(' '));l.setAttribute('fill','none');l.setAttribute('stroke','currentColor');l.setAttribute('stroke-width',row.kind==='pipe'?'2':'3');if(row.kind==='fitting')l.setAttribute('stroke-dasharray','4 3');svg.append(l);}
+  for(const kind of ['pipe','fitting']){const parts=[];for(const row of rows)if(row.kind===kind&&row.points.length){parts.push('M'+row.points.map(p=>xy(p).join(',')).join(' L'));}if(!parts.length)continue;const l=document.createElementNS(ns,'path');l.setAttribute('d',parts.join(' '));l.setAttribute('fill','none');l.setAttribute('stroke','currentColor');l.setAttribute('stroke-width',kind==='pipe'?'2':'3');if(kind==='fitting')l.setAttribute('stroke-dasharray','4 3');svg.append(l);}
   container.append(svg);
  }
 }

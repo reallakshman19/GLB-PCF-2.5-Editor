@@ -21,7 +21,12 @@ function walk(seed,graph,records){
  }return seen;
 }
 function adjacent(r,n,d){const ids=d.incident.get(n.id)||[];if(ids.length!==1)return null;const s=r.segments[d.segments.get(ids[0])];if(s.kind&&s.kind!=='PIPE')return null;const other=routeNode(r,s.from===n.id?s.to:s.from,d);return other?{s,other}:null;}
-export function prepareReducerReplacement({command,originals,components,connections,localConnections}){
+export function prepareReducerReplacement(capture){
+ if(capture.command.payload.placementMode!=='auto')return prepareReducerMode(capture);
+ const attempts=['centre','inlet','outlet'].map(mode=>({mode,result:prepareReducerMode({...capture,command:{...capture.command,payload:{...capture.command.payload,placementMode:mode}}})}));
+ return attempts.find(a=>!a.result.warnings.length)?.result||{...attempts[0].result,warnings:['No feasible reducer placement: '+attempts.map(a=>a.mode+': '+a.result.warnings.join('; ')).join(' | ')]};
+}
+function prepareReducerMode({command,originals,components,connections,localConnections}){
  const records=routeRecords(originals),root=records.get(command.routeId),d=routeDependencies(root),p=command.payload,i=d.attachments.get(p.id),old=root.engineering[i],base=replacePipeFitting(root,{...p,placementMode:'keep'}),record=base.route.engineering[i],v=record.payload;
  const unresolved=reason=>({kind:'network',routes:[{...base.route,engineering:replaceFixedRecords(base.route.engineering,[[i,{...record,geometryStatus:'UNRESOLVED',warning:reason}]])}],components:[],connections,warnings:[reason]});
  if(!old?.ports||old.ports.branch||old.closure)return unresolved('Reducer requires two authored through ports; physical geometry retained');

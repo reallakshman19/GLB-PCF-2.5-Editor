@@ -1,5 +1,6 @@
 import {nozzleBindingWarning} from './authored-nozzle.js';
 import {prepareTerminalConnection,prepareTerminalTrim} from './terminal-route-transaction.js';
+import {prepareConnectedFittingReplacement} from './connected-fitting-replacement.js';
 import {prepareReducerReplacement} from './reducer-replacement-network.js';
 import {prepareMaterialTransaction} from './material-registry.js';
 import {normalizePropertySchema} from './property-schema.js';
@@ -61,14 +62,14 @@ export function captureNetworkTransaction(state,command){
  }else if(command.type==='nodeEdit'){
   const roots=new Set([root,...(command.commands||[]).map(c=>c.payload?.routeId||root)]);ids=new Set();
   for(const id of roots){if(!routeRecords(model.routes).has(id))throw Error('Selected route no longer exists: '+id);for(const rid of indexedNetworkRouteIds(connections,model.components,id))ids.add(rid);}
- }else if(command.type==='replaceReducer'||command.type==='propagatePipeSpec'||command.type==='moveBranch'||command.type==='translate'||command.type==='rotateNetwork'||command.type==='rotateNodes'||command.type==='bulkProperty'||command.type==='copyNetwork')ids=indexedNetworkRouteIds(connections,model.components,root);
+ }else if(command.type==='replaceReducer'||command.type==='replaceConnectedFitting'||command.type==='propagatePipeSpec'||command.type==='moveBranch'||command.type==='translate'||command.type==='rotateNetwork'||command.type==='rotateNodes'||command.type==='bulkProperty'||command.type==='copyNetwork')ids=indexedNetworkRouteIds(connections,model.components,root);
  else if(command.type==='unlink'||command.type==='setProjectDefaults'||command.type==='setPropertySchema'||command.type==='setMaterialRegistry')ids=new Set();
  else throw Error('Unknown network operation');
  const originals=recordsByIds(model.routes,ids);
- if(!originals.some(r=>r.id===root)&&['replaceReducer','propagatePipeSpec','moveBranch','translate','rotateNetwork','rotateNodes','bulkProperty','nodeEdit','copyNetwork'].includes(command.type))throw Error('Selected route no longer exists');
+ if(!originals.some(r=>r.id===root)&&['replaceReducer','replaceConnectedFitting','propagatePipeSpec','moveBranch','translate','rotateNetwork','rotateNodes','bulkProperty','nodeEdit','copyNetwork'].includes(command.type))throw Error('Selected route no longer exists');
  let components=componentRecords(model.components).scoped.collect(ids);
  if(command.type==='routeToPort'&&command.nozzleId){const nozzle=(model.components||[]).find(c=>c.id===command.nozzleId);if(!nozzle)throw Error('Nozzle no longer exists');if(!components.includes(nozzle))components=[...components,nozzle];}
- const localConnections=['replaceReducer','nodeEdit','rotateNodes','moveBranch','propagatePipeSpec'].includes(command.type)?connectionRecords(connections).collect(ids):undefined;
+ const localConnections=['replaceReducer','replaceConnectedFitting','nodeEdit','rotateNodes','moveBranch','propagatePipeSpec'].includes(command.type)?connectionRecords(connections).collect(ids):undefined;
  return {kind:'network',command:structuredClone(command),connections,localConnections,originals,components,specifications,projectDefaults:model.projectDefaults,propertySchema:model.propertySchema,materials:model.materials||empty};
 }
 const shifted=(p,d)=>p&&[p.x,p.y,p.z].every(Number.isFinite)?{...p,x:p.x+d.x,y:p.y+d.y,z:p.z+d.z}:p;
@@ -120,6 +121,7 @@ function prepareNetworkOperation(capture){
   return {kind:'network',routes:[],components:[],connections:connections.filter(l=>l.id!==command.id),warnings:[]};
  }
  if(command.type==='replaceReducer')return {...prepareReducerReplacement(capture),connections};
+ if(command.type==='replaceConnectedFitting')return {...prepareConnectedFittingReplacement(capture),connections};
  if(command.type==='copyNetwork')return copyConnectedNetwork(capture);
  if(command.type==='propagatePipeSpec')return {...propagatePipeSpecification({...capture,connections:capture.localConnections??connections}),connections};
  if(command.type==='moveBranch')return {...translateBranch({...capture,connections:capture.localConnections??connections}),connections};
@@ -170,7 +172,7 @@ export function mergeNetworkTransaction(state,capture,result){
  const componentRows=model.components||empty,positions=recordPositions(componentRows);
  for(const original of capture.components)if(componentRows[positions.get(original.id)]!==original)throw Error('Connected component changed; repeat operation');
  // Detect inline components inserted while a network transform was preparing.
- if(['replaceReducer','moveBranch','translate','rotateNetwork','rotateNodes','copyNetwork','joinRoutes','splitRoute','nodeEdit','routeToPort','trimPipeEnd'].includes(capture.command.type)){
+ if(['replaceReducer','replaceConnectedFitting','moveBranch','translate','rotateNetwork','rotateNodes','copyNetwork','joinRoutes','splitRoute','nodeEdit','routeToPort','trimPipeEnd'].includes(capture.command.type)){
   const ids=new Set(capture.originals.map(r=>r.id));
   const scoped=componentRecords(componentRows).scoped.collect(ids),expected=capture.components.filter(c=>c.id!==capture.command.nozzleId||scoped.some(x=>x.id===c.id));
   if(scoped.length!==expected.length)throw Error('Connected component list changed; repeat operation');
@@ -203,7 +205,7 @@ export function mergeNetworkTransaction(state,capture,result){
 
 // Pure preparation of these operations never mutates the connection list.
 // Keep its original identity in the committing client, not in the message.
-const unchangedConnectionOps=new Set(['replaceReducer','nodeEdit','rotateNodes','moveBranch','propagatePipeSpec','translate','rotateNetwork','bulkProperty','saveSpecification','assignSpecification','detachSpecification','applyMaterial','setProjectDefaults','setPropertySchema','setMaterialRegistry']);
+const unchangedConnectionOps=new Set(['replaceReducer','replaceConnectedFitting','nodeEdit','rotateNodes','moveBranch','propagatePipeSpec','translate','rotateNetwork','bulkProperty','saveSpecification','assignSpecification','detachSpecification','applyMaterial','setProjectDefaults','setPropertySchema','setMaterialRegistry']);
 export function networkPreparationInput(capture){
  if(capture.kind!=='network'||!unchangedConnectionOps.has(capture.command.type))return capture;
  const {localConnections,...rest}=capture;

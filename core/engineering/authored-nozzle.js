@@ -1,16 +1,19 @@
 // A nozzle is an authored fixed terminal, not a guessed pipe endpoint.
 // The two explicit points describe the physical neck root and open face.
+import {radialShellJoint} from './radial-shell-joint.js';
 import {routeNode,routeDependencies} from './route-dependencies.js';
 import {effectivePipeSpecification} from './connected-pipe-specification.js';
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
 const delta=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z});
 const unit=p=>{const l=Math.hypot(p.x,p.y,p.z);if(!(l>1e-6))throw Error('Nozzle root and face must be distinct');return {x:p.x/l,y:p.y/l,z:p.z/l};};
 const dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
-export function createAuthoredNozzle({id,equipment,tag,root,face,odMm,wallThicknessMm=null,size=null}){
+export function createAuthoredNozzle({id,equipment,tag,root,face,odMm,wallThicknessMm=null,size=null,shell=null}){
+ const joint=shell?radialShellJoint(shell,face,odMm):null;
+ if(joint){equipment=shell.attributes?.['EQUIPMENT-ID'];root=joint.root;}
  if(!id||!String(equipment??'').trim()||!String(tag??'').trim()||!finite(root)||!finite(face)||root.elevationBasis==='UNRESOLVED'||face.elevationBasis==='UNRESOLVED')throw Error('Enter equipment ID, nozzle tag and both authored XYZ points');
  unit(delta(face,root));
  if(!(Number.isFinite(odMm)&&odMm>0)||wallThicknessMm!==null&&!(Number.isFinite(wallThicknessMm)&&wallThicknessMm>0&&wallThicknessMm<odMm/2))throw Error('Enter actual OD and a valid wall, or leave wall unresolved');
- return {id,type:'NOZZLE',label:String(tag).trim(),fixed:true,geometry:{origin:{...face},ep1:{...root},ep2:{...face},odMm,wallThicknessMm},attributes:{'EQUIPMENT-ID':String(equipment).trim(),'NOZZLE-TAG':String(tag).trim(),...(size?{SIZE:String(size)}:{})},metadata:{nozzleDefinition:'face-axis-v1',source:{kind:'user-authored-nozzle'}}};
+ return {id,type:'NOZZLE',label:String(tag).trim(),fixed:true,geometry:{origin:{...face},ep1:{...root},ep2:{...face},odMm,wallThicknessMm},attributes:{'EQUIPMENT-ID':String(equipment).trim(),'NOZZLE-TAG':String(tag).trim(),...(size?{SIZE:String(size)}:{})},metadata:{nozzleDefinition:'face-axis-v1',source:{kind:'user-authored-nozzle'},...(joint?{shellJoint:joint}:{})},...(joint?{warnings:joint.warnings}:{})};
 }
 export function authoredNozzleFrame(component,{allowBound=false}={}){
  const g=component?.geometry;
