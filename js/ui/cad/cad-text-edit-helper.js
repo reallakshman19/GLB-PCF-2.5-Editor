@@ -116,7 +116,8 @@ export function installCadTextDblClickEditor({ container = null, coordinator = n
       hoverController: coordinator.hoverController,
       useHover: false,
     });
-    if (!entity || !EDITABLE_TEXT_TYPES.has(String(entity.type || '').toUpperCase())) return;
+    if (!entity) return;
+    if (!EDITABLE_TEXT_TYPES.has(String(entity.type || '').toUpperCase())) { applySelectionOp(coordinator,[entity],'Properties');coordinator._ctx?.showInspector?.();return; }
     ev.preventDefault?.();
     ev.stopPropagation?.();
     applySelectionOp(coordinator, [entity], `Editing ${entity.type}`);
