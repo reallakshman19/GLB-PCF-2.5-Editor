@@ -22,7 +22,7 @@ export function nativeDrawingWitness(doc){
   // ezdxf writes absent crease weights as explicit zero per edge. These
   // are geometrically equivalent; preserve any nonzero crease exactly.
   let geometry=e.type==='MESH'&&g.creases.every(v=>v===0)?{...g,creases:[]}:g;
-  if(e.type==='POLYLINE')geometry={...g,vertices:g.vertices.map(({handle,rawTags,...v})=>v)};
+  if(e.type==='POLYLINE')geometry={...g,vertices:g.vertices.map(({handle,rawTags,sourceEntityId,...v})=>v)};
   // Default TEXT alignment is not used for baseline-left justification.
   if(e.type==='TEXT'&&!a.horizJust&&!a.vertJust)geometry={...g,alignmentPoint:null};
   hashes.push(drawingWitness(JSON.stringify([e.type,e.layerId,e.style,geometry,attrs])));

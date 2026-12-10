@@ -7,7 +7,7 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | d176a66b973584aa41fcf6d7b23ed20dac096e7c (verified parent; new candidate follows PR metadata) |
+| Current HEAD | 391e4a6a4d1711ef44d19c91c1e83f035ff2be40 (verified parent; new candidate follows PR metadata) |
 | PR status | Draft OPEN |
 | Current stage | 19 — derived datum continuity, additional native DXF equivalence and mixed full-app memory |
 | Last completed stage | 18 — 4/4 CI, 754/754 Linux, 76 designer, 12 external rewrite, 6 branch-loop samples |
@@ -250,3 +250,5 @@ Stage18 d176a66 exact 4/4 workflows; Windows 149148327857: 76/76 designer incl 1
 | IMP-IR19-03 | IMPLEMENTED | Existing full-app runner extended to 10k/50k/100k with connected multi-route mixed topology, branch/loop groups, 30 paired exports and 360 interaction samples. OS Chromium process working set and private bytes sampled by process type; worker heap separately sampled only if runtime exposes it; GPU process memory not VRAM. No performance improvement claimed before measurement. |
 | RISK-IR19-04 | INVESTIGATING | External geometry-edit mapping and native INSERT resources; broader legacy datum propagation, full memory attribution/VRAM, benchmark runtime and parser cost. |
 Falsifiers: derived datum lost through split or fitting; changed ARC/TEXT/POLYLINE accepted as unchanged; explicit datum contaminated; general 3 harmless independent rewrites and mixed workload topology/export preservation. Candidate verification pending. Existing WBS retained, no merge, no independent acceptance.
+
+Stage19 initial Linux job 149154837733: 288+388=676/676 core incl three datum networks. Independent ARC and TEXT harmless save and deliberate modification cases passed. POLYLINE harmless save failed. Local ezdxf 1.4.4 reproduced native handle reassignment with identical vertex XYZ and flags. DxfDocument.adoptEntity attaches sourceEntityId (doc-specific identity) to each classic polyline vertex; exclude exactly that field from canonical geometry in addition to handles/raw tags. No coordinate tolerance or dropped physical fields. Browser profiling also samples dedicated-worker heap only if available plus WebGL resource counts; OS GPU process working set is not VRAM. Exact corrected candidate execution pending.
