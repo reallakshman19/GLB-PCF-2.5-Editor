@@ -43,8 +43,8 @@ export function projectCatalogueRow(row,family,nominals,revision){
   dataStatus:row.dataStatus??source.dataStatus??null,catalogueFamily:family};
  if(r.endType==='BUTTWELD')r.endType='BW';
  if(!r.endType&&family==='FITTING'&&String(r.source).includes('/Ftbw/'))r.endType='BW';
- if(component==='ELBOW')Object.assign(r,{centerToEnd:read(row,'centerToEndMm'),odMm:read(row,'odMm'),wallThicknessMm:read(row,'wallMm')});
- if(component==='TEE')Object.assign(r,{runCenterToEnd:read(row,'centerToEndMm'),branchCenterToEnd:read(row,'branchCenterToEndMm'),odMm:read(row,'odMm'),branchOdMm:read(row,'branchOdMm')});
+ if(component==='ELBOW'){const ce=read(row,'centerToEndMm');Object.assign(r,{centerToEnd:ce,length:ce,odMm:read(row,'odMm'),wallThicknessMm:read(row,'wallMm')});}
+ if(component==='TEE'){const run=read(row,'centerToEndMm');Object.assign(r,{length:run===null?null:2*run,runCenterToEnd:run,branchCenterToEnd:read(row,'branchCenterToEndMm'),odMm:read(row,'odMm'),branchOdMm:read(row,'branchOdMm')});}
  if(component==='PIPE')Object.assign(r,{odMm:read(row,'odMm'),wallThicknessMm:read(row,'wallMm'),weightKgPerM:read(row,'weightKgPerM','weights')});
  if(component==='REDUCER')Object.assign(r,{length:read(row,'overallLengthMm'),odMm:read(row,'largeEndOdMm'),reducerSmallOdMm:read(row,'smallEndOdMm')});
  if(component==='FLANGE')Object.assign(r,{length:read(row,'wnLengthMm'),flangeOdMm:read(row,'flangeOdMm'),flangeThicknessMm:read(row,'flangeThicknessMm'),flangeBoltCircleMm:read(row,'pcdMm'),flangeBoltCount:read(row,'boltCount'),flangeBoreMm:read(row,'boreMm')});
