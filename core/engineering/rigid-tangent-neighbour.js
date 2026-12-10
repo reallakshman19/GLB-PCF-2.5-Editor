@@ -1,3 +1,5 @@
+import {resolvePipeAttachment} from './pipe-attachments.js';
+import {physicalGeometryFields} from './physical-dimensions.js';
 import {routeNode} from './route-dependencies.js';
 import {radialFittingDirection} from './fitting-direction.js';
 const eps=1e-6,sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z}),add=(a,b)=>({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z}),scale=(a,k)=>({x:a.x*k,y:a.y*k,z:a.z*k}),mag=a=>Math.hypot(a.x,a.y,a.z),dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
@@ -32,4 +34,14 @@ export function rigidTangentNeighbour(fitting,role,port,corner,routes,compatible
  }
  if(!compatible(dims)||!axis||dot(axis,outward)<1-1e-8||!(reach>eps))return fail('incompatible OD/wall or tangent direction');
  return {far:add(port,scale(outward,reach)),rigid:true};
+}
+
+// Route-owned fittings remain authoritative. This temporary port view is used
+// only for compatibility; the shared solver edits the actual route record.
+export function routeTangentFitting(route,record){
+ const ports=record.ports||{},roles={runIn:'ep1',runOut:'ep2',branch:'bp',center:'center'},portRefs={};
+ for(const [role,nodeId] of Object.entries(ports)){if(!roles[role]||!nodeId)throw Error('Unsupported explicit attachment port '+role);portRefs[roles[role]]={routeId:route.id,nodeId};}
+ const geometry=resolvePipeAttachment(route,record),payload=record.payload||{},properties=record.properties||{};
+ if(record.closure||record.geometryStatus==='UNRESOLVED'||geometry.warning)throw Error('Unresolved physical attachment '+record.id+': '+(geometry.warning||'unsupported closure or geometry'));
+ return {id:record.id,type:record.type,fixed:record.fixed||payload.fixed,locked:record.locked||payload.locked,geometry:{...physicalGeometryFields({...route.spec,...payload,...properties,custom:{...route.spec?.custom,...payload.custom,...properties.custom}}),...geometry},metadata:{portRefs,source:{...payload,...properties}}};
 }

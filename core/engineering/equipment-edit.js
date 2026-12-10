@@ -65,6 +65,6 @@ export function editEquipmentRecords(rows,p){
   record(selected,next,p.releasePipe===true);
  }else throw Error('Unknown equipment edit operation');
  const components=rows.map(c=>changed.get(c.id)||c),projected=projectEquipmentJoints(components);
- for(const c of projected)if(c.type==='NOZZLE'&&c.metadata?.shellJoint?.shellId&&!c.geometry.equipmentJoint)warnings.push('Physical shell trim unresolved for '+c.id+'; authored geometry retained');
+ for(const c of projected)if(c.type==='NOZZLE'&&c.metadata?.shellJoint?.shellId&&!c.geometry.equipmentJoint){const diagnostic=(c.metadata?.warnings||[]).find(w=>String(w).startsWith('Physical joint unresolved')||String(w).startsWith('Referenced shell unavailable'));warnings.push('Physical shell trim unresolved for '+c.id+'; authored geometry retained'+(diagnostic?' ('+diagnostic+')':''));}
  return {components,warnings:[...new Set(warnings)]};
 }

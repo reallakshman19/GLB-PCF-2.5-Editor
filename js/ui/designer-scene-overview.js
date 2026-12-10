@@ -1,3 +1,4 @@
+import {resolvePipeAttachment,createAttachmentLookup} from '../../core/engineering/pipe-attachments.js';
 import {appendSceneOverlapChoices} from './designer-scene-overlap.js';
 import {SpatialIndex2D} from '../../core/spatial/spatial-index-2d.js';
 import {routeNode,routeDependencies} from '../../core/engineering/route-dependencies.js';
@@ -7,10 +8,10 @@ const el=(t,s)=>{const n=document.createElement(t);if(s!==undefined)n.textConten
 function routeRows(r){
  const rows=[];const d=routeDependencies(r),add=(id,kind,a,b,nodeIds)=>{if(finite(a)&&finite(b))rows.push({routeId:r.id,componentId:id,kind,points:[a,b],...(nodeIds?{nodeIds}:{})});};
   for(const s of r.segments||[])add(s.id,(!s.kind||s.kind==='PIPE')?'pipe':'fitting',routeNode(r,s.from,d),routeNode(r,s.to,d),(!s.kind||s.kind==='PIPE')?[s.from,s.to]:null);
-  for(const f of r.engineering||[]){const a=routeNode(r,f.ports?.runIn,d),b=routeNode(r,f.ports?.runOut,d);if(!finite(a)||!finite(b))continue;add(f.id,'fitting',a,b);if(f.ports?.branch)add(f.id,'fitting',{x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2},routeNode(r,f.ports.branch,d));}
+  if(r.engineering?.length){const lookup=createAttachmentLookup(r);for(const f of r.engineering){if(!f.ports)continue;const g=resolvePipeAttachment(r,f,lookup),a=g.ep1,b=g.ep2;if(!finite(a)||!finite(b))continue;if(f.type==='ELBOW'&&finite(g.cp)){add(f.id,'fitting',a,g.cp);add(f.id,'fitting',g.cp,b);}else add(f.id,'fitting',a,b);if(finite(g.bp)&&finite(g.cp))add(f.id,'fitting',g.cp,g.bp);}}
  return rows;
 }
-function componentRows(c){const a=c.geometry?.ep1,b=c.geometry?.ep2;return finite(a)&&finite(b)?[{componentId:c.id,kind:'inline',points:[a,b]}]:[];}
+function componentRows(c){const g=c.geometry||{},rows=[],add=(a,b)=>{if(finite(a)&&finite(b))rows.push({componentId:c.id,kind:'inline',points:[a,b]});};if(c.type==='ELBOW'&&finite(g.cp)){add(g.ep1,g.cp);add(g.cp,g.ep2);}else add(g.ep1,g.ep2);if(c.type==='TEE')add(g.cp,g.bp);return rows;}
 export function createSceneOverviewCache(){
  let previousModel=null,previousRows=[],routes=new Map(),components=new Map(),projections=new Map(),viewLayers=new Map();
  function rows(model){
@@ -69,7 +70,7 @@ export function appendSceneOverview(root,component,engine,{onSelectScene,onViewP
     canvas.style.touchAction='none';canvas.setAttribute('aria-label',label+' selectable model centrelines and draggable selected pipe endpoints');
     function preview(delta=null){ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(layer.canvas,0,0);ctx.globalAlpha=1;ctx.strokeStyle='#d97706';ctx.lineWidth=4;ctx.beginPath();for(const r of selectedItems){ctx.moveTo(...r.points[0]);ctx.lineTo(...r.points[1]);}ctx.stroke();for(const [x,y] of editable.points){ctx.beginPath();ctx.fillStyle='#d97706';ctx.arc(x,y,4,0,Math.PI*2);ctx.fill();}if(delta&&drag){const [x,y]=editable.points[drag.i];ctx.beginPath();ctx.setLineDash([4,3]);ctx.lineWidth=2;ctx.moveTo(...editable.points[1-drag.i]);ctx.lineTo(x+delta[0],y+delta[1]);ctx.stroke();ctx.setLineDash([]);}}
     preview();
-    canvas.addEventListener('pointerdown',ev=>{if(ev.button!==0||!live()||drag)return;const q=pos(ev),distance=editable.points.map(p=>Math.hypot(q[0]-p[0],q[1]-p[1])),i=distance[0]<distance[1]?0:1;if(distance[i]>8)return;drag={id:ev.pointerId,start:q,i};canvas.setPointerCapture(ev.pointerId);ev.preventDefault();});
+    canvas.addEventListener('pointerdown',ev=>{if(ev.button!==0||!live()||drag)return;suppressClick=false;const q=pos(ev),distance=editable.points.map(p=>Math.hypot(q[0]-p[0],q[1]-p[1])),i=distance[0]<distance[1]?0:1;if(distance[i]>8)return;drag={id:ev.pointerId,start:q,i};canvas.setPointerCapture(ev.pointerId);ev.preventDefault();});
     canvas.addEventListener('pointermove',ev=>{if(!drag||drag.id!==ev.pointerId||!live())return;const q=pos(ev);preview([q[0]-drag.start[0],q[1]-drag.start[1]]);});
     canvas.addEventListener('pointercancel',()=>{drag=null;preview();});
     canvas.addEventListener('lostpointercapture',()=>{if(drag){drag=null;preview();}});

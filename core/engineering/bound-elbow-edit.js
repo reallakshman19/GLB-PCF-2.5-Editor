@@ -1,4 +1,4 @@
-import {rigidTangentNeighbour} from './rigid-tangent-neighbour.js';
+import {rigidTangentNeighbour,routeTangentFitting} from './rigid-tangent-neighbour.js';
 import {preparePrescribedSpanEdit} from './connected-span-edit.js';
 import {connectionRecords,componentRecords} from './network-record-index.js';
 import {createEndpointLinkIndex,endpointLinkClosure} from './endpoint-link-index.js';
@@ -31,6 +31,8 @@ export function editBoundElbow(model,{id,routeId,radiusMm}){
  const adjacent=(group,port)=>{
   const ids=new Set(group.map(p=>key(p.ref))),found=[];
   for(const {route,d,node} of group)for(const sid of d.incident.get(node.id)||[]){const s=route.segments[d.segments.get(sid)];if(!s||s.kind&&s.kind!=='PIPE'||protectedItem(s))throw Error('Protected or non-pipe elbow neighbour');const far=routeNode(route,s.from===node.id?s.to:s.from,d);if(!finite(far)||affected.has(key({routeId:route.id,nodeId:far.id})))throw Error('Unresolved elbow neighbour');if(!compatible(effectivePipeSpecification(route,s)))throw Error('Elbow and adjoining pipe OD/wall must be explicitly compatible');found.push({far,rigid:false});}
+  const routeMembers=new Map();for(const {route,node} of group)for(const e of route.engineering||[]){const hits=Object.entries(e.ports||{}).filter(([,n])=>n===node.id);if(!hits.length)continue;const id=JSON.stringify([route.id,e.id]);if(!routeMembers.has(id))routeMembers.set(id,{route,e,roles:new Set()});for(const [role] of hits)routeMembers.get(id).roles.add(role);}
+  for(const {route,e,roles} of routeMembers.values()){if(roles.size!==1)throw Error('Linked attachment shares multiple elbow tangent identities');const role={runIn:'ep1',runOut:'ep2',branch:'bp'}[[...roles][0]];if(!role)throw Error('Attachment reference is not a physical tangent');found.push(rigidTangentNeighbour(routeTangentFitting(route,e),role,port,c,routesById,compatible));}
   for(const fitting of others){const refs=fitting.metadata?.portRefs||{},entries=Object.entries(refs),hits=entries.filter(([,r])=>ids.has(key(r)));if(!hits.length)continue;
    if(hits.length!==1)throw Error('Linked fitting shares multiple elbow tangent identities');
    found.push(rigidTangentNeighbour(fitting,hits[0][0],port,c,routesById,compatible));
@@ -38,7 +40,7 @@ export function editBoundElbow(model,{id,routeId,radiusMm}){
   return found.length===1?found[0]:null;
  };
  const left=adjacent(groups[0],a),right=adjacent(groups[1],b);if(!left||!right)throw Error('Elbow requires exactly one physical pipe or compatible straight fitting per tangent');
- if(groups[2].some(p=>(p.d.incident.get(p.node.id)||[]).length)||others.some(e=>fittingRefs(e).some(r=>groups[2].some(p=>key(p.ref)===key(r)))))throw Error('Linked elbow corner is not a physical tangent');
+ if(groups[2].some(p=>(p.d.incident.get(p.node.id)||[]).length||(p.route.engineering||[]).some(e=>Object.values(e.ports||{}).includes(p.node.id)))||others.some(e=>fittingRefs(e).some(r=>groups[2].some(p=>key(p.ref)===key(r)))))throw Error('Linked elbow corner is not a physical tangent');
  const old=circularBend(left.far,c,right.far,{centerToEnd:dist(a,c),odMm:od});
  if(old.warning||dist(old.ep1,a)>eps||dist(old.ep2,b)>eps)throw Error('Existing elbow tangent geometry is inconsistent');
  // Use the existing bend kernel on the proven approach directions; actual physical spans are checked by the shared constrained solver.

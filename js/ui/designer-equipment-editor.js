@@ -1,3 +1,4 @@
+import {projectEquipmentJoints} from '../../core/engineering/equipment-joint-projection.js';
 import {createCommand,CommandTypes} from '../../editor/command-types.js';
 const el=(t,s)=>{const n=document.createElement(t);if(s!==undefined)n.textContent=s;return n;};
 function field(root,label,value){const w=el('label',label+' '),input=el('input');input.type='number';input.step='any';input.setAttribute('aria-label',label);input.value=value==null?'':String(value);w.append(input);root.append(w);return input;}
@@ -18,7 +19,7 @@ export function appendEquipmentEditor(root,component,engine,{isCurrent,onChange,
  button('Apply OD / wall',()=>run('dimensions',{odMm:num(od),wallThicknessMm:wall.value.trim()===''?null:num(wall)}));
  if(c.type==='EQUIPMENT-SHELL'){
   detail.append(el('p','Diameter changes re-seat nozzle roots along their existing axes; connected faces remain fixed. Assembly translation retains bound nozzles unless explicitly released.'));
-  const attached=(model.components||[]).filter(n=>n.type==='NOZZLE'&&n.metadata?.shellJoint?.shellId===c.id);if(attached.length){detail.append(el('p',attached.length+' attached nozzle(s). Re-seat all roots along their existing axes; faces and pipe references remain unchanged.'));button('Re-seat all nozzle roots',()=>run('reseatAllNozzles',{}));}
+  const attached=(model.components||[]).filter(n=>n.type==='NOZZLE'&&n.metadata?.shellJoint?.shellId===c.id);if(attached.length){const projected=projectEquipmentJoints([c,...attached]),list=el('details');list.append(el('summary','Physical nozzle opening status'));for(const n of projected.slice(1)){const j=n.geometry.equipmentJoint;list.append(el('p',n.id+' · '+(j?'Physical opening · station '+j.stationMm.toFixed(3)+' mm':'Unresolved opening · '+(n.metadata?.warnings||[]).join('; '))));}detail.append(list);detail.append(el('p',attached.length+' attached nozzle(s). Re-seat all roots along their existing axes; faces and pipe references remain unchanged.'));button('Re-seat all nozzle roots',()=>run('reseatAllNozzles',{}));}
   const start=pointFields(detail,'Shell start',c.geometry.ep1),end=pointFields(detail,'Shell end',c.geometry.ep2);
   button('Apply shell axis / length',()=>run('shellAxis',{start:start(),end:end()}));
   const delta=pointFields(detail,'Assembly displacement');button('Translate shell and nozzles',()=>run('translate',{delta:delta()}));

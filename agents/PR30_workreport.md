@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | Stage45 candidate based on 2c7051babee909dd8cf1b09e335768638ecad499; corrected parity reference follows 846c63a8270406c7ab00a6c8ac74bd725510344b; exact SHA is PR head carrying report |
+| Current HEAD | Stage46 candidate based on 4d4e455a06d93561c585ca1d27658211114e8503; exact SHA is PR head carrying report |
 | PR status | Draft OPEN |
-| Current stage | 45 — downstream physical port consistency, shell-wide reseat, dense overlap navigation |
+| Current stage | 46 — route-owned tangent fittings, physical opening diagnostics and linked geometry selection |
 | Last completed stage | 44 — 4/4 exact-head workflows passed; 850 Node tests, 18 spatial cases, 6 nozzle mesh cases, 12 browser journeys |
-| Engineering status | Stage44 fully validated; Stage45 production committed, exact-head validation pending |
-| Exact next action | Verify Stage45 exact-head runtime, multi-nozzle export, dense picking and full app overview; no merge |
+| Engineering status | Stage45 first Linux suite 383/385 (floating point strict equality); Stage46 production and corrected tests authored |
+| Exact next action | Verify Stage46 exact runtime and full application, reconcile physical mesh and dense picker results; no merge |
 ### Handover in 60 seconds
-Stage44 4/4 passed exact head, Linux 149454818742 and Windows 149454819307. 379+388+83 tests passed; 18 spatial cases, 6 independent nozzle meshes and 12 production-control browser journeys verified. Stage45 production validates moved explicit physical port coordinates before/after rigid translation, adds shell-wide nozzle re-seat, removes unnecessary index candidate sorting, and pages/filter dense overlap identities with adjustable page size. Tests authored for multi-fitting alias chain, stale downstream/protected branch, reducer small side, 3-nozzle independent mesh, 360 clustered pairs and 4 full app selection journeys. Exact head pending. No merge.
+Stage45 first Linux suite 383/385, job 149467373221: strict equality mismatches at -249.99999999999997/-250 and -149.99999999999997/-150; later Linux suites skipped. Windows in progress at observation. Stage46 fixes numeric comparison at existing 1e-7 mm tolerance (unchanged solver). Adjacent route-owned fittings use existing resolvePipeAttachment, physical dimensions and rigid tangent checks; actual route attachment remains authority. Linked overview uses actual branch and tangent chords. Shell opening status and precise warning details exposed, three rotated multi-nozzle export cases and interacting opening diagnostic authored. Full app pointer edit/history and new mixed attachment tests authored. Exact head pending; no merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -484,3 +484,6 @@ Stage43 exact parent a9f88a4f15595f21f0975b078d11bc447426f2b5 verified 4/4 workf
 Parent 2c7051babee909dd8cf1b09e335768638ecad499 verified all four workflows; 850 Node tests, 18 spatial cases, six independent nozzle exports and 12 linked browser journeys. Stage45 extends shared rigid translation with explicit physical port before/after congruence validation, adds batch shell nozzle reseat (unchanged faces/refs), and indexed exact hit refinement without pre-sort, with bounded searchable overlap UI (rows adjustable). Added three network tests, two dense identity tests, three-nozzle independent export/bore checks, 360 clustered pairs at 10k/50k/100k and four actual app inspector selection journeys. Tests authored only, exact results pending. No new solver or gates, no merge.
 
 Stage45 same-batch correction: retain original independent linear scan code verbatim as benchmark reference; indexed refinement excludes non-finite distances exactly as original. Added targeted reference check. Prior candidate CI does not qualify this revision.
+
+## Stage46 — mixed route attachment authority and physical workspace
+Parent 4d4e455a06d93561c585ca1d27658211114e8503 first suite 383/385; only observed strict equality errors were IEEE rounding. Correct tests use existing 1e-7 mm tolerance, preserve exact fixed-node and identity assertions. Production adapter derives temporary physical port views from existing route-owned fittings, not duplicate authoring; shares rigid tangent and sparse span solver. Extends linked scene rows using actual attachment geometry and inline tee branch/elbow tangent chords, resets stale drag-click suppression at new pointerdown. Shell opening status lists per nozzle and unresolved diagnostic; adds three rotated shell multi-nozzle independent exports and overlapping opening advisory assertion. Five route-owned fitting cases plus mixed cross-route chain, unresolved fixture and scene chord tests, full app drag/history and overlap page sizes authored. Exact-head verification pending, no merge.
