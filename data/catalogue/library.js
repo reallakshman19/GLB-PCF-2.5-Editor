@@ -42,7 +42,7 @@ function nominalQuery(query,rows){
 }
 export function createDesignerCatalogueResolver(store,library){
  const legacy=createMasterDbResolver(store),resolvers=new Map();
- return {async prepare(component){const family=familyForComponent(component);return family?library.loadFamily(family):[];},
+ return {library,async prepare(component){const family=familyForComponent(component);return family?library.loadFamily(family):[];},
  resolveComponent(query={}){
   const family=familyForComponent(query.component),rows=family&&library.rows(family);
   // Explicit project record selection is retained, never automatic seed fallback.
@@ -50,8 +50,9 @@ export function createDesignerCatalogueResolver(store,library){
   if(!rows){const result=createResolverResult({warnings:[family?'CATALOGUE_NOT_LOADED':'NO_CATALOGUE_FAMILY']});store.setLastResolution(result);return result;}
   if(!resolvers.has(family))resolvers.set(family,createMasterDbResolver({getRows:()=>library.rows(family),setLastResolution:()=>{}}));
   const normalized=nominalQuery(query,rows);
-  // Pressure class and schedule are distinct. Do not force a pressure class on BW rows.
-  if(['ELBOW','TEE','REDUCER','PIPE'].includes(clean(normalized.component))&&normalized.rating&&!/^\d+$/.test(String(normalized.rating)))delete normalized.rating;
+  // Line pressure class is not a dimensional key for schedule-based pipe/BW records.
+  // Only omit the contextual class for families whose source key has no class rating.
+  if(['ELBOW','TEE','REDUCER','PIPE'].includes(clean(normalized.component)))delete normalized.rating;
   const result=resolvers.get(family).resolveComponent(normalized);
   if(result.ok&&library.hasConflict(result.resolved.id)&&!query.recordId){
    result.alternatives=[result.resolved,...result.alternatives];result.ok=false;result.resolved=null;result.matchKey=null;result.source='manual';result.warnings=['CATALOGUE_SOURCE_CONFLICT'];
