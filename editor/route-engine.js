@@ -21,6 +21,7 @@ import { createRouteProjectionCache, createRouteMetricsCache } from './route-pro
 import { captureRouteCommand, mergePreparedRoute, prepareRouteCommand } from './scoped-route-command.js';
 import { RoutePreparationClient } from '../runtime/engineering/route-preparation-client.js';
 import { normalizeAxisDelta, normalizePoint } from './coordinate-normalizer.js';
+import {routeInputPoint} from './route-elevation.js';
 import { registerDefaultRouteHandlers } from './route-engine-handlers.js';
 import { clone, routeBendCandidate, routeModelToComponents, routeAttachmentToComponent, routeTeeCandidate, uid } from './route-engine-utils.js';
 
@@ -153,20 +154,20 @@ export function createRouteEngine(options = {}) {
   function setReference(reference){const state=getState();if(state.model.reference===reference)return;if(authority?.pending?.operation)authority.beforeCompatibilityMutation();const model={...state.model};if(reference)model.reference=reference;else delete model.reference;store.setState({...state,model});return getState();}
   const run = (type, payload, meta = {}, ret = () => getActiveRoute()) => { execute(createCommand(type, payload, meta)); return ret(); };
   const startRoute = (point, spec = {}, meta = {}) => {
-    const p = normalizePoint(point);
+    const p = routeInputPoint(point);
     run(CommandTypes.ROUTE_START, { ...p, spec, routeId: meta.routeId }, meta);
     return getState().selection?.activeRouteId;
   };
   const addSegment = (deltaOrPayload, meta = {}) => run(CommandTypes.ROUTE_SEGMENT_ADD,
     deltaOrPayload?.dx != null || deltaOrPayload?.dy != null || deltaOrPayload?.dz != null ? { ...normalizeAxisDelta(deltaOrPayload), routeId: deltaOrPayload.routeId } : { ...deltaOrPayload }, meta);
-  const addToPoint = (routeId, point, meta = {}) => run(CommandTypes.ROUTE_SEGMENT_ADD, { routeId, to: normalizePoint(point) }, meta);
+  const addToPoint = (routeId, point, meta = {}) => run(CommandTypes.ROUTE_SEGMENT_ADD, { routeId, to: routeInputPoint(point) }, meta);
   const vertical = (lengthMm, routeId, sign, meta, source) => {
     const len = Number(lengthMm);
     if (!Number.isFinite(len) || len <= 0) throw new Error(`${source === 'route-engine-rise' ? 'rise' : 'drop'}(lengthMm) requires a positive number`);
     return addSegment({ routeId, dx: 0, dy: 0, dz: sign * len }, { ...meta, source: meta.source || source });
   };
   const moveNode = (routeId, nodeId, absoluteOrDelta, meta = {}) => run(CommandTypes.ROUTE_NODE_MOVE,
-    absoluteOrDelta?.x != null || absoluteOrDelta?.y != null || absoluteOrDelta?.z != null ? { routeId, nodeId, absolute: normalizePoint(absoluteOrDelta) } : { routeId, nodeId, ...normalizeAxisDelta(absoluteOrDelta) }, meta);
+    absoluteOrDelta?.x != null || absoluteOrDelta?.y != null || absoluteOrDelta?.z != null ? { routeId, nodeId, absolute: routeInputPoint(absoluteOrDelta) } : { routeId, nodeId, ...normalizeAxisDelta(absoluteOrDelta) }, meta);
   const commandWithPoint = (type, routeId, segmentId, point = null, meta = {}) => run(type, { routeId, segmentId, point: point ?? null }, meta);
   const stretchNode = (routeId, nodeId, delta, meta = {}) => run(CommandTypes.ROUTE_STRETCH, { routeId, nodeId, ...normalizeAxisDelta(delta) }, meta);
   const rotateNodes = (routeId, pivot, angle, axis = 'Z', nodeIds = null, meta = {}) => run(CommandTypes.ROUTE_ROTATE, { routeId, pivot: normalizePoint(pivot), angle, axis, nodeIds }, meta);
@@ -180,7 +181,7 @@ export function createRouteEngine(options = {}) {
   const createPolyline = (points, spec = {}, meta = {}) => {
     if (!points || points.length < 2) throw new Error('Polyline requires at least two points');
     const routeId = meta.routeId || uid('route');
-    run(CommandTypes.ROUTE_POLYLINE_CREATE, { routeId, points: points.map((p) => normalizePoint(p)), spec }, meta);
+    run(CommandTypes.ROUTE_POLYLINE_CREATE, { routeId, points: points.map(p=>routeInputPoint(p)), spec }, meta);
     return routeId;
   };
   const createGuide = (points, guideType = 'LINE', meta = {}) => {

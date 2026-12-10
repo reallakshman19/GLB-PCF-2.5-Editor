@@ -24,7 +24,7 @@ export function appendRouteRecord(route,command,lookup=null){
  if(!a)throw Error('Continuation node no longer exists');
  const target=resolveTargetPoint(route,p,a);
  if(![target.x,target.y,target.z].every(Number.isFinite)||mag(sub(target,a))<=1e-6)throw Error('Enter a finite nonzero pipe span');
- const b=createRouteNode(p.nodeId||uid('node'),target.x,target.y,target.z);
+ const b={...createRouteNode(p.nodeId||uid('node'),target.x,target.y,target.z),...target};
  const segment=createRouteSegment(p.segmentId||uid('segment'),a.id,b.id,p.kind||'PIPE',classifySegmentOrientation(a,b));
  if(index.nodes.has(b.id)||index.segments.has(segment.id))throw Error('Duplicate route record identity');
  const incident=index.incident.get(a.id)||[],incoming=incident.map(id=>get('segments',id)).filter(s=>s.to===a.id),prior=incoming.length===1?incoming[0]:null;

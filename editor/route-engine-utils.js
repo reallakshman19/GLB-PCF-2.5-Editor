@@ -1,3 +1,4 @@
+import {routeInputPoint,elevationUnresolved,elevationSummary} from './route-elevation.js';
 import {circularBend,bendDimensions} from '../core/engineering/circular-bend.js';
 import {physicalGeometryFields} from '../core/engineering/physical-dimensions.js';
 import {recordPosition} from './fixed-collection-change.js';
@@ -39,10 +40,10 @@ export function patchStateWithRoute(state, nextRoutes, routeId, commandType, ext
 export function resolveTargetPoint(route, payload = {}, fromNode = null) {
   const lastNode = fromNode||route.nodes[route.nodes.length - 1];
   if (!lastNode) throw new Error('Route has no nodes');
-  if (payload.to && typeof payload.to === 'object') return normalizePoint(payload.to);
-  if (payload.absolute && typeof payload.absolute === 'object') return normalizePoint(payload.absolute);
-  if (['x', 'y', 'z'].some((key) => payload[key] != null) && payload.useAbsolute === true) return normalizePoint({ x: payload.x, y: payload.y, z: payload.z });
-  return applyDelta(lastNode, normalizeAxisDelta({ dx: payload.dx, dy: payload.dy, dz: payload.dz }));
+  if (payload.to && typeof payload.to === 'object') return routeInputPoint(payload.to,lastNode);
+  if (payload.absolute && typeof payload.absolute === 'object') return routeInputPoint(payload.absolute,lastNode);
+  if (['x', 'y', 'z'].some((key) => payload[key] != null) && payload.useAbsolute === true) return routeInputPoint({ x: payload.x, y: payload.y, z: payload.z },lastNode);
+  return {...applyDelta(lastNode, normalizeAxisDelta({ dx: payload.dx, dy: payload.dy, dz: payload.dz })),...(elevationUnresolved(lastNode)?{elevationBasis:'UNRESOLVED'}:{})};
 }
 const midpoint = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 });
 const directionVector = (a, b) => ({ x: b.x - a.x, y: b.y - a.y, z: b.z - a.z });
@@ -220,7 +221,7 @@ export function segmentSpecificationProjection(spec,properties){
 }
 export function routeSegmentToComponent(route, segment, nodeIndex,immutable=null) {
   const ep1 = immutable?.point(nodeIndex[segment.from])||clonePoint(nodeIndex[segment.from]), ep2 = immutable?.point(nodeIndex[segment.to])||clonePoint(nodeIndex[segment.to]), projected=immutable?.specification?.(route.spec,segment.properties)||segmentSpecificationProjection(route.spec,segment.properties),{bore,physical,attributes}=projected;
-  return { id: `route:${route.id}:seg:${segment.id}`, type: segment.kind || 'PIPE', label: `${segment.kind || 'PIPE'} ${segment.id}`, geometry: { origin: midpoint(ep1, ep2), ep1, ep2, cp: null, bp: null, bore, ...physical,...(physical.reducerAxis?{reducerAxis:{...physical.reducerAxis}}:{}),...(physical.fittingRadialReference?{fittingRadialReference:{...physical.fittingRadialReference}}:{}),...(physical.supportPlateNormal?{supportPlateNormal:{...physical.supportPlateNormal}}:{}),...(physical.supportPlateLengthDirection?{supportPlateLengthDirection:{...physical.supportPlateLengthDirection}}:{}),size: null }, attributes: { ...attributes, SOURCE: 'route-engine', ROUTE_ID: route.id, SEGMENT_ID: segment.id, ORIENTATION: segment.orientation || classifySegmentOrientation(ep1, ep2), 'PIPELINE-REFERENCE': route.spec?.pipeline || route.spec?.pipelineRef || 'ROUTE-AUTHORED' }, metadata: { source: { routeId: route.id, segmentId: segment.id }, squareText: null, squarePos: null, circleText: null, circleCoord: null, warnings: immutable?.warnings||[] } };
+  return { id: `route:${route.id}:seg:${segment.id}`, type: segment.kind || 'PIPE', label: `${segment.kind || 'PIPE'} ${segment.id}`, geometry: { origin: midpoint(ep1, ep2), ep1, ep2, cp: null, bp: null, bore, ...physical,...(physical.reducerAxis?{reducerAxis:{...physical.reducerAxis}}:{}),...(physical.fittingRadialReference?{fittingRadialReference:{...physical.fittingRadialReference}}:{}),...(physical.supportPlateNormal?{supportPlateNormal:{...physical.supportPlateNormal}}:{}),...(physical.supportPlateLengthDirection?{supportPlateLengthDirection:{...physical.supportPlateLengthDirection}}:{}),size: null }, attributes: { ...attributes, ...(elevationSummary(nodeIndex[segment.from],nodeIndex[segment.to])?{'ENGINEERING-ELEVATION-STATUS':'UNRESOLVED'}:{}), SOURCE: 'route-engine', ROUTE_ID: route.id, SEGMENT_ID: segment.id, ORIENTATION: segment.orientation || classifySegmentOrientation(ep1, ep2), 'PIPELINE-REFERENCE': route.spec?.pipeline || route.spec?.pipelineRef || 'ROUTE-AUTHORED' }, metadata: { source: { routeId: route.id, segmentId: segment.id }, squareText: null, squarePos: null, circleText: null, circleCoord: null, warnings: immutable?.warnings||[] } };
 }
 export function routeCornerToElbow(route, prevSeg, nextSeg, nodeIndex) {
   const prevNode = clonePoint(nodeIndex[prevSeg.from]), cornerNode = clonePoint(nodeIndex[prevSeg.to]), nextNode = clonePoint(nodeIndex[nextSeg.to]), elbow = orthogonalElbowControl(prevNode, cornerNode, nextNode), bore = parseBore(route.spec);

@@ -1,0 +1,41 @@
+import {DxfDocumentParser} from './parser/dxf-document-parser.js';
+// Accidental-change witness, not authentication. Stable across exact
+// numerical reserialization and entity order; no rounding of coordinates.
+export function drawingWitness(s){
+ let a=2166136261,b=5381;
+ for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c;}
+ return s.length+':'+(a>>>0).toString(16)+':'+(b>>>0).toString(16);
+}
+export function nativeDrawingWitness(doc){
+ if(doc.diagnostics.some(d=>d.severity==='error')||doc.units.insunits!==4)return null;
+ const hashes=[];
+ for(const e of doc.entities){
+  if(e.space!=='model'||!['LINE','MESH'].includes(e.type))return null;
+  const a=e.attributes||{},g=e.geometry;
+  if(e.type==='MESH'&&(a.meshPayloadError||a.meshTail?.some(t=>t.code!==90||Number(t.value)!==0)))return null;
+  // Non-default line thickness or invisible geometry must not be ignored.
+  if(e.source.rawTags.some(t=>[39,60].includes(t.code)&&Number(t.value)!==0))return null;
+  const attrs=e.type==='MESH'?[a.meshVersion,a.blendCrease,a.subdivisionLevel]:[];
+  hashes.push(drawingWitness(JSON.stringify([e.type,e.layerId,e.style,g,attrs])));
+ }
+ // Only generated LINE/MESH geometry is supported by this equivalence
+ // policy; unknown or additional entities never disappear into a restore.
+ if(!hashes.length)return null;
+ return drawingWitness(JSON.stringify([doc.units.insunits,hashes.sort()]));
+}
+export function witnessGeneratedDrawing(drawing){
+ return nativeDrawingWitness(DxfDocumentParser.parse(drawing+'0\nEOF\n'));
+}
+export function readNativeProjectEnvelope(doc,key){
+ const links=[];
+ for(const obj of doc.objects.filter(o=>o.type==='DICTIONARY')){
+  const tags=obj.rawTags;
+  for(let i=0;i<tags.length-1;i++)if(tags[i].code===3&&tags[i].value===key&&[350,360].includes(tags[i+1].code))links.push({owner:obj.handle,handle:tags[i+1].value.trim().toUpperCase()});
+ }
+ if(links.length!==1)throw Error('Engineering dictionary entry missing or ambiguous');
+ const link=links[0],rows=doc.objects.filter(o=>o.type==='XRECORD'&&o.handle===link.handle);
+ if(rows.length!==1||rows[0].rawTags.find(t=>t.code===330)?.value.trim().toUpperCase()!==link.owner)throw Error('Engineering XRECORD ownership changed');
+ const tags=rows[0].rawTags.filter(t=>t.code===1);
+ if(!tags.length||tags.some(t=>t.value.length>240))throw Error('Invalid engineering XRECORD chunks');
+ return JSON.parse(tags.map(t=>t.value).join(''));
+}

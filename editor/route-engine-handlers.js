@@ -1,3 +1,4 @@
+import {routeInputPoint} from './route-elevation.js';
 import {sourceBendWarning} from '../core/engineering/source-bend-validation.js';
 import {normalizeHostedInsertion,isUnhostedPhysicalComponent} from './hosted-insertion-command.js';
 import {transformDerivedSolid} from '../core/engineering/derived-solid-transform.js';
@@ -30,8 +31,8 @@ export function registerDefaultRouteHandlers() {
   if (defaultHandlersRegistered()) return;
   registerCommandHandler(CommandTypes.RECOVER_LEGACY_FITTINGS,(state)=>{const result=recoverFittingIdentities(state.model);return {model:{...state.model,components:result.components},diagnostics:{...state.diagnostics,networkWarnings:result.warnings,legacyFittingRecovery:result.recovered}};});
   registerCommandHandler(CommandTypes.ROUTE_START, (state, command) => {
-    const point = normalizePoint(command.payload), route = createEmptyRoute(command.payload.routeId || uid('route'), command.payload.spec || {});
-    route.nodes.push(createRouteNode(command.payload.nodeId || uid('node'), point.x, point.y, point.z));
+    const point = routeInputPoint(command.payload), route = createEmptyRoute(command.payload.routeId || uid('route'), command.payload.spec || {});
+    route.nodes.push({...createRouteNode(command.payload.nodeId || uid('node'), point.x, point.y, point.z),...point});
     return patchStateWithRoute(state, [...(state.model?.routes || []), route], route.id, command.type);
   });
   registerCommandHandler(CommandTypes.ROUTE_SEGMENT_ADD,(state,command)=>{
@@ -51,7 +52,7 @@ export function registerDefaultRouteHandlers() {
     const { routeId, points, spec } = command.payload;
     if (!points || points.length < 2) throw new Error('Polyline requires at least two points');
     const route = createEmptyRoute(routeId || uid('route'), spec || {});
-    route.nodes = points.map((p) => createRouteNode(uid('node'), p.x, p.y, p.z));
+    route.nodes = points.map(raw=>{const p=routeInputPoint(raw);return {...createRouteNode(uid('node'),p.x,p.y,p.z),...p};});
     for (let i = 0; i < route.nodes.length - 1; i++) route.segments.push(createRouteSegment(uid('segment'), route.nodes[i].id, route.nodes[i + 1].id, 'PIPE', classifySegmentOrientation(route.nodes[i], route.nodes[i + 1])));
     return patchStateWithRoute(state, [...(state.model?.routes || []), route], route.id, command.type);
   });

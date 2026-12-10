@@ -13,7 +13,7 @@ export function renderDesignerProperties(container,component,engine,{isCurrent,o
  root.className='designer-properties';root.dataset.componentId=component.id;
  root.append(el('h3',component.type||'Component'),el('small',component.label||component.id));
  const general=el('dl');general.className='designer-property-summary';
- const summary=[['Line',a['PIPELINE-REFERENCE']],['Nominal size',a.SIZE??t?.route.spec?.size],['Schedule',a.SCHEDULE??t?.route.spec?.schedule],['Rating',a.RATING],['Actual OD (mm)',g.odMm??a.odMm??a['OUTSIDE-DIAMETER']],['Source',a['CATALOGUE-SOURCE']??t?.record.payload?.catalogueSource]];
+ const summary=[['Line',a['PIPELINE-REFERENCE']],['Nominal size',a.SIZE??t?.route.spec?.size],['Schedule',a.SCHEDULE??t?.route.spec?.schedule],['Rating',a.RATING],['Actual OD (mm)',g.odMm??a.odMm??a['OUTSIDE-DIAMETER']],['Elevation authority',a['ENGINEERING-ELEVATION-STATUS']==='UNRESOLVED'?'Unresolved datum (provisional XYZ)':null],['Source',a['CATALOGUE-SOURCE']??t?.record.payload?.catalogueSource]];
  for(const [label,value] of summary)if(value!==null&&value!==undefined&&value!==''){general.append(el('dt',label),el('dd',String(value)));}
  root.append(general);
  if(t&&engine?.executePrepared){

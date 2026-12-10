@@ -70,6 +70,13 @@ for case in json.loads((root/'ledger.json').read_text()):
     envelope=json.loads(''.join(tag.value for tag in record.tags if tag.code==1))
     assert envelope['schema']=='engineering-dxf-project/v1',case['name']
     assert json.loads(envelope['payload'])['model']==case['model'],case['name']
+    doc.saveas(root/(case['name']+'.rewrite.dxf'))
+    if case['name']=='eccentric-fixed':
+        changed=ezdxf.readfile(root/(case['name']+'.dxf'));changed.modelspace().query('MESH')[0].translate(1,0,0);changed.saveas(root/'changed-geometry.dxf')
+        changed=ezdxf.readfile(root/(case['name']+'.dxf'));changed.units=1;changed.saveas(root/'changed-units.dxf')
+        changed=ezdxf.readfile(root/(case['name']+'.dxf'));changed.modelspace().add_line((1,2,3),(4,5,6));changed.saveas(root/'added-line.dxf')
+        changed=ezdxf.readfile(root/(case['name']+'.dxf'));changed.modelspace().query('MESH')[0].dxf.layer='OTHER';changed.saveas(root/'changed-layer.dxf')
+        changed=ezdxf.readfile(root/(case['name']+'.dxf'));del changed.rootdict['GLBPCF_ENGINEERING_PROJECT'];changed.saveas(root/'stripped-record.dxf')
     print('IR17_EXTERNAL_PROJECT '+json.dumps({'model':case['name'],'reader':ezdxf.__version__,'routes':len(case['model']['routes']),'components':len(case['model']['components']),'connections':len(case['model']['connections'])}))
     checks=[(p['layer'],'PIPE',area(p['odMm'],p['odMm']-2*p['wallMm'])*p['lengthMm']) for p in case['expected']]
     checks += [(f['layer'],f['type'],fitting_volume(f)) for f in case['fittings']]

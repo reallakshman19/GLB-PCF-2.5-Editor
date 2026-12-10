@@ -7,14 +7,14 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | 8ddce655ac91780c1f2e81f0ab7c0fbeda0ae4cd (verified parent; new candidate follows PR metadata) |
+| Current HEAD | f5f998255efa92fc4562f67d35acea473f7c070a (verified parent; new candidate follows PR metadata) |
 | PR status | Draft OPEN |
-| Current stage | 17 — spatial drafting curves, independent DXF project witness, worker-safe UXML and mixed topology |
-| Last completed stage | 16 — 4/4 workflows, 727/727 Linux, 24/24 native assertions, 2/3 direct worker formats |
-| Engineering status | Stage17 implementation, exact-head integrated tests pending |
-| Exact next action | Inspect actual Windows UXML transport, 6 independent native XRECORD audits, 18 spatial curves, two UI DXF restores and mixed scale; no merge |
+| Current stage | 18 — elevation authority, native DXF rewrite equivalence and branched-loop scalability |
+| Last completed stage | 17 — 4/4 CI, 746/746 Linux, 3/3 actual worker formats, 24/24 native assertions, 2/2 DXF UI opens |
+| Engineering status | Stage18 implementation, candidate CI pending |
+| Exact next action | Reconcile exact-head elevation UI, independent rewritten DXF outcomes, mixed branch/loop kernel and actual browser performance; no merge |
 ### Handover in 60 seconds
-Owner approved continuation of CAT-05/06/07. Stage17 corrects ARC versus tangent elbow semantics, carries extrusion to draft geometry, uses build-time worker-safe bundle of unchanged public PCD API, extends existing external ezdxf and real browser journeys to full DXF project witness, and exercises mixed XYZ constrained spans. Root source of UXML error is public barrel importing node:assert/strict without worker import maps. Remaining highest risks are actual transport after deployment, external rewrite staleness, missing elevation authority and full mixed-model memory. Exact next: verify candidate logs and close actual failures, no merge.
+Stage17 full actual evidence: 746 Linux, 24 native, 2 DXF UI reopens, PCF/DXF exact bytes and UXML semantic worker equality (generated timestamp differs), 30/30 paired worker PCF, 360 interactions, 64 designer cases. Stage18 retains unresolved input elevation as explicit node provenance, fixes horizontal station/elevation contradiction and exposes endpoint status in inspector. Native DXF rewrites accepted only when named XRECORD payload and supported native LINE/MESH geometry witness agree; changed geometry remains ordinary CAD. Mixed branch/loop benchmark extends actual kernel. Highest risk: externally edited geometry reconciliation, full worker/GPU memory, unknown elevation propagation through all topology edits. Exact next: inspect raw candidate outcomes, correct failures; no merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
 ## 2. Mission Status
@@ -47,6 +47,10 @@ Protect correct component physical sizes and connections while reducing designer
 | Stage17 spatial draft geometry | P0 | IMPLEMENTED | 17 | Native OCS arc + shared tangent curve, 18 cases authored |
 | Stage17 native intelligent interoperability | P0 | IMPLEMENTED | 17 | Six ezdxf XRECORD checks, six internal full model comparisons, 2 UI reopen cases |
 | Stage17 worker and mixed scale | P1 | IMPLEMENTED | 17 | Browser-safe bundle built from public API; mixed-axis kernel cases |
+
+| Stage18 elevation provenance and designer selection | P0 | IMPLEMENTED | 18 | Input, relative continuation, inspector, invalid elevation warning; integrated tests authored |
+| Stage18 DXF native rewrite | P0 | IMPLEMENTED | 18 | Semantic witness for LINE/MESH only, external rewrite and alteration cases |
+| Stage18 branched loop performance | P1 | IMPLEMENTED | 18 | 3 scales x 2 samples, actual solver with explicit cross-route link |
 
 ## 3. Engineering Item Register
 | ID | Type | Priority | Status | Summary | Current PR? |
@@ -220,3 +224,13 @@ Parent 8ddce65 exact 4/4 workflow success; Linux 727/727; Windows 149125409668 i
 | IMP-IR17-04 | IMPLEMENTED | Mixed axis/oblique connected spans 10k/50k/100k, residual and protected endpoint assertions, process RSS and heap samples. Not general loop-heavy production-scale benchmark. |
 | RISK-IR16-05 | INVESTIGATING | Unknown Z versus datum authority, native blocks/XDATA per entity, third-party rewrite/metadata stripping, source ASME grade authentication, whole browser/worker/GPU memory still open. |
 Falsifiers: wrong CP basis, non-XY ARC plane, stale/disconnected identity in native exchange; general real worker transport and mixed-span residual. Candidate CI pending, not independently accepted. No merge. Existing WBS CAT-05/06/07 retained. Self-review due to prior disclosure.
+
+## Stage 18 — Owner: do these three existing packages
+Stage17 f5f9982 all 4 workflows success; Windows job 149136328427 IR17_DXF_UI 2/2, IR13_INDUSTRIAL_SUMMARY 24/24 and 6 glTF validators zero issues; IR15_FILE_TRANSPORT PCF and DXF exact bytes, UXML actual worker semantic equality with generated Header.createdAt difference, disposal rejected. 64 designer cases, 30 pairs actual worker text/bytes identical hashes, 360 interactions. At 100k parent p95 pick/search/preview/replace .2/3.4/131.9/61 ms, no causal speedup. Linux 746/746; 6 external native XRECORD and 31 solids. https://docs.google.com/document/d/1FG93j9I9xe1y6gjIk9KPC2TbSczkFvJ0Dv95__bbkWo/edit .
+| ID | Status | Evidence / remaining |
+|---|---|---|
+| ISS-IR18-01 | IMPLEMENTED | Missing/blank/invalid Z stays explicitly unresolved at route input and relative continuation; zero is explicit; numeric placeholder retains editing, inspector shows warning; explicit absolute Z resolves. Relative z is not datum. Horizontal incompatible elevation no longer silently accepted; invalid entry retains last valid station. Six input states plus station tests. Other topology-derived nodes and fit/export warnings need wider authority coverage. |
+| IMP-IR18-02 | IMPLEMENTED | Native LINE/MESH semantic witness for reserialized files and dictionary handle lookup. Exact original fast path retained; metadata stripping, duplicate keys, changed geometry/units/layer/addition cannot silently restore stale model. No automatic CAD edit-to-engineering rewrite, ordinary CAD usable. Unsupported shapes retain exact-file path only. Fingerprint accidental-change detector, not cryptographic. |
+| IMP-IR18-03 | IMPLEMENTED | Actual constraint solver branch/loop benchmark 10k/50k/100k, 2 samples each, explicit linked root, protected endpoint, positive spans, transverse residual; process RSS sampled, not GPU. |
+| RISK-IR18-04 | INVESTIGATING | Native witness parsing overhead, full mixed browser model, per-worker GPU memory, physical grade authentication and complete unknown-datum propagation remain. |
+Falsifiers authored: explicit datum versus absent, incompatible horizontal elevation, external geometry changed while metadata survives; general native harmless rewrite and branched-loop residual/connection. Exact candidate execution pending. No merge, existing WBS and workreport retained, self-review.

@@ -88,6 +88,12 @@ export async function runDesignerCatalogueBrowser(context,address){
    for(const [i,k] of ['x','y','z'].entries()){assert.ok(Math.abs(actual.ep1[k]-(prior.ep1[k]-shift*delta*axis[i]/old))<1e-6);assert.ok(Math.abs(actual.ep2[k]-(prior.ep2[k]+(1-shift)*delta*axis[i]/old))<1e-6);}
    await page.evaluate(()=>window.__viewerShell.getRouteEngine().undoAsync());await page.waitForFunction(id=>window.__viewerShell.getRouteEngine().getDerivedComponents().some(c=>c.id===id&&c.type==='VALVE'),prior.id);
   });
+  // Six input states, actual inspector selection and explicit resolution.
+  for(const [name,z,unknown] of [['missing',undefined,true],['null',null,true],['blank','',true],['invalid','bad',true],['zero',0,false],['negative',-250,false]]){
+   const target=await page.evaluate(async({name,z})=>{const shell=window.__viewerShell,e=shell.getRouteEngine(),id='elevation-'+name;await e.executePrepared([{type:'ROUTE_POLYLINE_CREATE',payload:{routeId:id,points:[{x:0,y:9000,z},{x:1000,y:9000,z:0}],spec:{size:'100'}}}]);const c=e.getDerivedComponents().find(c=>c.attributes?.ROUTE_ID===id&&c.type==='PIPE');shell.selectComponent(c,null,'elevation-test');return {id,componentId:c.id,nodeId:e.getRoutes().find(r=>r.id===id).nodes[0].id};},{name,z});
+   await check('elevation input '+name,async()=>{assert.equal(await page.getByText('Unresolved datum (provisional XYZ)',{exact:true}).count(),unknown?1:0);});
+   await check('elevation resolve '+name,async()=>{await page.evaluate(async t=>{const shell=window.__viewerShell,e=shell.getRouteEngine();await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:t.id,nodeId:t.nodeId,absolute:{x:0,y:9000,z:125}}}]);shell.selectComponent(e.getDerivedComponents().find(c=>c.id===t.componentId),null,'elevation-test');},target);assert.equal(await page.getByText('Unresolved datum (provisional XYZ)',{exact:true}).count(),0);});
+  }
   assert.deepEqual(errors,[]);return {cases:cases.length,names:cases};
  }finally{await page.close();}
 }
