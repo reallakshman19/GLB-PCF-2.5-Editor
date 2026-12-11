@@ -32,4 +32,5 @@ try{
   await page.close();
  }
  console.log('CM_A11_LAFEA_CROSS_APP '+JSON.stringify(ledger));assert.equal(ledger.length,18);
+ const {verifyEquipment3dReceiver}=await import('./engineering-equipment-3d-receiver.mjs');console.log('EQUIPMENT_3D_RECEIVER '+JSON.stringify(await verifyEquipment3dReceiver(context,url)));
 }finally{await browser?.close();await server.close();}
