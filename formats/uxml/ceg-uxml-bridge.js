@@ -13,7 +13,14 @@ import {
   toCeg,
   fromUxmlXml,
 } from '../../vendor/pipe-component-data/src/index.js';
-import {cegToUxmlXml} from './ceg-uxml-writer.js';
+import {cegToUxmlXml,cegToUxmlBlob} from './ceg-uxml-writer.js';
+import {readNativeXmlStream,readNativeXmlText} from './native-xml-stream.js';
+import {readNativePortLinks,advisoryPortConfidence,retainAdvisoryPortLink} from './native-port-topology.js';
+import {readNativeSupportHosts} from './native-support-hosts.js';
+import {readNativeSourceMetadata} from './native-source-metadata.js';
+import {canonicalizeNativeUnits,retainNativeDocumentMetadata} from './native-unit-authority.js';
+import {nativeEditableAttributes} from './native-attribute-authority.js';
+import {normalizeProcessAttributes} from '../../core/engineering/process-properties.js';
 import {enrichCegFromCatalogue} from '../../data/catalogue/ceg-enrichment.js';
 import { enrichCegWithPipeData } from '../../domains/piping/pipe-data-enrichment.js';
 import { graphToGenericComponents } from '../../core/geometry/geometry-view.js';
@@ -25,7 +32,7 @@ import { pcfComponentsToCeg } from '../pcf/pcf-to-ceg.js';
  * @param {Object} ceg Canonical Edit Graph.
  * @returns {string} UXML XML (schemaVersion uxml-topology-v1).
  */
-export {cegToUxmlXml};
+export {cegToUxmlXml,cegToUxmlBlob};
 
 /**
  * Parse UXML XML text into a CEG plus renderer-compatible components.
@@ -39,10 +46,19 @@ export {cegToUxmlXml};
  * @returns {{ ceg: Object, components: Array, enrichment: { enriched: number, missed: number } }}
  */
 export function uxmlToCeg(text, options = {}) {
-  const adapterGraph = fromUxmlXml(String(text || ''), {
-    idNamespace: options.idNamespace || '',
-  });
-  const cegRaw = toCeg(adapterGraph, { name: options.name || 'UXML Import' });
+  const input=String(text||'').replace(/^\uFEFF?\s*<\?xml\b[\s\S]*?\?>\s*/i,'');
+  let adapterGraph;try{adapterGraph=readNativeXmlText(input,options);}catch(e){if(!String(e.message).startsWith('Unsupported UXML'))throw e;adapterGraph=fromUxmlXml(input,{idNamespace:options.idNamespace||''});}
+  return adapterToCeg(adapterGraph,options);
+}
+export async function uxmlBlobToCeg(blob,options={}){
+  let adapter;
+  try{adapter=await readNativeXmlStream(blob,options);}
+  catch(e){if(!String(e.message).startsWith('Unsupported UXML'))throw e;return uxmlToCeg(await blob.text(),options);}
+  return adapterToCeg(adapter,options);
+}
+function adapterToCeg(adapterGraph,options){
+  const unitAuthority=canonicalizeNativeUnits(adapterGraph);
+  const cegRaw = retainNativeDocumentMetadata(adapterGraph,toCeg(adapterGraph, { name: options.name || 'UXML Import' }),unitAuthority);
   cegRaw.topologyLinks=[];
   const seen=new Set();
   for(const c of Object.values(cegRaw.components||{})){
@@ -51,19 +67,31 @@ export function uxmlToCeg(text, options = {}) {
       const m=c.derived?.engineeringGeometry?.solidMesh;
       if(m){const operands=m.operands.map(id=>Object.hasOwn(cegRaw.components,id)?id:Object.hasOwn(cegRaw.components,options.idNamespace+':'+id)?options.idNamespace+':'+id:id);c.derived={...c.derived,engineeringGeometry:{...c.derived.engineeringGeometry,solidMesh:{...m,operands}}};}
     }
+    // Native source anchor roles are explicit even in pre-editor-extension files.
+    // In particular, a tee CP must not be replaced by a derived midpoint.
+    c.derived={...c.derived,sourceAnchorRolesExplicit:true};
     const attrs=c.derived?.engineeringAttributes;
-    if(attrs&&typeof attrs==='object'&&!Array.isArray(attrs))c.attributes={...c.attributes,...attrs};
+    c.attributes=nativeEditableAttributes(c.attributes,c.rawAttributes,attrs);
+    if(c.derived?.uxmlUnresolvedBore){delete c.attributes.BORE;delete c.attributes.BRANCH_BORE;}
+    else {if(c.derived?.bore!=null)c.attributes.BORE=c.derived.bore;if(c.derived?.branchBore!=null)c.attributes.BRANCH_BORE=c.derived.branchBore;}
     if(c.type==='DERIVED-SOLID'&&c.derived?.engineeringGeometry?.solidMesh){c.attributes={...c.attributes,'BOOLEAN-OPERANDS':JSON.stringify(c.derived.engineeringGeometry.solidMesh.operands)};c.derived={...c.derived,engineeringAttributes:{...c.attributes}};}
     for(const link of Array.isArray(c.derived?.engineeringTopologyLinks)?c.derived.engineeringTopologyLinks:[]){
       if(!Array.isArray(link?.anchorIds))continue;
       const key=JSON.stringify([link.anchorIds,link.metadata]);
       if(seen.has(key))continue;seen.add(key);
+      if(advisoryPortConfidence(link.metadata?.confidence)){retainAdvisoryPortLink(cegRaw,link,c.id);continue;}
       cegRaw.topologyLinks.push(link);
       if(link.anchorIds.some(id=>!Object.hasOwn(cegRaw.anchors,id)))(c.diagnostics||=[]).push('ENGINEERING_CONNECTION_UNRESOLVED');
     }
   }
+  // Canonical process attributes are C/kPa/mm; source declarations remain in the document envelope.
+  for(const c of Object.values(cegRaw.components||{})){const p=normalizeProcessAttributes(c.attributes,unitAuthority.sourceUnits);c.attributes=p.attributes;if(p.unresolved.length)c.derived={...c.derived,uxmlUnresolvedProcess:[...(c.derived?.uxmlUnresolvedProcess||[]),...p.unresolved]};for(const w of p.warnings)(cegRaw.uxmlDocument.issues||=[]).push(c.id+': '+w);}
+  cegRaw.uxmlDocument.canonicalUnits={...cegRaw.uxmlDocument.canonicalUnits,temperature:'C',pressure:'kPa'};
+  readNativePortLinks(adapterGraph,cegRaw);
+  readNativeSupportHosts(adapterGraph,cegRaw);
+  readNativeSourceMetadata(adapterGraph,cegRaw);
   const { ceg, enriched, missed } = options.skipCatalogueEnrichment?{ceg:cegRaw,enriched:0,missed:0}:enrichCegWithPipeData(cegRaw);
-  return { ceg, components: graphToGenericComponents(ceg), enrichment: { enriched, missed } };
+  return { ceg, components: options.deferGeometry?null:graphToGenericComponents(ceg), enrichment: { enriched, missed } };
 }
 
 /**
@@ -72,9 +100,10 @@ export function uxmlToCeg(text, options = {}) {
  * @returns {boolean}
  */
 export async function uxmlToCegWithCatalogue(text,options,resolver){
- const raw=uxmlToCeg(text,{...options,skipCatalogueEnrichment:true});
+ const config={...options,skipCatalogueEnrichment:true,deferGeometry:!!resolver};
+ const raw=text instanceof Blob?await uxmlBlobToCeg(text,config):uxmlToCeg(text,config);
  if(!resolver)return raw;
- const {ceg,enriched,missed}=await enrichCegFromCatalogue(raw.ceg,resolver);
+ const {ceg,enriched,missed}=await enrichCegFromCatalogue(raw.ceg,resolver,{takeOwnership:true});
  return {ceg,components:graphToGenericComponents(ceg),enrichment:{enriched,missed}};
 }
 
@@ -90,8 +119,7 @@ export function looksLikeUxml(text) {
  * @param {string} filename Download filename.
  */
 export function exportCegToUXML(ceg, filename = 'scene.uxml') {
-  const xml = cegToUxmlXml(ceg);
-  const blob = new Blob([xml], { type: 'application/xml' });
+  const blob = cegToUxmlBlob(ceg);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = filename;

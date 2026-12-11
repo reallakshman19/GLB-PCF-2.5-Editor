@@ -1,9 +1,10 @@
 // Transport-only staging. The existing IndexedDB transaction remains the
 // sole durable publication point; packets never alter the saved project.
+import {UXML_SOURCE_KIND} from '../../core/engineering/uxml-recovery-records.js';
 import {MeshTransferEncoder,MeshTransferDecoder} from './recovery-mesh-transfer.js';
 const routeKeys=['nodes','segments','engineering'];
 const routeSize=r=>routeKeys.reduce((n,k)=>n+(r[k]?.length||0),1);
-export const recoveryTransferCount=changes=>changes.reduce((n,c)=>n+(c.kind==='routes'&&c.value?routeSize(c.value):1),0);
+export const recoveryTransferCount=changes=>changes.reduce((n,c)=>n+(c.kind==='routes'&&c.value?routeSize(c.value):c.kind===UXML_SOURCE_KIND?Math.max(1,c.value?.rows?.length??1):1),0);
 export function* recoveryTransferPackets(changes,limit,meshLimit=32768){
  let batch=[],size=0;const meshes=new MeshTransferEncoder(meshLimit);
  for(const original of changes){
@@ -11,6 +12,7 @@ export function* recoveryTransferPackets(changes,limit,meshLimit=32768){
   if(!next.done&&batch.length){yield {kind:'changes',changes:batch};batch=[];size=0;}
   while(!next.done){yield next.value;next=stream.next();}
   const change=next.value;
+  if(change.kind===UXML_SOURCE_KIND){if(batch.length){yield {kind:'changes',changes:batch};batch=[];size=0;}yield {kind:'changes',changes:[change]};continue;}
   const route=change.kind==='routes'&&change.value,n=route?routeSize(route):1;
   if(n>limit){
    if(batch.length){yield {kind:'changes',changes:batch};batch=[];size=0;}

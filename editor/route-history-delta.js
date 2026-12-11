@@ -9,8 +9,13 @@ function collectionDelta(before=[],after=[]){
   // when only immutable record versions changed.
   if(before.length===after.length){const changes=[];let ordered=true;for(let i=0;i<before.length;i++){const a=before[i],b=after[i];if(a.id!==b.id){ordered=false;break;}if(a!==b)changes.push({id:a.id,before:{v:a,i},after:{v:b,i}});}if(ordered)return changes;}
   const prev=new Map(before.map((v,i)=>[v.id,{v,i}])),next=new Map(after.map((v,i)=>[v.id,{v,i}]));
+  // Insert/delete shifts are not a reorder. The unchanged common records
+  // keep their relative order and need no history entry or worker receipt.
+  // For a true reorder, keep the legacy exact-position representation.
+  let orderPreserved=true,last=-1;
+  for(const id of prev.keys()){const b=next.get(id);if(!b)continue;if(b.i<last){orderPreserved=false;break;}last=b.i;}
   const changes=[];
-  for(const [id,a] of prev){const b=next.get(id);if(!b||a.v!==b.v||a.i!==b.i)changes.push({id,before:a,after:b||null});}
+  for(const [id,a] of prev){const b=next.get(id);if(!b||a.v!==b.v||!orderPreserved&&a.i!==b.i)changes.push({id,before:a,after:b||null});}
   for(const [id,b] of next)if(!prev.has(id))changes.push({id,before:null,after:b});
   return changes;
 }

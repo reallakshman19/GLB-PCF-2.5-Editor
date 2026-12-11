@@ -1,4 +1,7 @@
+import {editInlineComponent} from '../core/engineering/inline-component-edit.js';
+import {rehostInlineSupport,editHostedSupport} from '../core/engineering/explicit-support-rehost.js';
 import {assignSpecification} from '../core/engineering/specification-registry.js';
+import {editInlinePort} from '../core/engineering/explicit-inline-port-edit.js';
 import {bindNativeCopyPorts} from '../core/engineering/native-copy-port-binding.js';
 import {editBoundElbow} from '../core/engineering/bound-elbow-edit.js';
 import {refreshNativePipingRoute,refreshNativePipingComponent} from '../formats/dxf/semantic/native-piping-conversion.js';
@@ -19,14 +22,14 @@ import {bindFittingPort} from '../core/engineering/legacy-fitting-ports.js';
 import {copyRouteNodes,copyRouteForProperty,copyRouteForTopology} from './route-copy-on-write.js';
 import {setRouteSpecificationProperty} from '../core/engineering/specification-registry.js';
 import {insertPipeAttachment,trimSegmentEndpoint,segmentFrame,resolvePipeAttachment,createAttachmentLookup,extendTeeBranch,removePipeAttachment,setSupportRestraint} from '../core/engineering/pipe-attachments.js';
-import {setEngineeringProperty} from '../core/engineering/engineering-properties.js';
+import {setEngineeringProperty,pressureBasisFor} from '../core/engineering/engineering-properties.js';
 import { createEmptyRoute } from '../editor/route-contract.js';
 import { CommandTypes } from './command-types.js';
 import { getCommandHandler, registerCommandHandler } from './command-handlers.js';
 import {
   buildAutoBendPayload, buildAutoTeePayload, buildDiagnostics, classifySegmentOrientation, clone, createRouteNode, createRouteSegment,
   ensureRouteFlags, getRouteOrThrow, isSamePoint, normalizeAxisDelta, normalizeInlineComponent, normalizePoint, patchStateWithRoute,
-  pointsEqual, resolveTargetPoint, routeBendCandidate, routeNodeIndex, routeTeeCandidate, uid,
+  pointsEqual, resolveTargetPoint, routeBendCandidate, routeNodeIndex, routeTeeCandidate, routeAttachmentToComponent, uid,
 } from './route-engine-utils.js';
 
 const defaultHandlersRegistered = () => !!getCommandHandler(CommandTypes.ROUTE_START);
@@ -140,7 +143,7 @@ export function registerDefaultRouteHandlers() {
     setSupportRestraint(next,command.payload);routes[index]=next;return patchStateWithRoute(state,routes,route.id,command.type);
   });
   registerCommandHandler(CommandTypes.SET_ENGINEERING_PROPERTY,(state,command)=>{
-    const {index,route}=getRouteOrThrow(state,command.payload.routeId),next=copyRouteForProperty(route,command.payload),routes=[...state.model.routes];
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),next=copyRouteForProperty(route,command.payload);
     const {id,segmentId,key,value}=command.payload;
     const entity=id?next.engineering?.find(e=>e.id===id):segmentId?next.segments.find(e=>e.id===segmentId):null;
     if((id||segmentId)&&!entity)throw Error('Engineering entity no longer exists');
@@ -148,10 +151,10 @@ export function registerDefaultRouteHandlers() {
     if(key==='insulation'&&value!==(props.insulation??entity.payload?.insulation??route.spec?.insulation)){delete props.insulationDensityKgM3;if(entity.payload)delete entity.payload.insulationDensityKgM3;}
     if(key==='fluid'&&value!==(props.fluid??entity.payload?.fluid??route.spec?.fluid)){delete props.fluidDensityKgM3;if(entity.payload)delete entity.payload.fluidDensityKgM3;props.fluidDensityKgM3=null;}
     setEngineeringProperty(props,key,value);}else setRouteSpecificationProperty(next,key,value);
-    if(value===null&&entity?.payload){delete entity.payload[key];if(entity.payload.custom)delete entity.payload.custom[key];}
-    routes[index]=next;
-    return patchStateWithRoute(state,routes,route.id,command.type);
+    if(value===null&&entity?.payload){const keys=[key,pressureBasisFor(key)].filter(Boolean);for(const k of keys){delete entity.payload[k];if(entity.payload.custom)delete entity.payload.custom[k];}}
+    return patchStateWithRoute(state,replaceFixedRecords(state.model.routes,[[index,next]]),route.id,command.type);
   });
+  registerCommandHandler(CommandTypes.EDIT_INLINE_COMPONENT,(state,command)=>{if(['moveHostedSupport','detachSupport'].includes(command.payload.operation)){const route=state.model.routes.find(r=>r.id===command.payload.routeId),record=route?.engineering?.find(e=>e.id===command.payload.id);const r=editHostedSupport(state.model,command.payload,record?routeAttachmentToComponent(route,record):null);return modelPatch(state,r.routes,r.components,command.payload.targetRouteId||command.payload.routeId,command.type);}if(command.payload.operation==='attachSupport'){const r=rehostInlineSupport(state.model,command.payload);return modelPatch(state,r.routes,r.components,command.payload.routeId,command.type);}const rows=state.model.components||[],i=recordPosition(rows,command.payload.id);if(i<0)throw Error('Component no longer exists');const next=['bindPort','releasePort'].includes(command.payload.operation)?editInlinePort(state.model,rows[i],command.payload):editInlineComponent(rows[i],command.payload);return {model:{...state.model,components:replaceFixedRecords(rows,[[i,next]])},diagnostics:buildDiagnostics(state,state.selection?.activeRouteId,command.type)};});
   registerCommandHandler(CommandTypes.EDIT_AUTHORED_EQUIPMENT,(state,command)=>{const result=editEquipmentRecords(state.model.components||[],command.payload),scope=equipmentEditScope(result.components,command.payload),warnings=[...new Set([...result.warnings,...equipmentConnectionWarnings(scope,state.model.routes||[])])];return {model:{...state.model,components:result.components},diagnostics:{...state.diagnostics,networkWarnings:warnings}};});
   registerCommandHandler(CommandTypes.ADD_NATIVE_PIPING,(state,command)=>{const {route,component,bindPorts,id}=command.payload,model=state.model;if(bindPorts!==undefined){const rows=model.components||[],i=rows.findIndex(c=>c.id===id);if(i<0)throw Error('Native fitting copy no longer exists');const next=bindNativeCopyPorts(model,rows[i],bindPorts);return {model:{...model,components:replaceFixedRecords(rows,[[i,next]])},diagnostics:buildDiagnostics(state,state.selection?.activeRouteId,command.type)};}if(Boolean(route)===Boolean(component))throw Error('Exactly one native conversion record required');const key=route?'routes':'components',record=route||component,rows=model[key]||[];const i=rows.findIndex(c=>c.id===record.id);if(command.payload.refresh){if(i<0)throw Error('No existing engineering copy to refresh');const updated=route?refreshNativePipingRoute(rows[i],route,model):refreshNativePipingComponent(rows[i],component);return {model:{...model,[key]:replaceFixedRecords(rows,[[i,updated]])},diagnostics:buildDiagnostics(state,route?.id??state.selection?.activeRouteId,command.type)};}if(!record.id||i>=0)throw Error('Native source already converted; existing engineering copy retained');return {model:{...model,[key]:[...rows,record]},diagnostics:buildDiagnostics(state,route?.id??state.selection?.activeRouteId,command.type)};});
   registerCommandHandler(CommandTypes.ADD_AUTHORED_COMPONENTS,(state,command)=>{

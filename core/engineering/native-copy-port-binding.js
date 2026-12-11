@@ -5,6 +5,7 @@ import {fittingRefs} from './legacy-fitting-ports.js';
 const eps=1e-6,key=r=>JSON.stringify([r.routeId,r.nodeId]),finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite)&&p.elevationBasis!=='UNRESOLVED';
 const sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z}),mag=p=>Math.hypot(p.x,p.y,p.z),dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
 const unit=p=>{const n=mag(p);return n>eps?{x:p.x/n,y:p.y/n,z:p.z/n}:null;};
+export function occupiedFittingPortKeys(links,fittings,componentId){const occupied=new Set();for(const l of links)for(const r of [l.a,l.b])if(r)occupied.add(key(r));for(const c of fittings)if(c.id!==componentId)for(const r of fittingRefs(c))occupied.add(key(r));return occupied;}
 export function nativeCopyPortCandidates(model,component,{referencesOnly=false}={}){
  const g=component?.geometry||{},result={ep1:[],ep2:[]};
  if(!component?.metadata?.nativeSource?.copyOnly||!['VALVE','FLANGE'].includes(component.type)||component.fixed||component.locked||!finite(g.ep1)||!finite(g.ep2)||!(g.odMm>0&&g.wallThicknessMm>0&&g.wallThicknessMm<g.odMm/2))return result;
@@ -12,8 +13,7 @@ export function nativeCopyPortCandidates(model,component,{referencesOnly=false}=
  const refs=fittingRefs(component),ids=new Set(refs.map(r=>r.routeId)),routes=referencesOnly?[...ids].map(id=>routeRecords(model.routes||[]).get(id)).filter(Boolean):model.routes||[];
  const links=referencesOnly?[...new Set([...ids].flatMap(id=>connectionRecords(model.connections||[]).get(id)||[]))]:model.connections||[];
  const fittings=referencesOnly?[...new Set([...ids].flatMap(id=>componentRecords(model.components||[]).bound.get(id)||[]))]:model.components||[];
- const occupied=new Set();for(const l of links)for(const r of [l.a,l.b])if(r)occupied.add(key(r));
- for(const c of fittings)if(c.id!==component.id)for(const r of fittingRefs(c))occupied.add(key(r));
+ const occupied=occupiedFittingPortKeys(links,fittings,component.id);
  for(const route of routes){
   const d=routeDependencies(route),used=new Set((route.engineering||[]).flatMap(e=>Object.values(e.ports||{})));
   const nodes=referencesOnly?refs.filter(r=>r.routeId===route.id).map(r=>routeNode(route,r.nodeId,d)).filter(Boolean):route.nodes||[];

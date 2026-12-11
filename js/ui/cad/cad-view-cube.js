@@ -37,36 +37,16 @@ export class CadViewCube {
     if (this.el || !this.container || typeof document === 'undefined') return;
     const dock = this.container.parentElement?.querySelector?.('#hifi-stage-top-right') || null;
     const root = document.createElement('section');
-    root.id = 'hifi-view-cube-overlay';
+    root.id = 'hifi-view-cube-overlay';root.className='cad-view-cube'+(dock?' is-docked':'');root.hidden=true;
     root.setAttribute('aria-label', 'ViewCube Navigation');
-    Object.assign(root.style, {
-      position: dock ? 'relative' : 'absolute',
-      right: dock ? 'auto' : '12px',
-      top: dock ? 'auto' : '44px',
-      pointerEvents: 'auto',
-      zIndex: '25',
-      display: 'none',
-      width: '108px',
-      padding: '6px',
-      borderRadius: '8px',
-      border: '1px solid rgba(56, 189, 248, 0.45)',
-      background: 'rgba(15, 23, 42, 0.88)',
-      color: '#e2e8f0',
-      boxShadow: '0 8px 20px rgba(15, 23, 42, 0.35)',
-      backdropFilter: 'blur(8px)',
-      fontFamily: "var(--font-code, 'JetBrains Mono', monospace)",
-    });
+    
 
     const stop = (e) => e.stopPropagation();
     root.addEventListener('pointerdown', stop);
     root.addEventListener('click', stop);
 
     const grid = document.createElement('div');
-    Object.assign(grid.style, {
-      display: 'grid',
-      gridTemplateColumns: 'repeat(3, 1fr)',
-      gap: '3px',
-    });
+    grid.className='cad-view-cube-grid';
 
     for (const item of PRESET_BUTTONS) {
       const btn = document.createElement('button');
@@ -74,20 +54,7 @@ export class CadViewCube {
       btn.dataset.cubePreset = item.preset;
       btn.textContent = item.label;
       btn.title = item.preset === 'fit-all' ? 'Fit Drawing' : `View: ${item.preset.toUpperCase()}`;
-      Object.assign(btn.style, {
-        gridRow: item.grid.split('/')[0].trim(),
-        gridColumn: item.grid.split('/')[1].trim(),
-        height: '24px',
-        padding: '0',
-        border: '1px solid rgba(148, 163, 184, 0.3)',
-        borderRadius: '4px',
-        background: item.preset === 'plan' ? 'rgba(245, 158, 11, 0.25)' : 'rgba(30, 41, 59, 0.9)',
-        color: '#f8fafc',
-        fontSize: '9px',
-        fontWeight: '700',
-        cursor: 'pointer',
-        fontFamily: 'inherit',
-      });
+      btn.className='cad-view-cube-preset';btn.style.gridRow=item.grid.split('/')[0].trim();btn.style.gridColumn=item.grid.split('/')[1].trim();btn.setAttribute('aria-pressed',String(item.preset===this.activePreset));
       btn.onclick = () => {
         if (this.isLocked()) return;
         if (item.preset === 'fit-all') {
@@ -110,15 +77,14 @@ export class CadViewCube {
     if (!this.el) return;
     this.el.querySelectorAll('[data-cube-preset]').forEach((btn) => {
       const match = btn.dataset.cubePreset === this.activePreset;
-      btn.style.background = match ? 'rgba(245, 158, 11, 0.28)' : 'rgba(30, 41, 59, 0.9)';
-      btn.style.borderColor = match ? 'rgba(245, 158, 11, 0.7)' : 'rgba(148, 163, 184, 0.3)';
+      btn.setAttribute('aria-pressed',String(match));
     });
   }
 
   setVisible(next) {
     this.visible = Boolean(next);
     if (this.visible) this._ensureEl();
-    if (this.el) this.el.style.display = this.visible ? 'block' : 'none';
+    if (this.el) this.el.hidden=!this.visible;
     this.onToggleState(this.visible);
     return this.visible;
   }

@@ -1,3 +1,4 @@
+import {sourceOnlyModelField} from './source-only-model-fields.js';
 import {encodeRecoveryRecord,decodeRecoveryStack} from '../../core/engineering/compact-recovery-history.js';
 import {estimateTransportBytes,transportArrayChunks} from './authority-transport-budget.js';
 import {historyTransportPackets,AuthorityFragmentReceiver} from './authority-fragments.js';
@@ -11,7 +12,7 @@ export function authorityRecordCount(state){
 // or diagnostics are transferred. History records are encoded separately.
 export function* authorityHydrationPackets(state,limit=2048,maxBytes=Infinity){
  const model=state.model,history=state.history;
- const header=Object.fromEntries(Object.entries(model).filter(([k])=>!groups.includes(k)&&k!=='reference'));
+ const header=Object.fromEntries(Object.entries(model).filter(([k])=>!groups.includes(k)&&!sourceOnlyModelField(k)));
  const present=groups.filter(k=>Array.isArray(model[k]));
  yield {kind:'begin',model:header,present,selection:state.selection,history:{contractVersion:history.contractVersion,currentTransaction:null}};
  for(const route of model.routes||[]){
