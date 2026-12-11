@@ -9,9 +9,9 @@
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
 | Current HEAD | CM-A10 candidate based on 5871dd9c1e4f1f056836dceb999045e20fe5825d; exact SHA is PR head carrying report |
 | PR status | Draft OPEN |
-| Current stage | CM-A10 — class group source resolution, viewport XYZ editing, equipment opening intelligence |
+| Current stage | CM-A11 — LAFEA editable JSON first tranche; clash/clearance last |
 | Last completed stage | CM-A9 exact 5871dd9c Linux 964/964; raw Windows pending at observation |
-| Engineering status | CM-A10 class group and equipment diagnostics authored; exact CI pending |
+| Engineering status | LAF-01 source adapter and selected/all export UI authored; 5 targeted connector checks passed; actual browser/OCCT pending |
 | Exact next action | Reconcile CM-A10 exact jobs; complete mounted viewport and class routing witnesses, combined trim mesh and native clearance; no merge |
 ### Handover in 60 seconds
 Current CM-A9: opt-in coupled group relief and mixed explicit source batch, class-aware terminal queries, selectable ISO drag plane in linked canvas and selected span. CM-A8 exact 958/958 Linux and raw Windows passed. CM-A9 first head Linux passed. Final head adds bounded free/inlet/centre/outlet candidates and actual two-sided spool cases, known mixed fitting port compatibility and six linked view pointer journeys. Full class-driven assembly selection, mixed industrial loops and direct main 3D canvas handles still open. Highest risk: physical feasibility of mixed constraints and unresolved manufacturer dimensions. Next verify final exact runtime and continue production. Historical handovers below.
@@ -598,3 +598,7 @@ Base 5871dd9c Linux 964/964, six new targeted tests passed; Windows raw pending.
 
 ### CM-A10 second tranche
 First head fa6b172c focused Linux step passed five authored cases. Centralize actual terminal source resolver used by production preview, active class rules take precedence over configurable project defaults until designer explicitly enters subtype/end type. Preserve source material/rating metadata. Bound radial narrow-phase work, leave conservative trim admission fast. Actual three connected class terminal layouts / six physical elbow occurrences, three equipment networks with two bound nozzles and source recovery, four live 2D/3D viewport right-click edit/preview/history tests authored. Exact CI pending. No merge.
+
+
+## CM-A11 — Owner reprioritization and LAFEA JSON first tranche
+Owner placed integrated clash/clearance LAST, after CM09/10/11. Immediate shell multi-opening, catalogue/class branch routing and LAFEA interoperability. Exact parent 133c069111b67b8d3439fbac9a07216a5d64d2e5; LAFEA PR63 target df1bd90abe09d80dc899b436c718824f0969ecb9. Native local-stress/1 document adapter uses current authored shell/nozzle records, explicit source revision, native annulus/sweep/trim/subtract/frame operations, sequential host bores and conservative inward tool geometry. Selected nozzle resolves own shell; selected/all export action in existing engineering workspace. Missing geometry retained as advisory, not fabricated. Five actual production function checks using actual pinned target restoreDocument passed (3 critical/2 general; 12 radial/spatial cases and exact face, sequential openings, missing wall, scope, identity/revision). Executed in connector JS with ES module declarations adapted; Node runner, mounted Chromium and OCCT BRep import NOT_RUN. Target tangential explicit frame seam and multi-opening OCCT volume need real import. Local connected piping scope deferred. No clash work, merge or release. Next: actual browser/OCCT and native geometry comparison; physical multi-opening trim; IR01–03 and class branch editing. Concept note updated before coding.

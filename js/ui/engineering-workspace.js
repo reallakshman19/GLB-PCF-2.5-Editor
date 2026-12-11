@@ -1,3 +1,4 @@
+import {buildLafeaModel} from '../../formats/engineering/export-lafea.js';
 import {attachMaterialRegistry} from './engineering-material-registry.js';
 import {attachPropertySchema} from './engineering-property-schema.js';
 import {attachProjectDefaults} from './engineering-project-defaults.js';
@@ -10,7 +11,7 @@ const download=(text,name,mime='application/json')=>{
  const url=URL.createObjectURL(new Blob([text],{type:mime})),a=document.createElement('a');
  a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
-export function attachEngineeringWorkspace({engine,activate,isCadActive,status,onRestore,restoreReference,scheduler,getExportSnapshot,getSolidSnapshot,runtimeSettings}){
+export function attachEngineeringWorkspace({engine,activate,isCadActive,status,onRestore,restoreReference,scheduler,getExportSnapshot,getSolidSnapshot,runtimeSettings,getSelectedId}){
  const nodes=['hifi-btn-piping','hifi-btn-project-save','hifi-btn-project-open','hifi-btn-project-recover','hifi-input-project','hifi-project-state'].map(id=>document.getElementById(id));
  const [piping,save,open,recover,file,label]=nodes;
  if(nodes.some(n=>!n))return {dispose(){},isPiping:()=>false};
@@ -54,6 +55,10 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
   }catch(e){status('Recovery unavailable: '+e.message,'error');}
  });
  const pcf=document.getElementById('hifi-btn-export-pcf');if(pcf)on(pcf,'click',async()=>{try{const result=await client.exportFile('pcf',getExportSnapshot());if(!closed){download(result.bytes??result.text,result.filename,result.mime);status(result.warning+(result.warnings?.length?' · '+result.warnings.slice(0,3).join('; '):''),'active');}}catch(e){status(e.message,'error');}});
+ const lafea=document.createElement('button');lafea.type='button';lafea.textContent='Export LAFEA JSON';lafea.id='hifi-btn-export-lafea';
+ (pcf||save).insertAdjacentElement('afterend',lafea);
+ on(lafea,'click',()=>{try{const state=engine.getState(),selectedId=getSelectedId?.(),dialog=document.createElement('dialog'),title=document.createElement('h3'),scope=document.createElement('select'),go=document.createElement('button'),cancel=document.createElement('button');title.textContent='Export editable LAFEA Local modeller';scope.setAttribute('aria-label','LAFEA export scope');for(const [v,label] of [['selected','Selected shell or nozzle'],['all','All authored equipment']]){const o=document.createElement('option');o.value=v;o.textContent=label;scope.append(o);}go.textContent='Download JSON';cancel.textContent='Cancel';dialog.append(title,scope,go,cancel);document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});cancel.onclick=()=>dialog.close();go.onclick=()=>{try{const result=buildLafeaModel({model:state.model,revision:state.revision,selectedId,scope:scope.value});dialog.close();if(!closed){download(JSON.stringify(result.document,null,2),'lafea-local-stress.json');status([result.exported.length+' equipment records exported',...result.warnings].join('; '),'active');}}catch(e){status(e.message,'error');}};dialog.showModal();}catch(e){status(e.message,'error');}});
+ listeners.push(()=>lafea.remove());
  const disposeDiagnostics=attachDiagnosticsPanel(document.getElementById('hifi-btn-engineering-diagnostics'),engine,scheduler,getSolidSnapshot,runtimeSettings);
  const disposeInventory=attachInventoryPanel(document.getElementById('hifi-btn-engineering-inventory'),engine,scheduler,status,runtimeSettings);
  const unsubscribe=engine.subscribe(state=>{if(state.model.routes?.length||state.model.components?.length||state.model.guides?.length||state.model.reference||state.model.projectDefaults||state.model.propertySchema||state.model.materials||active||client.latest)client.sync(state);});
