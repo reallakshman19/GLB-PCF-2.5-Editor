@@ -4,12 +4,12 @@
 |---|---|
 | Mission | Preserve editable UXML roundtrip and UI fixes on current Main |
 | Source | Owner U01–U05, Tranches 25–28 and CSS audit |
-| PR | PENDING; follow-up to merged PR31 |
+| PR | 32; follow-up to merged PR31 |
 | Branch | work/uxml-r02-main-reconciliation |
 | Base | 289043d861b729358d5f34ee47a730863b7ec931 |
-| Current HEAD | Candidate carrying this report |
-| PR status | Draft intended, no merge |
-| Current stage | 1 — reconcile exact Main and prior work |
+| Current HEAD | Stage 2 candidate carrying this report |
+| PR status | Draft OPEN, no merge |
+| Current stage | 2 — draft PR32 opened; integrated verification |
 | Last completed stage | Prior 72577651 runtime and Windows passed |
 | Engineering status | Prior candidate validated; combined tree pending CI |
 | Exact next action | Run current visual, toolbar-scale, mixed canvas and receiver regression |
@@ -35,3 +35,5 @@ Keep same DXF canvas authoritative, preserve native topology/identity/process/ho
 | RISK-002 | Risk | P1 | INVESTIGATING | retained renderer heap, measure post-GC | yes |
 | QST-001 | Question | P1 | IN_PROGRESS | LFEA advanced host and restraint consumer limitations | yes |
 Historical PR31 workreport retained verbatim. No claim of visual acceptance, customer model or solver certification.
+
+Stage 2: created draft PR32 https://github.com/reallakshman19/GLB-PCF-2.5-Editor/pull/32 ; pending report renamed. No merge. Prior PR31 immutable historical report kept.
