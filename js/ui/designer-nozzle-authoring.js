@@ -2,8 +2,8 @@ import {createAuthoredNozzle,createAuthoredEquipmentShell} from '../../core/engi
 import {createCommand,CommandTypes} from '../../editor/command-types.js';
 import {uid} from '../../editor/route-engine-utils.js';
 const el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
-export function appendNozzleAuthoring(parent,engine,{isCurrent,onCreated,onError}){
- const d=el('details');d.append(el('summary','Author fixed equipment nozzle'));const fields={};
+export function appendNozzleAuthoring(parent,engine,{isCurrent,onCreated,onError,preferredShellId}){
+ const d=el('details');d.className='equipment-authoring-fields';d.append(el('summary','Author fixed equipment nozzle'));const fields={};
  const shell=el('select');shell.setAttribute('aria-label','Nozzle shell attachment');const free=el('option','Independent authored root');free.value='';shell.append(free);
  for(const c of engine.getState().model.components||[]){if(c.type!=='EQUIPMENT-SHELL'||!c.fixed)continue;const o=el('option',c.label+' · '+c.id);o.value=c.id;shell.append(o);}
  const mode=el('select');mode.setAttribute('aria-label','Shell nozzle axis mode');for(const [v,t] of [['radial','Radial — derive root'],['inclined','Inclined — explicit root and face']]){const o=el('option',t);o.value=v;mode.append(o);}const modeLabel=el('label','Nozzle axis ');modeLabel.append(mode);
@@ -11,6 +11,7 @@ export function appendNozzleAuthoring(parent,engine,{isCurrent,onCreated,onError
  for(const [key,label] of [['equipment','Equipment ID'],['tag','Nozzle tag'],['rx','Neck root X (mm)'],['ry','Neck root Y (mm)'],['rz','Neck root Z (mm)'],['fx','Face X (mm)'],['fy','Face Y (mm)'],['fz','Face Z (mm)'],['od','Actual OD (mm)'],['wall','Actual wall (mm, optional)'],['size','Nominal size (DN, optional)']]){
   const w=el('label',label+' '),v=el('input');v.setAttribute('aria-label',label);if(!['equipment','tag','size'].includes(key)){v.type='number';v.step='any';}fields[key]=v;w.append(v);d.append(w);
  }
+ if(preferredShellId&&[...shell.options].some(o=>o.value===preferredShellId))shell.value=preferredShellId;
  const sync=()=>{fields.equipment.disabled=Boolean(shell.value);mode.disabled=!shell.value;for(const k of ['rx','ry','rz'])fields[k].disabled=Boolean(shell.value)&&mode.value==='radial';};shell.onchange=mode.onchange=sync;sync();
  const b=el('button','Create fixed nozzle');b.type='button';b.onclick=async()=>{
   try{const read=k=>fields[k].value.trim(),num=k=>read(k)===''?NaN:Number(read(k)),point=prefix=>({x:num(prefix+'x'),y:num(prefix+'y'),z:num(prefix+'z')});
@@ -20,11 +21,11 @@ export function appendNozzleAuthoring(parent,engine,{isCurrent,onCreated,onError
    const result=await engine.executeAsync(createCommand(CommandTypes.ADD_AUTHORED_COMPONENTS,{components:[c]},{source:'designer-nozzle'}),{isCurrent});
    if(result&&isCurrent())onCreated(c);
   }catch(e){onError(e.message);}
- };d.append(b);parent.append(d);
+ };d.append(b);parent.append(d);return d;
 }
 
 export function appendEquipmentShellAuthoring(parent,engine,{isCurrent,onCreated,onError}){
- const d=el('details');d.append(el('summary','Author equipment shell (open cylinder)'));
+ const d=el('details');d.className='equipment-authoring-fields';d.append(el('summary','Author equipment shell (open cylinder)'));
  const fields={};
  for(const [key,label] of [['equipment','Shell equipment ID'],['ax','Shell start X (mm)'],['ay','Shell start Y (mm)'],['az','Shell start Z (mm)'],['bx','Shell end X (mm)'],['by','Shell end Y (mm)'],['bz','Shell end Z (mm)'],['od','Shell actual OD (mm)'],['wall','Shell actual wall (mm, optional)']]){
   const w=el('label',label+' '),v=el('input');v.setAttribute('aria-label',label);if(key!=='equipment'){v.type='number';v.step='any';}fields[key]=v;w.append(v);d.append(w);
@@ -36,5 +37,5 @@ export function appendEquipmentShellAuthoring(parent,engine,{isCurrent,onCreated
    if(!isCurrent())return;
    const result=await engine.executeAsync(createCommand(CommandTypes.ADD_AUTHORED_COMPONENTS,{components:[c]},{source:'designer-equipment'}),{isCurrent});if(result&&isCurrent())onCreated(c);
   }catch(e){onError(e.message);}
- };d.append(b);parent.append(d);
+ };d.append(b);parent.append(d);return d;
 }

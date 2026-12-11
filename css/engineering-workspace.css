@@ -191,3 +191,30 @@ dialog.engineering-dialog--diagnostics[open] {
 #hifi-viewer-inspector .cad-inspector-actions .cad-inspector-btn { width:100%; padding:6px 12px; }
 .viewport-endpoint-editor { left:12px; top:12px; min-width:min(230px,calc(100% - 24px)); max-width:calc(100% - 24px); }
 .viewport-endpoint-editor :is(input,select,button) { max-width:100%; box-sizing:border-box; background:var(--bg-2); color:var(--text-primary); border:1px solid var(--steel); border-radius:4px; padding:4px 6px; font:inherit; }
+
+/* Dedicated 3D equipment workbench: modeless, right docked, same theme. */
+dialog.equipment-3d-dialog[open] {
+  inset: 12px 12px 12px auto;
+  margin: auto 0;
+  width: min(460px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+}
+.equipment-3d-dialog h3,.equipment-3d-dialog p { margin: 0; }
+.equipment-3d-dialog > :not(.equipment-3d-body) { flex: 0 0 auto; }
+.equipment-3d-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.equipment-3d-nav { display: flex; flex-wrap: wrap; gap: 4px; }
+.equipment-3d-nav button { flex: 1 1 auto; margin: 0; }
+.equipment-3d-nav [aria-pressed="true"] { border-color: var(--amber); background: var(--bg-3); font-weight: 650; }
+.equipment-3d-body details > summary { padding: 5px 0; font-weight: 600; cursor: pointer; }
+.equipment-3d-body details > label { display: grid; grid-template-columns: minmax(0,1fr) minmax(95px,145px); gap: 8px; align-items: center; padding: 4px 0; }
+.equipment-3d-body details > label > :is(input,select) { width: 100%; min-width: 0; }
+.equipment-3d-body details > label > input[type="checkbox"] { width: auto; justify-self: start; }
+.equipment-3d-body details > p { margin: 6px 0; }
+@media(max-width:600px) {
+  dialog.equipment-3d-dialog[open] { inset: 6px; width: calc(100vw - 12px); max-height: calc(100dvh - 12px); margin: auto; }
+  .equipment-3d-body details > label { grid-template-columns: minmax(0,1fr); gap: 3px; }
+}

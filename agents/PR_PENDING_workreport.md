@@ -11,7 +11,7 @@
 | PR status | Draft intended |
 | Current stage | 1 — production implementation |
 | Last completed stage | Source audit |
-| Engineering status | Implementation planned, not yet validated |
+| Engineering status | Implemented, integrated browser test pending |
 | Exact next action | Verify blank canvas shell/nozzle, edit, export and recovery |
 ### Handover in 60 seconds
 PR32 already merged before task; branch from exact Main, do not edit old branch. New Equipment 3D toolbar button activates same engineering workspace and solid 3D. Dedicated modeless panel shell/nozzle/edit, host selection, fit and LAFEA export; reuses existing authoring/geometry/command engine and physical editor; legacy terminal shortcut remains. Project replacement protection now includes shell-only models. Actual browser journey authored, not executed yet. Existing open cylinder limitation unchanged.
