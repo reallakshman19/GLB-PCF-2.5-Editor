@@ -1,4 +1,4 @@
-| Exact next action | Reconcile CM-A15 raw CI, then CM11 industrial scale; clash LAST; no merge |
+| Exact next action | Reconcile actual CM-A16 CI and scale metrics, continue CM11; clash LAST; no merge |
 ## 0. PR Mission Control
 | Item | Current |
 |---|---|
@@ -7,11 +7,11 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | CM-A15 candidate carrying this report; parent 980ac987 |
+| Current HEAD | CM-A16 candidate carrying this report; parent 9bc2ecff |
 | PR status | Draft OPEN |
-| Current stage | CM-A15 — occurrence MTO and native quantity provenance |
+| Current stage | CM-A16 — industrial model/report and viewport scaling |
 | Last completed stage | CM-A9 exact 5871dd9c Linux 964/964; raw Windows pending at observation |
-| Engineering status | e0624d1 Linux 992/992 and Windows success; CM-A15 newest CI pending |
+| Engineering status | CM-A15 exact 995/995 Linux, CM-A16 new worker and renderer tests pending |
 | Exact next action | Reconcile CM-A10 exact jobs; complete mounted viewport and class routing witnesses, combined trim mesh and native clearance; no merge |
 ### Handover in 60 seconds
 CM-A14: prior exact 401e1a8 failed branch class override and absent array undo witness; fixes committed with actual equipment quantity integral, stock/installed/source mass and MTO CSV, native UXML current attributes. Added single-definition catalogue attribute ownership (different pipe and fittings cannot inherit host record/mass); three source-backed networks, 12 actual native formats/CSV and six provenance contrasts authored. Six independent installed shell volume tests executed, max absolute error 2.6e-14 m3 versus numerical oracle. IR CM-R02 Stage1 prepared, Stage2 held; no reviewer receipt. Exact final Linux/Windows pending; no merge, clash LAST.
@@ -637,3 +637,5 @@ CM-A15 native continuity: quantity-status now emitted in component engineering a
 
 
 CM-A16 CM11 first production tranche: prior exact 0b64577 Linux 995/995, Windows ongoing at start. Worker generates occurrence CSV from streaming iterator and transfers UTF8 byte chunks instead of cloning full occurrence object arrays. Chunk setting exposed in existing runtime settings. Abort cancels pending report, resets worker; close cancels export; same encoder used for fallback. Grouped inventory remains incremental. Pipe and draft batch selection updates only changed membership; repeated hover does not upload unchanged colors. Added Unicode/quote/null/chunk parity and cancellation tests, selection delta, 30 real worker paired reports at 10k/50k/100k spans, 12 heap observations and recovery. Existing actual full-application scale suite reused. Connector runtime lacks TextEncoder, so no direct execution of CSV encoder; Node and Windows CI pending. No clash, no merge.
+
+CM-A16 continued: actual mounted main 2D/3D production batch attribute versions, 30 same +30 changed selections per profile at each of 10k/50k/100k spans (360 interaction samples, 12 CDP heap probes). Actual changed selection requires a version increase, repeated selection zero redundant version writes, identity retained. Existing native full application scale reused. Occurrence export Cancel button and status, actual in-flight worker cancellation/recovery witness rather than immediate queued cancellation. Latest CI pending. Do not claim speedup or completed scale until raw measurement. No merge.

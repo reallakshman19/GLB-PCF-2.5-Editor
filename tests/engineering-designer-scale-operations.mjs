@@ -15,6 +15,7 @@ export async function runDesignerScaleOperations({shell,engine:e,renderer:r,coun
  r.fitBox(new THREE.Box3(center.clone().addScalar(-1),center.clone().addScalar(1)),.04,{preserveOrientation:true});r.renderNow();r._camera.updateMatrixWorld(true);
  for(let i=0;i<samples;i++){const ndc=r.projectWorldToNdc(v.x,v.y,v.z),t=now(),hit=r.pick(ndc.x,ndc.y);timings.pick.push(now()-t);require(hit?.comp?.id===pipeId,'Scale real renderer pick mismatch '+hit?.comp?.id);r.highlight(hit.mesh);}
  out.push('renderer pick');
+ const {runSelectionScale}=await import('./engineering-cm11-selection-scale.mjs'),selectionScale=await runSelectionScale({renderer:r,routeId:rid,probe});
  const valves=await library.loadFamily('VALVE'),flanges=await library.loadFamily('FLANGE'),index=createDiscoveryIndex(valves);
  for(let i=0;i<samples;i++){const t=now(),rows=index({text:'gate class 150 raised face',size:'DN 100'});timings.search.push(now()-t);require(rows.length,'Scale catalogue search empty');}out.push('catalogue lookup');
  const candidates=valves.filter(x=>x.size==='100'&&x.length>0&&x.length<600&&x.subtype==='GATE');
@@ -44,6 +45,6 @@ export async function runDesignerScaleOperations({shell,engine:e,renderer:r,coun
    require(pair.text.sha256===pair.bytes.sha256&&pair.text.bytes===pair.bytes.bytes,'Paired export native bytes differ');paired.push(pair);if(pair.text.fallback||pair.bytes.fallback)console.log('IR14_EXPORT_FALLBACK '+JSON.stringify({count,i,text:pair.text.transportError,bytes:pair.bytes.transportError}));}
   out.push('full model native PCF export and parse');
   await probe('beforeProjectSave');t=now();const serialized=await client.serialize(e.getState()),parsed=await client.parse(serialized);const saveReloadMs=now()-t;require(parsed.project.model.routes[0].engineering.some(x=>x.id===fittingId&&x.payload.catalogueRecordId===valve.id),'Worker project reopen lost fitting');out.push('project serialize and reopen');
-  await probe('afterNativeAndProject');return {workflows:out,insertMs,saveReloadMs,pick:stats(timings.pick),search:stats(timings.search),preview:stats(timings.preview),replace:stats(timings.replace),export:{n:timings.export.length,samplesMs:timings.export,max:Math.max(...timings.export),bytes:exportBytes,verificationParseMs:parseMs,paired}};
+  await probe('afterNativeAndProject');return {workflows:out,selectionScale,insertMs,saveReloadMs,pick:stats(timings.pick),search:stats(timings.search),preview:stats(timings.preview),replace:stats(timings.replace),export:{n:timings.export.length,samplesMs:timings.export,max:Math.max(...timings.export),bytes:exportBytes,verificationParseMs:parseMs,paired}};
  }finally{client.dispose();}
 }
