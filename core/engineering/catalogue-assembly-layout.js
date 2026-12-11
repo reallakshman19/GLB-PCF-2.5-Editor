@@ -27,7 +27,7 @@ export function flangedAssemblyLayout({kind='FLANGED_VALVE',valve,flange,gasket,
   }
   if(row.component==='FLANGE'){
    payload.flangeMatingFace=i===0?'EP2':'EP1';
-   if(terminal){payload.flangeBoltClockDeg=i===0?boltClockDeg:-boltClockDeg;payload.fittingRadialReference=radialReference(a,b,Math.abs((b.x-a.x)/L)<.9?{x:1,y:0,z:0}:{x:0,y:1,z:0});}
+   if(terminal){payload.flangeBoltClockDeg=(i===0?boltClockDeg:-boltClockDeg)||0;payload.fittingRadialReference=radialReference(a,b,Math.abs((b.x-a.x)/L)<.9?{x:1,y:0,z:0}:{x:0,y:1,z:0});}
   }
   if(row.component==='LINE_BLANK'){
    payload.lineBlankClockDeg=lineBlankClockDeg;payload.lineBlankMode=kind==='CLOSED_LINE_BLANK'?'CLOSED':'OPEN';

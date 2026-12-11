@@ -6,9 +6,10 @@ import {createEndpointLinkIndex,endpointLinkClosure} from './endpoint-link-index
 import {routeDependencies} from './route-dependencies.js';
 import {effectivePipeSpecification} from './connected-pipe-specification.js';
 import {reconcileClassPipeEdits} from './class-pipe-reconciliation.js';
+import {replaceFixedRecords} from '../../editor/fixed-collection-change.js';
 const safeTypes=new Set(['VALVE','FLANGE','TEE','REDUCER']);
 const nominal=v=>String(v??'').trim().toUpperCase().replace(/^DN\s*/,'');
-const nominalMatches=(pipe,row,branch,small)=>{const v=nominal(pipe.size),dn=nominal(branch||small?row.branchSize:row.size),nps=String(branch||small?row.branchNps:row.nominalNps??'').trim();if(!v)return null;if(v.startsWith('NPS'))return nps?v.replace(/^NPS\s*/,'')===nps:null;return dn?v===dn:null;};
+const nominalMatches=(pipe,row,branch,small)=>{const v=nominal(pipe.size),dn=nominal(branch||small?row.branchSize:row.size),nps=String((branch||small?row.branchNps:row.nominalNps)??'').trim();if(!v)return null;if(v.startsWith('NPS'))return nps?v.replace(/^NPS\s*/,'')===nps:null;return dn?v===dn:null;};
 const dist=(a,b)=>a&&b?Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z):null;
 export function needsConnectedClassFit(route,entity,row){
  const ns=new Map(route.nodes.map(n=>[n.id,n])),a=ns.get(entity.ports?.runIn),b=ns.get(entity.ports?.runOut),span=dist(a,b);
@@ -38,10 +39,10 @@ export function classPortCompatibility(routes,connections,route,entity,row){
 }
 // Existing source assignment and physical network constraints remain the sole
 // authority; only assigned routes acquire a new class, not connected neighbours.
-export function applyConnectedClassCatalogue(capture,assigned,edits){
+function classAttempt(capture,assigned,edits,retained){
  const {command,originals,connections}=capture,retain=command.retain!==false,allowed=new Set(assigned.map(r=>r.id)),baseline=new Map(originals.map(r=>[r.id,r])),routes=new Map(baseline),components=new Map((capture.components||[]).map(c=>[c.id,c])),warnings=[],changedComponents=new Map();
- for(const r of assigned)routes.set(r.id,r);
- const scoped=edits.filter(e=>allowed.has(e.routeId));
+ for(const r of assigned){const replacements=[];for(const e of retained.values())if(e.routeId===r.id){const i=r.segments.findIndex(s=>s.id===e.id);if(i>=0)replacements.push([i,e.restore]);}routes.set(r.id,replacements.length?{...r,segments:replaceFixedRecords(r.segments,replacements)}:r);}
+ const scoped=edits.filter(e=>allowed.has(e.routeId)&&!retained.has(JSON.stringify([e.routeId,e.id])));
  for(const edit of [...scoped.filter(e=>e.component==='PIPE'),...scoped.filter(e=>e.component!=='PIPE')]){
   const r=routes.get(edit.routeId),label=edit.routeId+'/'+edit.id;
   if(edit.component==='PIPE'){
@@ -67,6 +68,17 @@ export function applyConnectedClassCatalogue(capture,assigned,edits){
   for(const next of result.components||[]){components.set(next.id,next);changedComponents.set(next.id,next);}
   warnings.push(...result.warnings.map(w=>label+': '+w));
  }
- warnings.push(...reconcileClassPipeEdits(routes,baseline,capture.localConnections??connections,scoped.filter(e=>e.component==='PIPE')));
- return {routes:[...routes.values()].filter(r=>r!==baseline.get(r.id)),components:[...changedComponents.values()],warnings};
+ const reconciliation=reconcileClassPipeEdits(routes,baseline,capture.localConnections??connections,scoped.filter(e=>e.component==='PIPE'));
+ return {routes:[...routes.values()].filter(r=>r!==baseline.get(r.id)),components:[...changedComponents.values()],warnings:[...warnings,...reconciliation.warnings],rejected:reconciliation.rejected};
+}
+
+// A retained pipe can invalidate a fitting that was fitted against its
+// tentative replacement. Replay from the original model, never publish
+// intermediate node shifts. Every retry removes at least one pipe edit.
+export function applyConnectedClassCatalogue(capture,assigned,edits){
+ const retained=new Map(),warnings=[];
+ for(;;){const result=classAttempt(capture,assigned,edits,retained);if(!result.rejected.length){delete result.rejected;return {...result,warnings:[...new Set([...warnings,...result.warnings])]};}
+  for(const e of result.rejected)retained.set(JSON.stringify([e.routeId,e.id]),e);
+  warnings.push(...result.warnings.filter(w=>w.includes('class pipe definition retained')));
+ }
 }

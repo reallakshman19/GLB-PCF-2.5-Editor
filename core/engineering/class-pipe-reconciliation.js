@@ -17,7 +17,7 @@ function fittingEnd(e,role){
 }
 const conflict=(a,b)=>{const x=norm(a.size),y=norm(b.size);return !!(x&&y&&!x.startsWith('NPS')&&!y.startsWith('NPS')&&x!==y||differs(a.odMm,b.odMm)||differs(a.wallThicknessMm,b.wallThicknessMm));};
 export function reconcileClassPipeEdits(routes,baseline,connections,pipeEdits){
- const changed=new Map(),warnings=[],links=createEndpointLinkIndex(connections??[]);
+ const changed=new Map(),warnings=[],rejected=[],links=createEndpointLinkIndex(connections??[]);
  for(const e of pipeEdits){const r=routes.get(e.routeId),base=baseline.get(e.routeId),i=r?.segments.findIndex(s=>s.id===e.id),prior=base?.segments.find(s=>s.id===e.id);if(i>=0&&prior&&r.segments[i].properties!==prior.properties&&r.segments[i].properties?.custom?.['CATALOGUE-RECORD-ID']===e.row.id)changed.set(JSON.stringify([e.routeId,e.id]),{routeId:e.routeId,id:e.id,prior});}
  // Each rollback can reveal a mismatch at another changed span. At most N
  // changes can roll back; scan only changed occurrences, never all networks.
@@ -29,7 +29,7 @@ export function reconcileClassPipeEdits(routes,baseline,connections,pipeEdits){
    for(const sid of d.incident.get(nid)||[]){if(rid===r.id&&sid===s.id)continue;const v=n.segments[d.segments.get(sid)];if(v.kind&&v.kind!=='PIPE')continue;const target=effectivePipeSpecification(n,v);if(conflict(after,target)&&!conflict(before,target))issue=rid+'/'+sid;}
    for(const id of d.byNode.get(nid)||[]){const v=n.engineering[d.attachments.get(id)];for(const [role,p] of Object.entries(v.ports||{})){if(p!==nid)continue;const target=fittingEnd(v,role);if(target&&conflict(after,target)&&!conflict(before,target))issue=rid+'/'+id;}}
   }
-  if(issue){const restore={...s};if(Object.hasOwn(e.prior,'properties'))restore.properties=e.prior.properties;else delete restore.properties;const restored=effectivePipeSpecification(r,restore);if(conflict(restored,before))restore.properties={...restore.properties,...before};routes.set(r.id,{...r,segments:replaceFixedRecords(r.segments,[[i,restore]])});changed.delete(key);warnings.push(r.id+'/'+s.id+': class pipe definition retained; changed end would conflict with '+issue);pending=true;}
+  if(issue){const restore={...s};if(Object.hasOwn(e.prior,'properties'))restore.properties=e.prior.properties;else delete restore.properties;const restored=effectivePipeSpecification(r,restore);if(conflict(restored,before))restore.properties={...restore.properties,...before};routes.set(r.id,{...r,segments:replaceFixedRecords(r.segments,[[i,restore]])});changed.delete(key);rejected.push({routeId:e.routeId,id:e.id,restore});warnings.push(r.id+'/'+s.id+': class pipe definition retained; changed end would conflict with '+issue);pending=true;}
  }}
- return warnings;
+ return {warnings,rejected};
 }
