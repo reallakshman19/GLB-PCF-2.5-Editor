@@ -77,3 +77,24 @@ test('CM10 actual source record ownership survives local override and fitting co
   assert.equal(a['CATALOGUE-RECORD-ID'],p.id);assert.equal(a.catalogueWeightKgPerM,p.weightKgPerM);assert.equal(local['CATALOGUE-RECORD-ID'],undefined);assert.equal(local.catalogueWeightKgPerM,undefined);assert.equal(fitting['CATALOGUE-RECORD-ID'],undefined);assert.equal(fitting.catalogueWeightKgPerM,undefined);assert.equal(fitting['DRY-MASS-KG'],1);
  }
 });
+
+import {industrialNativeModels} from './engineering-ir13-industrial-fixtures.mjs';
+import {OCCURRENCE_COLUMNS} from '../formats/engineering/export-mto-csv.js';
+test('CM09 three connected layouts reconcile independent pipe length, stock, mass and occurrence count',()=>{
+ for(const {name,model} of industrialNativeModels().slice(0,3)){
+  const routes=model.routes.map((r,i)=>({...r,spec:{...r.spec,materialGrade:i%2?'A':'B',materialDensityKgM3:7800+i*10}})),m={...model,routes},inv=new EngineeringInventory();
+  for(const r of routes)inv.updateRoute(r);inv.updateInline(m.components);const plain=inv.result(),d=inv.result({includeOccurrences:true}),pipes=d.occurrenceRows.filter(r=>r.type==='PIPE');
+  assert.equal(plain.occurrenceRows,undefined);assert.equal(d.occurrenceRows.length,d.componentCount);assert.equal(new Set(d.occurrenceRows.map(r=>r.owner+'/'+r.occurrenceId)).size,d.componentCount);
+  let len=0,stock=0,mass=0;for(const r of routes)for(const s of r.segments){const a=r.nodes.find(n=>n.id===s.from),b=r.nodes.find(n=>n.id===s.to),l=Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),v=Math.PI*(r.spec.odMm*r.spec.wallThicknessMm-r.spec.wallThicknessMm**2)*l*1e-9;len+=l;stock+=v;mass+=v*r.spec.materialDensityKgM3;}
+  assert.ok(Math.abs(d.pipeLengthMm-len)<1e-8,name);assert.ok(Math.abs(pipes.reduce((s,p)=>s+p.stockMetalVolumeM3,0)-stock)<1e-10,name);assert.ok(Math.abs(pipes.reduce((s,p)=>s+p.modeledMetalMassKg,0)-mass)<1e-8,name);
+  for(const k of ['metalVolumeM3','dryMassKg','stockMetalVolumeM3']){const known=d.occurrenceRows.filter(r=>r[k]!==null);assert.equal(d.quantities[k].known,known.length);assert.ok(Math.abs((d.quantities[k].value??0)-known.reduce((s,r)=>s+r[k],0))<1e-8);}
+  assert.equal(serializeEngineeringExport('mto-occurrences',{model:m}).text,inventoryCsv(d,OCCURRENCE_COLUMNS));
+  inv.removeRoute(routes[0].id);assert.ok(inv.result({includeOccurrences:true}).occurrenceRows.every(r=>r.owner!=='route:'+routes[0].id));
+ }
+});
+test('CM09 unresolved shell openings preserve stock but not complete installed mass',()=>{
+ const s=createAuthoredEquipmentShell({id:'S',equipment:'E',start:pt(),end:pt(0,0,1500),odMm:1000,wallThicknessMm:20}),a=createAuthoredNozzle({id:'A',equipment:'E',tag:'A',shell:s,face:pt(700,0,600),odMm:100,wallThicknessMm:5}),b=createAuthoredNozzle({id:'B',equipment:'E',tag:'B',shell:s,face:pt(700,0,620),odMm:100,wallThicknessMm:5});
+ const inv=new EngineeringInventory();inv.updateInline([s,a,b].map(c=>({...c,attributes:{...c.attributes,'MATERIAL-DENSITY-KG-M3':7850}})));const rows=inv.result({includeOccurrences:true}).occurrenceRows;
+ assert.equal(rows.length,3);assert.ok(rows.every(r=>r.metalVolumeM3===null&&r.modeledMetalMassKg===null&&r.quantityStatus==='UNRESOLVED_OPENINGS'));assert.ok(rows.find(r=>r.type==='EQUIPMENT-SHELL').stockMetalVolumeM3>0);
+});
+test('CM10 local source edit invalidates weight and identity; grade override invalidates inherited density',async()=>{const p=(await library.loadFamily('PIPE')).find(p=>p.weightKgPerM>0&&p.odMm>0&&p.wallThicknessMm>0),base=pipeCatalogueProperties({},p);assert.equal(engineeringAttributes({},base)['CATALOGUE-RECORD-ID'],p.id);const edited=engineeringAttributes({}, {...base,schedule:'OTHER'});assert.equal(edited.catalogueWeightKgPerM,undefined);assert.equal(edited['CATALOGUE-RECORD-ID'],undefined);assert.equal(edited['ENGINEERING-ORIGINAL-CATALOGUE-ID'],p.id);const grade=engineeringAttributes({materialGrade:'A',materialDensityKgM3:7800,materialSource:'source A'},{materialGrade:'B'});assert.equal(grade['MATERIAL-DENSITY-KG-M3'],undefined);assert.equal(grade['MATERIAL-SOURCE'],undefined);});

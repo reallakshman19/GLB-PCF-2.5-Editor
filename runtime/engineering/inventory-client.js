@@ -9,12 +9,12 @@ export class EngineeringInventoryClient{
  constructor({scheduler=null,settings=null,workerFactory=()=>new Worker(new URL('./inventory-worker.js',import.meta.url),{type:'module'}),timeoutMs=30000,service='inventory',createLocal=()=>new EngineeringInventory()}={}){
   this.scheduler=scheduler;this.settings=settings;this.factory=workerFactory;this.service=service;this.createLocal=createLocal;this.connections=null;this.timeoutMs=timeoutMs;this.worker=null;this.routes=new Map();this.inline=null;this.revision=0;this.seq=0;this.closed=false;this.tail=Promise.resolve();this.pending=null;
  }
- report(model){
+ report(model,{includeOccurrences=false}={}){
   const snapshot={routes:model.routes||[],components:model.components||[],connections:model.connections||[]};
-  const run=()=>this.run(snapshot);
+  const run=()=>this.run(snapshot,includeOccurrences);
   const p=this.tail.then(run,run);this.tail=p.catch(()=>{});return p;
  }
- async run(snapshot){
+ async run(snapshot,includeOccurrences=false){
   if(this.closed)throw Error('Inventory closed');
   const next=new Map(snapshot.routes.map(r=>[r.id,r]));
   const changed=[...next.values()].filter(r=>this.routes.get(r.id)!==r),routes=[],deltas=[];
@@ -31,7 +31,7 @@ export class EngineeringInventoryClient{
    }else batches.push(routes);
    let result,revision=this.revision;
    for(let i=0;i<batches.length;i++){
-    const first=i===0,last=i===batches.length-1,message={id:++this.seq,baseRevision:revision,revision:revision+1,routes:batches[i],deltas:last?deltas:[],removed:first?removed:[],inline:last&&this.inline!==snapshot.components?snapshot.components:undefined,connections:last&&this.connections!==snapshot.connections?snapshot.connections:undefined};
+    const first=i===0,last=i===batches.length-1,message={id:++this.seq,baseRevision:revision,revision:revision+1,includeOccurrences:last&&includeOccurrences,routes:batches[i],deltas:last?deltas:[],removed:first?removed:[],inline:last&&this.inline!==snapshot.components?snapshot.components:undefined,connections:last&&this.connections!==snapshot.connections?snapshot.connections:undefined};
     result=await this.dispatch(message);revision=message.revision;
    }
    this.routes=next;this.inline=snapshot.components;this.connections=snapshot.connections;this.revision=revision;
@@ -43,7 +43,7 @@ export class EngineeringInventoryClient{
    // interaction. Slice by routes so editing can continue.
    const inv=this.createLocal();
    for(let i=0;i<snapshot.routes.length;i++){if(this.closed)throw Error('Inventory closed');inv.updateRoute(snapshot.routes[i]);if(i%16===15)await new Promise(r=>setTimeout(r,0));}
-   inv.updateInline(snapshot.components);inv.updateConnections?.(snapshot.connections);const result=await inv.result({yieldControl:()=>new Promise(r=>setTimeout(r,0))});return {...result,source:'local fallback',warning:e.message};
+   inv.updateInline(snapshot.components);inv.updateConnections?.(snapshot.connections);const result=await inv.result({includeOccurrences,yieldControl:()=>new Promise(r=>setTimeout(r,0))});return {...result,source:'local fallback',warning:e.message};
   }
  }
  dispatch(message){

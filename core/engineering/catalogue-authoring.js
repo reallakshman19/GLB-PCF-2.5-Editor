@@ -15,7 +15,7 @@ export function catalogueOccurrencePayload(row){
 export function pipeCatalogueProperties(prior,row,{classManaged=false}={}){
  if(!isPinnedCatalogueRow(row,'PIPE')||!row.size||!row.schedule)throw Error('Choose an identified source pipe and schedule');
  const next={...prior,custom:{...prior?.custom}};
- for(const key of ['odMm','OD_MM','OUTSIDE-DIAMETER','wallThicknessMm','size','schedule','materialGrade','catalogueWeightKgPerM','catalogueNominalNps','CATALOGUE-RECORD-ID','CATALOGUE-SOURCE','CATALOGUE-VERSION','CATALOGUE-REVISION','CATALOGUE-FIELD-SOURCES','CATALOGUE-OVERRIDES']){
+ for(const key of ['odMm','OD_MM','OUTSIDE-DIAMETER','wallThicknessMm','size','schedule','materialGrade','catalogueWeightKgPerM','catalogueNominalNps','CATALOGUE-RECORD-ID','CATALOGUE-SOURCE','CATALOGUE-VERSION','CATALOGUE-REVISION','CATALOGUE-FIELD-SOURCES','CATALOGUE-OVERRIDES','CATALOGUE-IDENTITY','ENGINEERING-ORIGINAL-CATALOGUE-ID']){
   delete next[key];delete next.custom[key];
  }
  // Explicit missing dimensions suppress inherited physical authority.
@@ -25,6 +25,7 @@ export function pipeCatalogueProperties(prior,row,{classManaged=false}={}){
  if(row.materialGrade&&row.fieldSources?.materialGrade)next.materialGrade=row.materialGrade;
  Object.assign(next.custom,{'CATALOGUE-RECORD-ID':row.id,'CATALOGUE-SOURCE':row.source,'CATALOGUE-VERSION':row.datasetVersion||'',
   'CATALOGUE-REVISION':row.revision,'CATALOGUE-FIELD-SOURCES':JSON.stringify(row.fieldSources||{})});
+ next.custom['CATALOGUE-IDENTITY']=JSON.stringify({size:next.size,schedule:next.schedule,odMm:next.odMm,wallThicknessMm:next.wallThicknessMm});
  if(positive(row.weightKgPerM)&&row.fieldSources?.weightKgPerM)next.custom.catalogueWeightKgPerM=row.weightKgPerM;
  return next;
 }

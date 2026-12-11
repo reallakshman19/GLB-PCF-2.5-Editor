@@ -69,6 +69,8 @@ export function componentQuantities(c,{solidAssembly}={}){
   if(c.type==='PIPE'&&mm>0&&perM!==null&&a['CATALOGUE-RECORD-ID']&&a['CATALOGUE-REVISION'])q.catalogueProcurementMassKg=perM*mm/1000;
  }
  const fitting=fittingQuantities(c);if(fitting)Object.assign(q,fitting);
+ // Retained display geometry is not a complete installed physical quantity.
+ if(c.metadata?.equipmentQuantityStatus==='UNRESOLVED_OPENINGS')for(const k of ['metalVolumeM3','capacityM3','externalAreaM2','insulationVolumeM3'])q[k]=null;
  if(c.type==='SUPPORT')q.supportExposedAreaM2=q.externalAreaM2;else q.pipingLateralAreaM2=q.externalAreaM2;
  if(hasFittingInsulationKernel(c)){if(thickness===0)q.insulationVolumeM3=0;else if(thickness>0)q.insulationVolumeM3=fittingInsulationVolume(c);}
  if(assembly){q.modeledMetalMassKg=assembly.modeledMetalMassKg;q.dryMassKg=assembly.modeledMetalMassKg;}

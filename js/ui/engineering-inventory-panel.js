@@ -1,4 +1,4 @@
-import {MTO_COLUMNS,inventoryCsv} from '../../formats/engineering/export-mto-csv.js';
+import {MTO_COLUMNS,OCCURRENCE_COLUMNS,inventoryCsv} from '../../formats/engineering/export-mto-csv.js';
 import {engineeringTablePages} from './engineering-table-pages.js';
 import {RUNTIME_SETTINGS} from '../../core/engineering/runtime-settings.js';
 import {SUPPORT_COLUMNS,supportCell} from '../../core/engineering/support-schedule.js';
@@ -35,6 +35,7 @@ export function attachInventoryPanel(button,engine,scheduler,status,settings){
     const text=inventoryCsv(result,reportColumns);
     const url=URL.createObjectURL(new Blob([text],{type:'text/csv'})),a=el('a');a.href=url;a.download='piping-inventory.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
    };dialog.insertBefore(csv,close);
+   const occurrenceCsv=el('button','Download occurrence MTO CSV');occurrenceCsv.onclick=async()=>{try{const details=await client.report(snapshot,{includeOccurrences:true});if(closed||id!==epoch)return;const text=inventoryCsv(details,OCCURRENCE_COLUMNS),url=URL.createObjectURL(new Blob([text],{type:'text/csv'})),a=el('a');a.href=url;a.download='engineering-mto-occurrences.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){if(!closed&&id===epoch)status(e.message,'active');}};dialog.insertBefore(occurrenceCsv,close);
   }catch(e){if(!closed&&id===epoch){message.textContent=e.message;status?.(e.message,'active');}}
  };
  button.addEventListener('click',open);
