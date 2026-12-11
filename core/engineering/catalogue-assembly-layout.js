@@ -6,7 +6,7 @@ const positive=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
 // Layout is the physical axial chain. Actual host trimming and publication
 // use the existing pipe-attachment transaction, never a second model.
 export function flangedAssemblyLayout({kind='FLANGED_VALVE',valve,flange,gasket,lineBlank,lineBlankClockDeg,installedGasketMm,assemblyId,stationMm,a,b}){
- const isValve=kind==='FLANGED_VALVE',plan=isValve?planFlangedValveAssembly(valve,flange,gasket,installedGasketMm):planCatalogueJoint({kind,flange,gasket,lineBlank,lineBlankClockDeg,installedGasketMm}),warnings=[...plan.warnings];
+ const isValve=kind==='FLANGED_VALVE',plan=isValve?planFlangedValveAssembly(valve,flange,gasket,installedGasketMm):planCatalogueJoint({kind,flange,gasket,lineBlank,valve,lineBlankClockDeg,installedGasketMm}),warnings=[...plan.warnings];
  const definitions=isValve?[flange,gasket,valve,gasket,flange].map((row,i)=>({row,role:['INLET_FLANGE','INLET_GASKET','VALVE','OUTLET_GASKET','OUTLET_FLANGE'][i],length:plan.parts[i]?.lengthMm})):plan.parts;
  if(!definitions.every(({row})=>isPinnedCatalogueRow(row,row?.component)))warnings.push('Pinned catalogue source required for each assembly constituent');
  if(isValve&&!flangedValveEnd(valve))warnings.push('Valve end connection is not explicitly flanged; choose a matching flanged source record');

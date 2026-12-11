@@ -79,7 +79,7 @@ export function insertPipeAttachment(route,payload,access=null){
   const f=segmentFrame(route,payload.segmentId,access?.frame);
   if(!f)throw Error('Selected pipe segment no longer exists');
   const type=String(payload.component||'').toUpperCase(),id=payload.id||uid();
-  if(type==='OLET'&&payload.outlet)return insertCatalogueOutlet(route,f,{...payload,id});
+  if(type==='OLET'&&payload.outlet)return insertCatalogueOutlet(route,f,{...payload,id},access?.index);
   const requestedPoint=payload.point??payload.origin,hasStation=payload.stationMm!==''&&payload.stationMm!=null;
   const projected=!hasStation&&requestedPoint?projectPointOnSegment3D(requestedPoint,f.a,f.b):null;
   if(!hasStation&&requestedPoint&&!projected)throw Error('Pipe attachment point requires finite XYZ');

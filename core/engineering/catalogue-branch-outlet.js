@@ -41,14 +41,15 @@ export function resolveCatalogueOutlet(route,record,index=routeDependencies(rout
 }
 // Explicit designer profile, not an assertion that the catalogue maximum OD
 // is the forged neck diameter. Source and user-defined dimensions remain separate.
-export function insertCatalogueOutlet(route,frame,payload){
+export function insertCatalogueOutlet(route,frame,payload,index=null){
  const input=payload.outlet||{},row=input.row,stationMm=payload.stationMm,id=payload.id||uid(),warnings=[];
  if(!isPinnedCatalogueRow(row,'OLET')||!supported.has(row.subtype))return {warning:'Select an exact supported outlet source'};
  if(!frame||frame.segment.kind&&frame.segment.kind!=='PIPE')return {warning:'Select an authored pipe host'};
  if(route.engineering?.some(e=>e.id===id))throw Error('Duplicate outlet occurrence ID');
  const spec=effectivePipeSpecification(route,frame.segment),v=outletProfileJoint({hostId:'route:'+route.id+':seg:'+frame.segment.id,outletId:id,a:frame.a,b:frame.b,stationMm,hostOdMm:spec.odMm,hostWallMm:spec.wallThicknessMm,bodyOdMm:input.bodyOdMm,boreMm:input.boreMm,riseMm:input.riseMm,direction:input.direction});
  if(!v)return {warning:'Explicit radial profile, host OD/wall, station and saddle footprint are incompatible or incomplete; host retained'};
- const prior=hostOutletProjection(route,frame.segment),accepted=nonoverlappingEquipmentJoints([...prior.map(x=>x.joint),v.joint]);
+ // Do not warm a topology cache on a route draft that will immediately mutate.
+ const prior=hostOutletProjection(route,frame.segment,index??routeDependencies({...route})),accepted=nonoverlappingEquipmentJoints([...prior.map(x=>x.joint),v.joint]);
  if(accepted.length!==prior.length+1)return {warning:'Outlet opening intersects another authored trim window; original host retained'};
  let pipeProperties=null;
  if(input.branchPipe){

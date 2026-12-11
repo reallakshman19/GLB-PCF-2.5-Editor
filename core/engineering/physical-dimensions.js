@@ -17,6 +17,7 @@ export function physicalGeometryFields(values={}){
  for(const key of PHYSICAL_DIMENSION_FIELDS){
   const value=positive(own(values,key)&&values[key]===null?null:values[key]??values.custom?.[key]);if(value!==null)out[key]=value;
  }
+ if(['EP1','EP2'].includes(values.flangeMatingFace))out.flangeMatingFace=values.flangeMatingFace;
  const blankClock=values.lineBlankClockDeg??values.custom?.lineBlankClockDeg;if(blankClock!==null&&blankClock!==undefined&&blankClock!==''&&Number.isFinite(Number(blankClock)))out.lineBlankClockDeg=Number(blankClock);
  const clock=values.flangeBoltClockDeg??values.custom?.flangeBoltClockDeg;if(clock!==null&&clock!==undefined&&clock!==''&&Number.isFinite(Number(clock)))out.flangeBoltClockDeg=Number(clock);
  for(const k of ['supportPlateOffsetMm','supportPlateAzimuthDeg']){const v=own(values,k)?values[k]:values.custom?.[k];if(v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v)))out[k]=Number(v);}
