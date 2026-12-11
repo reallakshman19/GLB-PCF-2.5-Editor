@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {CadDocumentSession} from '../js/ui/cad/cad-document-session.js';
+import {createSpatialSnapIndex} from '../core/geometry/cad-spatial-snap-index.js';
+import {makeNativeCommand} from '../js/ui/cad/three-edit-intent.js';
+import {affinePoint,ocsAffine} from '../geometry/cad/affine3d.js';
+import {axisRotationAffine} from '../geometry/cad/axis-rotation.js';
+const p=(x,y,z=0)=>({x,y,z}),near=(a,b)=>assert.ok(Math.hypot(a.x-b.x,a.y-b.y,(a.z??0)-(b.z??0))<1e-6,JSON.stringify([a,b]));
+const raw=(type,tags,id='A')=>[0,type,5,id,8,'0',...tags];
+const line=(id,a,b)=>raw('LINE',[10,a.x,20,a.y,30,a.z,11,b.x,21,b.y,31,b.z],id);
+const session=(rows,blocks=[])=>{const s=new CadDocumentSession();s.loadDxf([0,'SECTION',2,'HEADER',9,'$ACADVER',1,'AC1027',0,'ENDSEC',...blocks,0,'SECTION',2,'ENTITIES',...rows.flat(),0,'ENDSEC',0,'EOF',''].join('\n'),'r03.dxf');return s;};
+const blocks=[0,'SECTION',2,'BLOCKS',0,'BLOCK',5,'B1',8,'0',2,'BLK',70,0,10,0,20,0,30,0,...line('B2',p(0,0),p(10,0)),0,'ENDBLK',5,'B3',8,'0',0,'ENDSEC'];
+const block=raw('INSERT',[2,'BLK',10,20,20,30,30,40,41,2,42,3,43,4,50,90]);
+const attached=raw('INSERT',[2,'BLK',10,20,20,30,30,40,66,1,0,'ATTRIB',5,'C',8,'0',10,25,20,30,30,40,40,2,1,'VALVE-01',2,'TAG',70,0,50,10,0,'SEQEND',5,'D',8,'0']);
+const legacy=raw('POLYLINE',[66,1,70,0,10,0,20,0,30,5,0,'VERTEX',5,'C',8,'0',10,0,20,0,30,0,42,1,0,'VERTEX',5,'D',8,'0',10,10,20,0,30,0,0,'SEQEND',5,'E',8,'0']);
+const snap=(s,point,kind,acquire=1)=>createSpatialSnapIndex(s.document).resolve({point,anchor:point,lock:'XYZ',acquire,release:acquire,kinds:[kind]}).candidate;
+test('true 3D line nearest and centerline share exact source feature',()=>{const s=session([line('A',p(0,0,0),p(10,10,10))]);for(const k of ['NEAR','CENTERLINE'])near(snap(s,p(5,6,4),k,2).point,p(5,5,5));});
+test('skew lines with coincident XY projection are not intersections',()=>{const s=session([line('A',p(-10,0,0),p(10,0,0)),line('B',p(0,-10,1),p(0,10,1))]);assert.equal(snap(s,p(0,0,0),'INT',2),null);});
+test('true spatial crossing is exact',()=>{const s=session([line('A',p(-10,0,-10),p(10,0,10)),line('B',p(0,-10,0),p(0,10,0))]);near(snap(s,p(0,0,0),'INT').point,p(0,0,0));});
+test('tilted circle intersects line out of XY plane',()=>{const s=session([raw('CIRCLE',[10,0,20,0,30,0,40,5,210,0,220,1,230,0]),line('B',p(0,-10,5),p(0,10,5))]);near(snap(s,p(0,0,5),'INT').point,p(0,0,5));});
+test('exact placed block child endpoint and centerline retain occurrence root',()=>{const s=session([block],blocks),id=s.document.entities[0].id;for(const [kind,q] of [['END',p(20,50,40)],['CENTERLINE',p(20,40,40)]]){const hit=snap(s,q,kind);near(hit.point,q);assert.equal(hit.entityId,id);}});
+test('rotated attributed INSERT and legacy planar POLYLINE preserve native geometry in roundtrip',()=>{
+ for(const [src,bs] of [[attached,blocks],[legacy,[]]])for(const axis of [p(1,0),p(0,1),p(0,0,1)]){
+  const s=session([src],bs),e=s.document.entities[0],id=e.id,old=structuredClone(e.geometry);
+  const points=e=>e.type==='INSERT'?[affinePoint(e.geometry.insertionPoint,ocsAffine(e.geometry.extrusion)),...e.attributes.attribs.map(a=>affinePoint(a.geometry.insertionPoint,ocsAffine(a.geometry.extrusion)))]:e.geometry.vertices.map(q=>affinePoint({...q,z:e.geometry.elevation},ocsAffine(e.geometry.extrusion)));
+  const pre=points(e),m=axisRotationAffine(p(1,2,3),axis,90);
+  s.executeCommand(makeNativeCommand([id],{kind:'rotate',pivot:p(1,2,3),axis,angle:90}));
+  const q=new CadDocumentSession();q.loadDxf(s.saveDxf('r03.dxf').bytes,'r03.dxf');const after=q.document.entities[0];
+  assert.equal(after.type,e.type);points(after).forEach((v,i)=>near(v,affinePoint(pre[i],m)));
+  if(e.type==='INSERT'){assert.equal(after.attributes.attribs[0].attributes.text,'VALVE-01');assert.equal(after.attributes.attribs[0].handle,'C');}else{assert.equal(after.geometry.vertices[0].bulge,1);assert.deepEqual(after.geometry.vertices.map(v=>v.handle),['C','D']);}
+  s.undo();assert.deepEqual(s.document.entities[0].geometry,old);
+ }
+});
+test('dense exact snap comparison 10k line features, 100 queries',()=>{
+ const s=session(Array.from({length:10000},(_,i)=>line((i+32).toString(16),p(i%100,Math.floor(i/100),0),p(i%100,Math.floor(i/100),10))));
+ const begin=performance.now(),idx=createSpatialSnapIndex(s.document),buildMs=performance.now()-begin,t=performance.now();let maxVisited=0;
+ for(let i=0;i<100;i++){const q=p(i,50,4.9),h=idx.resolve({point:q,anchor:q,lock:'XYZ',acquire:.4,release:.5,kinds:['NEAR']});near(h.candidate.point,q);maxVisited=Math.max(maxVisited,h.visited);}
+ console.log('3DE_DENSE_SNAP '+JSON.stringify({entities:10000,curves:idx.curveCount,buildMs,queries:100,queryMs:performance.now()-t,maxVisited}));
+});

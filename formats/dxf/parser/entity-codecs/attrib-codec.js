@@ -24,7 +24,7 @@ export const AttribCodec = {
     let horizJust = 0;
     let fieldLength = 0;
     let vertJust = 0;
-    let hasAlign = false;
+    let hasAlign = false, ex=0,ey=0,ez=1,hasExtrusion=false;
 
     for (const t of tags) {
       switch (t.code) {
@@ -34,6 +34,9 @@ export const AttribCodec = {
         case 11: ax = parseNumber(t.value); hasAlign = true; break;
         case 21: ay = parseNumber(t.value); hasAlign = true; break;
         case 31: az = parseNumber(t.value); hasAlign = true; break;
+        case 210: ex=parseNumber(t.value);hasExtrusion=true;break;
+        case 220: ey=parseNumber(t.value);hasExtrusion=true;break;
+        case 230: ez=parseNumber(t.value,1);hasExtrusion=true;break;
         case 40: height = parseNumber(t.value); break;
         case 1: text = t.value; break;
         case 2: tag = t.value.trim(); break;
@@ -55,6 +58,7 @@ export const AttribCodec = {
       geometry: {
         insertionPoint: { x, y, z },
         alignmentPoint: hasAlign ? { x: ax, y: ay, z: az } : null,
+        ...(hasExtrusion?{extrusion:{x:ex,y:ey,z:ez}}:{}),
       },
       attributes: {
         tag,

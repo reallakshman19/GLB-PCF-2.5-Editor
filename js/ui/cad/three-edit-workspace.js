@@ -3,7 +3,7 @@ import {basisCurrent,captureBasis,constrainedDelta,makeNativeCommand,nudgeDelta,
 import {createThreeEditPreview} from './three-edit-preview.js';
 import {attachNativeGizmo} from './three-edit-gizmo.js';
 import {createSpatialSnapIndex} from '../../../core/geometry/cad-spatial-snap-index.js';
-import {spatialSnapFeatures} from '../../../core/geometry/cad-spatial-snap-features.js';
+import {SPATIAL_SNAP_KINDS,spatialSnapFeatures} from '../../../core/geometry/cad-spatial-snap-features.js';
 import {on,off} from '../../../core/event-bus.js';
 
 const el=(doc,tag,text)=>{const n=doc.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
@@ -55,7 +55,7 @@ export function attachThreeEditWorkspace({toolbar,stage,renderer,session,getMode
   const objectSnap=number(deltaRow,'Object snap aperture (px, optional)');
   const releaseSnap=number(deltaRow,'Release aperture (px, optional)');
   const anchorMode=select(deltaRow,'Gizmo anchor ',['Selection centre','First endpoint','Last endpoint','Insertion point']);
-  const snapKind=select(deltaRow,'Object features ',['All','END','VERTEX','MID','CEN','QUAD','INSERT']);
+  const snapKind=select(deltaRow,'Object features ',['All',...SPATIAL_SNAP_KINDS]);
   const axis=select(rotationRow,'Axis ',['X','Y','Z','Custom']);
   const customAxis=el(doc,'div');rotationRow.append(customAxis);const vector=Object.fromEntries(['x','y','z'].map(k=>[k,number(customAxis,'Axis '+k.toUpperCase())]));
   const pivot=Object.fromEntries(['x','y','z'].map(k=>[k,number(rotationRow,'Pivot '+k.toUpperCase())]));
@@ -92,7 +92,7 @@ export function attachThreeEditWorkspace({toolbar,stage,renderer,session,getMode
     const T=renderer.getThree(),camera=renderer._camera,rect=renderer._renderer.domElement.getBoundingClientRect(),p=drag.anchor.clone().add(d),forward=camera.getWorldDirection(new T.Vector3());
     const units=camera.isOrthographicCamera?Math.abs(camera.top-camera.bottom)/camera.zoom/rect.height:2*Math.max(1e-9,p.clone().sub(camera.position).dot(forward))*Math.tan(camera.getEffectiveFOV()*Math.PI/360)/rect.height;
     const project=q=>{const v=new T.Vector3(q.x,q.y,q.z).project(camera);return v.z>=-1&&v.z<=1?{x:(v.x+1)*rect.width/2,y:(1-v.y)*rect.height/2}:null;};
-    const result=snapIndex.resolve({point:p,anchor:drag.anchor,lock:drag.mode,acquire:px*units,release:releasePx*units,activeId:drag.activeId,exclude:session.selectionManager.getIds(),kinds:snapKind.value==='All'?undefined:[snapKind.value],project,maxPx:px});
+    const result=snapIndex.resolve({point:p,anchor:drag.anchor,lock:drag.mode,acquire:px*units,release:releasePx*units,activeId:drag.activeId,exclude:session.selectionManager.getIds(),kinds:snapKind.value==='All'?SPATIAL_SNAP_KINDS:[snapKind.value],project,maxPx:px});
     return {...result,delta:result.candidate?Object.fromEntries(['x','y','z'].map(k=>[k,result.candidate.point[k]-drag.anchor[k]])):null};
   }
   const gizmo=attachNativeGizmo({stage,renderer,session,getAnchor:selectedAnchor,resolveSnap:(d,drag)=>{try{return resolveSnap(d,drag);}catch(e){say(e.message,'error');return null;}},isActive:()=>opened&&gizmoEnabled&&op.value==='move',onDelta:(d,mode,candidate)=>{try{lock.value=mode;const constrained=constrainedDelta(d,mode,candidate||grid.value.trim()===''?null:grid.value);for(const k of Object.keys(delta))delta[k].value=String(constrained[k]);prepare({kind:'move',delta:constrained});if(candidate)say('Snap '+candidate.kind+' · '+candidate.entityId+' — Apply to commit');}catch(e){say(e.message,'error');}},onCancel:()=>{clearPreview();say('Drag cancelled; native geometry retained');}});

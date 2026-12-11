@@ -5,7 +5,7 @@ import {isMeshEntity,meshTopology} from '../../geometry/cad/native-mesh.js';
 const xyz=p=>({x:p.x,y:p.y,z:p.z??0});
 const finite=p=>p&&[p.x,p.y,p.z??0].every(Number.isFinite);
 const midpoint=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:((a.z??0)+(b.z??0))/2});
-export const SPATIAL_SNAP_KINDS=Object.freeze(['END','VERTEX','MID','CEN','QUAD','INSERT']);
+export const SPATIAL_SNAP_KINDS=Object.freeze(['INT','END','VERTEX','MID','CEN','QUAD','INSERT','CENTERLINE','NEAR']);
 
 /** Exact source features in WCS. Never infer feature points from sampled render curves. */
 export function spatialSnapFeatures(e){

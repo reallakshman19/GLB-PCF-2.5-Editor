@@ -3,6 +3,7 @@ import {ChangeSet,snapshotEntityState,restoreEntityState} from './change-set.js'
 import {affinePoint,affineVector,transformConic} from '../../../geometry/cad/affine3d.js';
 import {axisRotationAffine} from '../../../geometry/cad/axis-rotation.js';
 import {transformPolylineCenterline} from '../../../geometry/cad/polyline-affine.js';
+import {transformLegacyPlanarPolyline} from '../../../geometry/cad/rigid-polyline.js';
 import {rotateInsertOccurrence} from '../../../geometry/cad/rigid-insert.js';
 import {transformConstructionLine} from '../../../geometry/cad/native-construction-line.js';
 import {isMeshEntity,transformMeshVertices} from '../../../geometry/cad/native-mesh.js';
@@ -10,12 +11,13 @@ import {isMeshEntity,transformMeshVertices} from '../../../geometry/cad/native-m
 const conics=new Set(['CIRCLE','ARC','ELLIPSE']);
 const pointTypes=new Set(['LINE','POINT','3DFACE','SPLINE']);
 export const canRotate3D=e=>Boolean(e && !e.geometry?.thickness && !e.attributes?.thickness &&
-  (conics.has(e.type)||e.type==='LWPOLYLINE'||pointTypes.has(e.type)||isMeshEntity(e)||['RAY','XLINE'].includes(e.type)||(e.type==='POLYLINE'&&Boolean(e.attributes?.flags&8))||(e.type==='INSERT'&&!e.attributes?.attribs?.length)));
+  (conics.has(e.type)||e.type==='LWPOLYLINE'||pointTypes.has(e.type)||isMeshEntity(e)||['RAY','XLINE'].includes(e.type)||(e.type==='POLYLINE'&&!(e.attributes?.flags&6))||e.type==='INSERT'));
 function transform(e,m){
   if(e.type==='INSERT'){rotateInsertOccurrence(e,m);return;}
   if(['RAY','XLINE'].includes(e.type)){e.geometry=transformConstructionLine(e,m);return;}
   if(e.type==='POLYLINE'&&(e.attributes?.flags&8)&&!isMeshEntity(e)){transformMeshVertices(e,p=>affinePoint(p,m));return;}
   if(conics.has(e.type)){Object.assign(e,transformConic(e,m));return;}
+  if(e.type==='POLYLINE'&&!isMeshEntity(e)){transformLegacyPlanarPolyline(e,m);return;}
   if(e.type==='LWPOLYLINE'){Object.assign(e,transformPolylineCenterline(e,m)[0]);return;}
   if(isMeshEntity(e)){transformMeshVertices(e,p=>affinePoint(p,m));return;}
   const g=e.geometry,seen=new Set();

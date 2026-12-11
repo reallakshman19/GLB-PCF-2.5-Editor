@@ -45,7 +45,7 @@ export function validateCommand(command, document, context = null) {
     if(!geometric.has(e.type)) throw new Error('Unsupported native transform: '+e.type);
     const n=e.geometry.extrusion || e.attributes.extrusion;
     const conic=['CIRCLE','ARC','ELLIPSE'].includes(e.type);
-    const spatialTranslation=['MOVE','COPY'].includes(command.name)&&((e.type==='INSERT'&&!e.attributes?.attribs?.length)||['LINE','SPLINE','3DFACE','MESH'].includes(e.type)||(e.type==='POLYLINE'&&Boolean(e.attributes?.flags&88)));
+    const spatialTranslation=['MOVE','COPY'].includes(command.name)&&(e.type==='INSERT'||['LINE','SPLINE','3DFACE','MESH'].includes(e.type)||(e.type==='POLYLINE'&&(!(e.attributes?.flags&6)||Boolean(e.attributes?.flags&88))));
     if(!conic && !spatialTranslation && !(command.name==='SCALE'&&requiresAffineOccurrence(e,scaleAffine(command.basePoint,command.sx,command.sy,command.sz))) && !['LWPOLYLINE','RAY','XLINE'].includes(e.type) && n && (n.x || n.y || n.z !== 1)) throw new Error('Tilted OCS transform requires a native basis conversion');
     if(command.name==='COPY' && (e.attributes.subEntities?.length || e.attributes.attribs?.length || e.source.rawTags.some(t=>[102,340,350,360].includes(t.code)))) throw new Error('Copy of an owned compound or reference closure is not supported');
     if(command.name==='SCALE') {
