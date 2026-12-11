@@ -1,3 +1,4 @@
+import {assignSpecification} from '../core/engineering/specification-registry.js';
 import {bindNativeCopyPorts} from '../core/engineering/native-copy-port-binding.js';
 import {editBoundElbow} from '../core/engineering/bound-elbow-edit.js';
 import {refreshNativePipingRoute,refreshNativePipingComponent} from '../formats/dxf/semantic/native-piping-conversion.js';
@@ -53,9 +54,10 @@ export function registerDefaultRouteHandlers() {
     routes[index]=editLocalNodes(route,command);return patchStateWithRoute(state,routes,route.id,command.type);
   });
   registerCommandHandler(CommandTypes.ROUTE_POLYLINE_CREATE, (state, command) => {
-    const { routeId, points, spec } = command.payload;
+    const { routeId, points, spec, catalogueClass } = command.payload;
     if (!points || points.length < 2) throw new Error('Polyline requires at least two points');
-    const route = createEmptyRoute(routeId || uid('route'), spec || {});
+    let route = createEmptyRoute(routeId || uid('route'), spec || {});
+    if(catalogueClass)route=assignSpecification(route,catalogueClass,{retain:true});
     route.nodes = points.map(raw=>{const p=routeInputPoint(raw);return {...createRouteNode(uid('node'),p.x,p.y,p.z),...p};});
     for (let i = 0; i < route.nodes.length - 1; i++) route.segments.push(createRouteSegment(uid('segment'), route.nodes[i].id, route.nodes[i + 1].id, 'PIPE', classifySegmentOrientation(route.nodes[i], route.nodes[i + 1])));
     return patchStateWithRoute(state, [...(state.model?.routes || []), route], route.id, command.type);

@@ -12,7 +12,7 @@ const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)
 const option=(value,label=value)=>{const e=node('option',label);e.value=value;return e;};
 const insertable=new Set(['ELBOW','TEE','VALVE','FLANGE','REDUCER','SUPPORT']);
 const label=r=>[r.component,r.subtype,r.size?'DN '+r.size:'',r.nominalNps?'NPS '+r.nominalNps:'',r.branchSize?'× DN '+r.branchSize:'',r.angle!=null?r.angle+'°':'',r.rating?'CL '+r.rating:'',r.schedule?'SCH '+r.schedule:'',r.facing,r.endType,r.materialGrade].filter(Boolean).join(' · ');
-export function createDesignerCatalogue({library,getSelected,onInsert,onApplyPipe,onCreatePipe,onAssembly,onBranchOutlet,openOverrides,onPreviewReplacement,onReplace}){
+export function createDesignerCatalogue({library,getSelected,onInsert,onApplyPipe,onCreatePipe,getCatalogueClasses,onAssembly,onBranchOutlet,openOverrides,onPreviewReplacement,onReplace}){
  let dialog=null,epoch=0;
  const previewQueue=createLatestPreviewQueue();
  function close(){epoch++;previewQueue.clear();dialog?.remove();dialog=null;}
@@ -46,7 +46,7 @@ export function createDesignerCatalogue({library,getSelected,onInsert,onApplyPip
    const wallChoice=node('input'),odChoice=node('input');wallChoice.type=odChoice.type='checkbox';const side=node('select');side.setAttribute('aria-label','Eccentric flat side');side.append(option('','Choose flat side'),...['X+','X-','Y+','Y-','Z+','Z-'].map(x=>option(x)));if(r.component==='REDUCER'){const label=node('label','Explicitly adopt matching pipe-end wall dimensions (not certified fitting wall) ');label.append(wallChoice);const detail=node('details');detail.append(node('summary','Matching pipe-end provenance'),node('pre',JSON.stringify({ends:r.matingPipeEnds,warnings:r.matingPipeWarnings},null,2)));const odLabel=node('label','Explicitly adopt matching pipe-end OD (preserve original fitting source) ');odLabel.append(odChoice);source.append(detail,label,odLabel);if(/ECC/i.test(r.subtype))source.append(side);}const chosenRow=()=>{const selected=odChoice.checked?useMatchingPipeEndOds(r):r;return wallChoice.checked?useMatchingPipeEndWalls(selected):selected;};const replacement=catalogueReplacement(r,selection);
    const current=()=>dialog===d&&ticket===inspectEpoch&&selected===r;
    const jointApply=async(...args)=>{const ok=await onAssembly?.(...args);if(ok&&dialog===d)close();return ok;};
-   if(mode!=='replace'&&r.component==='PIPE'&&onCreatePipe)appendCataloguePipeAuthoring(source,r,async(...args)=>{const ok=await onCreatePipe(...args);if(ok&&dialog===d)close();return ok;},current,library);
+   if(mode!=='replace'&&r.component==='PIPE'&&onCreatePipe)appendCataloguePipeAuthoring(source,r,async(...args)=>{const ok=await onCreatePipe(...args);if(ok&&dialog===d)close();return ok;},current,library,getCatalogueClasses?.()||[]);
    if(mode!=='replace')appendCatalogueJoint(source,r,library,selection,onAssembly?jointApply:null,current);
    if(mode!=='replace'&&onBranchOutlet)appendCatalogueOutlet(source,r,library,selection,async(...args)=>{const ok=await onBranchOutlet(...args);if(ok&&dialog===d)close();return ok;},current);
    if(mode==='replace'&&replacement&&onReplace){

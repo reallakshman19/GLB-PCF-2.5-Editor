@@ -7,9 +7,9 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | CM-A7 candidate based on b8dfaf80007d82ec6b0b4ac4af81fc0d2389354e; exact SHA is PR head carrying report |
+| Current HEAD | CM-A8 candidate based on 6c76e3dc2d40660833329ed2f49eacee802de729; exact SHA is PR head carrying report |
 | PR status | Draft OPEN |
-| Current stage | CM-A7 — coupled fitting constraints and atomic assembly replacement |
+| Current stage | CM-A8 — bound assembly replacement, coupled reducer and class authoring |
 | Last completed stage | CM-A4 — exact 64e78fac Linux and Windows D-drive Chromium raw jobs passed; four workflows successful |
 | Engineering status | CM-A6 Linux 942/942 and external 12/12; Windows raw nested summary ambiguity after three actual outlet journeys; CM-A7 production changes authored |
 | Exact next action | Reconcile exact CM-A7 execution, continue branch/loop constraints and mounted catalogue journeys; no merge |
@@ -578,3 +578,6 @@ Base b8dfaf80007d82ec6b0b4ac4af81fc0d2389354e exact Linux 942/942 and 12/12 exte
 
 ### CM-A7 second tranche
 c8e07dc4 raw Linux 149726696043 stopped before new assertions due to extra test brace; corrected in 02d55292. Add actual mounted three blind assembly replacements and three multi-point route journeys (18 total), 18 raw source trace comparisons, three physical blind plate witnesses with explicit missing bolt-hole geometry, three closed four-route loops and three fixed contradictions, six reducing-tee branch and paired pipe source transitions. Direct individual member network replacement cannot bypass whole assembly authority. All new cases require exact runtime execution; no human independent result or merge.
+
+## CM-A8 production tranche
+CM-A7 exact 6c76e3dc all four workflows and both raw runtime jobs passed; actual 18 mounted UI/native entries emitted. Blind detailed meshes still unresolved. Bound assembly replacement retains linked/fixed port IDs, preserves adjacent support absolute station, one bound face can accept changed takeout if remaining spool fits; both bound faces and terminal backface constraints respected. Coupled class reducer relative port vectors use exact inlet/outlet physical definitions and authored flat-side direction; no inferred propagation. Explicit class registry selection for route creation with source mismatch advisory and retained source identity. Five targeted tests authored, exact execution pending. Mixed reducer tests, fully coupled assembly relocation, class-driven linked routes and direct 3D gestures remain open. No merge.

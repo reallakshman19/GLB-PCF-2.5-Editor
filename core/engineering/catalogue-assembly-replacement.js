@@ -1,3 +1,4 @@
+import {replaceBoundAssembly} from './bound-assembly-replacement.js';
 import {assemblyChain,removeCatalogueAssembly} from './catalogue-assembly-removal.js';
 import {insertFlangedAssembly} from './catalogue-assembly-insertion.js';
 import {resolvePipeAttachment,segmentFrame} from './pipe-attachments.js';
@@ -10,6 +11,8 @@ export function replaceCatalogueAssembly(route,payload){
  if(group.terminal!==terminal)return fail('Choose a replacement with the same terminal topology, or explicitly remove and re-author');
  const left=route.segments.find(s=>s.to===group.inlet),right=group.outlet&&route.segments.find(s=>s.from===group.outlet),a=routeNode(route,group.inlet),b=group.terminal?resolvePipeAttachment(route,group.rows.at(-1)).ep2:routeNode(route,group.outlet);
  if(!left||!a||!b||!terminal&&!right)return fail('Assembly boundary unresolved');
+ const index0=routeDependencies(route),referenced=[...group.ports].some(n=>(payload.protectedPorts||[]).includes(n)||routeNode(route,n,index0)?.fixed||routeNode(route,n,index0)?.locked||(index0.byNode.get(n)||[]).some(x=>!group.rows.some(e=>e.id===x)));
+ if(referenced)return replaceBoundAssembly(route,group,payload);
  const centre={x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2};
  const healed=removeCatalogueAssembly(route,id,{...payload,heal:true,removeOnHealFailure:false});
  if(healed.route===route)return healed;
