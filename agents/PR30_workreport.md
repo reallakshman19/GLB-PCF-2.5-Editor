@@ -9,11 +9,13 @@
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
 | Current HEAD | Stage49 candidate based on b8843a1acee44befa2423123e2a8894ba807e531; exact SHA is PR head carrying report |
 | PR status | Draft OPEN |
-| Current stage | 49 — persistent source diagnostics, equipment recovery, mixed scale measurements |
+| Current stage | CM-A1 — catalogue modeller production integration |
 | Last completed stage | 47 — 4/4 exact-head workflows passed; 864 Node tests, six native cases, two equipment and three dense browser journeys |
 | Engineering status | Stage48 Linux 866/866; Windows hidden native select timeout despite green aggregate; Stage49 authored |
-| Exact next action | Reconcile Stage49 Linux and Windows job logs, persistent source and connected recovery, mixed-scale measurements; no merge |
+| Exact next action | Complete CM-01/02/03 authoring, placement and browser/worker transactions; no merge |
 ### Handover in 60 seconds
+Owner authorized CM-01/02/03 per CM-R01: https://docs.google.com/document/d/1XCz-X9xmSxh37jNiK3ycUZicSORmwjXRu4SEI1Sikm4/edit . Starting head a52d48d7848543c93959fcd12449c66df3ca4f34; draft OPEN. CM-A1 is a partial production tranche; actual full authoring, physical assembly placement and browser execution remain open. Historical Stage49 handover follows.
+
 Stage48 Linux 395+388+83=866/866, job 149495671323. Windows 149495671788 failed native inlet dropdown hidden after inspector toggle; workflow continue-on-error masks job failure. Stage49 test conditionally opens existing inspector and keeps actual visible selection assertion. Production persistent native connection status checks scoped existing route/port indexes, warns on stale bindings during project parse/recovery, and carries source identity (not geometry snapshot) in exchange graph. Existing equipment binding warning applies on authored nozzle project recovery. Added native project/DXF lifecycle, 3 connected nozzle real UI edits/recovery, 10k/50k/100k existing mixed-scale harness and 360 linked picker samples with heap probe; 30 paired full-model exports not yet done. Exact head pending, no merge.
 ## 1. Mission and Engineering Intent
 Protect correct component physical sizes and connections while reducing designer interactions. Reuse route commands and geometry. No fabricated dimensions, no new workflow gates, no mocks, no unconfigurable defaults. Unknown dimensions remain unresolved and manually editable with warnings. Scope CAT-01; UI inspector/context menu CAT-02 follows. 
@@ -496,3 +498,16 @@ Parent 555b6ab94f58c52d945771943a045835068a1502 all four workflows passed, 864 N
 
 ## Stage49 — persistent source and recovery intelligence
 Parent b8843a1acee44befa2423123e2a8894ba807e531 Linux 866/866, Windows failed hidden select in native lifecycle, not full validation despite aggregate workflow success. Scope current native port diagnostic to indexed referenced routes/endpoints and occupation; keep full discovery on user request. Add advisory project reopen warnings for native and authored nozzle bindings; explicit source identity in export graph, existing DXF project envelope unchanged. Conditional native inspector opening retains real select action; 2 native worker project/DXF cases and 3 connected nozzle actual app edits/undo/redo/IndexedDB recovery. Extend existing mixed app workload to 10k/50k/100k while retaining 500k case; 360 actual model linked picker samples and browser heap measurements, not OS RSS and not whole renderer pointer latency. No full 30 paired export completion claim. Three Node tests authored. Exact-head pending, no merge.
+
+
+## CM-A1 — Owner-authorized catalogue modeller production tranche
+Status: partial IMPLEMENTED, not full CM-01/02/03 closure. Starting head a52d48d7848543c93959fcd12449c66df3ca4f34. Production changes: canonical CEG dimensions and source metadata, actual gasket source mapping; exact size/branch/angle class rules in existing specification UI/registry and insertion/corner resolution; source-backed flanged valve assembly planning with explicitly installed gasket thickness, no inferred bolt fit; membership cache rebuild on cardinality change. No new CAD/solver/DB or qualification gate.
+| Work item | Priority | Status | Stage | Evidence |
+|---|---|---|---|---|
+| CM-01 canonical dimensions/source mapping | P0 | IMPLEMENTED | CM-A1 | 5 focused checks; full app pending |
+| CM-02 exact class rules and contextual lookup | P0 | IMPLEMENTED | CM-A1 | 5 focused checks; class-wide replacement pending |
+| CM-03 assembly planning and membership | P0 | IMPLEMENTED | CM-A1 | 5 focused checks; actual physical placement pending |
+| CM-01 remaining authoring / generators | P0 | NOT_STARTED | CM-A2 | 9 families, 30 variants, 18 traces |
+| CM-02 class-wide preview and changes | P0 | NOT_STARTED | CM-A2 | 3 classes, 12 size rules, 6 branch rules |
+| CM-03 physical assembly insertion | P0 | NOT_STARTED | CM-A2 | 6 families, 12 assemblies, 3 networks |
+ISS-001 canonical CEG mismatch (partial fix); ISS-002 cardinality membership (bounded fix); RISK-001 same-length mutations still require immutable lifecycle; IMP-001 class rules; IMP-002 assembly planning; RISK-002 gasket nominal thickness is not installed compression; QST-001 runtime integration and actual CI; DEC-001 retain existing indexed architecture. Focused test body executed against actual pure production functions and existing collection code: 15/15. Analytical fixtures are independent reference cases, not real catalogue rows or application mocks. Node test file authored; full repository/browser NOT_RUN due local Git DNS unavailable. Next: integrate remaining catalogue authoring, class-wide replacement and multi-part connected assembly placement, then real browser/worker lifecycle. No merge.

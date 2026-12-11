@@ -1,5 +1,6 @@
 // Source-aware enrichment for imports; existing geometry/ports stay authoritative.
 import {familyForComponent} from './source-pin.js';
+import {hasCatalogueDimension} from '../../core/geometry/catalogue-dimensions.js';
 const present=v=>v!==null&&v!==undefined&&String(v).trim()!=='';
 const str=v=>present(v)?String(v).trim():'';
 function explicitNominal(a,prefix=''){
@@ -18,7 +19,7 @@ export function catalogueQueryForCeg(c){
  if(component==='TEE'&&['TEE_STRAIGHT','TEE_REDUCING'].includes(subtype))subtype=subtype==='TEE_STRAIGHT'?'EQUAL':'REDUCING';
  return {component,recordId,size,subtype,schedule:str(a.SCHEDULE??a.SCH),rating:str(a.RATING??a.CLASS).replace(/^CL\s*/i,'').replace(/#/g,''),endType:str(a.ENDTYPE??a.END_TYPE),facing:component==='TEE'?'':str(a.FACING),angle,branchSize:explicitNominal(a,'BRANCH_')};
 }
-const fieldMap={odMm:'odMm',wallThicknessMm:'wallMm',faceToFaceMm:'faceToFaceMm',flangeOdMm:'flangeOdMm',flangeThicknessMm:'flangeThicknessMm',flangeBoreMm:'flangeBoreMm',flangeBoltCircleMm:'pcdMm',flangeBoltCount:'boltCount',branchOdMm:'branchOdMm',branchWallThicknessMm:'branchWallThicknessMm',reducerSmallOdMm:'reducerSmallOdMm',reducerSmallWallThicknessMm:'reducerSmallWallThicknessMm',weight:'weightKg',weightKgPerM:'weightKgPerM',centerToEnd:'centerToEndMm',runCenterToEnd:'runCenterToEndMm',branchCenterToEnd:'branchCenterToEndMm'};
+const fieldMap={odMm:'odMm',wallThicknessMm:'wallMm',faceToFaceMm:'faceToFaceMm',flangeOdMm:'flangeOdMm',flangeThicknessMm:'flangeThicknessMm',flangeBoreMm:'flangeBoreMm',flangeBoltCircleMm:'pcdMm',flangeBoltCount:'boltCount',flangeBoltHoleMm:'flangeBoltHoleMm',gasketOdMm:'gasketOdMm',gasketBoreMm:'gasketBoreMm',gasketThicknessMm:'gasketThicknessMm',branchOdMm:'branchOdMm',branchWallThicknessMm:'branchWallThicknessMm',reducerSmallOdMm:'reducerSmallOdMm',reducerSmallWallThicknessMm:'reducerSmallWallThicknessMm',weight:'weightKg',weightKgPerM:'weightKgPerM',centerToEnd:'centerToEndMm',runCenterToEnd:'runCenterToEndMm',branchCenterToEnd:'branchCenterToEndMm'};
 export async function enrichCegFromCatalogue(ceg,resolver){
  const graph=structuredClone(ceg),items=Object.values(graph?.components||{}),requests=items.map(c=>[c,catalogueQueryForCeg(c)]);
  const types=[...new Set(requests.map(([,q])=>q?.component).filter(Boolean))];
@@ -35,7 +36,7 @@ export async function enrichCegFromCatalogue(ceg,resolver){
   if(previous&&((previous.catalogueRecordId&&previous.catalogueRecordId!==row.id)||(previous.revision&&previous.revision!==row.revision)||(previous.datasetVersion&&previous.datasetVersion!==row.datasetVersion))){missed++;component.diagnostics=[...(component.diagnostics||[]),{severity:'WARNING',code:'CATALOGUE_EXISTING_SOURCE_RETAINED',componentId:component.id}];continue;}
   // Never replace imported dimensions (including authored explicit nulls).
   const fieldSources={...(previous?.fieldSources||{})};
-  for(const [from,to] of Object.entries(fieldMap))if(!Object.hasOwn(dims,to)&&typeof row[from]==='number'&&Number.isFinite(row[from])){dims[to]=row[from];fieldSources[to]=row.fieldSources?.[from]??{recordId:row.id,revision:row.revision,source:row.source,sourceRow:row.sourceRow};}
+  for(const [from,to] of Object.entries(fieldMap))if(!hasCatalogueDimension(dims,existing.engineeringGeometry,from,to)&&typeof row[from]==='number'&&Number.isFinite(row[from])){dims[to]=row[from];fieldSources[to]=row.fieldSources?.[from]??{recordId:row.id,revision:row.revision,source:row.source,sourceRow:row.sourceRow};}
   component.derived={...existing,dimensions:dims,pipeData:{...(existing.pipeData||{}),catalogueRecordId:row.id,matchKey:result.matchKey,source:row.source,datasetVersion:row.datasetVersion,revision:row.revision,dataStatus:row.dataStatus,fieldSources}};
   if(result.warnings.length)component.diagnostics=[...(component.diagnostics||[]),{severity:'WARNING',code:'CATALOGUE_SOURCE_ADVISORY',componentId:component.id,details:result.warnings}];
   enriched++;

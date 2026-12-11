@@ -1,6 +1,7 @@
 import {physicalGeometryFields,PHYSICAL_DIMENSION_FIELDS} from '../core/engineering/physical-dimensions.js';
 const incompatibleDimension=result=>result?.warnings?.some(w=>['SIZE_FALLBACK','SUBTYPE_FALLBACK','RATING_FALLBACK','BRANCH_SIZE_FALLBACK','ANGLE_FALLBACK','SCHEDULE_FALLBACK','SCHEDULE_UNSPECIFIED','ENDTYPE_FALLBACK','FACING_FALLBACK'].includes(w));
 import {segmentFrame} from '../core/engineering/pipe-attachments.js';
+import {applyCatalogueClassRule} from '../core/engineering/catalogue-class-rules.js';
 export function getInsertDefaults(component = 'VALVE', shellApi) {
   const selected = shellApi?.getSelectedComponent?.();
   const activeRoute = shellApi?.getRouteEngine?.()?.getActiveRoute?.();
@@ -45,6 +46,9 @@ export function getInsertDefaults(component = 'VALVE', shellApi) {
     const spec={...selectedRoute.spec,...frame.segment.properties};defaults.size=selected.attributes.SIZE||spec.size||defaults.size;
     defaults.rating=spec.rating||selected.attributes.RATING||'';defaults.schedule=spec.schedule||'';defaults.pipingClass=spec.pipingClass||'';defaults.insulation=spec.insulation||'';}
 
+  const classRoute=frame?selectedRoute:activeRoute,classSpec=classRoute?.spec||{};
+  const rule=applyCatalogueClassRule(classSpec,defaults,{...classRoute?.specOverrides,...frame?.segment?.properties});
+  Object.assign(defaults,rule.fields);defaults.warnings.push(...rule.warnings);
   // Resolve immediately against Master DB
   const query = {
     component: defaults.component,
@@ -56,6 +60,7 @@ export function getInsertDefaults(component = 'VALVE', shellApi) {
     endType: defaults.endType,
     angle: defaults.angle,
     branchSize: defaults.branchSize,
+    materialGrade: defaults.materialGrade,
   };
   const result = shellApi?.getRouteEngine?.()?.getProjectDefaults&&!query.size&&upper!=='SUPPORT'?null:shellApi?.resolveComponent?.(query);
   if(result?.ok&&incompatibleDimension(result)){defaults.warnings=[...result.warnings,'Catalog dimensions incompatible; enter actual dimensions'];defaults.alternatives=result.alternatives||[];defaults.provenance='manual';}
@@ -70,8 +75,10 @@ export function getInsertDefaults(component = 'VALVE', shellApi) {
     defaults.resolvedMatchKey = result.matchKey || null;
     defaults.catalogueRecordId=result.resolved.id||null;
     defaults.catalogueSource=result.resolved.source||null;
+    defaults.catalogueFieldSources={...result.resolved.fieldSources};defaults.datasetVersion=result.resolved.datasetVersion||'';defaults.revision=result.resolved.revision||'';
+    defaults.materialGrade=defaults.materialGrade||result.resolved.materialGrade||'';
   } else if (result) {
-    defaults.warnings = result.warnings || ['NO_EXACT_MATCH'];
+    defaults.warnings = [...rule.warnings,...(result.warnings || ['NO_EXACT_MATCH'])];
     defaults.alternatives = result.alternatives || [];
     defaults.provenance = 'manual';
   }
@@ -107,6 +114,7 @@ export function applyResolverResult(insertContext = {}, result = null) {
     endType: insertContext.endType || resolved.endType || '',
     angle: insertContext.angle || resolved.angle || '',
     branchSize: insertContext.branchSize || resolved.branchSize || '',
+    materialGrade:insertContext.materialGrade||resolved.materialGrade||'',
     radiusType: insertContext.radiusType || resolved.radiusType || '',
     centerToEnd: insertContext.centerToEnd || resolved.centerToEnd || '',
     tangentLength: insertContext.tangentLength || resolved.tangentLength || '',
@@ -141,6 +149,7 @@ export function resolveInsertContext(insertContext = {}, shellApi, options = {})
     endType: insertContext.endType,
     angle: insertContext.angle !== '' ? Number(insertContext.angle) : undefined,
     branchSize: insertContext.branchSize,
+    materialGrade:insertContext.materialGrade,
   };
   const configured=shellApi?.getRouteEngine?.()?.getProjectDefaults;
   const result = configured&&!query.size&&query.component!=='SUPPORT'?null:shellApi?.resolveComponent?.(query) || null;
@@ -196,7 +205,7 @@ export function buildInsertPayload(insertContext = {}, shellApi) {
     endType: insertContext.endType || '',
     point,
     routeId:insertContext.routeId,segmentId:insertContext.segmentId,stationMm:insertContext.stationMm,
-    schedule:insertContext.schedule,pipingClass:insertContext.pipingClass,insulation:insertContext.insulation,
+    schedule:insertContext.schedule,pipingClass:insertContext.pipingClass,insulation:insertContext.insulation,materialGrade:insertContext.materialGrade,
     isonote:insertContext.isonote,supportName:insertContext.supportName,supportType:insertContext.component==='SUPPORT'?insertContext.subtype:undefined,
   };
 }

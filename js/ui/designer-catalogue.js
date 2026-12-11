@@ -1,4 +1,5 @@
 import {renderTerminalPreview,physicalTerminalPreview} from './designer-terminal-preview.js';
+import {appendFlangedAssemblyPlanner} from './catalogue-assembly-planner.js';
 import {createLatestPreviewQueue} from './latest-preview-queue.js';
 import {useMatchingPipeEndWalls,useMatchingPipeEndOds} from '../../data/catalogue/pipe-end-authority.js';
 import {createDiscoveryIndex,contextCompatibility} from '../../data/catalogue/discovery.js';
@@ -56,6 +57,7 @@ export function createDesignerCatalogue({library,getSelected,onInsert,openOverri
     modeSelect.onchange=preview;side.onchange=preview;wallChoice.onchange=preview;odChoice.onchange=preview;preview();
     button.onclick=async()=>{try{const applied=await onReplace(request(),selection);if(applied&&dialog===d)close();else status.textContent='Selection or model changed; reopen catalogue for current target.';}catch(e){status.textContent=e.message;}};
    }else if(insertable.has(r.component)){
+    if(r.component==='VALVE')appendFlangedAssemblyPlanner(source,r,library,()=>dialog===d&&ticket===inspectEpoch&&selected===r);
     const button=node('button','Use in insertion');button.type='button';button.onclick=()=>{const chosen=chosenRow();close();onInsert(chosen);};source.append(button);
    }else source.append(node('p','Reference catalogue only for this component family; existing modelling tools remain available.'));
   }

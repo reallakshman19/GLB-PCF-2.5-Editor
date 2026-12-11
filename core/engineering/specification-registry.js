@@ -1,8 +1,10 @@
 import {setEngineeringProperty,MATERIAL_TRACE_FIELDS} from './engineering-properties.js';
+import {normalizeCatalogueRules} from './catalogue-class-rules.js';
 const own=(o,k)=>Object.hasOwn(o||{},k);
 const fields=[...MATERIAL_TRACE_FIELDS,'size','schedule','odMm','wallThicknessMm','pipingClass','rating','material','insulation','insulationThickness','isonote','materialDensityKgM3','fluid','fluidDensityKgM3','fluidFillFraction','insulationDensityKgM3'];
 export function specificationValues(source={}){
  const out={};
+ if(own(source,'catalogueRules'))out.catalogueRules=normalizeCatalogueRules(source.catalogueRules);
  for(const k of fields)if(own(source,k)&&source[k]!==undefined&&source[k]!==null&&source[k]!=='')setEngineeringProperty(out,k,source[k]);
  for(const [k,v] of Object.entries(source.custom||{}))if(v!==null&&v!==undefined)setEngineeringProperty(out,k,v);
  return out;
@@ -15,6 +17,7 @@ export function effectiveSpecification(base={},local={}){
 export function assignSpecification(route,template,{retain=true}={}){
  const next={...route};
  const local=retain?{...(route.specOverrides||route.spec||{}),custom:{...(route.specOverrides||route.spec||{}).custom}}:{};
+ delete local.catalogueRules; // Rules belong to the selected class, not a stale override.
  // Pipeline identity is never a class default; preserve it even when replacing overrides.
  for(const k of ['pipeline','pipelineRef'])if(own(route.spec,k))local[k]=route.spec[k];
  next.specTemplateId=template.id;next.specTemplateRevision=template.revision;

@@ -1,4 +1,5 @@
 import {routeDependencies} from '../core/engineering/route-dependencies.js';
+import {applyCatalogueClassRule} from '../core/engineering/catalogue-class-rules.js';
 const positive=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
 export function catalogueCornerQuery(route,anchor,target,draft={}){
  if(draft.cornerMode!=='catalogue'||!route||!anchor?.id)return null;
@@ -10,7 +11,9 @@ export function catalogueCornerQuery(route,anchor,target,draft={}){
  const measured=Math.acos(Math.max(-1,Math.min(1,u.reduce((sum,x,i)=>sum+x*v[i],0)/(l*r))))*180/Math.PI;
  if(measured<1e-4)return null;
  const angle=Math.abs(measured-Math.round(measured))<1e-4?Math.round(measured):measured,spec={...route.spec,...prior.properties};
- return {component:'ELBOW',...(draft.elbowRecordId?.trim()?{recordId:draft.elbowRecordId.trim()}:{}),subtype:draft.elbowSubtype||'',endType:draft.elbowEndType||'',size:spec.size||'',schedule:spec.schedule||'',rating:spec.rating||'',angle};
+ const query={component:'ELBOW',...(draft.elbowRecordId?.trim()?{recordId:draft.elbowRecordId.trim()}:{}),subtype:draft.elbowSubtype||'',endType:draft.elbowEndType||'',size:spec.size||'',schedule:spec.schedule||'',rating:spec.rating||'',angle};
+ if(query.recordId)return query;
+ return applyCatalogueClassRule(route.spec,query,{...route.specOverrides,...prior.properties,...(draft.elbowSubtype?{subtype:draft.elbowSubtype}:{}),...(draft.elbowEndType?{endType:draft.elbowEndType}:{})}).fields;
 }
 export function catalogueBendFromResolution(query,result){
  if(!query)return null;

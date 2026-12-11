@@ -50,6 +50,7 @@ export function projectCatalogueRow(row,family,nominals,revision){
  if(component==='PIPE')Object.assign(r,{odMm:read(row,'odMm'),wallThicknessMm:read(row,'wallMm'),weightKgPerM:read(row,'weightKgPerM','weights')});
  if(component==='REDUCER')Object.assign(r,{length:read(row,'overallLengthMm'),odMm:read(row,'largeEndOdMm'),reducerSmallOdMm:read(row,'smallEndOdMm'),wallThicknessMm:first(row,['largeEndWallMm','largeEndWallThicknessMm','wallMm']),reducerSmallWallThicknessMm:first(row,['smallEndWallMm','smallEndWallThicknessMm'])});
  if(component==='FLANGE')Object.assign(r,{length:subtype==='BLIND'?first(row,['blindThicknessMm','flangeThicknessMm']):read(row,'wnLengthMm'),flangeOdMm:read(row,'flangeOdMm'),flangeThicknessMm:read(row,'flangeThicknessMm'),flangeBoltCircleMm:read(row,'pcdMm'),flangeBoltCount:read(row,'boltCount'),flangeBoreMm:read(row,'boreMm'),flangeBoltHoleMm:read(row,'boltHoleMm')});
+ if(component==='GASKET')Object.assign(r,{gasketOdMm:read(row,'outerDiaMm'),gasketBoreMm:read(row,'innerDiaMm'),gasketThicknessMm:read(row,'thicknessMm')});
  if(component==='VALVE'){
   const face=r.endType==='BW'?['buttWeldLengthMm','faceToFaceMm']:r.facing==='RF'?['faceToFaceRfMm','faceToFaceMm']:r.facing==='RTJ'?['faceToFaceRtjMm','faceToFaceMm']:['faceToFaceMm'];
   r.faceToFaceMm=first(row,face);r.length=r.faceToFaceMm;
@@ -57,7 +58,7 @@ export function projectCatalogueRow(row,family,nominals,revision){
  }
  r.weight=component==='VALVE'?first(row,r.endType==='BW'?['buttWeldKg','weightKg']:['weightKg','rfRtjKg','waferKg'],'weights'):read(row,'weightKg','weights');
  // Record the actual source field selected, not a guessed column or grade.
- const fields={odMm:['odMm'],wallThicknessMm:['wallMm'],weightKgPerM:['weightKgPerM'],centerToEnd:['centerToEndMm'],runCenterToEnd:['centerToEndMm'],branchCenterToEnd:['branchCenterToEndMm'],branchOdMm:['branchOdMm'],flangeOdMm:['flangeOdMm'],flangeThicknessMm:['flangeThicknessMm'],flangeBoltCircleMm:['pcdMm'],flangeBoltCount:['boltCount'],flangeBoreMm:['boreMm'],flangeBoltHoleMm:['boltHoleMm'],valveBoreMm:['boreMm'],weight:component==='VALVE'?(r.endType==='BW'?['buttWeldKg','weightKg']:['weightKg','rfRtjKg','waferKg']):['weightKg']};
+ const fields={odMm:['odMm'],wallThicknessMm:['wallMm'],weightKgPerM:['weightKgPerM'],centerToEnd:['centerToEndMm'],runCenterToEnd:['centerToEndMm'],branchCenterToEnd:['branchCenterToEndMm'],branchOdMm:['branchOdMm'],flangeOdMm:['flangeOdMm'],flangeThicknessMm:['flangeThicknessMm'],flangeBoltCircleMm:['pcdMm'],flangeBoltCount:['boltCount'],flangeBoreMm:['boreMm'],flangeBoltHoleMm:['boltHoleMm'],valveBoreMm:['boreMm'],gasketOdMm:['outerDiaMm'],gasketBoreMm:['innerDiaMm'],gasketThicknessMm:['thicknessMm'],weight:component==='VALVE'?(r.endType==='BW'?['buttWeldKg','weightKg']:['weightKg','rfRtjKg','waferKg']):['weightKg']};
  if(component==='REDUCER')Object.assign(fields,{odMm:['largeEndOdMm'],wallThicknessMm:['largeEndWallMm','largeEndWallThicknessMm','wallMm'],reducerSmallOdMm:['smallEndOdMm'],reducerSmallWallThicknessMm:['smallEndWallMm','smallEndWallThicknessMm'],length:['overallLengthMm']});
  if(component==='ELBOW'||component==='TEE')fields.length=['centerToEndMm'];
  if(component==='FLANGE')fields.length=subtype==='BLIND'?['blindThicknessMm','flangeThicknessMm']:['wnLengthMm'];
