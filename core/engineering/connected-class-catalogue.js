@@ -5,7 +5,10 @@ import {prepareReducerReplacement} from './reducer-replacement-network.js';
 import {createEndpointLinkIndex,endpointLinkClosure} from './endpoint-link-index.js';
 import {routeDependencies} from './route-dependencies.js';
 import {effectivePipeSpecification} from './connected-pipe-specification.js';
+import {reconcileClassPipeEdits} from './class-pipe-reconciliation.js';
 const safeTypes=new Set(['VALVE','FLANGE','TEE','REDUCER']);
+const nominal=v=>String(v??'').trim().toUpperCase().replace(/^DN\s*/,'');
+const nominalMatches=(pipe,row,branch,small)=>{const v=nominal(pipe.size),dn=nominal(branch||small?row.branchSize:row.size),nps=String(branch||small?row.branchNps:row.nominalNps??'').trim();if(!v)return null;if(v.startsWith('NPS'))return nps?v.replace(/^NPS\s*/,'')===nps:null;return dn?v===dn:null;};
 const dist=(a,b)=>a&&b?Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z):null;
 export function needsConnectedClassFit(route,entity,row){
  const ns=new Map(route.nodes.map(n=>[n.id,n])),a=ns.get(entity.ports?.runIn),b=ns.get(entity.ports?.runOut),span=dist(a,b);
@@ -24,7 +27,8 @@ export function classPortCompatibility(routes,connections,route,entity,row){
   const branch=role==='branch',small=entity.type==='REDUCER'&&role==='runOut',od=branch?row.branchOdMm:small?row.reducerSmallOdMm:row.odMm,wall=branch?row.branchWallThicknessMm:small?row.reducerSmallWallThicknessMm:row.wallThicknessMm;
   for(const k of endpointLinkClosure(index,JSON.stringify([route.id,node]))){
    const [rid,nid]=JSON.parse(k),r=map.get(rid);if(!r)continue;const deps=routeDependencies(r);
-   for(const sid of deps.incident.get(nid)||[]){const s=r.segments[deps.segments.get(sid)];if(s.kind&&s.kind!=='PIPE')continue;const p=effectivePipeSpecification(r,s);
+   for(const sid of deps.incident.get(nid)||[]){const s=r.segments[deps.segments.get(sid)];if(s.kind&&s.kind!=='PIPE')continue;const p=effectivePipeSpecification(r,s),nominalOk=nominalMatches(p,row,branch,small);
+    if(nominalOk===false)return {compatible:false,warnings:['Known nominal size mismatch at '+rid+'/'+sid]};
     if(od>0&&p.odMm>0&&Math.abs(od-p.odMm)>1e-6||wall>0&&p.wallThicknessMm>0&&Math.abs(wall-p.wallThicknessMm)>1e-6)return {compatible:false,warnings:['Known OD/wall mismatch at '+rid+'/'+sid]};
     if(!(od>0&&wall>0&&p.odMm>0&&p.wallThicknessMm>0))warnings.push('Unknown OD/wall at '+rid+'/'+sid+'; dimensional compatibility unresolved');
    }
@@ -63,5 +67,6 @@ export function applyConnectedClassCatalogue(capture,assigned,edits){
   for(const next of result.components||[]){components.set(next.id,next);changedComponents.set(next.id,next);}
   warnings.push(...result.warnings.map(w=>label+': '+w));
  }
+ warnings.push(...reconcileClassPipeEdits(routes,baseline,capture.localConnections??connections,scoped.filter(e=>e.component==='PIPE')));
  return {routes:[...routes.values()].filter(r=>r!==baseline.get(r.id)),components:[...changedComponents.values()],warnings};
 }

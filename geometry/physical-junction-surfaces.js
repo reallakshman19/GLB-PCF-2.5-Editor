@@ -6,7 +6,7 @@ function mag(a){return Math.hypot(a.x,a.y,a.z);}
 function unit(a){const l=mag(a);return l>0&&Number.isFinite(l)?{x:a.x/l,y:a.y/l,z:a.z/l}:null;}
 function cross(a,b){return {x:a.y*b.z-a.z*b.y,y:a.z*b.x-a.x*b.z,z:a.x*b.y-a.y*b.x};}
 function finite(a){return a&&[a.x,a.y,a.z].every(Number.isFinite);}
-function simpson(fn,lo,hi,n){const step=(hi-lo)/n;let result=fn(lo)+fn(hi);for(let i=1;i<n;i++)result+=(i%2?4:2)*fn(lo+i*step);return result*step/3;}
+export function simpson(fn,lo,hi,n){const step=(hi-lo)/n;let result=fn(lo)+fn(hi);for(let i=1;i<n;i++)result+=(i%2?4:2)*fn(lo+i*step);return result*step/3;}
 export function junctionFrame(a,b,branch,center){
  if(![a,b,branch].every(finite)||(center!=null&&!finite(center)))return null;
  const L=mag(sub(b,a)),axis=unit(sub(b,a));if(!axis)return null;

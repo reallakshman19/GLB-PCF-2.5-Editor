@@ -1,5 +1,6 @@
 import {fittingInsulationVolume,hasFittingInsulationKernel} from '../../geometry/fitting-insulation-kernel.js';
 import {fittingQuantities} from './fitting-quantities.js';
+import {radialJointQuantities} from './radial-joint-quantities.js';
 import {isValve} from '../../geometry/fitting-insulation-kernel.js';
 import {supportSolidAssembly} from '../../geometry/support-solid-assembly.js';
 import {supportPrism} from '../../geometry/support-polygon-prism.js';
@@ -21,9 +22,9 @@ export function componentQuantities(c,{solidAssembly}={}){
  const hasFill=Object.hasOwn(a,'FLUID-FILL-FRACTION'),fill=hasFill?nonnegative(a['FLUID-FILL-FRACTION']):1;
  // Absent fill retains the existing full-capacity mass convention. An explicitly
  // invalid or unknown fraction never silently reverts to full or empty.
- if(c.type==='PIPE'&&(g.equipmentJoint||g.equipmentJoints)){
-  // Full unpierced cylinder volume/area is not valid for a trimmed host.
-  // Keep quantities unknown until an actual opening-aware measurement is provided.
+ if(['PIPE','OLET'].includes(c.type)&&(g.equipmentJoint||g.equipmentJoints)){
+  const measured=radialJointQuantities(c);if(measured)Object.assign(q,measured);
+  if(thickness===0&&measured)q.insulationVolumeM3=0;
  }else if(c.type==='PIPE'){
   const mm=distance(g.ep1,g.ep2),od=positive(g.odMm),wall=positive(g.wallThicknessMm);
   if(mm!==null&&mm>0&&od!==null){
@@ -65,7 +66,7 @@ export function componentQuantities(c,{solidAssembly}={}){
  else if(density!==null&&q.metalVolumeM3!==null){q.modeledMetalMassKg=q.metalVolumeM3*density;
   // Section-defined valve bodies omit actuator, bonnet and other trim.
   // Model metal mass is not a declaration of complete equipment dry mass.
-  if(!isValve(c))q.dryMassKg=q.modeledMetalMassKg;
+  if(!isValve(c)&&c.type!=='OLET')q.dryMassKg=q.modeledMetalMassKg;
  }
  if(c.type==='SUPPORT'&&q.metalVolumeM3!==null){q.capacityM3=0;q.contentsMassKg=0;if(thickness===0)q.insulationVolumeM3=0;}
  else if(fill===0)q.contentsMassKg=0;

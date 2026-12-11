@@ -20,7 +20,7 @@ export function outletProfileJoint({hostId,outletId,a,b,stationMm,hostOdMm,hostW
 }
 function branchCandidate(route,segment,record,index){
  const a=routeNode(route,segment.from,index),b=routeNode(route,segment.to,index),face=routeNode(route,record.ports?.runOut,index),p=record.payload||{},spec=effectivePipeSpecification(route,segment);
- if(!a||!b||!face||!record.anchor||!isPinnedCatalogueRow(p.outletSource,'OLET'))return null;
+ if(!a||!b||!face||[a,b,face].some(n=>n.elevationBasis==='UNRESOLVED')||!record.anchor||!isPinnedCatalogueRow(p.outletSource,'OLET'))return null;
  const L=vectorNorm(vectorSub(b,a)),axis=unit(vectorSub(b,a)),s=record.anchor.fraction*L;
  if(!axis)return null;
  const centre=vectorAdd(a,vectorScale(axis,s)),v=vectorSub(face,centre),normal=unit(v);
@@ -44,7 +44,7 @@ export function resolveCatalogueOutlet(route,record,index=routeDependencies(rout
 export function insertCatalogueOutlet(route,frame,payload,index=null){
  const input=payload.outlet||{},row=input.row,stationMm=payload.stationMm,id=payload.id||uid(),warnings=[];
  if(!isPinnedCatalogueRow(row,'OLET')||!supported.has(row.subtype))return {warning:'Select an exact supported outlet source'};
- if(!frame||frame.segment.kind&&frame.segment.kind!=='PIPE')return {warning:'Select an authored pipe host'};
+ if(!frame||[frame.a,frame.b].some(n=>n.elevationBasis==='UNRESOLVED')||frame.segment.kind&&frame.segment.kind!=='PIPE')return {warning:'Select an authored pipe host'};
  if(route.engineering?.some(e=>e.id===id))throw Error('Duplicate outlet occurrence ID');
  const spec=effectivePipeSpecification(route,frame.segment),v=outletProfileJoint({hostId:'route:'+route.id+':seg:'+frame.segment.id,outletId:id,a:frame.a,b:frame.b,stationMm,hostOdMm:spec.odMm,hostWallMm:spec.wallThicknessMm,bodyOdMm:input.bodyOdMm,boreMm:input.boreMm,riseMm:input.riseMm,direction:input.direction});
  if(!v)return {warning:'Explicit radial profile, host OD/wall, station and saddle footprint are incompatible or incomplete; host retained'};
