@@ -1,6 +1,7 @@
 // Exact source selections only; nominal gasket thickness is not installed compression.
 const clean=v=>String(v??'').trim().toUpperCase().replace(/^CL\s*/,'').replace(/#$/,'');
 const positive=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
+export function flangedValveEnd(row){return ['FLANGED','FLANGE','FL'].includes(String(row?.endType??'').trim().toUpperCase());}
 export function matingCatalogueRows(valve,rows,component){
  const keys=['size','rating','facing'];
  return rows.filter(r=>r.component===component&&keys.every(k=>clean(valve[k])&&clean(valve[k])===clean(r[k])));

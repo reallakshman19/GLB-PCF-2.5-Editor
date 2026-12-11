@@ -1,4 +1,4 @@
-import {planFlangedValveAssembly} from './catalogue-assembly-plan.js';
+import {planFlangedValveAssembly,flangedValveEnd} from './catalogue-assembly-plan.js';
 import {catalogueOccurrencePayload,isPinnedCatalogueRow} from './catalogue-authoring.js';
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
 const positive=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
@@ -7,6 +7,7 @@ const positive=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
 export function flangedAssemblyLayout({valve,flange,gasket,installedGasketMm,assemblyId,stationMm,a,b}){
  const plan=planFlangedValveAssembly(valve,flange,gasket,installedGasketMm),warnings=[...plan.warnings];
  if(![valve,flange,gasket].every(r=>isPinnedCatalogueRow(r,r?.component)))warnings.push('Pinned catalogue source required for each assembly constituent');
+ if(!flangedValveEnd(valve))warnings.push('Valve end connection is not explicitly flanged; choose a matching flanged source record');
  if(!assemblyId||!finite(a)||!finite(b)||!Number.isFinite(stationMm))warnings.push('Explicit assembly identity, host endpoints and station required');
  if(!plan.compatibleSelection||warnings.length)return {parts:[],warnings,totalLengthMm:plan.totalLengthMm};
  const L=Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z),left=stationMm-plan.totalLengthMm/2,right=stationMm+plan.totalLengthMm/2;

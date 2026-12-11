@@ -24,7 +24,7 @@ export function insertFlangedAssembly(route,payload,access){
  const records=layout.parts.map((p,i)=>({id:p.payload.id,type:p.payload.component,payload:{...p.payload,routeId:route.id},
   anchor:null,ports:{runIn:nodeIds[i],runOut:nodeIds[i+1]},lastPoint:{x:(p.ep1.x+p.ep2.x)/2,y:(p.ep1.y+p.ep2.y)/2,z:(p.ep1.z+p.ep2.z)/2},
   sourceSegmentId:payload.segmentId,geometryStatus:'SPAN_MATCHED',placement:{mode:'assembly',nominalLengthMm:p.payload.length,installedLengthMm:p.payload.length},
-  warning:layout.warnings.filter(w=>w.startsWith(p.payload.assemblyRole)).join('; ')||undefined}));
+  ...(layout.warnings.some(w=>w.startsWith(p.payload.assemblyRole))?{warning:layout.warnings.filter(w=>w.startsWith(p.payload.assemblyRole)).join('; ')}:{})}));
  route.engineering=route.engineering.filter(e=>e!==cut).concat(records);
  return {records,warnings:layout.warnings};
 }

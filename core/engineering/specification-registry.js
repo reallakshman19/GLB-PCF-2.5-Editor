@@ -21,6 +21,9 @@ export function assignSpecification(route,template,{retain=true}={}){
  delete local.catalogueRules; // Rules belong to the selected class, not a stale override.
  // Pipeline identity is never a class default; preserve it even when replacing overrides.
  for(const k of ['pipeline','pipelineRef'])if(own(route.spec,k))local[k]=route.spec[k];
+ // A multi-size class defines rules, not a single line NPS. Preserve the
+ // authored line size when the template does not explicitly define one.
+ if(!own(template.values,'size')&&own(route.spec,'size'))local.size=route.spec.size;
  next.specTemplateId=template.id;next.specTemplateRevision=template.revision;
  next.specBase=template.values;next.specOverrides=local;
  next.spec=effectiveSpecification(next.specBase,local);return next;
