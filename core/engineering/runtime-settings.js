@@ -38,6 +38,8 @@ export const RUNTIME_SETTINGS=Object.freeze({
  geometryWorkerIdleMs:{label:'Idle geometry worker retention (ms)',initial:30000,min:0,max:600000},
  propertyEditorPageSize:{label:'Property definition editor rows per page',initial:50,min:5,max:1000},
  inventoryReportPageSize:{label:'Inventory / support report rows per page',initial:100,min:10,max:1000},
+ inventoryWorkerIdleMs:{label:'Inventory worker idle retention (ms, 0 releases after report)',initial:30000,min:0,max:600000},
+ nativePcfChunkBlocks:{label:'Native PCF file encoding blocks per chunk',initial:512,min:16,max:16384},
  inventoryCsvChunkRows:{label:'Occurrence CSV rows per encoding chunk',initial:512,min:16,max:16384},
  inventoryBatchRecords:{label:'Inventory records per initial transfer',initial:20000,min:100,max:1000000},
  inventoryTimeoutMs:{label:'Inventory response timeout (ms)',initial:30000,min:100,max:600000},

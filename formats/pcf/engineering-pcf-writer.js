@@ -7,8 +7,9 @@ const clean=v=>String(v).replace(/[\r\n]+/g,' ');
 const keyOk=k=>/^(?:[A-Z][A-Z0-9_-]*|<[^>\r\n]+>)$/.test(k)&&!PCF_BLOCK_TYPES.has(k);
 const geometryKeys=new Set(['END-POINT','CO-ORDS','CENTRE-POINT','BRANCH1-POINT','BORE']);
 function bore(v){const n=Number(v);return Number.isFinite(n)&&n>0?n:null;}
-export function writeEngineeringPcf(graph){
- const lines=['ISOGEN-FILES','UNITS-BORE MM','UNITS-CO-ORDS MM','UNITS-WEIGHT KGS'],warnings=[],portLinks=portablePortLinks(graph,warnings);
+export function* engineeringPcfBlocks(graph,warnings=[]){
+ yield 'ISOGEN-FILES\nUNITS-BORE MM\nUNITS-CO-ORDS MM\nUNITS-WEIGHT KGS\n';
+ const portLinks=portablePortLinks(graph,warnings);
  for(const c of Object.values(graph.components||{})){
   const attrs=c.attributes||{},originalType=String(c.type||'').toUpperCase(),type=attrs['ENGINEERING-CLOSURE']==='BLIND_INLET'?'BLIND-FLANGE':PCF_TYPE_ALIASES[originalType]||originalType;
   if(!PCF_BLOCK_TYPES.has(type)){warnings.push(c.id+': unsupported PCF component '+type);continue;}
@@ -40,7 +41,16 @@ export function writeEngineeringPcf(graph){
   if(portLinks.has(c.id))add('ENGINEERING-PORT-LINKS',JSON.stringify(portLinks.get(c.id)));
   for(const [k,v] of Object.entries(attrs))if(keyOk(k)&&!geometryKeys.has(k)&&!['ENGINEERING-ID','ENGINEERING-GEOMETRY','ENGINEERING-ATTRIBUTES','ENGINEERING-ENDPOINT-ROLES','ENGINEERING-COMPONENT-TYPE','ENGINEERING-PORT-LINKS'].includes(k)&&!['UNITS-BORE','UNITS-CO-ORDS','UNITS-WEIGHT'].includes(k)&&['string','number','boolean'].includes(typeof v))add(k,v);
   if(Object.keys(attrs).length)add('ENGINEERING-ATTRIBUTES',JSON.stringify(attrs));
-  lines.push(...entry);
+  yield entry.join('\n')+'\n';
  }
- return {text:lines.join('\n')+'\n',warnings};
+}
+export function writeEngineeringPcf(graph){const warnings=[],text=[...engineeringPcfBlocks(graph,warnings)].join('');return {text,warnings};}
+// Byte file path never materializes the complete PCF text. Chunk size comes
+// from the runtime setting and final contiguous buffer preserves file API.
+export function writeEngineeringPcfBytes(graph,chunkBlocks){
+ if(!Number.isSafeInteger(chunkBlocks)||chunkBlocks<1)throw Error('Valid native export chunk setting required');
+ const warnings=[],encoder=new TextEncoder(),chunks=[];let block=[],length=0;
+ const flush=()=>{if(!block.length)return;const bytes=encoder.encode(block.join(''));chunks.push(bytes);length+=bytes.byteLength;block=[];};
+ for(const text of engineeringPcfBlocks(graph,warnings)){block.push(text);if(block.length>=chunkBlocks)flush();}flush();
+ const bytes=new Uint8Array(length);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}return {bytes:bytes.buffer,warnings};
 }

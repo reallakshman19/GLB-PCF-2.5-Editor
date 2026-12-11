@@ -1,3 +1,4 @@
+import {RUNTIME_SETTINGS} from '../../core/engineering/runtime-settings.js';
 import {meshTransferRequired} from './recovery-mesh-transfer.js';
 import {recoveryTransferCount,recoveryTransferPackets} from './recovery-transfer.js';
 import {StatelessEngineeringPool} from './stateless-engineering-pool.js';
@@ -93,7 +94,7 @@ export class EngineeringProjectClient{
  retry(){this.failed=false;this.schedule();}
  async export(kind,snapshot,{onTiming}={}){try{return await this.ioPool.run('export',{kind,snapshot},[],{onTiming});}catch(e){const {serializeEngineeringExport}=await import('../../formats/engineering/export-snapshot.js');return {...serializeEngineeringExport(kind,snapshot),transport:'local',transportError:e.message};}}
  // Transferable bytes are the file-publication path; the text API remains for parsers.
- async exportFile(kind,snapshot,{onTiming}={}){try{return await this.ioPool.run('exportFile',{kind,snapshot},[],{onTiming});}catch(e){const {serializeEngineeringExport}=await import('../../formats/engineering/export-snapshot.js'),{text,...metadata}=serializeEngineeringExport(kind,snapshot);return {...metadata,bytes:new TextEncoder().encode(text).buffer,transport:'local',transportError:e.message,warning:metadata.warning+'; file worker unavailable, encoded locally: '+e.message};}}
+ async exportFile(kind,snapshot,{onTiming}={}){try{return await this.ioPool.run('exportFile',{kind,snapshot,chunkBlocks:this.settings?.get().nativePcfChunkBlocks??RUNTIME_SETTINGS.nativePcfChunkBlocks.initial},[],{onTiming});}catch(e){if(kind==='pcf'){const {serializeEngineeringPcfFile}=await import('../../formats/engineering/export-pcf.js');const result=serializeEngineeringPcfFile(snapshot,this.settings?.get().nativePcfChunkBlocks??RUNTIME_SETTINGS.nativePcfChunkBlocks.initial);return {...result,transport:'local',transportError:e.message,warning:result.warning+'; file worker unavailable: '+e.message};}const {serializeEngineeringExport}=await import('../../formats/engineering/export-snapshot.js'),{text,...metadata}=serializeEngineeringExport(kind,snapshot);return {...metadata,bytes:new TextEncoder().encode(text).buffer,transport:'local',transportError:e.message,warning:metadata.warning+'; file worker unavailable, encoded locally: '+e.message};}}
 
  // Transfer an owned copy, keeping the caller's original bytes for a
  // warning-bearing local retry if the file worker is unavailable.

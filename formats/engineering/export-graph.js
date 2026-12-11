@@ -4,7 +4,7 @@ import {appendAuthoredTopology} from './export-topology.js';
 
 // Preserve original graph envelopes and topology; add authored records without
 // mutating the source graph or replacing it with a lossy generic projection.
-export function buildEngineeringExportGraph({sourceGraph=null,sourceComponents=[],model={}}={}){
+export function buildEngineeringExportGraph({sourceGraph=null,sourceComponents=[],model={},mirrorEngineeringAttributes=true}={}){
  const authored=routeModelToComponents(model.routes||[],model.components||[],model.guides||[]);
  const extras=sourceComponents.filter(c=>!sourceGraph?.components?.[c.id]);
  const graph=sourceGraph?structuredClone(sourceGraph):null;
@@ -25,7 +25,7 @@ export function buildEngineeringExportGraph({sourceGraph=null,sourceComponents=[
  const added=pcfComponentsToCeg(entries,{name:graph?'Authored engineering':'Engineering export',graphOnly:true}).graph;
  // No imported envelope means these anchors and components already belong
  // exclusively to this export. Avoid a duplicate graph and renderer projection.
- if(!graph){for(const c of Object.values(added.components))c.derived={...c.derived,engineeringAttributes:{...c.attributes}};
+ if(!graph){if(mirrorEngineeringAttributes)for(const c of Object.values(added.components))c.derived={...c.derived,engineeringAttributes:{...c.attributes}};
   appendAuthoredTopology(added,model,entries.slice(extras.length));return added;}
  // Preserve the previous imported-envelope merge and collision behavior.
  // Components have distinct IDs, but imported anchor IDs may use arbitrary
@@ -36,7 +36,7 @@ export function buildEngineeringExportGraph({sourceGraph=null,sourceComponents=[
   anchors.set(id,key);graph.anchors[key]={...anchor,id:key};
  }
  for(const [id,comp] of Object.entries(added.components)){
-  graph.components[id]={...comp,anchorIds:comp.anchorIds.map(a=>anchors.get(a)),derived:{...comp.derived,engineeringAttributes:{...comp.attributes}}};
+  graph.components[id]={...comp,anchorIds:comp.anchorIds.map(a=>anchors.get(a)),derived:mirrorEngineeringAttributes?{...comp.derived,engineeringAttributes:{...comp.attributes}}:comp.derived};
  }
  appendAuthoredTopology(graph,model,entries.slice(extras.length));
  return graph;

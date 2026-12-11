@@ -9,12 +9,13 @@ import {EngineeringInventory} from '../../core/engineering/inventory.js';
 // are transferred. A failed report never changes the editing authority.
 export class EngineeringInventoryClient{
  constructor({scheduler=null,settings=null,workerFactory=()=>new Worker(new URL('./inventory-worker.js',import.meta.url),{type:'module'}),timeoutMs=30000,service='inventory',createLocal=()=>new EngineeringInventory()}={}){
-  this.scheduler=scheduler;this.settings=settings;this.factory=workerFactory;this.service=service;this.createLocal=createLocal;this.connections=null;this.timeoutMs=timeoutMs;this.worker=null;this.routes=new Map();this.inline=null;this.revision=0;this.seq=0;this.closed=false;this.tail=Promise.resolve();this.pending=null;
+  this.scheduler=scheduler;this.settings=settings;this.factory=workerFactory;this.service=service;this.createLocal=createLocal;this.connections=null;this.timeoutMs=timeoutMs;this.worker=null;this.routes=new Map();this.inline=null;this.revision=0;this.seq=0;this.closed=false;this.tail=Promise.resolve();this.pending=null;this.idleTimer=null;this.requests=0;
  }
  report(model,{includeOccurrences=false,occurrenceCsv=false,signal}={}){
   const snapshot={routes:model.routes||[],components:model.components||[],connections:model.connections||[]};
+  clearTimeout(this.idleTimer);this.idleTimer=null;this.requests++;
   const run=()=>this.run(snapshot,{includeOccurrences,occurrenceCsv,signal});
-  const p=this.tail.then(run,run);this.tail=p.catch(()=>{});return p;
+  const p=this.tail.then(run,run).finally(()=>{this.requests--;if(!this.requests&&!this.closed)this.scheduleIdle();});this.tail=p.then(()=>undefined,()=>undefined);return p;
  }
  async run(snapshot,{includeOccurrences=false,occurrenceCsv=false,signal}={}){
   if(this.closed)throw Error('Inventory closed');if(signal?.aborted)throw new DOMException('Inventory export cancelled','AbortError');
@@ -73,6 +74,7 @@ export class EngineeringInventoryClient{
   });
  }
  finish(error,result){const p=this.pending;if(!p)return;this.pending=null;clearTimeout(p.timer);p.signal?.removeEventListener('abort',p.abort);p.release?.();error?p.reject(error):p.resolve(result);}
- reset(){this.worker?.terminate();this.worker=null;this.routes.clear();this.inline=null;this.connections=null;this.revision=0;}
- dispose(){this.closed=true;const p=this.pending;this.pending=null;if(p){clearTimeout(p.timer);p.signal?.removeEventListener('abort',p.abort);p.cancel?.();p.release?.();p.reject(Error('Inventory closed'));}this.reset();}
+ scheduleIdle(){clearTimeout(this.idleTimer);this.idleTimer=null;const ms=this.settings?.get().inventoryWorkerIdleMs??RUNTIME_SETTINGS.inventoryWorkerIdleMs.initial;if(ms===0){this.reset();return;}this.idleTimer=setTimeout(()=>{if(!this.requests&&!this.pending)this.reset();},ms);this.idleTimer?.unref?.();}
+ reset(){clearTimeout(this.idleTimer);this.idleTimer=null;this.worker?.terminate();this.worker=null;this.routes.clear();this.inline=null;this.connections=null;this.revision=0;}
+ dispose(){this.closed=true;clearTimeout(this.idleTimer);const p=this.pending;this.pending=null;if(p){clearTimeout(p.timer);p.signal?.removeEventListener('abort',p.abort);p.cancel?.();p.release?.();p.reject(Error('Inventory closed'));}this.reset();}
 }
