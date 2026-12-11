@@ -47,10 +47,10 @@ export function triangles(entity,geometries){
 }
 export async function analyzeMeshContacts(snapshot,{tolerance=1e-7,maxPairs=100000,maxTriangleTests=2000000,maxRows=2000,maxCachedTriangles=250000,maxVolumePairs=128,maxVolumeWork=1000000,maxEstimatePairs=8,maxEstimateWork=500000,maxSignedVolumeWork=500000,yieldControl=async()=>{},candidatePairs=null,preparedObjectCount=0,onPair=null,includePipePairs=false,clearance=0}={}){
  const connected=contactConnectionPredicate(snapshot.connectionPairs);
- const geometries=snapshot.geometries,entities=[],rows=[],counts={},invalid=[];
+ const geometries=snapshot.geometries,entities=[],rows=[],counts={},invalid=[],unresolvedGeometry=[];
  if(!candidatePairs)for(const [i,e] of snapshot.entities.entries()){
   const bounds=contactEntityBounds(e,geometries);
-  if(bounds)entities.push({...e,bounds,index:i});else invalid.push({id:e.id,reason:'Invalid or absent physical mesh bounds'});
+  if(bounds){entities.push({...e,bounds,index:i});if(e.volumeEligible===false)unresolvedGeometry.push({id:e.id,reason:e.geometryBasis||'Physical material dimensions unresolved'});}else invalid.push({id:e.id,reason:'Invalid or absent physical mesh bounds'});
   if(i%1024===0)await yieldControl();
  }
  const tree=candidatePairs?null:makeTree(entities.slice(),16),cache=new Map();let cacheSize=0,pairs=0,triangleTests=0,partial=false,omittedRows=0,containmentUnchecked=0,volumeUnchecked=0,volumePairs=0;const volumeBudget={remaining:maxVolumeWork},estimateBudget={remaining:maxEstimateWork},signedBudget={remaining:maxSignedVolumeWork};let estimatePairs=0;
@@ -126,5 +126,5 @@ export async function analyzeMeshContacts(snapshot,{tolerance=1e-7,maxPairs=1000
    if(!partial)onPair?.({a:a.id,b:b.id,row:rows.length>startRows?rows.at(-1):null,containmentUnchecked:containmentUnchecked-before.containmentUnchecked,volumeUnchecked:volumeUnchecked-before.volumeUnchecked,volumePairs:volumePairs-before.volumePairs});
    if(partial)break outer;
  }
- return {rows,counts,objects:candidatePairs?preparedObjectCount:entities.length,pairs:Math.min(pairs,maxPairs),triangleTests:Math.min(triangleTests,maxTriangleTests),partial,omittedRows,containmentUnchecked,volumeUnchecked,volumePairs,excluded:[...(snapshot.excluded||[]),...invalid]};
+ return {rows,counts,objects:candidatePairs?preparedObjectCount:entities.length,pairs:Math.min(pairs,maxPairs),triangleTests:Math.min(triangleTests,maxTriangleTests),partial,omittedRows,containmentUnchecked,volumeUnchecked,volumePairs,excluded:[...(snapshot.excluded||[]),...invalid],unresolvedGeometry};
 }
