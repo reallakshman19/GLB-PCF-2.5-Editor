@@ -1,4 +1,4 @@
-| Exact next action | Reconcile exact CM11 scale evidence, optimize measured bottlenecks; clash LAST; no merge |
+| Exact next action | Reconcile exact Windows and Linux; optimize measured CM11 bottlenecks; clash LAST; no merge |
 ## 0. PR Mission Control
 | Item | Current |
 |---|---|
@@ -7,11 +7,11 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | CM-A17 candidate carrying this report; parent 41c158cb |
+| Current HEAD | CM-A18 candidate carrying this report; parent 17ec2e40 |
 | PR status | Draft OPEN |
-| Current stage | CM-A17 — measured native export allocation and worker lifecycle |
+| Current stage | CM-A18 — encoded route reuse and native export cancellation |
 | Last completed stage | CM-A9 exact 5871dd9c Linux 964/964; raw Windows pending at observation |
-| Engineering status | 3c2ad14 Linux 997/997, CM-A15 Windows full success, CM-A17 exact CI pending |
+| Engineering status | 309cd344 Linux 998/998; 9bc2ecff Windows 30 paired MTO/3 recoveries passed; new CI pending |
 | Exact next action | Reconcile CM-A10 exact jobs; complete mounted viewport and class routing witnesses, combined trim mesh and native clearance; no merge |
 ### Handover in 60 seconds
 CM-A14: prior exact 401e1a8 failed branch class override and absent array undo witness; fixes committed with actual equipment quantity integral, stock/installed/source mass and MTO CSV, native UXML current attributes. Added single-definition catalogue attribute ownership (different pipe and fittings cannot inherit host record/mass); three source-backed networks, 12 actual native formats/CSV and six provenance contrasts authored. Six independent installed shell volume tests executed, max absolute error 2.6e-14 m3 versus numerical oracle. IR CM-R02 Stage1 prepared, Stage2 held; no reviewer receipt. Exact final Linux/Windows pending; no merge, clash LAST.
@@ -649,3 +649,5 @@ CM-A17 continuation: initial grouped inventory request now also cancelled on dia
 
 
 CM-A18 production: exact 309cd344 Linux 998/998 (129+398+388+83), earlier 9bc2ecff Windows raw 149792501039 success. Actual 30 paired occurrence exports SHA256 exact, 3 cancel/recover. Median row/byte ms 379.9/338.3 (10k), 1963.1/1872.2 (50k), 3985.7/3872.3 (100k); 100k file 62,819,825 bytes /139203 occurrences. Prior memory coarse browser values not accepted as meaningful. Measured repeated full projection remains expensive; bounded configurable immutable per-route encoded CSV cache (128 MiB initial exposed runtime setting), reuse unchanged route chunks, copy retained buffers before transfer, prune changed/removed sources, route order synchronized for exact export after reorder, zero setting disables cache, idle worker retirement releases all. No duplicate occurrence model. Tests compare full bytes after local source change, reorder, removal, inline replacement, transfer detachment and disabled budget. Existing 30-pair benchmark asserts unchanged route cache reuse. Latest execution pending, no measured cache improvement claim. No merge; clash LAST.
+
+CM-A18 continuation: existing stateless I/O pool now supports AbortSignal for queued, reserved and active jobs; active cancelled job retires only its own slot, releases scheduler lease, detaches signal; project export APIs do not retry cancelled exports locally. Existing workspace PCF/DXF/UXML export paths share cancellation control; workspace disposal aborts active requests. Real native file benchmark adds three active cancellations, three pre-cancelled requests and three actual worker recovery/hash checks at existing scales; no new export engine. Actual 30 MTO pairs and 3 inventory cancels passed on 9bc2ecff, 360 main viewport samples on later candidate still pending. Latest CI pending. No merge; clash LAST.

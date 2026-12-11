@@ -54,7 +54,17 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
    dialog.showModal();
   }catch(e){status('Recovery unavailable: '+e.message,'error');}
  });
- const pcf=document.getElementById('hifi-btn-export-pcf');if(pcf)on(pcf,'click',async()=>{try{const result=await client.exportFile('pcf',getExportSnapshot());if(!closed){download(result.bytes??result.text,result.filename,result.mime);status(result.warning+(result.warnings?.length?' · '+result.warnings.slice(0,3).join('; '):''),'active');}}catch(e){status(e.message,'error');}});
+ const pcf=document.getElementById('hifi-btn-export-pcf'),nativeJobs=new Set(),cancelNative=document.createElement('button');
+ cancelNative.type='button';cancelNative.textContent='Cancel native exports';cancelNative.hidden=true;cancelNative.id='hifi-btn-cancel-native-exports';(pcf||save).insertAdjacentElement('afterend',cancelNative);
+ const cancelExports=()=>{for(const controller of nativeJobs)controller.abort();};
+ on(cancelNative,'click',cancelExports);listeners.push(()=>{cancelExports();cancelNative.remove();});
+ async function exportNative(kind,snapshot){
+  const controller=new AbortController();nativeJobs.add(controller);cancelNative.hidden=false;
+  try{const result=await client.exportFile(kind,{...snapshot,policy:runtimeSettings?.get()},{signal:controller.signal});if(!closed&&!controller.signal.aborted){download(result.bytes??result.text,result.filename,result.mime);status(result.warning+(result.warnings?.length?' · '+result.warnings.slice(0,3).join('; '):''),'active');}}
+  catch(e){if(e.name==='AbortError'){if(!closed)status('Native export cancelled','active');return;}throw e;}
+  finally{nativeJobs.delete(controller);cancelNative.hidden=!nativeJobs.size;}
+ }
+ if(pcf)on(pcf,'click',async()=>{try{await exportNative('pcf',getExportSnapshot());}catch(e){if(!closed)status(e.message,'error');}});
  const lafea=document.createElement('button');lafea.type='button';lafea.textContent='Export LAFEA JSON';lafea.id='hifi-btn-export-lafea';
  (pcf||save).insertAdjacentElement('afterend',lafea);
  const disposeLafea=attachLafeaExport(lafea,{getModel:()=>engine.getState().model,getSelectedId,download,status});
@@ -62,5 +72,5 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
  const disposeDiagnostics=attachDiagnosticsPanel(document.getElementById('hifi-btn-engineering-diagnostics'),engine,scheduler,getSolidSnapshot,runtimeSettings);
  const disposeInventory=attachInventoryPanel(document.getElementById('hifi-btn-engineering-inventory'),engine,scheduler,status,runtimeSettings);
  const unsubscribe=engine.subscribe(state=>{if(state.model.routes?.length||state.model.components?.length||state.model.guides?.length||state.model.reference||state.model.projectDefaults||state.model.propertySchema||state.model.materials||active||client.latest)client.sync(state);});
- return {restoreProject:restore,encodeGlbProject:(buffer,state)=>client.embedGlb(buffer,state),readGlbProject:buffer=>client.readGlb(buffer),isPiping:()=>active&&!isCadActive(),async export(kind,snapshot){const result=await client.exportFile(kind,{...snapshot,policy:runtimeSettings?.get()});if(!closed){download(result.bytes??result.text,result.filename,result.mime);status(result.warning+(result.warnings?.length?' · '+result.warnings.slice(0,3).join('; '):''),'active');}},dispose(){closed=true;epoch++;unsubscribe();listeners.forEach(fn=>fn());disposeProjectDefaults();disposePropertySchema();disposeMaterials();settings.remove();disposeSettings();disposeInventory();disposeDiagnostics();client.dispose();}};
+ return {restoreProject:restore,encodeGlbProject:(buffer,state)=>client.embedGlb(buffer,state),readGlbProject:buffer=>client.readGlb(buffer),isPiping:()=>active&&!isCadActive(),export:exportNative,dispose(){closed=true;epoch++;unsubscribe();listeners.forEach(fn=>fn());disposeProjectDefaults();disposePropertySchema();disposeMaterials();settings.remove();disposeSettings();disposeInventory();disposeDiagnostics();client.dispose();}};
 }
