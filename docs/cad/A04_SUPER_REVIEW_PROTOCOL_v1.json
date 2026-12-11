@@ -1,7 +1,7 @@
 {
   "protocol_id": "CAD85-A04-BOUNDED-SUPER-REVIEW",
   "version": "1.0",
-  "repository": "reallaksh19/GLB-PCF-2.5-Editor",
+  "repository": "2.5D Editor",
   "acceptance_sets": [
     {
       "id": "A04-BOUNDED-FOUNDATION",
@@ -491,7 +491,7 @@
     }
   ],
   "external_gates": [],
-  "source_ref": "reallaksh19/GLB-PCF-2.5-Editor@adc263ae32d01a99d73b4d32a7ca1d604d264db9:docs/CAD_DOCUMENT_ARCHITECTURE.md",
+  "source_ref": "2.5D Editor@adc263ae32d01a99d73b4d32a7ca1d604d264db9:docs/CAD_DOCUMENT_ARCHITECTURE.md",
   "protected_surface": {
     "harness_digest": "301b26574aeb59edc757191097c8aecfc9d391714aaa9c0308567a0f2f739c1c",
     "baseline_digest": "126a1b6f30a21040885bc4ddd124db2344998e70abc47d0860770053a1cd4854",
