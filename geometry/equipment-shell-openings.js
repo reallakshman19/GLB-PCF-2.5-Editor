@@ -44,5 +44,5 @@ export function shellOpeningBuffers(component,radialSegments){
   for(const j of band.joints){if(lanes)zip(inner.holes.get(j.nozzleId),o.holes.get(j.nozzleId),false);else strip(inner.holes.get(j.nozzleId),o.holes.get(j.nozzleId));}
   if(i===bands.length-1)strip(o.end,inner.end);previous={o,inner};
  }
- return {positions:new Float32Array(positions),indices:new Uint32Array(indices),basis:'Analytic multi-opening cylindrical shell trim; axial bands, disjoint angular windows or ordered radial lanes; no weld inference'};
+ return {positions:new Float32Array(positions),indices:new Uint32Array(indices),basis:'Analytic multi-opening cylindrical shell trim; axial bands, disjoint angular windows or ordered axial lanes; no weld inference'};
 }

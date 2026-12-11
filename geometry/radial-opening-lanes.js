@@ -1,5 +1,6 @@
+import {openingSection,openingInterval} from '../core/engineering/opening-section.js';
 // Shared angular samples on inner/outer surfaces. Ordered axial lanes
-// tessellate separate radial openings even when angular trim windows overlap.
+// tessellate separate radial and inclined openings even when angular trim windows overlap.
 // Each lane meets its neighbour at the same indexed separator vertices.
 const TAU=2*Math.PI,wrap=a=>(a%TAU+TAU)%TAU;
 const signed=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -7,7 +8,7 @@ export function radialLaneAngles(windows,R,I,n){
  const values=Array.from({length:n},(_,i)=>TAU*i/n);
  for(const {j,phi} of windows)for(const radius of [R,I])for(let i=0;i<=n/2;i++){
   const t=-Math.PI/2+2*Math.PI*i/n;
-  values.push(wrap(phi+Math.asin(j.neckInnerRadiusMm*Math.sin(t)/radius)));
+  const s=openingSection(j,radius,j.neckInnerRadiusMm);values.push(wrap(phi+s.phi(j.neckInnerRadiusMm*Math.sin(t))));
  }
  return values.sort((a,b)=>a-b).filter((v,i,a)=>!i||v-a[i-1]>1e-10).filter(v=>v<TAU-1e-10);
 }
@@ -16,11 +17,7 @@ export function radialLaneSurface(windows,radius,angles,lo,hi,vertex,strip,insid
  const m=ordered.length,seams=Array.from({length:m+1},()=>[]),lower=Array.from({length:m},()=>[]),upper=Array.from({length:m},()=>[]),holes=new Map(ordered.map(({j})=>[j.nozzleId,[]]));
  for(const phi of angles){
   const intervals=ordered.map(({j,phi:center})=>{
-   const a=signed(phi-center),b=j.neckInnerRadiusMm,limit=Math.asin(b/radius);
-   if(Math.abs(a)>limit+1e-10)return null;
-   const u=Math.max(-1,Math.min(1,radius*Math.sin(a)/b)),t=Math.asin(u)+Math.PI/2;
-   const w=Math.abs(Math.abs(a)-limit)<1e-10?0:b*Math.sqrt(Math.max(0,1-u*u));
-   return {l:j.stationMm-w,h:j.stationMm+w,t};
+   return openingInterval(openingSection(j,radius,j.neckInnerRadiusMm),signed(phi-center));
   });
   let prior=lo;
   for(const v of intervals)if(v){if(!(v.l>prior&&v.h<hi))return null;prior=v.h;}
