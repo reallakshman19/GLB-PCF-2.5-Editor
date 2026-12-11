@@ -92,3 +92,11 @@
 .hifi-layer-footer { height: 28px; background: var(--bg-2); border-top: 1px solid var(--steel); display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 10px; color: var(--text-secondary); }
 .hifi-layer-table-wrap { min-height: 0; overflow: auto; }
 .hifi-layer-panel :focus-visible, .hifi-bm1-dashboard-panel :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+.cad-view-cube { position:absolute; right:12px; top:44px; pointer-events:auto; z-index:25; width:108px; padding:6px; border-radius:8px; border:1px solid var(--steel); background:var(--bg-1); color:var(--text-primary); box-shadow:var(--shadow); font-family:var(--font-code); }
+.cad-view-cube.is-docked { position:relative; right:auto; top:auto; }
+.cad-view-cube[hidden] { display:none !important; }
+.cad-view-cube-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:3px; }
+.cad-view-cube-preset { height:24px; padding:0; border:1px solid var(--steel); border-radius:4px; background:var(--bg-2); color:var(--text-primary); font:700 9px var(--font-code); cursor:pointer; }
+.cad-view-cube-preset[aria-pressed="true"] { background:var(--amber-glow); border-color:var(--amber); }
+.cad-view-cube-preset:focus-visible { outline:2px solid var(--amber); }

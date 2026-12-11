@@ -178,3 +178,16 @@ dialog.engineering-dialog--diagnostics[open] {
   .engineering-dialog-actions > button { flex: 1 1 auto; }
   .engineering-dialog-actions > button:last-child { margin-left: 0; }
 }
+
+/* Native DXF inspector and viewport XYZ tools use the same theme, while
+ * geometry-specific position and dynamic swatches remain data-driven. */
+#hifi-viewer-inspector .cad-inspector-toolbar { display:flex; gap:6px; flex-wrap:wrap; padding-bottom:10px; margin-bottom:10px; border-bottom:1px solid var(--steel); }
+#hifi-viewer-inspector .cad-inspector-btn { background:var(--bg-2); border:1px solid var(--steel); color:var(--text-primary); padding:4px 8px; border-radius:4px; font-size:11px; font-weight:500; cursor:pointer; max-width:100%; }
+#hifi-viewer-inspector .cad-inspector-btn.danger { border-color:var(--red-err); color:var(--text-primary); background:var(--bg-2); }
+#hifi-viewer-inspector :is(.cad-inspector-input,.cad-inspector-select) { box-sizing:border-box; width:100%; min-width:0; background:var(--bg-0); border:1px solid var(--steel); color:var(--text-primary); padding:3px 6px; border-radius:4px; font-size:12px; }
+#hifi-viewer-inspector .cad-inspector-field-group { display:flex; gap:4px; min-width:0; }
+#hifi-viewer-inspector .cad-inspector-message { color:var(--text-secondary); font-size:12px; }
+#hifi-viewer-inspector .cad-inspector-actions { margin-top:14px; }
+#hifi-viewer-inspector .cad-inspector-actions .cad-inspector-btn { width:100%; padding:6px 12px; }
+.viewport-endpoint-editor { left:12px; top:12px; min-width:min(230px,calc(100% - 24px)); max-width:calc(100% - 24px); }
+.viewport-endpoint-editor :is(input,select,button) { max-width:100%; box-sizing:border-box; background:var(--bg-2); color:var(--text-primary); border:1px solid var(--steel); border-radius:4px; padding:4px 6px; font:inherit; }
