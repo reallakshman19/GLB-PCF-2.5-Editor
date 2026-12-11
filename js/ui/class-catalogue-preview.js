@@ -17,7 +17,7 @@ export function appendClassCataloguePreview(parent,{engine,routeId,registry,sele
   const command={type,specId,routeId,values,retain:retain.checked,catalogueEdits:plan.edits,catalogueWarnings:plan.warnings},prepared=await engine.previewNetwork(command);
   if(ticket!==generation||!isCurrent()||engine.getState().model!==model)return;
   const changed=plan.edits.filter(e=>{const r=prepared.routes.find(x=>x.id===e.routeId);return e.component==='PIPE'?r?.segments.find(s=>s.id===e.id)?.properties?.custom?.['CATALOGUE-RECORD-ID']===e.row.id:r?.engineering?.find(s=>s.id===e.id)?.payload?.catalogueRecordId===e.row.id;});
-  draft={command,model};output.textContent=[routes.length+' assigned routes; '+changed.length+' exact proposed occurrence definitions',...changed.map(e=>e.routeId+'/'+e.id+' → '+e.row.id),...(prepared.warnings||[]),'Different physical takeouts remain available for individual connected replacement.'].join('\n');
+  draft={command,model};output.textContent=[routes.length+' assigned routes; '+changed.length+' exact proposed occurrence definitions',...changed.map(e=>e.routeId+'/'+e.id+' → '+e.row.id),...(prepared.warnings||[]),'Changed takeouts use the existing connected fit; infeasible placements retain original occurrences with warnings.'].join('\n');
  }catch(e){if(ticket===generation)output.textContent=e.message;}};
  apply.onclick=async()=>{try{if(!draft||engine.getState().model!==draft.model)throw Error('Preview the current model first');const current=draft,done=await engine.executeNetwork(current.command,{isCurrent:()=>isCurrent()&&engine.getState().model===current.model});if(done){draft=null;output.textContent=['Class changes applied',...(done.warnings||[])].join('\n');onChange?.();}}catch(e){output.textContent=e.message;}};
 }

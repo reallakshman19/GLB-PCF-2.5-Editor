@@ -13,7 +13,7 @@ export function insertFlangedAssembly(route,payload,access){
  if(!layout.parts.length)return {warnings:layout.warnings};
  const occupied=new Set((route.engineering||[]).map(e=>e.id));
  if(occupied.has(assemblyId)||layout.parts.some(p=>occupied.has(p.payload.id)))throw Error('Assembly occurrence identity already exists');
- const row=payload.assembly.valve,hostSize=String(f.segment.properties?.size??route.spec?.size??'').trim().toUpperCase();
+ const row=payload.assembly.valve??payload.assembly.flange,hostSize=String(f.segment.properties?.size??route.spec?.size??'').trim().toUpperCase();
  const nominal=String(hostSize.startsWith('NPS')?row.nominalNps:row.size).trim().toUpperCase();
  if(hostSize&&nominal&&hostSize.replace(/^(DN|NPS)\s*/,'')!==nominal)return {warnings:['Selected assembly nominal size differs from host; pipe retained']};
  const cut=insertPipeAttachment(route,{component:'VALVE',id:assemblyId,segmentId:payload.segmentId,stationMm,length:layout.totalLengthMm},access);

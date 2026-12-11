@@ -37,3 +37,9 @@ export function applyCataloguePipeRow(route,segmentId,row,options={}){
  if(priorSize&&String(priorSize).replace(/^DN\s*/i,'')!==String(row.size))warnings.push('Pipe nominal size changed; review adjacent fittings and transitions');
  return {route:{...route,segments:replaceFixedRecords(route.segments,[[i,{...original,properties}]])},warnings};
 }
+
+// Explicit model-space endpoints, no implicit coordinates or geometry.
+export function cataloguePipeRoutePayload(row,a,b){
+ if(![a,b].every(p=>p&&[p.x,p.y,p.z].every(Number.isFinite))||Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z)<=1e-6)throw Error('Enter two distinct finite XYZ endpoints in mm');
+ return {points:[{x:a.x,y:a.y,z:a.z},{x:b.x,y:b.y,z:b.z}],spec:pipeCatalogueProperties({},row)};
+}

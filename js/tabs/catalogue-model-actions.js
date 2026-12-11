@@ -1,3 +1,4 @@
+import {cataloguePipeRoutePayload} from '../../core/engineering/catalogue-authoring.js';
 import {createCommand,CommandTypes} from '../../editor/command-types.js';
 export function catalogueModelActions({getEngine,getSelected,isCadActive,status}){
  const context=target=>{
@@ -7,6 +8,12 @@ export function catalogueModelActions({getEngine,getSelected,isCadActive,status}
   return {engine,model,routeId,segmentId,current};
  };
  return {
+  async onCreatePipe(row,a,b){
+   if(isCadActive())throw Error('Use Piping mode to create an engineering route');
+   const engine=getEngine(),model=engine.getState().model,payload=cataloguePipeRoutePayload(row,a,b),command=createCommand(CommandTypes.ROUTE_POLYLINE_CREATE,payload,{source:'catalogue-pipe'});command.payload.routeId=command.id;
+   const next=await engine.executePrepared([command],{isCurrent:()=>getEngine()===engine&&engine.getState().model===model&&!isCadActive()});
+   if(next)status('Source pipe created; unresolved dimensions remain advisory','active');return Boolean(next);
+  },
   async onApplyPipe(row,target){
    const c=context(target),result=await c.engine.executeNetwork({type:'applyCataloguePipe',routeId:c.routeId,segmentId:c.segmentId,row},{isCurrent:c.current});
    if(result)status(result.warnings?.join('; ')||'Exact catalogue pipe applied; review connected fitting dimensions','active');
@@ -19,7 +26,7 @@ export function catalogueModelActions({getEngine,getSelected,isCadActive,status}
    const count=(route?.engineering||[]).filter(e=>e.payload?.assemblyId===command.id).length;
    const warnings=c.engine.getState().diagnostics?.networkWarnings||[];
    status((count?count+' connected assembly components inserted. ':'Host unchanged. ')+warnings.join('; '),'active');
-   return Boolean(next&&count===5);
+   return Boolean(next&&count===(assembly.kind==='FLANGE_PAIR'?3:5));
   }
  };
 }

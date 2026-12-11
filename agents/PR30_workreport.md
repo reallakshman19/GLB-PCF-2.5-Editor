@@ -9,11 +9,13 @@
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
 | Current HEAD | Stage49 candidate based on b8843a1acee44befa2423123e2a8894ba807e531; exact SHA is PR head carrying report |
 | PR status | Draft OPEN |
-| Current stage | CM-A2 — connected catalogue authoring and class changes |
+| Current stage | CM-A3 — expanded catalogue authoring and connected class fitting |
 | Last completed stage | 47 — 4/4 exact-head workflows passed; 864 Node tests, six native cases, two equipment and three dense browser journeys |
 | Engineering status | Stage48 Linux 866/866; Windows hidden native select timeout despite green aggregate; Stage49 authored |
-| Exact next action | Reconcile CM-A2 exact-head runtime and browser; continue remaining catalogue families and generalized assemblies; no merge |
+| Exact next action | Reconcile CM-A3 actual source/runtime results, remaining branch/assembly families and IR; no merge |
 ### Handover in 60 seconds
+Owner authorized CM-A3 and IR. Stage 1 https://docs.google.com/document/d/1wLEC28pp-dJq8MHHaE2IOZpm8jOUjrnh-mB2F2dySlc/edit ; Stage 2 owner-held https://docs.google.com/document/d/1RjTvNtDQOlwWYN0lCmbYC12UH7AbqivgmNJyjgfwftc/edit . PREPARED, not reviewer receipt. CM-A2 exact 99184aad all four workflows and both individual runtime jobs successful. CM-A3 first tranche implements direct source pipe creation, connected class takeout fit, flange pair and copied assembly identity. Historical handover follows.
+
 Owner approved remaining CM-A2 scope. CM-A1 exact head 0d19668601fac5365cb54690c9b02c506dfce0cc all four workflows successful; individual runtime 149677573640 and Windows D-drive Chromium 149677574098 success. CM-A2 adds actual selected pipe authoring, source-backed class preview/apply and atomic five-part flanged assembly insertion via existing commands; no claim of all nine physical families or all six connection families. Current head is commit carrying this report. Historical handover below.
 
 Owner authorized CM-01/02/03 per CM-R01: https://docs.google.com/document/d/1XCz-X9xmSxh37jNiK3ycUZicSORmwjXRu4SEI1Sikm4/edit . Starting head a52d48d7848543c93959fcd12449c66df3ca4f34; draft OPEN. CM-A1 is a partial production tranche; actual full authoring, physical assembly placement and browser execution remain open. Historical Stage49 handover follows.
@@ -529,3 +531,7 @@ Engineering register: IMP-003 direct pipe source binding; IMP-004 class preview/
 
 ### CM-A2 integration repair
 Exact d19538ae runtime job 149689710804 executed 30 focused Node tests against actual pinned catalogue packs and route engine. 28 passed, 2 failed: class assignment to multi-size class dropped existing route size; JSON roundtrip lost `warning: undefined` on five assembly records. Production corrections preserve line size when template lacks explicit nominal size and omit absent warning property at creation. Original assertions retained. Also require explicit flanged valve end type for actual assembly insertion, with BW negative control. No test weakening. New exact-head CI pending. No merge.
+
+
+## CM-A3 first tranche — direct pipe, connected class fitting, flange pair
+Starting exact 99184aad5a94ef0e88f71c18d1a6530bf5cff689, prior four workflows and both raw jobs successful. Stage 1/2 IR PREPARED. New source route authoring with explicit XYZ, existing connected fitting/reducer solver integrated into class transaction; connected neighbour capture without assigning their class, stale/fixed/assembly or infeasible occurrences retained; axial flange pair with three separate occurrences, exact source and explicit installed gasket; copied assembly group identity remapped. 15/15 focused analytical function checks executed (3 critical and 2 general per work package; CM02 detection not full solver). Five additional actual source Node integration tests appended to existing CM-A2 suite. New exact-head CI pending. Remaining line blank physical geometry and OLET source projection/branch authoring, class branch matrices, more joint families and complete lifecycle. No merge. No invented hardware.

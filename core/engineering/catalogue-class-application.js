@@ -7,7 +7,7 @@ const distance=(a,b)=>a&&b?Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z):null;
 const present=v=>v!==null&&v!==undefined&&v!=='';
 const same=(a,b)=>String(a??'').trim().toUpperCase()===String(b??'').trim().toUpperCase();
 const localKeys=['size','schedule','odMm','wallThicknessMm','rating','facing','endType','materialGrade','subtype'];
-function explicitOverride(route,record){
+export function explicitOverride(route,record){
  const p=record.properties||{};
  if(p.catalogueClassManaged===true)return false;
  return localKeys.some(k=>Object.hasOwn(p,k))||!!p.custom?.['CATALOGUE-RECORD-ID']||Object.keys(record.payload?.catalogueOverrides||{}).length>0;

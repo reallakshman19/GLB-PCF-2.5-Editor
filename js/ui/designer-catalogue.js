@@ -1,4 +1,6 @@
 import {renderTerminalPreview,physicalTerminalPreview} from './designer-terminal-preview.js';
+import {appendCataloguePipeAuthoring} from './catalogue-pipe-authoring.js';
+import {appendCatalogueJoint} from './catalogue-joint-authoring.js';
 import {appendFlangedAssemblyPlanner} from './catalogue-assembly-planner.js';
 import {createLatestPreviewQueue} from './latest-preview-queue.js';
 import {useMatchingPipeEndWalls,useMatchingPipeEndOds} from '../../data/catalogue/pipe-end-authority.js';
@@ -9,7 +11,7 @@ const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)
 const option=(value,label=value)=>{const e=node('option',label);e.value=value;return e;};
 const insertable=new Set(['ELBOW','TEE','VALVE','FLANGE','REDUCER','SUPPORT']);
 const label=r=>[r.component,r.subtype,r.size?'DN '+r.size:'',r.nominalNps?'NPS '+r.nominalNps:'',r.branchSize?'× DN '+r.branchSize:'',r.angle!=null?r.angle+'°':'',r.rating?'CL '+r.rating:'',r.schedule?'SCH '+r.schedule:'',r.facing,r.endType,r.materialGrade].filter(Boolean).join(' · ');
-export function createDesignerCatalogue({library,getSelected,onInsert,onApplyPipe,onAssembly,openOverrides,onPreviewReplacement,onReplace}){
+export function createDesignerCatalogue({library,getSelected,onInsert,onApplyPipe,onCreatePipe,onAssembly,openOverrides,onPreviewReplacement,onReplace}){
  let dialog=null,epoch=0;
  const previewQueue=createLatestPreviewQueue();
  function close(){epoch++;previewQueue.clear();dialog?.remove();dialog=null;}
@@ -41,6 +43,10 @@ export function createDesignerCatalogue({library,getSelected,onInsert,onApplyPip
    if(library.hasConflict(r.id))source.append(node('p','Upstream source conflict: selected canonical record must be reviewed.'));
    const compat=contextCompatibility(r,selection?.attributes);if(compat.conflicts.length)source.append(node('p','Context differs: '+compat.conflicts.join(', ')));if(compat.unknown.length)source.append(node('p','Not specified in source: '+compat.unknown.join(', ')));
    const wallChoice=node('input'),odChoice=node('input');wallChoice.type=odChoice.type='checkbox';const side=node('select');side.setAttribute('aria-label','Eccentric flat side');side.append(option('','Choose flat side'),...['X+','X-','Y+','Y-','Z+','Z-'].map(x=>option(x)));if(r.component==='REDUCER'){const label=node('label','Explicitly adopt matching pipe-end wall dimensions (not certified fitting wall) ');label.append(wallChoice);const detail=node('details');detail.append(node('summary','Matching pipe-end provenance'),node('pre',JSON.stringify({ends:r.matingPipeEnds,warnings:r.matingPipeWarnings},null,2)));const odLabel=node('label','Explicitly adopt matching pipe-end OD (preserve original fitting source) ');odLabel.append(odChoice);source.append(detail,label,odLabel);if(/ECC/i.test(r.subtype))source.append(side);}const chosenRow=()=>{const selected=odChoice.checked?useMatchingPipeEndOds(r):r;return wallChoice.checked?useMatchingPipeEndWalls(selected):selected;};const replacement=catalogueReplacement(r,selection);
+   const current=()=>dialog===d&&ticket===inspectEpoch&&selected===r;
+   const jointApply=async(...args)=>{const ok=await onAssembly?.(...args);if(ok&&dialog===d)close();return ok;};
+   if(mode!=='replace'&&r.component==='PIPE'&&onCreatePipe)appendCataloguePipeAuthoring(source,r,async(...args)=>{const ok=await onCreatePipe(...args);if(ok&&dialog===d)close();return ok;},current);
+   if(mode!=='replace')appendCatalogueJoint(source,r,library,selection,onAssembly?jointApply:null,current);
    if(mode==='replace'&&replacement&&onReplace){
     const status=node('p','Preparing existing-port comparison…'),button=node('button','Replace at existing ports'),modeSelect=node('select'),networkView=node('div');
     modeSelect.setAttribute('aria-label','Replacement placement');

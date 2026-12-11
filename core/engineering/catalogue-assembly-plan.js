@@ -22,3 +22,21 @@ export function planFlangedValveAssembly(valve,flange,gasket,installedGasketMm){
  const proposedBoltPositions=Number.isSafeInteger(flange?.flangeBoltCount)&&flange.flangeBoltCount>0?2*flange.flangeBoltCount:null;
  return {parts,totalLengthMm,proposedBoltPositions,warnings,compatibleSelection:validValve&&validFlange&&validGasket&&!warnings.length,advisory:'Verify valve flange pattern, gasket seating and installed compression, pipe end OD/wall and bolting details before physical assembly placement.'};
 }
+
+// Explicit joint type and source-backed axial definitions. Seating and bolt
+// compatibility are not inferred from matching nominal class/facing.
+export function planCatalogueJoint({kind,flange,gasket,lineBlank,installedGasketMm,lineBlankClockDeg}){
+ const warnings=[],check=(r,t)=>!!r&&r.component===t&&!!r.id&&!!r.source&&!!r.revision;
+ if(!['FLANGE_PAIR','OPEN_LINE_BLANK'].includes(kind))warnings.push('Unknown joint kind');
+ if(!check(flange,'FLANGE')||clean(flange?.subtype)!=='WN')warnings.push('Choose exact weld-neck flange');
+ if(!check(gasket,'GASKET')||!flange||!matingCatalogueRows(flange,[gasket],'GASKET').length)warnings.push('Gasket size, class or facing differs or unresolved');
+ if(!positive(flange?.length)||!positive(installedGasketMm))warnings.push('Explicit flange length and installed gasket thickness required');
+ if(kind==='OPEN_LINE_BLANK'){
+  if(!check(lineBlank,'LINE_BLANK')||clean(lineBlank?.subtype)!=='FIGURE_8_BLANK'||!flange||!matingCatalogueRows(flange,[lineBlank],'LINE_BLANK').length)warnings.push('Exact matching figure-eight blank required');
+  if(!positive(lineBlank?.lineBlankThicknessMm)||!Number.isFinite(lineBlankClockDeg))warnings.push('Explicit blank plate thickness and clock angle required');
+ }
+ const parts=warnings.length?[]:kind==='FLANGE_PAIR'?
+  [{row:flange,role:'INLET_FLANGE',length:flange.length},{row:gasket,role:'GASKET',length:installedGasketMm},{row:flange,role:'OUTLET_FLANGE',length:flange.length}]:
+  [{row:flange,role:'INLET_FLANGE',length:flange.length},{row:gasket,role:'INLET_GASKET',length:installedGasketMm},{row:lineBlank,role:'OPEN_LINE_BLANK',length:lineBlank.lineBlankThicknessMm},{row:gasket,role:'OUTLET_GASKET',length:installedGasketMm},{row:flange,role:'OUTLET_FLANGE',length:flange.length}];
+ return {parts,warnings,compatibleSelection:!warnings.length,totalLengthMm:parts.length?parts.reduce((s,p)=>s+p.length,0):null,advisory:'Verify actual flange pattern, facing seating and bolting separately.'};
+}
