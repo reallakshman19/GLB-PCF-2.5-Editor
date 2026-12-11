@@ -1,10 +1,10 @@
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 export function attachMaterialRegistry(anchor,engine,status){
- const button=el('button','Materials');button.type='button';anchor.insertAdjacentElement('afterend',button);let dialog;
+ const button=el('button','Materials');button.className='hifi-btn';button.type='button';anchor.insertAdjacentElement('afterend',button);let dialog;
  button.onclick=()=>{
   if(dialog?.open)return;
   const d=dialog=el('dialog'),rows=[],table=el('table'),head=el('tr'),message=el('p',''),select=el('select');
-  d.style.maxWidth='90vw';d.style.maxHeight='80vh';d.style.overflow='auto';
+  d.className='engineering-dialog engineering-dialog--wide';
   d.append(el('h3','Project material registry'),el('p','Enter actual density, exact ASME specification, edition, grade, product form, condition and source locator. Incomplete records are retained as project-authored, not certified ASME data. Saving the registry does not modify existing pipes. Apply a saved material explicitly to the active route; component overrides are retained.'),table);
   for(const h of ['Material ID','Description','ASME specification','Edition','Grade','Product form','Condition','Density (kg/m³)','Source / reference','Table / locator',''])head.append(el('th',h));table.append(head);
   function append(row={}){

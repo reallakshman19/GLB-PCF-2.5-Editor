@@ -1,0 +1,110 @@
+/* Engineering UI: scoped to authored controls; reuse the existing app theme. */
+.designer-project-settings {
+  position: relative;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.designer-project-settings > summary.hifi-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  list-style: none;
+  white-space: nowrap;
+}
+.designer-project-settings > summary::-webkit-details-marker { display: none; }
+.designer-project-settings > summary::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+  margin-left: 3px;
+}
+.designer-project-settings[open] > summary::after { transform: rotate(225deg); }
+.designer-project-settings[open] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.designer-project-settings > button { white-space: nowrap; }
+.designer-project-settings:not([open]) > button { display: none; }
+.engineering-settings-anchor { display: none; }
+.engineering-cancel-export[hidden] { display: none !important; }
+
+dialog.engineering-dialog {
+  box-sizing: border-box;
+  width: min(680px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--bg-1);
+  color: var(--text-primary);
+  border: 1px solid var(--steel);
+  border-radius: 8px;
+  box-shadow: 0 12px 36px rgba(0,0,0,.25);
+  font-family: var(--font-ui, sans-serif);
+  font-size: 12px;
+  line-height: 1.5;
+  color-scheme: inherit;
+}
+dialog.engineering-dialog::backdrop { background: rgba(0,0,0,.35); }
+dialog.engineering-dialog--wide { width: min(1280px, calc(100vw - 32px)); }
+dialog.engineering-dialog--compact { width: min(520px, calc(100vw - 32px)); }
+.engineering-dialog h3 {
+  margin: 0 0 14px;
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+.engineering-dialog p { margin: 8px 0 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.engineering-dialog button,
+.engineering-dialog input,
+.engineering-dialog select,
+.engineering-dialog textarea {
+  box-sizing: border-box;
+  min-height: 30px;
+  max-width: 100%;
+  padding: 5px 9px;
+  border: 1px solid var(--steel);
+  border-radius: 4px;
+  background: var(--bg-2);
+  color: var(--text-primary);
+  font: inherit;
+}
+.engineering-dialog button { cursor: pointer; margin: 4px 5px 4px 0; white-space: normal; }
+.engineering-dialog button:hover:not(:disabled) { border-color: var(--amber); }
+.engineering-dialog button:disabled { opacity: .5; cursor: default; }
+.engineering-dialog :is(button,input,select,textarea):focus-visible,
+.designer-project-settings > summary:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.engineering-dialog button[type="submit"] { background: var(--bg-3); border-color: var(--amber); font-weight: 650; }
+.engineering-dialog input[type="checkbox"] { min-height: 0; accent-color: var(--amber); }
+.engineering-form-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(100px, 180px);
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--steel);
+}
+.engineering-form-field > :is(input,select) { width: 100%; min-width: 0; }
+.engineering-dialog table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 11px; }
+.engineering-dialog :is(th,td) { border-bottom: 1px solid var(--steel); padding: 6px 8px; text-align: left; vertical-align: top; }
+.engineering-dialog th { background: var(--bg-2); color: var(--text-primary); font-weight: 650; }
+.engineering-dialog td { color: var(--text-secondary); }
+.engineering-dialog td :is(input,select) { min-width: 90px; }
+.engineering-report-body { max-height: 55dvh; overflow: auto; margin: 6px 0; }
+.engineering-contact-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.engineering-contact-clearance { width: 7em; }
+.engineering-inspector-field { display: grid; gap: 4px; margin: 6px 0; min-width: 0; }
+.engineering-inspector-field > :is(input,select,textarea) { min-width: 0; width: 100%; box-sizing: border-box; }
+@media (max-width: 600px) {
+  dialog.engineering-dialog { width: calc(100vw - 16px); max-width: calc(100vw - 16px); max-height: calc(100dvh - 24px); padding: 12px; }
+  .engineering-form-field { grid-template-columns: minmax(0,1fr); gap: 4px; }
+  .engineering-dialog button { min-height: 36px; }
+}

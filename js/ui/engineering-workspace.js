@@ -17,7 +17,7 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
  if(nodes.some(n=>!n))return {dispose(){},isPiping:()=>false};
  const disposeSettings=runtimeSettings?attachRuntimeSettings(piping,runtimeSettings,status):()=>{};
  const disposeProjectDefaults=attachProjectDefaults(piping,engine,status);
- const settings=document.createElement('details'),summary=document.createElement('summary'),anchor=document.createElement('span');summary.textContent='Project settings';settings.className='designer-project-settings';settings.append(summary,anchor);piping.insertAdjacentElement('afterend',settings);
+ const settings=document.createElement('details'),summary=document.createElement('summary'),anchor=document.createElement('span');summary.textContent='Project settings';summary.className='hifi-btn';settings.className='designer-project-settings';anchor.className='engineering-settings-anchor';settings.append(summary,anchor);piping.insertAdjacentElement('afterend',settings);
  const disposePropertySchema=attachPropertySchema(anchor,engine,status,runtimeSettings),disposeMaterials=attachMaterialRegistry(anchor,engine,status);
  let active=false,closed=false,epoch=0;
  const client=new EngineeringProjectClient({deferWrites:true,scheduler,settings:runtimeSettings,onStatus:s=>{
@@ -44,7 +44,7 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
   try{
    const rows=await client.list();if(closed)return;
    if(!rows.length){status('No locally saved engineering recovery projects','idle');return;}
-   const dialog=document.createElement('dialog'),heading=document.createElement('h3');heading.textContent='Recover authored piping project';dialog.append(heading);
+   const dialog=document.createElement('dialog'),heading=document.createElement('h3');dialog.className='engineering-dialog engineering-dialog--compact';heading.textContent='Recover authored piping project';dialog.append(heading);
    const select=document.createElement('select');
    for(const r of rows){const o=document.createElement('option');o.value=r.id;o.textContent=r.name+' · '+new Date(r.updatedAt).toLocaleString()+' · r'+r.revision+(r.recoveryLineage?' · recovered copy':'');select.append(o);}
    const load=document.createElement('button'),resume=document.createElement('button'),cancel=document.createElement('button');load.textContent='Restore copy';resume.textContent='Resume recovery';cancel.textContent='Cancel';dialog.append(select,load,resume,cancel);
@@ -55,7 +55,7 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
   }catch(e){status('Recovery unavailable: '+e.message,'error');}
  });
  const pcf=document.getElementById('hifi-btn-export-pcf'),nativeJobs=new Set(),cancelNative=document.createElement('button');
- cancelNative.type='button';cancelNative.textContent='Cancel native exports';cancelNative.hidden=true;cancelNative.id='hifi-btn-cancel-native-exports';(pcf||save).insertAdjacentElement('afterend',cancelNative);
+ cancelNative.className='hifi-btn engineering-cancel-export';cancelNative.type='button';cancelNative.textContent='Cancel native exports';cancelNative.hidden=true;cancelNative.id='hifi-btn-cancel-native-exports';(pcf||save).insertAdjacentElement('afterend',cancelNative);
  const cancelExports=()=>{for(const controller of nativeJobs)controller.abort();};
  on(cancelNative,'click',cancelExports);listeners.push(()=>{cancelExports();cancelNative.remove();});
  async function exportNative(kind,snapshot){
@@ -65,7 +65,7 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
   finally{nativeJobs.delete(controller);cancelNative.hidden=!nativeJobs.size;}
  }
  if(pcf)on(pcf,'click',async()=>{try{await exportNative('pcf',getExportSnapshot());}catch(e){if(!closed)status(e.message,'error');}});
- const lafea=document.createElement('button');lafea.type='button';lafea.textContent='Export LAFEA JSON';lafea.id='hifi-btn-export-lafea';
+ const lafea=document.createElement('button');lafea.className='hifi-btn';lafea.type='button';lafea.textContent='Export LAFEA JSON';lafea.id='hifi-btn-export-lafea';
  (pcf||save).insertAdjacentElement('afterend',lafea);
  const disposeLafea=attachLafeaExport(lafea,{getModel:()=>engine.getState().model,getSelectedId,download,status});
  listeners.push(()=>{disposeLafea();lafea.remove();});

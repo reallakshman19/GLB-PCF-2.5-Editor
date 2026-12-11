@@ -15,8 +15,8 @@ export function attachInventoryPanel(button,engine,scheduler,status,settings){
  const open=async()=>{
   if(dialog?.open)return;
   const id=++epoch,snapshot=engine.getState().model,controller=new AbortController();reportController=controller;
-  dialog=el('dialog');dialog.style.maxWidth='90vw';dialog.style.maxHeight='85vh';
-  const heading=el('h3','Authored piping material and support inventory'),message=el('p','Calculating snapshot in independent worker…'),body=el('div');body.style.overflow='auto';body.style.maxHeight='60vh';
+  dialog=el('dialog');dialog.className='engineering-dialog engineering-dialog--wide';
+  const heading=el('h3','Authored piping material and support inventory'),message=el('p','Calculating snapshot in independent worker…'),body=el('div');body.className='engineering-report-body';
   const close=el('button','Close');close.onclick=()=>dialog?.close();dialog.append(heading,message,body,close);document.body.append(dialog);
   dialog.addEventListener('close',()=>{epoch++;reportController?.abort();reportController=null;exportController?.abort();exportController=null;dialog?.remove();dialog=null;},{once:true});dialog.show();
   try{
