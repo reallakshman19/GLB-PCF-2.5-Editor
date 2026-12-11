@@ -17,3 +17,21 @@ test('C4 circle remains exact native conic with tilted normal',()=>{const s=crea
 test('C5 save and reopen preserve moved 3D coordinates',()=>{const s=create(),[a]=ids(s);s.executeCommand(makeNativeCommand([a],{kind:'move',delta:{x:1,y:2,z:3}}));const bytes=s.saveDxf('three-edit.dxf',{download:false}).bytes;const r=new CadDocumentSession();r.loadDxf(bytes,'reopen.dxf');near(r.document.entities[0].geometry.end.z,13);});
 test('G1 stale preview invalidated after another command',()=>{const s=create(),[a]=ids(s);s.selectionManager.select([a]);const b=captureBasis(s);assert.ok(basisCurrent(s,b));s.executeCommand(makeNativeCommand([a],{kind:'move',delta:{x:1,y:0,z:0}}));assert.equal(basisCurrent(s,b),false);});
 test('G2 AA3 keyboard mapping and configurable constraints; invalid numbers rejected',()=>{assert.deepEqual(nudgeDelta('PageUp',5),{x:0,y:0,z:5});assert.deepEqual(constrainedDelta({x:7,y:13,z:30},'XY',5),{x:5,y:15,z:0});assert.throws(()=>constrainedDelta({x:'',y:0,z:0},'XYZ',null));assert.throws(()=>axisRotationAffine({x:0,y:0,z:0},{x:0,y:0,z:0},90));});
+
+test('Thirty real native history transactions and exact save/reopen',()=>{
+ const s=create(),[a]=ids(s);
+ for(let i=0;i<30;i++)s.executeCommand(makeNativeCommand([a],{kind:'move',delta:{x:1,y:-2,z:3}}));
+ near(s.getEntity(a).geometry.start.x,30);near(s.getEntity(a).geometry.start.y,-60);near(s.getEntity(a).geometry.start.z,100);
+ for(let i=0;i<30;i++)s.undo();
+ near(s.getEntity(a).geometry.start.z,10);
+ for(let i=0;i<30;i++)s.redo();
+ const bytes=s.saveDxf('thirty.dxf').bytes,r=new CadDocumentSession();r.loadDxf(bytes,'thirty.dxf');near(r.document.entities[0].geometry.start.z,100);
+});
+test('10k native entities, one selected edit, untouched geometry retained',()=>{
+ const rows=['0','SECTION','2','ENTITIES'];
+ for(let i=0;i<10000;i++)rows.push('0','LINE','5',(i+32).toString(16).toUpperCase(),'8','0','10',String(i),'20','0','30','0','11',String(i+1),'21','1','31','1');
+ rows.push('0','ENDSEC','0','EOF','');const s=new CadDocumentSession(),t=performance.now();s.loadDxf(rows.join('\n'),'scale-10k.dxf');const loadMs=performance.now()-t;
+ const before=ids(s),first=before[0],last=before.at(-1),copy=structuredClone(s.getEntity(last).geometry),start=performance.now();s.executeCommand(makeNativeCommand([first],{kind:'move',delta:{x:1,y:2,z:3}}));const editMs=performance.now()-start;
+ assert.equal(before.length,10000);assert.deepEqual(ids(s),before);assert.deepEqual(s.getEntity(last).geometry,copy);near(s.getEntity(first).geometry.start.z,3);
+ console.log('3DE_NATIVE_SCALE '+JSON.stringify({entities:before.length,loadMs,editMs}));
+});

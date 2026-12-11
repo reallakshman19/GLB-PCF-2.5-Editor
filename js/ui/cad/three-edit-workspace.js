@@ -5,7 +5,7 @@ import {attachNativeGizmo} from './three-edit-gizmo.js';
 import {on,off} from '../../../core/event-bus.js';
 
 const el=(doc,tag,text)=>{const n=doc.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
-export function attachThreeEditWorkspace({toolbar,stage,renderer,session,getMode,setMode,setView,undo,redo,save,refreshNative,getEngineeringSelection,editEngineering,showEngineeringInspector,status}){
+export function attachThreeEditWorkspace({toolbar,stage,renderer,session,getMode,setMode,setView,undo,redo,save,refreshNative,getEngineeringSelection,editEngineering,showEngineeringInspector,authorRoute,insertEngineering,openCatalogue,autoBend,autoTee,deleteEngineering,status}){
   if(!toolbar||!stage)return ()=>{};
   const doc=toolbar.ownerDocument,trigger=el(doc,'button','3D Edit');trigger.type='button';trigger.id='hifi-btn-three-edit';trigger.setAttribute('aria-expanded','false');
   toolbar.append(trigger);
@@ -83,8 +83,15 @@ export function attachThreeEditWorkspace({toolbar,stage,renderer,session,getMode
   op.addEventListener('change',()=>gizmo.refresh());
   button(native,'Edit selected geometry properties',()=>showEngineeringInspector());
   button(native,'Preview',safely(()=>prepare(intent())));button(native,'Apply',safely(apply));button(native,'Cancel preview',()=>{clearPreview();say('Preview cancelled');});
-  button(engineering,'Edit connected endpoint XYZ',safely(()=>{if(!getEngineeringSelection())throw Error('Select a pipe segment');editEngineering(getEngineeringSelection());}));
-  button(engineering,'Properties / catalogue / equipment',()=>showEngineeringInspector());
+  button(engineering,'Edit connected endpoint XYZ',safely(()=>{const c=getEngineeringSelection();if(!c?.attributes?.ROUTE_ID||!c?.attributes?.SEGMENT_ID)throw Error('Select a connected pipe segment');editEngineering(c);}));
+  button(engineering,'Properties / equipment',()=>showEngineeringInspector());
+  button(engineering,'Start / continue pipe',()=>authorRoute());
+  button(engineering,'Auto bend',safely(()=>autoBend()));
+  button(engineering,'Auto tee',safely(()=>autoTee()));
+  const family=select(engineering,'Component ',['VALVE','FLANGE','TEE','REDUCER','SUPPORT']);
+  button(engineering,'Insert component',()=>insertEngineering(family.value));
+  button(engineering,'Catalogue',()=>openCatalogue());
+  button(engineering,'Delete selected component',safely(()=>deleteEngineering()));
   button(actions,'Undo',safely(()=>{clearPreview();return undo();}));button(actions,'Redo',safely(()=>{clearPreview();return redo();}));button(actions,'Save DXF',safely(()=>save()));
   panel.append(heading,views,info,native,engineering,actions,message);
   const unsub=session.subscribe(({reason})=>{if(!opened)return;clearPreview();if(reason==='load'||reason==='clear'){listenSelection();gizmo.refresh();}sync();});

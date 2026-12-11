@@ -4,6 +4,6 @@ AA3 source a8650bbe825d3fd217bab4974bcb0f0817c26158; exact keyboard/axis helpers
 3DE-01: toolbar workspace on existing canvas, seven view presets, original model.
 3DE-02: native selection, numerical deltas, grid/axis constraints, AA3 keyboard mapping, display-only ghost, apply/cancel. AA3-style six-handle axis/plane gizmo and pointer drag plane adapted to native WCS; deterministic object snap collector not yet ported. Existing CAD inspector retained.
 3DE-03: native WCS rotation command for conics, lightweight polylines, WCS point/line/face/spline/mesh, shared history and worker codec. Other entity families need representation-specific work.
-3DE-04: existing engineering selection, endpoint editor and inspector/catalogue entry points reused. Direct AA3 route authoring parity not yet verified.
-3DE-05: seven focused native tests provided; Windows D-drive browser journey added to existing CI, real-file and large-model acceptance still required. No test execution claimed.
+3DE-04: existing engineering selection, endpoint editor, route continuation, auto-bend/tee, five component insertion types, deletion and inspector/catalogue entry points reused. Direct AA3 route authoring parity not yet verified.
+3DE-05: first seven native tests passed on 9660549 (CAD contract checks run 48840912565). Added 30-transaction and 10k-entity cases and three existing repository drawing browser checks; final candidate measurements pending.
 Roadmap: https://docs.google.com/document/d/1KK-FnodGym0i9_9wZ1Qsx8pCRHeE_KV30wX8OncNNco/edit
