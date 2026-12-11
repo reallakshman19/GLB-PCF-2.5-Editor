@@ -9,7 +9,7 @@ const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)
 const option=(value,label=value)=>{const e=node('option',label);e.value=value;return e;};
 const insertable=new Set(['ELBOW','TEE','VALVE','FLANGE','REDUCER','SUPPORT']);
 const label=r=>[r.component,r.subtype,r.size?'DN '+r.size:'',r.nominalNps?'NPS '+r.nominalNps:'',r.branchSize?'× DN '+r.branchSize:'',r.angle!=null?r.angle+'°':'',r.rating?'CL '+r.rating:'',r.schedule?'SCH '+r.schedule:'',r.facing,r.endType,r.materialGrade].filter(Boolean).join(' · ');
-export function createDesignerCatalogue({library,getSelected,onInsert,openOverrides,onPreviewReplacement,onReplace}){
+export function createDesignerCatalogue({library,getSelected,onInsert,onApplyPipe,onAssembly,openOverrides,onPreviewReplacement,onReplace}){
  let dialog=null,epoch=0;
  const previewQueue=createLatestPreviewQueue();
  function close(){epoch++;previewQueue.clear();dialog?.remove();dialog=null;}
@@ -57,9 +57,11 @@ export function createDesignerCatalogue({library,getSelected,onInsert,openOverri
     modeSelect.onchange=preview;side.onchange=preview;wallChoice.onchange=preview;odChoice.onchange=preview;preview();
     button.onclick=async()=>{try{const applied=await onReplace(request(),selection);if(applied&&dialog===d)close();else status.textContent='Selection or model changed; reopen catalogue for current target.';}catch(e){status.textContent=e.message;}};
    }else if(insertable.has(r.component)){
-    if(r.component==='VALVE')appendFlangedAssemblyPlanner(source,r,library,()=>dialog===d&&ticket===inspectEpoch&&selected===r);
+    if(r.component==='VALVE')appendFlangedAssemblyPlanner(source,r,library,()=>dialog===d&&ticket===inspectEpoch&&selected===r,{selection,onApply:async(...args)=>{const applied=await onAssembly?.(...args);if(applied&&dialog===d)close();return applied;}});
     const button=node('button','Use in insertion');button.type='button';button.onclick=()=>{const chosen=chosenRow();close();onInsert(chosen);};source.append(button);
-   }else source.append(node('p','Reference catalogue only for this component family; existing modelling tools remain available.'));
+   }else if(r.component==='PIPE'&&selection?.type==='PIPE'&&selection.attributes?.SEGMENT_ID&&onApplyPipe){
+    const apply=node('button','Apply exact pipe record to selected span'),message=node('p');apply.type='button';source.append(apply,message);apply.onclick=async()=>{try{const ok=await onApplyPipe(r,selection);if(ok&&dialog===d)close();else message.textContent='Selection changed; reopen catalogue';}catch(e){message.textContent=e.message;}};
+   }else source.append(node('p',r.component==='GASKET'?'Use this source family in a flanged valve assembly; select the valve and mating gasket.':'Reference catalogue only for this component family; existing modelling tools remain available.'));
   }
   function render(){
    const filtered=index({text:search.value,size:size.value,subtype:subtype.value,context:selection?.attributes,compatibleOnly:compatToggle.checked,facets:Object.fromEntries([...facetInputs].map(([k,{sel}])=>[k,sel.value]))}),n=Number(limit.value),pages=Math.max(1,Math.ceil(filtered.length/n));page=Math.min(page,pages-1);results.replaceChildren();

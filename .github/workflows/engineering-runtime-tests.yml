@@ -34,6 +34,7 @@ jobs:
           path: .pcd-upstream
           persist-credentials: false
       - run: node tools/sync-pcd-catalogue.mjs .pcd-upstream
+      - run: node --test tests/engineering-cm-a1.test.mjs tests/engineering-cm-a2.test.mjs
       - run: node --test tests/engineering-cat01-source.smoke.mjs tests/engineering-cat03-placement.smoke.mjs tests/engineering-ir-contract.smoke.mjs tests/engineering-ir-replacement.smoke.mjs tests/engineering-cat05-physical.smoke.mjs tests/engineering-cat06-connected.smoke.mjs tests/engineering-cat09-physical.smoke.mjs tests/engineering-cat10-authority.smoke.mjs tests/engineering-cat11-export.smoke.mjs tests/engineering-ir12-constraints-native.smoke.mjs tests/engineering-ir13-source.smoke.mjs tests/engineering-ir14-lifecycle.smoke.mjs tests/engineering-ir16-intelligent-dxf.smoke.mjs tests/engineering-ir18-elevation.smoke.mjs tests/engineering-ir19-datum.smoke.mjs tests/engineering-ir20-connected-datum.smoke.mjs tests/engineering-ir37-native-conversion.test.mjs tests/engineering-ir39-production.test.mjs tests/engineering-ir40-block-definition.test.mjs tests/engineering-ir45-overlap.test.mjs
       - run: node --test tests/engineering-runtime.smoke.mjs tests/engineering-attachments.smoke.mjs tests/engineering-r04.smoke.mjs tests/engineering-project.smoke.mjs tests/engineering-r06.smoke.mjs tests/engineering-r07.smoke.mjs tests/engineering-r08.smoke.mjs tests/engineering-r10.smoke.mjs tests/engineering-batch-a.smoke.mjs tests/engineering-cat01-resolver.smoke.mjs
 

@@ -136,7 +136,7 @@ export function flangePhysicalProfile(c){
  const supplied=key=>g[key]!==undefined&&g[key]!==null&&g[key]!=='';
  const id=blind&&!supplied('flangeBoreMm')?0:Number(g.flangeBoreMm);
  if(!finite(g.ep1)||!finite(g.ep2)||!(od>id&&thickness>0)||(blind?id!==0:!(id>0)))return null;
- const a=scene(g.ep1),b=scene(g.ep2),hasHub=['flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm'].some(supplied),hasBolts=['flangeBoltCircleMm','flangeBoltHoleMm','flangeBoltCount','flangeBoltClockDeg'].some(supplied);
+ const a=scene(g.flangeMatingFace==='EP2'?g.ep2:g.ep1),b=scene(g.flangeMatingFace==='EP2'?g.ep1:g.ep2),hasHub=['flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm'].some(supplied),hasBolts=['flangeBoltCircleMm','flangeBoltHoleMm','flangeBoltCount','flangeBoltClockDeg'].some(supplied);
  if(blind&&hasHub)return null;
  const dimensions={od:od*.001,bore:id*.001,plate:thickness*.001,hubBase:Number(g.flangeHubBaseOdMm)*.001,hubEnd:Number(g.flangeHubEndOdMm)*.001,hubLength:Number(g.flangeHubLengthMm)*.001,boltCircle:Number(g.flangeBoltCircleMm)*.001,boltHole:Number(g.flangeBoltHoleMm)*.001,boltCount:Number(g.flangeBoltCount),clock:supplied('flangeBoltClockDeg')?Number(g.flangeBoltClockDeg):NaN,reference:g.fittingRadialReference?scene(g.fittingRadialReference):null};
  const options={flatPlate:!hasHub,blind,bolted:hasBolts},profile=hubFlangeProfile(a,b,dimensions,options);

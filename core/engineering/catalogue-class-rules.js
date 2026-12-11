@@ -24,9 +24,12 @@ export function resolveCatalogueClassRule(spec={},query={}){
  const size=classNominal(query.size),branch=classNominal(query.branchSize),angle=query.angle==null||query.angle===''?null:Number(query.angle);
  const matches=rules.filter(r=>r.component===clean(query.component)&&r.size===size&&(!r.branchSize||r.branchSize===branch)&&(r.angle==null||r.angle===angle));
  if(!matches.length)return {fields:{},warnings:[]};
- const specificity=r=>Number(!!r.branchSize)+Number(r.angle!=null),best=Math.max(...matches.map(specificity)),ranked=matches.filter(r=>specificity(r)===best);
- const result={},conflicts=new Set();
- for(const r of ranked)for(const [k,v] of Object.entries(r.fields)){if(Object.hasOwn(result,k)&&result[k]!==v)conflicts.add(k);else result[k]=v;}
+ const specificity=r=>Number(!!r.branchSize)+Number(r.angle!=null),result={},conflicts=new Set(),levels=new Map();
+ for(const r of matches)for(const [k,v] of Object.entries(r.fields)){
+  const level=specificity(r),previous=levels.get(k)??-1;
+  if(level>previous){levels.set(k,level);result[k]=v;conflicts.delete(k);}
+  else if(level===previous&&result[k]!==v)conflicts.add(k);
+ }
  for(const k of conflicts)delete result[k];
  return {fields:result,warnings:[...conflicts].map(k=>'Conflicting class rules for '+k+'; choose explicitly')};
 }

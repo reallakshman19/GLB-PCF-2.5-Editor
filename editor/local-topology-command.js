@@ -3,6 +3,7 @@ import {appendRouteRecord} from './route-append-record.js';
 import {replacePipeFitting} from '../core/engineering/replace-pipe-fitting.js';
 import {preserveStation} from '../core/engineering/attachment-station-remap.js';
 import {insertPipeAttachment,extendTeeBranch,removePipeAttachment,resolvePipeAttachment} from '../core/engineering/pipe-attachments.js';
+import {insertFlangedAssembly} from '../core/engineering/catalogue-assembly-insertion.js';
 import {routeDependencies} from '../core/engineering/route-dependencies.js';
 import {createRouteNode,createRouteSegment} from './route-contract.js';
 import {classifySegmentOrientation} from './route-metrics.js';
@@ -53,7 +54,9 @@ export function editTopologyRecord(route,command,lookup=null){
  if(type===CommandTypes.ROUTE_REPLACE_SPAN)return replaceSpan(route,command,access);
  if(type===CommandTypes.REPLACE_PIPE_FITTING)return replacePipeFitting(route,p);
  if(type===CommandTypes.INSERT_PIPE_ATTACHMENT){
-  const next=cloneAffected(route,access,[p.segmentId]),record=insertPipeAttachment(next,p,access);return {route:next,warnings:record.warning?[record.warning]:[]};
+  const next=cloneAffected(route,access,[p.segmentId]);
+  if(p.assembly){const result=insertFlangedAssembly(next,p,access);return {route:result.records?.length?next:route,warnings:result.warnings};}
+  const record=insertPipeAttachment(next,p,access);return {route:next,warnings:record.warning?[record.warning]:[]};
  }
  if(type===CommandTypes.EXTEND_TEE_BRANCH){
   const next=cloneAffected(route,access,[]);extendTeeBranch(next,p,access);return {route:next};

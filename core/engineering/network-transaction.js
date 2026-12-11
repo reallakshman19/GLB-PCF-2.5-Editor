@@ -16,6 +16,7 @@ import {fittingRefs,translateBoundFittings} from './legacy-fitting-ports.js';
 import {rotateConnectedNodes} from './connected-rotation.js';
 import {rotateNetwork} from './network-rigid-transform.js';
 import {prepareSpecificationTransaction,setRouteSpecificationProperty} from './specification-registry.js';
+import {applyCataloguePipeRow} from './catalogue-authoring.js';
 import {propagateConnectedNodes} from './connected-node-edit.js';
 import {translateBranch} from './branch-translation.js';
 import {propagatePipeSpecification} from './connected-pipe-specification.js';
@@ -55,7 +56,7 @@ export function captureNetworkTransaction(state,command){
  const {model}=state,connections=model.connections||empty,root=command.routeId,specifications=model.specifications||empty;
  let ids;
  if(command.type==='saveSpecification')ids=new Set((specificationRoutes(model.routes).get(command.specId)||empty).map(r=>r.id));
- else if(['assignSpecification','detachSpecification','applyMaterial','splitRoute','trimPipeEnd'].includes(command.type))ids=new Set([root]);
+ else if(['assignSpecification','detachSpecification','applyMaterial','splitRoute','trimPipeEnd','applyCataloguePipe'].includes(command.type))ids=new Set([root]);
  else if(command.type==='routeToPort'&&command.nozzleId){ids=new Set([command.a?.routeId]);}
  else if(['link','joinRoutes','routeToPort'].includes(command.type)){
   if(command.a?.routeId===command.b?.routeId)throw Error('Choose endpoints on different routes');
@@ -100,6 +101,7 @@ export function prepareNetworkTransaction(capture){
 function prepareNetworkOperation(capture){
  const {command,connections,originals,components}=capture;
  if(['saveSpecification','assignSpecification','detachSpecification'].includes(command.type))return prepareSpecificationTransaction(capture);
+ if(command.type==='applyCataloguePipe'){const route=originals.find(r=>r.id===command.routeId);if(!route)throw Error('Selected route no longer exists');const next=applyCataloguePipeRow(route,command.segmentId,command.row);return {kind:'network',routes:[next.route],components:[],connections,warnings:next.warnings};}
  if(['setMaterialRegistry','applyMaterial'].includes(command.type))return prepareMaterialTransaction(capture);
  if(command.type==='setPropertySchema')return {kind:'network',routes:[],components:[],connections,warnings:[],propertySchema:normalizePropertySchema(command.rows)};
  if(command.type==='setProjectDefaults')return {kind:'network',routes:[],components:[],connections,warnings:[],projectDefaults:normalizeProjectDefaults(command.values)};
@@ -207,7 +209,7 @@ export function mergeNetworkTransaction(state,capture,result){
 
 // Pure preparation of these operations never mutates the connection list.
 // Keep its original identity in the committing client, not in the message.
-const unchangedConnectionOps=new Set(['fitSpan','replaceReducer','replaceConnectedFitting','nodeEdit','rotateNodes','moveBranch','propagatePipeSpec','translate','rotateNetwork','bulkProperty','saveSpecification','assignSpecification','detachSpecification','applyMaterial','setProjectDefaults','setPropertySchema','setMaterialRegistry']);
+const unchangedConnectionOps=new Set(['fitSpan','replaceReducer','replaceConnectedFitting','nodeEdit','rotateNodes','moveBranch','propagatePipeSpec','translate','rotateNetwork','bulkProperty','saveSpecification','assignSpecification','detachSpecification','applyMaterial','setProjectDefaults','setPropertySchema','setMaterialRegistry','applyCataloguePipe']);
 export function networkPreparationInput(capture){
  if(capture.kind!=='network'||!unchangedConnectionOps.has(capture.command.type))return capture;
  const {localConnections,...rest}=capture;

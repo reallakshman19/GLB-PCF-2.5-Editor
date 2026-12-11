@@ -1,6 +1,7 @@
 import {specificationValues} from '../../core/engineering/specification-registry.js';
+import {appendClassCataloguePreview} from './class-catalogue-preview.js';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
-export function appendSpecificationEditor(container,engine,routeId,{onChange,isCurrent}){
+export function appendSpecificationEditor(container,engine,routeId,{onChange,isCurrent,catalogueResolver}){
  const route=engine.getRoutes().find(r=>r.id===routeId);if(!route)return;
  const registry=engine.getState().model.specifications||[],root=el('details');root.append(el('summary','Project piping specifications'));
  const selected=el('select'),blank=el('option','New specification');blank.value='';selected.append(blank);
@@ -33,5 +34,6 @@ export function appendSpecificationEditor(container,engine,routeId,{onChange,isC
   try{run({type:'saveSpecification',specId:name.value.trim(),values:readValues()});}catch(e){status.textContent=e.message;}
  }),label,button('Assign selected specification',()=>run({type:'assignSpecification',routeId,specId:selected.value,retain:retain.checked})),
  button('Detach — keep effective values',()=>run({type:'detachSpecification',routeId,specId:route.specTemplateId||'detached'})),status);
+ if(catalogueResolver)appendClassCataloguePreview(root,{engine,routeId,registry,selected,name,retain,readValues,isCurrent,onChange,resolver:catalogueResolver});
  container.append(root);
 }

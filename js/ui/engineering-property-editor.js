@@ -12,7 +12,7 @@ const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.
 function field(label,control){const row=el('label');row.style.display='grid';row.style.gap='3px';row.style.margin='6px 0';row.append(el('span',label),control);return row;}
 function option(value,label){const o=el('option',label);o.value=value;return o;}
 // One editor per selection; no per-model DOM creation or keystroke mutations.
-export function appendEngineeringPropertyEditor(container,component,engine,{onChange=()=>{},isCurrent=()=>true}={}){
+export function appendEngineeringPropertyEditor(container,component,engine,{onChange=()=>{},isCurrent=()=>true,catalogueResolver}={}){
   if(component?.type==='DERIVED-SOLID'){appendDerivedSolidEditor(container,component,engine,{onChange,isCurrent});return;}
   const attrs=component?.attributes||{},routeId=attrs.ROUTE_ID,id=attrs.ENGINEERING_ATTACHMENT_ID,segmentId=attrs.SEGMENT_ID;
   if(!engine?.executePrepared||!routeId||(!id&&!segmentId))return;
@@ -62,5 +62,5 @@ export function appendEngineeringPropertyEditor(container,component,engine,{onCh
   }
   apply.addEventListener('click',()=>submit(false));inherit.addEventListener('click',()=>submit(true));
   root.append(field('Scope',scope),field('Property',key),custom,field('Value type',type),field('Value',value),sections,enumValue,apply,inherit,status);
-  container.append(root);populate();appendSupportAssemblyEditor(container,component,engine,{onChange,isCurrent});appendSpecificationEditor(container,engine,routeId,{onChange,isCurrent});
+  container.append(root);populate();appendSupportAssemblyEditor(container,component,engine,{onChange,isCurrent});appendSpecificationEditor(container,engine,routeId,{onChange,isCurrent,catalogueResolver});
 }

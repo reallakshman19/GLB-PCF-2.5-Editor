@@ -1,5 +1,6 @@
 import {setEngineeringProperty,MATERIAL_TRACE_FIELDS} from './engineering-properties.js';
 import {normalizeCatalogueRules} from './catalogue-class-rules.js';
+import {applyClassCatalogueEdits} from './catalogue-class-application.js';
 const own=(o,k)=>Object.hasOwn(o||{},k);
 const fields=[...MATERIAL_TRACE_FIELDS,'size','schedule','odMm','wallThicknessMm','pipingClass','rating','material','insulation','insulationThickness','isonote','materialDensityKgM3','fluid','fluidDensityKgM3','fluidFillFraction','insulationDensityKgM3'];
 export function specificationValues(source={}){
@@ -38,7 +39,7 @@ export function prepareSpecificationTransaction(capture){
  const id=String(command.specId||'').trim();
  if(!id)throw Error('Enter a specification name');
  const prior=specifications.find(s=>s.id===id);
- let routes=[],next=specifications;
+ let routes=[],next=specifications,warnings=[];
  if(command.type==='saveSpecification'){
   const template={id,revision:(prior?.revision||0)+1,values:specificationValues(command.values)};
   next=[...specifications.filter(s=>s.id!==id),template];
@@ -49,5 +50,9 @@ export function prepareSpecificationTransaction(capture){
  }else if(command.type==='detachSpecification'){
   routes=originals.map(r=>{const next={...r};for(const key of ['specTemplateId','specTemplateRevision','specBase','specOverrides'])delete next[key];return next;});
  }else throw Error('Unknown specification operation');
- return {kind:'network',routes,components:[],connections,specifications:next,warnings:[]};
+ if(Array.isArray(command.catalogueEdits)&&['saveSpecification','assignSpecification'].includes(command.type)){
+  const rows=command.catalogueEdits;warnings.push(...(command.catalogueWarnings||[]));
+  routes=routes.map(route=>{const changed=applyClassCatalogueEdits(route,rows,{retain:command.retain!==false});warnings.push(...changed.warnings);return changed.route;});
+ }
+ return {kind:'network',routes,components:[],connections,specifications:next,warnings};
 }
