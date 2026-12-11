@@ -5,7 +5,7 @@ const params=(keys)=>c=>[pick(c,keys)];
 const args=(keys)=>c=>keys.split(' ').map(k=>c[k]);
 const registry={
  MoveEntitiesCommand:args('entityIds dx dy dz'),CopyEntitiesCommand:args('sourceEntityIds dx dy dz'),
- RotateEntitiesCommand:args('entityIds basePoint angleDeg'),ScaleEntitiesCommand:c=>[c.entityIds,c.basePoint,{x:c.sx,y:c.sy,z:c.sz}],
+ Rotate3DEntitiesCommand:args('entityIds basePoint axis angleDeg'),RotateEntitiesCommand:args('entityIds basePoint angleDeg'),ScaleEntitiesCommand:c=>[c.entityIds,c.basePoint,{x:c.sx,y:c.sy,z:c.sz}],
  MirrorEntitiesCommand:c=>[c.entityIds,c.point1,c.point2,{eraseSource:c.eraseSource}],
  DeleteEntitiesCommand:args('entityIds'),ChangeLayerCommand:args('entityIds targetLayer'),ChangePropertiesCommand:args('entityIds properties'),
  EditTextCommand:args('entityId updates'),GripEditCommand:args('entityId gripKey newPoint'),EditGeometryCommand:args('entityId updates'),

@@ -63,3 +63,5 @@ export {
 export {BooleanRegionCommand} from './edit-commands/boolean-region-command.js';
 
 export {EditInsertAttributesCommand} from './edit-commands/edit-insert-attributes-command.js';
+
+export {Rotate3DEntitiesCommand} from './rotate-3d-command.js';

@@ -1,3 +1,4 @@
+import {attachThreeEditWorkspace} from '../ui/cad/three-edit-workspace.js';
 import {openViewportEndpointEditor} from '../ui/viewport-endpoint-editor.js';
 import {EngineeringGeometryClient} from '../../runtime/engineering/geometry-client.js';
 import {configureFittingResolution} from '../vendor/buildDraftingScene.js';
@@ -41,7 +42,7 @@ import { EngineeringWorkScheduler } from '../../runtime/engineering/work-schedul
 import { createViewerCadCoordinator } from './viewer-cad-coordinator.js';
 import { autoBendRouteOp, autoTeeRouteOp, deleteSelectedRouteComponentOp } from './viewer-route-ops.js';
 
-let _sceneRenderer = null;
+let _sceneRenderer = null, _disposeThreeEdit = null;
 let _cad = createViewerCadCoordinator();
 let _components = [];
 let _selectedComponentId = null, _selectedComponent = null;
@@ -335,6 +336,7 @@ function onNonCadKeyDown(ev) {
   }
 }
 function destroyViewerTab() {
+  _disposeThreeEdit?.();_disposeThreeEdit=null;
   if (typeof window !== 'undefined') window.removeEventListener('keydown', onNonCadKeyDown);
   const container = byId(VIEWER_UI_IDS.canvas);
   _disposeDesignerInteractions?.();_disposeDesignerInteractions=null;_designerCatalogue?.destroy();_designerCatalogue=null;
@@ -571,6 +573,7 @@ export function initViewerTab() {
   }
   try {
     _viewerUiBindings = initViewerUiBindings(buildViewerUiBindingsConfig());
+    _disposeThreeEdit=attachThreeEditWorkspace({toolbar:byId(VIEWER_UI_IDS.topToolbar),stage:container.parentElement,renderer:_sceneRenderer,session:_cad.session,getMode:()=>_viewerUiStore.getState().activeMode,setMode:setViewerMode,setView:p=>{_sceneRenderer.setView(p);_viewerUiBindings?.setActiveViewPreset(p);_cad.viewCube?.setActivePreset(p);},undo:()=>_cad.hasDocument()?_cad.undo():_routeEngine.undoAsync(),redo:()=>_cad.hasDocument()?_cad.redo():_routeEngine.redoAsync(),save:()=>_cad.hasDocument()?_cad.saveDxf():_engineeringWorkspace.export('dxf',{sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine.getState().model}),refreshNative:r=>{_sceneRenderer.renderCadModel(r.renderModel,{autoFit:false});const ids=_cad.session.selectionManager?.getIds()||[];_sceneRenderer.highlightEntityIds(ids);_cad.gripController?.setSelectedEntity(ids.length===1?_cad.getEntity(ids[0]):null);},getEngineeringSelection:getSelectedComponent,editEngineering:c=>openViewportEndpointEditor(container,c,_routeEngine,{isCurrent:()=>getSelectedComponent()?.id===c.id&&!_cad.hasDocument(),onStatus:setViewerStatus,onChange:showInspector}),showEngineeringInspector:showInspector,status:setViewerStatus});
   } catch (err) {
     appLogger.warn('VIEWER_TAB_UI_BINDINGS_INIT_WARN', { message: String(err?.message || err) });
   }

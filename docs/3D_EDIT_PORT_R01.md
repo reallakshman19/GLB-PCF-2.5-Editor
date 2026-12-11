@@ -1,0 +1,9 @@
+# AA3 3D Edit selective port
+Owner intent: live viewing/editing of the main canvas geometry without export/import.
+AA3 source a8650bbe825d3fd217bab4974bcb0f0817c26158; exact keyboard/axis helpers from viewport-productivity/topology-edit-interaction-controller-runtime.js. Existing destination renderer, CAD session, geometry and route authority retained. No AA3 Load Calc/session/solver imported.
+3DE-01: toolbar workspace on existing canvas, seven view presets, original model.
+3DE-02: native selection, numerical deltas, grid/axis constraints, AA3 keyboard mapping, display-only ghost, apply/cancel. Full AA3 graphical gizmo and snap collector not yet ported.
+3DE-03: native WCS rotation command for conics, lightweight polylines, WCS point/line/face/spline/mesh, shared history and worker codec. Other entity families need representation-specific work.
+3DE-04: existing engineering selection, endpoint editor and inspector/catalogue entry points reused. Direct AA3 route authoring parity not yet verified.
+3DE-05: seven focused native tests provided; real-file and Chromium acceptance still required. No test execution claimed.
+Roadmap: https://docs.google.com/document/d/1KK-FnodGym0i9_9wZ1Qsx8pCRHeE_KV30wX8OncNNco/edit
