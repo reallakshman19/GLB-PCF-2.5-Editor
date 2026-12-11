@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {cegToUxmlXml} from '../formats/uxml/ceg-uxml-bridge.js';
+export async function runUxmlFittingBrowser(context,address){
+ const page=await context.newPage(),steps=[],errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const fixture=JSON.parse(await readFile(new URL('./fixtures/phase08-editor-native-ceg.json',import.meta.url),'utf8'));
+ const select=async()=>{await page.evaluate(()=>{const s=window.__viewerShell;s.selectComponent(s.getRouteEngine().getDerivedComponents().find(c=>c.id==='T1'),null,'uxml-fitting-browser');});for(const name of ['Edit component properties and placement','Explicit fitting port connections']){const x=page.getByText(name,{exact:true});if(!await x.evaluate(n=>n.parentElement.open))await x.click();}};
+ const download=async()=>{const pending=page.waitForEvent('download',{timeout:30000});await page.locator('#hifi-btn-export-uxml').click();return readFile(await (await pending).path(),'utf8');};
+ const inspect=xml=>page.evaluate(text=>{const d=new DOMParser().parseFromString(text,'application/xml'),rows=t=>[...d.querySelectorAll(t+' > Item')].map(n=>JSON.parse(n.getAttribute('data')));return {ports:rows('Ports'),anchors:rows('Anchors')};},xml);
+ try{
+  await page.goto(address.replace('/__engineering-test','/index.html'),{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__viewerShell?.getRouteEngine?.(),{},{timeout:60000});await page.locator('#hifi-btn-piping').click();await page.locator('#hifi-input-pcf').setInputFiles({name:'fitting.uxml',mimeType:'application/xml',buffer:Buffer.from(cegToUxmlXml(fixture))});await page.waitForFunction(()=>!!window.__viewerShell.getRouteEngine().getState().model.uxmlSource);await select();
+  await page.getByRole('combobox',{name:'Fitting physical port',exact:true}).selectOption('ep1');await page.getByRole('combobox',{name:'Fitting pipe terminal',exact:true}).selectOption('0');await page.getByRole('button',{name:'Bind selected fitting port',exact:true}).click();await page.waitForFunction(()=>window.__viewerShell.getRouteEngine().getInlineComponents().find(c=>c.id==='T1')?.metadata?.portRefs?.ep1?.nodeId==='out');steps.push('explicit imported tee face bound through inspector');
+  let a=await inspect(await download()),p=a.ports.find(p=>p.anchorId==='T1:EP1'),q=a.ports.find(p=>p.anchorId==='P1:EP2');assert.equal(p.connectsTo,q.id);assert.equal(p.connectionConfidence,'EXPLICIT_ENGINEERING');steps.push('native explicit port relationship exported');
+  await select();await page.getByRole('combobox',{name:'Fitting physical port',exact:true}).selectOption('ep1');await page.getByRole('button',{name:'Release selected fitting port',exact:true}).click();await page.waitForFunction(()=>!window.__viewerShell.getRouteEngine().getInlineComponents().find(c=>c.id==='T1')?.metadata?.portRefs?.ep1);a=await inspect(await download());p=a.ports.find(p=>p.anchorId==='T1:EP1');assert.notEqual(p.connectionConfidence,'EXPLICIT_ENGINEERING');assert.deepEqual(a.anchors.find(a=>a.id==='T1:EP1').point,{x:1000,y:0,z:0});steps.push('release retains physical face and removes explicit relationship');assert.deepEqual(errors,[]);return steps;
+ }finally{await page.close();}
+}

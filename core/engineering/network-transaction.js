@@ -24,7 +24,7 @@ import {propagateConnectedNodes} from './connected-node-edit.js';
 import {translateBranch} from './branch-translation.js';
 import {propagatePipeSpecification} from './connected-pipe-specification.js';
 import {prepareRouteCommand} from '../../editor/scoped-route-command.js';
-import {setEngineeringProperty} from './engineering-properties.js';
+import {setEngineeringProperty,pressureBasisFor} from './engineering-properties.js';
 const uid=()=>globalThis.crypto?.randomUUID?.()||'connection-'+Date.now()+'-'+Math.random();
 const empty=[];
 const pointDistance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
@@ -85,6 +85,7 @@ function moveLegacyComponent(c,d){
  const next=structuredClone(c),g=next.geometry||{};
  for(const k of ['origin','ep1','ep2','cp','bp','supportCoord','center'])if(g[k])g[k]=shifted(g[k],d);
  if(Array.isArray(g.points))g.points=g.points.map(p=>shifted(p,d));
+ if(Array.isArray(g.uxmlExtraAnchors))g.uxmlExtraAnchors=g.uxmlExtraAnchors.map(a=>({...a,point:shifted(a.point,d)}));
  const source=next.metadata?.source;
  if(source&&typeof source==='object')for(const k of ['point','origin','ep1','ep2','cp','bp'])if(source[k])source[k]=shifted(source[k],d);
  for(const k of ['squarePos','circleCoord'])if(next.metadata?.[k])next.metadata[k]=shifted(next.metadata[k],d);
@@ -160,7 +161,7 @@ function prepareNetworkOperation(capture){
    if(command.overwriteLocal===true){
     for(const entity of [...next.segments,...(next.engineering||[])]){
      if(entity.properties)setEngineeringProperty(entity.properties,command.key,null);
-     if(entity.payload){delete entity.payload[command.key];if(entity.payload.custom)delete entity.payload.custom[command.key];}
+     if(entity.payload){for(const k of [command.key,pressureBasisFor(command.key)].filter(Boolean)){delete entity.payload[k];if(entity.payload.custom)delete entity.payload.custom[k];}}
     }
    }
    return next;

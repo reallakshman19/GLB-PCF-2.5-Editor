@@ -23,7 +23,7 @@ export function transformLegacyFitting(c,point,vector=null){
  if(vector&&out.metadata?.restraints)out.metadata.restraints=rotatePipeRestraints(out.metadata.restraints,vector);
  for(const target of [out.geometry,out.metadata?.source]){
   if(vector)transformPhysicalFields(target,point,vector);
-  else if(target){for(const k of ['origin','point','ep1','ep2','cp','bp','supportCoord','center'])if(target[k])target[k]=point(target[k]);if(Array.isArray(target.points))target.points=target.points.map(point);}
+  else if(target){for(const k of ['origin','point','ep1','ep2','cp','bp','supportCoord','center'])if(target[k])target[k]=point(target[k]);if(Array.isArray(target.points))target.points=target.points.map(point);if(Array.isArray(target.uxmlExtraAnchors))target.uxmlExtraAnchors=target.uxmlExtraAnchors.map(a=>({...a,point:point(a.point)}));}
  }
  for(const k of ['squarePos','circleCoord'])if(out.metadata?.[k])out.metadata[k]=point(out.metadata[k]);
  return out;

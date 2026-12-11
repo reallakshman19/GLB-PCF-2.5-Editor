@@ -22,7 +22,7 @@ export function rotateConnectedNodes({command,originals,components,connections})
   const engineering=(r.engineering||[]).map(e=>{
    const s=r.segments[deps.segments.get(e.anchor?.segmentId)],ports=Object.values(e.ports||{});
    if(!(full.has(r.id)||(ports.length?ports.every(n=>ids.has(n)):s&&ids.has(s.from)&&ids.has(s.to))))return e;
-   const out=structuredClone(e),physical=rotateAttachmentProperties(r,e,resolvePipeAttachment(r,e,lookup),vector);out.lastPoint=point(out.lastPoint);out.branchDirection=vector(out.branchDirection);if(out.restraints)out.restraints=rotatePipeRestraints(out.restraints,vector);transformPhysicalFields(out.payload,point,vector);if(Object.keys(physical).length)out.properties={...out.properties,...physical};return out;
+   const out=structuredClone(e),physical=rotateAttachmentProperties(r,e,resolvePipeAttachment(r,e,lookup),vector);out.lastPoint=point(out.lastPoint);if(out.anchor?.offsetMm)out.anchor.offsetMm=vector(out.anchor.offsetMm);out.branchDirection=vector(out.branchDirection);if(out.restraints)out.restraints=rotatePipeRestraints(out.restraints,vector);transformPhysicalFields(out.payload,point,vector);if(Object.keys(physical).length)out.properties={...out.properties,...physical};return out;
   });
   routes.push(r.engineering?{...edited,engineering}:edited);
  }
