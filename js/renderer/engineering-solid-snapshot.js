@@ -1,3 +1,4 @@
+import {validEquipmentJoint} from '../../core/engineering/equipment-joint-projection.js';
 import {markCaptureOwnedGeometry} from '../../core/engineering/solid-snapshot-delta.js';
 import {createContactTopology} from '../../core/engineering/authored-port-index.js';
 import {pipeInnerRatio} from '../../core/engineering/physical-dimensions.js';
@@ -22,21 +23,22 @@ export async function captureSolidContactSnapshot(components,domain,referenceRoo
   const index=g.getIndex(),indices=index?Uint32Array.from(index.array):null,id=geometries.length;
   geometries.push({positions,indices,bounds});geometryIds.set(g,id);return id;
  };
- function collect(root,id,type,routeId=null,ports=[],portNodeKeys=[]){
+ function collect(root,id,type,routeId=null,ports=[],portNodeKeys=[],evidence={}){
   const parts=[],bases=new Set();let physical=true;root.updateMatrixWorld(true);
   root.traverse(node=>{
    if(!node.isMesh)return;
    if(node.isSkinnedMesh||node.isInstancedMesh||node.morphTargetInfluences?.some(v=>v!==0)){excluded.push({id,reason:'Animated or instanced reference geometry not evaluated'});return;}
    const geometry=recordGeometry(node.geometry);if(geometry!==null){parts.push({geometry,matrix:node.matrixWorld.elements.slice()});physical&&=node.geometry.userData.physicalWall===true||node.geometry.userData.physicalSolid===true;if(node.geometry.userData.geometryBasis)bases.add(node.geometry.userData.geometryBasis);}
   });
-  if(parts.length)entities.push({id,type,routeId,ports,portNodeKeys,parts,volumeEligible:physical,geometryBasis:bases.size?[...bases].join('; '):physical?'dimensioned physical geometry':'schematic display envelope'});else excluded.push({id,reason:'No static solid triangles'});
+  if(parts.length)entities.push({id,type,routeId,ports,portNodeKeys,parts,...evidence,volumeEligible:physical&&!evidence.unresolvedJoint,geometryBasis:evidence.unresolvedJoint?'Unresolved authored equipment opening; retained display geometry':bases.size?[...bases].join('; '):physical?'dimensioned physical geometry':'schematic display envelope'});else excluded.push({id,reason:'No static solid triangles'});
  }
  const pipeIds=new Map();
  function pipeId(c){const key=pipeShapeKey(c);if(!pipeIds.has(key)){const g=unitPipeGeometry(c,policy.solidContactPipeRadialSegments??16);try{pipeIds.set(key,recordGeometry(g));}finally{g.dispose();}}return pipeIds.get(key);}
- const supported=new Set(['PIPE','VALVE','FLANGE','FLANGE_PAIR','TEE','EQUAL-TEE','REDUCING-TEE','REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER','ELBOW','BEND','OLET','CAP','EQUIPMENT','SUPPORT','DERIVED-SOLID']);
+ const supported=new Set(['PIPE','VALVE','FLANGE','FLANGE_PAIR','TEE','EQUAL-TEE','REDUCING-TEE','REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER','ELBOW','BEND','OLET','CAP','EQUIPMENT','EQUIPMENT-SHELL','NOZZLE','SUPPORT','DERIVED-SOLID']);
  const deferred=[],warnings=[];
- function describe(c){const g=c.geometry||{};return {id:c.id,type:c.type,routeId:c.attributes?.ROUTE_ID||c.metadata?.routeId||null,ports:[g.ep1,g.ep2,g.bp].filter(p=>p&&[p.x,p.y,p.z].every(Number.isFinite)),portNodeKeys:topology.keysFor(c)};}
- function local(c){const {id,type,routeId,ports,portNodeKeys}=describe(c);let root;try{root=domain.buildMesh(c,'NavisDark',{visualProfile:'3d'});if(root)collect(root,id,type,routeId,ports,portNodeKeys);else excluded.push({id,reason:'No solid builder'});}catch(e){excluded.push({id,reason:e.message});}finally{root?.traverse(n=>{n.geometry?.dispose?.();if(Array.isArray(n.material))n.material.forEach(m=>m.dispose?.());else n.material?.dispose?.();});}}
+ function evidence(c){const g=c.geometry||{},joints=(g.equipmentJoints??(g.equipmentJoint?[g.equipmentJoint]:[])).map(validEquipmentJoint).filter(Boolean),equipmentJointPeers=joints.flatMap(j=>j.shellId===c.id?[j.nozzleId]:j.nozzleId===c.id?[j.shellId]:[]);return {equipmentJointPeers,unresolvedJoint:c.metadata?.equipmentQuantityStatus==='UNRESOLVED_OPENINGS'||c.attributes?.['ENGINEERING-QUANTITY-STATUS']==='UNRESOLVED_OPENINGS'};}
+ function describe(c){const g=c.geometry||{};return {...evidence(c),id:c.id,type:c.type,routeId:c.attributes?.ROUTE_ID||c.metadata?.routeId||null,ports:[g.ep1,g.ep2,g.bp].filter(p=>p&&[p.x,p.y,p.z].every(Number.isFinite)),portNodeKeys:topology.keysFor(c)};}
+ function local(c){const {id,type,routeId,ports,portNodeKeys}=describe(c);let root;try{root=domain.buildMesh(c,'NavisDark',{visualProfile:'3d'});if(root)collect(root,id,type,routeId,ports,portNodeKeys,evidence(c));else excluded.push({id,reason:'No solid builder'});}catch(e){excluded.push({id,reason:e.message});}finally{root?.traverse(n=>{n.geometry?.dispose?.();if(Array.isArray(n.material))n.material.forEach(m=>m.dispose?.());else n.material?.dispose?.();});}}
  try{
   for(let i=0;i<components.length;i++){
    if(!isCurrent())throw Error('Solid contact analysis cancelled');
@@ -55,7 +57,7 @@ export async function captureSolidContactSnapshot(components,domain,referenceRoo
   if(deferred.length)for await(const batch of geometryClient.batches(deferred,{isCurrent,interactive:true})){
    if(batch.warning){warnings.push('Geometry worker fallback: '+batch.warning);for(const c of batch.components){if(!isCurrent())throw Error('Solid contact analysis cancelled');local(c);await new Promise(r=>setTimeout(r,0));}continue;}
    const byId=new Map(batch.components.map(c=>[c.id,c]));
-   for(const record of batch.records){const c=byId.get(record.id);if(!c)continue;if(record.fallback){local(c);continue;}if(!record.parts.length){excluded.push({id:c.id,reason:record.reason||'No static solid triangles'});continue;}const offset=geometries.length;geometries.push(...record.geometries);entities.push({...describe(c),volumeEligible:record.volumeEligible!==false,geometryBasis:record.geometryBasis||'dimensioned physical wall',parts:record.parts.map(p=>({...p,geometry:p.geometry+offset}))});}
+   for(const record of batch.records){const c=byId.get(record.id);if(!c)continue;if(record.fallback){local(c);continue;}if(!record.parts.length){excluded.push({id:c.id,reason:record.reason||'No static solid triangles'});continue;}const offset=geometries.length;geometries.push(...record.geometries);entities.push({...describe(c),volumeEligible:record.volumeEligible!==false&&!evidence(c).unresolvedJoint,geometryBasis:evidence(c).unresolvedJoint?'Unresolved authored equipment opening; retained display geometry':record.geometryBasis||'dimensioned physical wall',parts:record.parts.map(p=>({...p,geometry:p.geometry+offset}))});}
   }
   if(referenceRoot){
    for(const {node,matrix} of referenceParts){

@@ -1,3 +1,4 @@
+import {contactIntent,assessContact} from './contact-assessment.js';
 import {contactConnectionPredicate} from './authored-port-index.js';
 import {signedShellIntersectionVolume} from './signed-shell-intersection.js';
 import {estimateNonconvexOverlap} from './nonconvex-overlap-estimate.js';
@@ -46,10 +47,10 @@ export function triangles(entity,geometries){
 }
 export async function analyzeMeshContacts(snapshot,{tolerance=1e-7,maxPairs=100000,maxTriangleTests=2000000,maxRows=2000,maxCachedTriangles=250000,maxVolumePairs=128,maxVolumeWork=1000000,maxEstimatePairs=8,maxEstimateWork=500000,maxSignedVolumeWork=500000,yieldControl=async()=>{},candidatePairs=null,preparedObjectCount=0,onPair=null,includePipePairs=false,clearance=0}={}){
  const connected=contactConnectionPredicate(snapshot.connectionPairs);
- const geometries=snapshot.geometries,entities=[],rows=[],counts={};
+ const geometries=snapshot.geometries,entities=[],rows=[],counts={},invalid=[];
  if(!candidatePairs)for(const [i,e] of snapshot.entities.entries()){
   const bounds=contactEntityBounds(e,geometries);
-  if(bounds)entities.push({...e,bounds,index:i});
+  if(bounds)entities.push({...e,bounds,index:i});else invalid.push({id:e.id,reason:'Invalid or absent physical mesh bounds'});
   if(i%1024===0)await yieldControl();
  }
  const tree=candidatePairs?null:makeTree(entities.slice(),16),cache=new Map();let cacheSize=0,pairs=0,triangleTests=0,partial=false,omittedRows=0,containmentUnchecked=0,volumeUnchecked=0,volumePairs=0;const volumeBudget={remaining:maxVolumeWork},estimateBudget={remaining:maxEstimateWork},signedBudget={remaining:maxSignedVolumeWork};let estimatePairs=0;
@@ -117,13 +118,13 @@ export async function analyzeMeshContacts(snapshot,{tolerance=1e-7,maxPairs=1000
    const before={containmentUnchecked,volumeUnchecked,volumePairs},startRows=rows.length;
    if(pairs%256===0)await yieldControl();
    const ta=treeFor(a),tb=treeFor(b),surface=await contact(ta,tb);
-   let code=null,containedId=null,clearanceM=null;
-   if(surface)code=connected(a,b)?'CONNECTED_SURFACE_CONTACT':'MESH_SURFACE_CONTACT';
+   const intent=contactIntent(a,b,connected);let code=null,containedId=null,clearanceM=null;
+   if(surface)code=intent!=='NO_EXPLICIT_CONNECTION'?'CONNECTED_SURFACE_CONTACT':'MESH_SURFACE_CONTACT';
    else if(!partial){const ab=await enclosed(ta,tb);if(ab){code=ab.all?'MESH_CONTAINMENT':'MESH_PARTIAL_CONTAINMENT';containedId=b.id;}else if(!partial){const ba=await enclosed(tb,ta);if(ba){code=ba.all?'MESH_CONTAINMENT':'MESH_PARTIAL_CONTAINMENT';containedId=a.id;}}}
    if(!code&&!partial&&clearance>0){clearanceM=await nearest(ta,tb);if(clearanceM!==null)code='MESH_CLEARANCE';}
-   if(code){const physical=a.volumeEligible!==false&&b.volumeEligible!==false;if(!physical)code=clearanceM!==null?'SCHEMATIC_ENVELOPE_CLEARANCE':'SCHEMATIC_ENVELOPE_CONTACT';counts[code]=(counts[code]||0)+1;let intersectionVolumeM3=null,intersectionBasis=null;if(clearanceM===null&&physical&&volumePairs<maxVolumePairs&&volumeBudget.remaining>0){volumePairs++;intersectionVolumeM3=convexIntersectionVolume(ta.triangles,tb.triangles,{tolerance,budget:volumeBudget});if(intersectionVolumeM3!==null)intersectionBasis='convex tessellation clipping';else if(signedBudget.remaining>0){intersectionVolumeM3=await signedShellIntersectionVolume(ta.triangles,tb.triangles,{tolerance,budget:signedBudget,yieldControl});if(intersectionVolumeM3!==null)intersectionBasis='signed tetrahedral tessellation integration';}}let intersectionEstimate=null;if(clearanceM===null&&physical&&intersectionVolumeM3===null&&estimatePairs<maxEstimatePairs&&estimateBudget.remaining>0){estimatePairs++;intersectionEstimate=await estimateNonconvexOverlap(ta.triangles,tb.triangles,{tolerance,budget:estimateBudget,yieldControl});}if(clearanceM===null&&intersectionVolumeM3===null&&!intersectionEstimate)volumeUnchecked++;if(rows.length<maxRows)rows.push({code,entityId:a.id,otherId:b.id,type:a.type,otherType:b.type,...(containedId?{containedId}:{}),intersectionVolumeM3,...(clearanceM!==null?{clearanceM}:{}),...(!physical?{volumeReason:'Physical material dimensions unresolved; display-envelope contact only'}:{}),...(intersectionBasis?{intersectionBasis}:{}),...(intersectionEstimate?{intersectionEstimate}:{})});else omittedRows++;}
+   if(code){const physical=a.volumeEligible!==false&&b.volumeEligible!==false;if(!physical)code=clearanceM!==null?'SCHEMATIC_ENVELOPE_CLEARANCE':'SCHEMATIC_ENVELOPE_CONTACT';counts[code]=(counts[code]||0)+1;let intersectionVolumeM3=null,intersectionBasis=null;if(clearanceM===null&&physical&&volumePairs<maxVolumePairs&&volumeBudget.remaining>0){volumePairs++;intersectionVolumeM3=convexIntersectionVolume(ta.triangles,tb.triangles,{tolerance,budget:volumeBudget});if(intersectionVolumeM3!==null)intersectionBasis='convex tessellation clipping';else if(signedBudget.remaining>0){intersectionVolumeM3=await signedShellIntersectionVolume(ta.triangles,tb.triangles,{tolerance,budget:signedBudget,yieldControl});if(intersectionVolumeM3!==null)intersectionBasis='signed tetrahedral tessellation integration';}}let intersectionEstimate=null;if(clearanceM===null&&physical&&intersectionVolumeM3===null&&estimatePairs<maxEstimatePairs&&estimateBudget.remaining>0){estimatePairs++;intersectionEstimate=await estimateNonconvexOverlap(ta.triangles,tb.triangles,{tolerance,budget:estimateBudget,yieldControl});}if(clearanceM===null&&intersectionVolumeM3===null&&!intersectionEstimate)volumeUnchecked++;if(rows.length<maxRows){const row={code,intent,geometryBasis:a.geometryBasis??null,otherGeometryBasis:b.geometryBasis??null,entityId:a.id,otherId:b.id,type:a.type,otherType:b.type,...(containedId?{containedId}:{}),intersectionVolumeM3,...(clearanceM!==null?{clearanceM}:{}),...(!physical?{volumeReason:'Physical material dimensions unresolved; display-envelope contact only'}:{}),...(intersectionBasis?{intersectionBasis}:{}),...(intersectionEstimate?{intersectionEstimate}:{})};rows.push({...row,assessment:assessContact(row)});}else omittedRows++;}
    if(!partial)onPair?.({a:a.id,b:b.id,row:rows.length>startRows?rows.at(-1):null,containmentUnchecked:containmentUnchecked-before.containmentUnchecked,volumeUnchecked:volumeUnchecked-before.volumeUnchecked,volumePairs:volumePairs-before.volumePairs});
    if(partial)break outer;
  }
- return {rows,counts,objects:candidatePairs?preparedObjectCount:entities.length,pairs:Math.min(pairs,maxPairs),triangleTests:Math.min(triangleTests,maxTriangleTests),partial,omittedRows,containmentUnchecked,volumeUnchecked,volumePairs,excluded:snapshot.excluded||[]};
+ return {rows,counts,objects:candidatePairs?preparedObjectCount:entities.length,pairs:Math.min(pairs,maxPairs),triangleTests:Math.min(triangleTests,maxTriangleTests),partial,omittedRows,containmentUnchecked,volumeUnchecked,volumePairs,excluded:[...(snapshot.excluded||[]),...invalid]};
 }

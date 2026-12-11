@@ -126,3 +126,19 @@ test('CM11 direct native download parts preserve bytes and warnings including Un
  const expected='ISOGEN-FILES\nUNITS-BORE MM\nUNITS-CO-ORDS MM\nUNITS-WEIGHT KGS\nPIPE\n    END-POINT 15 0 0 80\n    END-POINT 100 0 0 80\n    BORE 80\n    ENGINEERING-ID X\n    NAME é,「quoted」\n    ENGINEERING-ATTRIBUTES {"BORE":80,"NAME":"é,「quoted」","ENGINEERING-ID":"wrong"}\n';
  assert.equal(writeEngineeringPcf(graph).text,expected);const file=writeEngineeringPcfChunks(graph,1);assert.equal(new TextDecoder().decode(Buffer.concat(file.fileParts.map(x=>Buffer.from(x)))),expected);assert.equal(file.byteLength,Buffer.byteLength(expected));assert.deepEqual(file.warnings,[]);
 });
+
+import {analyzeMeshContacts} from '../core/engineering/mesh-surface-contact.js';
+import {SolidContactIndex} from '../core/engineering/solid-contact-index.js';
+import {contactReport} from '../core/engineering/contact-assessment.js';
+test('CM08 three axes x four independent solid contrasts retain topology intent and actual overlap',async()=>{
+ // Unit cube independent analytic oracle; overlap = translated length x 1 x 1.
+ const positions=new Float64Array([0,0,0,1,0,0,1,1,0,0,1,0,0,0,1,1,0,1,1,1,1,0,1,1]),indices=new Uint32Array([0,2,1,0,3,2,4,5,6,4,6,7,0,1,5,0,5,4,1,2,6,1,6,5,2,3,7,2,7,6,3,0,4,3,4,7]),geometry={positions,indices,bounds:[0,0,0,1,1,1]};
+ const matrix=(axis,d)=>{const m=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];m[12+axis]=d;return m;};
+ for(let axis=0;axis<3;axis++){
+  const e=(id,d,extra={})=>({id,type:'PIPE',volumeEligible:true,parts:[{geometry:0,matrix:matrix(axis,d)}],portNodeKeys:['shared'],...extra}),snapshot=(d,extra={})=>({geometries:[geometry],entities:[e('A',0),e('B',d,extra)],connectionPairs:[],excluded:[]}),index=new SolidContactIndex(2),options={includePipePairs:true,clearance:.25};
+  const cases=[[.75,{},'MATERIAL_OVERLAP'],[1,{},'CONNECTED_TOUCH'],[1.125,{portNodeKeys:[]},'WITHIN_CLEARANCE_SEARCH'],[.75,{volumeEligible:false},'UNRESOLVED_PHYSICAL_GEOMETRY']];
+  for(const [d,extra,expected] of cases){const s=snapshot(d,extra),full=await analyzeMeshContacts(s,options),incremental=await index.analyze(s,options);assert.equal(full.rows.length,1);assert.deepEqual(incremental.rows,full.rows);const row=full.rows[0];assert.equal(row.assessment,expected);if(expected==='MATERIAL_OVERLAP')assert.ok(Math.abs(row.intersectionVolumeM3-.25)<1e-8);if(expected==='WITHIN_CLEARANCE_SEARCH')assert.ok(Math.abs(row.clearanceM-.125)<1e-8);if(expected==='UNRESOLVED_PHYSICAL_GEOMETRY')assert.equal(row.intersectionVolumeM3,null);}
+  const s=snapshot(1,{portNodeKeys:[],equipmentJointPeers:['A']});s.entities[0]={...s.entities[0],portNodeKeys:[],equipmentJointPeers:['B']};const joined=await index.analyze(s,options);assert.equal(joined.rows[0].intent,'AUTHORED_EQUIPMENT_JOINT');s.entities[0]={...s.entities[0],equipmentJointPeers:[]};const unjoined=await index.analyze(s,options);assert.equal(unjoined.rows[0].assessment,'UNCONNECTED_TOUCH');
+  const bad=snapshot(1);bad.entities[1].parts=[{geometry:99,matrix:matrix(axis,1)}];const report=contactReport(await index.analyze(bad,options));assert.ok(report.coverage.incomplete);assert.equal(report.coverage.excluded[0].id,'B');assert.equal(report.rows.length,0);
+ }
+});
