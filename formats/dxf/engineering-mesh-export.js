@@ -33,6 +33,9 @@ export function physicalDxfMesh(component,graph,policy){
  }
  if(!finite(g.ep1)||!finite(g.ep2))return null;
  const o=g.ep1,copy={...c,geometry:local(g,o)};
+ const declared=component.derived?.engineeringGeometry;
+ if(['PIPE','OLET'].includes(c.type)&&(declared?.equipmentJoint||declared?.equipmentJoints)&&!(g.equipmentJoint||g.equipmentJoints))return null;
+ if(c.type==='OLET'&&(g.equipmentJoint||g.equipmentJoints))return fromBuffers(radialEquipmentWallBuffers(c,Math.max(8,policy.exportDxfPipeRadialSegments)),o);
  if(['PIPE','NOZZLE','EQUIPMENT-SHELL'].includes(c.type)){
   if(g.equipmentJoint||g.equipmentJoints){const joint=radialEquipmentWallBuffers(c,Math.max(8,policy.exportDxfPipeRadialSegments));return joint?fromBuffers(joint,o):null;}
   const od=componentOutsideDiameter(c),ratio=pipeInnerRatio(c);if(od===null||ratio===null)return null;

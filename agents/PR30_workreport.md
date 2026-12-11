@@ -7,7 +7,7 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | CM-A5 candidate based on 11198c7b5a29b36d6c93361aece21307cdbd6a1e; exact SHA is PR head carrying report |
+| Current HEAD | CM-A5 candidate based on 00445b3a269c27b3c33dd4eb47cc4e99e05d492a; exact SHA is PR head carrying report |
 | PR status | Draft OPEN |
 | Current stage | CM-A5 — penetration quantities, connected class consistency and terminal assembly |
 | Last completed stage | CM-A4 — exact 64e78fac Linux and Windows D-drive Chromium raw jobs passed; four workflows successful |
@@ -563,3 +563,6 @@ Prior quantity head aeed7a03 Linux runtime 149713701715 success. Terminal head 4
 
 ### CM-A5 fourth tranche — canonical native dispatcher and browser integration
 11198c7 raw Linux 149715791279 failed one native outlet test: OLET canonical record had no renderer geometry property, so workerGeometryType did not admit its physical mesh. Explicit OLET fitting export admission and honest available centerline/point fallback for OLET/LINE_BLANK, no invented geometry. Retain actual 12 source native mesh/reopen assertions. Add actual mounted catalogue UI for three outlet source types and three terminal blind sources, six native DXF reopen checks in the same browser run (12 journeys total). Blind native proof verifies source/closure persistence, unresolved profile warnings not suppressed; actual complete flange meshes not claimed. Final head execution pending. Stage1 frozen; Stage2 candidate/evidence update required. No merge.
+
+### CM-A5 native authority correction
+00445b3a raw Linux 149716615926 still failed one of 65 focused tests: existing native equipment validator removed valid PIPE/OLET peer descriptors. Extend same validator to actual authored pipe/branch pair, require host segment and route ownership, explicit profile, station fraction, peer references and rederive physical endpoints. Preserve stale and unrelated joint rejection; do not export a false unpierced host when declared joint becomes unresolved. Shared DXF radial segment policy for both sides. Actual validator executed 5/5 focused paired controls (valid, moved face, wrong owner, wrong station, missing peer). Added three stale native graph negative controls to actual-source test. Exact-head CI pending. No merge.
