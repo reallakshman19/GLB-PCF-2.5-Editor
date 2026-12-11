@@ -236,7 +236,7 @@ export function routeAttachmentToComponent(route,record,attachmentLookup){
   comp.geometry.pipeAxis=g.axis||null;
   comp.metadata.attachment=record.anchor;comp.metadata.ports=record.ports||null;comp.metadata.restraints=record.restraints||[];
   if(record.payload.assemblyId){comp.attributes['ASSEMBLY-ID']=record.payload.assemblyId;comp.attributes['ASSEMBLY-ROLE']=record.payload.assemblyRole;comp.metadata.assemblyId=record.payload.assemblyId;if(record.payload.assemblyKind)comp.attributes['ASSEMBLY-KIND']=record.payload.assemblyKind;}
-  if(record.payload.lineBlankMode)comp.attributes['LINE-BLANK-MODE']=record.payload.lineBlankMode;
+  if(record.payload.lineBlankMode){comp.attributes['LINE-BLANK-MODE']=record.payload.lineBlankMode;comp.attributes['ENGINEERING-FLOW-STATE']=record.payload.lineBlankMode==='CLOSED'?'ISOLATED':'OPEN';}
   if(record.payload.flangeMatingFace)comp.geometry.flangeMatingFace=record.payload.flangeMatingFace;
   if(record.type==='SUPPORT'){
     comp.attributes['SUPPORT-KIND']=record.payload.supportType||record.payload.subtype||'REST';

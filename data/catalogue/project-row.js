@@ -56,11 +56,13 @@ export function projectCatalogueRow(row,family,nominals,revision){
  if(component==='VALVE'){
   const face=r.endType==='BW'?['buttWeldLengthMm','faceToFaceMm']:r.facing==='RF'?['faceToFaceRfMm','faceToFaceMm']:r.facing==='RTJ'?['faceToFaceRtjMm','faceToFaceMm']:['faceToFaceMm'];
   r.faceToFaceMm=first(row,face);r.length=r.faceToFaceMm;
-  r.valveBoreMm=read(row,'boreMm');
+  r.valveBoreMm=first(row,['boreMm','innerDiaMm']);
+  if(r.endType==='WAFER')Object.assign(r,{waferOuterDiaMm:read(row,'outerDiaMm'),waferMinFlangeBoreMm:read(row,'matingFlangeBoreMm'),waferBoltCount:read(row,'boltCount'),waferBoltLengthMm:read(row,'boltLengthMm'),waferBoltDiaMm:read(row,'boltDiaMm')});
  }
  r.weight=component==='VALVE'?first(row,r.endType==='BW'?['buttWeldKg','weightKg']:['weightKg','rfRtjKg','waferKg'],'weights'):read(row,'weightKg','weights');
  // Record the actual source field selected, not a guessed column or grade.
  const fields={odMm:['odMm'],wallThicknessMm:['wallMm'],weightKgPerM:['weightKgPerM'],centerToEnd:['centerToEndMm'],runCenterToEnd:['centerToEndMm'],branchCenterToEnd:['branchCenterToEndMm'],branchOdMm:['branchOdMm'],flangeOdMm:['flangeOdMm'],flangeThicknessMm:['flangeThicknessMm'],flangeBoltCircleMm:['pcdMm'],flangeBoltCount:['boltCount'],flangeBoreMm:['boreMm'],flangeBoltHoleMm:['boltHoleMm'],valveBoreMm:['boreMm'],gasketOdMm:['outerDiaMm'],gasketBoreMm:['innerDiaMm'],gasketThicknessMm:['thicknessMm'],weight:component==='VALVE'?(r.endType==='BW'?['buttWeldKg','weightKg']:['weightKg','rfRtjKg','waferKg']):['weightKg']};
+ if(component==='VALVE'&&r.endType==='WAFER')Object.assign(fields,{valveBoreMm:['boreMm','innerDiaMm'],waferOuterDiaMm:['outerDiaMm'],waferMinFlangeBoreMm:['matingFlangeBoreMm'],waferBoltCount:['boltCount'],waferBoltLengthMm:['boltLengthMm'],waferBoltDiaMm:['boltDiaMm']});
  if(component==='LINE_BLANK')Object.assign(fields,{length:['thicknessMm'],lineBlankOdMm:['outerDiaMm'],lineBlankBoreMm:['innerDiaMm'],lineBlankThicknessMm:['thicknessMm'],lineBlankCentreMm:['centerToCenterMm'],lineBlankWebWidthMm:['webWidthMm'],lineBlankWebThicknessMm:['webThicknessMm']});
  if(component==='OLET')Object.assign(fields,{oletHeightMm:['heightAMm'],oletOdMm:['odMm'],oletHoleMm:['holeMm'],oletBoreMm:['innerBoreMm'],oletSocketDepthMm:['socketDepthMm'],oletSocketBoreMm:['socketBoreMm']});
  if(component==='REDUCER')Object.assign(fields,{odMm:['largeEndOdMm'],wallThicknessMm:['largeEndWallMm','largeEndWallThicknessMm','wallMm'],reducerSmallOdMm:['smallEndOdMm'],reducerSmallWallThicknessMm:['smallEndWallMm','smallEndWallThicknessMm'],length:['overallLengthMm']});

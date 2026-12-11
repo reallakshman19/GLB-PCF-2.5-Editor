@@ -2,6 +2,9 @@ import {applyClassCatalogueEdits,explicitOverride} from './catalogue-class-appli
 import {catalogueOccurrencePayload,isPinnedCatalogueRow} from './catalogue-authoring.js';
 import {prepareConnectedFittingReplacement} from './connected-fitting-replacement.js';
 import {prepareReducerReplacement} from './reducer-replacement-network.js';
+import {createEndpointLinkIndex,endpointLinkClosure} from './endpoint-link-index.js';
+import {routeDependencies} from './route-dependencies.js';
+import {effectivePipeSpecification} from './connected-pipe-specification.js';
 const safeTypes=new Set(['VALVE','FLANGE','TEE','REDUCER']);
 const dist=(a,b)=>a&&b?Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z):null;
 export function needsConnectedClassFit(route,entity,row){
@@ -13,6 +16,21 @@ export function needsConnectedClassFit(route,entity,row){
   return d!==null&&Number.isFinite(row.branchCenterToEnd)&&Math.abs(d-row.branchCenterToEnd)>1e-4;
  }
  return false;
+}
+export function classPortCompatibility(routes,connections,route,entity,row){
+ const map=new Map(routes.map(r=>[r.id,r])),index=createEndpointLinkIndex(connections),warnings=[];
+ for(const [role,node] of Object.entries(entity.ports||{})){
+  if(!['runIn','runOut','branch'].includes(role))continue;
+  const branch=role==='branch',small=entity.type==='REDUCER'&&role==='runOut',od=branch?row.branchOdMm:small?row.reducerSmallOdMm:row.odMm,wall=branch?row.branchWallThicknessMm:small?row.reducerSmallWallThicknessMm:row.wallThicknessMm;
+  for(const k of endpointLinkClosure(index,JSON.stringify([route.id,node]))){
+   const [rid,nid]=JSON.parse(k),r=map.get(rid);if(!r)continue;const deps=routeDependencies(r);
+   for(const sid of deps.incident.get(nid)||[]){const s=r.segments[deps.segments.get(sid)];if(s.kind&&s.kind!=='PIPE')continue;const p=effectivePipeSpecification(r,s);
+    if(od>0&&p.odMm>0&&Math.abs(od-p.odMm)>1e-6||wall>0&&p.wallThicknessMm>0&&Math.abs(wall-p.wallThicknessMm)>1e-6)return {compatible:false,warnings:['Known OD/wall mismatch at '+rid+'/'+sid]};
+    if(!(od>0&&wall>0&&p.odMm>0&&p.wallThicknessMm>0))warnings.push('Unknown OD/wall at '+rid+'/'+sid+'; dimensional compatibility unresolved');
+   }
+  }
+ }
+ return {compatible:true,warnings:[...new Set(warnings)]};
 }
 // Existing source assignment and physical network constraints remain the sole
 // authority; only assigned routes acquire a new class, not connected neighbours.
@@ -29,6 +47,9 @@ export function applyConnectedClassCatalogue(capture,assigned,edits){
   if(!e||!safeTypes.has(e.type)||e.type!==edit.component||!isPinnedCatalogueRow(edit.row,e.type)||e.payload?.assemblyId||e.fixed||e.locked||e.payload?.fixed||e.payload?.locked||(e.payload?.catalogueRecordId??null)!==edit.priorRecordId||retain&&explicitOverride(r,e)){
    warnings.push(label+': occurrence, override, assembly or fixed constraint retained');continue;
   }
+  const compatibility=classPortCompatibility([...routes.values()],capture.localConnections??connections,r,e,edit.row);
+  warnings.push(...compatibility.warnings.map(w=>label+': '+w));
+  if(!compatibility.compatible)continue;
   if(!needsConnectedClassFit(r,e,edit.row)){
    const v=applyClassCatalogueEdits(r,[edit],{retain});routes.set(r.id,v.route);warnings.push(...v.warnings);continue;
   }

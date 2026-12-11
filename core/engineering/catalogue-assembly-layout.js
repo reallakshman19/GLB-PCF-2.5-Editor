@@ -27,7 +27,7 @@ export function flangedAssemblyLayout({kind='FLANGED_VALVE',valve,flange,gasket,
   }
   if(row.component==='FLANGE')payload.flangeMatingFace=i===0?'EP2':'EP1';
   if(row.component==='LINE_BLANK'){
-   payload.lineBlankClockDeg=lineBlankClockDeg;payload.lineBlankMode='OPEN';
+   payload.lineBlankClockDeg=lineBlankClockDeg;payload.lineBlankMode=kind==='CLOSED_LINE_BLANK'?'CLOSED':'OPEN';
    payload.fittingRadialReference=radialReference(a,b,Math.abs((b.x-a.x)/L)<.9?{x:1,y:0,z:0}:{x:0,y:1,z:0});
    if(!(row.lineBlankOdMm>row.lineBlankBoreMm&&row.lineBlankBoreMm>0&&row.lineBlankCentreMm>row.lineBlankOdMm&&row.lineBlankWebWidthMm>0&&row.lineBlankWebWidthMm<row.lineBlankOdMm&&row.lineBlankWebThicknessMm>0&&row.lineBlankWebThicknessMm<=row.lineBlankThicknessMm))warnings.push(role+': unresolved figure-eight profile; retain installed face spacing');
   }
