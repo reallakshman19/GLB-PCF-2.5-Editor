@@ -1,4 +1,4 @@
-| Exact next action | Reconcile final exact CI, complete remaining CM09/10 integration then CM11; clash LAST; no merge |
+| Exact next action | Reconcile CM-A15 raw CI, then CM11 industrial scale; clash LAST; no merge |
 ## 0. PR Mission Control
 | Item | Current |
 |---|---|
@@ -7,11 +7,11 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | CM-A14 candidate carrying this report; parent 1c811de4 |
+| Current HEAD | CM-A15 candidate carrying this report; parent 980ac987 |
 | PR status | Draft OPEN |
-| Current stage | CM-A14 — integration corrections, CM09 source MTO, CM10 native provenance |
+| Current stage | CM-A15 — occurrence MTO and native quantity provenance |
 | Last completed stage | CM-A9 exact 5871dd9c Linux 964/964; raw Windows pending at observation |
-| Engineering status | Six direct quantity oracle comparisons passed; exact final Linux/Windows pending |
+| Engineering status | e0624d1 Linux 992/992 and Windows success; CM-A15 newest CI pending |
 | Exact next action | Reconcile CM-A10 exact jobs; complete mounted viewport and class routing witnesses, combined trim mesh and native clearance; no merge |
 ### Handover in 60 seconds
 CM-A14: prior exact 401e1a8 failed branch class override and absent array undo witness; fixes committed with actual equipment quantity integral, stock/installed/source mass and MTO CSV, native UXML current attributes. Added single-definition catalogue attribute ownership (different pipe and fittings cannot inherit host record/mass); three source-backed networks, 12 actual native formats/CSV and six provenance contrasts authored. Six independent installed shell volume tests executed, max absolute error 2.6e-14 m3 versus numerical oracle. IR CM-R02 Stage1 prepared, Stage2 held; no reviewer receipt. Exact final Linux/Windows pending; no merge, clash LAST.
@@ -632,3 +632,5 @@ CM-A14 native provenance: project line metadata may be inherited, but catalogue 
 
 
 CM-A15: new IR CM-R03 prepared first, source-first Stage1 https://docs.google.com/document/d/12JoldtPpYBEwBJsK97_cr6DJfbL2VONl6e7hoyoVfmc/edit and separate coordinator Stage2. Prior exact e0624d1 Linux 992/992; Windows raw 149782356108 actual 3 UI downloads, 18 LAFEA journeys, 9 branch journeys, 12 native exchanges. Production: opt-in worker-backed occurrence MTO CSV, same streaming projection/quantity kernel; trace source fields, identity, owner, material grade/spec/edition/form/condition/source. No per-occurrence copy on normal grouped report. Unresolved equipment openings keep stock but cannot claim complete installed quantity; local pipe definition binding prevents stale record/weight after local changes, material override invalidates inherited density/source. Three connected layouts x 4 quantity/count checks and source/unknown contrasts authored; latest CI pending. No merge; clash/clearance LAST.
+
+CM-A15 native continuity: quantity-status now emitted in component engineering attributes as well as metadata, prevents invalid partial installed quantities from regaining authority after native exchange. Six source/manual provenance contrasts upgraded to local selected definition edited in place, original ID must survive PCF/UXML/DXF; MTO occurrence export lineage checked. Actual mounted worker-backed occurrence CSV download and exact byte parity test authored; no execution claim yet. Prior e0624d1 full raw Windows job success established. No merge.
