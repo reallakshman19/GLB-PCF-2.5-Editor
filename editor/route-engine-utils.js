@@ -6,7 +6,7 @@ import {physicalGeometryFields} from '../core/engineering/physical-dimensions.js
 import {recordPosition} from './fixed-collection-change.js';
 import {cachedRouteMetrics} from './incremental-route-metrics.js';
 import {resolvePipeAttachment,createAttachmentLookup} from '../core/engineering/pipe-attachments.js';
-import {engineeringAttributes} from '../core/engineering/engineering-properties.js';
+import {engineeringAttributes,occurrenceCustom} from '../core/engineering/engineering-properties.js';
 import { createRouteNode, createRouteSegment } from './route-contract.js';
 import { applyDelta, clonePoint, normalizeAxisDelta, normalizePoint, pointsEqual } from './coordinate-normalizer.js';
 import { classifySegmentOrientation, routeNodeIndex, routeMetrics } from './route-metrics.js';
@@ -231,10 +231,10 @@ export function routeCornerToElbow(route, prevSeg, nextSeg, nodeIndex) {
   return { id: `route:${route.id}:elbow:${prevSeg.id}:${nextSeg.id}`, type: 'ELBOW', label: `ELBOW ${route.id}`, geometry: { origin: clonePoint(cornerNode), ep1: elbow.ep1, ep2: elbow.ep2, cp: elbow.cp, bp: null, bore, size: null }, attributes: { ...engineeringAttributes(route.spec), ...([nodeIndex[prevSeg.from],nodeIndex[prevSeg.to],nodeIndex[nextSeg.to]].some(elevationUnresolved)?{'ENGINEERING-ELEVATION-STATUS':'UNRESOLVED'}:{}), SOURCE: 'route-engine', ROUTE_ID: route.id, PREV_SEGMENT_ID: prevSeg.id, NEXT_SEGMENT_ID: nextSeg.id, 'PIPELINE-REFERENCE': route.spec?.pipeline || route.spec?.pipelineRef || 'ROUTE-AUTHORED' }, metadata: { source: { routeId: route.id, nodeId: prevSeg.to }, squareText: null, squarePos: null, circleText: null, circleCoord: null, warnings: [] } };
 }
 export function routeAttachmentToComponent(route,record,attachmentLookup){
-  const lookup=attachmentLookup||createAttachmentLookup(route),g=resolvePipeAttachment(route,record,lookup),host=record.anchor&&lookup.segments.get(record.anchor.segmentId),datumNodes=record.ports?Object.values(record.ports).map(id=>lookup.nodes.get(id)):host?[lookup.nodes.get(host.from),lookup.nodes.get(host.to)]:[record.lastPoint],p={...route.spec,...record.payload,...record.properties,custom:{...route.spec?.custom,...record.payload?.custom,...record.properties?.custom},point:g.origin,ep1:g.ep1,ep2:g.ep2,cp:g.cp,bp:g.bp,routeId:route.id};
+  const lookup=attachmentLookup||createAttachmentLookup(route),g=resolvePipeAttachment(route,record,lookup),host=record.anchor&&lookup.segments.get(record.anchor.segmentId),datumNodes=record.ports?Object.values(record.ports).map(id=>lookup.nodes.get(id)):host?[lookup.nodes.get(host.from),lookup.nodes.get(host.to)]:[record.lastPoint],p={...route.spec,...record.payload,...record.properties,custom:occurrenceCustom(route.spec,{...record.payload,...record.properties,custom:{...record.payload?.custom,...record.properties?.custom}},false),point:g.origin,ep1:g.ep1,ep2:g.ep2,cp:g.cp,bp:g.bp,routeId:route.id};
   if(!Object.hasOwn(record.payload||{},'dryMassKg')&&!Object.hasOwn(record.properties||{},'dryMassKg'))delete p.dryMassKg;
   const comp=normalizeInlineComponent(p,{model:{routes:[route]},selection:{activeRouteId:route.id}});
-  comp.attributes={...comp.attributes,...engineeringAttributes(route.spec,{...record.payload,...record.properties}),ENGINEERING_ATTACHMENT_ID:record.id,...(datumNodes.some(elevationUnresolved)?{'ENGINEERING-ELEVATION-STATUS':'UNRESOLVED'}:{})};
+  comp.attributes={...comp.attributes,...engineeringAttributes(route.spec,{...record.payload,...record.properties,custom:{...record.payload?.custom,...record.properties?.custom}},{inheritCatalogue:false}),ENGINEERING_ATTACHMENT_ID:record.id,...(datumNodes.some(elevationUnresolved)?{'ENGINEERING-ELEVATION-STATUS':'UNRESOLVED'}:{})};
   comp.geometry.pipeAxis=g.axis||null;
   if(record.type==='OLET'&&record.payload?.outletProfile){if(g.equipmentJoint)comp.geometry.equipmentJoint=g.equipmentJoint;else delete comp.geometry.equipmentJoint;comp.attributes['ENGINEERING-HOST-SEGMENT']=record.anchor?.segmentId??'';comp.attributes['ENGINEERING-HOST-STATION-FRACTION']=record.anchor?.fraction??'';comp.attributes['ENGINEERING-OUTLET-PROFILE']=record.payload.outletProfile;}
   comp.metadata.attachment=record.anchor;comp.metadata.ports=record.ports||null;comp.metadata.restraints=record.restraints||[];

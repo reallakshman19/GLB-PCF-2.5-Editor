@@ -1,4 +1,4 @@
-| Exact next action | Reconcile final exact Linux/Windows, then CM09 integrated MTO; clash/clearance LAST; no merge |ngineering status | CM-A13 six independent oblique cases passed; new exact-head full CI pending |nux 985/985, Windows raw success including 18 LAFEA and 6 branch journeys |nt stage | CM-A13 — shared physical opening export authority, source aliases and actual cross-app file |nt HEAD | CM-A13 candidate, exact PR head carrying this report; parent 89e0666 |nsolidation and designer UX
+| Exact next action | Reconcile final exact CI, complete remaining CM09/10 integration then CM11; clash LAST; no merge |
 ## 0. PR Mission Control
 | Item | Current |
 |---|---|
@@ -7,13 +7,15 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | CM-A10 candidate based on 5871dd9c1e4f1f056836dceb999045e20fe5825d; exact SHA is PR head carrying report |
+| Current HEAD | CM-A14 candidate carrying this report; parent 1c811de4 |
 | PR status | Draft OPEN |
-| Current stage | CM-A11 — physical multi-opening shell, local LAFEA and branch source |
+| Current stage | CM-A14 — integration corrections, CM09 source MTO, CM10 native provenance |
 | Last completed stage | CM-A9 exact 5871dd9c Linux 964/964; raw Windows pending at observation |
-| Engineering status | Exact 0d1387c focused 113/114; source-backed branch selection test corrected; cross-app OCCT authored |
+| Engineering status | Six direct quantity oracle comparisons passed; exact final Linux/Windows pending |
 | Exact next action | Reconcile CM-A10 exact jobs; complete mounted viewport and class routing witnesses, combined trim mesh and native clearance; no merge |
 ### Handover in 60 seconds
+CM-A14: prior exact 401e1a8 failed branch class override and absent array undo witness; fixes committed with actual equipment quantity integral, stock/installed/source mass and MTO CSV, native UXML current attributes. Added single-definition catalogue attribute ownership (different pipe and fittings cannot inherit host record/mass); three source-backed networks, 12 actual native formats/CSV and six provenance contrasts authored. Six independent installed shell volume tests executed, max absolute error 2.6e-14 m3 versus numerical oracle. IR CM-R02 Stage1 prepared, Stage2 held; no reviewer receipt. Exact final Linux/Windows pending; no merge, clash LAST.
+
 Current CM-A13: exact CM-A12 3661f08 Linux 985/985 and D-drive Windows job 149773907004 success: actual 12 nozzle BRep reconstructions, six radial and three pipe volume checks, 18 import/edit/undo/redo/reopen journeys, six class source preview/commit journeys. New source-backed DN/NPS aliases and six independent oblique volume witnesses (max error 0.016883%, manifold), same DXF accepted opening set in LAFEA, live scope/warnings and actual file download. Final new tests use actual 3 DXF downloads as LAFEA input, 9 branch mounted journeys and six class-managed source transitions. Highest-risk remaining: exact final runtime, provenance on arbitrary target edits, very near-degenerate lane triangles. No clash development, no merge. Next complete remaining runtime regressions and CM09 MTO production.
 
 Current CM-A9: opt-in coupled group relief and mixed explicit source batch, class-aware terminal queries, selectable ISO drag plane in linked canvas and selected span. CM-A8 exact 958/958 Linux and raw Windows passed. CM-A9 first head Linux passed. Final head adds bounded free/inlet/centre/outlet candidates and actual two-sided spool cases, known mixed fitting port compatibility and six linked view pointer journeys. Full class-driven assembly selection, mixed industrial loops and direct main 3D canvas handles still open. Highest risk: physical feasibility of mixed constraints and unresolved manufacturer dimensions. Next verify final exact runtime and continue production. Historical handovers below.
@@ -625,3 +627,5 @@ CM-A13 continuation: raw CM-A12 Windows job 149773907004 completed success (CM_A
 
 
 CM-A14 / CM09 / CM10 checkpoint. IR CM-R02 prepared before coding: Stage1 https://docs.google.com/document/d/1ov_AKmaLJJTKzYu8rU-z_UTQXtZvIECwKwtc8v2g9d4/edit ; Stage2 coordinator held separately (Owner release). 401e1a8 Linux failed class branch override; host-level schedule must not override explicitly class-managed distinct nominal branch. Correct scoped logic, preserve genuine local overrides. Windows undo test assumed empty engineering array exists; corrected absent array semantics, not reduced assertion. LAFEA file handoff skipped in failed prior run, remains pending. CM09 uses existing inventory worker and shared cylindrical intersection quantity kernel extended to equipment shells/nozzles and oblique geometry, raw stock volume separate from installed, source-backed pipe stock mass separate from modeled/dry mass, material grouping now retains grade/spec/form. Actual six independent volume comparisons executed directly (production source functions with imported pure functions evaluated); full Node suite pending. CM10 shared source-traced MTO CSV serializer and current UXML engineering attributes projection, no new native format engine. Authored 12 quantitative cases (6 shell, 3 source pipe, 3 unknown) and MTO CSV parity. Native 12 exchange/6 provenance contrasts not yet completed. No merge; integrated clash/clearance LAST.
+
+CM-A14 native provenance: project line metadata may be inherited, but catalogue custom source record, revision, field trace and mass belong to one definition. Scoped custom merge stops unrelated host fields reaching fittings and local changed pipe spans; actual local explicit source custom remains. Three actual source record tests and 12 browser PCF/UXML/DXF/MTO exchanges across 3 networks with six source/manual provenance contrasts authored. Latest CI pending; no assertion of executed native exchange.
