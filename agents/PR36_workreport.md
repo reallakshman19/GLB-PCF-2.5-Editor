@@ -7,12 +7,12 @@
 | PR | [#36](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/pull/36) |
 | Branch | feat/aa3-3d-edit-port |
 | Base | 3f52f710d32ba9e997030a404fde37b298f2e439 |
-| Current HEAD | This Stage 2 commit; preceding tested candidate 9660549ad28542ca3ba144303c43d9e9ed5936a1 |
+| Current HEAD | R02 follow-up commit; previous tested candidate 0f09d1226214cea0edc14f8cee3ffea584a33eb7 |
 | PR status | Draft, open, unmerged |
 | Current stage | Stage 2 – PR created; integrated verification |
 | Last completed stage | Initial production coding |
 | Engineering status | IMPLEMENTED in part; verification in progress |
-| Exact next action | Read latest CI native/browser logs; then close object snapping and connected authoring parity gaps |
+| Exact next action | Read R02 native/engineering/browser results; repair observed defects and finish 7-family connected editing |
 
 Handover in 60 seconds: 3D Edit uses existing canvas and native session. Initial native command run passed 7/7 (run 48840912565). New candidate includes route entry points, 30 transactions, 10k entity and three existing DXF browser checks; not yet executed. Highest risk is actual browser drag/picking and arbitrary-axis save representation. Reconcile exact source/target capabilities; no merge.
 
@@ -26,7 +26,7 @@ Live 2D/3D geometry in both workspaces; edits use source command history. Preser
 | 3DE-02 editing interaction | P0 | IMPLEMENTED | 2 | six handles, grid/numeric/keyboard, preview; object snap parity pending |
 | 3DE-03 native transforms | P0 | VALIDATED (subset) | 2 | 7/7 initial native tests; additional native representation cases pending |
 | 3DE-04 engineering controls | P1 | IMPLEMENTED (entry points) | 2 | existing route/endpoint/catalogue commands; full parity pending |
-| 3DE-05 integrated validation | P0 | IN_PROGRESS | 2 | initial native tests; final CI/browser and scale pending |
+| 3DE-05 integrated validation | P0 | IN_PROGRESS | 2 | R01 9/9, 10k transaction baseline; R02 exact candidate pending |
 
 ## 3. Engineering Item Register
 | ID | Type | Priority | Status | Summary | Current PR? |
@@ -46,3 +46,5 @@ Roadmap: https://docs.google.com/document/d/1KK-FnodGym0i9_9wZ1Qsx8pCRHeE_KV30wX
 
 ## R02 execution update
 R01 9/9 focused native tests passed, including 30 transactions and 10,000 entities: load 316.23 ms/edit 21.23 ms. Windows Chromium step success reported, full logs unavailable while running. R02 production: indexed six source features in WCS, configured aperture and release, stable AA3-style priority and hysteresis, native spatial polyline/mesh and un-attributed INSERT rotation, route endpoint intent reused by real editor. 15 native tests and three route transaction tests added; execution pending. RISK-005: attributed INSERT and 2D legacy POLYLINE require source-specific rotation; IMP-003: complete feature snapping on expanded block children and exact nearest/intersections; IMP-004: route fitting UI parity and large model browser performance still open.
+
+R02 follow-up: tilted INSERT WCS move/copy fixed, gizmo rescaled on camera change without rebuilding geometry, model reload retains 3D mode, actual pointer drag+snap journey added. RISK-006: final browser run pending. 16 new native cases and three route cases; no full connected fitting parity claim.

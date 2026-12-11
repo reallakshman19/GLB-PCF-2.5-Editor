@@ -39,7 +39,18 @@ export async function runThreeEditBrowser(context,address){
     assert.ok(after.primitives>0,'empty projection '+name);await trigger.click();
     observations.push({name,entities:after.ids.length,primitives:after.primitives,switchMs:performance.now()-t});
   }
+  // Real pointer drag through the six-handle gizmo; exact endpoint snap in original WCS.
+  await load(fixture.replace('0\nCIRCLE\n5\nB\n8\n0\n10\n0\n20\n20\n30\n0\n40\n10','0\nLINE\n5\nB\n8\n0\n10\n200\n20\n0\n30\n10\n11\n250\n21\n0\n31\n10'),'snap-journey.dxf');
+  await trigger.click();await panel.waitFor();
+  await page.evaluate(()=>{const shell=window.__viewerShell,s=shell.getCadSession(),e=s.document.entities[0];shell.selectComponent({sourceEntityId:e.id,id:e.id,type:e.type});});
+  await panel.getByLabel('Gizmo anchor').selectOption('First endpoint');
+  await panel.getByLabel('Object snap aperture (px, optional)',{exact:true}).fill('20');
+  await panel.getByRole('button',{name:'Move gizmo',exact:true}).click();
+  const drag=await page.evaluate(()=>{const r=window.__viewerShell.renderer,T=r.getThree(),canvas=r._renderer.domElement,box=canvas.getBoundingClientRect(),group=r._cadOverlayRoot.children.find(g=>g.name==='AA3-style CAD translation gizmo');group.updateMatrixWorld(true);const cone=group.children[0].cone,tip=cone.getWorldPosition(new T.Vector3());const project=p=>{const v=p.clone().project(r._camera);return {x:box.left+(v.x+1)*box.width/2,y:box.top+(1-v.y)*box.height/2};};return {a:project(tip),b:project(tip.clone().add(new T.Vector3(200,0,0)))};});
+  await page.mouse.move(drag.a.x,drag.a.y);await page.mouse.down();await page.mouse.move(drag.b.x,drag.b.y,{steps:12});await page.mouse.up();
+  assert.equal((await geometry()).start.x,0,'drag preview mutated source');
+  await panel.getByRole('button',{name:'Apply',exact:true}).click();assert.ok(Math.abs((await geometry()).start.x-200)<1e-6,'object snap missed endpoint');
   assert.deepEqual(errors,[]);
-  return {previewNonMutating:true,writeback:true,undoRedo:true,roundtrip:true,switches:20,switchingMs,realDrawings:observations,errors};
+  return {objectSnapDrag:true,previewNonMutating:true,writeback:true,undoRedo:true,roundtrip:true,switches:20,switchingMs,realDrawings:observations,errors};
  }finally{await page.close();}
 }

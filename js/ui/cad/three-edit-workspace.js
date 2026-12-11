@@ -83,7 +83,7 @@ export function attachThreeEditWorkspace({toolbar,stage,renderer,session,getMode
     try{const result=session.executeCommand(command);clearPreview();refreshNative(result);sync();gizmo.refresh();say('Applied to original DXF document','ok');}
     finally{busy=false;}
   }
-  function selectedAnchor(){const mode=anchorMode.value;if(mode==='Selection centre')return null;const id=session.selectionManager?.getIds()[0],e=session.getEntity(id);let rows=[];try{rows=spatialSnapFeatures(e);}catch{return null;}const kind=mode==='Insertion point'?'INSERT':'END',points=rows.filter(r=>r.kind===kind);return (mode==='Last endpoint'?points.at(-1):points[0])?.point??null;}
+  function selectedAnchor(){const mode=anchorMode.value;if(mode==='Selection centre')return null;const id=session.selectionManager?.getIds()[0],e=session.getEntity(id);let rows=[];try{rows=spatialSnapFeatures(e);}catch{return null;}const kind=mode==='Insertion point'?'INSERT':'END',points=rows.filter(r=>r.kind===kind);const point=(mode==='Last endpoint'?points.at(-1):points[0])?.point;if(!point){say('Selected entity has no '+mode.toLowerCase()+'; choose a supported gizmo anchor. Using selection centre.');}return point??null;}
   function resolveSnap(d,drag){
     if(!objectSnap.value.trim())return null;
     const px=readNumber(objectSnap.value,'snap aperture'),releasePx=releaseSnap.value.trim()?readNumber(releaseSnap.value,'release aperture'):px;
@@ -95,7 +95,7 @@ export function attachThreeEditWorkspace({toolbar,stage,renderer,session,getMode
     const result=snapIndex.resolve({point:p,anchor:drag.anchor,lock:drag.mode,acquire:px*units,release:releasePx*units,activeId:drag.activeId,exclude:session.selectionManager.getIds(),kinds:snapKind.value==='All'?undefined:[snapKind.value],project,maxPx:px});
     return {...result,delta:result.candidate?Object.fromEntries(['x','y','z'].map(k=>[k,result.candidate.point[k]-drag.anchor[k]])):null};
   }
-  const gizmo=attachNativeGizmo({stage,renderer,session,getAnchor:selectedAnchor,resolveSnap:(d,drag)=>{try{return resolveSnap(d,drag);}catch(e){say(e.message,'error');return null;}},isActive:()=>opened&&gizmoEnabled&&op.value==='move',onDelta:(d,mode,candidate)=>{try{lock.value=mode;const constrained=constrainedDelta(d,mode,candidate||grid.value.trim()===''?null:grid.value);for(const k of Object.keys(delta))delta[k].value=String(constrained[k]);prepare({kind:'move',delta:constrained});if(candidate)say('Snap '+candidate.kind+' · '+candidate.entityId+' — Apply to commit');}catch(e){say(e.message,'error');}},onCancel:()=>clearPreview()});
+  const gizmo=attachNativeGizmo({stage,renderer,session,getAnchor:selectedAnchor,resolveSnap:(d,drag)=>{try{return resolveSnap(d,drag);}catch(e){say(e.message,'error');return null;}},isActive:()=>opened&&gizmoEnabled&&op.value==='move',onDelta:(d,mode,candidate)=>{try{lock.value=mode;const constrained=constrainedDelta(d,mode,candidate||grid.value.trim()===''?null:grid.value);for(const k of Object.keys(delta))delta[k].value=String(constrained[k]);prepare({kind:'move',delta:constrained});if(candidate)say('Snap '+candidate.kind+' · '+candidate.entityId+' — Apply to commit');}catch(e){say(e.message,'error');}},onCancel:()=>{clearPreview();say('Drag cancelled; native geometry retained');}});
   const gizmoToggle=button(native,'Move gizmo',()=>{gizmoEnabled=!gizmoEnabled;op.value='move';updateOperation();gizmoToggle.setAttribute('aria-pressed',String(gizmoEnabled));clearPreview();gizmo.refresh();});
   gizmoToggle.setAttribute('aria-pressed','false');
   op.addEventListener('change',()=>gizmo.refresh());anchorMode.addEventListener('change',()=>gizmo.refresh());
@@ -113,7 +113,7 @@ export function attachThreeEditWorkspace({toolbar,stage,renderer,session,getMode
   button(actions,'Undo',safely(()=>{clearPreview();return undo();}));button(actions,'Redo',safely(()=>{clearPreview();return redo();}));button(actions,'Save DXF',safely(()=>save()));
   panel.append(heading,views,info,native,engineering,actions,message);
   const unsub=session.subscribe(({reason})=>{if(!opened)return;clearPreview();snapIndex=null;if(reason==='load'||reason==='clear'){listenSelection();gizmo.refresh();}sync();});
-  const onSelection=()=>{sync();if(opened&&getMode()!=='3d')close();};on('component-selected',onSelection);on('model-loaded',onSelection);
+  const onSelection=()=>sync();const onModel=()=>{if(opened&&getMode()!=='3d'){setMode('3d');setView('iso-ne');}sync();if(opened)gizmo.refresh();};on('component-selected',onSelection);on('model-loaded',onModel);
   const keyHandler=ev=>{
     if(!opened||ev.defaultPrevented||isTopologyEditTextControl(ev.target)||ev.ctrlKey||ev.metaKey||ev.altKey)return;
     if(ev.key==='Escape'&&prepared){ev.preventDefault();ev.stopImmediatePropagation();clearPreview();say('Preview cancelled');return;}
@@ -123,5 +123,5 @@ export function attachThreeEditWorkspace({toolbar,stage,renderer,session,getMode
   };
   doc.addEventListener('keydown',keyHandler,true);
   const stop=e=>e.stopPropagation();for(const name of ['pointerdown','pointerup','click','wheel','keydown'])panel.addEventListener(name,stop);
-  return ()=>{opened=false;clearPreview();gizmo.destroy();unsub();unsubscribeSelection?.();off('component-selected',onSelection);off('model-loaded',onSelection);doc.removeEventListener('keydown',keyHandler,true);trigger.remove();panel.remove();style.remove();};
+  return ()=>{opened=false;clearPreview();gizmo.destroy();unsub();unsubscribeSelection?.();off('component-selected',onSelection);off('model-loaded',onModel);doc.removeEventListener('keydown',keyHandler,true);trigger.remove();panel.remove();style.remove();};
 }

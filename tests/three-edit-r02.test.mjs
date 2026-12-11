@@ -34,7 +34,7 @@ for(const [name,source,points,block] of [
  s.undo();points(s.document.entities[0]).forEach((v,i)=>near(v,old[i]));
 });
 test('six exact WCS feature kinds including tilted conic and bulged curve',()=>{
- const s=session([line('A',0,5),raw('CIRCLE',[10,0,20,0,30,2,40,5,210,0,220,1,230,0],'C'),raw('LWPOLYLINE',[90,2,70,0,10,0,20,0,42,1,10,10,20,0],'P'),raw('INSERT',[2,'BLK',10,1,20,2,30,3],'I')],blocks);
+ const s=session([line('A',0,5),raw('CIRCLE',[10,0,20,0,30,2,40,5,210,0,220,1,230,0],'C'),raw('LWPOLYLINE',[90,2,70,0,10,0,20,0,42,1,10,10,20,0],'D'),raw('INSERT',[2,'BLK',10,1,20,2,30,3],'E')],blocks);
  const rows=s.document.entities.flatMap(spatialSnapFeatures);
  assert.deepEqual([...new Set(rows.map(r=>r.kind))].sort(),['CEN','END','INSERT','MID','QUAD','VERTEX']);
  const center=rows.find(r=>r.kind==='CEN'&&r.entityId===s.document.entities[1].id);near(center.point,p(0,2,0));
@@ -55,4 +55,13 @@ test('10k entity snap index queries bound corridor and retain brute-force result
   near(q.candidate.point,point);visited=Math.max(visited,q.visited);
  }
  const queryMs=performance.now()-start;assert.ok(visited<10);console.log('3DE_SNAP_SCALE '+JSON.stringify({entities:10000,features:idx.featureCount,buildMs,queries:1000,queryMs,maxVisited:visited}));
+});
+
+test('tilted INSERT remains editable by original MOVE and COPY commands in WCS',()=>{
+ const s=session([insert],blocks),id=s.document.entities[0].id;rot(s,p(1,0,0),90);
+ const world=e=>affinePoint(e.geometry.insertionPoint,ocsAffine(e.geometry.extrusion)),old=world(s.getEntity(id));
+ s.executeCommand(makeNativeCommand([id],{kind:'move',delta:p(3,5,7)}));near(world(s.getEntity(id)),p(old.x+3,old.y+5,old.z+7));
+ s.executeCommand(makeNativeCommand([id],{kind:'copy',delta:p(10,20,30)}));const rows=s.document.entities.filter(e=>e.type==='INSERT');assert.equal(rows.length,2);
+ near(world(rows[1]),p(old.x+13,old.y+25,old.z+37));assert.deepEqual(rows[1].geometry.scale,{x:2,y:3,z:4});
+ near(world(reopen(s)),p(old.x+3,old.y+5,old.z+7));
 });

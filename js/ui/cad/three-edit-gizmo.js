@@ -9,7 +9,7 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
   group.name='AA3-style CAD translation gizmo';
   function disposeChildren(){for(const c of [...group.children]){group.remove(c);c.traverse(o=>{o.geometry?.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])m?.dispose();});}}
   function release(){if(drag&&canvas.hasPointerCapture?.(drag.id))canvas.releasePointerCapture(drag.id);drag=null;}
-  function hide(){release();disposeChildren();if(attached){renderer.removeOverlayGroup(group);attached=false;}renderer.renderNow();}
+  function hide(){release();disposeChildren();group.scale.setScalar(1);if(attached){renderer.removeOverlayGroup(group);attached=false;}renderer.renderNow();}
   function refresh(){
     hide();if(!isActive()||!session.hasDocument())return;
     const ids=new Set(session.selectionManager?.getIds()||[]);if(!ids.size)return;
@@ -19,14 +19,14 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
     const picked=getAnchor?.();const anchor=picked?new T.Vector3(picked.x,picked.y,picked.z):box.getCenter(new T.Vector3()),camera=renderer._camera;
     const height=camera.isOrthographicCamera?Math.abs(camera.top-camera.bottom)/camera.zoom:2*camera.position.distanceTo(anchor)*Math.tan(camera.getEffectiveFOV()*Math.PI/360);
     const size=height*96/Math.max(canvas.clientHeight,1);if(!Number.isFinite(size)||size<=0)return;
-    group.position.copy(anchor);worldSize=size;
+    group.position.copy(anchor);worldSize=size;group.scale.setScalar(size);
     for(const mode of MODES){
       let handle;
       if(mode.length===1){
-        handle=new T.ArrowHelper(axes[mode],new T.Vector3(),size,COLORS[mode],size*.22,size*.12);
+        handle=new T.ArrowHelper(axes[mode],new T.Vector3(),1,COLORS[mode],.22,.12);
       }else{
-        const a=axes[mode[0]],b=axes[mode[1]],p=a.clone().multiplyScalar(size*.24).addScaledVector(b,size*.24);
-        handle=new T.Mesh(new T.PlaneGeometry(size*.26,size*.26),new T.MeshBasicMaterial({color:COLORS[mode],side:T.DoubleSide,transparent:true,opacity:.5,depthTest:false}));
+        const a=axes[mode[0]],b=axes[mode[1]],p=a.clone().multiplyScalar(.24).addScaledVector(b,.24);
+        handle=new T.Mesh(new T.PlaneGeometry(.26,.26),new T.MeshBasicMaterial({color:COLORS[mode],side:T.DoubleSide,transparent:true,opacity:.5,depthTest:false}));
         handle.position.copy(p);handle.quaternion.setFromUnitVectors(axes.Z,a.clone().cross(b).normalize());
       }
       handle.traverse(o=>{o.userData.threeEditHandle=mode;if(o.material)o.material.depthTest=false;o.renderOrder=1000;});
@@ -34,6 +34,8 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
     }
     renderer.addOverlayGroup(group,{cadOnly:true});attached=true;renderer.renderNow();
   }
+  function rescale(){if(!attached||drag)return;const c=renderer._camera,depth=group.position.clone().sub(c.position).dot(c.getWorldDirection(new T.Vector3()));const h=c.isOrthographicCamera?Math.abs(c.top-c.bottom)/c.zoom:2*Math.max(depth,1e-9)*Math.tan(c.getEffectiveFOV()*Math.PI/360),size=h*96/Math.max(canvas.clientHeight,1);if(Number.isFinite(size)&&size>0){worldSize=size;group.scale.setScalar(size);renderer.invalidatePresentation();}}
+  renderer._controls.addEventListener('change',rescale);
   function context(ev){
     const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return false;
     renderer._camera.updateMatrixWorld(true);ray.setFromCamera({x:(ev.clientX-r.left)/r.width*2-1,y:1-(ev.clientY-r.top)/r.height*2},renderer._camera);return true;
@@ -65,5 +67,5 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
   function up(ev){if(!drag||drag.id!==ev.pointerId)return;move(ev);release();}
   function cancel(ev){if(!drag||drag.id!==ev.pointerId)return;mark(ev);release();onCancel();}
   for(const [name,fn] of [['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',cancel]])stage.addEventListener(name,fn,true);
-  return {refresh,hide,destroy(){hide();for(const [name,fn] of [['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',cancel]])stage.removeEventListener(name,fn,true);}};
+  return {refresh,hide,destroy(){renderer._controls.removeEventListener('change',rescale);hide();for(const [name,fn] of [['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',cancel]])stage.removeEventListener(name,fn,true);}};
 }

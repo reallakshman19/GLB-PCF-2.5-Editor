@@ -9,3 +9,9 @@ export function rotateInsertOccurrence(e,m){
   g.insertionPoint=inverseOcsPoint(affinePoint(affinePoint(g.insertionPoint,old),m),next);
   g.extrusion=normal;g.rotation=((Math.atan2(local.y,local.x)*180/Math.PI)%360+360)%360;
 }
+
+/** MOVE/COPY deltas are WCS; INSERT anchor is stored in OCS. */
+export function translateInsertOccurrence(e,dx,dy,dz){
+ const g=e.geometry,delta=inverseOcsPoint({x:dx,y:dy,z:dz},ocsAffine(g.extrusion));
+ g.insertionPoint={x:g.insertionPoint.x+delta.x,y:g.insertionPoint.y+delta.y,z:(g.insertionPoint.z??0)+delta.z};
+}
