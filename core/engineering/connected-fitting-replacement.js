@@ -12,7 +12,7 @@ const sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z}),add=(a,b)=>({x:a.x+b.x,y:a.y+
 const protectedItem=e=>!!(e?.fixed||e?.locked||e?.payload?.fixed||e?.payload?.locked||/SUPPORT|ANCHOR|NOZZLE|EQUIPMENT/i.test(e?.type||''));
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
 export function compatibleFittingPortTopology(old,target){
- if(!old?.ports?.runIn||!old.ports.runOut||old.closure||old.fixed||old.locked||old.payload?.fixed||old.payload?.locked)return false;
+ if(!old?.ports?.runIn||!old.ports.runOut||old.closure||old.payload?.assemblyId||old.fixed||old.locked||old.payload?.fixed||old.payload?.locked)return false;
  if(old.type==='TEE'||target==='TEE')return old.type==='TEE'&&target==='TEE'&&Boolean(old.ports.branch);
  return ['VALVE','FLANGE'].includes(old.type)&&['VALVE','FLANGE'].includes(target)&&!old.ports.branch;
 }
