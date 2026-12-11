@@ -51,7 +51,9 @@ export class EngineeringInventory{
  updateRouteDelta(delta){const before=this.routes.get(delta.id);if(!before)throw Error('Missing inventory route for delta');this.updateRoute(applyRouteRecordDelta(before,delta));}
  removeRoute(id){this.apply('route:'+id,null);this.routes.delete(id);this.supportGroups.delete('route:'+id);}
  updateInline(components){const supports=new Map();this.inlineComponents=projectEquipmentJoints(components);this.apply('inline',this.contribution(this.inlineComponents,supports));this.supportGroups.set('inline',supports);}
- *occurrences(){for(const route of this.routes.values())yield* inventoryOccurrenceRows(streamRouteComponents(route),'route:'+route.id);yield* inventoryOccurrenceRows(this.inlineComponents,'inline');}
+ setRouteOrder(ids){if(ids.length!==this.routes.size||new Set(ids).size!==ids.length||ids.some(id=>!this.routes.has(id)))throw Error('Inventory route order mismatch');this.routes=new Map(ids.map(id=>[id,this.routes.get(id)]));}
+ *occurrenceSources(){for(const route of this.routes.values()){const key='route:'+route.id;yield {key,identity:route,rows:()=>inventoryOccurrenceRows(streamRouteComponents(route),key)};}const components=this.inlineComponents;yield {key:'inline',identity:components,rows:()=>inventoryOccurrenceRows(components,'inline')};}
+ *occurrences(){for(const source of this.occurrenceSources())yield* source.rows();}
  result({includeOccurrences=false}={}){
   // Preserve the existing nominal summary contract while exposing a second,
   // non-overlapping physical breakdown for engineering MTO and CSV.

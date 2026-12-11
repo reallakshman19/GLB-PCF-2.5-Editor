@@ -19,11 +19,11 @@ export class EngineeringInventoryClient{
  }
  async run(snapshot,{includeOccurrences=false,occurrenceCsv=false,signal}={}){
   if(this.closed)throw Error('Inventory closed');if(signal?.aborted)throw new DOMException('Inventory export cancelled','AbortError');
-  const chunkRows=this.settings?.get().inventoryCsvChunkRows??RUNTIME_SETTINGS.inventoryCsvChunkRows.initial;
+  const chunkRows=this.settings?.get().inventoryCsvChunkRows??RUNTIME_SETTINGS.inventoryCsvChunkRows.initial,cacheMiB=this.settings?.get().inventoryOccurrenceCacheMiB??RUNTIME_SETTINGS.inventoryOccurrenceCacheMiB.initial;
   const next=new Map(snapshot.routes.map(r=>[r.id,r]));
   const changed=[...next.values()].filter(r=>this.routes.get(r.id)!==r),routes=[],deltas=[];
   for(const route of changed){const before=this.routes.get(route.id);if(this.service==='inventory'&&(localRouteChange(before,route)||routeAppendChange(before,route)))deltas.push(routeRecordDelta(before,route));else routes.push(route);}
-  const removed=[...this.routes.keys()].filter(id=>!next.has(id));
+  const removed=[...this.routes.keys()].filter(id=>!next.has(id)),order=[...next.keys()],oldOrder=[...this.routes.keys()],routeOrder=order.length!==oldOrder.length||order.some((id,i)=>id!==oldOrder[i])?order:undefined;
   try{
    const limit=this.settings?.get().inventoryBatchRecords??20000,batches=[];let group=[],records=0;
    // Initial transfers are sliced on whole route boundaries. A single long
@@ -35,7 +35,7 @@ export class EngineeringInventoryClient{
    }else batches.push(routes);
    let result,revision=this.revision;
    for(let i=0;i<batches.length;i++){
-    const first=i===0,last=i===batches.length-1,message={id:++this.seq,baseRevision:revision,revision:revision+1,includeOccurrences:last&&includeOccurrences,occurrenceCsv:last&&occurrenceCsv,chunkRows,routes:batches[i],deltas:last?deltas:[],removed:first?removed:[],inline:last&&this.inline!==snapshot.components?snapshot.components:undefined,connections:last&&this.connections!==snapshot.connections?snapshot.connections:undefined};
+    const first=i===0,last=i===batches.length-1,message={id:++this.seq,baseRevision:revision,revision:revision+1,includeOccurrences:last&&includeOccurrences,occurrenceCsv:last&&occurrenceCsv,chunkRows,cacheLimitBytes:cacheMiB*1048576,routeOrder:last?routeOrder:undefined,routes:batches[i],deltas:last?deltas:[],removed:first?removed:[],inline:last&&this.inline!==snapshot.components?snapshot.components:undefined,connections:last&&this.connections!==snapshot.connections?snapshot.connections:undefined};
     result=await this.dispatch(message,signal);revision=message.revision;
    }
    this.routes=next;this.inline=snapshot.components;this.connections=snapshot.connections;this.revision=revision;

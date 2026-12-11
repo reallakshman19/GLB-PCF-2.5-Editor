@@ -106,3 +106,15 @@ test('CM11 selection delta preserves exact changed membership',()=>{assert.deepE
 
 import {serializeEngineeringPcfFile} from '../formats/engineering/export-pcf.js';
 test('CM11 native PCF byte path preserves exact text, warnings and topology across three connected models',()=>{for(const {model} of industrialNativeModels().slice(0,3)){const snapshot={model},text=serializeEngineeringExport('pcf',snapshot);for(const chunkBlocks of [1,17,512]){const file=serializeEngineeringPcfFile(snapshot,chunkBlocks);assert.equal(new TextDecoder().decode(file.bytes),text.text);assert.deepEqual(file.warnings,text.warnings);assert.equal(file.filename,text.filename);}}});
+
+import {OccurrenceCsvCache} from '../runtime/engineering/inventory-csv-cache.js';
+test('CM11 encoded route cache exact bytes after edits, reordering, removal, inline and transfer',async()=>{
+ const inv=new EngineeringInventory(),cache=new OccurrenceCsvCache(),model=industrialNativeModels()[0].model,limit=1048576;
+ const read=r=>new TextDecoder().decode(Buffer.concat(r.csvChunks.map(b=>Buffer.from(b))));
+ const run=async()=>{const a=await cache.encode([...inv.occurrenceSources()],{chunkRows:2,limit});assert.equal(read(a),inventoryCsv(inv.result({includeOccurrences:true}),OCCURRENCE_COLUMNS));assert.equal(a.occurrenceCount,inv.result().componentCount);assert.ok(a.cache.retainedBytes<=limit);structuredClone(a.csvChunks,{transfer:a.csvChunks});return a.cache;};
+ for(const route of model.routes)inv.updateRoute(route);inv.updateInline(model.components);const initial=await run(),repeat=await run();assert.equal(initial.hits,0);assert.equal(repeat.misses,0);assert.equal(repeat.recomputedRows,0);
+ const first=model.routes[0],edited={...first,spec:{...first.spec,materialGrade:'CM11-EDIT'}};inv.updateRoute(edited);const changed=await run();assert.equal(changed.misses,1);assert.ok(changed.hits>=1);
+ inv.setRouteOrder([...inv.routes.keys()].reverse());assert.equal((await run()).misses,0);
+ inv.updateInline([]);assert.equal((await run()).misses,1);inv.removeRoute(first.id);assert.equal((await run()).misses,0);
+ const disabled=await cache.encode([...inv.occurrenceSources()],{chunkRows:2,limit:0});assert.equal(disabled.cache.retainedBytes,0);assert.equal(disabled.cache.hits,0);assert.equal(read(disabled),inventoryCsv(inv.result({includeOccurrences:true}),OCCURRENCE_COLUMNS));
+});
