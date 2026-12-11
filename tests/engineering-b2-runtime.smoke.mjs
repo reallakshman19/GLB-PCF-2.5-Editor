@@ -10,12 +10,20 @@ function liveWorker(){
  const a={postMessage:m=>w.postMessage(m),terminate:()=>w.terminate()};w.on('message',data=>a.onmessage?.({data}));w.on('error',e=>a.onerror?.(e));return a;
 }
 import {publishedModelDelta as orderDelta,applyPublishedModelDelta as applyOrderDelta} from '../editor/published-model-delta.js';
-test('order-only publication reuses original routes, guides and component records rather than transferring payloads',()=>{
+test('sparse deletion publication preserves original routes, guides and components without shifted payloads',()=>{
  const a={id:'a',nodes:[],segments:[]},b={id:'b',nodes:[],segments:[]},g={id:'g',points:[]},h={id:'h',points:[]},c={id:'c'},d={id:'d'};
  const before={model:{routes:[a,b],guides:[g,h],components:[c,d]},selection:{ids:[]}};
  const after={...before,model:{routes:[b],guides:[h],components:[d]}};
- const delta=orderDelta(before,after);for(const k of ['routes','guides','components'])assert.equal(delta.collections[k].find(x=>x.position===0).reuse,true);
- const result=applyOrderDelta(before,structuredClone(delta));assert.equal(result.model.routes[0],b);assert.equal(result.model.guides[0],h);assert.equal(result.model.components[0],d);
+ const delta=orderDelta(before,after);
+ for(const k of ['routes','guides','components'])assert.deepEqual(delta.collections[k],[{id:before.model[k][0].id,position:null}]);
+ const result=applyOrderDelta(before,structuredClone(delta));assert.deepEqual(result.model,after.model);assert.equal(result.model.routes[0],b);assert.equal(result.model.guides[0],h);assert.equal(result.model.components[0],d);
+});
+test('genuine reorder publication explicitly reuses immutable records across all three collections',()=>{
+ const before={model:{routes:[{id:'a',nodes:[],segments:[]},{id:'b',nodes:[],segments:[]}],guides:[{id:'g',points:[]},{id:'h',points:[]}],components:[{id:'c'},{id:'d'}]},selection:{ids:[]}};
+ const after={...before,model:Object.fromEntries(Object.entries(before.model).map(([k,rows])=>[k,[...rows].reverse()]))};
+ const delta=orderDelta(before,after);
+ for(const k of Object.keys(before.model)){assert.equal(delta.collections[k].length,2);assert.ok(delta.collections[k].every(x=>x.reuse===true&&!('value' in x)&&!('delta' in x)));}
+ const result=applyOrderDelta(before,structuredClone(delta));for(const k of Object.keys(before.model)){assert.deepEqual(result.model[k],after.model[k]);assert.equal(result.model[k][0],before.model[k][1]);assert.equal(result.model[k][1],before.model[k][0]);}
 });
 
 import {StatelessEngineeringPool} from '../runtime/engineering/stateless-engineering-pool.js';

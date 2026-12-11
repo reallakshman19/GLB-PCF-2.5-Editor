@@ -11,8 +11,8 @@
 | PR status | Draft OPEN |
 | Current stage | 3 — shell-local radial placement and operational refinement |
 | Last completed stage | Source audit |
-| Engineering status | Implemented, integrated browser test pending |
-| Exact next action | Verify blank canvas shell/nozzle, edit, export and recovery |
+| Engineering status | Numerical placement 5/5; inherited runtime assertion corrected; integrated verification pending |
+| Exact next action | Inspect completed prior/current browser logs; verify exact corrected candidate and native receiver |
 ### Handover in 60 seconds
 PR32 already merged before task; branch from exact Main, do not edit old branch. New Equipment 3D toolbar button activates same engineering workspace and solid 3D. Dedicated modeless panel shell/nozzle/edit, host selection, fit and LAFEA export; reuses existing authoring/geometry/command engine and physical editor; legacy terminal shortcut remains. Project replacement protection now includes shell-only models. Actual browser journey authored, not executed yet. Existing open cylinder limitation unchanged.
 ## 1. Mission and Engineering Intent
@@ -35,3 +35,5 @@ No merge.
 Stage 2: PR33 opened. Executed structural readback: 5/5; parsed JS modules 5/5 (imports stripped for syntax only). Actual browser and geometry integration results not yet available. No full task completion claimed.
 
 E02–E04 grouped continuation: a606cfb5 CAD/Phase/deployment build passed; shared third runtime suite still failing as inherited, exact logs 404 while active; Windows log likewise unavailable. No first browser pass claimed. Production adds explicit radial station/azimuth/projection mode with deterministic shell-normal world frame (no dimensional defaults), retains XYZ/inclined input, prevents duplicate create clicks, invalidates obsolete form callbacks and refreshes edited equipment after external changes. Five numerical falsifiers authored, three actual UI configurations and four viewport/theme cases, downloaded JSON bytes feed three native LAFEA browser imports with exact save/reopen and positive solid volumes. Existing receiver checks preserved. Current integrated tests pending. No merge.
+
+E02–E04 closure — actual completed a606cfb5 runtime job149869258995: 250/250 +398/398 +389/390 Node; only failure tests/engineering-b2-runtime.smoke.mjs:17 expects a shifted survivor reuse record after deleting preceding occurrence. Sparse history intentionally omits position-only shifts; existing production apply preserves identity. Correct obsolete receipt-shape assertion to require exactly one deletion tombstone in each collection and exact survivor identity, add true reorder reuse/no payload check across routes/guides/components. No production sparse-history rollback or test bypass. Actual prior receiver summary 3/3 LFEA six cycles and 3/3 LAFEA six cycles; this is prior generic receiver evidence, not new UI-driven equipment cases. Shell/nozzle workbench now refreshes host choices without losing draft inputs; a deleted selected host stays explicitly unresolved rather than becoming an independent nozzle. Theme test dispatches actual theme select change when narrow overlay covers toolbar. Latest browser jobs still active, exact new UI results pending. No merge.

@@ -9,7 +9,7 @@ export async function runEquipment3dConfigurations(context,address){
    await page.locator('#hifi-btn-equipment-3d').click();const d=page.getByRole('dialog',{name:'Equipment 3D modeller'});await d.waitFor();
    const fill=async values=>{for(const [name,value] of Object.entries(values))await d.getByLabel(name,{exact:true}).fill(String(value));};
    if(i===0)for(const [width,height] of [[1100,800],[390,844]])for(const theme of ['DraftLight','DraftDark']){
-    await page.setViewportSize({width,height});await page.locator('#hifi-select-theme').selectOption(theme);
+    await page.setViewportSize({width,height});await page.locator('#hifi-select-theme').evaluate((s,value)=>{s.value=value;s.dispatchEvent(new Event('change',{bubbles:true}));},theme);
     const bounds=await d.evaluate(e=>{const r=e.getBoundingClientRect(),body=e.querySelector('.equipment-3d-body');return {inside:r.left>=-1&&r.top>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1,scroll:getComputedStyle(body).overflowY,background:getComputedStyle(e).backgroundColor,color:getComputedStyle(e).color};});
     assert.ok(bounds.inside);assert.equal(bounds.scroll,'auto');assert.notEqual(bounds.background,bounds.color);results.push({width,height,theme,layout:'PASS'});
    }

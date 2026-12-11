@@ -20,13 +20,23 @@ export function appendNozzleAuthoring(parent,engine,{isCurrent,onCreated,onError
  if(allowShellCoordinates){d.insertBefore(placementLabel,fields.fx.parentElement);for(const [key,label] of [['stationMm','Station from shell start (mm)'],['azimuthDeg','Circumferential azimuth (deg)'],['projectionMm','Projection beyond shell OD (mm)']]){
   const w=el('label',label+' '),v=el('input');v.type='number';v.step='any';v.setAttribute('aria-label',label);w.append(v);localFields[key]=v;d.insertBefore(w,fields.fx.parentElement);
  }d.insertBefore(reference,fields.fx.parentElement);}
+ let missingShellId='';
+ const refreshShells=()=>{
+  const previous=missingShellId||shell.value,hosts=(engine.getState().model.components||[]).filter(c=>c.type==='EQUIPMENT-SHELL'&&c.fixed);
+  shell.replaceChildren(free);
+  for(const c of hosts){const o=el('option',c.label+' · '+c.id);o.value=c.id;shell.append(o);}
+  missingShellId=previous&&!hosts.some(c=>c.id===previous)?previous:'';
+  if(missingShellId){const o=el('option','Missing shell · '+missingShellId);o.value=missingShellId;shell.append(o);}
+  shell.value=previous;sync();
+ };
  const useLocal=()=>allowShellCoordinates&&Boolean(shell.value)&&mode.value==='radial'&&placement.value==='shell';
  const sync=()=>{const attached=Boolean(shell.value),radial=attached&&mode.value==='radial',local=useLocal();fields.equipment.disabled=attached;mode.disabled=!attached;
   for(const k of ['rx','ry','rz'])fields[k].disabled=radial;
   if(allowShellCoordinates){placementLabel.hidden=!radial;for(const v of Object.values(localFields))v.parentElement.hidden=!local;for(const k of ['fx','fy','fz'])fields[k].parentElement.hidden=local;reference.hidden=!local;
    if(local)try{const f=shellNozzleFrame(engine.getState().model.components.find(c=>c.id===shell.value));reference.textContent='0° = projected +'+f.reference+'; positive right-hand about start → end. Shell length '+f.lengthMm.toFixed(3)+' mm.';}catch(e){reference.textContent=e.message;}}
  };
- shell.onchange=mode.onchange=placement.onchange=sync;sync();
+ shell.onchange=()=>{missingShellId='';sync();};mode.onchange=placement.onchange=sync;sync();
+ d.refreshShellChoices=refreshShells;
  const b=el('button','Create fixed nozzle');b.type='button';b.onclick=async()=>{
   if(b.disabled||!isCurrent())return;b.disabled=true;
   try{const read=k=>fields[k].value.trim(),num=k=>read(k)===''?NaN:Number(read(k)),point=prefix=>({x:num(prefix+'x'),y:num(prefix+'y'),z:num(prefix+'z')});

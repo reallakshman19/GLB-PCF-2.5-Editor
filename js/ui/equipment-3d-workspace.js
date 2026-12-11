@@ -25,11 +25,13 @@ export function attachEquipmentWorkspace(trigger,engine,{activate,isCurrent,getS
   const selectedRecord=()=>records().find(c=>c.id===selected);
   const choose=id=>{selected=id;select?.(id);};
   const tabs=[['shell','Create shell'],['nozzle','Create nozzle'],['edit','Edit equipment']].map(([key,label])=>{const b=button(label,()=>{mode=key;render();});nav.append(b);return [key,b];});
-  function render(){
-   if(!current())return;
+  function refreshList(){
    const items=records();if(!items.some(c=>c.id===selected))selected='';
    list.replaceChildren();const none=el('option','Choose equipment');none.value='';list.append(none);
    for(const c of items){const o=el('option',c.type==='EQUIPMENT-SHELL'?'Shell · '+c.label:'Nozzle · '+c.attributes?.['EQUIPMENT-ID']+' / '+c.label);o.value=c.id;list.append(o);}list.value=selected;
+  }
+  function render(){
+   if(!current())return;refreshList();
    for(const [key,b] of tabs)b.setAttribute('aria-pressed',String(mode===key));
    body.replaceChildren();renderedModel=engine.getState().model;const formGeneration=++generation,formCurrent=()=>current()&&formGeneration===generation;
    const created=c=>{if(!current())return;choose(c.id);fit?.();mode=c.type==='EQUIPMENT-SHELL'?'nozzle':'edit';render();notify(c.label+' created. '+(c.type==='EQUIPMENT-SHELL'?'Add a nozzle or edit the shell.':'Review the physical opening and dimensions.'));};
@@ -45,7 +47,7 @@ export function attachEquipmentWorkspace(trigger,engine,{activate,isCurrent,getS
   d.append(heading,description,nav,listLabel,body,message,footer);
   d.addEventListener('close',()=>{if(dialog===d)close();},{once:true});
   document.body.append(d);d.show();trigger.setAttribute('aria-expanded','true');render();d.focus();
-  unsubscribe=engine.subscribe(state=>{if(state.model===renderedModel)return;clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{if(dialog!==d)return;if(!isCurrent()){close();return;}if(engine.getState().model===renderedModel)return;if(mode==='edit'){render();notify('Equipment properties refreshed after model change');}else{notify('Model changed. Existing inputs retained; reopen the tool to refresh the equipment list.');}},0);});
+  unsubscribe=engine.subscribe(state=>{if(state.model===renderedModel)return;clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{if(dialog!==d)return;if(!isCurrent()){close();return;}if(engine.getState().model===renderedModel)return;if(mode==='edit'){render();notify('Equipment properties refreshed after model change');}else{refreshList();body.querySelector('details')?.refreshShellChoices?.();renderedModel=engine.getState().model;notify('Equipment list refreshed; existing form inputs retained.');}},0);});
  }
  trigger.addEventListener('click',open);
  return ()=>{trigger.removeEventListener('click',open);close();};
