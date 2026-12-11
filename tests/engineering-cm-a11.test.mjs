@@ -144,3 +144,5 @@ test('CM08 three axes x four independent solid contrasts retain topology intent 
   const resolved=snapshot(4);assert.equal(contactReport(await index.analyze(resolved,options)).coverage.incomplete,false);
  }
 });
+
+test('CM08 explicit excluded pipe scope is incomplete, even with zero listed findings',async()=>{const scan=await analyzeMeshContacts({entities:[],geometries:[],connectionPairs:[],excluded:[]},{includePipePairs:false,clearance:.025}),report=contactReport(scan);assert.equal(report.scope.includePipePairs,false);assert.equal(report.scope.clearanceSearchM,.025);assert.equal(report.coverage.incomplete,true);assert.equal(report.rows.length,0);});

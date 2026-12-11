@@ -444,6 +444,7 @@ try{
  const {runIr47DesignerBrowser}=await import('./engineering-ir47-designer-browser.mjs');console.log('IR47_DESIGNER '+JSON.stringify(await runIr47DesignerBrowser(context,address)));
  const {runIr48LifecycleBrowser}=await import('./engineering-ir48-lifecycle-browser.mjs');console.log('IR48_LIFECYCLE '+JSON.stringify(await runIr48LifecycleBrowser(context,address)));
  const {runCm20RecoveryReads}=await import('./engineering-cm20-recovery-reads.mjs');console.log('CM20_RECOVERY_READS '+JSON.stringify(await runCm20RecoveryReads(context,address)));
+ const {runCm22ContactBrowser}=await import('./engineering-cm22-contact-browser.mjs');console.log('CM22_CONTACT_UI '+JSON.stringify(await runCm22ContactBrowser(context,address)));
  const {runConnectedEquipmentRecovery}=await import('./engineering-ir49-connected-equipment-browser.mjs');console.log('IR49_CONNECTED_RECOVERY '+JSON.stringify(await runConnectedEquipmentRecovery(context,address)));
  const {runIrNativeExchange}=await import('./engineering-ir-native-exchange-browser.mjs');console.log('IR_NATIVE_BROWSER '+JSON.stringify(await runIrNativeExchange(page)));
  const {runDesignerCatalogueBrowser}=await import('./engineering-cat02-browser.mjs');console.log('CAT02_BROWSER '+JSON.stringify(await runDesignerCatalogueBrowser(context,address)));

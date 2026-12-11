@@ -1,4 +1,4 @@
-| Exact next action | Reconcile CM11 exact Windows and CM08 analytic/browser contrasts; no merge |
+| Exact next action | Reconcile real authored contact UI/clearance and CM11 recovery/native evidence |
 ## 0. PR Mission Control
 | Item | Current |
 |---|---|
@@ -7,11 +7,11 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | CM-A21 candidate carrying this report; parent 4ac57552 |
+| Current HEAD | CM-A22 candidate carrying this report; parent b35e0ed3 |
 | PR status | Draft OPEN |
-| Current stage | CM-A21 — CM11 reconciliation and final CM08 contact interpretation |
+| Current stage | CM-A22 — authored source contact diagnostics |
 | Last completed stage | CM-A9 exact 5871dd9c Linux 964/964; raw Windows pending at observation |
-| Engineering status | 4ac57552 Linux 1000/1000; Windows recovery/parts pending; CM08 production started |
+| Engineering status | b35e0ed3 Linux 1001/1001; older Windows cancelled, latest Windows pending |
 | Exact next action | Reconcile CM-A10 exact jobs; complete mounted viewport and class routing witnesses, combined trim mesh and native clearance; no merge |
 ### Handover in 60 seconds
 CM-A14: prior exact 401e1a8 failed branch class override and absent array undo witness; fixes committed with actual equipment quantity integral, stock/installed/source mass and MTO CSV, native UXML current attributes. Added single-definition catalogue attribute ownership (different pipe and fittings cannot inherit host record/mass); three source-backed networks, 12 actual native formats/CSV and six provenance contrasts authored. Six independent installed shell volume tests executed, max absolute error 2.6e-14 m3 versus numerical oracle. IR CM-R02 Stage1 prepared, Stage2 held; no reviewer receipt. Exact final Linux/Windows pending; no merge, clash LAST.
@@ -659,3 +659,5 @@ CM-A20: actual 18734408 Windows raw 149802334104 SUCCESS: 30 cache MTO pairs, me
 CM-A21: exact 4ac57552 Linux raw 149808768039 1000/1000, CAD checks passed; Windows still running, no CM11 exact closure claimed. Owner final priority CM08 initiated in parallel with remaining CM11 verification, not new kernel. Existing solid contact kernel retains raw findings, adds intent and physical assessment independently: positive exact/lower-bound material overlap never dismissed because connected; zero volume touch distinguished, unquantified and schematic unresolved remain explicit; explicit reciprocal accepted equipment joint IDs only, no coordinate inference. Capture unresolved equipment opening geometry flagged non-authoritative and shell/nozzle type supported even without projected joint. Invalid bounds accounted in full and incremental coverage. UI cancellation releases current analysis/lease, downloadable JSON with policy, time, staleness and incomplete coverage, listed assessment counts; existing Boolean and source ownership preserved. Authored 12 independent analytic cube contrasts (3 axes x connected overlap/touch/clearance/unresolved), 3 reciprocal equipment-intent contrasts, 3 excluded bounds contrasts and incremental equality. Actual connected industrial network capture/browser review still pending; fixture not Owner plant model. No merge.
 
 CM-A21 direct execution (actual repository modules loaded with actual imported dependencies, independent unit-cube oracle): 12/12 axis/contact contrasts, exact 0.25 m3 overlap / zero connected touch / 0.125 m clearance / unresolved material, full vs incremental rows equal; 3/3 invalid-bounds coverage contrasts. Not a mounted authored plant capture or final CI claim. Additional correction: nonphysical/schematic occurrences without listed contacts now explicitly populate unresolvedGeometry coverage, tracked incrementally and exported with report; resolving/removing occurrence clears that status. Cancel action no longer leaves released Boolean buttons visually actionable; dispatch uses captured analysis policy. Added three no-contact unresolved and three resolution contrasts. Exact newest CI pending, no merge.
+
+CM-A22: exact b35e0ed raw Linux 149815534250 1001/1001. 4ac57552 Windows cancelled, two later Windows running. Production: contact rows include actual owner and route IDs, insulation maps to source owner; current component selection uses existing viewer selection (only unique current ID; stale result retained), per-analysis clearance control from configured runtime range, live stale marker on source/clearance change, explicit pipe-pair scope and incomplete coverage when pipe pairs excluded, grouped diagnostics cancellation on close. No solver replacement. New actual mounted three-axis authored network journeys with pinned PIPE definitions, two linked spans and fixed shell/nozzle, parallel pipe and insulation; independent 20mm/10mm clearances, reciprocal equipment intent and bound port intent (12 contrasts), download, select source, edit/stale, cancel, undo/reanalysis. Authored tests not yet executed; no claim of fitting or native reopen closure. No merge.
