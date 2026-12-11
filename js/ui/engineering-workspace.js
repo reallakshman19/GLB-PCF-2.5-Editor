@@ -8,7 +8,7 @@ import {readEngineeringDxfProject} from '../../formats/dxf/engineering-project-r
 import {EngineeringProjectClient} from '../../runtime/engineering/project-client.js';
 import {attachInventoryPanel} from './engineering-inventory-panel.js';
 const download=(text,name,mime='application/json')=>{
- const url=URL.createObjectURL(new Blob(Array.isArray(text)?text:[text],{type:mime})),a=document.createElement('a');
+ const url=URL.createObjectURL(text instanceof Blob?text:new Blob(Array.isArray(text)?text:[text],{type:mime})),a=document.createElement('a');
  a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 export function attachEngineeringWorkspace({engine,activate,isCadActive,status,onRestore,restoreReference,scheduler,getExportSnapshot,getSolidSnapshot,runtimeSettings,getSelectedId,onSelectContactSource}){
@@ -30,11 +30,11 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
   if(isCadActive()&&!activate())return false;
   active=true;piping.classList.add('active');piping.setAttribute('aria-pressed','true');return true;
  };
- const restore=async({project,warnings=[],recovery},resume=false)=>{
+ const restore=async({project,warnings=[],recovery,takeUxmlSourceOwnership=false,takeFreshUxmlModelOwnership=false,restoreMeta=null},resume=false)=>{
   if(closed)return false;
   if(engine.getRoutes().length&&!globalThis.confirm('Replace current authored piping model? Save a project copy first if needed.'))return false;
   if(!switchPiping())return false;
-  const restoring=++epoch;if(resume&&recovery)client.resume({project,recovery});else client.fork(project.name,recovery);engine.replaceProject(project);client.sync(engine.getState());let notes=[...warnings];try{await restoreReference?.(project.model.reference||null);}catch(e){notes.push('Reference rendering unavailable; source retained: '+e.message);}if(!closed&&restoring===epoch)onRestore?.(notes);return true;
+  const restoring=++epoch;if(resume&&recovery)client.resume({project,recovery});else client.fork(project.name,recovery);engine.replaceProject(project,{takeUxmlSourceOwnership,takeFreshUxmlModelOwnership:takeFreshUxmlModelOwnership&&!resume});client.sync(engine.getState());let notes=[...warnings];try{await restoreReference?.(project.model.reference||null);}catch(e){notes.push('Reference rendering unavailable; source retained: '+e.message);}if(!closed&&restoring===epoch)onRestore?.(notes,restoreMeta);return !closed&&restoring===epoch;
  };
  on(piping,'click',()=>{if(switchPiping())status('Piping 2.5D mode — plan input creates engineering pipes','ok');});
  on(save,'click',async()=>{try{const text=await client.serialize(engine.getState());if(!closed)download(text,'piping-project.eng25d');client.retry();}catch(e){status(e.message,'error');}});
@@ -60,7 +60,7 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
  on(cancelNative,'click',cancelExports);listeners.push(()=>{cancelExports();cancelNative.remove();});
  async function exportNative(kind,snapshot){
   const controller=new AbortController();nativeJobs.add(controller);cancelNative.hidden=false;
-  try{const result=await client.exportFile(kind,{...snapshot,policy:runtimeSettings?.get()},{signal:controller.signal,parts:kind==='pcf'});if(!closed&&!controller.signal.aborted){download(result.fileParts??result.bytes??result.text,result.filename,result.mime);status(result.warning+(result.warnings?.length?' · '+result.warnings.slice(0,3).join('; '):''),'active');}}
+  try{const result=await client.exportFile(kind,{...snapshot,policy:runtimeSettings?.get()},{signal:controller.signal,parts:kind==='pcf'});if(!closed&&!controller.signal.aborted){download(result.blob??result.fileParts??result.bytes??result.text,result.filename,result.mime);status(result.warning+(result.warnings?.length?' · '+result.warnings.slice(0,3).join('; '):''),'active');}}
   catch(e){if(e.name==='AbortError'){if(!closed)status('Native export cancelled','active');return;}throw e;}
   finally{nativeJobs.delete(controller);cancelNative.hidden=!nativeJobs.size;}
  }

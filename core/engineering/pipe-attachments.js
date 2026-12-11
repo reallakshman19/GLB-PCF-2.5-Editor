@@ -17,6 +17,7 @@ const dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
 const mag=a=>Math.hypot(a.x,a.y,a.z);
 const unit=a=>{const l=mag(a);return l>EPS?{x:a.x/l,y:a.y/l,z:a.z/l}:null;};
 const xyz=p=>({x:p.x,y:p.y,z:p.z});
+const offsetPoint=(p,record)=>{const d=record.type==='SUPPORT'&&record.anchor?.offsetMm;return d&&[d.x,d.y,d.z].every(Number.isFinite)?add(p,d,1):p;};
 export function createAttachmentLookup(route){
   return {nodes:new Map(route.nodes.map(n=>[n.id,n])),segments:new Map(route.segments.map(s=>[s.id,s]))};
 }
@@ -133,9 +134,9 @@ export function insertPipeAttachment(route,payload,access=null){
   for(const e of access?(access.index.bySegment.get(f.segment.id)||[]).map(id=>route.engineering[access.index.attachments.get(id)]):route.engineering){
     if(e.anchor?.segmentId!==f.segment.id)continue;
     const d=e.anchor.fraction*f.length;
-    if(d<=station-length/2){e.anchor={segmentId:s1.id,fraction:d/(station-length/2)};}
-    else if(d>=station+length/2){e.anchor={segmentId:s2.id,fraction:(d-station-length/2)/(f.length-station-length/2)};if(plan){e.lastPoint=add(add(f.a,f.axis,d),plan.offset,1);if(e.payload?.point)e.payload={...e.payload,point:e.lastPoint};}}
-    else{e.lastPoint=add(f.a,f.axis,d);e.anchor=null;e.warning='Attachment lies within inserted fitting; reattach to pipe';}
+    if(d<=station-length/2){e.anchor={...e.anchor,segmentId:s1.id,fraction:d/(station-length/2)};}
+    else if(d>=station+length/2){e.anchor={...e.anchor,segmentId:s2.id,fraction:(d-station-length/2)/(f.length-station-length/2)};if(plan){e.lastPoint=offsetPoint(add(add(f.a,f.axis,d),plan.offset,1),e);if(e.payload?.point)e.payload={...e.payload,point:e.lastPoint};}}
+    else{e.lastPoint=offsetPoint(add(f.a,f.axis,d),e);e.anchor=null;e.warning='Attachment lies within inserted fitting; reattach to pipe';}
   }
   if(outlet){
     s2.properties={...s2.properties,...outlet.values};
@@ -178,8 +179,8 @@ export function removePipeAttachment(route,id,{heal=false}={},access=null){
     const total=mag(sub(r.b,l.a)),offset=mag(sub(r.a,l.a));
     if(total<=EPS)return false;
     for(const e of access?[...new Set([l.segment.id,r.segment.id].flatMap(s=>access.index.bySegment.get(s)||[]))].map(id=>route.engineering[access.index.attachments.get(id)]):route.engineering){
-      if(e.anchor?.segmentId===l.segment.id)e.anchor={segmentId:merged.id,fraction:e.anchor.fraction*l.length/total};
-      else if(e.anchor?.segmentId===r.segment.id)e.anchor={segmentId:merged.id,fraction:(offset+e.anchor.fraction*r.length)/total};
+      if(e.anchor?.segmentId===l.segment.id)e.anchor={...e.anchor,segmentId:merged.id,fraction:e.anchor.fraction*l.length/total};
+      else if(e.anchor?.segmentId===r.segment.id)e.anchor={...e.anchor,segmentId:merged.id,fraction:(offset+e.anchor.fraction*r.length)/total};
     }
     const index=route.segments.indexOf(l.segment);
     route.segments=route.segments.filter(s=>s!==l.segment&&s!==r.segment);route.segments.splice(index,0,merged);
@@ -198,7 +199,7 @@ export function remapSplitAttachments(route,oldId,first,second,splitFraction){
   for(const e of route.engineering||[]){
     if(e.anchor?.segmentId!==oldId)continue;
     const t=e.anchor.fraction;
-    e.anchor=t<=splitFraction?{segmentId:first.id,fraction:t/splitFraction}:{segmentId:second.id,fraction:(t-splitFraction)/(1-splitFraction)};
+    e.anchor=t<=splitFraction?{...e.anchor,segmentId:first.id,fraction:t/splitFraction}:{...e.anchor,segmentId:second.id,fraction:(t-splitFraction)/(1-splitFraction)};
   }
 }
 export function resolvePipeAttachment(route,record,lookup=createAttachmentLookup(route)){
@@ -228,7 +229,7 @@ export function resolvePipeAttachment(route,record,lookup=createAttachmentLookup
   }
   if(record.anchor){
     const f=segmentFrame(route,record.anchor.segmentId,lookup);
-    if(f)return {origin:add(f.a,f.axis,record.anchor.fraction*f.length),axis:f.axis,warning:record.warning};
+    if(f){const offset=record.type==='SUPPORT'&&record.anchor.offsetMm,invalid=offset&&(![offset.x,offset.y,offset.z].every(Number.isFinite)||Math.abs(dot(offset,f.axis))>EPS);return {origin:offsetPoint(add(f.a,f.axis,record.anchor.fraction*f.length),record),axis:invalid?null:f.axis,warning:[record.warning,invalid?'Support offset is not transverse to current host; edit explicit station/offset or detach':null].filter(Boolean).join('; ')||undefined};}
   }
   return {origin:record.lastPoint,warning:record.warning||'Pipe attachment unresolved'};
 }
@@ -245,8 +246,8 @@ export function trimSegmentEndpoint(route,index,node,role){
  route.nodes.push(node);route.segments[index]=next;
  for(const [i,e] of (route.engineering||[]).entries()){
   if(e.anchor?.segmentId!==segment.id)continue;
-  const point=inheritElevation(add(old.a,old.axis,e.anchor.fraction*old.length),old.a,old.b),delta=sub(point,from),station=axis?dot(delta,axis):NaN,off=axis?mag(add(delta,axis,-station)):Infinity;
+  const stationPoint=inheritElevation(add(old.a,old.axis,e.anchor.fraction*old.length),old.a,old.b),point=offsetPoint(stationPoint,e),delta=sub(stationPoint,from),station=axis?dot(delta,axis):NaN,off=axis?mag(add(delta,axis,-station)):Infinity;
   const valid=length>EPS&&station>=-EPS&&station<=length+EPS&&off<=EPS;
-  route.engineering[i]={...e,lastPoint:point,anchor:valid?{segmentId:segment.id,fraction:Math.max(0,Math.min(1,station/length))}:null,...(!valid?{warning:'Attachment lies outside trimmed pipe; reattach to pipe'}:{})};
+  route.engineering[i]={...e,lastPoint:point,anchor:valid?{...e.anchor,segmentId:segment.id,fraction:Math.max(0,Math.min(1,station/length))}:null,...(!valid?{warning:'Attachment lies outside trimmed pipe; reattach to pipe'}:{})};
  }
 }

@@ -1,3 +1,4 @@
+import {uxmlSourceChanges,UXML_SOURCE_KIND} from '../../core/engineering/uxml-recovery-records.js';
 import {packMeshChanges,hydrateMeshRecords} from '../../core/engineering/project-mesh-assets.js';
 import {glbReferenceBytes,binaryGlbReference} from '../../core/engineering/glb-reference.js';
 import {applyRouteRecordDelta} from '../../core/engineering/route-record-delta.js';
@@ -28,6 +29,7 @@ export async function persistProjectDelta(db,message){
   if((previous?.revision||0)!==message.baseRevision)throw Error('Project revision changed in another session');
   if(message.revision<=message.baseRevision)throw Error('Invalid project revision');
   const changes=packed.changes.slice();
+  if(previous?.extra?.uxmlSource&&!changes.some(c=>c.kind===UXML_SOURCE_KIND))for(const change of uxmlSourceChanges(undefined,previous.extra.uxmlSource))changes.push(change);
   // A recovered project can intentionally omit an unreadable history stack.
   // The previous durable manifest, not the client's incomplete baseline,
   // owns its old records. Remove dropped owners in the same transaction.

@@ -39,7 +39,8 @@ function buildComponentAnchors(component) {
   if (geometry.cp) points.push({ role: AnchorRoles.CP, point: normalizePoint(geometry.cp) });
   if (geometry.ep2) points.push({ role: AnchorRoles.EP2, point: normalizePoint(geometry.ep2) });
   if (geometry.bp) points.push({ role: AnchorRoles.BRANCH_OUT, point: normalizePoint(geometry.bp) });
-  if(Array.isArray(geometry.points))for(const p of geometry.points)points.push({role:AnchorRoles.CONTROL_POINT,point:normalizePoint(p)});
+  if(Array.isArray(geometry.uxmlExtraAnchors)){for(const a of geometry.uxmlExtraAnchors)points.push({role:a.role,point:normalizePoint(a.point)});}
+  else if(Array.isArray(geometry.points))for(const p of geometry.points)points.push({role:AnchorRoles.CONTROL_POINT,point:normalizePoint(p)});
   if (!points.length && geometry.origin) {
     points.push({ role: originRoleForType(component.type), point: normalizePoint(geometry.origin) });
   }

@@ -1,3 +1,5 @@
+import {recoveryCollectionOrder,visitRecoveryCollectionChanges} from './project-collection-delta.js';
+import {uxmlSourceChanges,restoreUxmlSource} from './uxml-recovery-records.js';
 import {nativeCopyConnectionStatus} from './native-copy-port-binding.js';
 import {equipmentConnectionWarnings} from './equipment-edit.js';
 import {packPortableProject,unpackPortableProject} from './portable-project-encoding.js';
@@ -71,14 +73,15 @@ export function projectChangeSet(previous,next,{compact=false}={}){
  const changes=[];
  for(const kind of kinds){
   const a=previous?.[kind]||[],b=next[kind]||[];
-  if(a===b)continue;
-  const prev=new Map(a.map(v=>[v.id,v])),current=new Map(b.map(v=>[v.id,v]));
-  for(const [id,v] of current)if(prev.get(id)!==v){const old=prev.get(id);if(compact&&kind==='routes'&&(localRouteChange(old,v)||routeAppendChange(old,v)))changes.push({kind,id,routeDelta:routeRecordDelta(old,v)});else changes.push({kind,id,value:v});}
-  for(const id of prev.keys())if(!current.has(id))changes.push({kind,id,value:null});
+  visitRecoveryCollectionChanges(a,b,(id,old,v)=>{
+   if(v&&compact&&kind==='routes'&&(localRouteChange(old,v)||routeAppendChange(old,v)))changes.push({kind,id,routeDelta:routeRecordDelta(old,v)});
+   else changes.push({kind,id,value:v});
+  });
  }
- const order=Object.fromEntries(kinds.map(k=>[k,(next[k]||[]).map(v=>v.id)]));
+ const order=Object.fromEntries(kinds.map(k=>[k,recoveryCollectionOrder(next[k]||[])]));
  if(previous?.reference!==next.reference)changes.push({kind:'reference',id:'source',value:next.reference??null});
- const extra=Object.fromEntries(Object.entries(next).filter(([k])=>!kinds.includes(k)&&k!=='reference'));
+ changes.push(...uxmlSourceChanges(previous?.uxmlSource,next.uxmlSource));
+ const extra=Object.fromEntries(Object.entries(next).filter(([k])=>!kinds.includes(k)&&k!=='reference'&&k!=='uxmlSource'));
  return {changes,order,extra};
 }
 export function assembleProject(meta,records){
@@ -88,8 +91,9 @@ export function assembleProject(meta,records){
  for(const k of kinds)model[k]=(meta.order[k]||[]).map(id=>{
   const value=byKind.get(k).get(id);if(!value)throw Error('Missing stored '+k+' record: '+id);return value;
  });
+ let sourceWarning;try{const source=restoreUxmlSource(records);if(source!==undefined)model.uxmlSource=source;}catch(e){sourceWarning=e.message+'; editable model retained, original source identity may be incomplete';}
  let history=meta.history,warning;
  if(Object.hasOwn(meta,'historyManifest'))try{history=assembleStoredHistory(meta.historyManifest,records,model);}catch(e){history=undefined;warning='Recovery history incomplete; model retained: '+e.message;}
  const result=validateProject({format:PROJECT_FORMAT,version:PROJECT_VERSION,name:meta.name,model,selection:meta.selection,...(history?{history}:{})});
- if(warning)result.warnings.push(warning);return result;
+ if(warning)result.warnings.push(warning);if(sourceWarning)result.warnings.push(sourceWarning);return result;
 }

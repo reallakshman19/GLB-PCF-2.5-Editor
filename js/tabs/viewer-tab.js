@@ -1,3 +1,4 @@
+import {openViewportEndpointEditor} from '../ui/viewport-endpoint-editor.js';
 import {EngineeringGeometryClient} from '../../runtime/engineering/geometry-client.js';
 import {configureFittingResolution} from '../vendor/buildDraftingScene.js';
 import {createRuntimeSettings} from '../../core/engineering/runtime-settings.js';
@@ -14,6 +15,7 @@ import {catalogueModelActions} from './catalogue-model-actions.js';
 import { appendEngineeringAttachmentEditor } from '../ui/engineering-attachment-editor.js';
 import { exportToDXF, exportCegToDXF } from '../glb/exportToDXF.js';
 import { uxmlToCegWithCatalogue, looksLikeUxml, exportModelToUXML, pcfToUxmlCeg } from '../../formats/uxml/ceg-uxml-bridge.js';
+import {hydrateEditableUxml} from '../../formats/uxml/editable-uxml-import.js';
 import { getActiveDomain } from '../../core/domain-registry.js';
 import { emit } from '../../core/event-bus.js';
 import { appLogger } from '../debug/logger.js';
@@ -25,7 +27,6 @@ import { createHudCadBridge } from '../../hud/hud-cad-bridge.js';
 import { createMasterDbStore } from '../../data/masterdb-store.js';
 import {createDesignerCatalogue} from '../ui/designer-catalogue.js';
 import {renderDesignerProperties,propertyDetails} from '../ui/designer-properties.js';
-import {openViewportEndpointEditor} from '../ui/viewport-endpoint-editor.js';
 import {installDesignerInteractions} from '../ui/designer-interaction.js';
 import { createCatalogueLibrary, createDesignerCatalogueResolver } from '../../data/catalogue/library.js';
 import { createMasterDbPopup } from '../../data/masterdb-popup.js';
@@ -145,24 +146,22 @@ async function openTextModel(textOrBytes, sourceName = 'text-model') {
       appLogger.info('VIEWER_TAB_OPEN_DXF_NATIVE_DONE', { sourceName, entityCount: cadDoc.entities.length, primitiveCount: renderModel.primitives.length });
       return [];
     }
-    const text = typeof textOrBytes === 'string'
-      ? textOrBytes
-      : new TextDecoder('utf-8').decode(textOrBytes);
-    const isUxml = lowerName.endsWith('.uxml') || (lowerName.endsWith('.xml') && looksLikeUxml(text));
-    _cad.session?.clear?.();
-    let components;
-    if (isUxml) {
-      const result = await uxmlToCegWithCatalogue(text, { name: sourceName },_masterDbResolver);
-      components = result.components;
-      _cegGraph  = result.ceg;
-      if (typeof window !== 'undefined') window.__cegGraph = _cegGraph;
-      appLogger.info('VIEWER_TAB_UXML_IMPORT', { sourceName, ...result.enrichment });
-    } else {
-      components = domain.parse(text, sourceName, appLogger);
-      _cegGraph = pcfToUxmlCeg(components, sourceName);
-      if (typeof window !== 'undefined') window.__cegGraph = _cegGraph;
+    const file=textOrBytes instanceof Blob?textOrBytes:null;
+    let text=file?(lowerName.endsWith('.uxml')?file:await file.slice(0,65536).text()):typeof textOrBytes==='string'?textOrBytes:new TextDecoder('utf-8').decode(textOrBytes);
+    let isUxml=lowerName.endsWith('.uxml')||(lowerName.endsWith('.xml')&&looksLikeUxml(text));
+    if(file&&!isUxml){text=await file.text();isUxml=lowerName.endsWith('.xml')&&looksLikeUxml(text);}
+    if(file&&isUxml)text=file;
+    if(isUxml){
+      const result=await uxmlToCegWithCatalogue(text,{name:sourceName},_masterDbResolver),hydrated=hydrateEditableUxml(result,sourceName,{takeOwnership:true});
+      if(!await _engineeringWorkspace.restoreProject({...hydrated,takeFreshUxmlModelOwnership:true,restoreMeta:{sourceName,sourceType:'uxml'}}))return [];
+      setViewerStatus(hydrated.warnings.length?hydrated.warnings.join('; '):result.components.length+' UXML components loaded into editable model',hydrated.warnings.length?'active':'ok');
+      appLogger.info('VIEWER_TAB_UXML_IMPORT',{sourceName,...result.enrichment,routes:hydrated.project.model.routes.length});return getSceneComponents();
     }
-    _sceneRenderer?.clearReferenceGLB();setComponents(components);await _routeEngine?.setReferenceAsync({kind:isUxml?'uxml':'pcf',name:sourceName,components,graph:_cegGraph});
+    _cad.session?.clear?.();
+    const components=domain.parse(text,sourceName,appLogger);
+    _cegGraph=pcfToUxmlCeg(components,sourceName);
+    if(typeof window!=='undefined')window.__cegGraph=_cegGraph;
+    _sceneRenderer?.clearReferenceGLB();setComponents(components);await _routeEngine?.setReferenceAsync({kind:'pcf',name:sourceName,components,graph:_cegGraph});
     setViewerMode(VIEWER_UI_MODES.draft2d);
     refreshScene('file-import', { sourceName, sourceType: isUxml ? 'uxml' : 'text' });
     selectComponent(null, null, 'file-import');
@@ -268,7 +267,7 @@ function buildViewerUiBindingsConfig() {
       }
     },
     onExportUxml: async () => {
-      if(!_cad.hasDocument()&&_routeEngine?.getDerivedComponents().length&&_engineeringWorkspace?.export){try{await _engineeringWorkspace.export('uxml',{sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine.getState().model});}catch(e){setViewerStatus(e.message,'error');}return;} const res = exportModelToUXML({
+      if(!_cad.hasDocument()&&(_routeEngine?.getDerivedComponents().length||_routeEngine?.getState().model.uxmlSource)&&_engineeringWorkspace?.export){try{await _engineeringWorkspace.export('uxml',{sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine.getState().model});}catch(e){setViewerStatus(e.message,'error');}return;} const res = exportModelToUXML({
         cegGraph: _cegGraph,
         cadDoc: _cad.hasDocument() ? _cad.getDocument() : null,
         sourceName: _cad.session?.sourceName || 'DXF Export',
@@ -500,7 +499,7 @@ export function initViewerTab() {
   _engineeringGeometry=new EngineeringGeometryClient({scheduler:_engineeringScheduler,settings:runtimeSettings});
   _sceneRenderer.setEngineeringGeometryClient(_engineeringGeometry,runtimeSettings);
   _routeEngine = createRouteEngine({preparation:{scheduler:_engineeringScheduler,settings:runtimeSettings},liveAuthority:{scheduler:_engineeringScheduler,settings:runtimeSettings}});
-  _engineeringWorkspace=attachEngineeringWorkspace({engine:_routeEngine,getSelectedId:()=>_selectedComponentId,onSelectContactSource:id=>{const matches=getSceneComponents().filter(c=>c.id===id);if(matches.length!==1)return false;selectComponent(matches[0],null,'engineering-contact-finding');return true;},runtimeSettings,getSolidSnapshot:(isCurrent,session,pairIds)=>{const model=_routeEngine.getState().model,domain=getDomain(),root=_sceneRenderer._glbReference.root,options={isCurrent,geometryClient:_engineeringGeometry,policy:runtimeSettings.get(),engineeringModel:model};return pairIds?captureSolidPairCandidates(getSceneComponents(),domain,root,pairIds,options):session?session.captureModel(_components,model,getSceneComponents,domain,root,options):captureSolidContactSnapshot(getSceneComponents(),domain,root,options);},restoreReference:async ref=>{_sceneRenderer.clearReferenceGLB();_components=ref?.components||[];_cegGraph=ref?.graph||null;if(typeof window!=='undefined')window.__cegGraph=_cegGraph;if(ref?.kind==='glb')await _sceneRenderer.loadReferenceGLB(ref);},getExportSnapshot:()=>({sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine.getState().model}),scheduler:_engineeringScheduler,isCadActive:()=>_cad.hasDocument(),status:setViewerStatus,activate:()=>{if(_cad.session?.isDirty?.()&&!globalThis.confirm('Switch from current CAD drawing? Save DXF first if needed.'))return false;_cad.session?.clear?.();refreshScene('piping-workspace');return !_cad.hasDocument();},onRestore:warnings=>{selectComponent(null);refreshScene('engineering-project');setViewerStatus(warnings.length?warnings.join('; '):'Engineering project restored',warnings.length?'active':'ok');}});
+  _engineeringWorkspace=attachEngineeringWorkspace({engine:_routeEngine,getSelectedId:()=>_selectedComponentId,onSelectContactSource:id=>{const matches=getSceneComponents().filter(c=>c.id===id);if(matches.length!==1)return false;selectComponent(matches[0],null,'engineering-contact-finding');return true;},runtimeSettings,getSolidSnapshot:(isCurrent,session,pairIds)=>{const model=_routeEngine.getState().model,domain=getDomain(),root=_sceneRenderer._glbReference.root,options={isCurrent,geometryClient:_engineeringGeometry,policy:runtimeSettings.get(),engineeringModel:model};return pairIds?captureSolidPairCandidates(getSceneComponents(),domain,root,pairIds,options):session?session.captureModel(_components,model,getSceneComponents,domain,root,options):captureSolidContactSnapshot(getSceneComponents(),domain,root,options);},restoreReference:async ref=>{_sceneRenderer.clearReferenceGLB();_components=ref?.components||[];_cegGraph=ref?.graph||null;if(typeof window!=='undefined')window.__cegGraph=_cegGraph;if(ref?.kind==='glb')await _sceneRenderer.loadReferenceGLB(ref);},getExportSnapshot:()=>({sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine.getState().model}),scheduler:_engineeringScheduler,isCadActive:()=>_cad.hasDocument(),status:setViewerStatus,activate:()=>{if(_cad.session?.isDirty?.()&&!globalThis.confirm('Switch from current CAD drawing? Save DXF first if needed.'))return false;_cad.session?.clear?.();refreshScene('piping-workspace');return !_cad.hasDocument();},onRestore:(warnings,meta)=>{selectComponent(null);if(meta?.sourceType==='uxml'){setViewerMode(VIEWER_UI_MODES.draft2d);refreshScene('file-import',meta);}else refreshScene('engineering-project');setViewerStatus(warnings.length?warnings.join('; '):'Engineering project restored',warnings.length?'active':'ok');}});
   _routeSpatial = new RouteSpatialClient({deferUpdates:true,scheduler:_engineeringScheduler,settings:runtimeSettings,onWarning: message => appLogger.warn('ROUTE_SPATIAL_WORKER', {message})});
   _masterDbStore = createMasterDbStore();
   _masterDbResolver = createDesignerCatalogueResolver(_masterDbStore,createCatalogueLibrary());

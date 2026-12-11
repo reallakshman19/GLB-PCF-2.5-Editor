@@ -1,8 +1,9 @@
 import {setEngineeringProperty,MATERIAL_TRACE_FIELDS} from './engineering-properties.js';
+import {PROCESS_KEYS} from './process-properties.js';
 import {normalizeCatalogueRules} from './catalogue-class-rules.js';
 import {applyConnectedClassCatalogue} from './connected-class-catalogue.js';
 const own=(o,k)=>Object.hasOwn(o||{},k);
-const fields=[...MATERIAL_TRACE_FIELDS,'size','schedule','odMm','wallThicknessMm','pipingClass','rating','material','insulation','insulationThickness','isonote','materialDensityKgM3','fluid','fluidDensityKgM3','fluidFillFraction','insulationDensityKgM3'];
+const fields=[...PROCESS_KEYS,...MATERIAL_TRACE_FIELDS,'size','schedule','odMm','wallThicknessMm','pipingClass','rating','material','insulation','insulationThickness','isonote','materialDensityKgM3','fluid','fluidDensityKgM3','fluidFillFraction','insulationDensityKgM3'];
 export function specificationValues(source={}){
  const out={};
  if(own(source,'catalogueRules'))out.catalogueRules=normalizeCatalogueRules(source.catalogueRules);
@@ -21,6 +22,9 @@ export function assignSpecification(route,template,{retain=true}={}){
  delete local.catalogueRules; // Rules belong to the selected class, not a stale override.
  // Pipeline identity is never a class default; preserve it even when replacing overrides.
  for(const k of ['pipeline','pipelineRef'])if(own(route.spec,k))local[k]=route.spec[k];
+ // Replacing a piping class may change materials and dimensions, not the
+ // already declared operating or hydrotest load case of this line.
+ for(const k of PROCESS_KEYS)if(own(route.spec,k))local[k]=route.spec[k];
  // A multi-size class defines rules, not a single line NPS. Preserve the
  // authored line size when the template does not explicitly define one.
  if(!own(template.values,'size')&&own(route.spec,'size'))local.size=route.spec.size;

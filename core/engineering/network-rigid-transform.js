@@ -31,7 +31,7 @@ export function rotateNetwork(capture){
   const lookup=createAttachmentLookup(route);
   for(const [i,e] of (r.engineering||[]).entries()){
    const original=route.engineering[i],physical=rotateAttachmentProperties(route,original,resolvePipeAttachment(route,original,lookup),vector);
-   e.lastPoint=point(e.lastPoint);e.branchDirection=vector(e.branchDirection);if(e.restraints)e.restraints=rotatePipeRestraints(e.restraints,vector);
+   e.lastPoint=point(e.lastPoint);if(e.anchor?.offsetMm)e.anchor.offsetMm=vector(e.anchor.offsetMm);e.branchDirection=vector(e.branchDirection);if(e.restraints)e.restraints=rotatePipeRestraints(e.restraints,vector);
    transformPhysicalFields(e.payload,point,vector);if(Object.keys(physical).length)e.properties={...e.properties,...physical};
   }
   return r;

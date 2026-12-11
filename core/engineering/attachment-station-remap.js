@@ -17,8 +17,15 @@ export function stationOnReplacement(point,chain,segments,{tolerance=1e-6}={}){
  return null;
 }
 export function preserveStation(record,point,chain,segments,reason){
- const anchor=stationOnReplacement(point,chain,segments);
- const next={...record,lastPoint:point,anchor};
+ let anchor=stationOnReplacement(point,chain,segments);
+ const offset=record.type==='SUPPORT'&&record.anchor?.offsetMm,validOffset=offset&&[offset.x,offset.y,offset.z].every(Number.isFinite);
+ const lastPoint=validOffset?{x:point.x+offset.x,y:point.y+offset.y,z:point.z+offset.z}:point;
+ if(anchor&&offset){
+  const i=segments.findIndex(s=>s.id===anchor.segmentId),a=chain[i],b=chain[i+1],d=[b.x-a.x,b.y-a.y,b.z-a.z],L=Math.hypot(...d);
+  if(!validOffset||!(L>0)||Math.abs((d[0]*offset.x+d[1]*offset.y+d[2]*offset.z)/L)>1e-6)anchor=null;
+  else anchor={...record.anchor,...anchor};
+ }
+ const next={...record,lastPoint,anchor};
  if(!anchor)next.warning=reason;
  return next;
 }

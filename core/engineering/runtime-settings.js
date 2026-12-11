@@ -71,6 +71,7 @@ export const RUNTIME_SETTINGS=Object.freeze({
  maxIoWorkers:{label:'Maximum independent file I/O workers',initial:2,min:1,max:16},
  ioWorkerIdleMs:{label:'Idle file worker retention (ms)',initial:30000,min:0,max:600000},
  ioTimeoutMs:{label:'Import/export response timeout (ms)',initial:10000,min:100,max:600000},
+ nativeUxmlTimeoutMs:{label:'Native UXML file worker timeout (ms)',initial:120000,min:100,max:600000},
  spatialSyncDelayMs:{label:'Spatial background synchronization delay (ms)',initial:0,min:0,max:1000},
  spatialTimeoutMs:{label:'Spatial worker response timeout (ms)',initial:15000,min:100,max:600000},
  compactPortableProjects:{label:'Compact portable project file (1 v2 shared assets/history, 0 legacy v1)',initial:1,min:0,max:1},
