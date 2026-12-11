@@ -5,7 +5,7 @@ export function attachLafeaExport(button,{getModel,getSelectedId,download,status
  const close=()=>{if(dialog?.open)dialog.close();dialog?.remove();dialog=null;};
  const el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
  function open(){
-  close();const d=el('dialog');dialog=d;d.setAttribute('aria-label','Export editable LAFEA Local modeller');
+  close();const d=el('dialog');dialog=d;d.className='engineering-dialog engineering-dialog--compact';d.setAttribute('aria-label','Export editable LAFEA Local modeller');
   const title=el('h3','Export editable LAFEA Local modeller'),scope=el('select'),summary=el('p'),warnings=el('ul'),go=el('button','Download JSON'),cancel=el('button','Cancel');
   scope.setAttribute('aria-label','LAFEA export scope');summary.setAttribute('aria-live','polite');summary.setAttribute('data-lafea-summary','');warnings.setAttribute('data-lafea-warnings','');
   for(const [value,label] of [['selected','Selected shell or nozzle'],['local','Selected equipment and directly bound pipe spans'],['all','All authored equipment']]){const option=el('option',label);option.value=value;scope.append(option);}

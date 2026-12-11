@@ -1,3 +1,4 @@
+import {sourceOnlyModelField,engineeringAuthorityModel} from './source-only-model-fields.js';
 import {publishedModelDelta} from '../../editor/published-model-delta.js';
 import {historyChangeSet} from '../../core/engineering/history-storage.js';
 import {authorityRecordCount,authorityHydrationBatches,packAuthorityHydrationBatch} from './authority-hydration.js';
@@ -13,12 +14,12 @@ function transportError(message){const e=Error(message);e.authorityTransport=tru
 // Compare only the immutable engineering fields; never scan their records.
 export function sameAuthorityModel(a,b){
  if(a===b)return true;if(!a||!b)return false;
- for(const k of Object.keys(a))if(k!=='reference'&&(!Object.hasOwn(b,k)||a[k]!==b[k]))return false;
- for(const k of Object.keys(b))if(k!=='reference'&&!Object.hasOwn(a,k))return false;
+ for(const k of Object.keys(a))if(!sourceOnlyModelField(k)&&(!Object.hasOwn(b,k)||a[k]!==b[k]))return false;
+ for(const k of Object.keys(b))if(!sourceOnlyModelField(k)&&!Object.hasOwn(a,k))return false;
  return true;
 }
 function seedFor(state){
- const {reference,...model}=state.model;
+ const model=engineeringAuthorityModel(state.model);
  return {...state,model,diagnostics:{metrics:{},deferMetrics:true,traces:[]}};
 }
 export class LiveEngineeringAuthorityClient{
@@ -35,7 +36,7 @@ export class LiveEngineeringAuthorityClient{
  syncEnvelope(state){
   if(!this.snapshot||this.snapshot===state)return null;
   if(sameAuthorityModel(this.snapshot.model,state.model)&&this.snapshot.history===state.history&&this.snapshot.selection===state.selection)return null;
-  const strip=s=>{const {reference,...model}=s.model;return {...s,model};};
+  const strip=s=>({...s,model:engineeringAuthorityModel(s.model)});
   const delta=publishedModelDelta(strip(this.snapshot),strip(state)),history=this.snapshot.history===state.history?null:historyChangeSet(this.snapshot.history,state.history,{compact:true});
   if(!history&&this.snapshot.selection===state.selection&&!Object.keys(delta.collections).length&&!Object.keys(delta.fields).length&&!delta.unset.length)return null;
   return {delta,history};

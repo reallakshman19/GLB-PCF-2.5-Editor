@@ -41,6 +41,7 @@ export function transformPhysicalFields(target,point,vector){
  for(const k of pointFields)if(target[k])target[k]=point(target[k]);
  for(const k of vectorFields)if(target[k])target[k]=vector(target[k]);
  if(Array.isArray(target.points))target.points=target.points.map(point);
+ if(Array.isArray(target.uxmlExtraAnchors))target.uxmlExtraAnchors=target.uxmlExtraAnchors.map(a=>({...a,point:point(a.point)}));
  Object.assign(target,derived);
 }
 export function rotateAttachmentProperties(route,record,geometry,vector){

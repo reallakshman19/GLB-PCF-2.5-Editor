@@ -64,6 +64,7 @@ async function readModelFileInput(file) {
   if (lower.endsWith('.dxf') && typeof file?.arrayBuffer === 'function') {
     return new Uint8Array(await file.arrayBuffer());
   }
+  if(/\.(uxml|xml)$/i.test(lower))return file;
   return readTextFile(file);
 }
 

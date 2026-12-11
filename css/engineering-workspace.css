@@ -1,0 +1,193 @@
+/* Engineering UI: scoped to authored controls; reuse the existing app theme. */
+.designer-project-settings {
+  position: relative;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.designer-project-settings > summary.hifi-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  list-style: none;
+  white-space: nowrap;
+}
+.designer-project-settings > summary::-webkit-details-marker { display: none; }
+.designer-project-settings > summary::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+  margin-left: 3px;
+}
+.designer-project-settings[open] > summary::after { transform: rotate(225deg); }
+.designer-project-settings[open] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.designer-project-settings > button { white-space: nowrap; }
+.designer-project-settings:not([open]) > button { display: none; }
+.engineering-settings-anchor { display: none; }
+.engineering-cancel-export[hidden] { display: none !important; }
+
+dialog.engineering-dialog {
+  box-sizing: border-box;
+  width: min(680px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--bg-1);
+  color: var(--text-primary);
+  border: 1px solid var(--steel);
+  border-radius: 8px;
+  box-shadow: 0 12px 36px rgba(0,0,0,.25);
+  font-family: var(--font-ui, sans-serif);
+  font-size: 12px;
+  line-height: 1.5;
+  color-scheme: inherit;
+}
+dialog.engineering-dialog::backdrop { background: rgba(0,0,0,.35); }
+dialog.engineering-dialog--wide { width: min(1280px, calc(100vw - 32px)); }
+dialog.engineering-dialog--compact { width: min(520px, calc(100vw - 32px)); }
+.engineering-dialog h3 {
+  margin: 0 0 14px;
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+.engineering-dialog p { margin: 8px 0 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.engineering-dialog button,
+.engineering-dialog input,
+.engineering-dialog select,
+.engineering-dialog textarea {
+  box-sizing: border-box;
+  min-height: 30px;
+  max-width: 100%;
+  padding: 5px 9px;
+  border: 1px solid var(--steel);
+  border-radius: 4px;
+  background: var(--bg-2);
+  color: var(--text-primary);
+  font: inherit;
+}
+.engineering-dialog button { cursor: pointer; margin: 4px 5px 4px 0; white-space: normal; }
+.engineering-dialog button:hover:not(:disabled) { border-color: var(--amber); }
+.engineering-dialog button:disabled { opacity: .5; cursor: default; }
+.engineering-dialog :is(button,input,select,textarea):focus-visible,
+.designer-project-settings > summary:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.engineering-dialog button[type="submit"] { background: var(--bg-3); border-color: var(--amber); font-weight: 650; }
+.engineering-dialog input[type="checkbox"] { min-height: 0; accent-color: var(--amber); }
+.engineering-form-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(100px, 180px);
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--steel);
+}
+.engineering-form-field > :is(input,select) { width: 100%; min-width: 0; }
+.engineering-dialog table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 11px; }
+.engineering-dialog :is(th,td) { border-bottom: 1px solid var(--steel); padding: 6px 8px; text-align: left; vertical-align: top; }
+.engineering-dialog th { background: var(--bg-2); color: var(--text-primary); font-weight: 650; }
+.engineering-dialog td { color: var(--text-secondary); }
+.engineering-dialog td :is(input,select) { min-width: 90px; }
+.engineering-report-body { max-height: 55dvh; overflow: auto; margin: 6px 0; }
+.engineering-contact-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.engineering-contact-clearance { width: 7em; }
+.engineering-inspector-field { display: grid; gap: 4px; margin: 6px 0; min-width: 0; }
+.engineering-inspector-field > :is(input,select,textarea) { min-width: 0; width: 100%; box-sizing: border-box; }
+@media (max-width: 600px) {
+  dialog.engineering-dialog { width: calc(100vw - 16px); max-width: calc(100vw - 16px); max-height: calc(100dvh - 24px); padding: 12px; }
+  .engineering-form-field { grid-template-columns: minmax(0,1fr); gap: 4px; }
+  .engineering-dialog button { min-height: 36px; }
+}
+
+/* Modeless reports remain interactive with the canvas but must paint above
+ * CAD HUDs (legacy HUD layers reach 9999). Native modal top-layer semantics
+ * are unchanged. Fixed positioning is independent of canvas transforms. */
+dialog.engineering-dialog[open] {
+  position: fixed;
+  inset: 12px;
+  margin: auto;
+  height: fit-content;
+  z-index: 11000;
+  isolation: isolate;
+  color-scheme: dark;
+}
+[data-theme="light"] dialog.engineering-dialog[open],
+[data-theme="DraftLight"] dialog.engineering-dialog[open] { color-scheme: light; }
+dialog.engineering-dialog--report[open],
+dialog.engineering-dialog--diagnostics[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: calc(100dvh - 32px);
+  overflow: hidden;
+}
+.engineering-dialog--report h3,
+.engineering-dialog--diagnostics h3 { flex: 0 0 auto; margin: 0; }
+.engineering-report-summary {
+  flex: 0 0 auto;
+  margin: 0 !important;
+  padding: 7px 10px;
+  background: var(--bg-2);
+  border: 1px solid var(--steel);
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.engineering-dialog--report .engineering-report-body,
+.engineering-diagnostics-content { flex: 1 1 auto; min-height: 0; min-width: 0; max-height: none; overflow: auto; }
+.engineering-dialog-actions { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-top: 8px; border-top: 1px solid var(--steel); background: var(--bg-1); }
+.engineering-dialog-actions > button { margin: 0; }
+.engineering-dialog-actions > button:last-child { margin-left: auto; }
+.engineering-dialog [hidden] { display: none !important; }
+.engineering-disclosure { margin: 6px 0; border: 1px solid var(--steel); border-radius: 4px; padding: 6px 9px; }
+.engineering-disclosure summary { cursor: pointer; color: var(--text-secondary); font-weight: 600; }
+.engineering-disclosure[open] > p { margin: 8px 0 4px; }
+.engineering-table-viewport { max-width: 100%; min-width: 0; max-height: 44dvh; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--steel); border-radius: 4px; scrollbar-width: thin; }
+.engineering-table-viewport table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; }
+.engineering-table-viewport th { position: sticky; top: 0; z-index: 2; white-space: normal; min-width: 86px; max-width: 160px; }
+.engineering-table-viewport td { white-space: nowrap; min-width: 70px; font-variant-numeric: tabular-nums; }
+.engineering-table-viewport tbody tr:nth-child(even) td { background: var(--bg-2); }
+.engineering-table-viewport tbody tr:hover td { background: var(--bg-3); }
+.engineering-table-pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 6px 0; }
+.engineering-table-pagination .engineering-page-jump { width: 5em; }
+.engineering-contact-results { max-width: 100%; overflow: auto; }
+#hifi-viewer-inspector .panel-section :is(button,input,select,textarea),
+#hifi-viewer-inspector .designer-properties :is(button,input,select,textarea),
+.designer-catalogue :is(button,input,select,textarea) {
+  box-sizing: border-box; max-width: 100%; min-height: 26px;
+  border: 1px solid var(--steel); border-radius: 4px;
+  background: var(--bg-2); color: var(--text-primary); font: inherit; padding: 4px 6px;
+}
+#hifi-viewer-inspector :is(.panel-section,.designer-properties) :is(input[type="checkbox"],input[type="radio"]) { min-height: 0; width: auto; accent-color: var(--amber); }
+#hifi-viewer-inspector :is(.panel-section,.designer-properties) :is(button,select) { white-space: normal; overflow-wrap: anywhere; }
+#hifi-viewer-inspector :is(.panel-section,.designer-properties) :focus-visible,
+.designer-catalogue :focus-visible,
+.engineering-table-viewport:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+@media (max-width: 600px) {
+  dialog.engineering-dialog[open] { inset: 6px; max-height: calc(100dvh - 16px); }
+  .engineering-table-viewport { max-height: 38dvh; }
+  .engineering-dialog-actions > button { flex: 1 1 auto; }
+  .engineering-dialog-actions > button:last-child { margin-left: 0; }
+}
+
+/* Native DXF inspector and viewport XYZ tools use the same theme, while
+ * geometry-specific position and dynamic swatches remain data-driven. */
+#hifi-viewer-inspector .cad-inspector-toolbar { display:flex; gap:6px; flex-wrap:wrap; padding-bottom:10px; margin-bottom:10px; border-bottom:1px solid var(--steel); }
+#hifi-viewer-inspector .cad-inspector-btn { background:var(--bg-2); border:1px solid var(--steel); color:var(--text-primary); padding:4px 8px; border-radius:4px; font-size:11px; font-weight:500; cursor:pointer; max-width:100%; }
+#hifi-viewer-inspector .cad-inspector-btn.danger { border-color:var(--red-err); color:var(--text-primary); background:var(--bg-2); }
+#hifi-viewer-inspector :is(.cad-inspector-input,.cad-inspector-select) { box-sizing:border-box; width:100%; min-width:0; background:var(--bg-0); border:1px solid var(--steel); color:var(--text-primary); padding:3px 6px; border-radius:4px; font-size:12px; }
+#hifi-viewer-inspector .cad-inspector-field-group { display:flex; gap:4px; min-width:0; }
+#hifi-viewer-inspector .cad-inspector-message { color:var(--text-secondary); font-size:12px; }
+#hifi-viewer-inspector .cad-inspector-actions { margin-top:14px; }
+#hifi-viewer-inspector .cad-inspector-actions .cad-inspector-btn { width:100%; padding:6px 12px; }
+.viewport-endpoint-editor { left:12px; top:12px; min-width:min(230px,calc(100% - 24px)); max-width:calc(100% - 24px); }
+.viewport-endpoint-editor :is(input,select,button) { max-width:100%; box-sizing:border-box; background:var(--bg-2); color:var(--text-primary); border:1px solid var(--steel); border-radius:4px; padding:4px 6px; font:inherit; }

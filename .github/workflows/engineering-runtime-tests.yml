@@ -14,6 +14,7 @@ on:
       - 'js/tabs/viewer-route-ops.js'
       - 'tests/engineering-*'
       - 'formats/pcf/**'
+      - 'formats/uxml/**'
       - 'formats/engineering/**'
       - 'geometry/annular-wall-kernel.js'
       - 'js/ui/engineering-workspace.js'
@@ -34,7 +35,7 @@ jobs:
           path: .pcd-upstream
           persist-credentials: false
       - run: node tools/sync-pcd-catalogue.mjs .pcd-upstream
-      - run: node --test tests/engineering-cm-a1.test.mjs tests/engineering-cm-a2.test.mjs tests/engineering-lafea-export.test.mjs tests/engineering-cm-a11.test.mjs
+      - run: node --test tests/engineering-cm-a1.test.mjs tests/engineering-cm-a2.test.mjs tests/engineering-uxml-editable.test.mjs tests/engineering-uxml-stream.test.mjs tests/engineering-uxml-restraint-pairs.test.mjs tests/engineering-uxml-recovery-delta.test.mjs tests/engineering-uxml-sparse-history.test.mjs tests/engineering-authority-transport.smoke.mjs tests/engineering-lafea-export.test.mjs tests/engineering-cm-a11.test.mjs
       - run: node --test tests/engineering-cat01-source.smoke.mjs tests/engineering-cat03-placement.smoke.mjs tests/engineering-ir-contract.smoke.mjs tests/engineering-ir-replacement.smoke.mjs tests/engineering-cat05-physical.smoke.mjs tests/engineering-cat06-connected.smoke.mjs tests/engineering-cat09-physical.smoke.mjs tests/engineering-cat10-authority.smoke.mjs tests/engineering-cat11-export.smoke.mjs tests/engineering-ir12-constraints-native.smoke.mjs tests/engineering-ir13-source.smoke.mjs tests/engineering-ir14-lifecycle.smoke.mjs tests/engineering-ir16-intelligent-dxf.smoke.mjs tests/engineering-ir18-elevation.smoke.mjs tests/engineering-ir19-datum.smoke.mjs tests/engineering-ir20-connected-datum.smoke.mjs tests/engineering-ir37-native-conversion.test.mjs tests/engineering-ir39-production.test.mjs tests/engineering-ir40-block-definition.test.mjs tests/engineering-ir45-overlap.test.mjs
       - run: node --test tests/engineering-runtime.smoke.mjs tests/engineering-attachments.smoke.mjs tests/engineering-r04.smoke.mjs tests/engineering-project.smoke.mjs tests/engineering-r06.smoke.mjs tests/engineering-r07.smoke.mjs tests/engineering-r08.smoke.mjs tests/engineering-r10.smoke.mjs tests/engineering-batch-a.smoke.mjs tests/engineering-cat01-resolver.smoke.mjs
 
@@ -60,6 +61,71 @@ jobs:
           node tests/engineering-cm-a6-native.mjs "$RUNNER_TEMP/cm-a6-outlets"
           python tests/engineering-cm-a6-native.py "$RUNNER_TEMP/cm-a6-outlets"
           node tests/engineering-cm-a6-native.mjs "$RUNNER_TEMP/cm-a6-outlets" verify
+          node tests/engineering-uxml-independent-fixture.mjs "$RUNNER_TEMP/uxml-native"
+          python tests/engineering-uxml-independent.py "$RUNNER_TEMP/uxml-native"
+
+      - name: Pinned LFEA receiver checkout (advisory)
+        if: always()
+        id: lfea-receiver
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: reallakshman19/LFEA
+          ref: bbd505d2e4b645b55ab8335692b1baa35c7fc879
+          path: .lfea-receiver
+          persist-credentials: false
+      - name: Advisory actual editor-to-LFEA native exchange
+        if: always() && steps.lfea-receiver.outcome == 'success'
+        continue-on-error: true
+        run: node tests/engineering-uxml-lfea-cross-repo.mjs .lfea-receiver "$RUNNER_TEMP/uxml-lfea"
+      - name: Preserve actual UXML receiver observations
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: uxml-lfea-exchange
+          path: ${{ runner.temp }}/uxml-lfea
+          if-no-files-found: ignore
+
+      - name: Pinned LAFEA local modeller receiver (advisory)
+        if: always()
+        id: lafea-receiver
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: reallakshman19/LAFEA-Empirical-WRC
+          ref: df1bd90abe09d80dc899b436c718824f0969ecb9
+          path: .lafea-receiver
+          persist-credentials: false
+      - name: Advisory actual editor-to-LAFEA feature evaluation
+        if: always() && steps.lafea-receiver.outcome == 'success'
+        continue-on-error: true
+        run: node tests/engineering-uxml-lafea-cross-repo.mjs .lafea-receiver "$RUNNER_TEMP/uxml-lafea"
+      - name: Preserve actual local modeller receiver observations
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: uxml-lafea-exchange
+          path: ${{ runner.temp }}/uxml-lafea
+          if-no-files-found: ignore
+
+      - name: Advisory industrial native UXML import and export
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/uxml-scale"
+          for n in 10000 50000 100000; do
+            node --expose-gc --max-old-space-size=6144 tests/engineering-uxml-industrial-scale.mjs "$n" "$RUNNER_TEMP/uxml-scale" || echo "Observed native scale failure: $n"
+          done
+      - name: Preserve native UXML scale measurements
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: uxml-industrial-scale
+          path: ${{ runner.temp }}/uxml-scale
+          if-no-files-found: ignore
 
       - name: Advisory oblique connected span scalability
         run: |
@@ -87,7 +153,7 @@ jobs:
   browser-windows:
     name: Windows D-drive Chromium engineering regression
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 65
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
@@ -113,14 +179,33 @@ jobs:
           node (Join-Path $deps "node_modules/playwright/cli.js") install chromium
       - name: Build browser-safe UXML worker from public API
         run: npm run build:uxml-worker
+      - name: Engineering tool CSS audit on D-drive
+        continue-on-error: true
+        timeout-minutes: 6
+        shell: pwsh
+        run: node tests/engineering-browser-r09.mjs --engineering-css
+      - name: Native UXML actual canvas and source recovery journeys on D-drive
+        continue-on-error: true
+        timeout-minutes: 8
+        shell: pwsh
+        run: node tests/engineering-browser-r09.mjs --uxml-journeys
       - name: Real WebGL renderer and recovery roundtrip on D-drive
         shell: pwsh
         run: node tests/engineering-browser-r09.mjs
 
-      - name: Advisory OCR desktop and mobile native workflows
+      - name: Advisory actual native UXML toolbar file transfer at three scales
+        if: always()
         continue-on-error: true
+        timeout-minutes: 12
         shell: pwsh
-        run: node tests/ocr-r05b-browser.mjs
+        run: node tests/engineering-browser-r09.mjs --uxml-toolbar
+
+      - name: Advisory native UXML mixed canvas interactions at three scales
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 16
+        shell: pwsh
+        run: node tests/engineering-browser-r09.mjs --uxml-scale
 
       - name: Checkout pinned LAFEA Local modeller
         uses: actions/checkout@v4
@@ -136,3 +221,8 @@ jobs:
           npm ci --prefix .lafea-upstream --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node tests/engineering-lafea-cross-app.mjs .lafea-upstream
+
+      - name: Advisory OCR desktop and mobile native workflows
+        continue-on-error: true
+        shell: pwsh
+        run: node tests/ocr-r05b-browser.mjs

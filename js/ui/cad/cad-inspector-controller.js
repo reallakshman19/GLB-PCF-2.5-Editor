@@ -92,14 +92,7 @@ export class CadInspectorController {
   _createToolbar(entities) {
     const bar = document.createElement('div');
     bar.className = 'cad-inspector-toolbar';
-    Object.assign(bar.style, {
-      display: 'flex',
-      gap: '6px',
-      paddingBottom: '10px',
-      marginBottom: '10px',
-      borderBottom: '1px solid rgba(148, 163, 184, 0.2)',
-      flexWrap: 'wrap',
-    });
+    
 
     const targetList = entities.length ? entities : (this.cadSession?.document?.entities || []);
 
@@ -162,24 +155,14 @@ export class CadInspectorController {
   }
 
   _styleButton(btn, isDanger = false) {
-    Object.assign(btn.style, {
-      background: isDanger ? '#ef4444' : '#1e293b',
-      border: isDanger ? '1px solid #dc2626' : '1px solid #475569',
-      color: '#f8fafc',
-      padding: '4px 8px',
-      borderRadius: '4px',
-      fontSize: '11px',
-      fontWeight: '500',
-      cursor: 'pointer',
-    });
+    btn.classList.add('cad-inspector-btn');btn.classList.toggle('danger',isDanger);
   }
 
   _renderDrawingOverview() {
     const doc = this.cadSession?.document;
     if (!doc) {
       const p = document.createElement('div');
-      p.style.color = '#94a3b8';
-      p.style.fontSize = '12px';
+      p.classList.add('cad-inspector-message');
       p.textContent = 'No drawing loaded';
       this.container.appendChild(p);
       return;
@@ -226,14 +209,13 @@ export class CadInspectorController {
     const ids = (entities || []).map((e) => e?.id).filter(Boolean);
     if (!ids.length) return;
     const actionsDiv = document.createElement('div');
-    actionsDiv.style.marginTop = '14px';
+    actionsDiv.className='cad-inspector-actions';
 
     const btnDelete = document.createElement('button');
     btnDelete.className = 'cad-inspector-btn danger';
     btnDelete.textContent = ids.length > 1 ? `Delete Selected (${ids.length})` : 'Delete Selected';
     this._styleButton(btnDelete, true);
-    btnDelete.style.width = '100%';
-    btnDelete.style.padding = '6px 12px';
+    
 
     btnDelete.onclick = async () => {
       if (!this.cadSession?.hasDocument?.()) return;
@@ -280,15 +262,7 @@ export class CadInspectorController {
     const select = document.createElement('select');
     select.className = 'cad-inspector-select';
     select.setAttribute('data-cad-field', field);
-    Object.assign(select.style, {
-      background: '#0f172a',
-      border: '1px solid #334155',
-      color: '#f8fafc',
-      padding: '2px 4px',
-      borderRadius: '3px',
-      width: '100%',
-      fontSize: '12px',
-    });
+    
     if (includeVaries) {
       const optV = document.createElement('option');
       optV.value = '';
@@ -395,7 +369,7 @@ export class CadInspectorController {
 
     if (row.type === 'point2' && singleEntity && row.rawPoint) {
       const wrap = document.createElement('div');
-      Object.assign(wrap.style, { display: 'flex', gap: '4px' });
+      wrap.classList.add('cad-inspector-field-group');
       const mkAxis = (axis, initial) => {
         const inp = document.createElement('input');
         inp.type = 'number';
@@ -531,7 +505,7 @@ export class CadInspectorController {
 
       const secDiv = document.createElement('div');
       secDiv.className = 'panel-section';
-      secDiv.style.marginBottom = '12px';
+      
 
       const titleDiv = document.createElement('div');
       titleDiv.className = 'panel-section-title';
@@ -540,7 +514,7 @@ export class CadInspectorController {
 
       const table = document.createElement('table');
       table.className = 'panel-table';
-      table.style.width = '100%';
+      
 
       for (const row of sec.rows) {
         const tr = document.createElement('tr');
@@ -549,7 +523,7 @@ export class CadInspectorController {
         const tdLabel = document.createElement('td');
         tdLabel.className = 'panel-label';
         tdLabel.textContent = row.label;
-        tdLabel.style.width = '40%';
+        
 
         const tdValue = document.createElement('td');
         tdValue.className = 'panel-value';
@@ -571,16 +545,7 @@ export class CadInspectorController {
   }
 
   _styleInput(input) {
-    Object.assign(input.style, {
-      background: '#0f172a',
-      border: '1px solid #334155',
-      color: '#f8fafc',
-      padding: '2px 6px',
-      borderRadius: '3px',
-      width: '100%',
-      boxSizing: 'border-box',
-      fontSize: '12px',
-    });
+    input.classList.add('cad-inspector-input');
     input.addEventListener?.('keydown', (ev) => {
       if (ev.key === 'Enter') input.blur?.();
     });

@@ -1,10 +1,12 @@
 import {pcfComponentsToCeg} from '../pcf/pcf-to-ceg.js';
 import {routeModelToComponents} from '../../editor/route-engine-utils.js';
 import {appendAuthoredTopology} from './export-topology.js';
+import {reconcileEditableUxml} from '../uxml/editable-uxml-export.js';
 
 // Preserve original graph envelopes and topology; add authored records without
 // mutating the source graph or replacing it with a lossy generic projection.
 export function buildEngineeringExportGraph({sourceGraph=null,sourceComponents=[],model={},mirrorEngineeringAttributes=true}={}){
+ if(model.uxmlSource){const {uxmlSource,...editable}=model;return reconcileEditableUxml(buildEngineeringExportGraph({model:editable,mirrorEngineeringAttributes}),uxmlSource,editable);}
  const authored=routeModelToComponents(model.routes||[],model.components||[],model.guides||[]);
  const extras=sourceComponents.filter(c=>!sourceGraph?.components?.[c.id]);
  const graph=sourceGraph?structuredClone(sourceGraph):null;
@@ -14,7 +16,8 @@ export function buildEngineeringExportGraph({sourceGraph=null,sourceComponents=[
   let id=String(c.id),n=0;while(used.has(id))id=String(c.id)+':engineering:'+ ++n;used.add(id);remap.set(String(c.id),id);
   const attributes={...c.attributes};
   const source=nativeComponents.get(c.id)||nativeRoutes.get(attributes.ROUTE_ID);if(source){const {documentId,sourceRevision,cadEntityId,handle,rawType,mmPerSourceUnit,blockName}=source;attributes['ENGINEERING-NATIVE-SOURCE']=JSON.stringify({documentId,sourceRevision,cadEntityId,handle,rawType,mmPerSourceUnit,blockName,copyOnly:true});}
-  if(c.metadata?.restraints?.length)attributes['ENGINEERING-RESTRAINTS']=JSON.stringify(c.metadata.restraints);
+  if(c.type==='SUPPORT'&&Array.isArray(c.metadata?.restraints)||c.metadata?.restraints?.length)attributes['ENGINEERING-RESTRAINTS']=JSON.stringify(c.metadata.restraints);
+  if(c.type==='NOZZLE'&&c.metadata?.shellJoint?.shellId)attributes['ENGINEERING-SHELL-JOINT']=JSON.stringify({shellId:c.metadata.shellJoint.shellId});
   if(c.metadata?.ports)attributes['ENGINEERING-PORTS']=JSON.stringify(c.metadata.ports);
   if(c.metadata?.portRefs)attributes['ENGINEERING-PORT-REFS']=JSON.stringify(c.metadata.portRefs);
   if(c.metadata?.attachment)attributes['ENGINEERING-ATTACHMENT']=JSON.stringify(c.metadata.attachment);
