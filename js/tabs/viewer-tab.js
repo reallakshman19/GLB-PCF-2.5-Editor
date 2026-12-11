@@ -533,7 +533,7 @@ export function initViewerTab() {
   _viewerUiStore = createViewerUiStore({
     activeMode: VIEWER_UI_MODES.draft2d, lineDiagramEnabled: false,
     panelVisibility: { leftPalette: true, rightViewbar: true, inspector: true, macro: false, hud: true },
-    inspectorSection: 'component', selectedComponentId: null, theme: 'DraftLight',
+    inspectorSection: 'component', selectedComponentId: null,
   });
   _resizeObserver = new ResizeObserver(() => _sceneRenderer?.onResize());
   _resizeObserver.observe(container);

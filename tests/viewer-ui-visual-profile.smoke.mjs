@@ -124,3 +124,12 @@ assert.equal(legacyStickState.visualProfile, VISUAL_PROFILES.LINE_DIAGRAM);
 assert.equal(legacyStickState.lineDiagramEnabled, true);
 
 console.log('PASS viewer-ui-visual-profile.smoke.mjs');
+
+// Viewer defaults must match the owner-selected Dark Theme, while explicit choices remain editable.
+{
+  const themeStore = createViewerUiStore();
+  assert.equal(themeStore.getState().theme, 'NavisDark');
+  themeStore.dispatch({type: VIEWER_UI_ACTIONS.setTheme, theme:'DraftLight'});
+  assert.equal(themeStore.getState().theme, 'DraftLight');
+  assert.equal(createViewerUiStore({theme:'Blueprint'}).getState().theme,'Blueprint');
+}
