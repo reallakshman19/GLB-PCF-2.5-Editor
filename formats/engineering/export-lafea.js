@@ -14,7 +14,7 @@ const frame=(o,x,z)=>({ox:o.x,oy:o.y,oz:o.z,ux:x.x,uy:x.y,uz:x.z,nx:z.x,ny:z.y,n
 const local=(p,o,b)=>{const d=vectorSub(p,o);return xyz(vectorDot(d,b.x),vectorDot(d,b.y),vectorDot(d,b.z));};
 const sourceId=c=>encodeURIComponent(String(c.id));
 const validWall=(od,t)=>Number.isFinite(od)&&Number.isFinite(t)&&od>0&&t>0&&2*t<od;
-const source=(c,revision)=>({componentId:String(c.id),type:c.type,sourceRevision:revision,equipmentId:String(c.attributes?.['EQUIPMENT-ID']??''),nozzleTag:String(c.attributes?.['NOZZLE-TAG']??''),...(c.metadata?.source?.kind?{kind:String(c.metadata.source.kind)}:{})});
+const source=c=>({componentId:String(c.id),type:c.type,equipmentId:String(c.attributes?.['EQUIPMENT-ID']??''),nozzleTag:String(c.attributes?.['NOZZLE-TAG']??''),...(c.metadata?.source?.kind?{kind:String(c.metadata.source.kind)}:{})});
 
 // Find an inward starting plane wholly within the host bore and axial ends.
 // The conservative disk bound is intentional: unresolved geometry is reported,
@@ -54,7 +54,7 @@ export function buildLafeaModel({model,revision,selectedId,scope}){
    warnings.push(shell.id+': unresolved shell axis or wall; no solid fabricated.');continue;
   }
   const L=vectorNorm(vectorSub(end,o)),b=basis(unit(vectorSub(end,o))),R=g.odMm/2,I=R-g.wallThicknessMm;
-  const prefix='shell:'+sourceId(shell),src=source(shell,revision);
+  const prefix='shell:'+sourceId(shell),src=source(shell);
   const section=feature(prefix+':section','annulus',{outerRadius:R,thickness:g.wallThicknessMm,dxFSource:src});
   const path=feature(prefix+':axis','line-path',{length:L});
   const host=feature(prefix+':host','sweep-annulus',{},[section,path]);let opened=host;
@@ -66,7 +66,7 @@ export function buildLafeaModel({model,revision,selectedId,scope}){
    const depth=penetrationStart(root,d,r,I,L);
    if(depth===null){warnings.push(n.id+': no conservative inward construction plane; nozzle and bore unresolved.');continue;}
    const start=add(root,vectorScale(d,-depth)),length=rise+depth,np=prefix+':nozzle:'+sourceId(n);
-   const ns=feature(np+':section','annulus',{outerRadius:r,thickness:ng.wallThicknessMm,dxFSource:source(n,revision)});
+   const ns=feature(np+':section','annulus',{outerRadius:r,thickness:ng.wallThicknessMm,dxFSource:source(n)});
    const nl=feature(np+':axis','line-path',{length});
    const neck=feature(np+':neck','sweep-annulus',{},[ns,nl]);
    const bore=feature(np+':bore','solid-cylinder',{radius:r-ng.wallThicknessMm,length});
