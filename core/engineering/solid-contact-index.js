@@ -11,7 +11,7 @@ function sameGeometry(a,b,cache){
  const same=equalArray(a.positions,b.positions)&&equalArray(a.indices,b.indices)&&equalArray(a.bounds,b.bounds);prior.set(b,same);return same;
 }
 function sameOccurrence(old,e,geometries,cache){
- if(!old||old.source.type!==e.type||old.source.ownerId!==e.ownerId||old.source.volumeEligible!==e.volumeEligible||old.source.geometryBasis!==e.geometryBasis||!equalArray(old.source.equipmentJointPeers||[],e.equipmentJointPeers||[])||!equalArray(old.source.portNodeKeys||[],e.portNodeKeys||[])||old.source.parts.length!==e.parts.length)return false;
+ if(!old||old.source.type!==e.type||old.source.ownerId!==e.ownerId||old.source.routeId!==e.routeId||old.source.volumeEligible!==e.volumeEligible||old.source.geometryBasis!==e.geometryBasis||!equalArray(old.source.equipmentJointPeers||[],e.equipmentJointPeers||[])||!equalArray(old.source.portNodeKeys||[],e.portNodeKeys||[])||old.source.parts.length!==e.parts.length)return false;
  return e.parts.every((p,i)=>equalArray(p.matrix,old.source.parts[i].matrix)&&sameGeometry(geometries[p.geometry],old.geometryParts[i],cache));
 }
 function linkKeys(pairs){return new Set((pairs||[]).map(p=>pairKey(p[0],p[1])));}
