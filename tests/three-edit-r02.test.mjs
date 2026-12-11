@@ -26,7 +26,7 @@ for(const [name,source,points,block] of [
  ['spatial POLYLINE',spatial,e=>e.geometry.vertices.map(v=>p(v.x,v.y,v.z))],
  ['INSERT occurrence',insert,e=>[affinePoint(e.geometry.insertionPoint,ocsAffine(e.geometry.extrusion))],blocks],
 ])for(const axis of [p(1,0,0),p(0,1,0)])test('WCS rotate and reopen '+name+' '+JSON.stringify(axis),()=>{
- const s=session([source],block),e=s.document.entities[0],id=e.id,old=points(e),m=axisRotationAffine(p(0,0),axis,90);
+ const s=session([source],block),e=s.document.entities[0],id=e.id,old=structuredClone(points(e)),m=axisRotationAffine(p(0,0),axis,90);
  rot(s,axis,90);assert.equal(s.document.entities[0].id,id);const q=reopen(s);
  assert.equal(q.type,e.type);points(q).forEach((v,i)=>near(v,affinePoint(old[i],m)));
  if(name==='INSERT occurrence')assert.deepEqual(q.geometry.scale,{x:2,y:3,z:4});
