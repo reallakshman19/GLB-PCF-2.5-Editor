@@ -24,6 +24,7 @@ for (const file of [
   '.nojekyll',
   'core/app.js',
   'css/app.css',
+  'assets/editor-logo.svg',
   'vendor/pipe-component-data/src/index.js',
   'capabilities-status.json',
   'runtime/engineering/generated-uxml-export.js',
@@ -44,7 +45,7 @@ for (const target of Object.values(importMap.imports || {})) {
   }
 }
 
-// Root-relative paths would break when hosted under /GLB-PCF-2.5-Editor/.
+// Root-relative paths would break when hosted under a repository subpath.
 for (const match of html.matchAll(/\b(?:src|href)=["']([^"']+)["']/g)) {
   const ref = match[1];
   if (/^(?:https?:|data:|#|mailto:|javascript:|\/\/)/i.test(ref)) continue;
