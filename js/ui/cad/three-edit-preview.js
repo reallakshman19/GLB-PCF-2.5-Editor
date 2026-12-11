@@ -2,30 +2,34 @@ import {buildCadScene} from '../../renderer/cad-scene-builder.js';
 import {axisRotationAffine} from '../../../geometry/cad/axis-rotation.js';
 
 export function createThreeEditPreview(renderer){
-  let group=null;
+  let group=null,source=null,key=null;
   function clear(){
     if(!group)return;
     renderer.removeOverlayGroup(group);
     group.traverse(o=>{o.geometry?.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])m?.dispose();});
-    group=null;renderer.renderNow();
+    group.userData?._ownedTextAtlas?.dispose();group=null;source=null;key=null;renderer.renderNow();
   }
   function show(renderModel,ids,intent){
+    if(intent.kind==='delete'){clear();return;}
+    const THREE=renderer.getThree(),selected=new Set(ids),nextKey=JSON.stringify([...selected].sort());
+    if(!group||source!==renderModel||key!==nextKey){
     clear();
-    if(intent.kind==='delete')return;
-    const THREE=renderer.getThree(),selected=new Set(ids);
-    const primitives=renderModel.primitives.filter(p=>selected.has(p.sourceEntityId)&&!['TEXT','MTEXT','ATTRIB','DIMENSION'].includes(p.type));
+    const primitives=renderModel.primitives.filter(p=>selected.has(p.sourceEntityId)&&!['text','mtext','attrib','attdef','dimension'].includes(String(p.type).toLowerCase()));
     if(!primitives.length)return;
-    group=buildCadScene({...renderModel,primitives},THREE,{labelsVisible:false});
+    group=buildCadScene({...renderModel,primitives},THREE,{labelsVisible:false});source=renderModel;key=nextKey;
     group.traverse(o=>{
       if(!o.material)return;
       for(const m of Array.isArray(o.material)?o.material:[o.material]){m.transparent=true;m.opacity=.45;m.depthWrite=false;m.color?.set(0x38bdf8);}
       o.raycast=()=>{};
     });
+    renderer.addOverlayGroup(group,{cadOnly:true});
+    }
+    group.matrixAutoUpdate=true;group.position.set(0,0,0);
     if(intent.kind==='rotate'){
       const a=axisRotationAffine(intent.pivot,intent.axis,intent.angle);
       group.matrix.set(...a,0,0,0,1);group.matrixAutoUpdate=false;
     }else group.position.set(intent.delta.x,intent.delta.y,intent.delta.z);
-    renderer.addOverlayGroup(group,{cadOnly:true});renderer.renderNow();
+    renderer.renderNow();
   }
   return {show,clear};
 }
