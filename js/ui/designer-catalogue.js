@@ -11,7 +11,7 @@ import {PCD_FAMILIES,familyForComponent} from '../../data/catalogue/source-pin.j
 const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
 const option=(value,label=value)=>{const e=node('option',label);e.value=value;return e;};
 const insertable=new Set(['ELBOW','TEE','VALVE','FLANGE','REDUCER','SUPPORT']);
-const label=r=>[r.component,r.subtype,r.size?'DN '+r.size:'',r.nominalNps?'NPS '+r.nominalNps:'',r.branchSize?'× DN '+r.branchSize:'',r.angle!=null?r.angle+'°':'',r.rating?'CL '+r.rating:'',r.schedule?'SCH '+r.schedule:'',r.facing,r.endType,r.materialGrade].filter(Boolean).join(' · ');
+const label=r=>[r.component,r.subtype,r.size?'DN '+r.size:'',r.nominalNps?'NPS '+r.nominalNps:'',r.branchSize?'× DN '+r.branchSize:'',r.angle!=null?r.angle+'°':'',r.rating?'CL '+r.rating:'',r.schedule?'SCH '+r.schedule:'',r.smallSchedule?'Small-end SCH '+r.smallSchedule:'',r.facing,r.endType,r.materialGrade].filter(Boolean).join(' · ');
 export function createDesignerCatalogue({library,getSelected,onInsert,onApplyPipe,onCreatePipe,getCatalogueClasses,onAssembly,onBranchOutlet,openOverrides,onPreviewReplacement,onReplace}){
  let dialog=null,epoch=0;
  const previewQueue=createLatestPreviewQueue();
@@ -28,7 +28,7 @@ export function createDesignerCatalogue({library,getSelected,onInsert,onApplyPip
   subtype.setAttribute('aria-label','Catalogue type');status.setAttribute('aria-live','polite');
   const controls=node('div');controls.className='designer-catalogue-controls';const compatToggle=node('input');compatToggle.type='checkbox';compatToggle.setAttribute('aria-label','Hide conflicting catalogue records');const compatLabel=node('label','Hide conflicting records ');compatLabel.append(compatToggle);controls.append(family,size,subtype,search,compatLabel);
   const facets=node('div');facets.className='designer-catalogue-controls';
-  const facetInputs=new Map();for(const [key,label] of [['rating','Class'],['schedule','Schedule'],['endType','End type'],['facing','Facing'],['branchSize','Branch size'],['angle','Angle'],['materialGrade','Material grade']]){const sel=node('select');sel.setAttribute('aria-label','Catalogue '+label);sel.append(option('','All '+label));facetInputs.set(key,{sel,label});facets.append(sel);}
+  const facetInputs=new Map();for(const [key,label] of [['rating','Class'],['schedule','Schedule'],['smallSchedule','Small-end schedule'],['endType','End type'],['facing','Facing'],['branchSize','Branch size'],['angle','Angle'],['materialGrade','Material grade']]){const sel=node('select');sel.setAttribute('aria-label','Catalogue '+label);sel.append(option('','All '+label));facetInputs.set(key,{sel,label});facets.append(sel);}
   const useContext=node('button','Use selected pipe context'),clearFacets=node('button','Clear filters');useContext.type=clearFacets.type='button';facets.append(useContext,clearFacets);
   const cols=node('div');cols.className='designer-catalogue-columns';cols.append(results,source);results.className='designer-catalogue-results';
   const closeButton=node('button','Close'),overrides=node('button','Project overrides');closeButton.onclick=close;overrides.onclick=()=>{close();openOverrides?.();};
@@ -83,7 +83,7 @@ export function createDesignerCatalogue({library,getSelected,onInsert,onApplyPip
    catch(e){if(dialog===d&&ticket===epoch)status.textContent=e.message+' — manual modelling remains available.';}
   }
   family.onchange=load;for(const c of [search,size,subtype,limit,compatToggle,...[...facetInputs.values()].map(x=>x.sel)]){c.oninput=()=>{previewQueue.clear();page=0;source.replaceChildren();selected=null;render();};}
-  useContext.onclick=()=>{const a=selection?.attributes||{};size.value=a.SIZE??'';for(const [k,attr] of [['rating','RATING'],['schedule','SCHEDULE'],['endType','END-TYPE'],['facing','FACING'],['branchSize','BRANCH-SIZE'],['materialGrade','MATERIAL-GRADE']]){const sel=facetInputs.get(k).sel,v=String(a[attr]??'');sel.value=[...sel.options].some(o=>o.value===v)?v:'';}compatToggle.checked=true;page=0;source.replaceChildren();selected=null;previewQueue.clear();render();};
+  useContext.onclick=()=>{const a=selection?.attributes||{};size.value=a.SIZE??'';for(const [k,attr] of [['rating','RATING'],['schedule','SCHEDULE'],['smallSchedule','SMALL-SCHEDULE'],['endType','END-TYPE'],['facing','FACING'],['branchSize','BRANCH-SIZE'],['materialGrade','MATERIAL-GRADE']]){const sel=facetInputs.get(k).sel,v=String(a[attr]??'');sel.value=[...sel.options].some(o=>o.value===v)?v:'';}compatToggle.checked=true;page=0;source.replaceChildren();selected=null;previewQueue.clear();render();};
   clearFacets.onclick=()=>{size.value=search.value=subtype.value='';for(const {sel} of facetInputs.values())sel.value='';compatToggle.checked=false;page=0;source.replaceChildren();selected=null;previewQueue.clear();render();};
   prev.onclick=()=>{page--;render();};next.onclick=()=>{page++;render();};
   d.append(title,note,controls,facets,status,cols,pager,overrides,closeButton);document.body.append(d);d.addEventListener('close',()=>{if(dialog===d)close();});d.showModal();load();

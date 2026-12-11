@@ -54,7 +54,7 @@ export function insertCatalogueOutlet(route,frame,payload,index=null){
  let pipeProperties=null;
  if(input.branchPipe){
   if(!isPinnedCatalogueRow(input.branchPipe,'PIPE')||input.branchPipe.size!==row.size||!positive(input.branchLengthMm))return {warning:'Branch extension requires matching exact pipe source and explicit positive length; original host retained'};
-  pipeProperties=pipeCatalogueProperties({},input.branchPipe);
+  pipeProperties=pipeCatalogueProperties({},input.branchPipe,{classManaged:input.branchUseClass===true});
  }
  const face=inheritElevation(createRouteNode(uid(),v.face.x,v.face.y,v.face.z),frame.a,frame.b);
  const data={...catalogueOccurrencePayload(row),id,routeId:route.id,component:'OLET',outletSource:structuredClone(row),odMm:input.bodyOdMm,wallThicknessMm:(input.bodyOdMm-input.boreMm)/2,length:input.riseMm,outletBoreMm:input.boreMm,branchSize:row.size,catalogueOverrides:{odMm:input.bodyOdMm,outletBoreMm:input.boreMm,length:input.riseMm},outletProfile:'AUTHORED_STRAIGHT_BORE'};

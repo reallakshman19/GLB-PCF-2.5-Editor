@@ -15,7 +15,7 @@ test('critical: physical shell and 12 radial/spatial nozzle cases preserve exact
   const placed=by(d,p+':placed'),L=by(d,p+':axis').params.length,root=n.geometry.ep1,face=n.geometry.ep2;
   assert.ok(L>Math.hypot(face.x-root.x,face.y-root.y,face.z-root.z));
   const host=by(d,'shell:S:world').params, z=[host.nx,host.ny,host.nz],x=[host.ux,host.uy,host.uz],y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];
-  const q=placed.params,phi=q.azimuth*Math.PI/180,local=placed.op==='place-on-surface'?[(500+q.offset+L)*Math.cos(phi),(500+q.offset+L)*Math.sin(phi),q.station*3000]:[q.ox+q.nx*L,q.oy+q.ny*L,q.oz+q.nz*L];
+  const q=placed.params,phi=q.azimuth*Math.PI/180,local=placed.op==='place-on-surface'?[(500+q.offset+L*Math.cos(q.inclination*Math.PI/180))*Math.cos(phi),(500+q.offset+L*Math.cos(q.inclination*Math.PI/180))*Math.sin(phi),q.station*3000+L*Math.sin(q.inclination*Math.PI/180)]:[q.ox+q.nx*L,q.oy+q.ny*L,q.oz+q.nz*L];
   [face.x,face.y,face.z].forEach((v,i)=>assert.ok(Math.abs(v-(x[i]*local[0]+y[i]*local[1]+z[i]*local[2]))<1e-8));
  }
 });
@@ -23,3 +23,7 @@ test('critical: multiple openings cut sequentially and trim against original hos
 test('critical: unresolved nozzle wall does not fabricate a bore or drop valid shell',()=>{const s=shell(),n=nozzle(s);n.geometry.wallThicknessMm=null;const r=build([s,n]);assert.deepEqual(r.exported,['S']);assert.equal(r.warnings.length,1);assert.ok(!r.document.features.some(f=>f.op==='subtract'));});
 test('general: selected nozzle resolves only its own shell; all scope exports both',()=>{const s=shell(),other=shell('T'),n=nozzle(s);assert.deepEqual(build([s,other,n],'N').exported,['N','S']);assert.deepEqual(build([s,other,n],null,'all').exported,['N','S','T']);});
 test('general: source identity survives JSON, invalid revision is not silently substituted',()=>{const s=shell(),r=build([s]);const d=JSON.parse(JSON.stringify(r.document));assert.equal(by(d,'shell:S:section').params.dxFSource.componentId,'S');assert.equal(Object.hasOwn(by(d,'shell:S:section').params.dxFSource,'sourceRevision'),false);assert.throws(()=>buildLafeaModel({model:{components:[s]},scope:'all',revision:-1}));});
+
+test('local scope follows explicit nozzle port and excludes unrelated spans',()=>{const s=shell(),n=nozzle(s);n.metadata.nozzleDefinition='face-axis-v1';n.geometry.origin=n.geometry.ep2;n.metadata.portRefs={EP2:{routeId:'R',nodeId:'A'}};const a={id:'A',...n.geometry.ep2},b={id:'B',x:a.x+500,y:a.y,z:a.z},c={id:'C',x:999,y:999,z:999};const route={id:'R',nodes:[a,b,c],segments:[{id:'P',from:'A',to:'B'},{id:'Q',from:'B',to:'C'}],spec:{odMm:100,wallThicknessMm:5}};const model={components:[s,n],routes:[route]};const r=buildLafeaModel({model,revision:7,scope:'local',selectedId:'S'});assert.deepEqual(r.warnings,[]);assert.ok(r.exported.includes('route:R:seg:P'));assert.ok(!r.exported.includes('route:R:seg:Q'));checkGraph(r.document);assert.equal(by(r.document,'pipe:route%3AR%3Aseg%3AP:axis').params.length,500);
+ const moved={...route,nodes:[{...a,x:a.x+1},b,c]};const stale=buildLafeaModel({model:{...model,routes:[moved]},revision:7,scope:'local',selectedId:'S'});assert.ok(stale.warnings.length);assert.ok(!stale.exported.includes('route:R:seg:P'));assert.ok(stale.document.features[0].params.dxFExportWarnings.length);
+});

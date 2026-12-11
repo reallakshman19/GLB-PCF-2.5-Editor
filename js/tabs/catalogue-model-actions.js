@@ -1,7 +1,8 @@
+import {resolveClassBranchPipe} from '../../core/engineering/class-branch-pipe.js';
 import {catalogueRouteCommands} from '../../core/engineering/catalogue-route-plan.js';
 import {cataloguePipeRoutePayload} from '../../core/engineering/catalogue-authoring.js';
 import {createCommand,CommandTypes} from '../../editor/command-types.js';
-export function catalogueModelActions({getEngine,getSelected,isCadActive,status}){
+export function catalogueModelActions({getEngine,getSelected,isCadActive,status,getResolver}){
  const context=target=>{
   const engine=getEngine(),model=engine.getState().model,routeId=target.attributes?.ROUTE_ID,segmentId=target.attributes?.SEGMENT_ID;
   const current=()=>getEngine()===engine&&engine.getState().model===model&&getSelected()?.id===target.id&&!isCadActive();
@@ -23,7 +24,9 @@ export function catalogueModelActions({getEngine,getSelected,isCadActive,status}
    return Boolean(result);
   },
   async onBranchOutlet(outlet,stationMm,target){
-   const c=context(target),command=createCommand(CommandTypes.INSERT_PIPE_ATTACHMENT,{component:'OLET',routeId:c.routeId,segmentId:c.segmentId,stationMm,outlet},{source:'catalogue-outlet'});command.payload.id=command.id;
+   const c=context(target);
+   if(outlet.branchUseClass){const r=c.model.routes.find(r=>r.id===c.routeId),resolved=await resolveClassBranchPipe(r,outlet.row,getResolver());if(!c.current())return false;if(!resolved.row){status(resolved.warnings.join('; '),'active');return false;}outlet={...outlet,branchPipe:resolved.row};}
+   const command=createCommand(CommandTypes.INSERT_PIPE_ATTACHMENT,{component:'OLET',routeId:c.routeId,segmentId:c.segmentId,stationMm,outlet},{source:'catalogue-outlet'});command.payload.id=command.id;
    const next=await c.engine.executePrepared([command],{isCurrent:c.current}),route=c.engine.getRoutes().find(r=>r.id===c.routeId),inserted=route?.engineering?.some(e=>e.id===command.id);
    status((inserted?'Authored outlet and saddle placed. ':'Host unchanged. ')+(c.engine.getState().diagnostics?.networkWarnings||[]).join('; '),'active');return Boolean(next&&inserted);
   },

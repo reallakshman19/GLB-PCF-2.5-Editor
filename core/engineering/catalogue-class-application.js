@@ -19,7 +19,7 @@ export function classCatalogueRequests(routes,values,{retain=true}={}){
   const entities=[...route.segments.filter(s=>!s.kind||s.kind==='PIPE').map(s=>['PIPE',s]),...(route.engineering||[]).filter(e=>supported.has(e.type)).map(e=>[e.type,e])];
   for(const [component,e] of entities){
    const prior={...route.spec,...e.payload,...e.properties},size=prior.size??values.size;
-   const q={component,size,subtype:prior.subtype,schedule:prior.schedule,rating:prior.rating,facing:prior.facing,endType:prior.endType,materialGrade:prior.materialGrade,branchSize:prior.branchSize,angle:prior.angle};
+   const q={component,size,subtype:prior.subtype,schedule:prior.schedule,smallSchedule:prior.smallSchedule,rating:prior.rating,facing:prior.facing,endType:prior.endType,materialGrade:prior.materialGrade,branchSize:prior.branchSize,angle:prior.angle};
    const rule=resolveCatalogueClassRule(values,q),label=route.id+'/'+e.id;
    if(rule.warnings.length){warnings.push(...rule.warnings.map(w=>label+': '+w));continue;}
    if(!Object.keys(rule.fields).length)continue;
@@ -27,7 +27,7 @@ export function classCatalogueRequests(routes,values,{retain=true}={}){
    if(e.payload?.assemblyId)continue; // resolved as a whole group below
    Object.assign(q,rule.fields);
    // Non-dimensional line context must not become a fabricated identity.
-   if(component==='PIPE'){for(const k of ['subtype','rating','facing','endType','branchSize','angle'])delete q[k];if(!q.schedule){warnings.push(label+': schedule not specified');continue;}}
+   if(component==='PIPE'){for(const k of ['subtype','rating','facing','endType','branchSize','angle','smallSchedule'])delete q[k];if(!q.schedule){warnings.push(label+': schedule not specified');continue;}}
    requests.push({routeId:route.id,id:e.id,component,query:Object.fromEntries(Object.entries(q).filter(([,v])=>present(v))),priorRecordId:component==='PIPE'?e.properties?.custom?.['CATALOGUE-RECORD-ID']??null:e.payload?.catalogueRecordId??null});
   }
  }

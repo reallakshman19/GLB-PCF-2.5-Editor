@@ -1,3 +1,4 @@
+import {canonicalNps} from '../../data/catalogue/nominal.js';
 import {eligibleClassAssembly,classAssemblyMatches} from './class-assembly-resolution.js';
 import {applyClassCatalogueEdits,explicitOverride} from './catalogue-class-application.js';
 import {catalogueOccurrencePayload,isPinnedCatalogueRow} from './catalogue-authoring.js';
@@ -11,7 +12,7 @@ import {prepareCoupledClassFittings} from './coupled-class-fitting.js';
 import {replaceFixedRecords} from '../../editor/fixed-collection-change.js';
 const safeTypes=new Set(['VALVE','FLANGE','TEE','REDUCER']);
 const nominal=v=>String(v??'').trim().toUpperCase().replace(/^DN\s*/,'');
-const nominalMatches=(pipe,row,branch,small)=>{const v=nominal(pipe.size),dn=nominal(branch||small?row.branchSize:row.size),nps=String((branch||small?row.branchNps:row.nominalNps)??'').trim();if(!v)return null;if(v.startsWith('NPS'))return nps?v.replace(/^NPS\s*/,'')===nps:null;return dn?v===dn:null;};
+const nominalMatches=(pipe,row,branch,small)=>{const v=nominal(pipe.size),dn=nominal(branch||small?row.branchSize:row.size),nps=String((branch||small?row.branchNps:row.nominalNps)??'').trim();if(!v)return null;if(v.startsWith('NPS'))return nps?Boolean(canonicalNps(v)&&canonicalNps(v)===canonicalNps(nps)):null;return dn?v===dn:null;};
 const dist=(a,b)=>a&&b?Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z):null;
 export function needsConnectedClassFit(route,entity,row){
  const ns=new Map(route.nodes.map(n=>[n.id,n])),a=ns.get(entity.ports?.runIn),b=ns.get(entity.ports?.runOut),span=dist(a,b);
@@ -31,6 +32,7 @@ export function classPortCompatibility(routes,connections,route,entity,row){
   for(const k of endpointLinkClosure(index,JSON.stringify([route.id,node]))){
    const [rid,nid]=JSON.parse(k),r=map.get(rid);if(!r)continue;const deps=routeDependencies(r);
    for(const sid of deps.incident.get(nid)||[]){const s=r.segments[deps.segments.get(sid)];if(s.kind&&s.kind!=='PIPE')continue;const p=effectivePipeSpecification(r,s),nominalOk=nominalMatches(p,row,branch,small);
+    if(entity.type==='REDUCER'){const schedule=small?row.smallSchedule:row.schedule;if(schedule&&p.schedule&&String(schedule)!==String(p.schedule))return {compatible:false,warnings:['Known reducer end schedule mismatch at '+rid+'/'+sid]};}
     if(nominalOk===false)return {compatible:false,warnings:['Known nominal size mismatch at '+rid+'/'+sid]};
     if(od>0&&p.odMm>0&&Math.abs(od-p.odMm)>1e-6||wall>0&&p.wallThicknessMm>0&&Math.abs(wall-p.wallThicknessMm)>1e-6)return {compatible:false,warnings:['Known OD/wall mismatch at '+rid+'/'+sid]};
     if(!(od>0&&wall>0&&p.odMm>0&&p.wallThicknessMm>0))warnings.push('Unknown OD/wall at '+rid+'/'+sid+'; dimensional compatibility unresolved');
