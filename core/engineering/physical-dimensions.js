@@ -1,6 +1,6 @@
 import {validEquipmentJoint,validEquipmentJoints} from './equipment-joint-projection.js';
 import {derivedMeshRecord} from './derived-solid.js';
-export const PHYSICAL_DIMENSION_FIELDS=Object.freeze(['gasketOdMm','gasketBoreMm','gasketThicknessMm','flangeOdMm','flangeThicknessMm','flangeBoreMm','faceToFaceMm','branchOdMm','wallThicknessMm','branchWallThicknessMm','reducerSmallOdMm','reducerSmallWallThicknessMm','flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm','flangeBoltCircleMm','flangeBoltHoleMm','flangeBoltCount','valveBodyOdMm','valveBoreMm','valveEndOdMm','valveBodyLengthMm','valveEndLengthMm','supportPlateLengthMm','supportPlateWidthMm','supportPlateThicknessMm','supportUnionMaxWork','supportUnionToleranceUm']);
+export const PHYSICAL_DIMENSION_FIELDS=Object.freeze(['lineBlankOdMm','lineBlankBoreMm','lineBlankThicknessMm','lineBlankCentreMm','lineBlankWebWidthMm','lineBlankWebThicknessMm','oletHeightMm','oletOdMm','oletHoleMm','oletBoreMm','oletSocketDepthMm','oletSocketBoreMm','gasketOdMm','gasketBoreMm','gasketThicknessMm','flangeOdMm','flangeThicknessMm','flangeBoreMm','faceToFaceMm','branchOdMm','wallThicknessMm','branchWallThicknessMm','reducerSmallOdMm','reducerSmallWallThicknessMm','flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm','flangeBoltCircleMm','flangeBoltHoleMm','flangeBoltCount','valveBodyOdMm','valveBoreMm','valveEndOdMm','valveBodyLengthMm','valveEndLengthMm','supportPlateLengthMm','supportPlateWidthMm','supportPlateThicknessMm','supportUnionMaxWork','supportUnionToleranceUm']);
 const own=(o,k)=>Object.hasOwn(o||{},k);
 const positive=v=>{const n=Number(v);return Number.isFinite(n)&&n>0?n:null;};
 export function explicitOutsideDiameter(values={}){
@@ -17,6 +17,7 @@ export function physicalGeometryFields(values={}){
  for(const key of PHYSICAL_DIMENSION_FIELDS){
   const value=positive(own(values,key)&&values[key]===null?null:values[key]??values.custom?.[key]);if(value!==null)out[key]=value;
  }
+ const blankClock=values.lineBlankClockDeg??values.custom?.lineBlankClockDeg;if(blankClock!==null&&blankClock!==undefined&&blankClock!==''&&Number.isFinite(Number(blankClock)))out.lineBlankClockDeg=Number(blankClock);
  const clock=values.flangeBoltClockDeg??values.custom?.flangeBoltClockDeg;if(clock!==null&&clock!==undefined&&clock!==''&&Number.isFinite(Number(clock)))out.flangeBoltClockDeg=Number(clock);
  for(const k of ['supportPlateOffsetMm','supportPlateAzimuthDeg']){const v=own(values,k)?values[k]:values.custom?.[k];if(v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v)))out[k]=Number(v);}
  const supportProfile=own(values,'supportProfile')?values.supportProfile:values.custom?.supportProfile;

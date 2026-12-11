@@ -1,3 +1,4 @@
+import {figureEightBlankBuffers} from './figure-eight-blank.js';
 import {supportSolidAssembly} from './support-solid-assembly.js';
 import {parseValveSections,parseEllipticalValveSections,valveTrimFits} from './valve-section-profile.js';
 import {hubFlangeBuffers,hubFlangeProfile} from './hub-flange-buffers.js';
@@ -152,10 +153,11 @@ export function flangePlateBuffers(c,policy){
 const bends=new Set(['ELBOW','BEND']),tees=new Set(['TEE','EQUAL-TEE','REDUCING-TEE']),reducers=new Set(['REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER','REDUCER-CONCENTRIC','REDUCER-ECCENTRIC']),valves=new Set(['VALVE','CHECK-VALVE','CONTROL-VALVE','SAFETY-VALVE']);
 export function gasketBuffers(c,n){const g=c.geometry||{},od=Number(g.gasketOdMm),id=Number(g.gasketBoreMm),t=Number(g.gasketThicknessMm);if(!finite(g.ep1)||!finite(g.ep2)||!(od>id&&id>0&&t>0))return null;const a=scene(g.ep1),b=scene(g.ep2);if(Math.abs(length(sub(b,a))-t*.001)>1e-6)return null;const out=taperedWallBuffers(a,b,od*.0005,id*.0005,od*.0005,id*.0005,n);if(out)out.basis='explicit annular gasket, installed thickness; no material or compression inferred';return out;}
 const physicalEquipment=c=>['NOZZLE','EQUIPMENT-SHELL'].includes(c.type)&&Boolean(c.geometry?.equipmentJoint||c.geometry?.equipmentJoints);
-export const workerGeometryType=c=>physicalEquipment(c)||c.type==='GASKET'||c.type==='SUPPORT'&&c.geometry?.supportProfile==='SOLID_ASSEMBLY'||bends.has(c.type)||tees.has(c.type)||reducers.has(c.type)||valves.has(c.type)||c.type==='FLANGE'||c.type==='BLIND-FLANGE';
+export const workerGeometryType=c=>physicalEquipment(c)||c.type==='LINE_BLANK'||c.type==='GASKET'||c.type==='SUPPORT'&&c.geometry?.supportProfile==='SOLID_ASSEMBLY'||bends.has(c.type)||tees.has(c.type)||reducers.has(c.type)||valves.has(c.type)||c.type==='FLANGE'||c.type==='BLIND-FLANGE';
 export function componentWallBuffers(c,policy,{precision=Float32Array}={}){
  if(physicalEquipment(c)){const b=radialEquipmentWallBuffers(c,policy.equipmentJointRadialSegments);return b?{...b,origin:c.geometry.ep1}:null;}
  if(c.type==='SUPPORT'&&c.geometry?.supportProfile==='SOLID_ASSEMBLY')return supportSolidAssembly(c,{mesh:true,precision});
+ if(c.type==='LINE_BLANK')return figureEightBlankBuffers(c,policy.flangeRadialSegments);
  if(c.type==='GASKET')return gasketBuffers(c,policy.flangeRadialSegments);
  if(bends.has(c.type))return bendBuffers(c,policy);
  if(tees.has(c.type))return teeBuffers(c,policy);

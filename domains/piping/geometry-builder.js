@@ -311,6 +311,7 @@ const MESH_DISPATCH = {
   'UNION':               buildGenericDraft,
   'CROSS':               buildGenericDraft,
   'GASKET':              buildGasketDraft,
+  'LINE_BLANK':          buildGasketDraft,
   'STRAINER':            buildGenericDraft,
   'FILTER':              buildGenericDraft,
   'INSTRUMENT':          buildGenericDraft,

@@ -1,5 +1,6 @@
 import {planFlangedValveAssembly,flangedValveEnd,planCatalogueJoint} from './catalogue-assembly-plan.js';
 import {catalogueOccurrencePayload,isPinnedCatalogueRow} from './catalogue-authoring.js';
+import {radialReference} from './physical-frame-transform.js';
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
 const positive=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
 // Layout is the physical axial chain. Actual host trimming and publication
@@ -25,7 +26,11 @@ export function flangedAssemblyLayout({kind='FLANGED_VALVE',valve,flange,gasket,
    if(!(positive(row.gasketOdMm)&&positive(row.gasketBoreMm)&&row.gasketOdMm>row.gasketBoreMm))warnings.push(role+': gasket annulus dimensions unavailable; retain axial geometry');
   }
   if(row.component==='FLANGE')payload.flangeMatingFace=i===0?'EP2':'EP1';
-  if(row.component==='LINE_BLANK'){payload.lineBlankClockDeg=lineBlankClockDeg;payload.lineBlankMode='OPEN';}
+  if(row.component==='LINE_BLANK'){
+   payload.lineBlankClockDeg=lineBlankClockDeg;payload.lineBlankMode='OPEN';
+   payload.fittingRadialReference=radialReference(a,b,Math.abs((b.x-a.x)/L)<.9?{x:1,y:0,z:0}:{x:0,y:1,z:0});
+   if(!(row.lineBlankOdMm>row.lineBlankBoreMm&&row.lineBlankBoreMm>0&&row.lineBlankCentreMm>row.lineBlankOdMm&&row.lineBlankWebWidthMm>0&&row.lineBlankWebWidthMm<row.lineBlankOdMm&&row.lineBlankWebThicknessMm>0&&row.lineBlankWebThicknessMm<=row.lineBlankThicknessMm))warnings.push(role+': unresolved figure-eight profile; retain installed face spacing');
+  }
   parts.push({payload,ep1:point(cursor),ep2:point(cursor+length)});cursor+=length;
  }
  warnings.push('Mating bolt patterns, gasket seating, installed compression and bolting hardware remain unresolved unless separately authored');
