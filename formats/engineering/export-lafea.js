@@ -80,7 +80,7 @@ export function buildLafeaModel({model,revision,selectedId,scope}){
    const cutter=feature(np+':cutter',op,params,place(bore));
    const trim=feature(np+':saddle','trim-exterior',{},[positioned,host]);
    opened=feature(np+':opening','subtract',{},[opened,cutter]);
-   const world=feature(np+':world','place-in-frame',frame(o,b.x,b.z),[trim]);
+   const world=feature(np+':world','place-in-frame',{...frame(o,b.x,b.z),dxFSource:source(n)},[trim]);
    const material=n.attributes?.['MATERIAL-GRADE'];
    if(typeof material==='string'&&material.trim())feature(np+':material','engineering-assignment',{material,thickness:ng.wallThicknessMm},[world]);
    exported.push(n.id);
@@ -90,12 +90,12 @@ export function buildLafeaModel({model,revision,selectedId,scope}){
     if(p&&!pipeIds.has(p.id)){
      pipeIds.add(p.id);const g=p.geometry,d=vectorSub(g.ep2,g.ep1),length=vectorNorm(d);
      if(!(length>0)){warnings.push(p.id+': zero-length adjacent pipe omitted');}
-     else{const pp='pipe:'+sourceId(p),f=basis(unit(d)),sec=feature(pp+':section','annulus',{outerRadius:g.odMm/2,thickness:g.wallThicknessMm,dxFSource:source(p)}),path=feature(pp+':axis','line-path',{length}),tube=feature(pp+':tube','sweep-annulus',{},[sec,path]),world=feature(pp+':world','place-in-frame',frame(g.ep1,f.x,f.z),[tube]),material=p.attributes['MATERIAL-GRADE'];
+     else{const pp='pipe:'+sourceId(p),f=basis(unit(d)),sec=feature(pp+':section','annulus',{outerRadius:g.odMm/2,thickness:g.wallThicknessMm,dxFSource:source(p)}),path=feature(pp+':axis','line-path',{length}),tube=feature(pp+':tube','sweep-annulus',{},[sec,path]),world=feature(pp+':world','place-in-frame',{...frame(g.ep1,f.x,f.z),dxFSource:source(p)},[tube]),material=p.attributes['MATERIAL-GRADE'];
       if(typeof material==='string'&&material.trim())feature(pp+':material','engineering-assignment',{material,thickness:g.wallThicknessMm},[world]);exported.push(p.id);}
     }
    }
   }
-  const world=feature(prefix+':world','place-in-frame',frame(o,b.x,b.z),[opened]);
+  const world=feature(prefix+':world','place-in-frame',{...frame(o,b.x,b.z),dxFSource:src},[opened]);
   const material=shell.attributes?.['MATERIAL-GRADE'];
   if(typeof material==='string'&&material.trim())feature(prefix+':material','engineering-assignment',{material,thickness:g.wallThicknessMm},[world]);
   exported.push(shell.id);

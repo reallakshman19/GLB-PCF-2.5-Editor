@@ -23,6 +23,11 @@ export function catalogueModelActions({getEngine,getSelected,isCadActive,status,
    if(result)status(result.warnings?.join('; ')||'Exact catalogue pipe applied; review connected fitting dimensions','active');
    return Boolean(result);
   },
+  async onPreviewBranchPipe(row,target){
+   const c=context(target),route=c.model.routes.find(r=>r.id===c.routeId),result=await resolveClassBranchPipe(route,row,getResolver());
+   if(!c.current())return {row:null,warnings:['Selection or class changed; refresh source preview']};
+   return result;
+  },
   async onBranchOutlet(outlet,stationMm,target){
    const c=context(target);
    if(outlet.branchUseClass){const r=c.model.routes.find(r=>r.id===c.routeId),resolved=await resolveClassBranchPipe(r,outlet.row,getResolver());if(!c.current())return false;if(!resolved.row){status(resolved.warnings.join('; '),'active');return false;}outlet={...outlet,branchPipe:resolved.row};}

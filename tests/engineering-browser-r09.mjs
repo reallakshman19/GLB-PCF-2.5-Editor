@@ -447,6 +447,7 @@ try{
  const {runIrNativeExchange}=await import('./engineering-ir-native-exchange-browser.mjs');console.log('IR_NATIVE_BROWSER '+JSON.stringify(await runIrNativeExchange(page)));
  const {runDesignerCatalogueBrowser}=await import('./engineering-cat02-browser.mjs');console.log('CAT02_BROWSER '+JSON.stringify(await runDesignerCatalogueBrowser(context,address)));
  const {runCmA5CatalogueBrowser}=await import('./engineering-cm-a5-browser.mjs');console.log('CM_A5_CATALOGUE_BROWSER '+JSON.stringify(await runCmA5CatalogueBrowser(context,address)));
+ const {runClassBranchPreviewBrowser}=await import('./engineering-cm-a12-browser.mjs');console.log('CM_A12_CLASS_BRANCH_BROWSER '+JSON.stringify(await runClassBranchPreviewBrowser(context,address)));
  const scale=await context.newPage();try{await scale.goto(address);const large=await scale.evaluate(async()=>{const {runLargeInventoryBenchmark}=await import('/tests/engineering-b3-browser-scale.mjs');return runLargeInventoryBenchmark();});console.log('B3_LARGE_INVENTORY '+JSON.stringify(large));}finally{await scale.close();}
  const {runConcurrentRecovery,runMeshAssetRecovery}=await import('./engineering-b4-recovery-browser.mjs');console.log('D02_MESH_ASSET_RECOVERY '+JSON.stringify(await runMeshAssetRecovery(page)));console.log('B4_CONCURRENT_RECOVERY '+JSON.stringify(await runConcurrentRecovery(context,address)));
  const {runBatchCApplication}=await import('./engineering-batch-c-browser.mjs');console.log('C04_LIVE_UI '+JSON.stringify(await runBatchCApplication(context,address)));
