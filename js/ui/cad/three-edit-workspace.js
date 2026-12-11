@@ -2,6 +2,8 @@ import {axisDirection,isTopologyEditTextControl} from './aa3-interaction-keys.js
 import {basisCurrent,captureBasis,constrainedDelta,makeNativeCommand,nudgeDelta,readNumber} from './three-edit-intent.js';
 import {createThreeEditPreview} from './three-edit-preview.js';
 import {attachNativeGizmo} from './three-edit-gizmo.js';
+import {createSpatialSnapIndex} from '../../../core/geometry/cad-spatial-snap-index.js';
+import {spatialSnapFeatures} from '../../../core/geometry/cad-spatial-snap-features.js';
 import {on,off} from '../../../core/event-bus.js';
 
 const el=(doc,tag,text)=>{const n=doc.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
@@ -15,7 +17,7 @@ export function attachThreeEditWorkspace({toolbar,stage,renderer,session,getMode
     .three-edit-workspace[hidden]{display:none}.three-edit-workspace button,.three-edit-workspace select,.three-edit-workspace input{font:inherit;margin:2px;padding:4px;max-width:100%;color:inherit;background:var(--input-bg,#273544);border:1px solid #64748b;border-radius:3px}
     .three-edit-workspace label{display:inline-flex;align-items:center;gap:3px}.three-edit-workspace input[type=number]{width:72px}.three-edit-workspace p{margin:5px 0;overflow-wrap:anywhere}.three-edit-workspace h3{margin:2px 0 6px;font-size:14px}
   `;stage.append(style,panel);
-  let opened=false,previousMode=null,prepared=null,unsubscribeSelection=null,busy=false,gizmoEnabled=false;
+  let opened=false,previousMode=null,prepared=null,unsubscribeSelection=null,busy=false,gizmoEnabled=false,snapIndex=null;
   const preview=createThreeEditPreview(renderer),heading=el(doc,'h3','3D Edit'),info=el(doc,'p'),message=el(doc,'p');message.setAttribute('role','status');
   const views=el(doc,'div'),native=el(doc,'div'),engineering=el(doc,'div'),actions=el(doc,'div');
   const button=(parent,label,fn)=>{const b=el(doc,'button',label);b.type='button';b.addEventListener('click',fn);parent.append(b);return b;};
@@ -50,6 +52,10 @@ export function attachThreeEditWorkspace({toolbar,stage,renderer,session,getMode
   const lock=select(deltaRow,'Lock ',['XYZ','X','Y','Z','XY','XZ','YZ']);
   const delta=Object.fromEntries(['x','y','z'].map(k=>[k,number(deltaRow,'Δ'+k.toUpperCase(),'0')]));
   const grid=number(deltaRow,'Grid (optional)');const increment=number(deltaRow,'Nudge step');
+  const objectSnap=number(deltaRow,'Object snap aperture (px, optional)');
+  const releaseSnap=number(deltaRow,'Release aperture (px, optional)');
+  const anchorMode=select(deltaRow,'Gizmo anchor ',['Selection centre','First endpoint','Last endpoint','Insertion point']);
+  const snapKind=select(deltaRow,'Object features ',['All','END','VERTEX','MID','CEN','QUAD','INSERT']);
   const axis=select(rotationRow,'Axis ',['X','Y','Z','Custom']);
   const customAxis=el(doc,'div');rotationRow.append(customAxis);const vector=Object.fromEntries(['x','y','z'].map(k=>[k,number(customAxis,'Axis '+k.toUpperCase())]));
   const pivot=Object.fromEntries(['x','y','z'].map(k=>[k,number(rotationRow,'Pivot '+k.toUpperCase())]));
@@ -77,10 +83,22 @@ export function attachThreeEditWorkspace({toolbar,stage,renderer,session,getMode
     try{const result=session.executeCommand(command);clearPreview();refreshNative(result);sync();gizmo.refresh();say('Applied to original DXF document','ok');}
     finally{busy=false;}
   }
-  const gizmo=attachNativeGizmo({stage,renderer,session,isActive:()=>opened&&gizmoEnabled&&op.value==='move',onDelta:(d,mode)=>{try{lock.value=mode;const constrained=constrainedDelta(d,mode,grid.value.trim()===''?null:grid.value);for(const k of Object.keys(delta))delta[k].value=String(constrained[k]);prepare({kind:'move',delta:constrained});}catch(e){say(e.message,'error');}},onCancel:()=>clearPreview()});
+  function selectedAnchor(){const mode=anchorMode.value;if(mode==='Selection centre')return null;const id=session.selectionManager?.getIds()[0],e=session.getEntity(id);let rows=[];try{rows=spatialSnapFeatures(e);}catch{return null;}const kind=mode==='Insertion point'?'INSERT':'END',points=rows.filter(r=>r.kind===kind);return (mode==='Last endpoint'?points.at(-1):points[0])?.point??null;}
+  function resolveSnap(d,drag){
+    if(!objectSnap.value.trim())return null;
+    const px=readNumber(objectSnap.value,'snap aperture'),releasePx=releaseSnap.value.trim()?readNumber(releaseSnap.value,'release aperture'):px;
+    if(px<=0||releasePx<px)throw Error('Snap aperture must be positive; release must not be smaller');
+    if(!snapIndex||snapIndex.document!==session.document||snapIndex.revision!==session.document.revision)snapIndex=createSpatialSnapIndex(session.document);
+    const T=renderer.getThree(),camera=renderer._camera,rect=renderer._renderer.domElement.getBoundingClientRect(),p=drag.anchor.clone().add(d),forward=camera.getWorldDirection(new T.Vector3());
+    const units=camera.isOrthographicCamera?Math.abs(camera.top-camera.bottom)/camera.zoom/rect.height:2*Math.max(1e-9,p.clone().sub(camera.position).dot(forward))*Math.tan(camera.getEffectiveFOV()*Math.PI/360)/rect.height;
+    const project=q=>{const v=new T.Vector3(q.x,q.y,q.z).project(camera);return v.z>=-1&&v.z<=1?{x:(v.x+1)*rect.width/2,y:(1-v.y)*rect.height/2}:null;};
+    const result=snapIndex.resolve({point:p,anchor:drag.anchor,lock:drag.mode,acquire:px*units,release:releasePx*units,activeId:drag.activeId,exclude:session.selectionManager.getIds(),kinds:snapKind.value==='All'?undefined:[snapKind.value],project,maxPx:px});
+    return {...result,delta:result.candidate?Object.fromEntries(['x','y','z'].map(k=>[k,result.candidate.point[k]-drag.anchor[k]])):null};
+  }
+  const gizmo=attachNativeGizmo({stage,renderer,session,getAnchor:selectedAnchor,resolveSnap:(d,drag)=>{try{return resolveSnap(d,drag);}catch(e){say(e.message,'error');return null;}},isActive:()=>opened&&gizmoEnabled&&op.value==='move',onDelta:(d,mode,candidate)=>{try{lock.value=mode;const constrained=constrainedDelta(d,mode,candidate||grid.value.trim()===''?null:grid.value);for(const k of Object.keys(delta))delta[k].value=String(constrained[k]);prepare({kind:'move',delta:constrained});if(candidate)say('Snap '+candidate.kind+' · '+candidate.entityId+' — Apply to commit');}catch(e){say(e.message,'error');}},onCancel:()=>clearPreview()});
   const gizmoToggle=button(native,'Move gizmo',()=>{gizmoEnabled=!gizmoEnabled;op.value='move';updateOperation();gizmoToggle.setAttribute('aria-pressed',String(gizmoEnabled));clearPreview();gizmo.refresh();});
   gizmoToggle.setAttribute('aria-pressed','false');
-  op.addEventListener('change',()=>gizmo.refresh());
+  op.addEventListener('change',()=>gizmo.refresh());anchorMode.addEventListener('change',()=>gizmo.refresh());
   button(native,'Edit selected geometry properties',()=>showEngineeringInspector());
   button(native,'Preview',safely(()=>prepare(intent())));button(native,'Apply',safely(apply));button(native,'Cancel preview',()=>{clearPreview();say('Preview cancelled');});
   button(engineering,'Edit connected endpoint XYZ',safely(()=>{const c=getEngineeringSelection();if(!c?.attributes?.ROUTE_ID||!c?.attributes?.SEGMENT_ID)throw Error('Select a connected pipe segment');editEngineering(c);}));
@@ -94,8 +112,8 @@ export function attachThreeEditWorkspace({toolbar,stage,renderer,session,getMode
   button(engineering,'Delete selected component',safely(()=>deleteEngineering()));
   button(actions,'Undo',safely(()=>{clearPreview();return undo();}));button(actions,'Redo',safely(()=>{clearPreview();return redo();}));button(actions,'Save DXF',safely(()=>save()));
   panel.append(heading,views,info,native,engineering,actions,message);
-  const unsub=session.subscribe(({reason})=>{if(!opened)return;clearPreview();if(reason==='load'||reason==='clear'){listenSelection();gizmo.refresh();}sync();});
-  const onSelection=()=>sync();on('component-selected',onSelection);on('model-loaded',onSelection);
+  const unsub=session.subscribe(({reason})=>{if(!opened)return;clearPreview();snapIndex=null;if(reason==='load'||reason==='clear'){listenSelection();gizmo.refresh();}sync();});
+  const onSelection=()=>{sync();if(opened&&getMode()!=='3d')close();};on('component-selected',onSelection);on('model-loaded',onSelection);
   const keyHandler=ev=>{
     if(!opened||ev.defaultPrevented||isTopologyEditTextControl(ev.target)||ev.ctrlKey||ev.metaKey||ev.altKey)return;
     if(ev.key==='Escape'&&prepared){ev.preventDefault();ev.stopImmediatePropagation();clearPreview();say('Preview cancelled');return;}

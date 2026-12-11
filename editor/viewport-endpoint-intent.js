@@ -1,0 +1,11 @@
+/** Resolve the exact route/segment/endpoint from the authoritative model. */
+export function resolveViewportEndpoints(model,component){
+ const a=component?.attributes||{},route=model.routes.find(r=>r.id===a.ROUTE_ID),segment=route?.segments.find(s=>s.id===a.SEGMENT_ID);
+ if(!segment)return null;
+ const nodes=[segment.from,segment.to].map(id=>route.nodes.find(n=>n.id===id));
+ return nodes.some(n=>!n)?null:{route,segment,nodes};
+}
+export function viewportEndpointCommand(context,index,point){
+ if(!context||![0,1].includes(index)||![point?.x,point?.y,point?.z].every(Number.isFinite))throw Error('Select endpoint and enter finite X, Y and Z');
+ return {type:'fitSpan',routeId:context.route.id,segmentId:context.segment.id,operation:'endpoint',nodeId:context.nodes[index].id,point:{x:point.x,y:point.y,z:point.z}};
+}

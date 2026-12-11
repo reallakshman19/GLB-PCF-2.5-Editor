@@ -2,10 +2,10 @@
 // CAD uses native WCS directly (AA3's engineering-to-render mapping is not applicable).
 const MODES=['X','Y','Z','XY','YZ','XZ'];
 const COLORS={X:0xef4444,Y:0x22c55e,Z:0x60a5fa,XY:0xeab308,YZ:0x22d3ee,XZ:0xe879f9};
-export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isActive}){
+export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isActive,resolveSnap,getAnchor}){
   const T=renderer.getThree(),canvas=renderer._renderer.domElement;
   const axes={X:new T.Vector3(1,0,0),Y:new T.Vector3(0,1,0),Z:new T.Vector3(0,0,1)};
-  const group=new T.Group(),ray=new T.Raycaster();let drag=null,attached=false;
+  const group=new T.Group(),ray=new T.Raycaster();let drag=null,attached=false,worldSize=0;
   group.name='AA3-style CAD translation gizmo';
   function disposeChildren(){for(const c of [...group.children]){group.remove(c);c.traverse(o=>{o.geometry?.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])m?.dispose();});}}
   function release(){if(drag&&canvas.hasPointerCapture?.(drag.id))canvas.releasePointerCapture(drag.id);drag=null;}
@@ -16,10 +16,10 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
     const box=new T.Box3();renderer._meshGroup.updateMatrixWorld(true);
     for(const object of renderer._meshGroup.children) object.traverse(o=>{if(o.visible&&ids.has(o.userData?.sourceEntityId))box.expandByObject(o);});
     if(box.isEmpty())return;
-    const anchor=box.getCenter(new T.Vector3()),camera=renderer._camera;
+    const picked=getAnchor?.();const anchor=picked?new T.Vector3(picked.x,picked.y,picked.z):box.getCenter(new T.Vector3()),camera=renderer._camera;
     const height=camera.isOrthographicCamera?Math.abs(camera.top-camera.bottom)/camera.zoom:2*camera.position.distanceTo(anchor)*Math.tan(camera.getEffectiveFOV()*Math.PI/360);
     const size=height*96/Math.max(canvas.clientHeight,1);if(!Number.isFinite(size)||size<=0)return;
-    group.position.copy(anchor);
+    group.position.copy(anchor);worldSize=size;
     for(const mode of MODES){
       let handle;
       if(mode.length===1){
@@ -47,19 +47,20 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
   function mark(ev){ev.preventDefault();ev.stopPropagation();ev.stopImmediatePropagation();}
   function down(ev){
     if(ev.target!==canvas||ev.button!==0||!attached||!isActive()||!context(ev))return;
-    group.updateMatrixWorld(true);ray.params.Line.threshold=Math.max(group.children[0]?.cone?.scale?.x||0,1e-6);
+    group.updateMatrixWorld(true);ray.params.Line.threshold=Math.max(worldSize*.045,1e-9);
     const hit=ray.intersectObjects(group.children,true).find(r=>r.object.userData.threeEditHandle);
     if(!hit)return;
     const mode=hit.object.userData.threeEditHandle,plane=dragPlane(mode,group.position,renderer._camera);
     const start=ray.ray.intersectPlane(plane,new T.Vector3());if(!start)return;
-    mark(ev);drag={id:ev.pointerId,mode,plane,start};canvas.setPointerCapture?.(ev.pointerId);
+    mark(ev);drag={id:ev.pointerId,mode,plane,start,anchor:group.position.clone(),revision:session.document.revision,document:session.document,activeId:null};canvas.setPointerCapture?.(ev.pointerId);
   }
   function move(ev){
-    if(!drag||drag.id!==ev.pointerId)return;mark(ev);if(!context(ev))return;
+    if(!drag||drag.id!==ev.pointerId)return;mark(ev);if(drag.document!==session.document||drag.revision!==session.document.revision){release();onCancel();return;}if(!context(ev))return;
     const hit=ray.ray.intersectPlane(drag.plane,new T.Vector3());if(!hit)return;
     const d=hit.sub(drag.start),mode=drag.mode;
     if(mode.length===1)d.copy(axes[mode].clone().multiplyScalar(d.dot(axes[mode])));
-    onDelta({x:d.x,y:d.y,z:d.z},mode);
+    const result=resolveSnap?.(d,drag);drag.activeId=result?.candidate?.id??null;
+    onDelta(result?.delta??{x:d.x,y:d.y,z:d.z},mode,result?.candidate??null);
   }
   function up(ev){if(!drag||drag.id!==ev.pointerId)return;move(ev);release();}
   function cancel(ev){if(!drag||drag.id!==ev.pointerId)return;mark(ev);release();onCancel();}
