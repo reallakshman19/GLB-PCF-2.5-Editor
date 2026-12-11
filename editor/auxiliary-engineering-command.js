@@ -5,9 +5,9 @@ import {registerDefaultRouteHandlers} from './route-engine-handlers.js';
 import {getCommandHandler} from './command-handlers.js';
 import {routeRecordDelta,applyRouteRecordDelta} from '../core/engineering/route-record-delta.js';
 import {recordPositions,recordsByIds,replaceFixedRecords} from './fixed-collection-change.js';
-import {routeRecords} from '../core/engineering/network-record-index.js';
+import {routeRecords,connectionRecords,componentRecords} from '../core/engineering/network-record-index.js';
 const guides=new Set([CommandTypes.GUIDE_CREATE,CommandTypes.GUIDE_MOVE,CommandTypes.GUIDE_DELETE]);
-const inline=new Set([CommandTypes.SET_INLINE_SUPPORT_RESTRAINT,CommandTypes.ATTACH_NODE_SUPPORT,CommandTypes.INSERT_COMPONENT,CommandTypes.DELETE_COMPONENT,CommandTypes.ADD_AUTHORED_COMPONENTS,CommandTypes.ADD_NATIVE_PIPING,CommandTypes.EDIT_AUTHORED_EQUIPMENT,CommandTypes.TRANSFORM_DERIVED_SOLID]);
+const inline=new Set([CommandTypes.SET_INLINE_SUPPORT_RESTRAINT,CommandTypes.ATTACH_NODE_SUPPORT,CommandTypes.INSERT_COMPONENT,CommandTypes.DELETE_COMPONENT,CommandTypes.ADD_AUTHORED_COMPONENTS,CommandTypes.ADD_NATIVE_PIPING,CommandTypes.EDIT_AUTHORED_EQUIPMENT,CommandTypes.EDIT_INLINE_COMPONENT,CommandTypes.TRANSFORM_DERIVED_SOLID]);
 const fittings=new Set([CommandTypes.AUTO_BEND,CommandTypes.AUTO_TEE]);
 const kinds=['routes','components','guides'];
 export function isAuxiliaryCommand(type){return guides.has(type)||inline.has(type)||fittings.has(type)||type===CommandTypes.ROUTE_DELETE||type===CommandTypes.RECOVER_LEGACY_FITTINGS;}
@@ -21,7 +21,7 @@ export function captureAuxiliaryCommand(state,command){
   // Preserve the legacy full-order path for an explicitly colliding creation.
   if(command.type===CommandTypes.GUIDE_CREATE&&scoped.guides.length){scoped.guides=rows;full.push('guides');}
  }
- else if(command.type===CommandTypes.SET_INLINE_SUPPORT_RESTRAINT||command.type===CommandTypes.DELETE_COMPONENT||command.type===CommandTypes.TRANSFORM_DERIVED_SOLID){scoped.components=recordsByIds(model.components||[],[command.payload.id]);}
+ else if(command.type===CommandTypes.EDIT_INLINE_COMPONENT||command.type===CommandTypes.SET_INLINE_SUPPORT_RESTRAINT||command.type===CommandTypes.DELETE_COMPONENT||command.type===CommandTypes.TRANSFORM_DERIVED_SOLID){scoped.components=recordsByIds(model.components||[],[command.payload.id]);if(command.type===CommandTypes.EDIT_INLINE_COMPONENT&&['attachSupport','moveHostedSupport','detachSupport'].includes(command.payload.operation)){const target=routeRecords(model.routes).get(command.payload.targetRouteId);scoped.routes=[...new Set([route,target].filter(Boolean))];}if(command.type===CommandTypes.EDIT_INLINE_COMPONENT&&command.payload.operation==='bindPort'&&route){scoped.routes=[route];scoped.connections=connectionRecords(model.connections||[]).get(route.id)||[];scoped.components=[...new Set([...scoped.components,...(componentRecords(model.components||[]).bound.get(route.id)||[])])];}}
  else if(command.type===CommandTypes.ATTACH_NODE_SUPPORT){
   if(route)scoped.routes=[route];
   const point=command.payload.point,node=route?.nodes.find(n=>point&&['x','y','z'].every(k=>Math.abs(n[k]-point[k])<=0.001));

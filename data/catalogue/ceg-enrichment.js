@@ -20,8 +20,9 @@ export function catalogueQueryForCeg(c){
  return {component,recordId,size,subtype,schedule:str(a.SCHEDULE??a.SCH),rating:str(a.RATING??a.CLASS).replace(/^CL\s*/i,'').replace(/#/g,''),endType:str(a.ENDTYPE??a.END_TYPE),facing:component==='TEE'?'':str(a.FACING),angle,branchSize:explicitNominal(a,'BRANCH_')};
 }
 const fieldMap={odMm:'odMm',wallThicknessMm:'wallMm',faceToFaceMm:'faceToFaceMm',flangeOdMm:'flangeOdMm',flangeThicknessMm:'flangeThicknessMm',flangeBoreMm:'flangeBoreMm',flangeBoltCircleMm:'pcdMm',flangeBoltCount:'boltCount',flangeBoltHoleMm:'flangeBoltHoleMm',gasketOdMm:'gasketOdMm',gasketBoreMm:'gasketBoreMm',gasketThicknessMm:'gasketThicknessMm',branchOdMm:'branchOdMm',branchWallThicknessMm:'branchWallThicknessMm',reducerSmallOdMm:'reducerSmallOdMm',reducerSmallWallThicknessMm:'reducerSmallWallThicknessMm',weight:'weightKg',weightKgPerM:'weightKgPerM',centerToEnd:'centerToEndMm',runCenterToEnd:'runCenterToEndMm',branchCenterToEnd:'branchCenterToEndMm'};
-export async function enrichCegFromCatalogue(ceg,resolver){
- const graph=structuredClone(ceg),items=Object.values(graph?.components||{}),requests=items.map(c=>[c,catalogueQueryForCeg(c)]);
+// Only callers holding a newly parsed, unpublished graph may transfer it.
+export async function enrichCegFromCatalogue(ceg,resolver,{takeOwnership=false}={}){
+ const graph=takeOwnership?ceg:structuredClone(ceg),items=Object.values(graph?.components||{}),requests=items.map(c=>[c,catalogueQueryForCeg(c)]);
  const types=[...new Set(requests.map(([,q])=>q?.component).filter(Boolean))];
  await Promise.allSettled(types.map(type=>resolver.prepare(type)));
  const cache=new Map();let enriched=0,missed=0;

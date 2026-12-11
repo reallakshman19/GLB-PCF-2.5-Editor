@@ -43,7 +43,7 @@ export class StatelessEngineeringPool{
     let s;
     try{
      s=[...this.slots].find(x=>!x.job)||this.createSlot();clearTimeout(s.idleTimer);s.job=job;job.release=release;job.dispatchedAt=performance.now();
-     job.timer=setTimeout(()=>this.finish(s,this.transportError('Engineering stateless worker timed out'),null,true),this.settings?.get()?.[this.timeoutKey]??this.timeoutMs);
+     job.timer=setTimeout(()=>this.finish(s,this.transportError('Engineering stateless worker timed out'),null,true),job.options.timeoutMs??this.settings?.get()?.[this.timeoutKey]??this.timeoutMs);
      const posting=performance.now();s.worker.postMessage({...job.payload,type:job.type,id:job.id},job.transfer);job.postMs=performance.now()-posting;
     }catch(e){if(s?.job===job)this.finish(s,this.transportError(e.message),null,true);else{release();this.detach(job);job.reject(e);this.pump();}}
    };

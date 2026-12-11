@@ -88,6 +88,13 @@ export function deleteSelectedRouteComponentOp({ cad, routeEngine, selectedCompo
   const routeId = selectedComponent?.metadata?.routeId || attrs.ROUTE_ID || null;
   const segmentId = selectedComponent?.metadata?.segmentId || attrs.SEGMENT_ID || null;
   const nodeId = selectedComponent?.metadata?.source?.nodeId || null;
+  const inlineId=selectedComponentId||selectedComponent?.id;
+  if(inlineId&&routeEngine?.getInlineComponents?.().some(c=>c.id===inlineId)){
+    const command={type:'DELETE_COMPONENT',payload:{id:inlineId},meta:{source:'delete-selected'}};
+    const done=()=>{selectComponent?.(null,null,'delete-selected');setViewerStatus?.('Deleted selected engineering component','ok');};
+    if(routeEngine.executeAsync)routeEngine.executeAsync(command).then(result=>{if(result)done();}).catch(e=>setViewerStatus?.(e.message,'error'));else{routeEngine.execute(command);done();}
+    return true;
+  }
   if (routeId && routeEngine) {
     const command=attrs.ENGINEERING_ATTACHMENT_ID?{type:'DELETE_PIPE_ATTACHMENT',payload:{routeId,id:attrs.ENGINEERING_ATTACHMENT_ID},meta:{source:'delete-selected'}}:{
       type: 'ROUTE_DELETE',

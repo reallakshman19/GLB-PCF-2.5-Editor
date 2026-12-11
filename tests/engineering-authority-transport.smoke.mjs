@@ -116,3 +116,21 @@ test('IR cold scoped worker edits a large unconnected model without full seed; s
   assert.equal(e.getRoutes()[0].nodes[1].z,75);for(let i=0;i<3;i++)assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,before.model);for(let i=0;i<3;i++)assert.equal(await e.redoAsync(),true);assert.equal(e.getRoutes()[0].nodes[1].z,75);
  }finally{e.dispose();release?.();occupied();scheduler.dispose();}
 });
+
+test('UXML cold selected property edit uses scoped worker, preserves source ownership and unaffected route index',async()=>{
+ const settings=createRuntimeSettings();settings.update({coldScopedModelRecords:100,coldScopedRouteRecords:20,maxWorkers:2,reservedWorkers:1,maxBackground:1});
+ const scheduler=new ConfigurableScheduler({settings,cores:4,memoryGB:8});let liveStarts=0,prepStarts=0;
+ const e=createRouteEngine({liveAuthority:{settings,scheduler,workerFactory:()=>{liveStarts++;return liveWorker();}},preparation:{settings,scheduler,workerFactory:()=>{prepStarts++;return liveWorker('../runtime/engineering/route-preparation-worker.js');}}});
+ try{
+  const routes=Array.from({length:60},(_,i)=>({id:'uxml:P'+i,nodes:[{id:'in',x:0,y:i*100,z:0},{id:'out',x:100,y:i*100,z:0}],segments:[{id:'source',from:'in',to:'out',kind:'PIPE',uxmlSourceId:'P'+i}],engineering:[],spec:{size:'100'}}));
+  const source={version:1,graph:{components:{P0:{id:'P0',custom:{known:0,unknown:null}}},anchors:{}},projectionIds:[['route:uxml:P0:seg:source','P0']],managedLinks:[]};
+  e.replaceProject({model:{routes,components:[],guides:[],connections:[],uxmlSource:source},selection:{ids:[],activeRouteId:routes[0].id}},{takeUxmlSourceOwnership:true});
+  const before=e.getState().model;
+  await e.executeAsync({type:'SET_ENGINEERING_PROPERTY',payload:{routeId:routes[0].id,segmentId:'source',key:'isonote',value:'SOURCE EDIT'}});
+  assert.equal(liveStarts,0);assert.equal(prepStarts,1);assert.equal(e.getLastProfile().authority,'cold-scoped-preparation');
+  assert.equal(e.getRoutes()[0].segments[0].properties.isonote,'SOURCE EDIT');assert.equal(e.getRoutes()[1],before.routes[1]);assert.equal(e.getState().model.uxmlSource,source);
+  assert.equal(await e.warmActiveRoute(),true);assert.equal(liveStarts,1);
+  assert.equal(await e.undoAsync(),true);assert.equal(e.getState().model.uxmlSource,source);assert.equal(e.getRoutes()[0].segments[0].properties?.isonote,undefined);
+  assert.equal(await e.redoAsync(),true);assert.equal(e.getRoutes()[0].segments[0].properties.isonote,'SOURCE EDIT');assert.equal(e.getState().model.uxmlSource,source);
+ }finally{e.dispose();scheduler.dispose();}
+});

@@ -3,7 +3,7 @@ import {RUNTIME_SETTINGS} from '../core/engineering/runtime-settings.js';
 import {CommandTypes} from './command-types.js';
 // Pure route preparation, not a second durable writer. Connected edits
 // retain full authority, and explicit foreground initialization is preserved.
-const local=new Set([CommandTypes.ROUTE_NODE_MOVE,CommandTypes.ROUTE_SEGMENT_EDIT,CommandTypes.ROUTE_STRETCH]);
+const local=new Set([CommandTypes.ROUTE_NODE_MOVE,CommandTypes.ROUTE_SEGMENT_EDIT,CommandTypes.ROUTE_STRETCH,CommandTypes.SET_ENGINEERING_PROPERTY]);
 export function coldScopedRoute(state,authority,operation,settings,networkEdit){
  if(!authority||operation.kind!=='route'||authority.pending?.operation||authority.pending&&!authority.pending.background||authority.worker&&!authority.pending)return null;
  const commands=operation.commands||[],id=commands[0]?.payload?.routeId;

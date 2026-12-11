@@ -31,7 +31,7 @@ export function splitRouteRecord(route,command,lookup=null){
  for(const id of deps.bySegment.get(segment.id)||[]){
   const e=get('engineering',id),i=deps.attachments.get(id);if(!e||i===undefined)continue;
   const old=e.anchor.fraction,copy={...e};
-  copy.anchor=old<=t?{segmentId:first.id,fraction:old/t}:{segmentId:second.id,fraction:(old-t)/(1-t)};
+  copy.anchor=old<=t?{...e.anchor,segmentId:first.id,fraction:old/t}:{...e.anchor,segmentId:second.id,fraction:(old-t)/(1-t)};
   engineering[i]=copy;
  }
  const segments=route.segments.slice();segments.splice(segIndex,1,first,second);
