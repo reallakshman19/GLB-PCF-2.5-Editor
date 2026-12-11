@@ -1,3 +1,4 @@
+import {catalogueRouteCommands} from '../../core/engineering/catalogue-route-plan.js';
 import {cataloguePipeRoutePayload} from '../../core/engineering/catalogue-authoring.js';
 import {createCommand,CommandTypes} from '../../editor/command-types.js';
 export function catalogueModelActions({getEngine,getSelected,isCadActive,status}){
@@ -8,11 +9,11 @@ export function catalogueModelActions({getEngine,getSelected,isCadActive,status}
   return {engine,model,routeId,segmentId,current};
  };
  return {
-  async onCreatePipe(row,a,b){
+  async onCreatePipe(row,a,b,routePlan){
    if(isCadActive())throw Error('Use Piping mode to create an engineering route');
-   const engine=getEngine(),model=engine.getState().model,payload=cataloguePipeRoutePayload(row,a,b),command=createCommand(CommandTypes.ROUTE_POLYLINE_CREATE,payload,{source:'catalogue-pipe'});command.payload.routeId=command.id;
-   const next=await engine.executePrepared([command],{isCurrent:()=>getEngine()===engine&&engine.getState().model===model&&!isCadActive()});
-   if(next)status('Source pipe created; unresolved dimensions remain advisory','active');return Boolean(next);
+   const engine=getEngine(),model=engine.getState().model,plan=routePlan?catalogueRouteCommands(row,routePlan.points,routePlan.elbows):null,payload=cataloguePipeRoutePayload(row,a,b),command=createCommand(CommandTypes.ROUTE_POLYLINE_CREATE,payload,{source:'catalogue-pipe'});command.payload.routeId=command.id;
+   const next=await engine.executePrepared(plan?.commands??[command],{isCurrent:()=>getEngine()===engine&&engine.getState().model===model&&!isCadActive()});
+   if(next)status(['Source pipe route created',...(plan?.warnings||[]),...(engine.getState().diagnostics?.networkWarnings||[])].join('; '),'active');return Boolean(next);
   },
   async onApplyPipe(row,target){
    const c=context(target),result=await c.engine.executeNetwork({type:'applyCataloguePipe',routeId:c.routeId,segmentId:c.segmentId,row},{isCurrent:c.current});

@@ -43,7 +43,7 @@ export function removeCatalogueAssembly(route,assemblyId,payload){
  if(!same(effectivePipeSpecification(route,left[0]),effectivePipeSpecification(route,right[0])))return fail('Pipe dimensions differ across assembly');
  // Reuse exact existing straight-pipe healing and support station remapping.
  const bridge={id:rows[0].id,type:'VALVE',ports:{runIn:inlet,runOut:outlet}};
- const next={...route,nodes:route.nodes.slice(),segments:route.segments.slice(),engineering:[...others.map(e=>({...e,anchor:e.anchor?{...e.anchor}:e.anchor})),bridge]};
+ const next={...route,nodes:route.nodes.slice(),segments:route.segments.slice(),engineering:[...others.map(e=>e.anchor?{...e,anchor:{...e.anchor}}:{...e}),bridge]};
  if(!removePipeAttachment(next,bridge.id,{heal:true}))return fail('Assembly pipe alignment or source properties differ');
  const keep=new Set([...next.segments.flatMap(s=>[s.from,s.to]),...next.engineering.flatMap(e=>Object.values(e.ports||{}))]);
  next.nodes=next.nodes.filter(n=>!ports.has(n.id)||keep.has(n.id));

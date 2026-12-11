@@ -1,11 +1,15 @@
 import {planFlangedValveAssembly,flangedValveEnd,planCatalogueJoint} from './catalogue-assembly-plan.js';
 import {catalogueOccurrencePayload,isPinnedCatalogueRow} from './catalogue-authoring.js';
+import {authorMissingFlangeDimensions} from './catalogue-flange-dimensions.js';
 import {radialReference} from './physical-frame-transform.js';
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
 const positive=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
 // Layout is the physical axial chain. Actual host trimming and publication
 // use the existing pipe-attachment transaction, never a second model.
-export function flangedAssemblyLayout({kind='FLANGED_VALVE',valve,flange,gasket,lineBlank,lineBlankClockDeg,blind,boltClockDeg,installedGasketMm,assemblyId,stationMm,a,b}){
+export function flangedAssemblyLayout({kind='FLANGED_VALVE',valve,flange,gasket,lineBlank,lineBlankClockDeg,blind,boltClockDeg,flangeDimensions,blindDimensions,installedGasketMm,assemblyId,stationMm,a,b}){
+ const dimensionWarnings=[];
+ if(flangeDimensions&&flange){const v=authorMissingFlangeDimensions(flange,flangeDimensions);flange=v.row;dimensionWarnings.push(...v.warnings);}
+ if(blindDimensions&&blind){const v=authorMissingFlangeDimensions(blind,blindDimensions);blind=v.row;dimensionWarnings.push(...v.warnings);}
  const isValve=kind==='FLANGED_VALVE',plan=isValve?planFlangedValveAssembly(valve,flange,gasket,installedGasketMm):planCatalogueJoint({kind,flange,gasket,lineBlank,valve,blind,boltClockDeg,lineBlankClockDeg,installedGasketMm}),warnings=[...plan.warnings];
  const definitions=isValve?[flange,gasket,valve,gasket,flange].map((row,i)=>({row,role:['INLET_FLANGE','INLET_GASKET','VALVE','OUTLET_GASKET','OUTLET_FLANGE'][i],length:plan.parts[i]?.lengthMm})):plan.parts;
  if(!definitions.every(({row})=>isPinnedCatalogueRow(row,row?.component)))warnings.push('Pinned catalogue source required for each assembly constituent');
@@ -27,7 +31,7 @@ export function flangedAssemblyLayout({kind='FLANGED_VALVE',valve,flange,gasket,
   }
   if(row.component==='FLANGE'){
    payload.flangeMatingFace=i===0?'EP2':'EP1';
-   if(terminal){payload.flangeBoltClockDeg=(i===0?boltClockDeg:-boltClockDeg)||0;payload.fittingRadialReference=radialReference(a,b,Math.abs((b.x-a.x)/L)<.9?{x:1,y:0,z:0}:{x:0,y:1,z:0});}
+   if(Number.isFinite(boltClockDeg)){payload.flangeBoltClockDeg=(i===0?boltClockDeg:-boltClockDeg)||0;payload.fittingRadialReference=radialReference(a,b,Math.abs((b.x-a.x)/L)<.9?{x:1,y:0,z:0}:{x:0,y:1,z:0});}
   }
   if(row.component==='LINE_BLANK'){
    payload.lineBlankClockDeg=lineBlankClockDeg;payload.lineBlankMode=kind==='CLOSED_LINE_BLANK'?'CLOSED':'OPEN';
@@ -36,6 +40,7 @@ export function flangedAssemblyLayout({kind='FLANGED_VALVE',valve,flange,gasket,
   }
   parts.push({payload,ep1:point(cursor),ep2:point(cursor+length)});cursor+=length;
  }
+ warnings.push(...dimensionWarnings);
  warnings.push('Mating bolt patterns, gasket seating, installed compression and bolting hardware remain unresolved unless separately authored');
  return {parts,totalLengthMm:plan.totalLengthMm,warnings,left,right};
 }
