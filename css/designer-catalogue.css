@@ -6,3 +6,6 @@
 @media(max-width:650px){.designer-catalogue-columns{grid-template-columns:1fr}.designer-catalogue-results{max-height:28vh}}
 
 .designer-view-shortcuts{display:flex;flex-wrap:wrap;gap:.25rem;margin:.4rem 0}.designer-view-shortcuts button{flex:1 1 auto}
+
+.designer-catalogue { box-sizing: border-box; max-width: calc(100vw - 16px); max-height: calc(100dvh - 24px); overscroll-behavior: contain; color-scheme: dark; }
+[data-theme="light"] .designer-catalogue, [data-theme="DraftLight"] .designer-catalogue { color-scheme: light; }

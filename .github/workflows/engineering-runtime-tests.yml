@@ -179,6 +179,11 @@ jobs:
           node (Join-Path $deps "node_modules/playwright/cli.js") install chromium
       - name: Build browser-safe UXML worker from public API
         run: npm run build:uxml-worker
+      - name: Engineering tool CSS audit on D-drive
+        continue-on-error: true
+        timeout-minutes: 6
+        shell: pwsh
+        run: node tests/engineering-browser-r09.mjs --engineering-css
       - name: Native UXML actual canvas and source recovery journeys on D-drive
         continue-on-error: true
         timeout-minutes: 8

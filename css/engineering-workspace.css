@@ -108,3 +108,73 @@ dialog.engineering-dialog--compact { width: min(520px, calc(100vw - 32px)); }
   .engineering-form-field { grid-template-columns: minmax(0,1fr); gap: 4px; }
   .engineering-dialog button { min-height: 36px; }
 }
+
+/* Modeless reports remain interactive with the canvas but must paint above
+ * CAD HUDs (legacy HUD layers reach 9999). Native modal top-layer semantics
+ * are unchanged. Fixed positioning is independent of canvas transforms. */
+dialog.engineering-dialog[open] {
+  position: fixed;
+  inset: 12px;
+  margin: auto;
+  height: fit-content;
+  z-index: 11000;
+  isolation: isolate;
+  color-scheme: dark;
+}
+[data-theme="light"] dialog.engineering-dialog[open],
+[data-theme="DraftLight"] dialog.engineering-dialog[open] { color-scheme: light; }
+dialog.engineering-dialog--report[open],
+dialog.engineering-dialog--diagnostics[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: calc(100dvh - 32px);
+  overflow: hidden;
+}
+.engineering-dialog--report h3,
+.engineering-dialog--diagnostics h3 { flex: 0 0 auto; margin: 0; }
+.engineering-report-summary {
+  flex: 0 0 auto;
+  margin: 0 !important;
+  padding: 7px 10px;
+  background: var(--bg-2);
+  border: 1px solid var(--steel);
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.engineering-dialog--report .engineering-report-body,
+.engineering-diagnostics-content { flex: 1 1 auto; min-height: 0; min-width: 0; max-height: none; overflow: auto; }
+.engineering-dialog-actions { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-top: 8px; border-top: 1px solid var(--steel); background: var(--bg-1); }
+.engineering-dialog-actions > button { margin: 0; }
+.engineering-dialog-actions > button:last-child { margin-left: auto; }
+.engineering-dialog [hidden] { display: none !important; }
+.engineering-disclosure { margin: 6px 0; border: 1px solid var(--steel); border-radius: 4px; padding: 6px 9px; }
+.engineering-disclosure summary { cursor: pointer; color: var(--text-secondary); font-weight: 600; }
+.engineering-disclosure[open] > p { margin: 8px 0 4px; }
+.engineering-table-viewport { max-width: 100%; min-width: 0; max-height: 44dvh; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--steel); border-radius: 4px; scrollbar-width: thin; }
+.engineering-table-viewport table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; }
+.engineering-table-viewport th { position: sticky; top: 0; z-index: 2; white-space: normal; min-width: 86px; max-width: 160px; }
+.engineering-table-viewport td { white-space: nowrap; min-width: 70px; font-variant-numeric: tabular-nums; }
+.engineering-table-viewport tbody tr:nth-child(even) td { background: var(--bg-2); }
+.engineering-table-viewport tbody tr:hover td { background: var(--bg-3); }
+.engineering-table-pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 6px 0; }
+.engineering-table-pagination .engineering-page-jump { width: 5em; }
+.engineering-contact-results { max-width: 100%; overflow: auto; }
+#hifi-viewer-inspector .panel-section :is(button,input,select,textarea),
+#hifi-viewer-inspector .designer-properties :is(button,input,select,textarea),
+.designer-catalogue :is(button,input,select,textarea) {
+  box-sizing: border-box; max-width: 100%; min-height: 26px;
+  border: 1px solid var(--steel); border-radius: 4px;
+  background: var(--bg-2); color: var(--text-primary); font: inherit; padding: 4px 6px;
+}
+#hifi-viewer-inspector :is(.panel-section,.designer-properties) :is(input[type="checkbox"],input[type="radio"]) { min-height: 0; width: auto; accent-color: var(--amber); }
+#hifi-viewer-inspector :is(.panel-section,.designer-properties) :is(button,select) { white-space: normal; overflow-wrap: anywhere; }
+#hifi-viewer-inspector :is(.panel-section,.designer-properties) :focus-visible,
+.designer-catalogue :focus-visible,
+.engineering-table-viewport:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+@media (max-width: 600px) {
+  dialog.engineering-dialog[open] { inset: 6px; max-height: calc(100dvh - 16px); }
+  .engineering-table-viewport { max-height: 38dvh; }
+  .engineering-dialog-actions > button { flex: 1 1 auto; }
+  .engineering-dialog-actions > button:last-child { margin-left: 0; }
+}

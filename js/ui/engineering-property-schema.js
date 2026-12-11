@@ -1,6 +1,7 @@
 import {PROPERTY_TYPES,PROPERTY_TARGETS} from '../../core/engineering/property-schema.js';
 import {RUNTIME_SETTINGS} from '../../core/engineering/runtime-settings.js';
 import {engineeringTablePages} from './engineering-table-pages.js';
+import {engineeringTableViewport} from './engineering-ui-layout.js';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const keys=['key','label','type','unit','appliesTo','choices'];
 function draft(row={}){return {key:row.key??'',label:row.label??'',type:row.type??'text',unit:row.unit??'',appliesTo:row.appliesTo??'ANY',choices:(row.choices||[]).join(', ')};}
@@ -10,7 +11,7 @@ export function attachPropertySchema(anchor,engine,status,settings){
   if(dialog?.open)return;
   const d=dialog=el('dialog'),rows=(engine.getState().model.propertySchema||[]).map(draft),table=el('table'),head=el('tr'),message=el('p','');
   d.className='engineering-dialog engineering-dialog--wide';
-  d.append(el('h3','Project property definitions'),el('p','Declare custom property types, units and applicable components. Existing values are preserved. No engineering values are supplied automatically.'),table);
+  d.append(el('h3','Project property definitions'),el('p','Declare custom property types, units and applicable components. Existing values are preserved. No engineering values are supplied automatically.'),engineeringTableViewport(table,'Property definitions'));
   for(const label of ['Key','Label','Type','Unit','Applies to','Enum choices (comma separated)',''])head.append(el('th',label));const thead=el('thead');thead.append(head);table.append(thead);
   const pages=engineeringTablePages({table,count:()=>rows.length,pageSize:()=>settings?.get().propertyEditorPageSize??RUNTIME_SETTINGS.propertyEditorPageSize.initial,label:'Definitions',renderRow(index){
    const row=rows[index],tr=el('tr');

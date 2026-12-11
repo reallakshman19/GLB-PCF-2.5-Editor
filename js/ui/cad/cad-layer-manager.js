@@ -21,46 +21,6 @@ const ACI_SWATCHES = [
   [5, 'Blue'], [6, 'Magenta'], [7, 'White'], [8, 'Gray'],
 ];
 
-const STYLES = `
-.hifi-layer-panel {
-  position: absolute; right: 12px; top: 44px; width: 380px; max-height: 520px;
-  background: #141720; border: 1px solid #3a4255; border-radius: 8px;
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6); color: #e2e8f0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace; font-size: 12px;
-  display: flex; flex-direction: column; z-index: 1050; user-select: none; overflow: hidden;
-}
-.hifi-layer-header {
-  height: 40px; background: #1e293b; border-bottom: 1px solid #334155;
-  display: flex; align-items: center; justify-content: space-between; padding: 0 12px;
-}
-.hifi-layer-title { display: flex; align-items: center; gap: 8px; font-weight: 600; color: #38bdf8; font-size: 13px; }
-.hifi-layer-badge { font-size: 10px; font-weight: 500; background: #0f172a; color: #94a3b8; padding: 2px 6px; border-radius: 4px; border: 1px solid #334155; }
-.hifi-layer-close-btn { background: transparent; border: none; color: #94a3b8; font-size: 18px; cursor: pointer; padding: 0 4px; line-height: 1; }
-.hifi-layer-close-btn:hover { color: #f87171; }
-.hifi-layer-toolbar { padding: 8px 12px; background: #0f172a; border-bottom: 1px solid #242c3d; display: flex; flex-direction: column; gap: 8px; }
-.hifi-layer-search { width: 100%; box-sizing: border-box; background: #1a2234; border: 1px solid #334155; border-radius: 4px; color: #f1f5f9; padding: 5px 8px; font-size: 11px; }
-.hifi-layer-search:focus { outline: none; border-color: #38bdf8; }
-.hifi-layer-actions { display: flex; gap: 6px; }
-.hifi-layer-btn { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; border-radius: 4px; padding: 3px 8px; font-size: 10px; font-weight: 500; cursor: pointer; transition: all 0.15s; }
-.hifi-layer-btn:hover { background: #334155; color: #fff; border-color: #475569; }
-.hifi-layer-table-wrap { flex: 1; overflow-y: auto; max-height: 360px; }
-.hifi-layer-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 11px; }
-.hifi-layer-table th { position: sticky; top: 0; background: #182030; color: #94a3b8; font-weight: 600; font-size: 10px; padding: 6px 8px; border-bottom: 1px solid #334155; white-space: nowrap; }
-.hifi-layer-table td { padding: 5px 8px; border-bottom: 1px solid #1a2234; vertical-align: middle; }
-.hifi-layer-row:hover { background: #1c2538; }
-.hifi-layer-row.is-active-draft { background: rgba(56, 189, 248, 0.08); }
-.hifi-layer-btn-icon { background: transparent; border: none; cursor: pointer; font-size: 13px; line-height: 1; padding: 2px 4px; border-radius: 3px; color: #94a3b8; display: inline-flex; align-items: center; justify-content: center; }
-.hifi-layer-btn-icon:hover { background: #334155; }
-.hifi-layer-btn-icon.active { color: #38bdf8; }
-.hifi-layer-btn-icon.frozen { color: #94a3b8; }
-.hifi-layer-btn-icon.thawed { color: #38bdf8; }
-.hifi-layer-btn-icon.locked { color: #f59e0b; }
-.hifi-layer-btn-icon.off { color: #64748b; opacity: 0.5; }
-.hifi-layer-swatch { width: 13px; height: 13px; border-radius: 2px; border: 1px solid rgba(255, 255, 255, 0.25); display: inline-block; }
-.hifi-layer-name-cell { font-weight: 500; color: #f1f5f9; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hifi-layer-count-cell { text-align: right; font-family: monospace; color: #94a3b8; font-size: 10px; }
-.hifi-layer-footer { height: 28px; background: #1e293b; border-top: 1px solid #334155; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 10px; color: #94a3b8; }
-`;
 
 export class CadLayerManager {
   /**
@@ -86,18 +46,7 @@ export class CadLayerManager {
     this.searchQuery = '';
     this._isOpen = false;
 
-    this._ensureStyles();
     this._buildDom();
-  }
-
-  _ensureStyles() {
-    if (typeof document === 'undefined') return;
-    if (!document.getElementById('cad-layer-manager-styles')) {
-      const style = document.createElement('style');
-      style.id = 'cad-layer-manager-styles';
-      style.textContent = STYLES;
-      document.head.appendChild(style);
-    }
   }
 
   _buildDom() {
