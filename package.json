@@ -1,5 +1,5 @@
 {
-  "name": "glb-pcf-editor",
+  "name": "editor-25d",
   "version": "1.0.0",
   "description": "Domain-agnostic 2.5D engineering viewer. Piping domain ships day one.",
   "type": "module",
@@ -133,17 +133,8 @@
   "directories": {
     "test": "tests"
   },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/lakshman81-ai/GLB-PCF-Editor-PG.git"
-  },
   "keywords": [],
-  "author": "",
   "license": "ISC",
-  "bugs": {
-    "url": "https://github.com/lakshman81-ai/GLB-PCF-Editor-PG/issues"
-  },
-  "homepage": "https://github.com/lakshman81-ai/GLB-PCF-Editor-PG#readme",
   "dependencies": {
     "@types/three": "^0.184.0",
     "ajv": "^8.18.0",

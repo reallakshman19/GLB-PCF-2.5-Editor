@@ -1,3 +1,4 @@
+import {readBrandStorage} from '../core/branding.js';
 import { MASTERDB_SEED_ROWS, MASTERDB_STORAGE_KEY } from './masterdb-schema.js';
 import { normalizeMasterRow, toVisibleRow } from './masterdb-normalize.js';
 
@@ -9,7 +10,7 @@ function clone(value) {
 function loadRows() {
   try {
     if (typeof localStorage === 'undefined') return MASTERDB_SEED_ROWS.map(normalizeMasterRow);
-    const raw = localStorage.getItem(MASTERDB_STORAGE_KEY);
+    const raw = readBrandStorage(localStorage,MASTERDB_STORAGE_KEY);
     if (!raw) return MASTERDB_SEED_ROWS.map(normalizeMasterRow);
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return MASTERDB_SEED_ROWS.map(normalizeMasterRow);

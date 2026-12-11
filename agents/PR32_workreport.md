@@ -36,4 +36,4 @@ Keep same DXF canvas authoritative, preserve native topology/identity/process/ho
 | QST-001 | Question | P1 | IN_PROGRESS | LFEA advanced host and restraint consumer limitations | yes |
 Historical PR31 workreport retained verbatim. No claim of visual acceptance, customer model or solver certification.
 
-Stage 2: created draft PR32 https://github.com/reallakshman19/GLB-PCF-2.5-Editor/pull/32 ; pending report renamed. No merge. Prior PR31 immutable historical report kept.
+Stage 2: created draft PR32 repository/pull/32 ; pending report renamed. No merge. Prior PR31 immutable historical report kept.

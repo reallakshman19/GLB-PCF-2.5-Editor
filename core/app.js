@@ -1,3 +1,4 @@
+import {APP_NAME,APP_STORAGE_KEYS,readBrandStorage} from './branding.js';
 ﻿/**
  * Application bootstrap.
  * Registers the piping domain, wires tab routing, and initializes active tabs.
@@ -58,14 +59,14 @@ function initTabRouter() {
 }
 
 function initTheme() {
-  const stored = localStorage.getItem('glb-pcf-editor-theme') || 'dark';
+  const stored = readBrandStorage(localStorage,APP_STORAGE_KEYS.theme) || 'dark';
   document.documentElement.setAttribute('data-theme', stored);
 
   document.getElementById('hifi-theme-toggle')?.addEventListener('click', () => {
     const current = document.documentElement.getAttribute('data-theme');
     const next = current === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
-    localStorage.setItem('glb-pcf-editor-theme', next);
+    localStorage.setItem(APP_STORAGE_KEYS.theme, next);
   });
 }
 
@@ -127,10 +128,10 @@ async function boot() {
     initDebugTab();
 
     appLogger.info('APP_BOOT_COMPLETE');
-    console.info('[GLB-PCF-Editor] Boot complete.');
+    console.info(`[${APP_NAME}] Boot complete.`);
   } catch (error) {
     appLogger.error('APP_BOOT_FAILED', { message: String(error?.message || error) });
-    console.error('[GLB-PCF-Editor] Boot failed:', error);
+    console.error(`[${APP_NAME}] Boot failed:`, error);
   }
 }
 

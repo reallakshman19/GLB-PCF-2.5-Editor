@@ -1,9 +1,9 @@
 # CAD Document Architecture Contract
 
 ## Status & Authority
-- **Execution contracts**: [A00 / #86](https://github.com/reallaksh19/GLB-PCF-2.5-Editor/issues/86) refine #85. This Phase 0 PR establishes documentation and static boundary checks; it does not claim complete A00 runtime-contract implementation.
+- **Execution contracts**: A00 / #86 (issues/86) refine #85. This Phase 0 PR establishes documentation and static boundary checks; it does not claim complete A00 runtime-contract implementation.
 
-- **Governing Issue**: [Issue #85](https://github.com/reallaksh19/GLB-PCF-2.5-Editor/issues/85)
+- **Governing Issue**: Issue #85 (issues/85)
 - **Supersedes**: The DXF-specific "CEG is authoritative" portions of Issue #11 and `docs/GEOMETRY_DRAFTING_CONTRACT.md`.
 - **Preserves**: CEG as the authoritative model for native piping/route semantics, topology, and PCF-derived engineering geometry.
 

@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GLB-PCF-Editor</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231e293b'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='16' font-family='monospace' fill='%23f59e0b'>PE</text></svg>">
+  <title>2.5D Editor</title>
+  <link rel="icon" type="image/svg+xml" href="assets/editor-logo.svg">
+  <meta name="application-name" content="2.5D Editor">
 
   <script type="importmap">
   {
@@ -79,19 +80,7 @@
       user-select: none;
     }
 
-    .hifi-brand-mark {
-      width: 20px;
-      height: 20px;
-      border-radius: 4px;
-      background: var(--amber, #f59e0b);
-      color: #101620;
-      font-size: 10px;
-      font-weight: 700;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-family: var(--font-code, 'JetBrains Mono', monospace);
-    }
+    .hifi-brand-mark { width: 24px; height: 24px; display: block; flex: 0 0 24px; object-fit: contain; }
 
     .hifi-brand-text {
       font-size: 11px;
@@ -824,8 +813,8 @@
   <div id="hifi-shell">
     <header id="hifi-topbar">
       <div class="hifi-brand">
-        <span class="hifi-brand-mark">PE</span>
-        <span class="hifi-brand-text">GLB-PCF-EDITOR</span>
+        <img class="hifi-brand-mark" src="assets/editor-logo.svg" alt="" width="24" height="24">
+        <span class="hifi-brand-text">2.5D Editor</span>
       </div>
       <button class="hifi-nav-tab active" id="hifi-tab-viewer" role="tab">2.5D Viewer</button>
       <button class="hifi-nav-tab" id="hifi-tab-debug" role="tab">Debug</button>
@@ -1043,7 +1032,7 @@
     <footer id="hifi-statusbar">
       <div id="hifi-status-dot" class="hifi-status-dot idle"></div>
       <span id="hifi-status-text">Ready</span>
-      <span id="hifi-status-info">GLB-PCF-Editor - Release 1A</span>
+      <span id="hifi-status-info">2.5D Editor — Release 1A</span>
     </footer>
   </div>
 

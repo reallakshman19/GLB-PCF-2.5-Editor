@@ -1,3 +1,4 @@
+import {APP_NAME} from '../../core/branding.js';
 /**
  * js/tabs/viewer-cad-coordinator.js
  *
@@ -342,7 +343,7 @@ export class ViewerCadCoordinator {
       pill.title = name || 'No DXF loaded';
     }
     if (typeof document !== 'undefined') {
-      document.title = name ? `GLB-PCF-Editor — ${name}` : 'GLB-PCF-Editor';
+      document.title = name ? `${APP_NAME} — ${name}` : APP_NAME;
     }
   }
 

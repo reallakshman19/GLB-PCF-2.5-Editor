@@ -26,7 +26,7 @@ jobs:
       - name: Check out pinned PipeComponentData
         uses: actions/checkout@v4
         with:
-          repository: reallakshman19/PipeComponentData
+          repository: ${{ vars.PCD_REPOSITORY || format('{0}/PipeComponentData', github.repository_owner) }}
           ref: 85e2c1ae0c49703ebbe3e23ae42942852d24ba7d
           path: .pcd-upstream
           persist-credentials: false
@@ -42,7 +42,7 @@ jobs:
           set -euo pipefail
           mkdir -p _site
           cp index.html capabilities-status.json design-canvas.state.json _site/
-          for dir in core css data domains editor formats geometry hud integration js macro runtime vendor; do
+          for dir in assets core css data domains editor formats geometry hud integration js macro runtime vendor; do
             test -d "$dir"
             cp -R "$dir" "_site/$dir"
           done

@@ -1,7 +1,7 @@
 {
   "protocol_id": "CAD85-A06-TEXT-SUPER-REVIEW",
   "version": "1.0",
-  "repository": "reallaksh19/GLB-PCF-2.5-Editor",
+  "repository": "2.5D Editor",
   "acceptance_sets": [
     {
       "id": "A06-TEXT-FOUNDATION",
@@ -699,7 +699,7 @@
     }
   ],
   "external_gates": [],
-  "source_ref": "reallaksh19/GLB-PCF-2.5-Editor@ff0868bace4f58babdde262abb3f373e576ccc68:docs/CAD_DOCUMENT_ARCHITECTURE.md",
+  "source_ref": "2.5D Editor@ff0868bace4f58babdde262abb3f373e576ccc68:docs/CAD_DOCUMENT_ARCHITECTURE.md",
   "protected_surface": {
     "harness_digest": "62e5f894bb23b7ee3926635f6a33dc7d82a9163ecf17a662f79f0bbc501a396d",
     "baseline_digest": "9a051e81e9ebfd81e593e95fa654ebfc68721c24ff92211517a1e14679caf46f",

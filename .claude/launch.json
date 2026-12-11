@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "GLB-PCF-Editor",
+      "name": "2.5D Editor",
       "runtimeExecutable": "npx",
       "runtimeArgs": ["serve", ".", "-p", "3000", "--no-clipboard"],
       "port": 3000
