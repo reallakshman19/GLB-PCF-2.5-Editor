@@ -9,10 +9,10 @@
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
 | Current HEAD | CM-A5 candidate based on 00445b3a269c27b3c33dd4eb47cc4e99e05d492a; exact SHA is PR head carrying report |
 | PR status | Draft OPEN |
-| Current stage | CM-A5 — penetration quantities, connected class consistency and terminal assembly |
+| Current stage | CM-A6 — group lifecycle, alternate class placement and external native exchange |
 | Last completed stage | CM-A4 — exact 64e78fac Linux and Windows D-drive Chromium raw jobs passed; four workflows successful |
 | Engineering status | CM-A5 quantity and class cases passed on prior heads; native outlet dispatch flaw identified and corrected. Final exact-head runtime and dedicated browser pending |
-| Exact next action | Reconcile actual final Linux and Windows job outcomes, update Stage 2 and finish remaining engineering lifecycle before routing; no merge |
+| Exact next action | Reconcile exact CM-A6 runtime jobs, finish physical catalogue authority and connected routing; no merge |
 ### Handover in 60 seconds
 Owner authorized CM-A5 and continued IR updates. Base CM-A4 64e78fac both raw Linux and Windows successful. Six source-supported assembly patterns now authored, analytic radial quantity partition implemented and class replay preserves compatible pipe source. Prior CM-A5 terminal reopen failed negative zero clock, corrected. Native DXF OLET omission found in 11198c7 runtime and fixed in canonical export dispatch, dedicated six UI and six native browser journeys added; exact execution pending. Highest risk: actual source flange bore/bolt holes incomplete and class/assembly physical interoperability. Next: read raw exact jobs, then finish branch/assembly operational and native closure; no merge. Historical handovers below.
 
@@ -566,3 +566,6 @@ Prior quantity head aeed7a03 Linux runtime 149713701715 success. Terminal head 4
 
 ### CM-A5 native authority correction
 00445b3a raw Linux 149716615926 still failed one of 65 focused tests: existing native equipment validator removed valid PIPE/OLET peer descriptors. Extend same validator to actual authored pipe/branch pair, require host segment and route ownership, explicit profile, station fraction, peer references and rederive physical endpoints. Preserve stale and unrelated joint rejection; do not export a false unpierced host when declared joint becomes unresolved. Shared DXF radial segment policy for both sides. Actual validator executed 5/5 focused paired controls (valid, moved face, wrong owner, wrong station, missing peer). Added three stale native graph negative controls to actual-source test. Exact-head CI pending. No merge.
+
+## CM-A6 production tranche
+Starting exact e143510d81a863ddf4c1add9179c018f5a2f4434: 935/935 Linux Node test executions, three other workflows passed; Windows raw job failed after 78 CAT02 cases on a nested locator waiting for outlet authoring. Correct nested locator scope and assert selected host identity; log actual mounted detail sections. Whole assembly removal/heal reuses existing physical pipe healing and support station remap; terminal blind restore uses actual back face, external/fixed nodes protected. Group delete from inspector is atomic, not partial constituent removal; incompatible healing can retain original gap when explicitly requested. Alternative deterministic class fitting order uses existing constrained solver, only retried on unresolved batch requests, choose more matched records then lower displacement; not global simultaneous optimization. Add 6 actual assembly families, copy/reopen/undo, linked end controls and two fitting changes on 3 axes; 12 pinned external DXF mesh audits and rewrite/recovery through ezdxf. Exact CI pending; missing flange dimensions, full multi-route loops and intelligent routing still open. Stage 1 frozen; Stage 2 updated after execution. No merge.

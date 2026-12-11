@@ -3,6 +3,7 @@ import {appendRouteRecord} from './route-append-record.js';
 import {replacePipeFitting} from '../core/engineering/replace-pipe-fitting.js';
 import {preserveStation} from '../core/engineering/attachment-station-remap.js';
 import {insertPipeAttachment,extendTeeBranch,removePipeAttachment,resolvePipeAttachment} from '../core/engineering/pipe-attachments.js';
+import {removeCatalogueAssembly} from '../core/engineering/catalogue-assembly-removal.js';
 import {insertFlangedAssembly} from '../core/engineering/catalogue-assembly-insertion.js';
 import {routeDependencies} from '../core/engineering/route-dependencies.js';
 import {createRouteNode,createRouteSegment} from './route-contract.js';
@@ -63,6 +64,7 @@ export function editTopologyRecord(route,command,lookup=null){
  }
  if(type===CommandTypes.DELETE_PIPE_ATTACHMENT){
   const record=access.get('engineering',p.id);if(!record)throw Error('Attachment no longer exists');
+  if(record.payload?.assemblyId)return removeCatalogueAssembly(route,record.payload.assemblyId,p);
   const ports=Object.values(record.ports||{}),affected=p.heal?ports.flatMap(n=>access.index.incident.get(n)||[]):[];
   let next=cloneAffected(route,access,affected);
   // A linked or externally bound port must not be destroyed by healing.

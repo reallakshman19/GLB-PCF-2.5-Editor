@@ -57,6 +57,9 @@ jobs:
           python tests/engineering-ir43-external-dxf.py "$RUNNER_TEMP/ir43-native" verify
           node tests/engineering-ir44-nozzle-export.mjs "$RUNNER_TEMP/ir44-nozzles"
           python tests/engineering-ir44-nozzle-export.py "$RUNNER_TEMP/ir44-nozzles"
+          node tests/engineering-cm-a6-native.mjs "$RUNNER_TEMP/cm-a6-outlets"
+          python tests/engineering-cm-a6-native.py "$RUNNER_TEMP/cm-a6-outlets"
+          node tests/engineering-cm-a6-native.mjs "$RUNNER_TEMP/cm-a6-outlets" verify
 
       - name: Advisory oblique connected span scalability
         run: |

@@ -24,8 +24,9 @@ export function appendEngineeringAttachmentEditor(container,component,engine,{on
   const v=['X','Y','Z'].map(k=>input(k,'number',0));v.forEach(f=>root.append(f.wrap));
   root.append(button('Connect branch pipe',()=>run(CommandTypes.EXTEND_TEE_BRANCH,{dx:v[0].control.value,dy:v[1].control.value,dz:v[2].control.value})));
  }
- if(!inline)appendFittingReplacement(root,record,run);
- if(record.ports)root.append(button('Remove fitting and heal straight pipe',()=>run(CommandTypes.DELETE_PIPE_ATTACHMENT,{heal:true,removeOnHealFailure:true})));
+ if(!inline&&!record.payload?.assemblyId)appendFittingReplacement(root,record,run);
+ if(record.payload?.assemblyId){root.append(el('div','Catalogue assembly · '+record.payload.assemblyKind),button('Remove entire assembly; retain pipe ends',()=>run(CommandTypes.DELETE_PIPE_ATTACHMENT,{heal:false})),button('Remove entire assembly and heal pipe',()=>run(CommandTypes.DELETE_PIPE_ATTACHMENT,{heal:true,removeOnHealFailure:true})));}
+ else if(record.ports)root.append(button('Remove fitting and heal straight pipe',()=>run(CommandTypes.DELETE_PIPE_ATTACHMENT,{heal:true,removeOnHealFailure:true})));
  if(record.type==='SUPPORT')appendRestraintEditor(root,inline?record.metadata?.restraints||[]:record.restraints||[],inline?null:component.geometry?.pipeAxis,run,{type:inline?CommandTypes.SET_INLINE_SUPPORT_RESTRAINT:CommandTypes.SET_SUPPORT_RESTRAINT});
  root.append(status);if(root.children.length>1)container.append(root);
 }

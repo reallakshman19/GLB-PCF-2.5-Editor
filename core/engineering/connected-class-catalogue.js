@@ -75,10 +75,24 @@ function classAttempt(capture,assigned,edits,retained){
 // A retained pipe can invalidate a fitting that was fitted against its
 // tentative replacement. Replay from the original model, never publish
 // intermediate node shifts. Every retry removes at least one pipe edit.
-export function applyConnectedClassCatalogue(capture,assigned,edits){
+function replayClassCatalogue(capture,assigned,edits){
  const retained=new Map(),warnings=[];
  for(;;){const result=classAttempt(capture,assigned,edits,retained);if(!result.rejected.length){delete result.rejected;return {...result,warnings:[...new Set([...warnings,...result.warnings])]};}
   for(const e of result.rejected)retained.set(JSON.stringify([e.routeId,e.id]),e);
   warnings.push(...result.warnings.filter(w=>w.includes('class pipe definition retained')));
  }
+}
+
+// Compare two deterministic fitting orders only when the first leaves a valid
+// requested fitting unchanged. The existing placement solver remains authoritative.
+export function applyConnectedClassCatalogue(capture,assigned,edits){
+ const first=replayClassCatalogue(capture,assigned,edits),fittings=edits.filter(e=>e.component!=='PIPE');
+ if(fittings.length<2)return first;
+ const score=result=>{const routes=new Map(capture.originals.map(r=>[r.id,r]));for(const r of result.routes)routes.set(r.id,r);let matched=0,displacement=0;
+  for(const e of edits){const r=routes.get(e.routeId),actual=e.component==='PIPE'?r?.segments.find(s=>s.id===e.id)?.properties?.custom?.['CATALOGUE-RECORD-ID']:r?.engineering?.find(s=>s.id===e.id)?.payload?.catalogueRecordId;if(actual===e.row.id)matched++;}
+  for(const r of capture.originals){const n=new Map((routes.get(r.id)?.nodes||[]).map(p=>[p.id,p]));for(const p of r.nodes){const q=n.get(p.id);if(q)displacement+=dist(p,q);}}
+  return {matched,displacement};};
+ const a=score(first);if(a.matched===edits.length)return first;
+ const second=replayClassCatalogue(capture,assigned,[...edits.filter(e=>e.component==='PIPE'),...fittings.slice().reverse()]),b=score(second);
+ return b.matched>a.matched||b.matched===a.matched&&b.displacement<a.displacement-1e-6?second:first;
 }
