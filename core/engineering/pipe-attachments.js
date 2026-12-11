@@ -206,6 +206,11 @@ export function resolvePipeAttachment(route,record,lookup=createAttachmentLookup
   const nodes=lookup.nodes;
   if(record.ports){
     const a=nodes.get(record.ports.runIn),b=nodes.get(record.ports.runOut),branch=nodes.get(record.ports.branch);
+    if(a&&record.closure?.kind==='ASSEMBLY_BLIND'){
+      const prev=(route.engineering||[]).find(e=>e.payload?.assemblyId===record.payload.assemblyId&&e.payload?.assemblyRole==='GASKET'&&e.ports?.runOut===a.id),other=prev&&nodes.get(prev.ports.runIn),axis=other&&unit(sub(a,other)),t=Number(record.closure.thicknessMm);
+      if(!axis||!(t>0))return {origin:xyz(a),ep1:xyz(a),warning:'Terminal blind mating gasket or thickness unresolved'};
+      return {origin:add(a,axis,t/2),ep1:xyz(a),ep2:add(a,axis,t),axis,warning:record.warning};
+    }
     if(a&&record.closure?.kind==='BLIND_INLET'){
       const deps=routeDependencies(route),ids=deps.incident.get(a.id)||[],seg=ids.length===1&&route.segments[deps.segments.get(ids[0])],other=seg&&nodes.get(seg.from===a.id?seg.to:seg.from),axis=other&&unit(sub(a,other)),thickness=Number(record.payload.flangeThicknessMm);
       if(!axis||!(thickness>0))return {origin:xyz(a),ep1:xyz(a),warning:'Blind closure axis or thickness unresolved'};

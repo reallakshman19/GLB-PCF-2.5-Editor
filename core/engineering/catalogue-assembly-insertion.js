@@ -1,3 +1,4 @@
+import {insertTerminalBlind} from './catalogue-terminal-blind.js';
 import {flangedAssemblyLayout} from './catalogue-assembly-layout.js';
 import {insertPipeAttachment,segmentFrame} from './pipe-attachments.js';
 import {inheritElevation} from '../../editor/route-elevation.js';
@@ -16,6 +17,7 @@ export function insertFlangedAssembly(route,payload,access){
  const row=payload.assembly.valve??payload.assembly.flange,hostSize=String(f.segment.properties?.size??route.spec?.size??'').trim().toUpperCase();
  const nominal=String(hostSize.startsWith('NPS')?row.nominalNps:row.size).trim().toUpperCase();
  if(hostSize&&nominal&&hostSize.replace(/^(DN|NPS)\s*/,'')!==nominal)return {warnings:['Selected assembly nominal size differs from host; pipe retained']};
+ if(payload.assembly.kind==='TERMINAL_BLIND')return insertTerminalBlind(route,payload,f,layout,access);
  const cut=insertPipeAttachment(route,{component:'VALVE',id:assemblyId,segmentId:payload.segmentId,stationMm,length:layout.totalLengthMm},access);
  if(!cut.ports){route.engineering=route.engineering.filter(e=>e!==cut);return {warnings:[cut.warning||'Assembly host cut unresolved',...layout.warnings]};}
  const nodeIds=[cut.ports.runIn];

@@ -25,9 +25,9 @@ export function planFlangedValveAssembly(valve,flange,gasket,installedGasketMm){
 
 // Explicit joint type and source-backed axial definitions. Seating and bolt
 // compatibility are not inferred from matching nominal class/facing.
-export function planCatalogueJoint({kind,flange,gasket,lineBlank,valve,installedGasketMm,lineBlankClockDeg}){
+export function planCatalogueJoint({kind,flange,gasket,lineBlank,valve,blind,installedGasketMm,lineBlankClockDeg,boltClockDeg}){
  const warnings=[],check=(r,t)=>!!r&&r.component===t&&!!r.id&&!!r.source&&!!r.revision;
- if(!['FLANGE_PAIR','OPEN_LINE_BLANK','CLOSED_LINE_BLANK','WAFER_VALVE'].includes(kind))warnings.push('Unknown joint kind');
+ if(!['FLANGE_PAIR','OPEN_LINE_BLANK','CLOSED_LINE_BLANK','WAFER_VALVE','TERMINAL_BLIND'].includes(kind))warnings.push('Unknown joint kind');
  if(!check(flange,'FLANGE')||clean(flange?.subtype)!=='WN')warnings.push('Choose exact weld-neck flange');
  if(!check(gasket,'GASKET')||!flange||!matingCatalogueRows(flange,[gasket],'GASKET').length)warnings.push('Gasket size, class or facing differs or unresolved');
  if(!positive(flange?.length)||!positive(installedGasketMm))warnings.push('Explicit flange length and installed gasket thickness required');
@@ -40,7 +40,14 @@ export function planCatalogueJoint({kind,flange,gasket,lineBlank,valve,installed
   if(!positive(valve?.faceToFaceMm))warnings.push('Wafer valve source face-to-face missing');
   if(positive(valve?.waferMinFlangeBoreMm)&&positive(flange?.flangeBoreMm)&&flange.flangeBoreMm<valve.waferMinFlangeBoreMm)warnings.push('Mating flange bore is smaller than wafer source minimum');
  }
- const parts=warnings.length?[]:kind==='FLANGE_PAIR'?
+ if(kind==='TERMINAL_BLIND'){
+  if(!check(blind,'FLANGE')||clean(blind?.subtype)!=='BLIND'||!flange||!matingCatalogueRows(flange,[blind],'FLANGE').length)warnings.push('Choose exact compatible blind flange');
+  if(!positive(blind?.flangeThicknessMm)||!positive(blind?.flangeOdMm))warnings.push('Blind flange source thickness/OD unresolved');
+  if(!Number.isFinite(boltClockDeg))warnings.push('Specify flange bolt clock angle');
+  if(positive(flange?.flangeBoltCount)&&positive(blind?.flangeBoltCount)&&flange.flangeBoltCount!==blind.flangeBoltCount||positive(flange?.flangeBoltCircleMm)&&positive(blind?.flangeBoltCircleMm)&&Math.abs(flange.flangeBoltCircleMm-blind.flangeBoltCircleMm)>1e-6)warnings.push('Known mating bolt count or pitch circle mismatch');
+ }
+ const parts=warnings.length?[]:kind==='TERMINAL_BLIND'?
+  [{row:flange,role:'INLET_FLANGE',length:flange.length},{row:gasket,role:'GASKET',length:installedGasketMm},{row:blind,role:'TERMINAL_BLIND',length:blind.flangeThicknessMm}]:kind==='FLANGE_PAIR'?
   [{row:flange,role:'INLET_FLANGE',length:flange.length},{row:gasket,role:'GASKET',length:installedGasketMm},{row:flange,role:'OUTLET_FLANGE',length:flange.length}]:
   [{row:flange,role:'INLET_FLANGE',length:flange.length},{row:gasket,role:'INLET_GASKET',length:installedGasketMm},{row:kind==='WAFER_VALVE'?valve:lineBlank,role:kind==='WAFER_VALVE'?'WAFER_VALVE':kind,length:kind==='WAFER_VALVE'?valve.faceToFaceMm:lineBlank.lineBlankThicknessMm},{row:gasket,role:'OUTLET_GASKET',length:installedGasketMm},{row:flange,role:'OUTLET_FLANGE',length:flange.length}];
  return {parts,warnings,compatibleSelection:!warnings.length,totalLengthMm:parts.length?parts.reduce((s,p)=>s+p.length,0):null,advisory:'Verify actual flange pattern, facing seating and bolting separately. Wafer gasket applicability and disc clearance require designer confirmation; no hardware or pressure adequacy inferred.'};

@@ -67,7 +67,7 @@ export function captureNetworkTransaction(state,command){
  }else if(command.type==='fitSpan'||command.type==='replaceReducer'||command.type==='replaceConnectedFitting'||command.type==='propagatePipeSpec'||command.type==='moveBranch'||command.type==='translate'||command.type==='rotateNetwork'||command.type==='rotateNodes'||command.type==='bulkProperty'||command.type==='copyNetwork')ids=indexedNetworkRouteIds(connections,model.components,root);
  else if(command.type==='unlink'||command.type==='setProjectDefaults'||command.type==='setPropertySchema'||command.type==='setMaterialRegistry')ids=new Set();
  else throw Error('Unknown network operation');
- const classFit=['saveSpecification','assignSpecification'].includes(command.type)&&Array.isArray(command.catalogueEdits)&&command.catalogueEdits.some(e=>e.component!=='PIPE');
+ const classFit=['saveSpecification','assignSpecification'].includes(command.type)&&Array.isArray(command.catalogueEdits)&&command.catalogueEdits.length>0;
  const assignedRouteIds=classFit?[...ids]:null;
  if(classFit)for(const root of assignedRouteIds)for(const rid of indexedNetworkRouteIds(connections,model.components,root))ids.add(rid);
  const originals=recordsByIds(model.routes,ids);

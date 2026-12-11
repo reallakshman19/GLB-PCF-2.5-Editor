@@ -31,7 +31,7 @@ export function catalogueModelActions({getEngine,getSelected,isCadActive,status}
    const count=(route?.engineering||[]).filter(e=>e.payload?.assemblyId===command.id).length;
    const warnings=c.engine.getState().diagnostics?.networkWarnings||[];
    status((count?count+' connected assembly components inserted. ':'Host unchanged. ')+warnings.join('; '),'active');
-   return Boolean(next&&count===(assembly.kind==='FLANGE_PAIR'?3:5));
+   return Boolean(next&&count===(['FLANGE_PAIR','TERMINAL_BLIND'].includes(assembly.kind)?3:5));
   }
  };
 }

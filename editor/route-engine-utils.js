@@ -245,7 +245,7 @@ export function routeAttachmentToComponent(route,record,attachmentLookup){
     comp.attributes['SUPPORT-KIND']=record.payload.supportType||record.payload.subtype||'REST';
     comp.attributes['SUPPORT-NAME']=record.payload.supportName||record.payload.id;
   }
-  if(record.closure?.kind==='BLIND_INLET'){comp.attributes['ENGINEERING-CLOSURE']='BLIND_INLET';comp.metadata.closure=record.closure;}
+  if(['BLIND_INLET','ASSEMBLY_BLIND'].includes(record.closure?.kind)){comp.attributes['ENGINEERING-CLOSURE']=record.closure.kind;comp.attributes['ENGINEERING-FLOW-STATE']='ISOLATED';comp.metadata.closure=record.closure;}
    if(record.geometryStatus){const axis=g.reducerAxis,span=g.ep1&&g.ep2?(axis?Math.abs((g.ep2.x-g.ep1.x)*axis.x+(g.ep2.y-g.ep1.y)*axis.y+(g.ep2.z-g.ep1.z)*axis.z)/Math.hypot(axis.x,axis.y,axis.z):Math.hypot(g.ep2.x-g.ep1.x,g.ep2.y-g.ep1.y,g.ep2.z-g.ep1.z)):null;const nominal=Number(record.payload?.length??record.payload?.faceToFaceMm);const status=record.type==='OLET'&&record.payload?.outletProfile?(g.equipmentJoint?'SADDLE_PROFILE_AUTHORED':'UNRESOLVED'):g.warning||span===null||!(nominal>0)||Math.abs(span-nominal)>1e-4?'UNRESOLVED':record.geometryStatus;comp.metadata.placement={...record.placement,installedLengthMm:span,nominalLengthMm:nominal>0?nominal:null,status};comp.attributes['ENGINEERING-PLACEMENT-STATUS']=status;}
    if(g.warning){comp.metadata.warnings=[g.warning];comp.attributes['ENGINEERING-WARNING']=g.warning;}
   return comp;
