@@ -9,16 +9,16 @@ export function attachSolidContactAction(container,{getSnapshot,scheduler,isCurr
  if(!getSnapshot)return ()=>{};
  const button=el('button','Detailed physical contacts'),cancelButton=el('button','Cancel contact analysis'),reset=el('input'),resetLabel=el('label',' Rebuild all pairs'),summary=el('p',''),body=el('div');reset.type='checkbox';resetLabel.prepend(reset);
  const clearance=el('input'),clearanceLabel=el('label','Surface clearance search (mm) '),distanceSetting=RUNTIME_SETTINGS.solidContactClearanceMm;clearance.type='number';clearance.min=String(distanceSetting.min);clearance.max=String(distanceSetting.max);clearance.step='1';clearance.value=String(settings?.get().solidContactClearanceMm??distanceSetting.initial);clearanceLabel.append(clearance);const freshness=el('p','');freshness.setAttribute('aria-live','polite');
- cancelButton.hidden=true;container.append(clearanceLabel,button,cancelButton,resetLabel,summary,freshness,body);let captureSession=new SolidCaptureSession(),encoder=new SnapshotDeltaEncoder(),worker=null,cancel=null,release=null,closed=false,epoch=0,timer=null,busy=false,booleanButtons=[],capturedModel=null,released=false,capturedPolicy=null,capturedAt=null,hasResult=false;
+ const controls=el('div');controls.style.display='flex';controls.style.flexWrap='wrap';controls.style.alignItems='center';controls.style.gap='0.5rem';clearance.style.width='7em';cancelButton.disabled=true;controls.append(clearanceLabel,button,cancelButton,resetLabel);container.append(controls,summary,freshness,body);let captureSession=new SolidCaptureSession(),encoder=new SnapshotDeltaEncoder(),worker=null,cancel=null,release=null,closed=false,epoch=0,timer=null,busy=false,booleanButtons=[],capturedModel=null,released=false,capturedPolicy=null,capturedAt=null,hasResult=false;
  const refreshFreshness=()=>{freshness.textContent=hasResult&&((getModel&&getModel()!==capturedModel)||Number(clearance.value)!==capturedPolicy?.solidContactClearanceMm)?'Captured earlier model or settings — reanalyze for current geometry':'';};const unsubscribe=subscribeModel?.(refreshFreshness);clearance.addEventListener('input',refreshFreshness);
- cancelButton.onclick=()=>{if(!busy)return;epoch++;cancel?.();cancel=null;released=false;finish();summary.textContent='Contact operation cancelled; source model unchanged';};
+ cancelButton.onclick=()=>{if(!busy||closed)return;epoch++;cancel?.();cancel=null;released=false;finish();summary.textContent='Contact operation cancelled; source model unchanged';};
  const dispose=()=>{unsubscribe?.();closed=true;epoch++;clearTimeout(timer);worker?.terminate();worker=null;cancel?.();release?.();};
  button.onclick=async()=>{
   if(busy||closed)return;
   if(!clearance.checkValidity()||clearance.value===''){summary.textContent='Enter a clearance search distance in the configured range';return;}
   hasResult=false;freshness.textContent='';busy=true;booleanButtons=[];released=false;
   const id=++epoch,current=()=>!closed&&id===epoch&&isCurrent();
-  button.disabled=true;cancelButton.hidden=false;summary.textContent='Preparing solid geometry snapshot…';body.replaceChildren();
+  button.disabled=true;cancelButton.disabled=false;summary.textContent='Preparing solid geometry snapshot…';body.replaceChildren();
   try{
    capturedModel=getModel?.();capturedPolicy={...settings?.get(),solidContactClearanceMm:Number(clearance.value)};capturedAt=new Date().toISOString();const snapshot=await getSnapshot(current,captureSession);if(!current())return;
    const snapshotWarnings=snapshot.warnings||[],captureStats=snapshot.captureStats;summary.textContent='Analyzing actual tessellated solid surfaces…';
@@ -27,19 +27,19 @@ export function attachSolidContactAction(container,{getSnapshot,scheduler,isCurr
     try{
      worker??=new Worker(new URL('../../runtime/engineering/solid-contact-worker.js',import.meta.url),{type:'module'});
      const encoded=encoder.prepare(snapshot);if(!encoded&&snapshot.canonicalDelta)throw Error('Canonical contact revision unavailable; repeat analysis to recapture');let transportStats=encoded?.stats;
-     worker.onmessage=({data:m})=>{if(!current()||m.id!==id)return;worker.onmessage=null;worker.onerror=null;finish(!m.error);if(m.error){summary.textContent=m.error;return;}encoded?.commit();render({...m.result,captureStats,transportStats});if(m.result.releaseWorker){released=true;worker?.terminate();worker=null;encoder=new SnapshotDeltaEncoder();captureSession=new SolidCaptureSession();}for(const warning of snapshotWarnings)body.append(el('p',warning));};
+     worker.onmessage=({data:m})=>{if(!current()||m.id!==id)return;worker.onmessage=null;worker.onerror=null;finish(!m.error);if(m.error){summary.textContent=m.error;return;}encoded?.commit();render({...m.result,captureStats,transportStats});if(m.result.releaseWorker){released=true;worker?.terminate();worker=null;encoder=new SnapshotDeltaEncoder();captureSession=new SolidCaptureSession();for(const b of booleanButtons)b.disabled=false;}for(const warning of snapshotWarnings)body.append(el('p',warning));};
      worker.onerror=e=>{finish();if(current())summary.textContent=e.message||'Solid analysis worker unavailable';};
      timer=setTimeout(()=>{finish();if(current())summary.textContent='Solid contact analysis timed out; no complete result available';},settings?.get().solidContactTimeoutMs??60000);
      const policy=capturedPolicy;worker.postMessage({id,...(encoded?{delta:encoded.delta}:{snapshot}),reset:reset.checked,retainedMeshBytes:(policy?.solidContactWorkerMeshMiB??256)*1048576,cellSize:(policy?.solidContactCellMm??20000)/1000,options:{includePipePairs:policy?.solidContactIncludePipePairs!==0,tolerance:(policy?.solidContactToleranceTenthsMicrometre??1)*1e-7,maxPairs:policy?.solidContactMaxPairs??100000,maxRows:policy?.solidContactMaxRows??2000,maxCachedTriangles:policy?.solidContactCachedTriangles??250000,clearance:(policy?.solidContactClearanceMm??0)/1000}},encoded?encoded.transfer:solidSnapshotTransfers(snapshot));if(!encoded){encoder=new SnapshotDeltaEncoder();captureSession=new SolidCaptureSession();}reset.checked=false;
     }catch(e){finish();if(current())summary.textContent=e.message;}
    };
    if(scheduler){scheduler.markInteractive();cancel=scheduler.acquire({priority:1,background:false,service:'solid-contact'},dispatch);}else dispatch(()=>{});
-  }catch(e){if(current()){summary.textContent=e.message;button.disabled=false;cancelButton.hidden=true;busy=false;}}
+  }catch(e){if(current()){summary.textContent=e.message;button.disabled=false;cancelButton.disabled=true;busy=false;}}
  };
  function releaseWork(){clearTimeout(timer);timer=null;release?.();release=null;cancel=null;}
- function finish(keep=false){if(!keep){worker?.terminate();worker=null;encoder=new SnapshotDeltaEncoder();captureSession=new SolidCaptureSession();}releaseWork();busy=false;button.disabled=false;cancelButton.hidden=true;for(const b of booleanButtons)b.disabled=!worker&&!released;}
+ function finish(keep=false){if(!keep){worker?.terminate();worker=null;encoder=new SnapshotDeltaEncoder();captureSession=new SolidCaptureSession();}releaseWork();busy=false;button.disabled=false;cancelButton.disabled=true;for(const b of booleanButtons)b.disabled=!worker&&!released;}
  async function exportBoolean(row,operation,status,addToModel=false){
-  if(busy||(!worker&&!released)||closed)return;busy=true;button.disabled=true;cancelButton.hidden=false;for(const b of booleanButtons)b.disabled=true;
+  if(busy||(!worker&&!released)||closed)return;busy=true;button.disabled=true;cancelButton.disabled=false;for(const b of booleanButtons)b.disabled=true;
   const id=++epoch,current=()=>!closed&&id===epoch&&isCurrent(),policy=settings?.get();status.textContent='Computing '+operation+' on the captured physical pair…';
   const oneShot=!worker;let fresh=null,booleanModel=capturedModel;if(oneShot){try{booleanModel=getModel?.();status.textContent='Recapturing current source pair after memory release…';fresh=selectSolidContactPair(await getSnapshot(current,null,[row.entityId,row.otherId]),row.entityId,row.otherId);if(!current())return;}catch(e){finish();status.textContent=e.message;return;}}
   const dispatch=done=>{if(!current()){done();return;}release=done;try{worker??=new Worker(new URL('../../runtime/engineering/solid-contact-worker.js',import.meta.url),{type:'module'});

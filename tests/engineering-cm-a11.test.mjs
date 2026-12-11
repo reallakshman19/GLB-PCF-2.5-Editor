@@ -146,3 +146,5 @@ test('CM08 three axes x four independent solid contrasts retain topology intent 
 });
 
 test('CM08 explicit excluded pipe scope is incomplete, even with zero listed findings',async()=>{const scan=await analyzeMeshContacts({entities:[],geometries:[],connectionPairs:[],excluded:[]},{includePipePairs:false,clearance:.025}),report=contactReport(scan);assert.equal(report.scope.includePipePairs,false);assert.equal(report.scope.clearanceSearchM,.025);assert.equal(report.coverage.incomplete,true);assert.equal(report.rows.length,0);});
+
+test('CM11 legacy native PCF file caller uses configured chunk setting without changing bytes',()=>{const snapshot={model:industrialNativeModels()[0].model,policy:{nativePcfChunkBlocks:16}},expected=serializeEngineeringExport('pcf',snapshot);for(const parts of [false,true]){const result=serializeEngineeringPcfFile(snapshot,undefined,{parts}),actual=parts?Buffer.concat(result.fileParts.map(b=>Buffer.from(b))):Buffer.from(result.bytes);assert.equal(actual.toString('utf8'),expected.text);assert.deepEqual(result.warnings,expected.warnings);}assert.throws(()=>serializeEngineeringPcfFile(snapshot,0),/Valid native export chunk/);});
