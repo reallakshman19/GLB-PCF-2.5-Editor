@@ -14,6 +14,7 @@ export function createMasterDbRecord(partial = {}) {
     size: partial.size || '',
     rating: partial.rating || null,
     schedule: partial.schedule || null,
+    smallSchedule: partial.smallSchedule || null,
     facing: partial.facing || null,
     materialGrade: partial.materialGrade || null,
     endType: partial.endType || null,

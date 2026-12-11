@@ -1,14 +1,15 @@
+import {canonicalNps} from './nominal.js';
 // Discovery only: no score or alias is ever dimensional authority.
 const clean=v=>String(v??'').trim().toUpperCase();
 const aliases=[[/\bWELD[ -]?NECK\b/g,'WN'],[/\bSLIP[ -]?ON\b/g,'SO'],[/\bLONG[ -]?RADIUS\b/g,'LR'],[/\bSHORT[ -]?RADIUS\b/g,'SR'],[/\bBUTT[ -]?WELD(?:ED)?\b/g,'BW'],[/\bSCHEDULE\s*/g,'SCH '],[/\bCLASS\s*/g,'CL '],[/\bRAISED[ -]?FACE\b/g,'RF'],[/\bRING[ -]?TYPE[ -]?JOINT\b/g,'RTJ'],[/\bCONC\b/g,'CONCENTRIC'],[/\bECC\b/g,'ECCENTRIC']];
 export function discoveryText(v){let s=clean(v);for(const [pattern,replacement] of aliases)s=s.replace(pattern,replacement);return s.replace(/\b(DN|NPS|CL|SCH)\s*(?=\d)/g,'$1 ').replace(/[^A-Z0-9./+ -]/g,' ').replace(/\s+/g,' ').trim();}
 const key=(value)=>clean(value).replace(/^(CL|SCH)\s*/,'').replace(/#$/,'');
-export function nominalMatches(value,row){const input=clean(value);if(!input)return true;const nps=/^NPS\s*/.test(input)||/"$/.test(input),expected=input.replace(/^(DN|NPS)\s*/,'').replace(/"$/,'').trim();return expected===clean(nps?row.nominalNps:row.size);}
+export function nominalMatches(value,row){const input=clean(value);if(!input)return true;const nps=/^NPS\s*/.test(input)||/"$/.test(input),expected=input.replace(/^(DN|NPS)\s*/,'').replace(/"$/,'').trim();return nps?Boolean(canonicalNps(expected)&&canonicalNps(expected)===canonicalNps(row.nominalNps)):expected===clean(row.size);}
 export function contextCompatibility(row,attrs={}){
  const conflicts=[],unknown=[],matches=[];
  const size=attrs.SIZE??attrs.size;
  if(size){if(!row.size&&!row.nominalNps)unknown.push('Nominal size');else (nominalMatches(size,row)?matches:conflicts).push('Nominal size');}
- for(const [field,attr,label] of [['rating','RATING','Pressure class'],['schedule','SCHEDULE','Schedule'],['facing','FACING','Facing'],['endType','END-TYPE','End type'],['branchSize','BRANCH-SIZE','Branch nominal size'],['materialGrade','MATERIAL-GRADE','Material grade']]){
+ for(const [field,attr,label] of [['rating','RATING','Pressure class'],['schedule','SCHEDULE','Schedule'],['smallSchedule','SMALL-SCHEDULE','Small-end schedule'],['facing','FACING','Facing'],['endType','END-TYPE','End type'],['branchSize','BRANCH-SIZE','Branch nominal size'],['materialGrade','MATERIAL-GRADE','Material grade']]){
   const value=attrs[attr]??attrs[field];if(!value)continue;
   const actual=field==='materialGrade'?(row.materialGrade??row.grade):row[field];
   if(!actual){unknown.push(label);continue;}

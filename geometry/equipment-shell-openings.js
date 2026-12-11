@@ -1,5 +1,6 @@
 // One analytic trim path for radial and meridional oblique joints.
-import {validEquipmentJoints,equipmentBands,jointSection,finitePoint,vectorSub,vectorScale,vectorAdd,vectorDot,vectorCross,vectorNorm,positive} from '../core/engineering/equipment-joint-projection.js';
+import {radialLaneAngles,radialLaneSurface} from './radial-opening-lanes.js';
+import {validEquipmentJoints,equipmentBands,angularConflict,jointSection,finitePoint,vectorSub,vectorScale,vectorAdd,vectorDot,vectorCross,vectorNorm,positive} from '../core/engineering/equipment-joint-projection.js';
 export function shellOpeningBuffers(component,radialSegments){
  const g=component?.geometry,joints=validEquipmentJoints(g?.equipmentJoints??(g?.equipmentJoint?[g.equipmentJoint]:[]));
  if(component?.type!=='EQUIPMENT-SHELL'||!joints||!Number.isInteger(radialSegments)||radialSegments<8||!finitePoint(g.ep1)||!finitePoint(g.ep2))return null;
@@ -32,10 +33,16 @@ export function shellOpeningBuffers(component,radialSegments){
  }
  let previous=null;
  for(let i=0;i<bands.length;i++){
-  const band=bands[i],lo=i===0?0:band.lo,hi=i===bands.length-1?L:band.hi,o=surface(band,R,false,lo,hi),inner=surface(band,I,true,lo,hi);
+  const band=bands[i],lo=i===0?0:band.lo,hi=i===bands.length-1?L:band.hi;
+  const lanes=band.joints.some((a,i)=>band.joints.slice(i+1).some(b=>angularConflict(a,b)));
+  const windows=lanes?band.joints.map(j=>({j,phi:wrap(Math.atan2(vectorDot(j.normal,side),vectorDot(j.normal,ref)))})):null;
+  const angles=lanes?radialLaneAngles(windows,R,I,n):null;
+  const o=lanes?radialLaneSurface(windows,R,angles,lo,hi,vertex,strip,false):surface(band,R,false,lo,hi);
+  const inner=lanes?radialLaneSurface(windows,I,angles,lo,hi,vertex,strip,true):surface(band,I,true,lo,hi);
+  if(!o||!inner)return null;
   if(previous){zip(previous.o.endRing,o.startRing,false);zip(previous.inner.endRing,inner.startRing,true);}else strip(inner.start,o.start);
-  for(const j of band.joints)strip(inner.holes.get(j.nozzleId),o.holes.get(j.nozzleId));
+  for(const j of band.joints){if(lanes)zip(inner.holes.get(j.nozzleId),o.holes.get(j.nozzleId),false);else strip(inner.holes.get(j.nozzleId),o.holes.get(j.nozzleId));}
   if(i===bands.length-1)strip(o.end,inner.end);previous={o,inner};
  }
- return {positions:new Float32Array(positions),indices:new Uint32Array(indices),basis:'Analytic multi-opening cylindrical shell trim; axial bands and disjoint angular windows; no weld inference'};
+ return {positions:new Float32Array(positions),indices:new Uint32Array(indices),basis:'Analytic multi-opening cylindrical shell trim; axial bands, disjoint angular windows or ordered radial lanes; no weld inference'};
 }

@@ -54,8 +54,8 @@ export function equipmentOpeningConflicts(candidates){
  const rows=candidates.filter(Boolean),conflicts=[];for(const band of equipmentBands(rows))for(let i=0;i<band.joints.length;i++)for(let k=i+1;k<band.joints.length;k++){const a=band.joints[i],b=band.joints[k];if(angularConflict(a,b))conflicts.push({a:a.nozzleId,b:b.nozzleId,...radialOpeningRelation(a,b)});}return conflicts;
 }
 export function nonoverlappingEquipmentJoints(candidates){
- const rows=candidates.filter(Boolean),bad=new Set();for(const band of equipmentBands(rows))for(let i=0;i<band.joints.length;i++)for(let k=i+1;k<band.joints.length;k++){const a=band.joints[i],b=band.joints[k];if(angularConflict(a,b)){bad.add(a.nozzleId);bad.add(b.nozzleId);}}
- // A band can be tessellated exactly when its angular trim windows are disjoint.
+ const rows=candidates.filter(Boolean),bad=new Set();for(const band of equipmentBands(rows))for(let i=0;i<band.joints.length;i++)for(let k=i+1;k<band.joints.length;k++){const a=band.joints[i],b=band.joints[k];if(angularConflict(a,b)&&(band.joints.some(j=>Math.abs(j.axialSlope??0)>1e-8||Math.abs(j.tangentialSlope??0)>1e-8)||radialOpeningRelation(a,b).status!=='SEPARATE_CONTOURS')){bad.add(a.nozzleId);bad.add(b.nozzleId);}}
+ // Interacting windows are admitted only for proven separate radial contours.
  return rows.filter(j=>!bad.has(j.nozzleId)).sort((a,b)=>a.stationMm-b.stationMm||a.nozzleId.localeCompare(b.nozzleId));
 }
 export function validEquipmentJoints(input){
@@ -78,7 +78,7 @@ export function projectEquipmentJoints(rows){
   changes.set(c.id,{...c,geometry:g,warnings,attributes:{...c.attributes,'ENGINEERING-WARNING':warnings.join('; ')},metadata:{...c.metadata,warnings}});
  }
  for(const [id,nozzles] of groups){const shell=shells.get(id),candidates=nozzles.map(n=>shell&&deriveRadialEquipmentJoint(shell,n)),accepted=nonoverlappingEquipmentJoints(candidates),conflicts=equipmentOpeningConflicts(candidates),byId=new Map(accepted.map(j=>[j.nozzleId,j])),invalid=nozzles.filter(n=>!byId.has(n.id)).map(n=>n.id);
-  set(shell,accepted,[...conflicts.map(c=>c.a+' / '+c.b+': '+(c.status==='SEPARATE_CONTOURS'?'Physical radial opening contours separate; current trim windows interact, combined mesh unresolved':c.status==='INTERSECTING_CONTOURS'?'Physical radial opening contours overlap':'Physical opening interaction unresolved')),...(accepted.length?[modeled]:[]),...(invalid.length?['Unresolved shell opening(s): '+invalid.join(', ')+'; missing wall, stale reference, grazing axis or interacting trim windows. Original geometry retained for these openings.']:[])]);
+  set(shell,accepted,[...conflicts.filter(c=>c.status!=='SEPARATE_CONTOURS'||!byId.has(c.a)||!byId.has(c.b)).map(c=>c.a+' / '+c.b+': '+(c.status==='SEPARATE_CONTOURS'?'Physical radial opening contours separate; combined radial lane trim':c.status==='INTERSECTING_CONTOURS'?'Physical radial opening contours overlap':'Physical opening interaction unresolved')),...(accepted.length?[modeled]:[]),...(invalid.length?['Unresolved shell opening(s): '+invalid.join(', ')+'; missing wall, stale reference, grazing axis or interacting trim windows. Original geometry retained for these openings.']:[])]);
   for(const n of nozzles){const j=byId.get(n.id);set(n,j?[j]:[],j?[modeled]:[!shell?'Referenced shell unavailable; original fixed nozzle retained.':'Physical joint unresolved (wall, footprint, axis, interacting trim windows or stale reference); original fixed nozzle retained.']);}
  }
  return rows.map(c=>changes.get(c.id)||c);

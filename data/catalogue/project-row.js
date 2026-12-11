@@ -47,6 +47,7 @@ export function projectCatalogueRow(row,family,nominals,revision){
  if(!r.endType&&family==='FITTING'&&String(r.source).includes('/Ftbw/'))r.endType='BW';
  if(component==='ELBOW'){const ce=read(row,'centerToEndMm');Object.assign(r,{centerToEnd:ce,length:ce,odMm:read(row,'odMm'),wallThicknessMm:read(row,'wallMm')});}
  if(component==='TEE'){const run=read(row,'centerToEndMm');Object.assign(r,{length:run===null?null:2*run,runCenterToEnd:run,branchCenterToEnd:read(row,'branchCenterToEndMm'),odMm:read(row,'odMm'),branchOdMm:read(row,'branchOdMm')});}
+ if(family==='FITTING'&&sub==='CAP')Object.assign(r,{length:read(row,'overCapMm'),odMm:read(row,'odMm'),wallThicknessMm:read(row,'wallMm')});
  if(component==='PIPE')Object.assign(r,{odMm:read(row,'odMm'),wallThicknessMm:read(row,'wallMm'),weightKgPerM:read(row,'weightKgPerM','weights')});
  if(component==='REDUCER')Object.assign(r,{length:read(row,'overallLengthMm'),odMm:read(row,'largeEndOdMm'),reducerSmallOdMm:read(row,'smallEndOdMm'),wallThicknessMm:first(row,['largeEndWallMm','largeEndWallThicknessMm','wallMm']),reducerSmallWallThicknessMm:first(row,['smallEndWallMm','smallEndWallThicknessMm'])});
  if(component==='FLANGE')Object.assign(r,{length:subtype==='BLIND'?first(row,['blindThicknessMm','flangeThicknessMm']):read(row,'wnLengthMm'),flangeOdMm:read(row,'flangeOdMm'),flangeThicknessMm:read(row,'flangeThicknessMm'),flangeBoltCircleMm:read(row,'pcdMm'),flangeBoltCount:read(row,'boltCount'),flangeBoreMm:read(row,'boreMm'),flangeBoltHoleMm:read(row,'boltHoleMm')});
@@ -66,6 +67,7 @@ export function projectCatalogueRow(row,family,nominals,revision){
  if(component==='LINE_BLANK')Object.assign(fields,{length:['thicknessMm'],lineBlankOdMm:['outerDiaMm'],lineBlankBoreMm:['innerDiaMm'],lineBlankThicknessMm:['thicknessMm'],lineBlankCentreMm:['centerToCenterMm'],lineBlankWebWidthMm:['webWidthMm'],lineBlankWebThicknessMm:['webThicknessMm']});
  if(component==='OLET')Object.assign(fields,{oletHeightMm:['heightAMm'],oletOdMm:['odMm'],oletHoleMm:['holeMm'],oletBoreMm:['innerBoreMm'],oletSocketDepthMm:['socketDepthMm'],oletSocketBoreMm:['socketBoreMm']});
  if(component==='REDUCER')Object.assign(fields,{odMm:['largeEndOdMm'],wallThicknessMm:['largeEndWallMm','largeEndWallThicknessMm','wallMm'],reducerSmallOdMm:['smallEndOdMm'],reducerSmallWallThicknessMm:['smallEndWallMm','smallEndWallThicknessMm'],length:['overallLengthMm']});
+ if(family==='FITTING'&&sub==='CAP')fields.length=['overCapMm'];
  if(component==='ELBOW'||component==='TEE')fields.length=['centerToEndMm'];
  if(component==='FLANGE')fields.length=subtype==='BLIND'?['blindThicknessMm','flangeThicknessMm']:['wnLengthMm'];
  if(component==='VALVE')fields.length=fields.faceToFaceMm=r.endType==='BW'?['buttWeldLengthMm','faceToFaceMm']:r.facing==='RF'?['faceToFaceRfMm','faceToFaceMm']:r.facing==='RTJ'?['faceToFaceRtjMm','faceToFaceMm']:['faceToFaceMm'];

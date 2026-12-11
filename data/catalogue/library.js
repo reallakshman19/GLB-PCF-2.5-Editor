@@ -1,3 +1,4 @@
+import {canonicalNps} from './nominal.js';
 import {createPipeEndAuthority,enrichReducerPipeEnds} from './pipe-end-authority.js';
 import {PCD_REVISION,familyForComponent} from './source-pin.js';
 import {projectCatalogueRow,createNominalMap} from './project-row.js';
@@ -34,7 +35,7 @@ function nominalQuery(query,rows){
   const raw=clean(q[field]);if(!raw)continue;
   if(/^DN\s*\d+$/.test(raw))q[field]=raw.replace(/^DN\s*/,'');
   else if(/^NPS\s*/.test(raw)){
-   const n=raw.replace(/^NPS\s*/,''),values=[...new Set(rows.filter(r=>clean(r[npsField])===n).map(r=>r[field]).filter(Boolean))];
+   const n=raw.replace(/^NPS\s*/,''),values=[...new Set(rows.filter(r=>canonicalNps(n)&&canonicalNps(r[npsField])===canonicalNps(n)).map(r=>r[field]).filter(Boolean))];
    q[field]=values.length===1?values[0]:raw;
   }
  }

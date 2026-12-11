@@ -1,10 +1,11 @@
+import {canonicalNps} from '../../data/catalogue/nominal.js';
 // Exact project class intent, not physical dimensional authority.
 const clean=v=>String(v??'').trim().toUpperCase();
-const fields=new Set(['subtype','schedule','rating','facing','endType','materialGrade']);
+const fields=new Set(['subtype','schedule','smallSchedule','rating','facing','endType','materialGrade']);
 const families=new Set(['PIPE','ELBOW','TEE','VALVE','FLANGE','REDUCER','GASKET','LINE_BLANK','OLET','SUPPORT','FITTING']);
 export function classNominal(value){
  const s=clean(value);if(!s)return '';
- if(/^NPS\s*\d+(?:[. /-]\d+)*$/.test(s))return 'NPS '+s.replace(/^NPS\s*/,'');
+ if(/^NPS\s*/.test(s)){const n=canonicalNps(s);return n?'NPS '+n:'';}
  if(/^(?:DN\s*)?\d+$/.test(s))return 'DN '+s.replace(/^DN\s*/,'');
  return '';
 }

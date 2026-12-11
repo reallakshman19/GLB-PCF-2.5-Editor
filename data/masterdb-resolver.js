@@ -15,6 +15,7 @@ function scoreRecord(query, record) {
   if(query.schedule&&record.schedule===query.schedule)score+=10;
   else if(query.schedule&&record.schedule&&record.schedule!==query.schedule)warnings.push('SCHEDULE_FALLBACK');
   else if(query.schedule&&!record.schedule)warnings.push('SCHEDULE_UNSPECIFIED');
+  if(query.smallSchedule){if(record.smallSchedule===query.smallSchedule)score+=10;else warnings.push(record.smallSchedule?'SMALL_SCHEDULE_MISMATCH':'SMALL_SCHEDULE_UNSPECIFIED');}
   if (query.endType && record.endType === query.endType) score += 5;
   else if (query.endType && record.endType !== query.endType) warnings.push('ENDTYPE_FALLBACK');
   if (query.facing && record.facing === query.facing) score += 5;
@@ -57,9 +58,9 @@ export function createMasterDbResolver(store) {
     // catalogue row is not evidence that the row is dimensionally compatible.
     const exact = ranked.filter(row => row.warnings.length === 0
       && (!query.recordId || row.record.id === query.recordId));
-    const identityFields = ['subtype', 'size', 'rating', 'schedule', 'endType', 'facing', 'angle', 'branchSize', 'materialGrade'];
+    const identityFields = ['subtype', 'size', 'rating', 'schedule', 'smallSchedule', 'endType', 'facing', 'angle', 'branchSize', 'materialGrade'];
     const complete = row => query.recordId || (normalized.size &&
-      identityFields.every(key => row.record[key] == null || row.record[key] === ''
+      identityFields.every(key => key==='smallSchedule'&&!normalized.smallSchedule&&row.record.smallSchedule===row.record.schedule || row.record[key] == null || row.record[key] === ''
         || (key==='materialGrade'?normalized[key]===String(row.record[key]).trim().toUpperCase():normalized[key]===row.record[key])));
     const chosen = exact.length === 1 && complete(exact[0]) ? exact[0] : null;
     const warnings = chosen ? [] : exact.length > 1
