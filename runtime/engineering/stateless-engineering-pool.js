@@ -54,8 +54,9 @@ export class StatelessEngineeringPool{
   const job=s.job;if(!job){if(retire&&this.slots.has(s))this.retire(s);return;}
   s.job=null;clearTimeout(job.timer);this.detach(job);
   if(job.options.onTiming){const received=performance.now();try{job.options.onTiming({queueMs:job.dispatchedAt-job.queuedAt,transportMs:received-job.dispatchedAt,postMs:job.postMs??0,workerMs:workerTiming?.workerMs??null,replyDelayMs:Number.isFinite(workerTiming?.replyAt)?Math.max(0,performance.timeOrigin+received-workerTiming.replyAt):null});}catch{}}
-  if(retire||this.closed||this.slots.size>this.capacity())this.retire(s);
-  else{s.idleTimer=setTimeout(()=>{if(!s.job&&this.slots.has(s))this.retire(s);},this.settings?.get()?.[this.idleKey]??this.idleMs);s.idleTimer?.unref?.();}
+  const idle=this.settings?.get()?.[this.idleKey]??this.idleMs;
+  if(retire||this.closed||this.slots.size>this.capacity()||idle===0&&!this.queue.length&&!this.reserved.size)this.retire(s);
+  else{s.idleTimer=setTimeout(()=>{if(!s.job&&this.slots.has(s))this.retire(s);},idle);s.idleTimer?.unref?.();}
   job.release?.();error?job.reject(error):job.resolve(result);this.pump();
  }
  dispose(){

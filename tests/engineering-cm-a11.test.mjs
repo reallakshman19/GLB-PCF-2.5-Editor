@@ -118,3 +118,11 @@ test('CM11 encoded route cache exact bytes after edits, reordering, removal, inl
  inv.updateInline([]);assert.equal((await run()).misses,1);inv.removeRoute(first.id);assert.equal((await run()).misses,0);
  const disabled=await cache.encode([...inv.occurrenceSources()],{chunkRows:2,limit:0});assert.equal(disabled.cache.retainedBytes,0);assert.equal(disabled.cache.hits,0);assert.equal(read(disabled),inventoryCsv(inv.result({includeOccurrences:true}),OCCURRENCE_COLUMNS));
 });
+
+import {writeEngineeringPcf,writeEngineeringPcfChunks} from '../formats/pcf/engineering-pcf-writer.js';
+test('CM11 direct native download parts preserve bytes and warnings including Unicode and ordered anchor aliases',()=>{
+ for(const {model} of industrialNativeModels().slice(0,3)){const snapshot={model},expected=serializeEngineeringExport('pcf',snapshot);for(const n of [1,17,512]){const parts=serializeEngineeringPcfFile(snapshot,n,{parts:true});assert.equal(parts.bytes,undefined);assert.equal(parts.byteLength,Buffer.byteLength(expected.text));assert.equal(new TextDecoder().decode(Buffer.concat(parts.fileParts.map(x=>Buffer.from(x)))),expected.text);assert.deepEqual(parts.warnings,expected.warnings);}}
+ const p=x=>({x,y:0,z:0}),graph={components:{X:{id:'X',type:'PIPE',anchorIds:['bad','run','a','b'],attributes:{BORE:80,NAME:'é,「quoted」', 'ENGINEERING-ID':'wrong'}}},anchors:{bad:{role:'EP1',point:{x:NaN,y:0,z:0}},run:{role:'RUN_IN',point:p(15)},a:{role:'EP1',point:p(20)},b:{role:'EP2',point:p(100)}},topologyLinks:[]};
+ const expected='ISOGEN-FILES\nUNITS-BORE MM\nUNITS-CO-ORDS MM\nUNITS-WEIGHT KGS\nPIPE\n    END-POINT 15 0 0 80\n    END-POINT 100 0 0 80\n    BORE 80\n    ENGINEERING-ID X\n    NAME é,「quoted」\n    ENGINEERING-ATTRIBUTES {"BORE":80,"NAME":"é,「quoted」","ENGINEERING-ID":"wrong"}\n';
+ assert.equal(writeEngineeringPcf(graph).text,expected);const file=writeEngineeringPcfChunks(graph,1);assert.equal(new TextDecoder().decode(Buffer.concat(file.fileParts.map(x=>Buffer.from(x)))),expected);assert.equal(file.byteLength,Buffer.byteLength(expected));assert.deepEqual(file.warnings,[]);
+});
