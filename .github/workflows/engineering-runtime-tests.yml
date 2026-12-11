@@ -121,3 +121,18 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: node tests/ocr-r05b-browser.mjs
+
+      - name: Checkout pinned LAFEA Local modeller
+        uses: actions/checkout@v4
+        with:
+          repository: reallakshman19/LAFEA-Empirical-WRC
+          ref: df1bd90abe09d80dc899b436c718824f0969ecb9
+          path: .lafea-upstream
+          persist-credentials: false
+      - name: Cross-application editable LAFEA geometry import (advisory)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          npm ci --prefix .lafea-upstream --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tests/engineering-lafea-cross-app.mjs .lafea-upstream
