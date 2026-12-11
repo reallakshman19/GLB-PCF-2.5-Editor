@@ -8,7 +8,7 @@ const fixed=e=>!!(e?.fixed||e?.locked||e?.payload?.fixed||e?.payload?.locked);
 export function replaceBoundAssembly(route,group,payload){
  const fail=reason=>({route,warnings:[reason+'; original assembly retained']}),idx=routeDependencies(route),ids=new Set(group.rows.map(e=>e.id)),pinned=new Set(payload.protectedPorts||[]),id=group.rows[0].payload.assemblyId;
  if(group.rows.some(fixed)||payload.hasUnboundRouteComponents)return fail('Fixed constituent or unbound external geometry');
- for(const n of group.ports)if(fixed(routeNode(route,n,idx))||(idx.byNode.get(n)||[]).some(e=>!ids.has(e)))pinned.add(n);
+ for(const n of group.ports)if(fixed(routeNode(route,n,idx))||(idx.byNode.get(n)||[]).some(e=>!ids.has(e))||(n!==group.inlet&&n!==group.outlet&&(idx.incident.get(n)||[]).length))pinned.add(n);
  const a=routeNode(route,group.inlet,idx),b=group.terminal?resolvePipeAttachment(route,group.rows.at(-1)).ep2:routeNode(route,group.outlet,idx),left=route.segments.find(s=>s.to===group.inlet),right=group.outlet&&route.segments.find(s=>s.from===group.outlet);
  if(!a||!b||!left||!group.terminal&&!right)return fail('Assembly boundary unresolved');
  const l=segmentFrame(route,left.id),r=right&&segmentFrame(route,right.id),L=mag(sub(b,a));if(!l||!(L>eps)||!group.terminal&&!r)return fail('Adjacent pipe span unresolved');

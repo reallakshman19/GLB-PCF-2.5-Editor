@@ -19,10 +19,12 @@ export function captureRouteCommand(state,commands,{getRoute}={}){
   if(!commands.every((c,i)=>(!c.payload.routeId||c.payload.routeId===id)&&(editing.has(c.type)||(i===0&&creating.has(c.type)))))throw Error('Unsupported scoped route transaction');
   const original=getRoute?getRoute(id):routeRecords(state.model.routes).get(id)||null;
   if(creating.has(first.type)?original:!original)throw Error(creating.has(first.type)?'Route already exists':'Route not found');
+  const requestedClass=first.payload.catalogueClass,selectedClass=requestedClass&&(state.model.specifications||[]).find(t=>t.id===requestedClass.id);
+  if(requestedClass&&(!selectedClass||selectedClass.revision!==requestedClass.revision||JSON.stringify(selectedClass.values)!==JSON.stringify(requestedClass.values)))throw Error('Selected catalogue class changed; refresh selection');
   const prepared=structuredClone(commands.map(c=>applyRouteDefaults({...c,payload:{...c.payload,routeId:id}},state.model.projectDefaults)));
   for(const c of prepared)protectFittingCommand(state,c,id);
 
-  return {id,original,commands:prepared};
+  return {id,original,commands:prepared,...(selectedClass?{selectedClass}: {})};
 }
 
 // Same production handlers are used in worker and fallback. No model mutation
@@ -41,6 +43,7 @@ export function prepareRouteCommand({id,original,commands}){
 
 export function mergePreparedRoute(state,capture,prepared,{getPosition}={}){
   if(prepared.id!==capture.id||prepared.route?.id!==capture.id)throw Error('Prepared route identity mismatch');
+  if(capture.selectedClass&&!(state.model.specifications||[]).some(t=>t.id===capture.selectedClass.id&&t.revision===capture.selectedClass.revision&&JSON.stringify(t.values)===JSON.stringify(capture.selectedClass.values)))throw Error('Selected catalogue class changed during preparation');
   const routes=state.model.routes,idx=getPosition?getPosition(capture.id):recordPosition(routes,capture.id);
   if((idx<0?null:routes[idx])!==capture.original)throw Error('Pipe changed during preparation; repeat the requested edit');
   const next=idx<0?[...routes,prepared.route]:replaceFixedRecords(routes,[[idx,prepared.route]]);
