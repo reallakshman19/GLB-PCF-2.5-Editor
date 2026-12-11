@@ -1,3 +1,5 @@
+import {encodeOccurrenceCsv} from '../../formats/engineering/export-mto-csv.js';
+import {RUNTIME_SETTINGS} from '../../core/engineering/runtime-settings.js';
 import {routeAppendChange} from '../../core/engineering/route-append-change.js';
 import {localRouteChange} from '../../core/engineering/route-dependencies.js';
 import {routeRecordDelta} from '../../core/engineering/route-record-delta.js';
@@ -9,13 +11,14 @@ export class EngineeringInventoryClient{
  constructor({scheduler=null,settings=null,workerFactory=()=>new Worker(new URL('./inventory-worker.js',import.meta.url),{type:'module'}),timeoutMs=30000,service='inventory',createLocal=()=>new EngineeringInventory()}={}){
   this.scheduler=scheduler;this.settings=settings;this.factory=workerFactory;this.service=service;this.createLocal=createLocal;this.connections=null;this.timeoutMs=timeoutMs;this.worker=null;this.routes=new Map();this.inline=null;this.revision=0;this.seq=0;this.closed=false;this.tail=Promise.resolve();this.pending=null;
  }
- report(model,{includeOccurrences=false}={}){
+ report(model,{includeOccurrences=false,occurrenceCsv=false,signal}={}){
   const snapshot={routes:model.routes||[],components:model.components||[],connections:model.connections||[]};
-  const run=()=>this.run(snapshot,includeOccurrences);
+  const run=()=>this.run(snapshot,{includeOccurrences,occurrenceCsv,signal});
   const p=this.tail.then(run,run);this.tail=p.catch(()=>{});return p;
  }
- async run(snapshot,includeOccurrences=false){
-  if(this.closed)throw Error('Inventory closed');
+ async run(snapshot,{includeOccurrences=false,occurrenceCsv=false,signal}={}){
+  if(this.closed)throw Error('Inventory closed');if(signal?.aborted)throw new DOMException('Inventory export cancelled','AbortError');
+  const chunkRows=this.settings?.get().inventoryCsvChunkRows??RUNTIME_SETTINGS.inventoryCsvChunkRows.initial;
   const next=new Map(snapshot.routes.map(r=>[r.id,r]));
   const changed=[...next.values()].filter(r=>this.routes.get(r.id)!==r),routes=[],deltas=[];
   for(const route of changed){const before=this.routes.get(route.id);if(this.service==='inventory'&&(localRouteChange(before,route)||routeAppendChange(before,route)))deltas.push(routeRecordDelta(before,route));else routes.push(route);}
@@ -31,26 +34,29 @@ export class EngineeringInventoryClient{
    }else batches.push(routes);
    let result,revision=this.revision;
    for(let i=0;i<batches.length;i++){
-    const first=i===0,last=i===batches.length-1,message={id:++this.seq,baseRevision:revision,revision:revision+1,includeOccurrences:last&&includeOccurrences,routes:batches[i],deltas:last?deltas:[],removed:first?removed:[],inline:last&&this.inline!==snapshot.components?snapshot.components:undefined,connections:last&&this.connections!==snapshot.connections?snapshot.connections:undefined};
-    result=await this.dispatch(message);revision=message.revision;
+    const first=i===0,last=i===batches.length-1,message={id:++this.seq,baseRevision:revision,revision:revision+1,includeOccurrences:last&&includeOccurrences,occurrenceCsv:last&&occurrenceCsv,chunkRows,routes:batches[i],deltas:last?deltas:[],removed:first?removed:[],inline:last&&this.inline!==snapshot.components?snapshot.components:undefined,connections:last&&this.connections!==snapshot.connections?snapshot.connections:undefined};
+    result=await this.dispatch(message,signal);revision=message.revision;
    }
    this.routes=next;this.inline=snapshot.components;this.connections=snapshot.connections;this.revision=revision;
    return {...result,source:'worker',revision:this.revision,transport:{fullRoutes:routes.length,deltaRoutes:deltas.length},transferBatches:batches.length};
   }catch(e){
    this.reset();
-   if(this.closed)throw e;
+   if(this.closed||signal?.aborted||e.name==='AbortError')throw e;
    // Cooperative fallback only for explicit report request; never on pointer
    // interaction. Slice by routes so editing can continue.
    const inv=this.createLocal();
-   for(let i=0;i<snapshot.routes.length;i++){if(this.closed)throw Error('Inventory closed');inv.updateRoute(snapshot.routes[i]);if(i%16===15)await new Promise(r=>setTimeout(r,0));}
-   inv.updateInline(snapshot.components);inv.updateConnections?.(snapshot.connections);const result=await inv.result({includeOccurrences,yieldControl:()=>new Promise(r=>setTimeout(r,0))});return {...result,source:'local fallback',warning:e.message};
+   for(let i=0;i<snapshot.routes.length;i++){if(this.closed)throw Error('Inventory closed');if(signal?.aborted)throw new DOMException('Inventory export cancelled','AbortError');inv.updateRoute(snapshot.routes[i]);if(i%16===15)await new Promise(r=>setTimeout(r,0));}
+   inv.updateInline(snapshot.components);inv.updateConnections?.(snapshot.connections);const result=occurrenceCsv?await encodeOccurrenceCsv(inv.occurrences(),{chunkRows,signal,yieldControl:()=>new Promise(r=>setTimeout(r,0))}):await inv.result({includeOccurrences,yieldControl:()=>new Promise(r=>setTimeout(r,0))});return {...result,source:'local fallback',warning:e.message};
   }
  }
- dispatch(message){
+ dispatch(message,signal){
   return new Promise((resolve,reject)=>{
-   const job={resolve,reject};this.pending=job;
+   if(signal?.aborted){reject(new DOMException('Inventory export cancelled','AbortError'));return;}
+   const job={resolve,reject,signal};this.pending=job;
+   job.abort=()=>{if(this.pending!==job)return;job.cancel?.();this.finish(new DOMException('Inventory export cancelled','AbortError'));this.reset();};signal?.addEventListener('abort',job.abort,{once:true});
    const start=release=>{
     job.release=release;
+    if(this.pending!==job){release();return;}
     try{
      if(!this.worker){
       const w=this.factory();this.worker=w;
@@ -66,7 +72,7 @@ export class EngineeringInventoryClient{
    try{job.cancel=this.scheduler?this.scheduler.acquire({priority:5,background:true,service:this.service},start):(start(()=>{}),null);}catch(e){this.finish(e);}
   });
  }
- finish(error,result){const p=this.pending;if(!p)return;this.pending=null;clearTimeout(p.timer);p.release?.();error?p.reject(error):p.resolve(result);}
+ finish(error,result){const p=this.pending;if(!p)return;this.pending=null;clearTimeout(p.timer);p.signal?.removeEventListener('abort',p.abort);p.release?.();error?p.reject(error):p.resolve(result);}
  reset(){this.worker?.terminate();this.worker=null;this.routes.clear();this.inline=null;this.connections=null;this.revision=0;}
- dispose(){this.closed=true;const p=this.pending;this.pending=null;if(p){clearTimeout(p.timer);p.cancel?.();p.release?.();p.reject(Error('Inventory closed'));}this.reset();}
+ dispose(){this.closed=true;const p=this.pending;this.pending=null;if(p){clearTimeout(p.timer);p.signal?.removeEventListener('abort',p.abort);p.cancel?.();p.release?.();p.reject(Error('Inventory closed'));}this.reset();}
 }

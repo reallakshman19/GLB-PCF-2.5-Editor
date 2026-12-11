@@ -1,3 +1,4 @@
+import {changedSelection} from './engineering-selection-delta.js';
 import {EngineeringPageRayIndex,hasIdentityWorld} from './engineering-page-ray-index.js';
 import {upload} from './buffer-update-ranges.js';
 import * as THREE from 'three';
@@ -96,8 +97,8 @@ export class EngineeringLineBatches{
   const hit=this.byMesh.get(intersection.object);if(!hit||!Number.isInteger(intersection.index))return null;
   const slot=Math.floor(intersection.index/hit.layer.vertices),e=hit.page.items[slot];return e?{comp:e.comp,mesh:e.handle||=({engineeringInstanceId:e.comp.id,userData:{compId:e.comp.id}})}:null;
  }
- select(ids=[]){const previous=this.selected;this.selected=new Set(ids.filter(id=>this.entries.has(id)));for(const id of new Set([...previous,...this.selected])){const e=this.entries.get(id);if(e)this.color(e);}return this.selected.size;}
- setHover(id){const old=this.hover;this.hover=this.entries.has(id)?id:null;for(const key of new Set([old,this.hover])){const e=this.entries.get(key);if(e)this.color(e);}return this.hover?1:0;}
+ select(ids=[]){const previous=this.selected;this.selected=new Set(ids.filter(id=>this.entries.has(id)));for(const id of changedSelection(previous,this.selected)){const e=this.entries.get(id);if(e)this.color(e);}return this.selected.size;}
+ setHover(id){const old=this.hover;this.hover=this.entries.has(id)?id:null;if(old===this.hover)return this.hover?1:0;for(const key of new Set([old,this.hover])){const e=this.entries.get(key);if(e)this.color(e);}return this.hover?1:0;}
  // Existing 2D lines were not colored by the mesh-only heatmap.
  setHeatmap(field){this.field=field||'none';}
  exportGroup(){

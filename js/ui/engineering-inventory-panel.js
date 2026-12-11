@@ -11,14 +11,14 @@ const detailColumns=MTO_COLUMNS;
 function display(row,k,csv=false){if(QUANTITY_FIELDS.includes(k)){const n=row.known[k];return csv?(row[k]===null?'':String(row[k])):(n?row[k].toFixed(4)+' ('+n+'/'+row.count+')':'Unknown');}return k==='lengthMm'?(row[k]/1000).toFixed(3):String(row[k]??'');}
 export function attachInventoryPanel(button,engine,scheduler,status,settings){
  if(!button)return ()=>{};
- const client=new EngineeringInventoryClient({scheduler,settings});let closed=false,dialog=null,epoch=0;
+ const client=new EngineeringInventoryClient({scheduler,settings});let closed=false,dialog=null,epoch=0,exportController=null;
  const open=async()=>{
   if(dialog?.open)return;
   const id=++epoch,snapshot=engine.getState().model;
   dialog=el('dialog');dialog.style.maxWidth='90vw';dialog.style.maxHeight='85vh';
   const heading=el('h3','Authored piping material and support inventory'),message=el('p','Calculating snapshot in independent worker…'),body=el('div');body.style.overflow='auto';body.style.maxHeight='60vh';
   const close=el('button','Close');close.onclick=()=>dialog?.close();dialog.append(heading,message,body,close);document.body.append(dialog);
-  dialog.addEventListener('close',()=>{epoch++;dialog?.remove();dialog=null;},{once:true});dialog.show();
+  dialog.addEventListener('close',()=>{epoch++;exportController?.abort();exportController=null;dialog?.remove();dialog=null;},{once:true});dialog.show();
   try{
    const result=await client.report(snapshot);if(closed||id!==epoch)return;
    message.textContent=result.componentCount+' items · '+(result.pipeLengthMm/1000).toFixed(3)+' m pipe · '+result.unresolved+' warnings · '+result.source+(result.warning?' · '+result.warning:'')+(engine.getState().model!==snapshot?' · Snapshot: model has since changed':'');
@@ -35,9 +35,9 @@ export function attachInventoryPanel(button,engine,scheduler,status,settings){
     const text=inventoryCsv(result,reportColumns);
     const url=URL.createObjectURL(new Blob([text],{type:'text/csv'})),a=el('a');a.href=url;a.download='piping-inventory.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
    };dialog.insertBefore(csv,close);
-   const occurrenceCsv=el('button','Download occurrence MTO CSV');occurrenceCsv.onclick=async()=>{try{const details=await client.report(snapshot,{includeOccurrences:true});if(closed||id!==epoch)return;const text=inventoryCsv(details,OCCURRENCE_COLUMNS),url=URL.createObjectURL(new Blob([text],{type:'text/csv'})),a=el('a');a.href=url;a.download='engineering-mto-occurrences.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){if(!closed&&id===epoch)status(e.message,'active');}};dialog.insertBefore(occurrenceCsv,close);
+   const occurrenceCsv=el('button','Download occurrence MTO CSV');occurrenceCsv.onclick=async()=>{try{exportController?.abort();const controller=new AbortController();exportController=controller;const details=await client.report(snapshot,{occurrenceCsv:true,signal:controller.signal});if(closed||id!==epoch||controller.signal.aborted)return;const url=URL.createObjectURL(new Blob(details.csvChunks,{type:'text/csv'})),a=el('a');a.href=url;a.download='engineering-mto-occurrences.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){if(!closed&&id===epoch&&e.name!=='AbortError')status(e.message,'active');}};dialog.insertBefore(occurrenceCsv,close);
   }catch(e){if(!closed&&id===epoch){message.textContent=e.message;status?.(e.message,'active');}}
  };
  button.addEventListener('click',open);
- return ()=>{closed=true;epoch++;button.removeEventListener('click',open);dialog?.remove();client.dispose();};
+ return ()=>{closed=true;epoch++;exportController?.abort();button.removeEventListener('click',open);dialog?.remove();client.dispose();};
 }

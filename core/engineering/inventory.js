@@ -51,6 +51,7 @@ export class EngineeringInventory{
  updateRouteDelta(delta){const before=this.routes.get(delta.id);if(!before)throw Error('Missing inventory route for delta');this.updateRoute(applyRouteRecordDelta(before,delta));}
  removeRoute(id){this.apply('route:'+id,null);this.routes.delete(id);this.supportGroups.delete('route:'+id);}
  updateInline(components){const supports=new Map();this.inlineComponents=projectEquipmentJoints(components);this.apply('inline',this.contribution(this.inlineComponents,supports));this.supportGroups.set('inline',supports);}
+ *occurrences(){for(const route of this.routes.values())yield* inventoryOccurrenceRows(streamRouteComponents(route),'route:'+route.id);yield* inventoryOccurrenceRows(this.inlineComponents,'inline');}
  result({includeOccurrences=false}={}){
   // Preserve the existing nominal summary contract while exposing a second,
   // non-overlapping physical breakdown for engineering MTO and CSV.
@@ -63,7 +64,7 @@ export class EngineeringInventory{
   const rows=finalize(nominal),physicalRows=finalize(this.buckets);
   const quantities=Object.fromEntries(QUANTITY_FIELDS.map(k=>{const known=rows.reduce((n,r)=>n+r.known[k],0);return [k,{known,value:known?rows.reduce((n,r)=>n+(r[k]??0),0):null}];}));
   const supports=[...this.supportGroups.values()].flatMap(group=>[...group.values()]);
-  const occurrenceRows=[];if(includeOccurrences){for(const route of this.routes.values())for(const row of inventoryOccurrenceRows(streamRouteComponents(route),'route:'+route.id))occurrenceRows.push(row);for(const row of inventoryOccurrenceRows(this.inlineComponents,'inline'))occurrenceRows.push(row);}
+  const occurrenceRows=includeOccurrences?[...this.occurrences()]:undefined;
   return {rows,physicalRows,quantities,supports,...(includeOccurrences?{occurrenceRows}:{}),work:{...this.work},componentCount:rows.reduce((n,r)=>n+r.count,0),pipeLengthMm:rows.reduce((n,r)=>n+r.lengthMm,0),unresolved:rows.reduce((n,r)=>n+r.unresolved,0)};
  }
 }
