@@ -11,16 +11,16 @@ const detailColumns=MTO_COLUMNS;
 function display(row,k,csv=false){if(QUANTITY_FIELDS.includes(k)){const n=row.known[k];return csv?(row[k]===null?'':String(row[k])):(n?row[k].toFixed(4)+' ('+n+'/'+row.count+')':'Unknown');}return k==='lengthMm'?(row[k]/1000).toFixed(3):String(row[k]??'');}
 export function attachInventoryPanel(button,engine,scheduler,status,settings){
  if(!button)return ()=>{};
- const client=new EngineeringInventoryClient({scheduler,settings});let closed=false,dialog=null,epoch=0,exportController=null;
+ const client=new EngineeringInventoryClient({scheduler,settings});let closed=false,dialog=null,epoch=0,exportController=null,reportController=null;
  const open=async()=>{
   if(dialog?.open)return;
-  const id=++epoch,snapshot=engine.getState().model;
+  const id=++epoch,snapshot=engine.getState().model,controller=new AbortController();reportController=controller;
   dialog=el('dialog');dialog.style.maxWidth='90vw';dialog.style.maxHeight='85vh';
   const heading=el('h3','Authored piping material and support inventory'),message=el('p','Calculating snapshot in independent worker…'),body=el('div');body.style.overflow='auto';body.style.maxHeight='60vh';
   const close=el('button','Close');close.onclick=()=>dialog?.close();dialog.append(heading,message,body,close);document.body.append(dialog);
-  dialog.addEventListener('close',()=>{epoch++;exportController?.abort();exportController=null;dialog?.remove();dialog=null;},{once:true});dialog.show();
+  dialog.addEventListener('close',()=>{epoch++;reportController?.abort();reportController=null;exportController?.abort();exportController=null;dialog?.remove();dialog=null;},{once:true});dialog.show();
   try{
-   const result=await client.report(snapshot);if(closed||id!==epoch)return;
+   const result=await client.report(snapshot,{signal:controller.signal});if(closed||id!==epoch)return;
    message.textContent=result.componentCount+' items · '+(result.pipeLengthMm/1000).toFixed(3)+' m pipe · '+result.unresolved+' warnings · '+result.source+(result.warning?' · '+result.warning:'')+(engine.getState().model!==snapshot?' · Snapshot: model has since changed':'');
    body.append(el('p','Uncut stock and catalogue pipe mass are separate from installed metal. No cutting allowance or fitting purchase mass is inferred. Quantity values are known-item subtotals, not complete totals unless coverage equals count. Metal and capacity describe the authored physical profile: pipes, bends, reducers, tees, flanges, valve bodies and support plates, box assemblies and simple polygon prisms. Modeled metal mass uses explicit density; complete valve dry mass requires explicit kg because unspecified trim, bonnet and actuator are not inferred. Support box overlaps count once; conflicting material overlap or missing part density leaves calculated assembly mass unknown. Unsupported geometry remains unknown. Independent derived Boolean solids are excluded from piping inventory to avoid double-counting the retained operands. Insulation quantities are calculated only for supported explicit physical geometry. Blank density or dimensions remain unknown. Contents use full capacity unless an authored fill fraction is present; structural supports have no process capacity. Insulation zero must be explicitly supplied. Detailed rows separate actual dimensions and densities; blank values are not inferred. Piping lateral skin excludes end faces, bores and bolt holes. Support total boundary includes sealed cavity faces; exterior-accessible and enclosed cavity areas are reported separately when established. Through-hole walls are exterior-accessible. Orthogonal box assemblies currently report total boundary only in the separate fields. These area bases do not establish a coating specification. Tolerance-sensitive solid quantities carry support-schedule warnings.'));
    const reportRows=result.physicalRows||result.rows,reportColumns=result.physicalRows?detailColumns:columns;
@@ -36,8 +36,8 @@ export function attachInventoryPanel(button,engine,scheduler,status,settings){
     const url=URL.createObjectURL(new Blob([text],{type:'text/csv'})),a=el('a');a.href=url;a.download='piping-inventory.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
    };dialog.insertBefore(csv,close);
    const occurrenceCsv=el('button','Download occurrence MTO CSV'),cancelExport=el('button','Cancel occurrence export'),exportMessage=el('span');exportMessage.setAttribute('aria-live','polite');cancelExport.hidden=true;cancelExport.onclick=()=>exportController?.abort();occurrenceCsv.onclick=async()=>{const controller=new AbortController();exportController?.abort();exportController=controller;try{cancelExport.hidden=false;exportMessage.textContent='Preparing occurrence CSV…';const details=await client.report(snapshot,{occurrenceCsv:true,signal:controller.signal});if(closed||id!==epoch||controller.signal.aborted||exportController!==controller)return;const url=URL.createObjectURL(new Blob(details.csvChunks,{type:'text/csv'})),a=el('a');a.href=url;a.download='engineering-mto-occurrences.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);exportMessage.textContent=details.occurrenceCount+' occurrences exported';}catch(e){if(!closed&&id===epoch&&exportController===controller){if(e.name==='AbortError')exportMessage.textContent='Export cancelled';else{exportMessage.textContent=e.message;status(e.message,'active');}}}finally{if(exportController===controller){cancelExport.hidden=true;exportController=null;}}};dialog.insertBefore(occurrenceCsv,close);dialog.insertBefore(cancelExport,close);dialog.insertBefore(exportMessage,close);
-  }catch(e){if(!closed&&id===epoch){message.textContent=e.message;status?.(e.message,'active');}}
+  }catch(e){if(!closed&&id===epoch&&e.name!=='AbortError'){message.textContent=e.message;status?.(e.message,'active');}}finally{if(reportController===controller)reportController=null;}
  };
  button.addEventListener('click',open);
- return ()=>{closed=true;epoch++;exportController?.abort();button.removeEventListener('click',open);dialog?.remove();client.dispose();};
+ return ()=>{closed=true;epoch++;reportController?.abort();exportController?.abort();button.removeEventListener('click',open);dialog?.remove();client.dispose();};
 }

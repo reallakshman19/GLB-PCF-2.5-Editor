@@ -1,4 +1,4 @@
-| Exact next action | Reconcile actual CM-A16 CI and scale metrics, continue CM11; clash LAST; no merge |
+| Exact next action | Reconcile exact CM11 scale evidence, optimize measured bottlenecks; clash LAST; no merge |
 ## 0. PR Mission Control
 | Item | Current |
 |---|---|
@@ -7,11 +7,11 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | CM-A16 candidate carrying this report; parent 9bc2ecff |
+| Current HEAD | CM-A17 candidate carrying this report; parent 41c158cb |
 | PR status | Draft OPEN |
-| Current stage | CM-A16 — industrial model/report and viewport scaling |
+| Current stage | CM-A17 — measured native export allocation and worker lifecycle |
 | Last completed stage | CM-A9 exact 5871dd9c Linux 964/964; raw Windows pending at observation |
-| Engineering status | CM-A15 exact 995/995 Linux, CM-A16 new worker and renderer tests pending |
+| Engineering status | 3c2ad14 Linux 997/997, CM-A15 Windows full success, CM-A17 exact CI pending |
 | Exact next action | Reconcile CM-A10 exact jobs; complete mounted viewport and class routing witnesses, combined trim mesh and native clearance; no merge |
 ### Handover in 60 seconds
 CM-A14: prior exact 401e1a8 failed branch class override and absent array undo witness; fixes committed with actual equipment quantity integral, stock/installed/source mass and MTO CSV, native UXML current attributes. Added single-definition catalogue attribute ownership (different pipe and fittings cannot inherit host record/mass); three source-backed networks, 12 actual native formats/CSV and six provenance contrasts authored. Six independent installed shell volume tests executed, max absolute error 2.6e-14 m3 versus numerical oracle. IR CM-R02 Stage1 prepared, Stage2 held; no reviewer receipt. Exact final Linux/Windows pending; no merge, clash LAST.
@@ -644,3 +644,5 @@ CM-A16 review correction: keep AbortController lexical lifetime across try/catch
 
 
 CM-A17: exact 3c2ad14 Linux 997/997 raw 149793434923. Prior exact 0b64577 Windows raw 149788114127 success: mounted worker occurrence CSV 6798 bytes, 3 sources byte parity; 12 native exchanges and 6 source/manual contrasts, 3 actual downloaded LAFEA files, 18 LAFEA journeys, 9 branch UI. Baseline actual B4 10k/50k/100k PCF exports 365–575/2124–2173/4879–6703ms; 100k renderer CDP usedSize after native/project 1392787500 bytes, p95 edit-to-frame 257ms, pick 6ms. Three close/reopen cycles released pipe records to zero and WebGL geometry count to 2, restored 10k/50k/100k. These are baseline not new speedup. Production: PCF writer emits component blocks and native byte path encodes configurable chunk blocks, avoiding whole text materialization and redundant mirrored engineering attributes (other formats unchanged). Final contiguous buffer still required by file API. Existing worker pool retained. Inventory worker idle retention configurable (0 immediate), releases worker and route references when no queued/active requests, result promise tail no longer retains full previous result. New 9 exact text/bytes/warnings comparisons over 3 connected models; actual worker idle-release/recovery for 3 scales authored. Latest CM11 30 paired reports /360 selections still in progress. No merge, clash LAST.
+
+CM-A17 continuation: initial grouped inventory request now also cancelled on dialog close; no retained computation after user closes report. Real CDP Runtime.getHeapUsage replaces coarse performance.memory in 12 occurrence scale samples. Existing main viewport scale adds four CDP/process/worker memory probes per size across close/reopen/final close (12 lifecycle observations); asserts repeated close releases pipe and fitting resources. Prior 0b64577 three baseline resource lifecycles passed, actual renderer memory after native/project 100k = 1392787500 bytes (uncollected heap sample, not leak proof). New full production/benchmark evidence pending. No merge.
