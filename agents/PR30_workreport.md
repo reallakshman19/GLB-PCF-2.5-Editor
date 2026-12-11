@@ -7,12 +7,12 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | CM-A9 candidate based on 46b7f1ddcf7a915a46a2e261f7636229794de594; exact SHA is PR head carrying report |
+| Current HEAD | CM-A10 candidate based on 5871dd9c1e4f1f056836dceb999045e20fe5825d; exact SHA is PR head carrying report |
 | PR status | Draft OPEN |
-| Current stage | CM-A9 — coupled assembly network relief, class terminal routing, ISO plane editing |
-| Last completed stage | CM-A8 — exact 46b7f1dd Linux 958/958 and Windows D-drive Chromium passed |
-| Engineering status | CM-A9 first production candidate Linux passed; additional two-sided relief and canvas ISO plane journeys authored, exact final CI pending |
-| Exact next action | Reconcile final CM-A9 execution, complete mixed class/branch assembly and main viewport integration, then CM-07; no merge |
+| Current stage | CM-A10 — class group source resolution, viewport XYZ editing, equipment opening intelligence |
+| Last completed stage | CM-A9 exact 5871dd9c Linux 964/964; raw Windows pending at observation |
+| Engineering status | CM-A10 class group and equipment diagnostics authored; exact CI pending |
+| Exact next action | Reconcile CM-A10 exact jobs; complete mounted viewport and class routing witnesses, combined trim mesh and native clearance; no merge |
 ### Handover in 60 seconds
 Current CM-A9: opt-in coupled group relief and mixed explicit source batch, class-aware terminal queries, selectable ISO drag plane in linked canvas and selected span. CM-A8 exact 958/958 Linux and raw Windows passed. CM-A9 first head Linux passed. Final head adds bounded free/inlet/centre/outlet candidates and actual two-sided spool cases, known mixed fitting port compatibility and six linked view pointer journeys. Full class-driven assembly selection, mixed industrial loops and direct main 3D canvas handles still open. Highest risk: physical feasibility of mixed constraints and unresolved manufacturer dimensions. Next verify final exact runtime and continue production. Historical handovers below.
 
@@ -592,3 +592,6 @@ CM-A8 exact 46b7f1dd 958/958 Linux and raw Windows success, all four workflows p
 
 ### CM-A9 second tranche
 First head 1a356733 Linux runtime passed. Extend bounded candidate selection for one changed through assembly with existing least-movement rank (free/inlet/centre/outlet); no global optimization claim. Exact two-sided relief test three axes with fixed outer faces and 2.5 mm remaining spool each, impossible length contrast. Explicit mixed batch checks existing known port nominal/OD/wall compatibility. Linked model canvas now uses same selectable ISO plane as span editor, existing actual browser drag/selection/history harness adds XZ/YZ cases; final head verification pending. No merge.
+
+## CM-A10 first tranche
+Base 5871dd9c Linux 964/964, six new targeted tests passed; Windows raw pending. Class-wide source preview resolves same-cardinality through assembly roles as one exact group, reuses existing coupled class and geometry solver, preserves installed gasket/clock and prior source signature, rejects ambiguous incompatible whole group with advisory. Terminal/role cardinality changes remain explicit. Main viewport right-click pipe XYZ endpoint editor uses existing fitSpan preview/worker/undo; not free-orbit drag. Equipment radial opening contour narrow-phase separates actual radial intersection from conservative trim-window overlap; conservative mesh admission remains unchanged to avoid invalid shells, inclined relation unresolved. Existing solid-contact engine retained. Five targeted tests authored, exact runtime pending. No merge.

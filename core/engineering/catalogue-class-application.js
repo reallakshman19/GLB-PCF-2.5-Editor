@@ -1,3 +1,4 @@
+import {resolveClassAssemblies} from './class-assembly-resolution.js';
 import {resolveCatalogueClassRule} from './catalogue-class-rules.js';
 import {isPinnedCatalogueRow,catalogueOccurrencePayload,applyCataloguePipeRow} from './catalogue-authoring.js';
 import {replacePipeFitting} from './replace-pipe-fitting.js';
@@ -23,7 +24,7 @@ export function classCatalogueRequests(routes,values,{retain=true}={}){
    if(rule.warnings.length){warnings.push(...rule.warnings.map(w=>label+': '+w));continue;}
    if(!Object.keys(rule.fields).length)continue;
    if(retain&&(explicitOverride(route,e)||Object.entries(rule.fields).some(([k,v])=>Object.hasOwn(route.specOverrides||{},k)&&!same(route.specOverrides[k],v)))){warnings.push(label+': explicit local override retained');continue;}
-   if(e.payload?.assemblyId){warnings.push(label+': assembly member retained; replan joint as a unit');continue;}
+   if(e.payload?.assemblyId)continue; // resolved as a whole group below
    Object.assign(q,rule.fields);
    // Non-dimensional line context must not become a fabricated identity.
    if(component==='PIPE'){for(const k of ['subtype','rating','facing','endType','branchSize','angle'])delete q[k];if(!q.schedule){warnings.push(label+': schedule not specified');continue;}}
@@ -42,7 +43,7 @@ export async function resolveClassCataloguePlan(routes,values,resolver,options={
   if(!hit?.ok||!isPinnedCatalogueRow(row,r.component)){warnings.push(r.routeId+'/'+r.id+': exact source unresolved ('+(hit?.warnings||[]).join(', ')+')');continue;}
   edits.push({...r,row});
  }
- return {edits,warnings};
+ const groups=await resolveClassAssemblies(routes,values,resolver,options);return {edits:[...edits,...groups.edits],warnings:[...warnings,...groups.warnings]};
 }
 export function applyClassCatalogueEdits(route,edits,{retain=true}={}){
  let current=route;const warnings=[];

@@ -1,3 +1,4 @@
+import {radialOpeningRelation} from './radial-opening-clearance.js';
 // Current authored geometry owns equipment joints; no inferred weld or material.
 export function finitePoint(p){return p&&[p.x,p.y,p.z].every(Number.isFinite);}
 export function vectorSub(a,b){return {x:a.x-b.x,y:a.y-b.y,z:a.z-b.z};}
@@ -49,11 +50,11 @@ export function equipmentBands(joints){
  for(const item of sorted){let band=bands[bands.length-1];if(!band||item.lo>band.hi+1e-6){band={lo:item.lo,hi:item.hi,joints:[]};bands.push(band);}band.hi=Math.max(band.hi,item.hi);band.joints.push(item.j);}
  return bands;
 }
+export function equipmentOpeningConflicts(candidates){
+ const rows=candidates.filter(Boolean),conflicts=[];for(const band of equipmentBands(rows))for(let i=0;i<band.joints.length;i++)for(let k=i+1;k<band.joints.length;k++){const a=band.joints[i],b=band.joints[k];if(angularConflict(a,b))conflicts.push({a:a.nozzleId,b:b.nozzleId,...radialOpeningRelation(a,b)});}return conflicts;
+}
 export function nonoverlappingEquipmentJoints(candidates){
- const rows=candidates.filter(Boolean),bad=new Set();
- for(const band of equipmentBands(rows))for(let i=0;i<band.joints.length;i++)for(let k=i+1;k<band.joints.length;k++){
-  const a=band.joints[i],b=band.joints[k];if(angularConflict(a,b)){bad.add(a.nozzleId);bad.add(b.nozzleId);}
- }
+ const rows=candidates.filter(Boolean),bad=new Set();for(const c of equipmentOpeningConflicts(rows)){bad.add(c.a);bad.add(c.b);}
  // A band can be tessellated exactly when its angular trim windows are disjoint.
  return rows.filter(j=>!bad.has(j.nozzleId)).sort((a,b)=>a.stationMm-b.stationMm||a.nozzleId.localeCompare(b.nozzleId));
 }
@@ -76,8 +77,8 @@ export function projectEquipmentJoints(rows){
   const warnings=[...new Set(previous.filter(w=>!String(w).startsWith('Shell penetration and weld are not represented')&&!String(w).startsWith('Open cylindrical shell only; heads, penetrations')&&!String(w).startsWith('Shell wall unresolved; inner intersection unavailable')).concat(warning))];
   changes.set(c.id,{...c,geometry:g,warnings,attributes:{...c.attributes,'ENGINEERING-WARNING':warnings.join('; ')},metadata:{...c.metadata,warnings}});
  }
- for(const [id,nozzles] of groups){const shell=shells.get(id),accepted=nonoverlappingEquipmentJoints(nozzles.map(n=>shell&&deriveRadialEquipmentJoint(shell,n))),byId=new Map(accepted.map(j=>[j.nozzleId,j])),invalid=nozzles.filter(n=>!byId.has(n.id)).map(n=>n.id);
-  set(shell,accepted,[...(accepted.length?[modeled]:[]),...(invalid.length?['Unresolved shell opening(s): '+invalid.join(', ')+'; missing wall, stale reference, grazing axis or interacting trim windows. Original geometry retained for these openings.']:[])]);
+ for(const [id,nozzles] of groups){const shell=shells.get(id),candidates=nozzles.map(n=>shell&&deriveRadialEquipmentJoint(shell,n)),accepted=nonoverlappingEquipmentJoints(candidates),conflicts=equipmentOpeningConflicts(candidates),byId=new Map(accepted.map(j=>[j.nozzleId,j])),invalid=nozzles.filter(n=>!byId.has(n.id)).map(n=>n.id);
+  set(shell,accepted,[...conflicts.map(c=>c.a+' / '+c.b+': '+(c.status==='SEPARATE_CONTOURS'?'Physical radial opening contours separate; current trim windows interact, combined mesh unresolved':c.status==='INTERSECTING_CONTOURS'?'Physical radial opening contours overlap':'Physical opening interaction unresolved')),...(accepted.length?[modeled]:[]),...(invalid.length?['Unresolved shell opening(s): '+invalid.join(', ')+'; missing wall, stale reference, grazing axis or interacting trim windows. Original geometry retained for these openings.']:[])]);
   for(const n of nozzles){const j=byId.get(n.id);set(n,j?[j]:[],j?[modeled]:[!shell?'Referenced shell unavailable; original fixed nozzle retained.':'Physical joint unresolved (wall, footprint, axis, interacting trim windows or stale reference); original fixed nozzle retained.']);}
  }
  return rows.map(c=>changes.get(c.id)||c);

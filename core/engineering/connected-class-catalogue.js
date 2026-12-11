@@ -1,3 +1,4 @@
+import {eligibleClassAssembly,classAssemblyMatches} from './class-assembly-resolution.js';
 import {applyClassCatalogueEdits,explicitOverride} from './catalogue-class-application.js';
 import {catalogueOccurrencePayload,isPinnedCatalogueRow} from './catalogue-authoring.js';
 import {prepareConnectedFittingReplacement} from './connected-fitting-replacement.js';
@@ -50,11 +51,11 @@ function classAttempt(capture,assigned,edits,retained){
   if(edit.component==='PIPE'){
    const v=applyClassCatalogueEdits(r,[edit],{retain});routes.set(r.id,v.route);warnings.push(...v.warnings);continue;
   }
-  if(!coupledAttempted){coupledAttempted=true;const batch=scoped.filter(v=>v.component!=='PIPE').filter(v=>{const t=routes.get(v.routeId),x=t?.engineering?.find(z=>z.id===v.id);return x&&['VALVE','FLANGE','TEE','REDUCER'].includes(x.type)&&x.type===v.component&&isPinnedCatalogueRow(v.row,x.type)&&!x.payload?.assemblyId&&!x.fixed&&!x.locked&&!x.payload?.fixed&&!x.payload?.locked&&(x.payload?.catalogueRecordId??null)===v.priorRecordId&&(!retain||!explicitOverride(t,x))&&classPortCompatibility([...routes.values()],capture.localConnections??connections,t,x,v.row).compatible;});
-   if(batch.length>1){const fit=prepareCoupledClassFittings({...capture,originals:[...routes.values()],components:[...components.values()]},batch);if(fit.ok){for(const n of fit.routes)routes.set(n.id,n);for(const n of fit.components){components.set(n.id,n);changedComponents.set(n.id,n);}for(const v of batch){coupledDone.add(JSON.stringify([v.routeId,v.id]));const t=routes.get(v.routeId),x=t.engineering.find(z=>z.id===v.id);warnings.push(...classPortCompatibility([...routes.values()],capture.localConnections??connections,t,x,v.row).warnings.map(w=>v.routeId+'/'+v.id+': '+w));}}}
+  if(!coupledAttempted){coupledAttempted=true;const batch=scoped.filter(v=>v.component!=='PIPE').filter(v=>{const t=routes.get(v.routeId),x=t?.engineering?.find(z=>z.id===v.id);if(v.assembly)return eligibleClassAssembly(t,v,retain);return x&&['VALVE','FLANGE','TEE','REDUCER'].includes(x.type)&&x.type===v.component&&isPinnedCatalogueRow(v.row,x.type)&&!x.payload?.assemblyId&&!x.fixed&&!x.locked&&!x.payload?.fixed&&!x.payload?.locked&&(x.payload?.catalogueRecordId??null)===v.priorRecordId&&(!retain||!explicitOverride(t,x))&&classPortCompatibility([...routes.values()],capture.localConnections??connections,t,x,v.row).compatible;});
+   if(batch.length>1||batch.some(v=>v.assembly)){const fit=prepareCoupledClassFittings({...capture,originals:[...routes.values()],components:[...components.values()]},batch);if(fit.ok){for(const n of fit.routes)routes.set(n.id,n);for(const n of fit.components){components.set(n.id,n);changedComponents.set(n.id,n);}for(const v of batch){coupledDone.add(JSON.stringify([v.routeId,v.id]));const t=routes.get(v.routeId),x=t.engineering.find(z=>z.id===v.id);if(!v.assembly)warnings.push(...classPortCompatibility([...routes.values()],capture.localConnections??connections,t,x,v.row).warnings.map(w=>v.routeId+'/'+v.id+': '+w));else warnings.push(...(fit.advisories||[]).map(w=>v.routeId+'/'+v.assemblyId+': '+w));}}}
   }
   if(coupledDone.has(JSON.stringify([edit.routeId,edit.id])))continue;
-  r=routes.get(edit.routeId);const e=r.engineering?.find(x=>x.id===edit.id);
+  r=routes.get(edit.routeId);if(edit.assembly){warnings.push(label+': no feasible exact class assembly replacement; original group retained');continue;}const e=r.engineering?.find(x=>x.id===edit.id);
   if(!e||!safeTypes.has(e.type)||e.type!==edit.component||!isPinnedCatalogueRow(edit.row,e.type)||e.payload?.assemblyId||e.fixed||e.locked||e.payload?.fixed||e.payload?.locked||(e.payload?.catalogueRecordId??null)!==edit.priorRecordId||retain&&explicitOverride(r,e)){
    warnings.push(label+': occurrence, override, assembly or fixed constraint retained');continue;
   }
@@ -95,7 +96,7 @@ export function applyConnectedClassCatalogue(capture,assigned,edits){
  const first=replayClassCatalogue(capture,assigned,edits),fittings=edits.filter(e=>e.component!=='PIPE');
  if(fittings.length<2)return first;
  const score=result=>{const routes=new Map(capture.originals.map(r=>[r.id,r]));for(const r of result.routes)routes.set(r.id,r);let matched=0,displacement=0;
-  for(const e of edits){const r=routes.get(e.routeId),actual=e.component==='PIPE'?r?.segments.find(s=>s.id===e.id)?.properties?.custom?.['CATALOGUE-RECORD-ID']:r?.engineering?.find(s=>s.id===e.id)?.payload?.catalogueRecordId;if(actual===e.row.id)matched++;}
+  for(const e of edits){const r=routes.get(e.routeId),actual=e.component==='PIPE'?r?.segments.find(s=>s.id===e.id)?.properties?.custom?.['CATALOGUE-RECORD-ID']:r?.engineering?.find(s=>s.id===e.id)?.payload?.catalogueRecordId;if(e.assembly?classAssemblyMatches(r,e):actual===e.row.id)matched++;}
   for(const r of capture.originals){const n=new Map((routes.get(r.id)?.nodes||[]).map(p=>[p.id,p]));for(const p of r.nodes){const q=n.get(p.id);if(q)displacement+=dist(p,q);}}
   return {matched,displacement};};
  const a=score(first);if(a.matched===edits.length)return first;
