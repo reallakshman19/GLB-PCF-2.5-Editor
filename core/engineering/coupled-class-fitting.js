@@ -1,5 +1,5 @@
 import {assemblyRelativeTarget,publishCoupledAssembly} from './coupled-assembly-target.js';
-import {preparePrescribedSpanEdit} from './connected-span-edit.js';
+import {chooseSpanPlacement,preparePrescribedSpanEdit} from './connected-span-edit.js';
 import {replacePipeFitting} from './replace-pipe-fitting.js';
 import {catalogueOccurrencePayload} from './catalogue-authoring.js';
 import {radialFittingDirection} from './fitting-direction.js';
@@ -38,8 +38,10 @@ export function prepareCoupledClassFittings(capture,edits){
   if(excluded.has(key(r.id,e.id)))return fail('Duplicate fitting target');excluded.add(key(r.id,e.id));targets.push({edit,e,reducerFields,desired});
  }
  if(targets.length<2&&!targets[0]?.assemblyTarget)return fail('No coupled fitting batch');
- const fit=preparePrescribedSpanEdit({originals,components,connections,localConnections,rootId:targets[0].edit.routeId,prescribed:new Map(),relative,excludeFittings:excluded});
- if(fit.warnings.length)return fail(fit.warnings.join('; '));
+ const solve=prescribed=>preparePrescribedSpanEdit({originals,components,connections,localConnections,rootId:targets[0].edit.routeId,prescribed,relative,excludeFittings:excluded});
+ const free=solve(new Map()),groups=targets.filter(t=>t.assemblyTarget),attempts=[{mode:'free',result:free}];
+ if(groups.length===1)for(const o of groups[0].assemblyTarget.anchorOptions)attempts.push({mode:o.mode,result:solve(o.prescribed)});
+ const chosen=chooseSpanPlacement(attempts,originals),fit=chosen?.result;if(!fit)return fail([...new Set(attempts.flatMap(a=>a.result.warnings))].join('; '));
  const routes=new Map(byRoute);for(const r of fit.routes)routes.set(r.id,r);
  for(const {edit,e,reducerFields,desired,assemblyTarget} of targets){
   const r=routes.get(edit.routeId);if(assemblyTarget){const next=publishCoupledAssembly(r,assemblyTarget);if(!next)return fail('Coupled assembly port residual');routes.set(r.id,next);continue;}

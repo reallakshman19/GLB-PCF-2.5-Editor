@@ -1,3 +1,4 @@
+import {classPortCompatibility} from './connected-class-catalogue.js';
 import {prepareCoupledClassFittings} from './coupled-class-fitting.js';
 import {isPinnedCatalogueRow} from './catalogue-authoring.js';
 import {prepareConnectedSpanEdit} from './connected-span-edit.js';
@@ -134,7 +135,8 @@ function prepareNetworkOperation(capture){
  if(command.type==='replaceCoupledCatalogue'){
   const edits=command.edits||[],fail=reason=>({kind:'network',routes:[],components:[],connections,warnings:[reason+'; original geometry retained']});
   if(!edits.length||edits.some(e=>!originals.some(r=>r.id===e.routeId)||!e.assembly&&!isPinnedCatalogueRow(e.row,e.component)))return fail('Select exact source targets within the connected network');
-  const fit=prepareCoupledClassFittings(capture,edits);if(!fit.ok)return fail(fit.reason);return {kind:'network',routes:fit.routes,components:fit.components,connections,warnings:['Assembly replaced atomically; coupled network relief applied',...(fit.advisories||[])]};
+  const warnings=[];for(const edit of edits.filter(e=>!e.assembly)){const route=originals.find(r=>r.id===edit.routeId),entity=route?.engineering.find(e=>e.id===edit.id);if(!entity)return fail('Fitting occurrence no longer exists');const check=classPortCompatibility(originals,capture.localConnections??connections,route,entity,edit.row);if(!check.compatible)return fail(check.warnings.join('; '));warnings.push(...check.warnings);}
+  const fit=prepareCoupledClassFittings(capture,edits);if(!fit.ok)return fail(fit.reason);return {kind:'network',routes:fit.routes,components:fit.components,connections,warnings:['Assembly replaced atomically; coupled network relief applied',...(fit.advisories||[]),...warnings]};
  }
  if(command.type==='copyNetwork')return copyConnectedNetwork(capture);
  if(command.type==='propagatePipeSpec')return {...propagatePipeSpecification({...capture,connections:capture.localConnections??connections}),connections};

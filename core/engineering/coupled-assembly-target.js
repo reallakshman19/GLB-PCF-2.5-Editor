@@ -21,7 +21,7 @@ export function assemblyRelativeTarget(route,edit){
  for(const port of [group.inlet,group.outlet])for(const sid of idx.incident.get(port)||[]){const s=route.segments[idx.segments.get(sid)],spec=effectivePipeSpecification(route,s),size=String(spec.size??'').replace(/^DN\s*/i,'');if(size&&nom&&size!==nom)return fail('Assembly nominal size differs from connected pipe');}
  for(const [i,p] of layout.parts.entries())if(p.payload.id!==group.rows[i].id&&(idx.byNode.get(ports[i])||[]).some(id=>!ids.has(id)))return fail('Referenced member role would change');
  const relative=layout.parts.map((part,i)=>({a:key(route.id,ports[i]),b:key(route.id,ports[i+1]),delta:sub(sub(part.ep2,part.ep1),sub(routeNode(route,ports[i+1]),routeNode(route,ports[i])))}));
- return {relative,excluded:[...ids].map(id=>key(route.id,id)),group,ports,parts:layout.parts,warnings:layout.warnings};
+ const delta=add(add({x:0,y:0,z:0},axis,length),sub(a,b));return {relative,excluded:[...ids].map(id=>key(route.id,id)),group,ports,parts:layout.parts,warnings:layout.warnings,anchorOptions:[0,.5,1].map(fraction=>({mode:['inlet','centre','outlet'][fraction*2],prescribed:new Map([[key(route.id,group.inlet),add({x:0,y:0,z:0},delta,-fraction)],[key(route.id,group.outlet),add({x:0,y:0,z:0},delta,1-fraction)]])}))};
 }
 export function publishCoupledAssembly(route,target){
  const ids=new Set(target.group.rows.map(e=>e.id)),records=[];

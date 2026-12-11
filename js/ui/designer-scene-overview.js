@@ -44,17 +44,17 @@ export function createScenePicker(items){
  return (x,y,radius)=>{if(![x,y,radius].every(Number.isFinite)||radius<0)return [];const candidates=tree.search({minX:x-radius,minY:y-radius,maxX:x+radius,maxY:y+radius});return refineSceneHits(candidates,x,y,radius);};
 }
 export function scenePick(rows,x,y,radius){return scenePickCandidates(rows,x,y,radius)[0]??null;}
-export function sceneDragPoint(item,endpoint,dx,dy,view){
+export function sceneDragPoint(item,endpoint,dx,dy,view,isoPlane='xy'){
  const [a,b]=item.row.points.map(p=>spanViewPoint(p,view)),[u,v]=item.points;
  const world=Math.hypot(b[0]-a[0],b[1]-a[1]),screen=Math.hypot(v[0]-u[0],v[1]-u[1]);
  if(!(world>1e-9&&screen>1e-9)||![dx,dy].every(Number.isFinite)||![0,1].includes(endpoint))return null;
- const d=spanViewDisplacement(dx*world/screen,-dy*world/screen,view),p=item.row.points[endpoint];
+ const d=spanViewDisplacement(dx*world/screen,-dy*world/screen,view,isoPlane),p=item.row.points[endpoint];
  return {x:p.x+d.x,y:p.y+d.y,z:p.z+d.z};
 }
 export function appendSceneOverview(root,component,engine,{onSelectScene,onViewPreset,isCurrent,onChange,onStatus}){
  if(!engine||!onSelectScene)return;
  let cache=engineCaches.get(engine);if(!cache){cache=createSceneOverviewCache();engineCaches.set(engine,cache);}
- const detail=el('details');detail.append(el('summary','Linked model views'));const grid=el('div'),status=el('p');grid.style.display='grid';grid.style.gridTemplateColumns='repeat(2,minmax(0,1fr))';grid.style.gap='4px';detail.append(el('p','Select an authored pipe, fitting or equipment centreline in any view to edit its real record. Main viewport selection follows. Drag a visible endpoint of the selected pipe to apply connected editing.'),grid,status);
+ const detail=el('details');detail.append(el('summary','Linked model views'));const grid=el('div'),status=el('p'),plane=el('select');plane.setAttribute('aria-label','Linked ISO drag plane');for(const key of ['xy','xz','yz']){const o=el('option',key.toUpperCase());o.value=key;plane.append(o);}const labelPlane=el('label','Linked ISO drag plane ');labelPlane.append(plane);grid.style.display='grid';grid.style.gridTemplateColumns='repeat(2,minmax(0,1fr))';grid.style.gap='4px';detail.append(el('p','Select an authored pipe, fitting or equipment centreline in any view to edit its real record. Main viewport selection follows. Drag a visible endpoint of the selected pipe to apply connected editing.'),labelPlane,grid,status);
  let built=false;const choices=el('div');detail.append(choices);
  function draw(){if(built||!detail.open||!isCurrent())return;built=true;const model=engine.getState().model,rows=cache.rows(model),a=component.attributes||{},selectedId=sceneRowKey(a.ROUTE_ID&&(a.ENGINEERING_ATTACHMENT_ID||a.SEGMENT_ID)?{routeId:a.ROUTE_ID,componentId:a.ENGINEERING_ATTACHMENT_ID||a.SEGMENT_ID}:{componentId:component.id});
   const style=getComputedStyle(root).color;
@@ -74,7 +74,7 @@ export function appendSceneOverview(root,component,engine,{onSelectScene,onViewP
     canvas.addEventListener('pointermove',ev=>{if(!drag||drag.id!==ev.pointerId||!live())return;const q=pos(ev);preview([q[0]-drag.start[0],q[1]-drag.start[1]]);});
     canvas.addEventListener('pointercancel',()=>{drag=null;preview();});
     canvas.addEventListener('lostpointercapture',()=>{if(drag){drag=null;preview();}});
-    canvas.addEventListener('pointerup',async ev=>{if(!drag||drag.id!==ev.pointerId)return;const {start,i}=drag;drag=null;preview();const q=pos(ev),dx=q[0]-start[0],dy=q[1]-start[1];if(!live()||Math.hypot(dx,dy)<2)return;suppressClick=true;const point=sceneDragPoint(editable,i,dx,dy,view);if(!point)return;try{const result=await engine.executeNetwork({type:'fitSpan',routeId:editable.row.routeId,segmentId:editable.row.componentId,operation:'endpoint',nodeId:editable.row.nodeIds[i],point},{isCurrent:live});if(!result)return;const message=result.warnings?.join('; ')||'Connected pipe geometry updated';status.textContent=message;onStatus?.(message);if(result.routes?.length)onChange?.();}catch(error){status.textContent=error.message;}});
+    canvas.addEventListener('pointerup',async ev=>{if(!drag||drag.id!==ev.pointerId)return;const {start,i}=drag;drag=null;preview();const q=pos(ev),dx=q[0]-start[0],dy=q[1]-start[1];if(!live()||Math.hypot(dx,dy)<2)return;suppressClick=true;const point=sceneDragPoint(editable,i,dx,dy,view,plane.value);if(!point)return;try{const result=await engine.executeNetwork({type:'fitSpan',routeId:editable.row.routeId,segmentId:editable.row.componentId,operation:'endpoint',nodeId:editable.row.nodeIds[i],point},{isCurrent:live});if(!result)return;const message=result.warnings?.join('; ')||'Connected pipe geometry updated';status.textContent=message;onStatus?.(message);if(result.routes?.length)onChange?.();}catch(error){status.textContent=error.message;}});
    }
    canvas.onclick=ev=>{if(suppressClick){suppressClick=false;return;}if(!live())return;const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;const hits=layer.pick((ev.clientX-rect.left)*canvas.width/rect.width,(ev.clientY-rect.top)*canvas.height/rect.height,8*canvas.width/rect.width);choices.replaceChildren();if(hits.length===1){if(!onSelectScene(hits[0]))status.textContent='Model record not currently available';}else if(hits.length){status.textContent=hits.length+' overlapping components; choose an exact record';appendSceneOverlapChoices(choices,hits,{isCurrent:live,onSelect:onSelectScene,preferenceOwner:engine});}else status.textContent='No centreline at selection';};
   }
