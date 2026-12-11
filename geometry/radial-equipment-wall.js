@@ -2,9 +2,9 @@
 import {shellOpeningBuffers} from './equipment-shell-openings.js';
 import {validEquipmentJoint,finitePoint,vectorSub,vectorScale,vectorAdd,vectorCross,vectorNorm,positive} from '../core/engineering/equipment-joint-projection.js';
 export function radialEquipmentWallBuffers(component,radialSegments){
- if(component?.type==='EQUIPMENT-SHELL')return shellOpeningBuffers(component,radialSegments);
+ if(component?.type==='EQUIPMENT-SHELL'||component?.type==='PIPE'&&(component.geometry?.equipmentJoint||component.geometry?.equipmentJoints))return shellOpeningBuffers({...component,type:'EQUIPMENT-SHELL'},radialSegments);
  const g=component?.geometry,j=validEquipmentJoint(g?.equipmentJoint);
- if(!j||!Number.isInteger(radialSegments)||radialSegments<8||!finitePoint(g.ep1)||!finitePoint(g.ep2)||component.type!=='NOZZLE')return null;
+ if(!j||!Number.isInteger(radialSegments)||radialSegments<8||!finitePoint(g.ep1)||!finitePoint(g.ep2)||!['NOZZLE','OLET'].includes(component.type))return null;
  const {axis,normal,shellRadiusMm:R,neckOuterRadiusMm:r,neckInnerRadiusMm:b,faceDistanceMm:h}=j,q=j.axialSlope??0,p=j.tangentialSlope??0,T=Math.hypot(1,p),k=Math.hypot(1,q/T),side=vectorCross(axis,normal),expected=vectorScale(vectorAdd(vectorAdd(normal,vectorScale(axis,q)),vectorScale(side,p)),h-R);
  if(!positive(g.odMm)||!positive(g.wallThicknessMm)||Math.abs(g.odMm/2-r)>1e-6||Math.abs(g.wallThicknessMm-(r-b))>1e-6||vectorNorm(vectorSub(vectorSub(g.ep2,g.ep1),expected))>1e-6)return null;
  const n=Math.ceil(radialSegments/4)*4,positions=[],indices=[];

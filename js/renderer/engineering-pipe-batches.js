@@ -13,7 +13,7 @@ import {buildHeatmapRange,componentHeatmapColor} from '../../geometry/component-
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
 const radius=c=>(componentOutsideDiameter(c)??minBore(c.geometry.bore))*SCALE/2;
 export function canBatchPipe(c){
- return c?.type==='PIPE'&&c.attributes?.SOURCE==='route-engine'&&finite(c.geometry?.ep1)&&finite(c.geometry?.ep2)&&Math.hypot(c.geometry.ep2.x-c.geometry.ep1.x,c.geometry.ep2.y-c.geometry.ep1.y,c.geometry.ep2.z-c.geometry.ep1.z)>=1;
+ return c?.type==='PIPE'&&!c.geometry?.equipmentJoint&&!c.geometry?.equipmentJoints&&c.attributes?.SOURCE==='route-engine'&&finite(c.geometry?.ep1)&&finite(c.geometry?.ep2)&&Math.hypot(c.geometry.ep2.x-c.geometry.ep1.x,c.geometry.ep2.y-c.geometry.ep1.y,c.geometry.ep2.z-c.geometry.ep1.z)>=1;
 }
 export function pipeInstanceMatrix(c,origin=new THREE.Vector3()){
  const a=toThree(c.geometry.ep1),b=toThree(c.geometry.ep2),dir=b.clone().sub(a),length=dir.length(),r=radius(c);

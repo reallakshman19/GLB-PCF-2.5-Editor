@@ -78,6 +78,7 @@ export function buildRadialEquipmentDraft(comp,theme){
 }
 
 export function buildPipeDraft(comp, theme) {
+  if(comp.geometry?.equipmentJoint||comp.geometry?.equipmentJoints){const trimmed=buildRadialEquipmentDraft(comp,theme);if(trimmed)return trimmed;}
   if (!comp.geometry.ep1 || !comp.geometry.ep2) return buildGenericDraft(comp, theme);
 
   const ep1V = toVec3(comp.geometry.ep1);

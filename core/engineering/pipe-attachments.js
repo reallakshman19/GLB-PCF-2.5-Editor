@@ -6,6 +6,7 @@ import {teePlacementWarning,isObliqueBranch} from './tee-placement.js';
 import {supportRestraints,editSupportRestraints} from './support-restraints.js';
 export {supportRestraints} from './support-restraints.js';
 import {physicalGeometryFields} from './physical-dimensions.js';
+import {insertCatalogueOutlet,resolveCatalogueOutlet} from './catalogue-branch-outlet.js';
 import {createRouteNode,createRouteSegment} from '../../editor/route-contract.js';
 import {classifySegmentOrientation} from '../../editor/route-metrics.js';
 const EPS=1e-6;
@@ -78,6 +79,7 @@ export function insertPipeAttachment(route,payload,access=null){
   const f=segmentFrame(route,payload.segmentId,access?.frame);
   if(!f)throw Error('Selected pipe segment no longer exists');
   const type=String(payload.component||'').toUpperCase(),id=payload.id||uid();
+  if(type==='OLET'&&payload.outlet)return insertCatalogueOutlet(route,f,{...payload,id});
   const requestedPoint=payload.point??payload.origin,hasStation=payload.stationMm!==''&&payload.stationMm!=null;
   const projected=!hasStation&&requestedPoint?projectPointOnSegment3D(requestedPoint,f.a,f.b):null;
   if(!hasStation&&requestedPoint&&!projected)throw Error('Pipe attachment point requires finite XYZ');
@@ -200,6 +202,7 @@ export function remapSplitAttachments(route,oldId,first,second,splitFraction){
   }
 }
 export function resolvePipeAttachment(route,record,lookup=createAttachmentLookup(route)){
+  if(record.type==='OLET'&&record.payload?.outletProfile==='AUTHORED_STRAIGHT_BORE')return resolveCatalogueOutlet(route,record);
   const nodes=lookup.nodes;
   if(record.ports){
     const a=nodes.get(record.ports.runIn),b=nodes.get(record.ports.runOut),branch=nodes.get(record.ports.branch);

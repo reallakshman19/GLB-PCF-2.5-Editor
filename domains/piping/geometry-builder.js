@@ -285,6 +285,7 @@ const MESH_DISPATCH = {
   'ARC':                 buildArcMesh,
   'PIPE':                buildPipeDraft,
   'NOZZLE':              buildAuthoredTube,
+  'OLET':                buildAuthoredTube,
   'EQUIPMENT-SHELL':     buildAuthoredTube,
   'ELBOW':               buildBendDraft,
   'BEND':                buildBendDraft,

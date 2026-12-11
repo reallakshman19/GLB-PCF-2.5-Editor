@@ -1,6 +1,7 @@
 import {renderTerminalPreview,physicalTerminalPreview} from './designer-terminal-preview.js';
 import {appendCataloguePipeAuthoring} from './catalogue-pipe-authoring.js';
 import {appendCatalogueJoint} from './catalogue-joint-authoring.js';
+import {appendCatalogueOutlet} from './catalogue-outlet-authoring.js';
 import {appendFlangedAssemblyPlanner} from './catalogue-assembly-planner.js';
 import {createLatestPreviewQueue} from './latest-preview-queue.js';
 import {useMatchingPipeEndWalls,useMatchingPipeEndOds} from '../../data/catalogue/pipe-end-authority.js';
@@ -11,7 +12,7 @@ const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)
 const option=(value,label=value)=>{const e=node('option',label);e.value=value;return e;};
 const insertable=new Set(['ELBOW','TEE','VALVE','FLANGE','REDUCER','SUPPORT']);
 const label=r=>[r.component,r.subtype,r.size?'DN '+r.size:'',r.nominalNps?'NPS '+r.nominalNps:'',r.branchSize?'× DN '+r.branchSize:'',r.angle!=null?r.angle+'°':'',r.rating?'CL '+r.rating:'',r.schedule?'SCH '+r.schedule:'',r.facing,r.endType,r.materialGrade].filter(Boolean).join(' · ');
-export function createDesignerCatalogue({library,getSelected,onInsert,onApplyPipe,onCreatePipe,onAssembly,openOverrides,onPreviewReplacement,onReplace}){
+export function createDesignerCatalogue({library,getSelected,onInsert,onApplyPipe,onCreatePipe,onAssembly,onBranchOutlet,openOverrides,onPreviewReplacement,onReplace}){
  let dialog=null,epoch=0;
  const previewQueue=createLatestPreviewQueue();
  function close(){epoch++;previewQueue.clear();dialog?.remove();dialog=null;}
@@ -47,6 +48,7 @@ export function createDesignerCatalogue({library,getSelected,onInsert,onApplyPip
    const jointApply=async(...args)=>{const ok=await onAssembly?.(...args);if(ok&&dialog===d)close();return ok;};
    if(mode!=='replace'&&r.component==='PIPE'&&onCreatePipe)appendCataloguePipeAuthoring(source,r,async(...args)=>{const ok=await onCreatePipe(...args);if(ok&&dialog===d)close();return ok;},current);
    if(mode!=='replace')appendCatalogueJoint(source,r,library,selection,onAssembly?jointApply:null,current);
+   if(mode!=='replace'&&onBranchOutlet)appendCatalogueOutlet(source,r,library,selection,async(...args)=>{const ok=await onBranchOutlet(...args);if(ok&&dialog===d)close();return ok;},current);
    if(mode==='replace'&&replacement&&onReplace){
     const status=node('p','Preparing existing-port comparison…'),button=node('button','Replace at existing ports'),modeSelect=node('select'),networkView=node('div');
     modeSelect.setAttribute('aria-label','Replacement placement');

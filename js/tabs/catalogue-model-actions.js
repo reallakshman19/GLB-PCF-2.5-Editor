@@ -19,6 +19,11 @@ export function catalogueModelActions({getEngine,getSelected,isCadActive,status}
    if(result)status(result.warnings?.join('; ')||'Exact catalogue pipe applied; review connected fitting dimensions','active');
    return Boolean(result);
   },
+  async onBranchOutlet(outlet,stationMm,target){
+   const c=context(target),command=createCommand(CommandTypes.INSERT_PIPE_ATTACHMENT,{component:'OLET',routeId:c.routeId,segmentId:c.segmentId,stationMm,outlet},{source:'catalogue-outlet'});command.payload.id=command.id;
+   const next=await c.engine.executePrepared([command],{isCurrent:c.current}),route=c.engine.getRoutes().find(r=>r.id===c.routeId),inserted=route?.engineering?.some(e=>e.id===command.id);
+   status((inserted?'Authored outlet and saddle placed. ':'Host unchanged. ')+(c.engine.getState().diagnostics?.networkWarnings||[]).join('; '),'active');return Boolean(next&&inserted);
+  },
   async onAssembly(assembly,stationMm,target){
    const c=context(target),command=createCommand(CommandTypes.INSERT_PIPE_ATTACHMENT,{component:'VALVE',routeId:c.routeId,segmentId:c.segmentId,stationMm,assembly},{source:'catalogue-assembly'});
    command.payload.id=command.id;

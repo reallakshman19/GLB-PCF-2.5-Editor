@@ -21,7 +21,10 @@ export function componentQuantities(c,{solidAssembly}={}){
  const hasFill=Object.hasOwn(a,'FLUID-FILL-FRACTION'),fill=hasFill?nonnegative(a['FLUID-FILL-FRACTION']):1;
  // Absent fill retains the existing full-capacity mass convention. An explicitly
  // invalid or unknown fraction never silently reverts to full or empty.
- if(c.type==='PIPE'){
+ if(c.type==='PIPE'&&(g.equipmentJoint||g.equipmentJoints)){
+  // Full unpierced cylinder volume/area is not valid for a trimmed host.
+  // Keep quantities unknown until an actual opening-aware measurement is provided.
+ }else if(c.type==='PIPE'){
   const mm=distance(g.ep1,g.ep2),od=positive(g.odMm),wall=positive(g.wallThicknessMm);
   if(mm!==null&&mm>0&&od!==null){
    const l=mm/1000,d=od/1000;
