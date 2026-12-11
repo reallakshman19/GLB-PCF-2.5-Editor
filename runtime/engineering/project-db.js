@@ -13,7 +13,7 @@ export async function openProjectDb(factory=globalThis.indexedDB){
   if(event.oldVersion<1){db.createObjectStore('projects',{keyPath:'id'});const records=db.createObjectStore('records',{keyPath:['projectId','kind','id']});records.createIndex('project','projectId');db.createObjectStore('journal',{keyPath:['projectId','revision']});}
   if(event.oldVersion<2)db.createObjectStore('assets',{keyPath:['projectId','id']});
  };
- const db=await req(request);db.onversionchange=()=>db.close();return db;
+ const db=await new Promise((resolve,reject)=>{let rejected=false;request.onsuccess=()=>{if(rejected)request.result.close();else resolve(request.result);};request.onerror=()=>reject(request.error);request.onblocked=()=>{rejected=true;reject(Error('Project database upgrade is blocked by another open connection'));};});db.onversionchange=()=>db.close();return db;
 }
 // Acknowledgement means all changed records, metadata and journal entry
 // committed atomically. Per-project revision rejects conflicting writers.

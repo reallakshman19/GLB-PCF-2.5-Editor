@@ -4,7 +4,7 @@ export class StatelessEngineeringPool{
  constructor({factory,scheduler=null,settings=null,limit=2,idleMs=30000,timeoutMs=10000,service='engineering-file-io',capacityKey='maxIoWorkers',idleKey='ioWorkerIdleMs',timeoutKey='ioTimeoutMs',background=false,priority=1}={}){
   this.factory=factory;this.scheduler=scheduler;this.settings=settings;this.limit=limit;this.idleMs=idleMs;this.timeoutMs=timeoutMs;this.service=service;this.capacityKey=capacityKey;this.idleKey=idleKey;this.timeoutKey=timeoutKey;this.background=background;this.priority=priority;
   this.slots=new Set();this.queue=[];this.reserved=new Set();this.seq=0;this.closed=false;
-  this.unsubscribe=settings?.subscribe(()=>{this.trim();this.pump();});
+  this.unsubscribe=settings?.subscribe?.(()=>{this.trim();this.pump();});
  }
  capacity(){return Math.max(1,Math.min(this.settings?.get()?.[this.capacityKey]??this.limit,this.scheduler?.capacity??Infinity));}
  get firstWorker(){return [...this.slots][0]?.worker||null;}
@@ -21,6 +21,7 @@ export class StatelessEngineeringPool{
   const index=this.queue.indexOf(job);if(index>=0)this.queue.splice(index,1);else if(this.reserved.delete(job))job.cancel?.();else return;
   this.detach(job);job.reject(error);this.pump();
  }
+ transportError(message){const e=Error(message);e.engineeringTransport=true;return e;}
  trim(){
   for(const s of [...this.slots])if(!s.job&&this.slots.size>this.capacity())this.retire(s);
  }
@@ -28,8 +29,8 @@ export class StatelessEngineeringPool{
  createSlot(){
   const worker=this.factory(),s={worker,job:null,idleTimer:null};this.slots.add(s);
   worker.onmessage=({data:m})=>{if(s.job?.id===m.id)this.finish(s,m.error?Error(m.error):null,m.result,false,m.timing);};
-  worker.onerror=e=>this.finish(s,Error(e.message||'Engineering stateless worker failed'),null,true);
-  worker.onmessageerror=()=>this.finish(s,Error('Engineering stateless message failed'),null,true);
+  worker.onerror=e=>this.finish(s,this.transportError(e.message||'Engineering stateless worker failed'),null,true);
+  worker.onmessageerror=()=>this.finish(s,this.transportError('Engineering stateless message failed'),null,true);
   return s;
  }
  pump(){
@@ -42,9 +43,9 @@ export class StatelessEngineeringPool{
     let s;
     try{
      s=[...this.slots].find(x=>!x.job)||this.createSlot();clearTimeout(s.idleTimer);s.job=job;job.release=release;job.dispatchedAt=performance.now();
-     job.timer=setTimeout(()=>this.finish(s,Error('Engineering stateless worker timed out'),null,true),this.settings?.get()?.[this.timeoutKey]??this.timeoutMs);
+     job.timer=setTimeout(()=>this.finish(s,this.transportError('Engineering stateless worker timed out'),null,true),this.settings?.get()?.[this.timeoutKey]??this.timeoutMs);
      const posting=performance.now();s.worker.postMessage({...job.payload,type:job.type,id:job.id},job.transfer);job.postMs=performance.now()-posting;
-    }catch(e){if(s?.job===job)this.finish(s,e,null,true);else{release();this.detach(job);job.reject(e);this.pump();}}
+    }catch(e){if(s?.job===job)this.finish(s,this.transportError(e.message),null,true);else{release();this.detach(job);job.reject(e);this.pump();}}
    };
    try{if(this.scheduler){const background=job.options.background??this.background,priority=job.options.priority??this.priority;if(!background&&job.options.markInteractive!==false)this.scheduler.markInteractive();job.cancel=this.scheduler.acquire({priority,background,service:this.service},dispatch);}else dispatch(()=>{});}
    catch(e){this.reserved.delete(job);this.detach(job);job.reject(e);}

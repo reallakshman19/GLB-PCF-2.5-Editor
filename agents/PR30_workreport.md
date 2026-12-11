@@ -1,4 +1,4 @@
-| Exact next action | Reconcile CM11 exact browser cache and native lifecycle; optimize actual profile; clash LAST |
+| Exact next action | Reconcile new recovery/parts/parallel browser witness, then close CM11; clash LAST |
 ## 0. PR Mission Control
 | Item | Current |
 |---|---|
@@ -7,11 +7,11 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | CM-A19 candidate carrying this report; parent 18734408 |
+| Current HEAD | CM-A20 candidate carrying this report; parent a4a949a5 |
 | PR status | Draft OPEN |
-| Current stage | CM-A19 — native file parts, real parallel cancellation isolation |
+| Current stage | CM-A20 — measured scalability closure and isolated recovery reads |
 | Last completed stage | CM-A9 exact 5871dd9c Linux 964/964; raw Windows pending at observation |
-| Engineering status | Exact 18734408 Linux 999/999; 3c2ad14 and 41c158cb Windows success; latest CM-A19 pending |
+| Engineering status | 18734408 Windows completed; a4a949a5 Linux 1000/1000; Windows IR49 recovery timeout |
 | Exact next action | Reconcile CM-A10 exact jobs; complete mounted viewport and class routing witnesses, combined trim mesh and native clearance; no merge |
 ### Handover in 60 seconds
 CM-A14: prior exact 401e1a8 failed branch class override and absent array undo witness; fixes committed with actual equipment quantity integral, stock/installed/source mass and MTO CSV, native UXML current attributes. Added single-definition catalogue attribute ownership (different pipe and fittings cannot inherit host record/mass); three source-backed networks, 12 actual native formats/CSV and six provenance contrasts authored. Six independent installed shell volume tests executed, max absolute error 2.6e-14 m3 versus numerical oracle. IR CM-R02 Stage1 prepared, Stage2 held; no reviewer receipt. Exact final Linux/Windows pending; no merge, clash LAST.
@@ -653,3 +653,5 @@ CM-A18 production: exact 309cd344 Linux 998/998 (129+398+388+83), earlier 9bc2ec
 CM-A18 continuation: existing stateless I/O pool now supports AbortSignal for queued, reserved and active jobs; active cancelled job retires only its own slot, releases scheduler lease, detaches signal; project export APIs do not retry cancelled exports locally. Existing workspace PCF/DXF/UXML export paths share cancellation control; workspace disposal aborts active requests. Real native file benchmark adds three active cancellations, three pre-cancelled requests and three actual worker recovery/hash checks at existing scales; no new export engine. Actual 30 MTO pairs and 3 inventory cancels passed on 9bc2ecff, 360 main viewport samples on later candidate still pending. Latest CI pending. No merge; clash LAST.
 
 CM-A19: exact 18734408 Linux raw 149802334607 999/999. Prior exact 3c2ad14 Windows raw 149793435448 SUCCESS: 360 real renderer selection/hover samples, 180 unchanged zero color versions, 180 changed correct identities; 30 MTO pairs, 30 PCF pairs, 3 MTO recovery and 3 renderer close/reopen. 41c158cb Windows raw 149796686153 SUCCESS with same selection and parity, 3 immediate idle inventory recoveries. Actual PCF median text/contiguous bytes ms 281.7/290.8 (10k),1517.3/1602.9 (50k),3607.5/3653.3 (100k), file 96,902,883 bytes. Worker median 3018.3/3339.8ms at 100k; direct byte path not established faster than text. Production PCF writer single anchor scan preserving first valid alias, reserved attribute sets, direct transferable fileParts consumed by UI Blob without final contiguous copy; legacy byte/text APIs intact. Native worker idle setting 0 releases immediately after final request. Added 9 chunk/text/warning cases and golden Unicode ordered-role case, 30 actual text/bytes/parts triple comparisons and 3 two-active/one-queued cancellation isolation/idle release witnesses. Exact new CI pending; no latest speedup/memory claim. Encoded MTO route-cache browser run still pending. No merge; clash LAST.
+
+CM-A20: actual 18734408 Windows raw 149802334104 SUCCESS: 30 cache MTO pairs, median rows vs cached bytes 242/41.1,1262.9/226.6,2608.1/458ms (10k/50k/100k); 100k final sample 100 hits, 1 miss, 1000 recomputed rows, retained 62816776 bytes. 3 active MTO cancels, 3 idle recoveries, 9 native active/pre-cancel/recover, 360 selection interactions, 3 close/reopen/final-close (zero pipe records and 2 WebGL geometries), 12 lifecycle CDP samples. Exact a4a949a5 Linux 1000/1000 raw 149805015138 but Windows raw 149805015408 FAIL at IR49 load after page reload: Project storage worker timed out before new scale tests; underlying lock/resource cause unproven. Production isolates idempotent recovery reads from revision-owning write worker using existing pool; configurable retry only transport failure, no replay writes or retry missing record; short-lived reader connections and immediate idle release; explicit blocked upgrade error; optional settings subscription fixed for read-only policy objects used by real parallel native test. New actual IndexedDB readwrite lock / timed out read / retry / unchanged writer / missing-record contrast / subsequent revision 2 and listing case authored, not executed. Preserve warning-bearing recovery, no artificial gates. CM11 cache improvement established for local edit pattern, not all topology changes. No merge; clash LAST.
