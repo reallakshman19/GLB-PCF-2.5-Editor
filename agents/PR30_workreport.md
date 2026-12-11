@@ -7,13 +7,15 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | Stage49 candidate based on b8843a1acee44befa2423123e2a8894ba807e531; exact SHA is PR head carrying report |
+| Current HEAD | CM-A5 candidate based on 11198c7b5a29b36d6c93361aece21307cdbd6a1e; exact SHA is PR head carrying report |
 | PR status | Draft OPEN |
-| Current stage | CM-A4 — branch, class compatibility and isolation joints |
-| Last completed stage | 47 — 4/4 exact-head workflows passed; 864 Node tests, six native cases, two equipment and three dense browser journeys |
-| Engineering status | Stage48 Linux 866/866; Windows hidden native select timeout despite green aggregate; Stage49 authored |
-| Exact next action | Reconcile CM-A4 exact-head integration, continue source-backed branch authoring and remaining assemblies; no merge |
+| Current stage | CM-A5 — penetration quantities, connected class consistency and terminal assembly |
+| Last completed stage | CM-A4 — exact 64e78fac Linux and Windows D-drive Chromium raw jobs passed; four workflows successful |
+| Engineering status | CM-A5 quantity and class cases passed on prior heads; native outlet dispatch flaw identified and corrected. Final exact-head runtime and dedicated browser pending |
+| Exact next action | Reconcile actual final Linux and Windows job outcomes, update Stage 2 and finish remaining engineering lifecycle before routing; no merge |
 ### Handover in 60 seconds
+Owner authorized CM-A5 and continued IR updates. Base CM-A4 64e78fac both raw Linux and Windows successful. Six source-supported assembly patterns now authored, analytic radial quantity partition implemented and class replay preserves compatible pipe source. Prior CM-A5 terminal reopen failed negative zero clock, corrected. Native DXF OLET omission found in 11198c7 runtime and fixed in canonical export dispatch, dedicated six UI and six native browser journeys added; exact execution pending. Highest risk: actual source flange bore/bolt holes incomplete and class/assembly physical interoperability. Next: read raw exact jobs, then finish branch/assembly operational and native closure; no merge. Historical handovers below.
+
 Owner authorized CM-A4 and requested IR files updated after tasks. Preserve Stage 1 source-first baseline; append exact candidate evidence to Stage 2 only. CM-A3 c48270e8 Linux runtime succeeded, CAD/Pages/Phase Gates succeeded; Windows job was in progress at observation. This tranche adds closed spectacle and wafer joint layout, source wafer dimensions, and physical compatibility checks on class replacements including unchanged takeout. Historical handover follows.
 
 Owner authorized CM-A3 and IR. Stage 1 https://docs.google.com/document/d/1wLEC28pp-dJq8MHHaE2IOZpm8jOUjrnh-mB2F2dySlc/edit ; Stage 2 owner-held https://docs.google.com/document/d/1RjTvNtDQOlwWYN0lCmbYC12UH7AbqivgmNJyjgfwftc/edit . PREPARED, not reviewer receipt. CM-A2 exact 99184aad all four workflows and both individual runtime jobs successful. CM-A3 first tranche implements direct source pipe creation, connected class takeout fit, flange pair and copied assembly identity. Historical handover follows.
@@ -558,3 +560,6 @@ Actual WN flange, gasket, and blind plate as three occurrences, terminal back fa
 
 ### CM-A5 third tranche — deterministic replay and actual native output witnesses
 Prior quantity head aeed7a03 Linux runtime 149713701715 success. Terminal head 4cbfaf87 runtime 149714453340 failed exact project reopening due solely to negative zero flange clock serialized as 0. Normalize physical angle zero at creation; retain exact assertion. Class reconciliation now replays against retained pipe records from original authority instead of publishing fitting shifts solved against a subsequently rolled-back pipe. Unknown nominal NPS corrected; explicit class-only neighbour capture exercised by three connected route cases, paired updates/stale edit, six actual reducing branch mismatch controls. Added 12 actual source OLET DXF host/outlet physical meshes and embedded model reopen, and physical copy/rotate/split/remove/undo route lifecycle tests. DXF authored pierced pipe no longer falls back to false unpierced tube when trim generation fails. Full candidate CI pending. Browser dedicated authoring still open, no merge.
+
+### CM-A5 fourth tranche — canonical native dispatcher and browser integration
+11198c7 raw Linux 149715791279 failed one native outlet test: OLET canonical record had no renderer geometry property, so workerGeometryType did not admit its physical mesh. Explicit OLET fitting export admission and honest available centerline/point fallback for OLET/LINE_BLANK, no invented geometry. Retain actual 12 source native mesh/reopen assertions. Add actual mounted catalogue UI for three outlet source types and three terminal blind sources, six native DXF reopen checks in the same browser run (12 journeys total). Blind native proof verifies source/closure persistence, unresolved profile warnings not suppressed; actual complete flange meshes not claimed. Final head execution pending. Stage1 frozen; Stage2 candidate/evidence update required. No merge.

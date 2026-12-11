@@ -44,7 +44,8 @@ export function physicalDxfMesh(component,graph,policy){
 export function wantsPhysicalDxfMesh(c,policy){
  if(c.type==='DERIVED-SOLID')return true;
  if(['PIPE','NOZZLE','EQUIPMENT-SHELL'].includes(c.type))return policy.exportDxfPipeMeshes===1;
- return policy.exportDxfFittingMeshes===1&&(c.type==='SUPPORT'||workerGeometryType(c));
+ // The export dispatcher receives canonical graph records, not renderer components.
+ return policy.exportDxfFittingMeshes===1&&(c.type==='SUPPORT'||c.type==='OLET'||workerGeometryType(c));
 }
 export function appendDxfMesh(lines,mesh,layer){
  const {vertices,indices}=mesh,faces=[],edges=new Map();
