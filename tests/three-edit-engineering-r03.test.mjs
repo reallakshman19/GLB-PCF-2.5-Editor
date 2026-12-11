@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createCatalogueLibrary,createDesignerCatalogueResolver} from '../data/catalogue/library.js';
+import {createMasterDbStore} from '../data/masterdb-store.js';
+import {applyResolverResult,buildInsertPayload} from '../hud/hud-component-insert.js';
+import {createRouteEngine} from '../editor/route-engine.js';
+import {createCommand,CommandTypes} from '../editor/command-types.js';
+import {resolveViewportEndpoints,viewportEndpointCommand} from '../editor/viewport-endpoint-intent.js';
+const library=createCatalogueLibrary({read:async name=>JSON.parse(await readFile(new URL('../data/catalogue/snapshot/'+name,import.meta.url)))}),resolver=createDesignerCatalogueResolver(createMasterDbStore(),library);
+const rows=(await Promise.all(['VALVE','FLANGE','FITTING','REDUCER','SUPPORT'].map(f=>library.loadFamily(f)))).flat();
+const family=['VALVE','FLANGE','TEE','REDUCER','SUPPORT'],source=type=>rows.find(r=>r.component===type&&r.source&&(type==='SUPPORT'||r.size&&r.length>0&&r.length<2000)&&(type!=='TEE'||r.branchCenterToEnd>0)&&(type!=='REDUCER'||r.subtype==='CONCENTRIC')&&(type!=='FLANGE'||r.subtype==='WN'));
+const identity=r=>Object.fromEntries(['component','subtype','size','rating','schedule','endType','facing','angle','branchSize'].filter(k=>r[k]!=null&&r[k]!=='').map(k=>[k,r[k]]));
+const p=(x,y,z)=>({x,y,z}),near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' != '+b),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+for(const axis of ['x','y','z'])test('3D Edit real linked route and source fitting family matrix '+axis,async()=>{
+ const point=n=>({...p(0,0,0),[axis]:n});
+ for(const type of family){
+  const row=source(type);assert.ok(row,'Missing actual catalogue '+type);
+  const e=createRouteEngine();
+  try{
+   const spec={size:row.size||'100'},id=e.createPolyline([point(0),point(6000)],spec),other=e.createPolyline([point(6000),point(9000)],spec),[r,s]=e.getRoutes();
+   const cmd={type:'routeToPort',routeId:id,a:{routeId:id,nodeId:r.nodes.at(-1).id},b:{routeId:other,nodeId:s.nodes[0].id},offsetAngle:''};
+   const linked=await e.executeNetwork(cmd);
+   assert.equal(linked.connections.length,1,JSON.stringify(linked.warnings));const host=e.getRoutes().find(x=>x.id===id),before=e.getState().model;
+   const hit=resolver.resolveComponent({...identity(row),recordId:row.id});assert.equal(hit.ok,true,row.id);
+   const ctx=applyResolverResult({component:type,manualFields:{},routeId:id,segmentId:host.segments[0].id,stationMm:2500,point:point(2500),facing:type==='TEE'?(axis==='y'?'X+':'Y+'):row.facing},hit);
+   const insertion=createCommand(CommandTypes.INSERT_PIPE_ATTACHMENT,{...buildInsertPayload(ctx,{}),id:'r03-'+type});
+   const preview=await e.previewFitting(insertion);assert.equal(e.getState().model,before);assert.equal(preview.recordId,row.id);
+   await e.executePrepared([insertion]);const model=e.getState().model,actual=e.getRoutes().find(x=>x.id===id),c=e.getDerivedComponents().find(x=>x.id==='r03-'+type);
+   assert.ok(c);assert.deepEqual(model.connections,before.connections);assert.deepEqual(e.getRoutes().find(x=>x.id===other),before.routes.find(x=>x.id===other));
+   assert.deepEqual(preview.geometry,c.geometry);assert.equal(actual.engineering.find(x=>x.id===c.id).payload.catalogueRecordId,row.id);
+   if(type==='SUPPORT')near(c.geometry.origin[axis],2500);else{near(dist(c.geometry.ep1,c.geometry.ep2),row.length);assert.equal(preview.portCount,type==='TEE'?3:2);}
+   assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,before);
+  }finally{e.dispose();}
+ }
+});

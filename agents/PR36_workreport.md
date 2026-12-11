@@ -7,11 +7,11 @@
 | PR | [#36](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/pull/36) |
 | Branch | feat/aa3-3d-edit-port |
 | Base | 3f52f710d32ba9e997030a404fde37b298f2e439 |
-| Current HEAD | R02 test-oracle correction commit; prior candidate eb7d72d6 |
+| Current HEAD | R03 follow-up commit; prior implementation ea1cd678 |
 | PR status | Draft, open, unmerged |
 | Current stage | Stage 2 – PR created; integrated verification |
 | Last completed stage | Initial production coding |
-| Engineering status | IMPLEMENTED in part; R02 validation pending |
+| Engineering status | R02 25/25 native and 3/3 endpoint tests; R03 validation in progress |
 | Exact next action | Read R02 native/engineering/browser results; repair observed defects and finish 7-family connected editing |
 
 Handover in 60 seconds: 3D Edit uses existing canvas and native session. Initial native command run passed 7/7 (run 48840912565). New candidate includes route entry points, 30 transactions, 10k entity and three existing DXF browser checks; not yet executed. Highest risk is actual browser drag/picking and arbitrary-axis save representation. Reconcile exact source/target capabilities; no merge.
@@ -53,3 +53,5 @@ R02 intermediate 3556133 native CI run 48842932056: 22/24 pass; two LINE roundtr
 
 ## R03 implementation
 Exact R02 native 25/25 at fdc5aff973fca5de58d2aa25e4ad49c591f57349 (48843511669). R03 extends native dynamic snaps for line/conic/spline nearest, line centerline, line-line and line-conic intersections and occurrence child features; adds source-owned ATTRIB OCS rotation and legacy planar polyline transform. Tests added; latest candidate not validated yet. IR packets prepared (not delivered/reviewed), cold Stage 1 and candidate Stage 2 separate. Connected 7-family actual UI validation and same-run WebGL comparison still outstanding. No merge.
+
+R03 intermediate ea1cd678: 31/32 native test cases passed; compound rotate/reopen coordinate checks passed until legacy undo compared DxfToken instance prototypes with structuredClone plain objects. Changed to exact native bytes after undo and added six rotate→move→save→undo tests. Dynamic snap correctness cases passed; dense 10k/100 queries 6.53ms, max visited 301; initial build 271.32ms. Lazy split static/curve index now avoids curve build for fixed feature queries. R02 three engine endpoint transactions passed (job 150189544377). R03 source-backed linked network matrix 5 families × 3 orientations and actual same-run 10k browser comparison added; results pending. ELBOW and PIPE actual connected UI parity remain. IR files created and copied to Google Drive separately, no independent reviewer receipt. Highest risk actual compound edit and pointer/large browser behavior. No merge.

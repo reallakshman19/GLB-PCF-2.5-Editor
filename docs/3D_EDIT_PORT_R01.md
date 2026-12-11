@@ -14,3 +14,5 @@ R01 exact head 0f09d1226214cea0edc14f8cee3ffea584a33eb7: 9/9 native tests; 10k l
 R02 intermediate 3556133: 22/24 native cases passed; 2 failed due to live-reference test expectation (now independent snapshots, rerun required). Snap scale 30,000 features, 78.91 ms index construction, 6.82 ms for 1,000 sparse queries, one feature visited maximum. Follow-up implements OCS-correct block move/copy after rotation and camera-scale gizmo updates. Full connected fitting UI coverage and actual final browser drag results remain pending.
 
 R03: R02 25/25 verified. Source occurrence snap index, exact nearest/centerline and line-line/line-conic intersections, attributed occurrence and legacy planar polyline support added. Review prompts at agents/onboard-ir/PR36. R03 test evidence pending.
+
+R03 interim ea1cd678 31/32 native, 3/3 R02 engine endpoint. Follow-up corrects native undo comparison, adds rotate→move coverage, lazy curve BVH, actual catalogue family/three-axis linked network tests, and same-run WebGL comparison. Actual final logs pending. Full conic/conic and spline intersections and all fitting UI parity remain.

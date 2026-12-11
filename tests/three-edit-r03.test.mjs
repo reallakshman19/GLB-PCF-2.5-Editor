@@ -21,19 +21,30 @@ test('tilted circle intersects line out of XY plane',()=>{const s=session([raw('
 test('exact placed block child endpoint and centerline retain occurrence root',()=>{const s=session([block],blocks),id=s.document.entities[0].id;for(const [kind,q] of [['END',p(20,50,40)],['CENTERLINE',p(20,40,40)]]){const hit=snap(s,q,kind);near(hit.point,q);assert.equal(hit.entityId,id);}});
 test('rotated attributed INSERT and legacy planar POLYLINE preserve native geometry in roundtrip',()=>{
  for(const [src,bs] of [[attached,blocks],[legacy,[]]])for(const axis of [p(1,0),p(0,1),p(0,0,1)]){
-  const s=session([src],bs),e=s.document.entities[0],id=e.id,old=structuredClone(e.geometry);
+  const s=session([src],bs),e=s.document.entities[0],id=e.id,old=s.saveDxf('before.dxf').bytes;
   const points=e=>e.type==='INSERT'?[affinePoint(e.geometry.insertionPoint,ocsAffine(e.geometry.extrusion)),...e.attributes.attribs.map(a=>affinePoint(a.geometry.insertionPoint,ocsAffine(a.geometry.extrusion)))]:e.geometry.vertices.map(q=>affinePoint({...q,z:e.geometry.elevation},ocsAffine(e.geometry.extrusion)));
   const pre=points(e),m=axisRotationAffine(p(1,2,3),axis,90);
   s.executeCommand(makeNativeCommand([id],{kind:'rotate',pivot:p(1,2,3),axis,angle:90}));
   const q=new CadDocumentSession();q.loadDxf(s.saveDxf('r03.dxf').bytes,'r03.dxf');const after=q.document.entities[0];
   assert.equal(after.type,e.type);points(after).forEach((v,i)=>near(v,affinePoint(pre[i],m)));
   if(e.type==='INSERT'){assert.equal(after.attributes.attribs[0].attributes.text,'VALVE-01');assert.equal(after.attributes.attribs[0].handle,'C');}else{assert.equal(after.geometry.vertices[0].bulge,1);assert.deepEqual(after.geometry.vertices.map(v=>v.handle),['C','D']);}
-  s.undo();assert.deepEqual(s.document.entities[0].geometry,old);
+  s.undo();assert.deepEqual(s.saveDxf('undo.dxf').bytes,old);
  }
 });
 test('dense exact snap comparison 10k line features, 100 queries',()=>{
  const s=session(Array.from({length:10000},(_,i)=>line((i+32).toString(16),p(i%100,Math.floor(i/100),0),p(i%100,Math.floor(i/100),10))));
- const begin=performance.now(),idx=createSpatialSnapIndex(s.document),buildMs=performance.now()-begin,t=performance.now();let maxVisited=0;
+ const begin=performance.now(),idx=createSpatialSnapIndex(s.document),buildMs=performance.now()-begin,curveBegin=performance.now(),curveCount=idx.curveCount,curveBuildMs=performance.now()-curveBegin,t=performance.now();let maxVisited=0;
  for(let i=0;i<100;i++){const q=p(i,50,4.9),h=idx.resolve({point:q,anchor:q,lock:'XYZ',acquire:.4,release:.5,kinds:['NEAR']});near(h.candidate.point,q);maxVisited=Math.max(maxVisited,h.visited);}
- console.log('3DE_DENSE_SNAP '+JSON.stringify({entities:10000,curves:idx.curveCount,buildMs,queries:100,queryMs:performance.now()-t,maxVisited}));
+ console.log('3DE_DENSE_SNAP '+JSON.stringify({entities:10000,curves:curveCount,buildMs,curveBuildMs,queries:100,queryMs:performance.now()-t,maxVisited}));
+});
+
+for(const [name,src,bs] of [['attributed INSERT',attached,blocks],['legacy planar POLYLINE',legacy,[]]])for(const axis of [p(1,0),p(0,1),p(0,0,1)])test('rotate then native move and undo '+name+' '+JSON.stringify(axis),()=>{
+ const s=session([src],bs),id=s.document.entities[0].id;
+ const getPoints=e=>e.type==='INSERT'?[affinePoint(e.geometry.insertionPoint,ocsAffine(e.geometry.extrusion)),...e.attributes.attribs.map(a=>affinePoint(a.geometry.insertionPoint,ocsAffine(a.geometry.extrusion)))]:e.geometry.vertices.map(q=>affinePoint({...q,z:e.geometry.elevation},ocsAffine(e.geometry.extrusion)));
+ s.executeCommand(makeNativeCommand([id],{kind:'rotate',pivot:p(1,2,3),axis,angle:45}));
+ const prior=s.saveDxf('rotated.dxf').bytes,old=getPoints(s.getEntity(id)),delta=p(4,-6,8);
+ s.executeCommand(makeNativeCommand([id],{kind:'move',delta}));
+ const q=new CadDocumentSession();q.loadDxf(s.saveDxf('moved.dxf').bytes,'moved.dxf');
+ getPoints(q.document.entities[0]).forEach((v,i)=>near(v,p(old[i].x+4,old[i].y-6,old[i].z+8)));
+ s.undo();assert.deepEqual(s.saveDxf('undo.dxf').bytes,prior);
 });

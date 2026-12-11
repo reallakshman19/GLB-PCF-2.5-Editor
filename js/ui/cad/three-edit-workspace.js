@@ -106,9 +106,11 @@ export function attachThreeEditWorkspace({toolbar,stage,renderer,session,getMode
   button(engineering,'Start / continue pipe',()=>authorRoute());
   button(engineering,'Auto bend',safely(()=>autoBend()));
   button(engineering,'Auto tee',safely(()=>autoTee()));
-  const family=select(engineering,'Component ',['VALVE','FLANGE','TEE','REDUCER','SUPPORT']);
+  const family=select(engineering,'Component ',['VALVE','FLANGE','ELBOW','TEE','REDUCER','SUPPORT']);
   button(engineering,'Insert component',()=>insertEngineering(family.value));
-  button(engineering,'Catalogue',()=>openCatalogue());
+  button(engineering,'Catalogue',()=>openCatalogue(family.value,'browse'));
+  button(engineering,'Find selected in catalogue',()=>openCatalogue(getEngineeringSelection()?.type??family.value,'browse'));
+  button(engineering,'Replace selected from catalogue',safely(()=>{const c=getEngineeringSelection();if(!c||!['ELBOW','VALVE','FLANGE','TEE','REDUCER','SUPPORT'].includes(c.type))throw Error('Select a fitting or support to replace');return openCatalogue(c.type,'replace');}));
   button(engineering,'Delete selected component',safely(()=>deleteEngineering()));
   button(actions,'Undo',safely(()=>{clearPreview();return undo();}));button(actions,'Redo',safely(()=>{clearPreview();return redo();}));button(actions,'Save DXF',safely(()=>save()));
   panel.append(heading,views,info,native,engineering,actions,message);

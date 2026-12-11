@@ -41,7 +41,7 @@ jobs:
 
       - name: 3D Edit connected endpoint observations
         continue-on-error: true
-        run: node --test tests/three-edit-engineering-r02.test.mjs
+        run: node --test tests/three-edit-engineering-r02.test.mjs tests/three-edit-engineering-r03.test.mjs
 
       - name: Independent DXF physical mesh roundtrip
         run: |
@@ -188,6 +188,11 @@ jobs:
         timeout-minutes: 6
         shell: pwsh
         run: node tests/engineering-browser-r09.mjs --three-edit
+      - name: 3D Edit same-run 10k browser comparison
+        continue-on-error: true
+        timeout-minutes: 6
+        shell: pwsh
+        run: node tests/engineering-browser-r09.mjs --three-edit-scale
       - name: Engineering tool CSS audit on D-drive
         continue-on-error: true
         timeout-minutes: 6

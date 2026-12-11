@@ -73,7 +73,7 @@ function lineConic(line,curve){
  }return out;
 }
 /** Exact source occurrence geometry; no mesh sampling. Dynamic intersection coverage is line/line and line/conic. */
-export function createSpatialCurveIndex(entities,document){
+export function createSpatialCurveIndex(entities,document,{includeFeatures=true,includeCurves=true}={}){
  const rows=[],features=[],warnings=[];
  for(const root of entities){
   const occurrence=collectOccurrences([root],document);
@@ -81,8 +81,8 @@ export function createSpatialCurveIndex(entities,document){
    if(x.style?.visible===false||x.role==='unresolved-insert')continue;
    const prefix=JSON.stringify([root.id,x.context?.instancePath||[],x.entity.id]);
    try{
-    rows.push(...curves(x.entity,x.matrix,prefix,root.id));
-    if(x.role==='occurrence')for(const f of spatialSnapFeatures(x.entity))features.push({...f,id:prefix+'|'+f.id,entityId:root.id,point:affinePoint(f.point,x.matrix)});
+    if(includeCurves)rows.push(...curves(x.entity,x.matrix,prefix,root.id));
+    if(includeFeatures&&x.role==='occurrence')for(const f of spatialSnapFeatures(x.entity))features.push({...f,id:prefix+'|'+f.id,entityId:root.id,point:affinePoint(f.point,x.matrix)});
    }catch(e){warnings.push({entityId:root.id,message:e.message});}
   }
   warnings.push(...occurrence.issues);

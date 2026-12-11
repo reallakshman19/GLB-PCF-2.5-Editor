@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+export async function runThreeEditScaleBrowser(context,address){
+ const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ try{
+  await page.goto(address.replace('/__engineering-test','/index.html'),{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>!!window.__viewerShell?.getCadSession?.(),{},{timeout:60000});
+  const text=['0','SECTION','2','ENTITIES'];for(let i=0;i<10000;i++)text.push('0','LINE','5',(i+32).toString(16),'8','0','10',String(i%100*10),'20',String(Math.floor(i/100)*10),'30','0','11',String(i%100*10+5),'21',String(Math.floor(i/100)*10+5),'31','2');text.push('0','ENDSEC','0','EOF','');
+  await page.locator('#hifi-input-project').setInputFiles({name:'three-edit-scale.dxf',mimeType:'application/dxf',buffer:Buffer.from(text.join('\n'))});
+  await page.waitForFunction(()=>window.__viewerShell.getCadSession().document?.entities.length===10000);
+  await page.locator('#hifi-btn-mode-3d').click();
+  const measure=()=>page.evaluate(async()=>{const r=window.__viewerShell.renderer,frame=()=>new Promise(requestAnimationFrame),rows=[];for(let i=0;i<30;i++){const t=performance.now();r.renderNow();await frame();rows.push(performance.now()-t);}const s=[...rows].sort((a,b)=>a-b);return {n:rows.length,p50:s[14],p95:s[28],max:s.at(-1),drawCalls:r._renderer.info.render.calls,memory:{...r._renderer.info.memory}};});
+  const baseline=await measure(),trigger=page.locator('#hifi-btn-three-edit');await trigger.click();
+  const panel=page.getByRole('region',{name:'3D Edit workspace'});await panel.waitFor();
+  const active=await measure();await page.evaluate(()=>{const s=window.__viewerShell,c=s.getCadSession().document.entities[0];s.selectComponent({id:c.id,sourceEntityId:c.id,type:c.type});});
+  await panel.getByLabel('ΔZ',{exact:true}).fill('5');const start=performance.now();await panel.getByRole('button',{name:'Apply',exact:true}).click();const editMs=performance.now()-start;
+  const geometry=await page.evaluate(()=>{const s=window.__viewerShell.getCadSession();return {count:s.document.entities.length,z:s.document.entities[0].geometry.start.z,other:s.document.entities.at(-1).geometry.start.z};});
+  assert.deepEqual(geometry,{count:10000,z:5,other:0});assert.deepEqual(errors,[]);
+  return {entities:10000,baseline,active,editMs,geometry,errors};
+ }finally{await page.close();}
+}

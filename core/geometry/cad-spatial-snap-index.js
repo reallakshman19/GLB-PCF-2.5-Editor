@@ -14,7 +14,8 @@ export function createSpatialSnapIndex(document){
     if(!eligibleSpatialSnapEntity(e,document))continue;
     entities.push(e);try{rows.push(...spatialSnapFeatures(e));}catch(error){warnings.push({entityId:e.id,message:error.message});}
   }
-  const curves=createSpatialCurveIndex(entities,document);rows.push(...curves.features);warnings.push(...curves.warnings);
+  const placed=createSpatialCurveIndex(entities.filter(e=>e.type==='INSERT'),document,{includeCurves:false});rows.push(...placed.features);warnings.push(...placed.warnings);
+  let curves=null;const curveIndex=()=>{if(!curves){curves=createSpatialCurveIndex(entities,document,{includeFeatures:false});warnings.push(...curves.warnings);}return curves;};
   const ordered=Object.fromEntries(axes.map(k=>[k,[...rows].sort((a,b)=>a.point[k]-b.point[k]||a.id.localeCompare(b.id))]));
   const byId=new Map(rows.map(r=>[r.id,r]));
   function range(k,lo,hi){
@@ -31,7 +32,7 @@ export function createSpatialSnapIndex(document){
     const {list,start,end}=ranges[0],eligible=[];
     const screen=project?.(point);
     const eps=Math.max(1e-7,Number.EPSILON*16*Math.max(1,...axes.map(k=>Math.abs(anchor[k]))));
-    const dynamic=kinds.some(k=>['INT','CENTERLINE','NEAR'].includes(k))?curves.resolve({point,release,kinds,exclude}):{rows:[],visited:0};
+    const dynamic=kinds.some(k=>['INT','CENTERLINE','NEAR'].includes(k))?curveIndex().resolve({point,release,kinds,exclude}):{rows:[],visited:0};
     for(const c of [...list.slice(start,end),...dynamic.rows]){if(excluded.has(c.entityId)||!enabled.has(c.kind))continue;
       if(axes.some(k=>!lock.includes(k.toUpperCase())&&Math.abs(c.point[k]-anchor[k])>eps))continue;
       const d=distance(c.point,point),limit=c.id===activeId?release:acquire;if(d>limit)continue;
@@ -42,5 +43,5 @@ export function createSpatialSnapIndex(document){
     eligible.sort((a,b)=>(a.id===activeId?-1:0)-(b.id===activeId?-1:0)||(rank.get(a.kind)-rank.get(b.kind))||a.screenDistance-b.screenDistance||a.distance-b.distance||a.id.localeCompare(b.id));
     return {candidate:eligible[0]||null,visited:end-start+dynamic.visited,count:eligible.length};
   }
-  return {resolve,featureCount:rows.length,curveCount:curves.curveCount,warnings,document,revision:document.revision,get:id=>byId.get(id)};
+  return {resolve,featureCount:rows.length,get curveCount(){return curveIndex().curveCount;},warnings,document,revision:document.revision,get:id=>byId.get(id)};
 }
