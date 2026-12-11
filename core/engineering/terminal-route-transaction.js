@@ -1,3 +1,4 @@
+import {catalogueRouteClassWarnings} from './catalogue-route-plan.js';
 import {bindAuthoredNozzle,nozzleBindingWarning} from './authored-nozzle.js';
 import {planTerminalRoute,terminalFrame} from './terminal-route-plan.js';
 import {prepareRouteCommand} from '../../editor/scoped-route-command.js';
@@ -24,6 +25,8 @@ export function prepareTerminalConnection(capture){
    const bend=c.bends?.[String(step.bendAngle)],source=bend?.source;
    if(!bend?.catalogue||bend.angle!==step.bendAngle||!source?.id||!source.source||!(source.centerToEnd>0)||!(bend.radiusMm>0)||!Number.isFinite(source.odMm)||Math.abs(source.odMm-start.spec.odMm)>1e-6||Math.abs(source.centerToEnd-bend.radiusMm*Math.tan(step.bendAngle*Math.PI/360))>1e-6)
     return result(capture,[],['Exact physical catalogue elbow missing for '+step.bendAngle+'°; no automatic connection made. Ordinary drafting remains available.']);
+   if(source.wallThicknessMm>0&&start.spec.wallThicknessMm>0&&Math.abs(source.wallThicknessMm-start.spec.wallThicknessMm)>1e-6)return result(capture,[],['Catalogue elbow wall differs from source pipe; select matching physical fitting']);
+   if(route.specTemplateId)warnings.push(...catalogueRouteClassWarnings(source,{id:route.specTemplateId,values:route.specBase??route.spec},step.bendAngle));
    payload.bend=bend;
   }
   commands.push(createCommand(CommandTypes.ROUTE_SEGMENT_ADD,payload,{source:'terminal-routing'}));nodeId=nextId;

@@ -2,7 +2,7 @@ import {createLatestPreviewQueue} from './latest-preview-queue.js';
 import {appendNozzleAuthoring,appendEquipmentShellAuthoring} from './designer-nozzle-authoring.js';
 import {physicalTerminalPreview,renderTerminalPreview} from './designer-terminal-preview.js';
 import {authoredNozzleFrame} from '../../core/engineering/authored-nozzle.js';
-import {planTerminalRoute,terminalFrame,terminalRouteQueries,describeTerminalPlan} from '../../core/engineering/terminal-route-plan.js';
+import {planTerminalRoute,terminalFrame,terminalRouteClassPlan,describeTerminalPlan} from '../../core/engineering/terminal-route-plan.js';
 import {catalogueBendFromResolution} from '../../hud/catalogue-corner.js';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const option=(value,label)=>{const n=el('option',label);n.value=value;return n;};
@@ -39,12 +39,12 @@ export function appendDesignerTerminalActions(root,t,engine,{isCurrent,onChange,
  const describe=()=>{const b=dest.value===''?null:candidates[Number(dest.value)];if(!b)throw Error('Select an explicit destination terminal');return {type:'routeToPort',routeId:t.routeId,a:ref(),...(b.nozzleId?{nozzleId:b.nozzleId}:{b}),offsetAngle:angle.value,leadMm:lead.value};};
  async function preview(){
   const ticket=++generation,model=currentModel();prepared=null;previewBox.replaceChildren();
-  try{const command=describe(),plan=planTerminalRoute(model,command),queries=terminalRouteQueries(plan,{subtype:subtype.value,endType:endType.value}),bends={};
+  try{const command=describe(),plan=planTerminalRoute(model,command),classPlan=terminalRouteClassPlan(plan,{subtype:subtype.value,endType:endType.value}),queries=classPlan.queries,bends={};
    if(queries.length)await prepareCatalogue?.('ELBOW');
    for(const q of queries)bends[q.angle]=catalogueBendFromResolution(q,resolveComponent?.(q));
    if(ticket!==generation||!isCurrent()||currentModel()!==model)return;
    const missing=queries.filter(q=>!bends[q.angle]?.source),takeouts=queries.map(q=>bends[q.angle]?.source?.centerToEnd).filter(Number.isFinite);
-   status.textContent=describeTerminalPlan(plan)+(takeouts.length?' · source takeout(s) '+takeouts.join(', ')+' mm':'')+(missing.length?' · Exact elbow unresolved; revise catalogue selection':'')+(plan.warnings.length?' · '+plan.warnings.join('; '):'');
+   status.textContent=describeTerminalPlan(plan)+(takeouts.length?' · source takeout(s) '+takeouts.join(', ')+' mm':'')+(missing.length?' · Exact elbow unresolved; revise catalogue selection':'')+([...plan.warnings,...classPlan.warnings].length?' · '+[...plan.warnings,...classPlan.warnings].join('; '):'');
    const cmd={...command,bends};previews.submit(()=>engine.previewNetwork(cmd),physical=>{if(ticket!==generation||!isCurrent()||currentModel()!==model)return;
    const applied=(physical.connections?.length??0)>(model.connections?.length??0)||physical.components?.some(c=>c.id===cmd.nozzleId&&c.metadata?.portRefs?.EP2);
    renderTerminalPreview(previewBox,physicalTerminalPreview(model,physical,t.routeId));

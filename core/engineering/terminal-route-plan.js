@@ -1,3 +1,4 @@
+import {applyCatalogueClassRule} from './catalogue-class-rules.js';
 import {authoredNozzleFrame} from './authored-nozzle.js';
 import {routeDependencies,routeNode,routeSegment} from './route-dependencies.js';
 import {effectivePipeSpecification} from './connected-pipe-specification.js';
@@ -69,10 +70,12 @@ export function planTerminalRoute(model,{a,b,nozzleId,offsetAngle,leadMm}){
  step(corner);step(end.p,bendAngle);
  return {start,end,steps,warnings,kind:'single-elbow'};
 }
-export function terminalRouteQueries(plan,{subtype='',endType='',rating=''}={}){
- const values={...plan.start.route.spec,...plan.start.segment.properties},angles=[...new Set(plan.steps.map(s=>s.bendAngle).filter(Boolean))];
- return angles.map(angle=>({component:'ELBOW',subtype,endType,rating:rating||values.rating||'',size:values.size||'',schedule:values.schedule||'',angle}));
+export function terminalRouteClassPlan(plan,{subtype='',endType='',rating=''}={}){
+ const values={...plan.start.route.spec,...plan.start.segment.properties},angles=[...new Set(plan.steps.map(s=>s.bendAngle).filter(Boolean))],warnings=[];
+ const queries=angles.map(angle=>{const query={component:'ELBOW',subtype,endType,rating:rating||values.rating||'',size:values.size||'',schedule:values.schedule||'',angle},explicit=Object.fromEntries(Object.entries({subtype,endType,rating,schedule:values.schedule}).filter(([,v])=>v!==null&&v!==undefined&&v!=='')),result=applyCatalogueClassRule(plan.start.route.specBase??plan.start.route.spec??{},query,explicit);warnings.push(...result.warnings.map(w=>angle+'°: '+w));return result.fields;});
+ return {queries,warnings};
 }
+export function terminalRouteQueries(plan,options){return terminalRouteClassPlan(plan,options).queries;}
 export function describeTerminalPlan(plan){
  let prior=plan.start.p,total=0;
  for(const s of plan.steps){total+=length(sub(s.point,prior));prior=s.point;}

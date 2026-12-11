@@ -7,9 +7,9 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | CM-A8 candidate based on 6c76e3dc2d40660833329ed2f49eacee802de729; exact SHA is PR head carrying report |
+| Current HEAD | CM-A9 candidate based on 46b7f1ddcf7a915a46a2e261f7636229794de594; exact SHA is PR head carrying report |
 | PR status | Draft OPEN |
-| Current stage | CM-A8 — bound assembly replacement, coupled reducer and class authoring |
+| Current stage | CM-A9 — coupled assembly network relief, class terminal routing, ISO plane editing |
 | Last completed stage | CM-A4 — exact 64e78fac Linux and Windows D-drive Chromium raw jobs passed; four workflows successful |
 | Engineering status | CM-A6 Linux 942/942 and external 12/12; Windows raw nested summary ambiguity after three actual outlet journeys; CM-A7 production changes authored |
 | Exact next action | Reconcile exact CM-A7 execution, continue branch/loop constraints and mounted catalogue journeys; no merge |
@@ -584,3 +584,6 @@ CM-A7 exact 6c76e3dc all four workflows and both raw runtime jobs passed; actual
 
 ### CM-A8 second tranche
 51e931e6 exact focused Linux step success, five new tests passed. Add protected internal pipe references for bound assemblies, capture and merge validation of actual class registry revision, mixed reducer/valve engineering witness across three axes with explicitly selected matching pipe-end dimensions and fixed contradiction controls, stale class negative control and actual mounted class selector on three route journeys. Exact final CI pending. No merge.
+
+## CM-A9 production tranche
+CM-A8 exact 46b7f1dd 958/958 Linux and raw Windows success, all four workflows passed. Add explicit coupled network relief for through assemblies through existing affine displacement solver and atomic network transaction, retain every same-cardinality port identity; both linked faces may move with their network where feasible, fixed constraints and positive pipe spans remain authoritative. Terminal blind and cardinality changes retain local existing pathway. Mixed explicit assembly/fitting batch through same solver; class terminal routing applies angle-specific active rules with explicit source overrides and wall compatibility, existing terminal transaction reused. Isometric endpoint drag now supports selectable XY/XZ/YZ planes, not arbitrary depth inferred from screen. Five targeted tests authored, exact runtime pending. Full mixed industrial layouts, source class assembly auto-resolution and live 3D canvas handles remain open. No merge.

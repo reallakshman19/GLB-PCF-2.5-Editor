@@ -1,3 +1,4 @@
+import {assemblyRelativeTarget,publishCoupledAssembly} from './coupled-assembly-target.js';
 import {preparePrescribedSpanEdit} from './connected-span-edit.js';
 import {replacePipeFitting} from './replace-pipe-fitting.js';
 import {catalogueOccurrencePayload} from './catalogue-authoring.js';
@@ -12,9 +13,11 @@ const sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z}),add=(a,b)=>({x:a.x+b.x,y:a.y+
 // spool checks and rigid attachment translation remain authoritative.
 export function prepareCoupledClassFittings(capture,edits){
  const {originals,components=[],connections=[],localConnections=connections}=capture,byRoute=new Map(originals.map(r=>[r.id,r])),relative=[],excluded=new Set(),targets=[];
- const fail=reason=>({ok:false,reason,routes:[],components:[]});
+ const fail=reason=>({ok:false,reason,routes:[],components:[]}),advisories=[];
  for(const edit of edits){
   const r=byRoute.get(edit.routeId),e=r?.engineering?.find(x=>x.id===edit.id),row=edit.row;
+  if(edit.assembly){if(!e||edit.priorRecordId!==undefined&&e.payload?.catalogueRecordId!==edit.priorRecordId)return fail('Assembly source selection changed');const target=assemblyRelativeTarget(r,edit);if(target.reason)return fail(target.reason);if(target.excluded.some(k=>excluded.has(k)))return fail('Duplicate assembly target');for(const k of target.excluded)excluded.add(k);relative.push(...target.relative);advisories.push(...target.warnings);targets.push({edit,assemblyTarget:target});continue;}
+  if(!row||edit.priorRecordId!==undefined&&e?.payload?.catalogueRecordId!==edit.priorRecordId)return fail('Fitting source selection changed');
   if(!e||!['VALVE','FLANGE','TEE','REDUCER'].includes(e.type)||e.type!==row.component||e.closure||e.payload?.assemblyId||/BLIND/i.test(row.subtype||'')||e.fixed||e.locked||e.payload?.fixed||e.payload?.locked)return fail('Unsupported or protected coupled fitting');
   const a=routeNode(r,e.ports?.runIn),b=routeNode(r,e.ports?.runOut);if(!a||!b||!(row.length>eps))return fail('Missing coupled fitting port or takeout');
   const run=sub(b,a),L=mag(run);if(!(L>eps))return fail('Degenerate run');
@@ -32,19 +35,20 @@ export function prepareCoupledClassFittings(capture,edits){
    if(!(m>eps)||Math.abs(dot(radial,u))>eps||!(row.branchCenterToEnd>eps))return fail('Unresolved tee branch axis or takeout');
    relative.push({a:key(r.id,a.id),b:key(r.id,c.id),delta:sub(add(scale(desired,.5),scale(radial,row.branchCenterToEnd/m)),sub(c,a))});
   }
-  excluded.add(key(r.id,e.id));targets.push({edit,e,reducerFields,desired});
+  if(excluded.has(key(r.id,e.id)))return fail('Duplicate fitting target');excluded.add(key(r.id,e.id));targets.push({edit,e,reducerFields,desired});
  }
- if(targets.length<2)return fail('No coupled fitting batch');
+ if(targets.length<2&&!targets[0]?.assemblyTarget)return fail('No coupled fitting batch');
  const fit=preparePrescribedSpanEdit({originals,components,connections,localConnections,rootId:targets[0].edit.routeId,prescribed:new Map(),relative,excludeFittings:excluded});
  if(fit.warnings.length)return fail(fit.warnings.join('; '));
  const routes=new Map(byRoute);for(const r of fit.routes)routes.set(r.id,r);
- for(const {edit,e,reducerFields,desired} of targets){
-  const r=routes.get(edit.routeId),i=r.engineering.findIndex(x=>x.id===e.id),fields=catalogueOccurrencePayload(edit.row);
+ for(const {edit,e,reducerFields,desired,assemblyTarget} of targets){
+  const r=routes.get(edit.routeId);if(assemblyTarget){const next=publishCoupledAssembly(r,assemblyTarget);if(!next)return fail('Coupled assembly port residual');routes.set(r.id,next);continue;}
+  const i=r.engineering.findIndex(x=>x.id===e.id),fields=catalogueOccurrencePayload(edit.row);
   if(e.type==='TEE')fields.branchLength=edit.row.branchCenterToEnd;
   if(reducerFields){const a=routeNode(r,e.ports.runIn),b=routeNode(r,e.ports.runOut);if(mag(sub(sub(b,a),desired))>eps)return fail('Reducer relative port residual');const replaced=replacePipeFitting(r,{id:e.id,component:e.type,fields:{...fields,...reducerFields},placementMode:'keep'}),record={...replaced.route.engineering[i],geometryStatus:'SPAN_MATCHED',placement:{mode:'coupled',nominalLengthMm:edit.row.length,installedLengthMm:edit.row.length}};delete record.warning;routes.set(r.id,{...replaced.route,engineering:replaceFixedRecords(replaced.route.engineering,[[i,record]])});continue;}
   const next=replacePipeFitting(r,{id:e.id,component:e.type,fields,placementMode:'keep'}),record=next.route.engineering[i];
   if(next.warnings.length||record.geometryStatus!=='SPAN_MATCHED'||record.payload.catalogueRecordId!==edit.row.id)return fail('Coupled definition did not match solved physical ports: '+e.id);
   routes.set(r.id,{...next.route,engineering:replaceFixedRecords(next.route.engineering,[[i,{...record,placement:{...record.placement,mode:'coupled'}}]])});
  }
- return {ok:true,routes:[...routes.values()].filter(r=>r!==byRoute.get(r.id)),components:fit.components,warnings:[]};
+ return {ok:true,routes:[...routes.values()].filter(r=>r!==byRoute.get(r.id)),components:fit.components,warnings:[],advisories};
 }

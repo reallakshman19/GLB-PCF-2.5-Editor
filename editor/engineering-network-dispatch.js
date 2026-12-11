@@ -6,6 +6,7 @@ export function networkEditForCommands(state,commands){
  const routeId=commands[0]?.payload?.routeId||state.selection?.activeRouteId;
  if(routeId&&commands.length===1&&commands[0].type===CommandTypes.REPLACE_PIPE_FITTING){
   const p=commands[0].payload;
+  if(p.assembly?.networkRelief===true&&p.assembly.kind!=='TERMINAL_BLIND')return {type:'replaceCoupledCatalogue',routeId,edits:[{routeId,id:p.id,assembly:p.assembly}]};
   if(['inlet','centre','outlet','auto'].includes(p.placementMode)){
    if(p.component==='REDUCER')return {type:'replaceReducer',routeId,payload:{...p,routeId}};
    const route=routeRecords(state.model.routes).get(routeId),old=route?.engineering?.find(e=>e.id===p.id);
