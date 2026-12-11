@@ -1,7 +1,8 @@
+import {APP_STORAGE_KEYS,readBrandStorage} from '../core/branding.js';
 import { normalizeMacroScriptText } from './macro-script-io.js';
 
 export const MACRO_SCRIPT_LIBRARY_CONTRACT = 'MACRO_SCRIPT_LIBRARY_1.0.0';
-export const DEFAULT_MACRO_SCRIPT_LIBRARY_KEY = 'glb-pcf-editor:macro-script-library:v1';
+export const DEFAULT_MACRO_SCRIPT_LIBRARY_KEY = APP_STORAGE_KEYS.macros;
 
 function isoNow(value = null) {
   return value || new Date().toISOString();
@@ -356,7 +357,7 @@ export function loadMacroScriptLibraryFromStorage(storage, key = DEFAULT_MACRO_S
     return [];
   }
 
-  const raw = storage.getItem(key);
+  const raw = readBrandStorage(storage,key);
   if (!raw) return [];
 
   try {

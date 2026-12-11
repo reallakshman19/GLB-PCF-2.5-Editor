@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {APP_NAME,APP_STORAGE_KEYS,readBrandStorage} from '../core/branding.js';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+test('header, title and shared relative logo',()=>{const h=read('index.html');assert.equal(APP_NAME,'2.5D Editor');assert.match(h,/<title>2\.5D Editor<\/title>/);assert.match(h,/class="hifi-brand-text">2\.5D Editor</);assert.match(h,/href="assets\/editor-logo.svg"/);assert.match(h,/src="assets\/editor-logo.svg"/);assert.match(read('assets/editor-logo.svg'),/viewBox="0 0 64 64"/);});
+test('package identity and deployed asset',()=>{assert.equal(JSON.parse(read('package.json')).name,'editor-25d');assert.equal(JSON.parse(read('package-lock.json')).packages[''].name,'editor-25d');assert.match(read('.github/workflows/deploy-pages.yml'),/for dir in assets core css/);});
+test('prior storage copied without removing originals or replacing newer values',()=>{const values=new Map([['glb-pcf-editor-theme','light'],['glb-pcf-editor-masterdb-v1','[{"id":"user"}]'],['glb-pcf-editor:macro-script-library:v1','{"entries":[]}']]);const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};for(const key of Object.values(APP_STORAGE_KEYS)){const previous=readBrandStorage(storage,key);assert.ok(previous);assert.equal(values.get(key),previous);values.set(key,'newer');assert.equal(readBrandStorage(storage,key),'newer');}assert.equal(values.size,6);});
+test('prior data readable when copy fails',()=>{assert.equal(readBrandStorage({getItem:k=>k.endsWith('-theme')&&!k.startsWith('editor-25d')?'dark':null,setItem:()=>{throw Error('quota');}},APP_STORAGE_KEYS.theme),'dark');});
+test('checkout owner configurable and exact source pins retained',()=>{for(const p of ['.github/workflows/deploy-pages.yml','.github/workflows/engineering-runtime-tests.yml']){const s=read(p);assert.match(s,/vars\.PCD_REPOSITORY/);assert.match(s,/85e2c1ae0c49703ebbe3e23ae42942852d24ba7d/);assert.match(s,/github\.repository_owner/);}});

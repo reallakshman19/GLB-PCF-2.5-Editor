@@ -1,3 +1,4 @@
+import {APP_STORAGE_KEYS} from '../core/branding.js';
 import { REQUIRED_VISIBLE_COLUMNS } from './masterdb-contract.js';
 
 export const MASTERDB_VISIBLE_COLUMNS = Object.freeze([
@@ -95,7 +96,7 @@ export const MASTERDB_INTERNAL_COLUMNS = Object.freeze([
   'source',
 ]);
 
-export const MASTERDB_STORAGE_KEY = 'glb-pcf-editor-masterdb-v1';
+export const MASTERDB_STORAGE_KEY = APP_STORAGE_KEYS.masterdb;
 
 export const MASTERDB_SEED_ROWS = Object.freeze([
   // B16.9 ELBOWS (LR, 90 and 45 deg)
