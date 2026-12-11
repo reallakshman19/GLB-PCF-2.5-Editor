@@ -1,3 +1,4 @@
+import {projectEquipmentJoints} from './equipment-joint-projection.js';
 import {supportSolidAssembly} from '../../geometry/support-solid-assembly.js';
 import {physicalInventoryGroup,nominalFromPhysical} from './inventory-grouping.js';
 import {supportScheduleRecord} from './support-schedule.js';
@@ -48,7 +49,7 @@ export class EngineeringInventory{
  }
  updateRouteDelta(delta){const before=this.routes.get(delta.id);if(!before)throw Error('Missing inventory route for delta');this.updateRoute(applyRouteRecordDelta(before,delta));}
  removeRoute(id){this.apply('route:'+id,null);this.routes.delete(id);this.supportGroups.delete('route:'+id);}
- updateInline(components){const supports=new Map();this.apply('inline',this.contribution(components,supports));this.supportGroups.set('inline',supports);}
+ updateInline(components){const supports=new Map();this.apply('inline',this.contribution(projectEquipmentJoints(components),supports));this.supportGroups.set('inline',supports);}
  result(){
   // Preserve the existing nominal summary contract while exposing a second,
   // non-overlapping physical breakdown for engineering MTO and CSV.

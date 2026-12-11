@@ -14,7 +14,7 @@ const positive=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))&&N
 const nonnegative=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))&&Number(v)>=0?Number(v):null;
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
 const distance=(a,b)=>finite(a)&&finite(b)?Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z):null;
-export const QUANTITY_FIELDS=['metalVolumeM3','capacityM3','externalAreaM2','pipingLateralAreaM2','supportExposedAreaM2','supportTotalBoundaryAreaM2','supportExteriorAccessibleAreaM2','supportEnclosedCavityAreaM2','insulationVolumeM3','modeledMetalMassKg','dryMassKg','contentsMassKg','insulationMassKg','operatingMassKg'];
+export const QUANTITY_FIELDS=['stockMetalVolumeM3','catalogueProcurementMassKg','metalVolumeM3','capacityM3','externalAreaM2','pipingLateralAreaM2','supportExposedAreaM2','supportTotalBoundaryAreaM2','supportExteriorAccessibleAreaM2','supportEnclosedCavityAreaM2','insulationVolumeM3','modeledMetalMassKg','dryMassKg','contentsMassKg','insulationMassKg','operatingMassKg'];
 export function componentQuantities(c,{solidAssembly}={}){
  const a=c.attributes||{},g=c.geometry||{},q=Object.fromEntries(QUANTITY_FIELDS.map(k=>[k,null]));
  const density=positive(a['MATERIAL-DENSITY-KG-M3']),fluid=nonnegative(a['FLUID-DENSITY-KG-M3']),insDensity=positive(a['INSULATION-DENSITY-KG-M3']),thickness=nonnegative(a['INSULATION-THICKNESS']);
@@ -22,10 +22,10 @@ export function componentQuantities(c,{solidAssembly}={}){
  const hasFill=Object.hasOwn(a,'FLUID-FILL-FRACTION'),fill=hasFill?nonnegative(a['FLUID-FILL-FRACTION']):1;
  // Absent fill retains the existing full-capacity mass convention. An explicitly
  // invalid or unknown fraction never silently reverts to full or empty.
- if(['PIPE','OLET'].includes(c.type)&&(g.equipmentJoint||g.equipmentJoints)){
+ if(['PIPE','OLET','EQUIPMENT-SHELL','NOZZLE'].includes(c.type)&&(g.equipmentJoint||g.equipmentJoints)){
   const measured=radialJointQuantities(c);if(measured)Object.assign(q,measured);
   if(thickness===0&&measured)q.insulationVolumeM3=0;
- }else if(c.type==='PIPE'){
+ }else if(c.type==='PIPE'||c.type==='EQUIPMENT-SHELL'||c.type==='NOZZLE'&&!c.metadata?.shellJoint){
   const mm=distance(g.ep1,g.ep2),od=positive(g.odMm),wall=positive(g.wallThicknessMm);
   if(mm!==null&&mm>0&&od!==null){
    const l=mm/1000,d=od/1000;
@@ -58,6 +58,15 @@ export function componentQuantities(c,{solidAssembly}={}){
  }else if(c.type==='SUPPORT'){
   assembly=supportAssembly(c)||supportPrism(c)||(solidAssembly===undefined?supportSolidAssembly(c):solidAssembly);if(assembly){q.metalVolumeM3=assembly.metalVolumeM3;q.externalAreaM2=assembly.externalAreaM2;q.supportTotalBoundaryAreaM2=assembly.totalBoundaryAreaM2??assembly.externalAreaM2;q.supportExteriorAccessibleAreaM2=assembly.exteriorAccessibleAreaM2??null;q.supportEnclosedCavityAreaM2=assembly.enclosedCavityAreaM2??null;}
   const plate=supportPlateProfile(c);if(plate){const {length:l,width:w,thickness:t}=plate;q.metalVolumeM3=l*w*t/1e9;q.externalAreaM2=2*(l*w+l*t+w*t)/1e6;q.supportTotalBoundaryAreaM2=q.supportExteriorAccessibleAreaM2=q.externalAreaM2;q.supportEnclosedCavityAreaM2=0;}
+ }
+ // Uncut cylindrical stock and pinned catalogue procurement mass are separate
+ // from installed metal/dry mass; never infer a purchase allowance or density.
+ if(['PIPE','EQUIPMENT-SHELL','NOZZLE'].includes(c.type)){
+  const mm=distance(g.ep1,g.ep2),od=positive(g.odMm),wall=positive(g.wallThicknessMm);
+  // A shell-bound neck has a saddle: root-to-face is not a stock blank length.
+  if(mm>0&&od>0&&wall>0&&wall<od/2&&!(c.type==='NOZZLE'&&c.metadata?.shellJoint))q.stockMetalVolumeM3=Math.PI*(od*wall-wall*wall)*mm*1e-9;
+  const perM=positive(a.catalogueWeightKgPerM);
+  if(c.type==='PIPE'&&mm>0&&perM!==null&&a['CATALOGUE-RECORD-ID']&&a['CATALOGUE-REVISION'])q.catalogueProcurementMassKg=perM*mm/1000;
  }
  const fitting=fittingQuantities(c);if(fitting)Object.assign(q,fitting);
  if(c.type==='SUPPORT')q.supportExposedAreaM2=q.externalAreaM2;else q.pipingLateralAreaM2=q.externalAreaM2;

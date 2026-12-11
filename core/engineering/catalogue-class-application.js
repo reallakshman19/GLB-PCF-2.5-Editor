@@ -24,7 +24,8 @@ export function classCatalogueRequests(routes,values,{retain=true}={}){
    const rule=resolveCatalogueNominalAliases(values,q,alias),label=route.id+'/'+e.id;
    if(rule.warnings.length){warnings.push(...rule.warnings.map(w=>label+': '+w));continue;}
    if(!Object.keys(rule.fields).length)continue;
-   if(retain&&(explicitOverride(route,e)||Object.entries(rule.fields).some(([k,v])=>Object.hasOwn(route.specOverrides||{},k)&&!same(route.specOverrides[k],v)))){warnings.push(label+': explicit local override retained');continue;}
+   const distinctManagedBranch=component==='PIPE'&&e.properties?.catalogueClassManaged===true&&e.properties.size!=null&&!same(e.properties.size,route.spec?.size);
+   if(retain&&(explicitOverride(route,e)||!distinctManagedBranch&&Object.entries(rule.fields).some(([k,v])=>Object.hasOwn(route.specOverrides||{},k)&&!same(route.specOverrides[k],v)))){warnings.push(label+': explicit local override retained');continue;}
    if(e.payload?.assemblyId)continue; // resolved as a whole group below
    Object.assign(q,rule.fields);
    // Non-dimensional line context must not become a fabricated identity.

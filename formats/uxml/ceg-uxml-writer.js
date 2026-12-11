@@ -15,6 +15,7 @@ export function cegToUxmlXml(ceg) {
   }
   for(const c of adapter.components){
     const original=ceg.components?.[c.id];
+    if(original?.derived?.engineeringAttributes){c.derived={...c.derived,engineeringAttributes:{...original.derived.engineeringAttributes}};}
     if(original?.derived?.engineeringGeometry){
       // The vendored adapter may carry an older imported Derived envelope.
       // The current canonical geometry, not that source snapshot, owns edits.
