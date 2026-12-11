@@ -2,7 +2,8 @@
 export function solveSparseSpanEquations(rows,fixed,eps){
  const pivots=new Map(),order=[],small=1e-12;
  for(const source of rows){
-  const coeff=new Map(source),rhs0=0;let rhs=rhs0;
+  const coeff=new Map(Array.isArray(source)?source:source.terms),rhs0=Array.isArray(source)?0:source.rhs;let rhs=rhs0;
+  if(!Number.isFinite(rhs))return null;
   function accumulate(k,value){const n=(coeff.get(k)||0)+value;if(Math.abs(n)<=small)coeff.delete(k);else coeff.set(k,n);}
   for(const [k,v] of coeff)if(fixed.has(k)){rhs-=v*fixed.get(k);coeff.delete(k);}
   // Eliminate already-established pivots in their insertion order; only

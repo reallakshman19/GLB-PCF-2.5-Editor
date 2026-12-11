@@ -3,6 +3,7 @@ import {appendRouteRecord} from './route-append-record.js';
 import {replacePipeFitting} from '../core/engineering/replace-pipe-fitting.js';
 import {preserveStation} from '../core/engineering/attachment-station-remap.js';
 import {insertPipeAttachment,extendTeeBranch,removePipeAttachment,resolvePipeAttachment} from '../core/engineering/pipe-attachments.js';
+import {replaceCatalogueAssembly} from '../core/engineering/catalogue-assembly-replacement.js';
 import {removeCatalogueAssembly} from '../core/engineering/catalogue-assembly-removal.js';
 import {insertFlangedAssembly} from '../core/engineering/catalogue-assembly-insertion.js';
 import {routeDependencies} from '../core/engineering/route-dependencies.js';
@@ -53,7 +54,7 @@ export function editTopologyRecord(route,command,lookup=null){
  if(type===CommandTypes.ROUTE_SEGMENT_ADD)return appendRouteRecord(route,command,lookup);
  if(type===CommandTypes.ROUTE_BREAK||type===CommandTypes.ROUTE_SPLIT_SEGMENT)return {route:splitRouteRecord(route,command,lookup)};
  if(type===CommandTypes.ROUTE_REPLACE_SPAN)return replaceSpan(route,command,access);
- if(type===CommandTypes.REPLACE_PIPE_FITTING)return replacePipeFitting(route,p);
+ if(type===CommandTypes.REPLACE_PIPE_FITTING){if(p.assembly)return replaceCatalogueAssembly(route,p);if(access.get('engineering',p.id)?.payload?.assemblyId)return {route,warnings:['Select whole-assembly replacement in the catalogue; member retained']};return replacePipeFitting(route,p);}
  if(type===CommandTypes.INSERT_PIPE_ATTACHMENT){
   const next=cloneAffected(route,access,[p.segmentId]);
   if(p.assembly){const result=insertFlangedAssembly(next,p,access);return {route:result.records?.length?next:route,warnings:result.warnings};}

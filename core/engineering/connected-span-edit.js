@@ -42,17 +42,17 @@ export function prepareConnectedSpanEdit(capture){
  return preparePrescribedSpanEdit({originals,components,connections,localConnections:links,rootId:root.id,prescribed});
 }
 // Shared constrained displacement path for designer span and fitting edits.
-export function preparePrescribedSpanEdit({originals,components=[],connections=[],localConnections=connections,rootId,prescribed}){
- const links=localConnections,records=routeRecords(originals),graph=connectedPortGraph(originals,links,components);
+export function preparePrescribedSpanEdit({originals,components=[],connections=[],localConnections=connections,rootId,prescribed,relative=[],excludeFittings}){
+ const links=localConnections,records=routeRecords(originals),graph=connectedPortGraph(originals,links,components,{excludeFittings});
  const fail=message=>({kind:'network',routes:[],components:[],connections,warnings:[message+'; original geometry retained']});
- const keys=new Set(prescribed.keys()),queue=[...keys];
+ const keys=new Set([...prescribed.keys(),...relative.flatMap(r=>[r.a,r.b])]),queue=[...keys];
  const visit=k=>{if(!keys.has(k)){keys.add(k);queue.push(k);}};
  for(let i=0;i<queue.length;i++){const k=queue[i],[rid,nid]=JSON.parse(k),r=records.get(rid);if(!r||!graph.resolve(k))return fail('Unresolved connected port '+k);const d=routeDependencies(r);
   for(const next of graph.adj.get(k)||[])visit(next);
   for(const sid of d.incident.get(nid)||[]){const s=r.segments[d.segments.get(sid)];visit(key(rid,s.from===nid?s.to:s.from));}
  }
  if(queue.some(k=>graph.resolve(k)?.elevationBasis==='UNRESOLVED'))return fail('Resolve the engineering datum before axis-constrained adjustment');
- const fit=solveAxisSpanDisplacements({keys,graph,records,links,components,rootId,oldId:null,protectedPorts:[],protectedItem,fittingRefs,prescribed});
+ const fit=solveAxisSpanDisplacements({keys,graph,records,links,components,rootId,oldId:null,protectedPorts:[],protectedItem,fittingRefs,prescribed,relative,excludeFittings});
  if(fit.warning)return fail(fit.warning);
  const shifts=fit.shifts,byRoute=new Map();
  for(const [k,d] of shifts){const [rid,nid]=JSON.parse(k);if(!byRoute.has(rid))byRoute.set(rid,new Map());byRoute.get(rid).set(nid,d);}
@@ -63,6 +63,7 @@ export function preparePrescribedSpanEdit({originals,components=[],connections=[
   const ds=byRoute.get(r.id);if(!ds)return r;
   const index=routeDependencies(r),edits=[];
   for(const [i,e] of (r.engineering||[]).entries()){
+   if(excludeFittings?.has(key(r.id,e.id)))continue;
    const ports=Object.values(e.ports||{}),s=r.segments[index.segments.get(e.anchor?.segmentId)],refs=ports.length?ports:s?[s.from,s.to]:[],moves=refs.map(n=>ds.get(n)||zero);
    if(!moves.some(d=>Math.hypot(d.x,d.y,d.z)>eps))continue;
    const d=moves[0];if(protectedItem(e)||moves.some(v=>Math.hypot(v.x-d.x,v.y-d.y,v.z-d.z)>eps)){problem='Rigid or protected attachment '+e.id;continue;}

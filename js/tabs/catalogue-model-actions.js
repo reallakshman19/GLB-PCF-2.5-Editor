@@ -26,6 +26,12 @@ export function catalogueModelActions({getEngine,getSelected,isCadActive,status}
    status((inserted?'Authored outlet and saddle placed. ':'Host unchanged. ')+(c.engine.getState().diagnostics?.networkWarnings||[]).join('; '),'active');return Boolean(next&&inserted);
   },
   async onAssembly(assembly,stationMm,target){
+   if(target.attributes?.['ASSEMBLY-ID']){
+    const engine=getEngine(),model=engine.getState().model,routeId=target.attributes.ROUTE_ID,id=target.attributes.ENGINEERING_ATTACHMENT_ID,assemblyId=target.attributes['ASSEMBLY-ID'];
+    const current=()=>getEngine()===engine&&engine.getState().model===model&&getSelected()?.id===target.id&&!isCadActive();if(!current())throw Error('Selection changed; reopen catalogue');
+    const before=engine.getRoutes().find(r=>r.id===routeId),result=await engine.executePrepared([createCommand(CommandTypes.REPLACE_PIPE_FITTING,{routeId,id,assembly},{source:'catalogue-assembly-replacement'})],{isCurrent:current}),after=engine.getRoutes().find(r=>r.id===routeId),changed=after!==before&&after?.engineering.some(e=>e.payload?.assemblyId===assemblyId)&&engine.getState().diagnostics?.networkWarnings?.some(w=>w.startsWith('Assembly replaced atomically'));
+    status((engine.getState().diagnostics?.networkWarnings||[]).join('; '),'active');return Boolean(result&&changed);
+   }
    const c=context(target),command=createCommand(CommandTypes.INSERT_PIPE_ATTACHMENT,{component:'VALVE',routeId:c.routeId,segmentId:c.segmentId,stationMm,assembly},{source:'catalogue-assembly'});
    command.payload.id=command.id;
    const next=await c.engine.executePrepared([command],{isCurrent:c.current}),route=c.engine.getRoutes().find(r=>r.id===c.routeId);

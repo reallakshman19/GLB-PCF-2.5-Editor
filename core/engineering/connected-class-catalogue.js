@@ -6,6 +6,7 @@ import {createEndpointLinkIndex,endpointLinkClosure} from './endpoint-link-index
 import {routeDependencies} from './route-dependencies.js';
 import {effectivePipeSpecification} from './connected-pipe-specification.js';
 import {reconcileClassPipeEdits} from './class-pipe-reconciliation.js';
+import {prepareCoupledClassFittings} from './coupled-class-fitting.js';
 import {replaceFixedRecords} from '../../editor/fixed-collection-change.js';
 const safeTypes=new Set(['VALVE','FLANGE','TEE','REDUCER']);
 const nominal=v=>String(v??'').trim().toUpperCase().replace(/^DN\s*/,'');
@@ -43,12 +44,17 @@ function classAttempt(capture,assigned,edits,retained){
  const {command,originals,connections}=capture,retain=command.retain!==false,allowed=new Set(assigned.map(r=>r.id)),baseline=new Map(originals.map(r=>[r.id,r])),routes=new Map(baseline),components=new Map((capture.components||[]).map(c=>[c.id,c])),warnings=[],changedComponents=new Map();
  for(const r of assigned){const replacements=[];for(const e of retained.values())if(e.routeId===r.id){const i=r.segments.findIndex(s=>s.id===e.id);if(i>=0)replacements.push([i,e.restore]);}routes.set(r.id,replacements.length?{...r,segments:replaceFixedRecords(r.segments,replacements)}:r);}
  const scoped=edits.filter(e=>allowed.has(e.routeId)&&!retained.has(JSON.stringify([e.routeId,e.id])));
+ const coupledDone=new Set();let coupledAttempted=false;
  for(const edit of [...scoped.filter(e=>e.component==='PIPE'),...scoped.filter(e=>e.component!=='PIPE')]){
-  const r=routes.get(edit.routeId),label=edit.routeId+'/'+edit.id;
+  let r=routes.get(edit.routeId);const label=edit.routeId+'/'+edit.id;
   if(edit.component==='PIPE'){
    const v=applyClassCatalogueEdits(r,[edit],{retain});routes.set(r.id,v.route);warnings.push(...v.warnings);continue;
   }
-  const e=r.engineering?.find(x=>x.id===edit.id);
+  if(!coupledAttempted){coupledAttempted=true;const batch=scoped.filter(v=>v.component!=='PIPE').filter(v=>{const t=routes.get(v.routeId),x=t?.engineering?.find(z=>z.id===v.id);return x&&['VALVE','FLANGE','TEE'].includes(x.type)&&x.type===v.component&&isPinnedCatalogueRow(v.row,x.type)&&!x.payload?.assemblyId&&!x.fixed&&!x.locked&&!x.payload?.fixed&&!x.payload?.locked&&(x.payload?.catalogueRecordId??null)===v.priorRecordId&&(!retain||!explicitOverride(t,x))&&classPortCompatibility([...routes.values()],capture.localConnections??connections,t,x,v.row).compatible;});
+   if(batch.length>1){const fit=prepareCoupledClassFittings({...capture,originals:[...routes.values()],components:[...components.values()]},batch);if(fit.ok){for(const n of fit.routes)routes.set(n.id,n);for(const n of fit.components){components.set(n.id,n);changedComponents.set(n.id,n);}for(const v of batch){coupledDone.add(JSON.stringify([v.routeId,v.id]));const t=routes.get(v.routeId),x=t.engineering.find(z=>z.id===v.id);warnings.push(...classPortCompatibility([...routes.values()],capture.localConnections??connections,t,x,v.row).warnings.map(w=>v.routeId+'/'+v.id+': '+w));}}}
+  }
+  if(coupledDone.has(JSON.stringify([edit.routeId,edit.id])))continue;
+  r=routes.get(edit.routeId);const e=r.engineering?.find(x=>x.id===edit.id);
   if(!e||!safeTypes.has(e.type)||e.type!==edit.component||!isPinnedCatalogueRow(edit.row,e.type)||e.payload?.assemblyId||e.fixed||e.locked||e.payload?.fixed||e.payload?.locked||(e.payload?.catalogueRecordId??null)!==edit.priorRecordId||retain&&explicitOverride(r,e)){
    warnings.push(label+': occurrence, override, assembly or fixed constraint retained');continue;
   }

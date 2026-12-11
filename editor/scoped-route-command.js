@@ -50,7 +50,7 @@ export function mergePreparedRoute(state,capture,prepared,{getPosition}={}){
 
 export function protectFittingCommand(state,c,id=c.payload.routeId){
  const eccentric=c.type===CommandTypes.INSERT_PIPE_ATTACHMENT&&String(c.payload.subtype||'').toUpperCase().includes('ECC');
- const replacement=c.type===CommandTypes.REPLACE_PIPE_FITTING&&c.payload.placementMode&&c.payload.placementMode!=='keep';
+ const replacement=c.type===CommandTypes.REPLACE_PIPE_FITTING&&(c.payload.assembly||c.payload.placementMode&&c.payload.placementMode!=='keep');
  if(!(replacement||eccentric||c.type===CommandTypes.INSERT_PIPE_ATTACHMENT&&c.payload.assembly?.kind==='TERMINAL_BLIND'||c.type===CommandTypes.ROUTE_SEGMENT_ADD&&(c.payload.bend||c.payload.tee)||c.type===CommandTypes.DELETE_PIPE_ATTACHMENT))return c;
  const protectedPorts=new Set(c.payload.protectedPorts||[]);let hasUnboundRouteComponents=!!c.payload.hasUnboundRouteComponents;
  for(const l of connectionRecords(state.model.connections).get(id)||[])for(const r of [l.a,l.b])if(r?.routeId===id)protectedPorts.add(r.nodeId);

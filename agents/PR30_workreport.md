@@ -7,12 +7,12 @@
 | PR | #30 |
 | Branch | work/cat01-catalogue-consolidation |
 | Base | c9b00209fa5c6def49bc827462076b1d564527fa |
-| Current HEAD | CM-A5 candidate based on 00445b3a269c27b3c33dd4eb47cc4e99e05d492a; exact SHA is PR head carrying report |
+| Current HEAD | CM-A7 candidate based on b8dfaf80007d82ec6b0b4ac4af81fc0d2389354e; exact SHA is PR head carrying report |
 | PR status | Draft OPEN |
-| Current stage | CM-A6 — group lifecycle, alternate class placement and external native exchange |
+| Current stage | CM-A7 — coupled fitting constraints and atomic assembly replacement |
 | Last completed stage | CM-A4 — exact 64e78fac Linux and Windows D-drive Chromium raw jobs passed; four workflows successful |
-| Engineering status | CM-A5 quantity and class cases passed on prior heads; native outlet dispatch flaw identified and corrected. Final exact-head runtime and dedicated browser pending |
-| Exact next action | Reconcile exact CM-A6 runtime jobs, finish physical catalogue authority and connected routing; no merge |
+| Engineering status | CM-A6 Linux 942/942 and external 12/12; Windows raw nested summary ambiguity after three actual outlet journeys; CM-A7 production changes authored |
+| Exact next action | Reconcile exact CM-A7 execution, continue branch/loop constraints and mounted catalogue journeys; no merge |
 ### Handover in 60 seconds
 Owner authorized CM-A5 and continued IR updates. Base CM-A4 64e78fac both raw Linux and Windows successful. Six source-supported assembly patterns now authored, analytic radial quantity partition implemented and class replay preserves compatible pipe source. Prior CM-A5 terminal reopen failed negative zero clock, corrected. Native DXF OLET omission found in 11198c7 runtime and fixed in canonical export dispatch, dedicated six UI and six native browser journeys added; exact execution pending. Highest risk: actual source flange bore/bolt holes incomplete and class/assembly physical interoperability. Next: read raw exact jobs, then finish branch/assembly operational and native closure; no merge. Historical handovers below.
 
@@ -572,3 +572,6 @@ Starting exact e143510d81a863ddf4c1add9179c018f5a2f4434: 935/935 Linux Node test
 
 ### CM-A6 source-authority and direct route tranche
 Optional explicit missing flange bore, bolt hole, hub dimensions in joint inspector; only absent source values filled, recorded as catalogueOverrides and never falsely source-backed. Existing bolt clock controls extended to mated flanges. Direct catalogue multi-point XYZ route authoring uses pinned pipe source and explicitly selected exact 45/90 source elbow, existing scoped command and tangent-trim kernel; unresolved corner retained with warning (no inferred radius). Three route orientation cases and source/override assertions added. Prior head 28b6684 focused Linux step passed. Exact final candidate CI pending. No merge.
+
+## CM-A7 first tranche — coupled affine fitting geometry and atomic whole-assembly replacement
+Base b8dfaf80007d82ec6b0b4ac4af81fc0d2389354e exact Linux 942/942 and 12/12 external DXF rewrite/reopen; raw Windows 149723608607 failed after three actual outlet UI/native journeys at strict nested blind summary (two matching descendants), despite aggregate success. Correct specific summary locator; actual multiline waypoint parsing bug (literal backslash-n) fixed. Extend existing sparse equations with affine RHS, shared axis solver with relative port displacement constraints and multiple fitting exclusions. Simultaneous VALVE/FLANGE/TEE changes use original physical run/branch directions; all target source definitions committed only after coupled physical fit. Existing sequential fallback retained for unsupported/infeasible coupled requests; no global inequality optimum claimed. Whole assembly replacement reuses heal and reinsert on isolated draft, original group ID and centre/backface, same terminal topology, retain original on incompatible/fixed/linked boundary. Actual catalogue selection supports selected assembly; known source dimensions retained. Five targeted test cases authored (three real linked two-route networks, affine loop/fixed contradictions, six assembly replacements, incompatible original retention and copy/reopen). Exact CI pending. No merge; frozen Stage 1 unchanged; Stage 2 after execution.
