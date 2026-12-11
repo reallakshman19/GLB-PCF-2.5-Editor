@@ -1,5 +1,5 @@
 import {resolveClassAssemblies} from './class-assembly-resolution.js';
-import {resolveCatalogueClassRule} from './catalogue-class-rules.js';
+import {resolveCatalogueNominalAliases} from './catalogue-class-rules.js';
 import {isPinnedCatalogueRow,catalogueOccurrencePayload,applyCataloguePipeRow} from './catalogue-authoring.js';
 import {replacePipeFitting} from './replace-pipe-fitting.js';
 const supported=new Set(['VALVE','FLANGE','TEE','REDUCER']);
@@ -20,7 +20,8 @@ export function classCatalogueRequests(routes,values,{retain=true}={}){
   for(const [component,e] of entities){
    const prior={...route.spec,...e.payload,...e.properties},size=prior.size??values.size;
    const q={component,size,subtype:prior.subtype,schedule:prior.schedule,smallSchedule:prior.smallSchedule,rating:prior.rating,facing:prior.facing,endType:prior.endType,materialGrade:prior.materialGrade,branchSize:prior.branchSize,angle:prior.angle};
-   const rule=resolveCatalogueClassRule(values,q),label=route.id+'/'+e.id;
+   const alias=component==='PIPE'?(e.properties?.custom?.['CATALOGUE-RECORD-ID']?e.properties.catalogueNominalNps:(!e.properties?.size||e.properties.size===route.spec?.size)?route.spec?.catalogueNominalNps:null):e.payload?.catalogueNominalNps;
+   const rule=resolveCatalogueNominalAliases(values,q,alias),label=route.id+'/'+e.id;
    if(rule.warnings.length){warnings.push(...rule.warnings.map(w=>label+': '+w));continue;}
    if(!Object.keys(rule.fields).length)continue;
    if(retain&&(explicitOverride(route,e)||Object.entries(rule.fields).some(([k,v])=>Object.hasOwn(route.specOverrides||{},k)&&!same(route.specOverrides[k],v)))){warnings.push(label+': explicit local override retained');continue;}

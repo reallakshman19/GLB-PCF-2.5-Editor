@@ -1,5 +1,5 @@
 import {lafeaLocalPipe} from './lafea-local-pipe.js';
-import {deriveRadialEquipmentJoint,finitePoint,vectorSub,vectorDot,vectorCross,vectorScale,vectorNorm} from '../../core/engineering/equipment-joint-projection.js';
+import {deriveRadialEquipmentJoint,nonoverlappingEquipmentJoints,finitePoint,vectorSub,vectorDot,vectorCross,vectorScale,vectorNorm} from '../../core/engineering/equipment-joint-projection.js';
 
 // Native LAFEA Local modeller document contract (PR63 df1bd90a). Geometry is
 // authored in a host-local frame; only completed bodies are placed in world XYZ.
@@ -60,9 +60,10 @@ export function buildLafeaModel({model,revision,selectedId,scope}){
   const path=feature(prefix+':axis','line-path',{length:L});
   const host=feature(prefix+':host','sweep-annulus',{},[section,path]);let opened=host;
   const nozzles=records.filter(c=>c.type==='NOZZLE'&&c.metadata?.shellJoint?.shellId===shell.id);
+  const candidates=nozzles.map(n=>deriveRadialEquipmentJoint(shell,n)),accepted=new Map(nonoverlappingEquipmentJoints(candidates).map(j=>[j.nozzleId,j]));
   for(const n of nozzles){
-   const j=deriveRadialEquipmentJoint(shell,n),ng=n.geometry??{};
-   if(!j){warnings.push(n.id+': unresolved physical joint; nozzle and bore not fabricated.');continue;}
+   const j=accepted.get(n.id),ng=n.geometry??{};
+   if(!j){warnings.push(n.id+': unresolved physical joint or interacting opening; nozzle and bore not fabricated.');continue;}
    const root=local(ng.ep1,o,b),face=local(ng.ep2,o,b),v=vectorSub(face,root),rise=vectorNorm(v),d=unit(v),r=ng.odMm/2;
    const depth=penetrationStart(root,d,r,I,L);
    if(depth===null){warnings.push(n.id+': no conservative inward construction plane; nozzle and bore unresolved.');continue;}

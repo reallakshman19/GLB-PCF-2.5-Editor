@@ -15,13 +15,13 @@ export function catalogueOccurrencePayload(row){
 export function pipeCatalogueProperties(prior,row,{classManaged=false}={}){
  if(!isPinnedCatalogueRow(row,'PIPE')||!row.size||!row.schedule)throw Error('Choose an identified source pipe and schedule');
  const next={...prior,custom:{...prior?.custom}};
- for(const key of ['odMm','OD_MM','OUTSIDE-DIAMETER','wallThicknessMm','size','schedule','materialGrade','catalogueWeightKgPerM','CATALOGUE-RECORD-ID','CATALOGUE-SOURCE','CATALOGUE-VERSION','CATALOGUE-REVISION','CATALOGUE-FIELD-SOURCES','CATALOGUE-OVERRIDES']){
+ for(const key of ['odMm','OD_MM','OUTSIDE-DIAMETER','wallThicknessMm','size','schedule','materialGrade','catalogueWeightKgPerM','catalogueNominalNps','CATALOGUE-RECORD-ID','CATALOGUE-SOURCE','CATALOGUE-VERSION','CATALOGUE-REVISION','CATALOGUE-FIELD-SOURCES','CATALOGUE-OVERRIDES']){
   delete next[key];delete next.custom[key];
  }
  // Explicit missing dimensions suppress inherited physical authority.
  Object.assign(next,{size:row.size,schedule:row.schedule,odMm:positive(row.odMm)?row.odMm:null,
   wallThicknessMm:positive(row.wallThicknessMm)&&positive(row.odMm)&&row.wallThicknessMm<row.odMm/2?row.wallThicknessMm:null,
-  catalogueClassManaged:classManaged});
+  catalogueClassManaged:classManaged,...(row.nominalNps?{catalogueNominalNps:row.nominalNps}:{})});
  if(row.materialGrade&&row.fieldSources?.materialGrade)next.materialGrade=row.materialGrade;
  Object.assign(next.custom,{'CATALOGUE-RECORD-ID':row.id,'CATALOGUE-SOURCE':row.source,'CATALOGUE-VERSION':row.datasetVersion||'',
   'CATALOGUE-REVISION':row.revision,'CATALOGUE-FIELD-SOURCES':JSON.stringify(row.fieldSources||{})});

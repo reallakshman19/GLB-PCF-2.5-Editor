@@ -42,3 +42,16 @@ export function applyCatalogueClassRule(spec,query,explicit={}){
  }
  return {fields,warnings};
 }
+
+// Aliases are supplied only from pinned catalogue authority, never an inferred DN/NPS conversion.
+// Conflicting equivalent-size rules require explicit selection rather than silent precedence.
+export function resolveCatalogueNominalAliases(spec,query,nominalNps){
+ const base=resolveCatalogueClassRule(spec,query);
+ if(!canonicalNps(nominalNps)||classNominal(query.size).startsWith('NPS '))return base;
+ const alternate=resolveCatalogueClassRule(spec,{...query,size:'NPS '+nominalNps}),fields={...base.fields},warnings=[...base.warnings,...alternate.warnings];
+ for(const [key,value] of Object.entries(alternate.fields)){
+  if(Object.hasOwn(fields,key)&&fields[key]!==value){delete fields[key];warnings.push('Conflicting DN/NPS class rules for '+key+'; choose explicitly');}
+  else fields[key]=value;
+ }
+ return {fields,warnings:[...new Set(warnings)]};
+}
