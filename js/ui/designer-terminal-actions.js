@@ -2,8 +2,8 @@ import {createLatestPreviewQueue} from './latest-preview-queue.js';
 import {appendNozzleAuthoring,appendEquipmentShellAuthoring} from './designer-nozzle-authoring.js';
 import {physicalTerminalPreview,renderTerminalPreview} from './designer-terminal-preview.js';
 import {authoredNozzleFrame} from '../../core/engineering/authored-nozzle.js';
-import {planTerminalRoute,terminalFrame,terminalRouteClassPlan,describeTerminalPlan} from '../../core/engineering/terminal-route-plan.js';
-import {catalogueBendFromResolution} from '../../hud/catalogue-corner.js';
+import {planTerminalRoute,terminalFrame,describeTerminalPlan} from '../../core/engineering/terminal-route-plan.js';
+import {resolveTerminalCatalogueBends} from '../../core/engineering/terminal-catalogue-resolution.js';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const option=(value,label)=>{const n=el('option',label);n.value=value;return n;};
 const button=(label,action)=>{const b=el('button',label);b.type='button';b.onclick=action;return b;};
@@ -34,14 +34,12 @@ export function appendDesignerTerminalActions(root,t,engine,{isCurrent,onChange,
  appendEquipmentShellAuthoring(detail,engine,{isCurrent,onCreated:c=>{status.textContent='Open shell '+c.label+' authored; nozzle location remains explicit';onChange();},onError:message=>{status.textContent=message;}});
  const angle=field(detail,'Parallel offset angle',el('select'));angle.append(option('','Choose angle'),option('45','45°'),option('90','90°'));
  const lead=field(detail,'Inlet lead (mm; blank = no lead)',el('input'));lead.type='number';lead.min='0';lead.step='any';
- const defaults=engine.getProjectDefaults?.()||{},subtype=field(detail,'Elbow subtype',el('input')),endType=field(detail,'Elbow end type',el('input'));subtype.value=defaults.elbowSubtype??'';endType.value=defaults.elbowEndType??'';
+ const defaults=engine.getProjectDefaults?.()||{},subtype=field(detail,'Elbow subtype',el('input')),endType=field(detail,'Elbow end type',el('input'));const classRules=t.route.specBase?.catalogueRules??t.route.spec?.catalogueRules??[];subtype.value=classRules.some(r=>r.component==='ELBOW')?'':defaults.elbowSubtype??'';endType.value=classRules.some(r=>r.component==='ELBOW')?'':defaults.elbowEndType??'';
  for(const c of [from,search,dest,angle,lead,subtype,endType])c.addEventListener('input',invalidate);
  const describe=()=>{const b=dest.value===''?null:candidates[Number(dest.value)];if(!b)throw Error('Select an explicit destination terminal');return {type:'routeToPort',routeId:t.routeId,a:ref(),...(b.nozzleId?{nozzleId:b.nozzleId}:{b}),offsetAngle:angle.value,leadMm:lead.value};};
  async function preview(){
   const ticket=++generation,model=currentModel();prepared=null;previewBox.replaceChildren();
-  try{const command=describe(),plan=planTerminalRoute(model,command),classPlan=terminalRouteClassPlan(plan,{subtype:subtype.value,endType:endType.value}),queries=classPlan.queries,bends={};
-   if(queries.length)await prepareCatalogue?.('ELBOW');
-   for(const q of queries)bends[q.angle]=catalogueBendFromResolution(q,resolveComponent?.(q));
+  try{const command=describe(),plan=planTerminalRoute(model,command),classPlan=await resolveTerminalCatalogueBends(plan,{subtype:subtype.value,endType:endType.value},{prepare:c=>prepareCatalogue?.(c),resolveComponent:q=>resolveComponent?.(q)}),{queries,bends}=classPlan;
    if(ticket!==generation||!isCurrent()||currentModel()!==model)return;
    const missing=queries.filter(q=>!bends[q.angle]?.source),takeouts=queries.map(q=>bends[q.angle]?.source?.centerToEnd).filter(Number.isFinite);
    status.textContent=describeTerminalPlan(plan)+(takeouts.length?' · source takeout(s) '+takeouts.join(', ')+' mm':'')+(missing.length?' · Exact elbow unresolved; revise catalogue selection':'')+([...plan.warnings,...classPlan.warnings].length?' · '+[...plan.warnings,...classPlan.warnings].join('; '):'');

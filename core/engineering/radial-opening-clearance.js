@@ -5,8 +5,8 @@ function sectionRelation(R,r1,r2,angle,dz){
  const a=Math.asin(r1/R),b=Math.asin(r2/R),lo=Math.max(-a,angle-b),hi=Math.min(a,angle+b);
  if(lo>hi+eps||dz>r1+r2+eps)return 'SEPARATE';
  const width=(r,t)=>Math.sqrt(Math.max(0,r*r-R*R*Math.sin(t)**2)),distance=(x,l,h)=>x<l?l-x:x>h?x-h:0;
- const pending=[[lo,hi,0]];let unresolved=false;
- while(pending.length){const [l,h,depth]=pending.pop(),m=(l+h)/2,upper=width(r1,distance(0,l,h))+width(r2,distance(angle,l,h)),actual=width(r1,m)+width(r2,m-angle);
+ const pending=[[lo,hi,0]];let unresolved=false,work=0;
+ while(pending.length){if(++work>4096)return 'CONTACT_OR_UNRESOLVED';const [l,h,depth]=pending.pop(),m=(l+h)/2,upper=width(r1,distance(0,l,h))+width(r2,distance(angle,l,h)),actual=width(r1,m)+width(r2,m-angle);
   if(upper<dz-eps)continue;
   if(actual>dz+eps)return 'OVERLAP';
   if(depth>=20||h-l<1e-10){unresolved=true;continue;}

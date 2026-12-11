@@ -54,7 +54,7 @@ export function equipmentOpeningConflicts(candidates){
  const rows=candidates.filter(Boolean),conflicts=[];for(const band of equipmentBands(rows))for(let i=0;i<band.joints.length;i++)for(let k=i+1;k<band.joints.length;k++){const a=band.joints[i],b=band.joints[k];if(angularConflict(a,b))conflicts.push({a:a.nozzleId,b:b.nozzleId,...radialOpeningRelation(a,b)});}return conflicts;
 }
 export function nonoverlappingEquipmentJoints(candidates){
- const rows=candidates.filter(Boolean),bad=new Set();for(const c of equipmentOpeningConflicts(rows)){bad.add(c.a);bad.add(c.b);}
+ const rows=candidates.filter(Boolean),bad=new Set();for(const band of equipmentBands(rows))for(let i=0;i<band.joints.length;i++)for(let k=i+1;k<band.joints.length;k++){const a=band.joints[i],b=band.joints[k];if(angularConflict(a,b)){bad.add(a.nozzleId);bad.add(b.nozzleId);}}
  // A band can be tessellated exactly when its angular trim windows are disjoint.
  return rows.filter(j=>!bad.has(j.nozzleId)).sort((a,b)=>a.stationMm-b.stationMm||a.nozzleId.localeCompare(b.nozzleId));
 }
