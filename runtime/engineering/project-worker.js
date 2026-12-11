@@ -15,8 +15,12 @@ self.onmessage=({data:m})=>{
     if(m.type==='persistPacket'){staged.transfer.accept(m.packet);result={accepted:true};}
     else{const transfer=staged.transfer;staged=null;result=await persistProjectDelta(await db(),transfer.finish());}
    }
-   else if(m.type==='list')result=await listProjects(await db());
-   else if(m.type==='load')result=await loadProject(await db(),m.projectId);
+   else if(m.type==='list'||m.type==='load'){
+    // Short-lived reader connection; do not retain a database handle across
+    // project switches, page reload or cancelled read requests.
+    const reader=m.readOnly?await openProjectDb():await db();
+    try{result=m.type==='list'?await listProjects(reader):await loadProject(reader,m.projectId);}finally{if(m.readOnly)reader.close();}
+   }
    else if(m.type==='export'){const {serializeEngineeringExport}=await import('../../formats/engineering/export-snapshot.js');result=serializeEngineeringExport(m.kind,m.snapshot);}
    else if(m.type==='parse')result=parseProject(m.text);
    else if(m.type==='serialize')result=serializeProject(m.project,m.options);

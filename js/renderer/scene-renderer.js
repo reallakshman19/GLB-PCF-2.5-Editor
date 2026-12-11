@@ -5,6 +5,7 @@ import {pipeBatchOptions,pipeLineOptions} from './engineering-insulation.js';
 import {LiveFittingGeometry} from './live-fitting-geometry.js';
 import {GlbReferenceScene} from './glb-reference-scene.js';
 import {EngineeringCameraRevision} from './engineering-camera-revision.js';
+import {DraftPickIndex} from './engineering-draft-pick-index.js';
 import {pickSceneComponent} from './engineering-scene-picking.js';
 import {EngineeringLineBatches} from './engineering-line-batches.js';
 import {EngineeringPipeBatches} from './engineering-pipe-batches.js';
@@ -71,7 +72,7 @@ export class SceneRenderer {
     this._grid = new CadGridBuilder(THREE);
     this._snapOverlay = new CadSnapOverlay(THREE);
     this._scene.add(this._meshGroup, this._labelGroup, this._symbolGroup, this._previewGroup, this._grid.group, this._snapOverlay.group);
-    this._compIndex = new Map(); this._componentRoots=new ComponentRootIndex();this._componentRoots.overview=new FittingOverview(this._scene);this._glbReference=new GlbReferenceScene(this); this._pipeBatches=new EngineeringLineBatches(this._meshGroup,'draft2d');
+    this._compIndex = new Map(); this._componentRoots=new ComponentRootIndex();this._componentRoots.draftPick=new DraftPickIndex();this._componentRoots.overview=new FittingOverview(this._scene);this._glbReference=new GlbReferenceScene(this); this._pipeBatches=new EngineeringLineBatches(this._meshGroup,'draft2d');
     this._meshIndex = new Map();
     this._highlighter = new SceneSelectionHighlighter();
     this._hoverHighlighter = new SceneSelectionHighlighter(0x38bdf8, 0x164e63);
@@ -178,7 +179,7 @@ export class SceneRenderer {
     }
     const changed = removed > 0 || updatedCount > 0 || addedCount > 0;
     if(changed&&this._activeHeatmapField!=='none'&&this._pipeBatches.size)this._pipeBatches.setHeatmap(this._activeHeatmapField,this._lastComponents);
-    if(changed&&this._selectedEntityIds?.length){const ids=new Set(this._selectedEntityIds);if(updated.some(c=>ids.has(c.id))||added.some(c=>ids.has(c.id))||removedIds.some(id=>ids.has(id)))this.highlightEntityIds(this._selectedEntityIds.filter(id=>!removedIds.includes(id)));}
+    if(changed&&this._selectedEntityIds?.length){const ids=new Set(this._selectedEntityIds);if(updated.some(c=>ids.has(c.id))||added.some(c=>ids.has(c.id))||removedIds.some(id=>ids.has(id))){const removedSet=new Set(removedIds);this.highlightEntityIds(this._selectedEntityIds.filter(id=>!removedSet.has(id)));}}
     if (changed && options.autoFit) this.fitAll();
     return { added: addedCount, updated: updatedCount, removed, changed };
   }
@@ -321,7 +322,7 @@ export class SceneRenderer {
   clearReferenceGLB(){this._glbReference.clear();}
   clear({keepReference=false}={}) {
     this._liveFittings?.clear();
-    if(keepReference)this._glbReference.detach();else this._glbReference.clear();
+    if(keepReference)this._glbReference.detach();else{this._glbReference.clear();this._lastComponents=null;this._lastDomain=null;this._lastCadModel=null;}
     this._renderDirty=true;this._lastHudPreviewState=null;this._pipeBatches.clear();this._hoverHighlighter?.clear();
     this._highlighter?.clear();this._labelPublication.clear(root=>this._disposeObjectTree(root));
     [this._meshGroup, this._labelGroup, this._symbolGroup, this._previewGroup].forEach((group) => {

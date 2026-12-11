@@ -1,3 +1,4 @@
+import {elevationSummary} from '../editor/route-elevation.js';
 import {segmentFrame} from '../core/engineering/pipe-attachments.js';
 import {resolveInsertContext} from './hud-component-insert.js';
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
@@ -11,6 +12,7 @@ export function selectInsertionCandidate(ctx,hit,shellApi){
   size:spec.size||ctx.size,rating:spec.rating||ctx.rating,schedule:spec.schedule||'',pipingClass:spec.pipingClass||'',insulation:spec.insulation||''};
  if(['size','rating','schedule'].some(k=>next[k]!==ctx[k])){next.manualFields={};next.provenance='default';}
  const resolved=resolveInsertContext(next,shellApi,{preserveManual:true}).insertContext;
+ const datum=elevationSummary(f.a,f.b);if(datum)resolved.warnings=[...(resolved.warnings||[]),datum];
  if(hit.elevationAmbiguous)resolved.warnings=[...(resolved.warnings||[]),'Riser: choose station or elevation'];
  return resolved;
 }
@@ -23,10 +25,13 @@ export function selectInsertionField(ctx,field,value,shellApi){
  const route=shellApi.getRouteEngine()?.getRoutes().find(r=>r.id===ctx.routeId),f=route&&segmentFrame(route,ctx.segmentId);
  if(!f)return {...ctx,[field]:value};
  const numeric=String(value).trim()===''?NaN:Number(value);
- if(!Number.isFinite(numeric))return {...ctx,[field]:value};
+ const warnings=(ctx.warnings||[]).filter(w=>!w.startsWith('Requested station/elevation')),reject=message=>({...ctx,[field]:value,stationMm:ctx.stationMm,warnings:[...warnings,'Requested station/elevation '+message]});
+ if(!Number.isFinite(numeric))return reject('must be a finite number; retained last valid station');
+ if(field==='elevationMm'&&elevationSummary(f.a,f.b))return reject('has unresolved engineering datum; use station or resolve endpoints');
+ if(field==='elevationMm'&&Math.abs(f.axis.z)<=1e-9&&Math.abs(numeric-f.a.z)>1e-6)return reject('does not match horizontal pipe elevation; retained last valid station');
  const station=field==='elevationMm'?(Math.abs(f.axis.z)>1e-9?(numeric-f.a.z)/f.axis.z:ctx.stationMm):numeric;
- if(!Number.isFinite(station)||station<0||station>f.length)return {...ctx,[field]:value,stationMm:station,warnings:['Requested station/elevation outside selected pipe']};
- return {...ctx,stationMm:station,elevationMm:undefined,point:{x:f.a.x+f.axis.x*station,y:f.a.y+f.axis.y*station,z:f.a.z+f.axis.z*station},warnings:(ctx.warnings||[]).filter(w=>!w.startsWith('Requested station'))};
+ if(!Number.isFinite(station)||station<0||station>f.length)return reject('outside selected pipe; retained last valid station');
+ return {...ctx,stationMm:station,elevationMm:undefined,point:{x:f.a.x+f.axis.x*station,y:f.a.y+f.axis.y*station,z:f.a.z+f.axis.z*station},warnings};
 }
 export async function resolveElevationStack(shellApi,worldPt,preferred){
  let result,timer;

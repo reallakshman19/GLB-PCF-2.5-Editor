@@ -8,7 +8,7 @@ const aliases={odMm:['odMm','OD_MM','OUTSIDE-DIAMETER'],wallThicknessMm:['wallTh
 const explicit=(p,k)=>aliases[k].some(a=>own(p,a)||own(p?.custom,a));
 const pipe=s=>s&&(!s.kind||s.kind==='PIPE');
 const key=(r,n)=>JSON.stringify([r,n]);
-function effective(route,segment){
+export function effectivePipeSpecification(route,segment){
  const p=segment.properties||{},values={...route.spec,...p,custom:{...route.spec?.custom,...p.custom}};
  const changed=['size','schedule'].some(k=>own(p,k)&&p[k]!==route.spec?.[k]);
  for(const k of ['odMm','wallThicknessMm'])if(changed&&!explicit(p,k))values[k]=null;
@@ -20,18 +20,19 @@ function effective(route,segment){
  return {size:values.size??null,schedule:values.schedule??null,odMm:physical.odMm??null,wallThicknessMm:physical.wallThicknessMm??null};
 }
 function clearAliases(p,k){for(const a of aliases[k]){delete p[a];if(p.custom)delete p.custom[a];}}
+export function writePipeSpecification(segment,values){const properties={...segment.properties,custom:{...segment.properties?.custom}};for(const k of fields){clearAliases(properties,k);if(values[k]!==undefined)properties[k]=values[k];}return {...segment,properties};}
 // Traverse pipes and explicit endpoint links, not fitting port closures.
 // No implicit connection by proximity and no fabricated catalog dimensions.
 export function propagatePipeSpecification({command,originals,connections}){
  const records=routeRecords(originals),root=records.get(command.routeId),idx=root&&routeDependencies(root),source=root?.segments[idx.segments.get(command.segmentId)];
  if(!pipe(source))throw Error('Choose an authored pipe span');
- const values=effective(root,source),warnings=[],seenSegments=new Set(),seenNodes=new Set(),queue=[],edits=new Map(),links=connectionRecords(connections);
+ const values=effectivePipeSpecification(root,source),warnings=[],seenSegments=new Set(),seenNodes=new Set(),queue=[],edits=new Map(),links=connectionRecords(connections);
  if(values.odMm===null||values.wallThicknessMm===null)warnings.push('Source OD or wall thickness missing; unresolved dimensions are not invented');
  function enqueue(r,n){const k=key(r,n);if(!seenNodes.has(k)){seenNodes.add(k);queue.push([r,n]);}}
  function visit(r,s){
   const id=key(r.id,s.id);if(seenSegments.has(id)||!pipe(s))return;seenSegments.add(id);
-  const old=effective(r,s),p=s.properties||{};
-  if(s!==source&&command.overwriteLocal!==true&&fields.some(k=>explicit(p,k)&&old[k]!==values[k])){
+  const old=effectivePipeSpecification(r,s),p=s.properties||{};
+  if(s!==source&&command.overwriteLocal!==true&&fields.some(k=>command.replaceFrom?old[k]!==null&&old[k]!==values[k]&&old[k]!==command.replaceFrom[k]:explicit(p,k)&&old[k]!==values[k])){
    warnings.push('Explicit pipe specification retained at '+r.id+'/'+s.id+'; propagation stopped on this span');return;
   }
   if(s!==source){

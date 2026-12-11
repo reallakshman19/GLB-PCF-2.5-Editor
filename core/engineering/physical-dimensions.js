@@ -1,5 +1,6 @@
+import {validEquipmentJoint,validEquipmentJoints} from './equipment-joint-projection.js';
 import {derivedMeshRecord} from './derived-solid.js';
-export const PHYSICAL_DIMENSION_FIELDS=Object.freeze(['flangeOdMm','flangeThicknessMm','flangeBoreMm','faceToFaceMm','branchOdMm','wallThicknessMm','branchWallThicknessMm','reducerSmallOdMm','reducerSmallWallThicknessMm','flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm','flangeBoltCircleMm','flangeBoltHoleMm','flangeBoltCount','valveBodyOdMm','valveBoreMm','valveEndOdMm','valveBodyLengthMm','valveEndLengthMm','supportPlateLengthMm','supportPlateWidthMm','supportPlateThicknessMm','supportUnionMaxWork','supportUnionToleranceUm']);
+export const PHYSICAL_DIMENSION_FIELDS=Object.freeze(['lineBlankOdMm','lineBlankBoreMm','lineBlankThicknessMm','lineBlankCentreMm','lineBlankWebWidthMm','lineBlankWebThicknessMm','oletHeightMm','oletOdMm','oletHoleMm','oletBoreMm','oletSocketDepthMm','oletSocketBoreMm','gasketOdMm','gasketBoreMm','gasketThicknessMm','flangeOdMm','flangeThicknessMm','flangeBoreMm','faceToFaceMm','branchOdMm','wallThicknessMm','branchWallThicknessMm','reducerSmallOdMm','reducerSmallWallThicknessMm','flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm','flangeBoltCircleMm','flangeBoltHoleMm','flangeBoltCount','valveBodyOdMm','valveBoreMm','valveEndOdMm','valveBodyLengthMm','valveEndLengthMm','supportPlateLengthMm','supportPlateWidthMm','supportPlateThicknessMm','supportUnionMaxWork','supportUnionToleranceUm']);
 const own=(o,k)=>Object.hasOwn(o||{},k);
 const positive=v=>{const n=Number(v);return Number.isFinite(n)&&n>0?n:null;};
 export function explicitOutsideDiameter(values={}){
@@ -16,6 +17,8 @@ export function physicalGeometryFields(values={}){
  for(const key of PHYSICAL_DIMENSION_FIELDS){
   const value=positive(own(values,key)&&values[key]===null?null:values[key]??values.custom?.[key]);if(value!==null)out[key]=value;
  }
+ if(['EP1','EP2'].includes(values.flangeMatingFace))out.flangeMatingFace=values.flangeMatingFace;
+ const blankClock=values.lineBlankClockDeg??values.custom?.lineBlankClockDeg;if(blankClock!==null&&blankClock!==undefined&&blankClock!==''&&Number.isFinite(Number(blankClock)))out.lineBlankClockDeg=Number(blankClock);
  const clock=values.flangeBoltClockDeg??values.custom?.flangeBoltClockDeg;if(clock!==null&&clock!==undefined&&clock!==''&&Number.isFinite(Number(clock)))out.flangeBoltClockDeg=Number(clock);
  for(const k of ['supportPlateOffsetMm','supportPlateAzimuthDeg']){const v=own(values,k)?values[k]:values.custom?.[k];if(v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v)))out[k]=Number(v);}
  const supportProfile=own(values,'supportProfile')?values.supportProfile:values.custom?.supportProfile;
@@ -29,6 +32,7 @@ export function physicalGeometryFields(values={}){
  for(const key of ['valveSections','valveTrimSections']){const sections=own(values,key)?values[key]:values.custom?.[key];if(typeof sections==='string'&&sections.trim())out[key]=sections;}
  const valveClock=own(values,'valveSectionClockDeg')?values.valveSectionClockDeg:values.custom?.valveSectionClockDeg;if(valveClock!==null&&valveClock!==undefined&&valveClock!==''&&Number.isFinite(Number(valveClock)))out.valveSectionClockDeg=Number(valveClock);
  for(const key of ['reducerAxis','fittingRadialReference','supportPlateNormal','supportPlateLengthDirection']){const axis=own(values,key)?values[key]:values.custom?.[key];if(axis&&[axis.x,axis.y,axis.z].every(Number.isFinite)&&Math.hypot(axis.x,axis.y,axis.z)>0)out[key]={x:axis.x,y:axis.y,z:axis.z};}
+ const joint=validEquipmentJoint(values.equipmentJoint),joints=validEquipmentJoints(values.equipmentJoints);if(joints?.length>1)out.equipmentJoints=joints;else if(joint||joints?.length===1)out.equipmentJoint=joint||joints[0];
  const solid=derivedMeshRecord(values.solidMesh);if(solid)out.solidMesh=solid;
  return out;
 }

@@ -1,3 +1,4 @@
+import {radialEquipmentWallBuffers} from '../../geometry/radial-equipment-wall.js';
 import {derivedMeshRecord} from '../../core/engineering/derived-solid.js';
 import {componentOutsideDiameter,pipeInnerRatio} from '../../core/engineering/physical-dimensions.js';
 import {componentWallBuffers,workerGeometryType,taperedWallBuffers} from '../../geometry/annular-wall-kernel.js';
@@ -32,7 +33,11 @@ export function physicalDxfMesh(component,graph,policy){
  }
  if(!finite(g.ep1)||!finite(g.ep2))return null;
  const o=g.ep1,copy={...c,geometry:local(g,o)};
- if(c.type==='PIPE'){
+ const declared=component.derived?.engineeringGeometry;
+ if(['PIPE','OLET'].includes(c.type)&&(declared?.equipmentJoint||declared?.equipmentJoints)&&!(g.equipmentJoint||g.equipmentJoints))return null;
+ if(c.type==='OLET'&&(g.equipmentJoint||g.equipmentJoints))return fromBuffers(radialEquipmentWallBuffers(c,Math.max(8,policy.exportDxfPipeRadialSegments)),o);
+ if(['PIPE','NOZZLE','EQUIPMENT-SHELL'].includes(c.type)){
+  if(g.equipmentJoint||g.equipmentJoints){const joint=radialEquipmentWallBuffers(c,Math.max(8,policy.exportDxfPipeRadialSegments));return joint?fromBuffers(joint,o):null;}
   const od=componentOutsideDiameter(c),ratio=pipeInnerRatio(c);if(od===null||ratio===null)return null;
   const r=od*.0005,b=taperedWallBuffers(scene(copy.geometry.ep1),scene(copy.geometry.ep2),r,r*ratio,r,r*ratio,policy.exportDxfPipeRadialSegments);
   return fromBuffers(b,o);
@@ -41,8 +46,9 @@ export function physicalDxfMesh(component,graph,policy){
 }
 export function wantsPhysicalDxfMesh(c,policy){
  if(c.type==='DERIVED-SOLID')return true;
- if(c.type==='PIPE')return policy.exportDxfPipeMeshes===1;
- return policy.exportDxfFittingMeshes===1&&(c.type==='SUPPORT'||workerGeometryType(c));
+ if(['PIPE','NOZZLE','EQUIPMENT-SHELL'].includes(c.type))return policy.exportDxfPipeMeshes===1;
+ // The export dispatcher receives canonical graph records, not renderer components.
+ return policy.exportDxfFittingMeshes===1&&(c.type==='SUPPORT'||c.type==='OLET'||workerGeometryType(c));
 }
 export function appendDxfMesh(lines,mesh,layer){
  const {vertices,indices}=mesh,faces=[],edges=new Map();

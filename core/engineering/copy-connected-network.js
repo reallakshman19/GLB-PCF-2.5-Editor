@@ -9,10 +9,11 @@ export function copyConnectedNetwork(capture){
  const key=(map,id,prefix)=>{if(id==null)return id;if(!map.has(id))map.set(id,uid(prefix));return map.get(id);};
  const node=(m,id)=>key(m.nodes,id,'node'),segment=(m,id)=>key(m.segments,id,'segment');
  const ref=r=>{const m=maps.get(r?.routeId);return m?{...r,routeId:m.id,nodeId:node(m,r.nodeId)}:null;};
- const warnings=[];
+ const warnings=[],assemblyIds=new Map();
  function remapPayload(p,m,id){
   if(!p||typeof p!=='object')return;
   if(Object.hasOwn(p,'id'))p.id=id;
+  if(p.assemblyId)p.assemblyId=key(assemblyIds,p.assemblyId,'assembly');
   if(Object.hasOwn(p,'routeId'))p.routeId=m.id;
   if(Object.hasOwn(p,'branchRouteId')&&p.branchRouteId)p.branchRouteId=maps.get(p.branchRouteId)?.id||'';
   if(Object.hasOwn(p,'nodeId'))p.nodeId=node(m,p.nodeId);

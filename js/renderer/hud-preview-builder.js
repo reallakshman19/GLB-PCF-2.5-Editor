@@ -95,6 +95,12 @@ export function buildHudPreviewObject(hudState, THREE, isCadMode) {
   }
 
   if (hudState.mode === 'insert-component') {
+    const preview=hudState.placementPreview,g=preview?.geometry;
+    if(!isCadMode&&preview?.portCount&&g?.ep1&&g?.ep2){
+      const lines=[toV(g.ep1),toV(g.ep2)];if(g.bp&&g.cp)lines.push(toV(g.cp),toV(g.bp));
+      const group=new THREE.Group();const line=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(lines),mat);line.renderOrder=999;group.add(line);
+      const marks=[g.ep1,g.ep2,g.bp].filter(Boolean).map(toV);const dots=new THREE.Points(new THREE.BufferGeometry().setFromPoints(marks),new THREE.PointsMaterial({color:0xffff00,size:8,sizeAttenuation:false,depthTest:false}));dots.renderOrder=1000;group.add(dots);return group;
+    }
     const pt = hudState.insertContext?.point || hudState.currentPreviewPoint;
     if (!pt) return null;
     const s = isCadMode ? 300 : 0.3;

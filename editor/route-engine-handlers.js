@@ -1,3 +1,10 @@
+import {assignSpecification} from '../core/engineering/specification-registry.js';
+import {bindNativeCopyPorts} from '../core/engineering/native-copy-port-binding.js';
+import {editBoundElbow} from '../core/engineering/bound-elbow-edit.js';
+import {refreshNativePipingRoute,refreshNativePipingComponent} from '../formats/dxf/semantic/native-piping-conversion.js';
+import {editEquipmentRecords,equipmentEditScope,equipmentConnectionWarnings} from '../core/engineering/equipment-edit.js';
+import {routeInputPoint} from './route-elevation.js';
+import {sourceBendWarning} from '../core/engineering/source-bend-validation.js';
 import {normalizeHostedInsertion,isUnhostedPhysicalComponent} from './hosted-insertion-command.js';
 import {transformDerivedSolid} from '../core/engineering/derived-solid-transform.js';
 import {editSupportRestraints} from '../core/engineering/support-restraints.js';
@@ -29,8 +36,8 @@ export function registerDefaultRouteHandlers() {
   if (defaultHandlersRegistered()) return;
   registerCommandHandler(CommandTypes.RECOVER_LEGACY_FITTINGS,(state)=>{const result=recoverFittingIdentities(state.model);return {model:{...state.model,components:result.components},diagnostics:{...state.diagnostics,networkWarnings:result.warnings,legacyFittingRecovery:result.recovered}};});
   registerCommandHandler(CommandTypes.ROUTE_START, (state, command) => {
-    const point = normalizePoint(command.payload), route = createEmptyRoute(command.payload.routeId || uid('route'), command.payload.spec || {});
-    route.nodes.push(createRouteNode(command.payload.nodeId || uid('node'), point.x, point.y, point.z));
+    const point = routeInputPoint(command.payload), route = createEmptyRoute(command.payload.routeId || uid('route'), command.payload.spec || {});
+    route.nodes.push({...createRouteNode(command.payload.nodeId || uid('node'), point.x, point.y, point.z),...point});
     return patchStateWithRoute(state, [...(state.model?.routes || []), route], route.id, command.type);
   });
   registerCommandHandler(CommandTypes.ROUTE_SEGMENT_ADD,(state,command)=>{
@@ -47,10 +54,11 @@ export function registerDefaultRouteHandlers() {
     routes[index]=editLocalNodes(route,command);return patchStateWithRoute(state,routes,route.id,command.type);
   });
   registerCommandHandler(CommandTypes.ROUTE_POLYLINE_CREATE, (state, command) => {
-    const { routeId, points, spec } = command.payload;
+    const { routeId, points, spec, catalogueClass } = command.payload;
     if (!points || points.length < 2) throw new Error('Polyline requires at least two points');
-    const route = createEmptyRoute(routeId || uid('route'), spec || {});
-    route.nodes = points.map((p) => createRouteNode(uid('node'), p.x, p.y, p.z));
+    let route = createEmptyRoute(routeId || uid('route'), spec || {});
+    if(catalogueClass)route=assignSpecification(route,catalogueClass,{retain:true});
+    route.nodes = points.map(raw=>{const p=routeInputPoint(raw);return {...createRouteNode(uid('node'),p.x,p.y,p.z),...p};});
     for (let i = 0; i < route.nodes.length - 1; i++) route.segments.push(createRouteSegment(uid('segment'), route.nodes[i].id, route.nodes[i + 1].id, 'PIPE', classifySegmentOrientation(route.nodes[i], route.nodes[i + 1])));
     return patchStateWithRoute(state, [...(state.model?.routes || []), route], route.id, command.type);
   });
@@ -105,7 +113,7 @@ export function registerDefaultRouteHandlers() {
     const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice(),result=editTopologyRecord(route,protectFittingCommand(state,{...command,payload:{...command.payload}}));routes[index]=result.route;const patch=patchStateWithRoute(state,routes,route.id,command.type);patch.diagnostics.networkWarnings=result.warnings;return patch;
   });
   registerCommandHandler(CommandTypes.REPLACE_PIPE_FITTING,(state,command)=>{
-    const {index,route}=getRouteOrThrow(state,command.payload.routeId),result=editTopologyRecord(route,command),routes=replaceFixedRecords(state.model.routes,[[index,result.route]]),patch=patchStateWithRoute(state,routes,route.id,command.type);patch.diagnostics.networkWarnings=result.warnings;return patch;
+    const {index,route}=getRouteOrThrow(state,command.payload.routeId),result=editTopologyRecord(route,protectFittingCommand(state,{...command,payload:{...command.payload}})),routes=replaceFixedRecords(state.model.routes,[[index,result.route]]),patch=patchStateWithRoute(state,routes,route.id,command.type);patch.diagnostics.networkWarnings=result.warnings;return patch;
   });
   registerCommandHandler(CommandTypes.INSERT_PIPE_ATTACHMENT,(state,command)=>{
     const {index,route}=getRouteOrThrow(state,command.payload.routeId),routes=state.model.routes.slice(),result=editTopologyRecord(route,protectFittingCommand(state,{...command,payload:{...command.payload}}));
@@ -144,6 +152,8 @@ export function registerDefaultRouteHandlers() {
     routes[index]=next;
     return patchStateWithRoute(state,routes,route.id,command.type);
   });
+  registerCommandHandler(CommandTypes.EDIT_AUTHORED_EQUIPMENT,(state,command)=>{const result=editEquipmentRecords(state.model.components||[],command.payload),scope=equipmentEditScope(result.components,command.payload),warnings=[...new Set([...result.warnings,...equipmentConnectionWarnings(scope,state.model.routes||[])])];return {model:{...state.model,components:result.components},diagnostics:{...state.diagnostics,networkWarnings:warnings}};});
+  registerCommandHandler(CommandTypes.ADD_NATIVE_PIPING,(state,command)=>{const {route,component,bindPorts,id}=command.payload,model=state.model;if(bindPorts!==undefined){const rows=model.components||[],i=rows.findIndex(c=>c.id===id);if(i<0)throw Error('Native fitting copy no longer exists');const next=bindNativeCopyPorts(model,rows[i],bindPorts);return {model:{...model,components:replaceFixedRecords(rows,[[i,next]])},diagnostics:buildDiagnostics(state,state.selection?.activeRouteId,command.type)};}if(Boolean(route)===Boolean(component))throw Error('Exactly one native conversion record required');const key=route?'routes':'components',record=route||component,rows=model[key]||[];const i=rows.findIndex(c=>c.id===record.id);if(command.payload.refresh){if(i<0)throw Error('No existing engineering copy to refresh');const updated=route?refreshNativePipingRoute(rows[i],route,model):refreshNativePipingComponent(rows[i],component);return {model:{...model,[key]:replaceFixedRecords(rows,[[i,updated]])},diagnostics:buildDiagnostics(state,route?.id??state.selection?.activeRouteId,command.type)};}if(!record.id||i>=0)throw Error('Native source already converted; existing engineering copy retained');return {model:{...model,[key]:[...rows,record]},diagnostics:buildDiagnostics(state,route?.id??state.selection?.activeRouteId,command.type)};});
   registerCommandHandler(CommandTypes.ADD_AUTHORED_COMPONENTS,(state,command)=>{
     const rows=command.payload.components||[],existing=state.model.components||[],used=new Set(existing.map(c=>c.id));
     for(const c of rows){if(!c?.id||!c.type||used.has(c.id))throw Error('Invalid or duplicate authored component identity: '+c?.id);used.add(c.id);}
@@ -162,8 +172,24 @@ export function registerDefaultRouteHandlers() {
   });
   registerCommandHandler(CommandTypes.DELETE_COMPONENT, (state, command) => modelPatch(state, [...(state.model?.routes || [])], (state.model?.components || []).filter((item) => item.id !== command.payload.id), command.payload.routeId || state.selection?.activeRouteId || null, command.type));
   registerCommandHandler(CommandTypes.AUTO_BEND, (state, command) => {
-    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = ensureRouteFlags(clone(route)), candidate = routeBendCandidate(nextRoute, command.payload.nodeId);
+    if(command.payload.editBoundElbow===true){const r=editBoundElbow(state.model,command.payload);return modelPatch(state,r.routes,r.components,command.payload.routeId,command.type);}
+    const { index, route } = getRouteOrThrow(state, command.payload.routeId), nextRoutes = [...(state.model.routes || [])], nextRoute = ensureRouteFlags(clone(route));
+    const retry=command.payload.nodeId;if(retry&&(state.model.components||[]).some(c=>c.id===`route:${route.id}:auto-bend:${retry}`&&c.attributes?.['ENGINEERING-PLACEMENT-STATUS']==='UNRESOLVED'))nextRoute.convertedBendNodes=nextRoute.convertedBendNodes.filter(id=>id!==retry);
+    const candidate = routeBendCandidate(nextRoute, retry);
     if (!candidate) throw new Error('No eligible bend conversion candidate found');
+    const sourceWarning=sourceBendWarning(nextRoute,candidate,command.payload.resolved||{},command.payload,state.model);
+    if(sourceWarning){
+      // Preserve a dimensionless manual request as an authored, unresolved
+      // occurrence. Do not cut either pipe or manufacture an elbow radius.
+      const p=command.payload,missing=!p.resolved?.id&&sourceWarning.includes('Bend tangent unavailable');
+      if(!missing)return {diagnostics:{...state.diagnostics,networkWarnings:[sourceWarning]}};
+      const id=`route:${route.id}:auto-bend:${candidate.nodeId}`,component=normalizeInlineComponent({...p,id,component:'ELBOW',routeId:route.id,nodeId:candidate.nodeId,point:candidate.cornerPoint,ep1:null,ep2:null,cp:null},state);
+      component.attributes['ENGINEERING-PLACEMENT-STATUS']='UNRESOLVED';component.attributes['ENGINEERING-WARNING']=sourceWarning;component.metadata.warnings=[sourceWarning];
+      // A single authored unresolved occurrence replaces the schematic corner;
+      // the original two pipe spans and their identities are unchanged.
+      nextRoute.convertedBendNodes.push(candidate.nodeId);nextRoutes[index]=nextRoute;
+      const patch=modelPatch(state,nextRoutes,(state.model.components||[]).filter(x=>x.id!==id).concat(component),route.id,command.type);patch.diagnostics.networkWarnings=[sourceWarning];return patch;
+    }
     if (!nextRoute.convertedBendNodes.includes(candidate.nodeId)) nextRoute.convertedBendNodes.push(candidate.nodeId);
     const payload = buildAutoBendPayload(nextRoute, candidate, command.payload.resolved || {}, command.payload), component = normalizeInlineComponent(payload, { model: state.model, selection: state.selection });
     const prevSegIndex = nextRoute.segments.findIndex((seg) => seg.id === candidate.prevSegId), nextSegIndex = nextRoute.segments.findIndex((seg) => seg.id === candidate.nextSegId);

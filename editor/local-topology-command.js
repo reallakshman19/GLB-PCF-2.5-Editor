@@ -1,7 +1,11 @@
+import {inheritElevation} from './route-elevation.js';
 import {appendRouteRecord} from './route-append-record.js';
 import {replacePipeFitting} from '../core/engineering/replace-pipe-fitting.js';
 import {preserveStation} from '../core/engineering/attachment-station-remap.js';
 import {insertPipeAttachment,extendTeeBranch,removePipeAttachment,resolvePipeAttachment} from '../core/engineering/pipe-attachments.js';
+import {replaceCatalogueAssembly} from '../core/engineering/catalogue-assembly-replacement.js';
+import {removeCatalogueAssembly} from '../core/engineering/catalogue-assembly-removal.js';
+import {insertFlangedAssembly} from '../core/engineering/catalogue-assembly-insertion.js';
 import {routeDependencies} from '../core/engineering/route-dependencies.js';
 import {createRouteNode,createRouteSegment} from './route-contract.js';
 import {classifySegmentOrientation} from './route-metrics.js';
@@ -20,7 +24,7 @@ export function splitRouteRecord(route,command,lookup=null){
  if(!a||!b)throw Error('Pipe endpoint no longer exists');
  const placement=splitPlacement(p.point,a,b),point=placement.point;
  if(placement.endpoint)return route;
- const middle=createRouteNode(p.nodeId||uid('node'),point.x,point.y,point.z);
+ const middle=inheritElevation(createRouteNode(p.nodeId||uid('node'),point.x,point.y,point.z),a,b);
  const first={...segment,...createRouteSegment(p.firstSegmentId||uid('segment'),segment.from,middle.id,segment.kind||'PIPE',classifySegmentOrientation(a,middle))};
  const second={...segment,...createRouteSegment(p.secondSegmentId||uid('segment'),middle.id,segment.to,segment.kind||'PIPE',classifySegmentOrientation(middle,b))};
  const engineering=(route.engineering||[]).slice(),t=placement.station/placement.length;
@@ -50,15 +54,18 @@ export function editTopologyRecord(route,command,lookup=null){
  if(type===CommandTypes.ROUTE_SEGMENT_ADD)return appendRouteRecord(route,command,lookup);
  if(type===CommandTypes.ROUTE_BREAK||type===CommandTypes.ROUTE_SPLIT_SEGMENT)return {route:splitRouteRecord(route,command,lookup)};
  if(type===CommandTypes.ROUTE_REPLACE_SPAN)return replaceSpan(route,command,access);
- if(type===CommandTypes.REPLACE_PIPE_FITTING)return replacePipeFitting(route,p);
+ if(type===CommandTypes.REPLACE_PIPE_FITTING){if(p.assembly)return replaceCatalogueAssembly(route,p);if(access.get('engineering',p.id)?.payload?.assemblyId)return {route,warnings:['Select whole-assembly replacement in the catalogue; member retained']};return replacePipeFitting(route,p);}
  if(type===CommandTypes.INSERT_PIPE_ATTACHMENT){
-  const next=cloneAffected(route,access,[p.segmentId]),record=insertPipeAttachment(next,p,access);return {route:next,warnings:record.warning?[record.warning]:[]};
+  const next=cloneAffected(route,access,[p.segmentId]);
+  if(p.assembly){const result=insertFlangedAssembly(next,p,access);return {route:result.records?.length?next:route,warnings:result.warnings};}
+  const record=insertPipeAttachment(next,p,access);return {route:next,warnings:record.warning?[record.warning]:[]};
  }
  if(type===CommandTypes.EXTEND_TEE_BRANCH){
   const next=cloneAffected(route,access,[]);extendTeeBranch(next,p,access);return {route:next};
  }
  if(type===CommandTypes.DELETE_PIPE_ATTACHMENT){
   const record=access.get('engineering',p.id);if(!record)throw Error('Attachment no longer exists');
+  if(record.payload?.assemblyId)return removeCatalogueAssembly(route,record.payload.assemblyId,p);
   const ports=Object.values(record.ports||{}),affected=p.heal?ports.flatMap(n=>access.index.incident.get(n)||[]):[];
   let next=cloneAffected(route,access,affected);
   // A linked or externally bound port must not be destroyed by healing.

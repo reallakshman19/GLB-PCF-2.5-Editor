@@ -37,6 +37,10 @@ export function translateBranch({command,originals,components,connections}){
   if(selected.has(held))warnings.push('Both ends share a rigid constraint; both moved together to preserve that constraint.');
  }
  const moved=new Map();for(const k of selected){const [rid,nid]=JSON.parse(k);if(!moved.has(rid))moved.set(rid,new Set());moved.get(rid).add(nid);}
+ // An explicit fixed endpoint or equipment binding is not a movable branch.
+ const fixed=e=>e?.fixed===true||e?.locked===true||e?.payload?.fixed===true||e?.payload?.locked===true||/^(NOZZLE|EQUIPMENT)$/.test(e?.type||'');
+ for(const r of originals){const ids=moved.get(r.id);if(!ids)continue;if(r.nodes.some(n=>ids.has(n.id)&&fixed(n))||r.segments.some(s=>fixed(s)&&(ids.has(s.from)||ids.has(s.to)))||(r.engineering||[]).some(e=>fixed(e)&&Object.values(e.ports||{}).some(n=>ids.has(n))))return {kind:'network',routes:[],components:[],connections,warnings:['Branch displacement would move a fixed endpoint or equipment; existing geometry retained']};}
+ if(components.some(c=>fixed(c)&&fittingRefs(c).some(ref=>moved.get(ref.routeId)?.has(ref.nodeId))))return {kind:'network',routes:[],components:[],connections,warnings:['Branch displacement would move fixed equipment; existing geometry retained']};
  const point=p=>p&&[p.x,p.y,p.z].every(Number.isFinite)?{...p,x:p.x+d.x,y:p.y+d.y,z:p.z+d.z}:p;
  const routes=originals.map(r=>{
   const ids=moved.get(r.id);if(!ids?.size)return r;

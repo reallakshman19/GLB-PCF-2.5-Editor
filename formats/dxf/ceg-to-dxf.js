@@ -13,15 +13,18 @@
  * @param {Object} graph Canonical Edit Graph.
  * @returns {string} DXF file contents.
  */
+import {networkMapping} from './connected-network-occurrence.js';
+import {appendOccurrenceBlock} from './engineering-occurrence-blocks.js';
 import {physicalDxfMesh,wantsPhysicalDxfMesh,appendDxfMesh} from './engineering-mesh-export.js';
 import {appendNativeArc,appendNativeGuide,appendNativeLine,finitePoint} from './ceg-native-entities.js';
 import {TextWriter} from './writer/entity-writers/text-writer.js';
 import {normalizeRuntimeSettings} from '../../core/engineering/runtime-settings.js';
-export function cegToDxf(graph,{engineering=false,policy={},warnings=[],metrics=null}={}) {
+export function cegToDxf(graph,{engineering=false,policy={},warnings=[],metrics=null,occurrenceBlocks=new Map(),writtenOccurrences=[],connectedNetworkBlock=false}={}) {
   policy=normalizeRuntimeSettings(policy);
-  const lines = [];
+  const lines = [],blocks=[];
   lines.push('0','SECTION','2','HEADER','9','$ACADVER','1','AC1027','9','$INSUNITS','70','4','0','ENDSEC');
   lines.push('0', 'SECTION', '2', 'ENTITIES');
+  const entityStart=lines.length;
 
   for (const compId of Object.keys(graph.components)) {
     const comp    = graph.components[compId];
@@ -29,6 +32,8 @@ export function cegToDxf(graph,{engineering=false,policy={},warnings=[],metrics=
     const layer   = String(comp.layerId || '0').replace(/[\r\n]/g,' ');
     const warn=message=>warnings.push(comp.id+': '+message);
 
+    const start=lines.length,block=occurrenceBlocks.get(compId);
+    try{
     if(wantsPhysicalDxfMesh(comp,policy)){
       const mesh=physicalDxfMesh(comp,graph,policy);
       if(mesh){appendDxfMesh(lines,mesh,layer);if(metrics)metrics.meshes++;if(mesh.warning)warnings.push(comp.id+': '+mesh.warning);continue;}
@@ -42,7 +47,9 @@ export function cegToDxf(graph,{engineering=false,policy={},warnings=[],metrics=
         break;
       }
       case 'LINE':
-      case 'PIPE': {
+      case 'PIPE':
+      case 'NOZZLE':
+      case 'EQUIPMENT-SHELL': {
         const [a1Id, a2Id] = comp.anchorIds || [];
         const a1 = anchors[a1Id]; const a2 = anchors[a2Id];
         if (!a1 || !a2) break;
@@ -72,6 +79,9 @@ export function cegToDxf(graph,{engineering=false,policy={},warnings=[],metrics=
       case 'CONCENTRIC-REDUCER':
       case 'ECCENTRIC-REDUCER':
       case 'VALVE':
+      case 'GASKET':
+      case 'OLET':
+      case 'LINE_BLANK':
       case 'BLIND-FLANGE':
       case 'FLANGE':
       case 'TEE':
@@ -121,7 +131,10 @@ export function cegToDxf(graph,{engineering=false,policy={},warnings=[],metrics=
         warn('No native DXF representation for '+comp.type+'; use native Save or Save project to retain source');
         break;
     }
+    }finally{if(block&&appendOccurrenceBlock(lines,start,blocks,block,layer))writtenOccurrences.push([compId,block]);}
   }
+  if(connectedNetworkBlock&&appendOccurrenceBlock(lines,entityStart,blocks,networkMapping[1],'0'))writtenOccurrences.push([...networkMapping]);
+  if(blocks.length)lines.splice(14,0,'0','SECTION','2','BLOCKS',...blocks,'0','ENDSEC');
 
   lines.push('0','ENDSEC','0','EOF','');
   return lines.join('\n');

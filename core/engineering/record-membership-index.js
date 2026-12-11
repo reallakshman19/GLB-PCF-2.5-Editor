@@ -4,8 +4,9 @@ const same=(a,b)=>a.size===b.size&&[...a].every(k=>b.has(k));
 export function createMembershipIndex(keys){
  const cache=new WeakMap();
  return function index(rows){
-  let result=cache.get(rows);if(result)return result;
-  const before=fixedCollectionPredecessor(rows),prior=before&&cache.get(before),positions=prior&&fixedCollectionChange(before,rows);
+  let result=cache.get(rows);if(result&&result.rowCount===rows.length)return result;
+  const membershipChanged=!!result;
+  const before=membershipChanged?null:fixedCollectionPredecessor(rows),prior=before&&cache.get(before),positions=prior&&prior.rowCount===before.length&&fixedCollectionChange(before,rows);
   let buckets;
   if(positions){
    buckets=prior.buckets;const edits=new Map();
@@ -24,7 +25,7 @@ export function createMembershipIndex(keys){
  };
 }
 class MembershipView{
- constructor(rows,buckets){this.rows=rows;this.buckets=buckets;}
+ constructor(rows,buckets){this.rows=rows;this.buckets=buckets;this.rowCount=rows.length;}
  get size(){return this.buckets.size;}
  has(key){return this.buckets.has(key);}
  get(key){return this.buckets.get(key)?.map(i=>this.rows[i]);}

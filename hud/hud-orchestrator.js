@@ -1,3 +1,4 @@
+import {createPlacementPreview} from './catalogue-placement-preview.js';
 import {segmentFrame} from '../core/engineering/pipe-attachments.js';
 import {resolveElevationStack,selectInsertionCandidate,selectInsertionField} from './engineering-elevation-selection.js';
 import {projectPointOnSegment3D} from '../core/engineering/segment-spatial-index.js';
@@ -15,6 +16,7 @@ import { addSplineAbsolutePoint, addSplinePoint, clearSplineDraft, createSplineD
 import { getInsertDefaults, resolveInsertContext, commitInsertDraft, buildInsertPayload, editInsertionField } from './hud-component-insert.js';
 import { CadSnapController } from '../js/renderer/cad-snap-controller.js';
 import { resolveRouteBreakPlacement } from './route-break-placement.js';
+import {commitPreparedRiser,describeOffsetDraft} from './catalogue-riser.js';
 import { commitPreparedLine, commitPreparedPolyline, commitPreparedBreak } from './prepared-route-actions.js';
 
 const clone = (value) => (typeof structuredClone === 'function' ? structuredClone(value) : JSON.parse(JSON.stringify(value)));
@@ -33,6 +35,7 @@ function buildInitialLineDraft(shellApi, prev = {}) {
     axis, sign: prev.sign < 0 ? -1 : 1, lengthMm: Number(prev.lengthMm) > 0 ? Number(prev.lengthMm) : (defaults.lineLengthMm??1000),
     routeId, inputMode: prev.inputMode || 'Length', angleDeg: Number(prev.angleDeg) || 0, dx: Number(prev.dx) || 0,
     dy: Number(prev.dy) || 0, dz: Number(prev.dz) || 0, commandText: String(prev.commandText || ''), anchorPoint,
+    cornerMode:prev.cornerMode||'manual',elbowSubtype:prev.elbowSubtype??defaults.elbowSubtype??'',elbowEndType:prev.elbowEndType??'',elbowRecordId:prev.elbowRecordId??'',riseMm:prev.riseMm??'',lateralMm:prev.lateralMm??'',runMm:prev.runMm??'',offsetAngle:prev.offsetAngle??'90',offsetMode:prev.offsetMode??'relative',targetX:prev.targetX??'',targetY:prev.targetY??'',targetZ:prev.targetZ??'',offsetSummary:prev.offsetSummary??'',
     previewPoint: prev.previewPoint || null, size: prev.size || defaults.size || '', rating: prev.rating || defaults.rating || '', pipelineRef: prev.pipelineRef || '', startElevationMm:prev.startElevationMm??defaults.startElevationMm??0,
   });
 }
@@ -106,14 +109,20 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     store.patch({ visible: true, mode: 'arc-draw', draftPoints: [], errors: [] });
     emitHudTrace('ARC_MODE_OPEN');
   };
-  const activateInsert = (component) => {
+  let catalogueEpoch=0;
+  const activateInsert = (component,record=null) => {
+    const ticket=++catalogueEpoch;
     autoCollapseBm1();
-    const ctx = resolveInsertDefaults(component, shellApi);
+    let ctx = resolveInsertDefaults(component, shellApi);
+    if(record){const currentSize=ctx.size,attached=Boolean(ctx.segmentId);ctx={...ctx,subtype:record.subtype||'',size:attached&&currentSize?currentSize:record.size||currentSize,rating:attached&&ctx.rating?ctx.rating:record.rating||ctx.rating,schedule:attached&&ctx.schedule?ctx.schedule:record.schedule||ctx.schedule,endType:record.endType||'',facing:component==='TEE'?ctx.facing:record.facing||'',angle:record.angle??'',branchSize:record.branchSize||'',selectedCatalogueRecordId:record.id,manualFields:{}};ctx=resolveInsertContext(ctx,shellApi).insertContext;}
+    // Explicit source selections were already loaded by the catalogue browser.
+    if(shellApi.prepareCatalogue&&!record)Promise.resolve(shellApi.prepareCatalogue(component)).then(()=>{const state=store.getState();if(ticket!==catalogueEpoch||state.mode!=='insert-component'||state.insertContext?.component!==component||_isCadActive?.())return;const next=resolveInsertContext(state.insertContext,shellApi).insertContext;store.patch({insertContext:next,provenance:next.provenance});}).catch(error=>{const state=store.getState();if(ticket===catalogueEpoch&&state.mode==='insert-component'&&state.insertContext?.component===component)store.patch({insertContext:{...state.insertContext,warnings:[...(state.insertContext.warnings||[]),'Catalogue unavailable: '+error.message]}});});
     store.patch({ visible: true, mode: 'insert-component', insertContext: ctx, provenance: ctx.provenance || 'default', errors: [] });
     emitHudTrace('INSERT_MODE_OPEN', { component: ctx.component, point: ctx.point, provenance: ctx.provenance || 'default', matchKey: ctx.resolvedMatchKey || null }, true);
   };
   const activateModifyTool = (tool) => { store.patch({ visible: true, mode: 'modify-tool', activeTool: tool, modifyDraft: null, errors: [] }); emitHudTrace('MODIFY_TOOL_OPEN', { tool }); };
   const cancelHud = () => {
+    catalogueEpoch++;
     shellApi.renderer?.clearSnapGlyph?.();
     const state = store.getState();
     if (['polyline-draw', 'spline-draw', 'circle-draw', 'arc-draw'].includes(state.mode)) { store.patch({ draftPoints: [], errors: [], mode: 'idle' }); emitHudTrace('DRAFT_CANCELLED'); }
@@ -134,7 +143,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     store.patch({ draft, errors: draft.errors || [] });
   };
   let lineTail=Promise.resolve(),lineGeneration=0;
-  const commitCurrentLine = (traceName = 'LINE_COMMIT') => {
+  const commitCurrentLine = (traceName = 'LINE_COMMIT',riser=false) => {
     const generation=lineGeneration;
     const requested=store.getState();
     const run=async()=>{
@@ -144,12 +153,12 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
       const engine=shellApi.getRouteEngine?.();
       const current=()=>generation===lineGeneration&&store.getState().mode==='line-draw'&&!_isCadActive?.()&&shellApi.getRouteEngine?.()===engine;
       const input={...requested,draft:{...requested.draft,routeId:state.draft?.routeId||requested.draft?.routeId,anchorPoint:state.draft?.anchorPoint||requested.draft?.anchorPoint}};
-      const result = engine?.executePrepared?await commitPreparedLine(input,shellApi,current):await commitLineDraft(input,shellApi);
+      const result = riser?await commitPreparedRiser(input,shellApi,current):engine?.executePrepared?await commitPreparedLine(input,shellApi,current):await commitLineDraft(input,shellApi);
       if(!result||!current())return;
       const latest=store.getState().draft||state.draft||{};
       const nextDraft = buildInitialLineDraft(shellApi, { ...latest, routeId: result.routeId, anchorPoint: result.anchorPoint, lengthMm: latest.lengthMm });
       nextDraft.previewPoint = result.previewPoint;
-      store.patch({ visible: true, mode: 'line-draw', draft: nextDraft, lastLengthMm: result.lastLengthMm, errors: [] });
+      store.patch({ visible: true, mode: 'line-draw', draft: nextDraft, lastLengthMm: result.lastLengthMm, errors: result.warnings||[] });
       emitHudTrace(traceName, { routeId: result.routeId, axis: nextDraft.axis, lengthMm: result.lastLengthMm }, true);
     } catch (err) { if(generation===lineGeneration)store.patch({ errors: [errMsg(err)] }); emitHudTrace(`${traceName}_FAIL`, { message: errMsg(err) }, false); }
     };
@@ -185,6 +194,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
       }
       if (state.mode === 'line-draw') {
         const draft = updateLineDraftField(state.draft || {}, field, value);
+        if(['riseMm','lateralMm','runMm','offsetAngle','offsetMode','targetX','targetY','targetZ'].includes(field)){const e=shellApi.getRouteEngine?.(),route=e?.getRoutes().find(r=>r.id===(draft.routeId||e.getActiveRoute()?.id));draft.offsetSummary=describeOffsetDraft(route,draft);}
         store.patch({ draft, axisLock: draft.axis, errors: draft.errors || [] });
       } else if (state.mode === 'polyline-draw') patchDraft(updatePolylineDraftField(state.draft || {}, field, value));
       else if (state.mode === 'spline-draw') patchDraft(updateSplineDraftField(state.draft || {}, field, value));
@@ -222,6 +232,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
       }}catch(err){if(current())store.patch({errors:[String(err?.message||err)]});}
     },
     commitLine: () => { if (store.getState().mode === 'line-draw') commitCurrentLine(); },
+    commitRiser: () => {if(store.getState().mode==='line-draw')commitCurrentLine('RISER_RUN_COMMIT',true);},
     repeatLine: () => {
       const state = store.getState();
       if (state.mode !== 'line-draw') return;
@@ -293,10 +304,11 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     commitAutoTee: () => commitAuto('autoTeeRoute', 'hud-auto-tee', 'AUTO_TEE_COMMIT', 'hud-auto-tee'),
   });
 
+  const placement=createPlacementPreview({store,shellApi,isCadActive:()=>_isCadActive?.()});
   let priorMode=store.getState().mode;
   const unsubscribeRender = store.subscribe((state) => {
     if(state.mode!==priorMode){lineGeneration++;priorMode=state.mode;}
-    overlay.render(state);
+    overlay.render(state);placement.update();
   });
   overlay.render(store.getState());
   const offKeyboard = installHudKeyboard(overlay.root, {
@@ -485,11 +497,12 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
       store.patch({ draft });
     }
     if (state.mode === 'insert-component' && state.insertContext && !state.insertContext.segmentId) store.patch({ insertContext: { ...(state.insertContext || {}), point: getActiveRouteAnchor(shellApi) } });
+    placement.update();
   }) || (() => {});
 
   const api = {
     getState: () => store.getState(), showLineMode: activateLine, showPolylineMode: activatePolyline, showSplineMode: activateSpline,
-    showCircleMode: activateCircle, showArcMode: activateArc, activateModifyTool, showInsertMode: (component = 'VALVE') => activateInsert(component),
+    showCircleMode: activateCircle, showArcMode: activateArc, activateModifyTool, showInsertMode: (component = 'VALVE',record=null) => activateInsert(component,record),
     getSnapController: () => snapController,
     setCadBridge: (bridge, cadCheckFn = null) => {
       _cadBridge = bridge || null;
@@ -523,7 +536,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
       try { container.removeEventListener('mousemove', onPointerMove); } catch (_) {}
       try { container.removeEventListener('click', onPointerClick); } catch (_) {}
       try { container.removeEventListener('dblclick', onDoubleClick); } catch (_) {}
-      overlay.destroy();
+      placement.dispose();overlay.destroy();
     },
   };
   if (typeof window !== 'undefined') window.__hudApi = api;

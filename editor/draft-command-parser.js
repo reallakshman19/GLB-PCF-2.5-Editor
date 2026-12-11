@@ -36,6 +36,7 @@ function buildResult(commandText, mode, fromPoint, toPoint, delta, axisLock, ang
 }
 
 const NUM_PAT = '[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?';
+const EL_RE = new RegExp(`^EL(${NUM_PAT})$`, 'i');
 const AXIS_RE = new RegExp(`^([XYZRD])(${NUM_PAT})$`, 'i');
 const RELATIVE_RE = new RegExp(`^@(${NUM_PAT})\\s*,\\s*(${NUM_PAT})(?:\\s*,\\s*(${NUM_PAT}))?$`);
 const ABSOLUTE_RE = new RegExp(`^(${NUM_PAT})\\s*,\\s*(${NUM_PAT})(?:\\s*,\\s*(${NUM_PAT}))?$`);
@@ -127,6 +128,11 @@ function parseScalarLength(commandText, fromPoint, token, axisLock) {
  */
 export function parseDraftCommand(commandText, fromPoint, options) {
   const sourcePoint = toPoint3(fromPoint);
+  const unresolved=fromPoint?.elevationBasis==='UNRESOLVED';
+  const preserve=(result,explicitZ=false)=>{
+    if(unresolved){result.fromPoint.elevationBasis='UNRESOLVED';if(!explicitZ&&result.toPoint)result.toPoint.elevationBasis='UNRESOLVED';}
+    return result;
+  };
   const sourceText = String(commandText || '').trim();
   const token = sourceText.toUpperCase();
   const opts = options && typeof options === 'object' ? options : {};
@@ -147,20 +153,23 @@ export function parseDraftCommand(commandText, fromPoint, options) {
     };
   }
 
+  const el=token.match(EL_RE);
+  if(el){const z=parseNumberStrict(el[1],'absolute centreline elevation'),toPoint={...sourcePoint,z};return preserve(buildResult(sourceText,'absolute',sourcePoint,toPoint,{x:0,y:0,z:z-sourcePoint.z},'Z',null,[]),true);}
+
   const parsedBearing = parseRelativeBearing(sourceText, sourcePoint, token);
-  if (parsedBearing) return parsedBearing;
+  if (parsedBearing) return preserve(parsedBearing);
 
   const parsedRelative = parseRelativeVector(sourceText, sourcePoint, token);
-  if (parsedRelative) return parsedRelative;
+  if (parsedRelative) return preserve(parsedRelative);
 
   const parsedAbsolute = parseAbsoluteVector(sourceText, sourcePoint, token);
-  if (parsedAbsolute) return parsedAbsolute;
+  if (parsedAbsolute) return preserve(parsedAbsolute,token.split(',').length===3);
 
   const parsedAxis = parseAxisToken(sourceText, sourcePoint, token);
-  if (parsedAxis) return parsedAxis;
+  if (parsedAxis) return preserve(parsedAxis);
 
   const parsedLength = parseScalarLength(sourceText, sourcePoint, token, opts.axisLock);
-  if (parsedLength) return parsedLength;
+  if (parsedLength) return preserve(parsedLength);
 
   return {
     ok: false,

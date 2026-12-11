@@ -151,12 +151,57 @@ export function patchHudRoot(root, structuralKey, buildFullHtml, liveSpec = null
   const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
   const activeField = activeEl && root.contains(activeEl) ? activeEl.dataset?.field : null;
 
-  if (root.dataset.hudStructureKey !== structuralKey || (!activeField && !liveSpec)) {
+  if (root.dataset.hudStructureKey !== structuralKey) {
     root.dataset.hudStructureKey = structuralKey;
     root.innerHTML = buildFullHtml();
     return;
   }
 
+  if(!liveSpec){
+    // Legacy route HUD uses HTML builders rather than a CAD liveSpec.
+    // Update its sibling controls and slots without detaching the focused input.
+    const template=document.createElement('template');template.innerHTML=buildFullHtml();
+    const next=template.content;
+    // A change event from the previous field may run before the next field
+    // receives focus. Compare control structure, not activeElement alone.
+    const signature=container=>[...container.querySelectorAll('[data-field-wrap]')].map(w=>{
+      const c=w.querySelector('[data-field]');
+      return [w.dataset.fieldWrap,c?.tagName,c?.type,c?.tagName==='SELECT'?[...c.options].map(o=>[o.value,o.textContent]):null,
+        [...w.querySelectorAll('[data-action]')].map(b=>[b.dataset.action,b.dataset.val])];
+    });
+    if(JSON.stringify(signature(root))!==JSON.stringify(signature(next))||!root.firstChild){
+      const start=activeEl?.selectionStart,end=activeEl?.selectionEnd;
+      root.replaceChildren(next);
+      const target=[...root.querySelectorAll('[data-field]')].find(c=>c.dataset.field===activeField);
+      if(target){target.focus({preventScroll:true});if(typeof start==='number'&&typeof end==='number'&&target.setSelectionRange)try{target.setSelectionRange(start,end);}catch{}}
+      return;
+    }
+    for(const ctrl of root.querySelectorAll('[data-field]')){
+      if(ctrl===activeEl)continue;
+      const fresh=[...next.querySelectorAll('[data-field]')].find(n=>n.dataset.field===ctrl.dataset.field);
+      if(fresh&&ctrl.value!==fresh.value)ctrl.value=fresh.value;
+    }
+    for(const btn of root.querySelectorAll('.hud-seg-btn')){
+      const fresh=[...next.querySelectorAll('.hud-seg-btn')].find(n=>n.dataset.action===btn.dataset.action&&n.dataset.val===btn.dataset.val);
+      if(fresh)btn.classList.toggle('active',fresh.classList.contains('active'));
+    }
+    // Replace each non-field top-level slot independently; preserve every
+    // field-bearing container (and its actual input elements).
+    const oldParts=[...root.children],freshParts=[...next.children];
+    if(oldParts.length===freshParts.length)for(let i=0;i<oldParts.length;i++){
+      const old=oldParts[i],fresh=freshParts[i];
+      if(!old.querySelector('[data-field], [data-field-wrap]')&&!old.matches('[data-field-wrap]')&&old.outerHTML!==fresh.outerHTML)old.replaceWith(fresh.cloneNode(true));
+    }else{
+      // A conditional information/action region changed shape.
+      // Keep the current field containers only when they can be paired.
+      const currentFields=oldParts.filter(n=>n.matches('[data-field-wrap]')||n.querySelector('[data-field-wrap]'));
+      const freshFields=freshParts.filter(n=>n.matches('[data-field-wrap]')||n.querySelector('[data-field-wrap]'));
+      if(currentFields.length===freshFields.length){freshFields.forEach((n,i)=>n.replaceWith(currentFields[i]));root.replaceChildren(next);}
+      else root.replaceChildren(next);
+      if(activeEl&&root.contains(activeEl))activeEl.focus({preventScroll:true});
+    }
+    return;
+  }
   const badgeEl = root.querySelector('.hud-badge');
   if (badgeEl && liveSpec.stepBadge != null) {
     badgeEl.hidden = !liveSpec.stepBadge;

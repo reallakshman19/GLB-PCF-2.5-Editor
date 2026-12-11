@@ -1,3 +1,11 @@
+import {classPortCompatibility} from './connected-class-catalogue.js';
+import {prepareCoupledClassFittings} from './coupled-class-fitting.js';
+import {isPinnedCatalogueRow} from './catalogue-authoring.js';
+import {prepareConnectedSpanEdit} from './connected-span-edit.js';
+import {nozzleBindingWarning} from './authored-nozzle.js';
+import {prepareTerminalConnection,prepareTerminalTrim} from './terminal-route-transaction.js';
+import {prepareConnectedFittingReplacement} from './connected-fitting-replacement.js';
+import {prepareReducerReplacement} from './reducer-replacement-network.js';
 import {prepareMaterialTransaction} from './material-registry.js';
 import {normalizePropertySchema} from './property-schema.js';
 import {prepareRouteSplit} from './split-route-records.js';
@@ -11,6 +19,7 @@ import {fittingRefs,translateBoundFittings} from './legacy-fitting-ports.js';
 import {rotateConnectedNodes} from './connected-rotation.js';
 import {rotateNetwork} from './network-rigid-transform.js';
 import {prepareSpecificationTransaction,setRouteSpecificationProperty} from './specification-registry.js';
+import {applyCataloguePipeRow} from './catalogue-authoring.js';
 import {propagateConnectedNodes} from './connected-node-edit.js';
 import {translateBranch} from './branch-translation.js';
 import {propagatePipeSpecification} from './connected-pipe-specification.js';
@@ -50,21 +59,26 @@ export function captureNetworkTransaction(state,command){
  const {model}=state,connections=model.connections||empty,root=command.routeId,specifications=model.specifications||empty;
  let ids;
  if(command.type==='saveSpecification')ids=new Set((specificationRoutes(model.routes).get(command.specId)||empty).map(r=>r.id));
- else if(['assignSpecification','detachSpecification','applyMaterial','splitRoute'].includes(command.type))ids=new Set([root]);
- else if(command.type==='link'||command.type==='joinRoutes'){
+ else if(['assignSpecification','detachSpecification','applyMaterial','splitRoute','trimPipeEnd','applyCataloguePipe'].includes(command.type))ids=new Set([root]);
+ else if(command.type==='routeToPort'&&command.nozzleId){ids=new Set([command.a?.routeId]);}
+ else if(['link','joinRoutes','routeToPort'].includes(command.type)){
   if(command.a?.routeId===command.b?.routeId)throw Error('Choose endpoints on different routes');
   ids=new Set([command.a?.routeId,command.b?.routeId]);
  }else if(command.type==='nodeEdit'){
   const roots=new Set([root,...(command.commands||[]).map(c=>c.payload?.routeId||root)]);ids=new Set();
   for(const id of roots){if(!routeRecords(model.routes).has(id))throw Error('Selected route no longer exists: '+id);for(const rid of indexedNetworkRouteIds(connections,model.components,id))ids.add(rid);}
- }else if(command.type==='propagatePipeSpec'||command.type==='moveBranch'||command.type==='translate'||command.type==='rotateNetwork'||command.type==='rotateNodes'||command.type==='bulkProperty'||command.type==='copyNetwork')ids=indexedNetworkRouteIds(connections,model.components,root);
+ }else if(command.type==='fitSpan'||command.type==='replaceReducer'||command.type==='replaceConnectedFitting'||command.type==='replaceCoupledCatalogue'||command.type==='propagatePipeSpec'||command.type==='moveBranch'||command.type==='translate'||command.type==='rotateNetwork'||command.type==='rotateNodes'||command.type==='bulkProperty'||command.type==='copyNetwork')ids=indexedNetworkRouteIds(connections,model.components,root);
  else if(command.type==='unlink'||command.type==='setProjectDefaults'||command.type==='setPropertySchema'||command.type==='setMaterialRegistry')ids=new Set();
  else throw Error('Unknown network operation');
+ const classFit=['saveSpecification','assignSpecification'].includes(command.type)&&Array.isArray(command.catalogueEdits)&&command.catalogueEdits.length>0;
+ const assignedRouteIds=classFit?[...ids]:null;
+ if(classFit)for(const root of assignedRouteIds)for(const rid of indexedNetworkRouteIds(connections,model.components,root))ids.add(rid);
  const originals=recordsByIds(model.routes,ids);
- if(!originals.some(r=>r.id===root)&&['propagatePipeSpec','moveBranch','translate','rotateNetwork','rotateNodes','bulkProperty','nodeEdit','copyNetwork'].includes(command.type))throw Error('Selected route no longer exists');
- const components=componentRecords(model.components).scoped.collect(ids);
- const localConnections=['nodeEdit','rotateNodes','moveBranch','propagatePipeSpec'].includes(command.type)?connectionRecords(connections).collect(ids):undefined;
- return {kind:'network',command:structuredClone(command),connections,localConnections,originals,components,specifications,projectDefaults:model.projectDefaults,propertySchema:model.propertySchema,materials:model.materials||empty};
+ if(!originals.some(r=>r.id===root)&&['fitSpan','replaceReducer','replaceConnectedFitting','replaceCoupledCatalogue','propagatePipeSpec','moveBranch','translate','rotateNetwork','rotateNodes','bulkProperty','nodeEdit','copyNetwork'].includes(command.type))throw Error('Selected route no longer exists');
+ let components=componentRecords(model.components).scoped.collect(ids);
+ if(command.type==='routeToPort'&&command.nozzleId){const nozzle=(model.components||[]).find(c=>c.id===command.nozzleId);if(!nozzle)throw Error('Nozzle no longer exists');if(!components.includes(nozzle))components=[...components,nozzle];}
+ const localConnections=classFit||['fitSpan','replaceReducer','replaceConnectedFitting','replaceCoupledCatalogue','nodeEdit','rotateNodes','moveBranch','propagatePipeSpec'].includes(command.type)?connectionRecords(connections).collect(ids):undefined;
+ return {kind:'network',command:structuredClone(command),connections,localConnections,originals,components,...(classFit?{assignedRouteIds}:{}),specifications,projectDefaults:model.projectDefaults,propertySchema:model.propertySchema,materials:model.materials||empty};
 }
 const shifted=(p,d)=>p&&[p.x,p.y,p.z].every(Number.isFinite)?{...p,x:p.x+d.x,y:p.y+d.y,z:p.z+d.z}:p;
 function moveLegacyComponent(c,d){
@@ -77,11 +91,28 @@ function moveLegacyComponent(c,d){
  return next;
 }
 export function prepareNetworkTransaction(capture){
+ const result=prepareNetworkOperation(capture);
+ // A bound, fixed nozzle is not moved by a piping-network edit. Compare its
+ // authored face and outward axis to the proposed physical pipe, not a label.
+ if(result.routes?.length||result.components?.length){
+  const before=routeRecords(capture.originals),changed=new Map(result.routes.map(r=>[r.id,r]));
+  for(const c of capture.components||[]){if(c.type!=='NOZZLE'||c.metadata?.nozzleDefinition!=='face-axis-v1'||!c.metadata?.portRefs?.EP2)continue;
+   const ref=c.metadata.portRefs.EP2,r=changed.get(ref.routeId)||before.get(ref.routeId);if(!r)continue;
+   const moved=result.components?.find(x=>x.id===c.id),warning=nozzleBindingWarning(c,r);
+   if(warning||moved&&JSON.stringify(moved.geometry)!==JSON.stringify(c.geometry))return {kind:'network',routes:[],components:[],connections:capture.connections,warnings:[warning||'Fixed nozzle geometry retained: '+c.id]};
+  }
+ }
+ return result;
+}
+function prepareNetworkOperation(capture){
  const {command,connections,originals,components}=capture;
  if(['saveSpecification','assignSpecification','detachSpecification'].includes(command.type))return prepareSpecificationTransaction(capture);
+ if(command.type==='applyCataloguePipe'){const route=originals.find(r=>r.id===command.routeId);if(!route)throw Error('Selected route no longer exists');const next=applyCataloguePipeRow(route,command.segmentId,command.row);return {kind:'network',routes:[next.route],components:[],connections,warnings:next.warnings};}
  if(['setMaterialRegistry','applyMaterial'].includes(command.type))return prepareMaterialTransaction(capture);
  if(command.type==='setPropertySchema')return {kind:'network',routes:[],components:[],connections,warnings:[],propertySchema:normalizePropertySchema(command.rows)};
  if(command.type==='setProjectDefaults')return {kind:'network',routes:[],components:[],connections,warnings:[],projectDefaults:normalizeProjectDefaults(command.values)};
+ if(command.type==='routeToPort')return prepareTerminalConnection(capture);
+ if(command.type==='trimPipeEnd')return prepareTerminalTrim(capture);
  if(command.type==='joinRoutes')return prepareRouteJoin(capture);
  if(command.type==='splitRoute')return prepareRouteSplit(capture);
  if(command.type==='link'){
@@ -97,6 +128,15 @@ export function prepareNetworkTransaction(capture){
  }
  if(command.type==='unlink'){
   return {kind:'network',routes:[],components:[],connections:connections.filter(l=>l.id!==command.id),warnings:[]};
+ }
+ if(command.type==='fitSpan')return {...prepareConnectedSpanEdit(capture),connections};
+ if(command.type==='replaceReducer')return {...prepareReducerReplacement(capture),connections};
+ if(command.type==='replaceConnectedFitting')return {...prepareConnectedFittingReplacement(capture),connections};
+ if(command.type==='replaceCoupledCatalogue'){
+  const edits=command.edits||[],fail=reason=>({kind:'network',routes:[],components:[],connections,warnings:[reason+'; original geometry retained']});
+  if(!edits.length||edits.some(e=>!originals.some(r=>r.id===e.routeId)||!e.assembly&&!isPinnedCatalogueRow(e.row,e.component)))return fail('Select exact source targets within the connected network');
+  const warnings=[];for(const edit of edits.filter(e=>!e.assembly)){const route=originals.find(r=>r.id===edit.routeId),entity=route?.engineering.find(e=>e.id===edit.id);if(!entity)return fail('Fitting occurrence no longer exists');const check=classPortCompatibility(originals,capture.localConnections??connections,route,entity,edit.row);if(!check.compatible)return fail(check.warnings.join('; '));warnings.push(...check.warnings);}
+  const fit=prepareCoupledClassFittings(capture,edits);if(!fit.ok)return fail(fit.reason);return {kind:'network',routes:fit.routes,components:fit.components,connections,warnings:['Assembly replaced atomically; coupled network relief applied',...(fit.advisories||[]),...warnings]};
  }
  if(command.type==='copyNetwork')return copyConnectedNetwork(capture);
  if(command.type==='propagatePipeSpec')return {...propagatePipeSpecification({...capture,connections:capture.localConnections??connections}),connections};
@@ -148,13 +188,14 @@ export function mergeNetworkTransaction(state,capture,result){
  const componentRows=model.components||empty,positions=recordPositions(componentRows);
  for(const original of capture.components)if(componentRows[positions.get(original.id)]!==original)throw Error('Connected component changed; repeat operation');
  // Detect inline components inserted while a network transform was preparing.
- if(['moveBranch','translate','rotateNetwork','rotateNodes','copyNetwork','joinRoutes','splitRoute','nodeEdit'].includes(capture.command.type)){
+ if(capture.assignedRouteIds||['fitSpan','replaceReducer','replaceConnectedFitting','replaceCoupledCatalogue','moveBranch','translate','rotateNetwork','rotateNodes','copyNetwork','joinRoutes','splitRoute','nodeEdit','routeToPort','trimPipeEnd'].includes(capture.command.type)){
   const ids=new Set(capture.originals.map(r=>r.id));
-  if(componentRecords(componentRows).scoped.collect(ids).length!==capture.components.length)throw Error('Connected component list changed; repeat operation');
+  const scoped=componentRecords(componentRows).scoped.collect(ids),expected=capture.components.filter(c=>c.id!==capture.command.nozzleId||scoped.some(x=>x.id===c.id));
+  if(scoped.length!==expected.length)throw Error('Connected component list changed; repeat operation');
  }
  if(result.specifications){
   if((model.specifications||empty)!==capture.specifications)throw Error('Specification registry changed; repeat operation');
-  if(capture.command.type==='saveSpecification'&&(specificationRoutes(model.routes).get(capture.command.specId)||empty).length!==capture.originals.length)throw Error('Specification assignments changed; repeat operation');
+  if(capture.command.type==='saveSpecification'&&(specificationRoutes(model.routes).get(capture.command.specId)||empty).length!==(capture.assignedRouteIds?.length??capture.originals.length))throw Error('Specification assignments changed; repeat operation');
  }
  if(capture.command.type==='copyNetwork'){
   if(result.routes.some(r=>routes.has(r.id))||result.components.some(c=>positions.has(c.id)))throw Error('Copied entity identity collision');
@@ -170,15 +211,17 @@ export function mergeNetworkTransaction(state,capture,result){
   const changed=new Map(result.components.map(c=>[c.id,c])),removed=new Set(result.removedRouteIds||[]),replacements=new Map(result.routes.map(r=>[r.id,r]));
   return {model:{...model,routes:removed.size?model.routes.filter(r=>!removed.has(r.id)).map(r=>replacements.get(r.id)||r):model.routes,components:changed.size?(model.components||[]).map(c=>changed.get(c.id)||c):model.components,connections:result.connections},selection:{...state.selection,activeRouteId:result.activeRouteId,ids:[result.activeRouteId]},diagnostics:{...state.diagnostics,networkWarnings:result.warnings}};
  }
+ const changedConnections=['link','unlink','routeToPort'].includes(capture.command.type)&&result.connections.length!==capture.connections.length;
+ if(['routeToPort','trimPipeEnd','fitSpan'].includes(capture.command.type)&&!result.routes.length&&!result.components.length&&!changedConnections)return {diagnostics:{...state.diagnostics,networkWarnings:result.warnings}};
  return {model:{...model,routes:result.routes.length?replaceRecordsById(model.routes,result.routes):model.routes,
-  components:result.components.length?replaceRecordsById(componentRows,result.components):model.components,connections:['link','unlink'].includes(capture.command.type)?result.connections:model.connections,...(result.specifications?{specifications:result.specifications}:{}),...(result.projectDefaults?{projectDefaults:result.projectDefaults}:{}),...(result.propertySchema?{propertySchema:result.propertySchema}:{}),...(result.materials?{materials:result.materials}:{})},
+  components:result.components.length?replaceRecordsById(componentRows,result.components):model.components,...(changedConnections?{connections:result.connections}:{}),...(result.specifications?{specifications:result.specifications}:{}),...(result.projectDefaults?{projectDefaults:result.projectDefaults}:{}),...(result.propertySchema?{propertySchema:result.propertySchema}:{}),...(result.materials?{materials:result.materials}:{})},
   diagnostics:{...state.diagnostics,networkWarnings:result.warnings}};
 }
 
 
 // Pure preparation of these operations never mutates the connection list.
 // Keep its original identity in the committing client, not in the message.
-const unchangedConnectionOps=new Set(['nodeEdit','rotateNodes','moveBranch','propagatePipeSpec','translate','rotateNetwork','bulkProperty','saveSpecification','assignSpecification','detachSpecification','applyMaterial','setProjectDefaults','setPropertySchema','setMaterialRegistry']);
+const unchangedConnectionOps=new Set(['fitSpan','replaceReducer','replaceConnectedFitting','replaceCoupledCatalogue','nodeEdit','rotateNodes','moveBranch','propagatePipeSpec','translate','rotateNetwork','bulkProperty','saveSpecification','assignSpecification','detachSpecification','applyMaterial','setProjectDefaults','setPropertySchema','setMaterialRegistry','applyCataloguePipe']);
 export function networkPreparationInput(capture){
  if(capture.kind!=='network'||!unchangedConnectionOps.has(capture.command.type))return capture;
  const {localConnections,...rest}=capture;

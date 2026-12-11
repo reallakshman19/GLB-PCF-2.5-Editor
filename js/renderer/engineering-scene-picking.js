@@ -19,9 +19,10 @@ export function pickSceneComponent(renderer,ndcX,ndcY) {
     // on their original exact raycast path. The index only rejects static
     // production fitting bounds, including the line/point tolerance.
     const fittingCandidates=policy?.fittingSpatialPicking!==0&&fittings?.entries.size&&!renderer._isCadMode&&renderer._visualProfile==='3d'&&hasIdentityWorld(renderer._meshGroup)&&hasIdentityWorld(renderer._symbolGroup)?fittings.pickCandidates(raycaster.ray,threshold):null;
-    const fits=root=>!fittingCandidates||!fittings.pickRoots.has(root)||fittingCandidates.has(root);
+    const draft=renderer._componentRoots?.draftPick,draftCandidates=policy?.fittingSpatialPicking!==0&&!renderer._isCadMode&&renderer._visualProfile!=='3d'?draft?.candidates(raycaster.ray,threshold,renderer._meshGroup,renderer._symbolGroup):null;
+    const fits=root=>(!fittingCandidates||!fittings.pickRoots.has(root)||fittingCandidates.has(root))&&(!draftCandidates||!draft.roots.has(root)||draftCandidates.has(root));
     const meshRoots=renderer._meshGroup.children.filter(root=>!root.userData?.engineeringPipeOverview&&(!candidates||!renderer._pipeBatches.byMesh.has(root)||candidates.has(root))&&fits(root));
-    const symbolRoots=fittingCandidates?renderer._symbolGroup.children.filter(fits):renderer._symbolGroup.children;
+    const symbolRoots=fittingCandidates||draftCandidates?renderer._symbolGroup.children.filter(fits):renderer._symbolGroup.children;
     const intersects = raycaster.intersectObjects([...meshRoots, ...symbolRoots], true);
     if (intersects.length > 0) {
       const first=!renderer._isCadMode&&renderer._visualProfile!=='3d'&&renderer._pipeBatches.size?rankEngineeringLineHit(intersects,raycaster.ray):intersects[0];

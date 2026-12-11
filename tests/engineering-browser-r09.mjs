@@ -417,6 +417,7 @@ try{
    const ra=e.getRoutes().find(r=>r.id===a),rb=e.getRoutes().find(r=>r.id===b),pipe=e.getDerivedComponents().find(c=>c.attributes?.ROUTE_ID===a&&c.attributes?.SEGMENT_ID===ra.segments[0].id);
    shell.selectComponent(pipe,null,'browser-engineering-inspector');return {a,b,aEnd:ra.nodes.at(-1).id,bStart:rb.nodes[0].id};
   });
+  await full.getByText('Connections and component operations',{exact:true}).click();
   const network=full.getByText('Connected network',{exact:true}).locator('..');
   await network.locator('select').nth(0).selectOption(uiFixture.aEnd);
   await network.getByRole('button',{name:'Find nearby pipe ends',exact:true}).click();
@@ -438,9 +439,28 @@ try{
   console.log('F01_JOIN_SPAN_UI '+JSON.stringify({joined:true,replaced:true,...verified}));
  }catch(e){console.log('R11_FULL_APP_FAILURE '+JSON.stringify({error:e.message,appErrors,failedRequests:failedRequests.slice(0,12)}));throw e;}
  finally{await full.close();}
+ const {runLinkedOverviewBrowser}=await import('./engineering-ir44-linked-browser.mjs');console.log('IR44_LINKED_BROWSER '+JSON.stringify(await runLinkedOverviewBrowser(page)));
+ const {runFullOverviewBrowser}=await import('./engineering-ir45-full-overview-browser.mjs');console.log('IR45_FULL_OVERVIEW '+JSON.stringify(await runFullOverviewBrowser(context,address)));
+ const {runIr47DesignerBrowser}=await import('./engineering-ir47-designer-browser.mjs');console.log('IR47_DESIGNER '+JSON.stringify(await runIr47DesignerBrowser(context,address)));
+ const {runIr48LifecycleBrowser}=await import('./engineering-ir48-lifecycle-browser.mjs');console.log('IR48_LIFECYCLE '+JSON.stringify(await runIr48LifecycleBrowser(context,address)));
+ const {runCm20RecoveryReads}=await import('./engineering-cm20-recovery-reads.mjs');console.log('CM20_RECOVERY_READS '+JSON.stringify(await runCm20RecoveryReads(context,address)));
+ const {runCm22ContactBrowser}=await import('./engineering-cm22-contact-browser.mjs');console.log('CM22_CONTACT_UI '+JSON.stringify(await runCm22ContactBrowser(context,address)));
+ const {runConnectedEquipmentRecovery}=await import('./engineering-ir49-connected-equipment-browser.mjs');console.log('IR49_CONNECTED_RECOVERY '+JSON.stringify(await runConnectedEquipmentRecovery(context,address)));
+ const {runIrNativeExchange}=await import('./engineering-ir-native-exchange-browser.mjs');console.log('IR_NATIVE_BROWSER '+JSON.stringify(await runIrNativeExchange(page)));
+ const {runDesignerCatalogueBrowser}=await import('./engineering-cat02-browser.mjs');console.log('CAT02_BROWSER '+JSON.stringify(await runDesignerCatalogueBrowser(context,address)));
+ const {runCmA5CatalogueBrowser}=await import('./engineering-cm-a5-browser.mjs');console.log('CM_A5_CATALOGUE_BROWSER '+JSON.stringify(await runCmA5CatalogueBrowser(context,address)));
+ const {runClassBranchPreviewBrowser}=await import('./engineering-cm-a12-browser.mjs');console.log('CM_A12_CLASS_BRANCH_BROWSER '+JSON.stringify(await runClassBranchPreviewBrowser(context,address)));
+ const {runLafeaExportBrowser}=await import('./engineering-lafea-export-browser.mjs');console.log('LAFEA_UI_DOWNLOAD '+JSON.stringify(await runLafeaExportBrowser(context,address)));
  const scale=await context.newPage();try{await scale.goto(address);const large=await scale.evaluate(async()=>{const {runLargeInventoryBenchmark}=await import('/tests/engineering-b3-browser-scale.mjs');return runLargeInventoryBenchmark();});console.log('B3_LARGE_INVENTORY '+JSON.stringify(large));}finally{await scale.close();}
  const {runConcurrentRecovery,runMeshAssetRecovery}=await import('./engineering-b4-recovery-browser.mjs');console.log('D02_MESH_ASSET_RECOVERY '+JSON.stringify(await runMeshAssetRecovery(page)));console.log('B4_CONCURRENT_RECOVERY '+JSON.stringify(await runConcurrentRecovery(context,address)));
  const {runBatchCApplication}=await import('./engineering-batch-c-browser.mjs');console.log('C04_LIVE_UI '+JSON.stringify(await runBatchCApplication(context,address)));
+ const {runConnectedNativeExchange}=await import('./engineering-connected-native-browser.mjs');console.log('CONNECTED_NATIVE '+JSON.stringify(await runConnectedNativeExchange(page)));
+ const {runIntelligentDxfBrowser}=await import('./engineering-ir17-dxf-browser.mjs');console.log('IR17_DXF_UI '+JSON.stringify(await runIntelligentDxfBrowser(context,address)));
+ const {runCm15OccurrenceDownload}=await import('./engineering-cm15-mto-browser.mjs');console.log('CM15_OCCURRENCE_DOWNLOAD '+JSON.stringify(await runCm15OccurrenceDownload(context,address)));
+ const {runCm10SourceDeliverables}=await import('./engineering-cm10-native-browser.mjs');console.log('CM10_NATIVE_SOURCE '+JSON.stringify(await runCm10SourceDeliverables(page)));
+ const {runIndustrialNativeExchange}=await import('./engineering-ir13-industrial-browser.mjs');console.log('IR13_INDUSTRIAL_SUMMARY '+JSON.stringify(await runIndustrialNativeExchange(page)));
+ const fileTransport=await page.evaluate(async()=>{const {EngineeringProjectClient}=await import('/runtime/engineering/project-client.js'),{serializeEngineeringExport}=await import('/formats/engineering/export-snapshot.js'),{industrialNativeModels}=await import('/tests/engineering-ir13-industrial-fixtures.mjs');const snapshot={model:industrialNativeModels()[0].model},client=new EngineeringProjectClient(),results=[];try{for(const kind of ['pcf','dxf','uxml']){try{const result=await client.ioPool.run('exportFile',{kind,snapshot});const expected=serializeEngineeringExport(kind,snapshot).text,actual=new TextDecoder().decode(result.bytes);const canonicalXml=text=>{const d=new DOMParser().parseFromString(text,'application/xml'),h=d.querySelector('Header');if(!h||d.querySelector('parsererror'))throw Error('Invalid UXML');const data=JSON.parse(h.getAttribute('data'));delete data.createdAt;h.setAttribute('data',JSON.stringify(data));return new XMLSerializer().serializeToString(d);};results.push({kind,transport:result.transport,byteEqual:actual===expected,semanticEqual:kind==='uxml'?canonicalXml(actual)===canonicalXml(expected):actual===expected,byteLength:result.bytes.byteLength});}catch(e){results.push({kind,transport:'error',message:e.message});}}const pending=client.ioPool.run('exportFile',{kind:'pcf',snapshot});client.dispose();try{await pending;results.push({kind:'dispose',rejected:false});}catch(e){results.push({kind:'dispose',rejected:true,message:e.message});}return results;}finally{client.dispose();}});console.log('IR15_FILE_TRANSPORT '+JSON.stringify(fileTransport));
+ const cm11=await context.newPage();try{await cm11.goto(address);const {runCm11OccurrenceScale}=await import('./engineering-cm11-occurrence-scale.mjs');console.log('CM11_OCCURRENCE_SCALE '+JSON.stringify(await runCm11OccurrenceScale(cm11)));}finally{await cm11.close();}
  const {runFullApplicationScale}=await import('./engineering-b4-full-scale.mjs');console.log('B4_FULL_SCALE '+JSON.stringify(await runFullApplicationScale(context,address)));
  const {runMixedApplicationScale}=await import('./engineering-c07-mixed-scale.mjs');console.log('C07_MIXED_SUMMARY '+JSON.stringify(await runMixedApplicationScale(context,address)));
  await context.close();

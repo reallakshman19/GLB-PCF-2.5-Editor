@@ -1,3 +1,5 @@
+import {nativeCopyConnectionStatus} from './native-copy-port-binding.js';
+import {equipmentConnectionWarnings} from './equipment-edit.js';
 import {packPortableProject,unpackPortableProject} from './portable-project-encoding.js';
 import {derivedMeshRecord} from './derived-solid.js';
 import {validGlbReference,portableGlbReference,binaryGlbReference,glbReferenceBytes} from './glb-reference.js';
@@ -21,7 +23,7 @@ export function validateProject(project){
  if(!model||typeof model!=='object')throw Error('Missing engineering model');
  for(const k of kinds)unique(model[k]||[],k);
  const warnings=[];
- if(model.reference&&!(validGlbReference(model.reference)||(Array.isArray(model.reference.components)&&['pcf','uxml'].includes(model.reference.kind)))){warnings.push('Unsupported imported reference record; authored model retained');project={...project,model:{...model}};delete project.model.reference;}
+ if(model.reference&&!(validGlbReference(model.reference)||(Array.isArray(model.reference.components)&&['pcf','uxml','dxf'].includes(model.reference.kind)))){warnings.push('Unsupported imported reference record; authored model retained');project={...project,model:{...model}};delete project.model.reference;}
  for(const c of model.components||[])if(c.type==='DERIVED-SOLID'&&!derivedMeshRecord(c.geometry?.solidMesh))warnings.push('Derived solid '+c.id+': mesh unavailable or malformed; authored record retained');
  const nodeIndex=new Map();
  const specs=unique(model.specifications||[],'specification');
@@ -43,6 +45,8 @@ export function validateProject(project){
    if(!nodeIndex.get(link.a.routeId)?.has(link.a.nodeId)||!nodeIndex.get(link.b.routeId)?.has(link.b.nodeId))warnings.push('Unresolved network connection: '+link.id);
   }
  }
+ for(const c of model.components||[]){if(!c.metadata?.nativeSource?.copyOnly||!['VALVE','FLANGE'].includes(c.type)||!Object.keys(c.metadata?.portRefs||{}).length)continue;for(const port of nativeCopyConnectionStatus(model,c))if(port.status==='UNRESOLVED')warnings.push('Native fitting copy '+c.id+' / '+port.role+' connection unresolved; source and authored geometry retained');}
+ warnings.push(...equipmentConnectionWarnings((model.components||[]).filter(c=>c.metadata?.nozzleDefinition==='face-axis-v1'),model.routes||[]));
  if(project.history!==undefined){
   const h=project.history;
   const safeStack=stack=>Array.isArray(stack)&&stack.length<=200&&stack.every(r=>r?.meta?.deltaFormat===1&&r.patch?.model&&r.patch?.values&&r.patch?.selection&&Object.values(r.patch.model).every(a=>Array.isArray(a)&&a.every(c=>typeof c.id==='string'&&['before','after'].every(k=>c[k]===null||(Number.isSafeInteger(c[k]?.i)&&c[k].i>=0&&c[k].v?.id===c.id)))));

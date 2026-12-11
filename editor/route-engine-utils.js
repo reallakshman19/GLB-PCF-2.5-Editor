@@ -1,8 +1,12 @@
+import {projectEquipmentJoints} from '../core/engineering/equipment-joint-projection.js';
+import {hostOutletProjection} from '../core/engineering/catalogue-branch-outlet.js';
+import {routeInputPoint,elevationUnresolved,elevationSummary} from './route-elevation.js';
+import {circularBend,bendDimensions} from '../core/engineering/circular-bend.js';
 import {physicalGeometryFields} from '../core/engineering/physical-dimensions.js';
 import {recordPosition} from './fixed-collection-change.js';
 import {cachedRouteMetrics} from './incremental-route-metrics.js';
 import {resolvePipeAttachment,createAttachmentLookup} from '../core/engineering/pipe-attachments.js';
-import {engineeringAttributes} from '../core/engineering/engineering-properties.js';
+import {engineeringAttributes,occurrenceCustom} from '../core/engineering/engineering-properties.js';
 import { createRouteNode, createRouteSegment } from './route-contract.js';
 import { applyDelta, clonePoint, normalizeAxisDelta, normalizePoint, pointsEqual } from './coordinate-normalizer.js';
 import { classifySegmentOrientation, routeNodeIndex, routeMetrics } from './route-metrics.js';
@@ -38,10 +42,10 @@ export function patchStateWithRoute(state, nextRoutes, routeId, commandType, ext
 export function resolveTargetPoint(route, payload = {}, fromNode = null) {
   const lastNode = fromNode||route.nodes[route.nodes.length - 1];
   if (!lastNode) throw new Error('Route has no nodes');
-  if (payload.to && typeof payload.to === 'object') return normalizePoint(payload.to);
-  if (payload.absolute && typeof payload.absolute === 'object') return normalizePoint(payload.absolute);
-  if (['x', 'y', 'z'].some((key) => payload[key] != null) && payload.useAbsolute === true) return normalizePoint({ x: payload.x, y: payload.y, z: payload.z });
-  return applyDelta(lastNode, normalizeAxisDelta({ dx: payload.dx, dy: payload.dy, dz: payload.dz }));
+  if (payload.to && typeof payload.to === 'object') return routeInputPoint(payload.to,lastNode);
+  if (payload.absolute && typeof payload.absolute === 'object') return routeInputPoint(payload.absolute,lastNode);
+  if (['x', 'y', 'z'].some((key) => payload[key] != null) && payload.useAbsolute === true) return routeInputPoint({ x: payload.x, y: payload.y, z: payload.z },lastNode);
+  return {...applyDelta(lastNode, normalizeAxisDelta({ dx: payload.dx, dy: payload.dy, dz: payload.dz })),...(elevationUnresolved(lastNode)?{elevationBasis:'UNRESOLVED'}:{})};
 }
 const midpoint = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 });
 const directionVector = (a, b) => ({ x: b.x - a.x, y: b.y - a.y, z: b.z - a.z });
@@ -128,8 +132,8 @@ export function routeTeeCandidate(routes, targetRoute, preferredNodeId = null) {
 export function buildAutoBendPayload(route, candidate, resolved = {}, payload = {}) {
   const nodeIndex = routeNodeIndex(route), prevSeg = (route.segments || []).find((seg) => seg.id === candidate.prevSegId) || candidate.prevSeg, nextSeg = (route.segments || []).find((seg) => seg.id === candidate.nextSegId) || candidate.nextSeg;
   const prevNode = clonePoint(nodeIndex[prevSeg.from]), cornerNode = clonePoint(nodeIndex[prevSeg.to]), nextNode = clonePoint(nodeIndex[nextSeg.to]);
-  const elbow = orthogonalElbowControl(prevNode, cornerNode, nextNode, resolved.length || payload.length,resolved.centerToEnd||payload.centerToEnd);
-  return { id: `route:${route.id}:auto-bend:${candidate.nodeId}`, routeId: route.id, component: 'ELBOW', ...physicalGeometryFields({...resolved,...payload}), point: cornerNode, origin: cornerNode, ep1: elbow.ep1, ep2: elbow.ep2, cp: elbow.cp, subtype: resolved.subtype || payload.subtype || payload.radiusType || 'LR', size: resolved.size || payload.size || route.spec?.size || '', rating: resolved.rating || payload.rating || route.spec?.rating || '', angle: resolved.angle || payload.angle || 90, length: resolved.centerToEnd || resolved.length || payload.length || '', weight: resolved.weight || payload.weight || '', provenance: payload.provenance || 'manual', matchKey: payload.matchKey || '', pipelineRef: route.spec?.pipelineRef || route.spec?.pipeline || 'ROUTE-AUTHORED' };
+  const elbow = circularBend(prevNode,cornerNode,nextNode,bendDimensions(resolved,payload));if(elbow.warning)throw Error(elbow.warning);
+  return { id: `route:${route.id}:auto-bend:${candidate.nodeId}`, routeId: route.id, component: 'ELBOW', ...physicalGeometryFields({...resolved,...payload}), point: cornerNode, origin: cornerNode, ep1: elbow.ep1, ep2: elbow.ep2, cp: elbow.cp, subtype: resolved.subtype || payload.subtype || payload.radiusType || 'LR', size: resolved.size || payload.size || route.spec?.size || '', rating: resolved.rating || payload.rating || route.spec?.rating || '', angle:elbow.angle,length:elbow.centerToEnd,radiusMm:elbow.radiusMm,arcLengthMm:elbow.arcLengthMm, weight: resolved.weight || payload.weight || '', provenance: payload.provenance || 'manual', matchKey: payload.matchKey || '', catalogueRecordId:resolved.id||null,catalogueSource:resolved.source||null,datasetVersion:resolved.datasetVersion||null,pipelineRef: route.spec?.pipelineRef || route.spec?.pipeline || 'ROUTE-AUTHORED' };
 }
 export function buildAutoTeePayload(routes, route, candidate, resolved = {}, payload = {}) {
   const nodeIndex = routeNodeIndex(route), point = clonePoint(nodeIndex[candidate.nodeId]), runLen = Number(resolved.runCenterToEnd || payload.runCenterToEnd || resolved.length || payload.length || 0), branchLen = Number(resolved.branchCenterToEnd || payload.branchCenterToEnd || payload.branchLength || resolved.branchLength || runLen);
@@ -152,7 +156,7 @@ export function buildAutoTeePayload(routes, route, candidate, resolved = {}, pay
     const brVec = directionVector(point, otherEndNode), brMag = Math.sqrt(brVec.x ** 2 + brVec.y ** 2 + brVec.z ** 2) || 1, brTrim = Math.min(brMag, branchLen);
     bp = { x: point.x + (brVec.x / brMag) * brTrim, y: point.y + (brVec.y / brMag) * brTrim, z: point.z + (brVec.z / brMag) * brTrim };
   }
-  return { id: `route:${route.id}:auto-tee:${candidate.nodeId}`, routeId: route.id, component: 'TEE', ...physicalGeometryFields({...resolved,...payload}), point, origin: point, ep1: runFrom, ep2: runTo, cp:point, bp, subtype: resolved.subtype || payload.subtype || candidate.subtype || 'EQUAL', size: resolved.size || payload.size || candidate.runSize || route.spec?.size || '', branchSize: resolved.branchSize || payload.branchSize || candidate.branchSize || '', rating: resolved.rating || payload.rating || candidate.rating || route.spec?.rating || '', length: resolved.runCenterToEnd || resolved.length || payload.length || '', branchLength: resolved.branchCenterToEnd || payload.branchLength || '', weight: resolved.weight || payload.weight || '', provenance: payload.provenance || 'manual', matchKey: payload.matchKey || '', pipelineRef: route.spec?.pipelineRef || route.spec?.pipeline || 'ROUTE-AUTHORED', branchRouteId: candidate.branchRouteId || '' };
+  return { id: `route:${route.id}:auto-tee:${candidate.nodeId}`, routeId: route.id, component: 'TEE', ...physicalGeometryFields({...resolved,...payload}), point, origin: point, ep1: runFrom, ep2: runTo, cp:point, bp, subtype: resolved.subtype || payload.subtype || candidate.subtype || 'EQUAL', size: resolved.size || payload.size || candidate.runSize || route.spec?.size || '', branchSize: resolved.branchSize || payload.branchSize || candidate.branchSize || '', rating: resolved.rating || payload.rating || candidate.rating || route.spec?.rating || '', length: resolved.runCenterToEnd || resolved.length || payload.length || '', branchLength: resolved.branchCenterToEnd || payload.branchLength || '', weight: resolved.weight || payload.weight || '', provenance: payload.provenance || 'manual', matchKey: payload.matchKey || '', catalogueRecordId:resolved.id||null,catalogueSource:resolved.source||null,datasetVersion:resolved.datasetVersion||null,pipelineRef: route.spec?.pipelineRef || route.spec?.pipeline || 'ROUTE-AUTHORED', branchRouteId: candidate.branchRouteId || '' };
 }
 const firstValue = (...values) => values.find((value) => value !== undefined && value !== null && value !== '') ?? '';
 function normalizeInlineAttributes(payload, routeId) {
@@ -180,6 +184,7 @@ function normalizeInlineAttributes(payload, routeId) {
     PROVENANCE: payload.provenance || 'manual',
     ANGLE: payload.angle || '',
     MATCHKEY: payload.matchKey || '',
+    'CATALOGUE-RECORD-ID':payload.catalogueRecordId||'', 'CATALOGUE-SOURCE':payload.catalogueSource||'', 'CATALOGUE-VERSION':payload.datasetVersion||'', 'CATALOGUE-REVISION':payload.revision||'', 'CATALOGUE-OVERRIDES':Object.keys(payload.catalogueOverrides||{}).length?JSON.stringify(payload.catalogueOverrides):'', 'CATALOGUE-FIELD-SOURCES':Object.keys(payload.catalogueFieldSources||{}).length?JSON.stringify(payload.catalogueFieldSources):'',
     BRANCH_SIZE: payload.branchSize || '',
     BRANCH_ROUTE_ID: payload.branchRouteId || '',
     NAME: name,
@@ -218,24 +223,31 @@ export function segmentSpecificationProjection(spec,properties){
 }
 export function routeSegmentToComponent(route, segment, nodeIndex,immutable=null) {
   const ep1 = immutable?.point(nodeIndex[segment.from])||clonePoint(nodeIndex[segment.from]), ep2 = immutable?.point(nodeIndex[segment.to])||clonePoint(nodeIndex[segment.to]), projected=immutable?.specification?.(route.spec,segment.properties)||segmentSpecificationProjection(route.spec,segment.properties),{bore,physical,attributes}=projected;
-  return { id: `route:${route.id}:seg:${segment.id}`, type: segment.kind || 'PIPE', label: `${segment.kind || 'PIPE'} ${segment.id}`, geometry: { origin: midpoint(ep1, ep2), ep1, ep2, cp: null, bp: null, bore, ...physical,...(physical.reducerAxis?{reducerAxis:{...physical.reducerAxis}}:{}),...(physical.fittingRadialReference?{fittingRadialReference:{...physical.fittingRadialReference}}:{}),...(physical.supportPlateNormal?{supportPlateNormal:{...physical.supportPlateNormal}}:{}),...(physical.supportPlateLengthDirection?{supportPlateLengthDirection:{...physical.supportPlateLengthDirection}}:{}),size: null }, attributes: { ...attributes, SOURCE: 'route-engine', ROUTE_ID: route.id, SEGMENT_ID: segment.id, ORIENTATION: segment.orientation || classifySegmentOrientation(ep1, ep2), 'PIPELINE-REFERENCE': route.spec?.pipeline || route.spec?.pipelineRef || 'ROUTE-AUTHORED' }, metadata: { source: { routeId: route.id, segmentId: segment.id }, squareText: null, squarePos: null, circleText: null, circleCoord: null, warnings: immutable?.warnings||[] } };
+  const outlets=hostOutletProjection(route,segment),joints=outlets.map(x=>x.joint),penetration=joints.length?{equipmentJoints:joints}:{};
+  return { id: `route:${route.id}:seg:${segment.id}`, type: segment.kind || 'PIPE', label: `${segment.kind || 'PIPE'} ${segment.id}`, geometry: { origin: midpoint(ep1, ep2), ep1, ep2, cp: null, bp: null, bore, ...physical,...penetration,...(physical.reducerAxis?{reducerAxis:{...physical.reducerAxis}}:{}),...(physical.fittingRadialReference?{fittingRadialReference:{...physical.fittingRadialReference}}:{}),...(physical.supportPlateNormal?{supportPlateNormal:{...physical.supportPlateNormal}}:{}),...(physical.supportPlateLengthDirection?{supportPlateLengthDirection:{...physical.supportPlateLengthDirection}}:{}),size: null }, attributes: { ...attributes, ...(elevationSummary(nodeIndex[segment.from],nodeIndex[segment.to])?{'ENGINEERING-ELEVATION-STATUS':'UNRESOLVED'}:{}), SOURCE: 'route-engine', ROUTE_ID: route.id, SEGMENT_ID: segment.id, ORIENTATION: segment.orientation || classifySegmentOrientation(ep1, ep2), 'PIPELINE-REFERENCE': route.spec?.pipeline || route.spec?.pipelineRef || 'ROUTE-AUTHORED' }, metadata: { source: { routeId: route.id, segmentId: segment.id,...(segment.nativeSource?{nativeSource:segment.nativeSource}:{}) }, squareText: null, squarePos: null, circleText: null, circleCoord: null, warnings: immutable?.warnings||[] } };
 }
 export function routeCornerToElbow(route, prevSeg, nextSeg, nodeIndex) {
   const prevNode = clonePoint(nodeIndex[prevSeg.from]), cornerNode = clonePoint(nodeIndex[prevSeg.to]), nextNode = clonePoint(nodeIndex[nextSeg.to]), elbow = orthogonalElbowControl(prevNode, cornerNode, nextNode), bore = parseBore(route.spec);
-  return { id: `route:${route.id}:elbow:${prevSeg.id}:${nextSeg.id}`, type: 'ELBOW', label: `ELBOW ${route.id}`, geometry: { origin: clonePoint(cornerNode), ep1: elbow.ep1, ep2: elbow.ep2, cp: elbow.cp, bp: null, bore, size: null }, attributes: { ...engineeringAttributes(route.spec), SOURCE: 'route-engine', ROUTE_ID: route.id, PREV_SEGMENT_ID: prevSeg.id, NEXT_SEGMENT_ID: nextSeg.id, 'PIPELINE-REFERENCE': route.spec?.pipeline || route.spec?.pipelineRef || 'ROUTE-AUTHORED' }, metadata: { source: { routeId: route.id, nodeId: prevSeg.to }, squareText: null, squarePos: null, circleText: null, circleCoord: null, warnings: [] } };
+  return { id: `route:${route.id}:elbow:${prevSeg.id}:${nextSeg.id}`, type: 'ELBOW', label: `ELBOW ${route.id}`, geometry: { origin: clonePoint(cornerNode), ep1: elbow.ep1, ep2: elbow.ep2, cp: elbow.cp, bp: null, bore, size: null }, attributes: { ...engineeringAttributes(route.spec), ...([nodeIndex[prevSeg.from],nodeIndex[prevSeg.to],nodeIndex[nextSeg.to]].some(elevationUnresolved)?{'ENGINEERING-ELEVATION-STATUS':'UNRESOLVED'}:{}), SOURCE: 'route-engine', ROUTE_ID: route.id, PREV_SEGMENT_ID: prevSeg.id, NEXT_SEGMENT_ID: nextSeg.id, 'PIPELINE-REFERENCE': route.spec?.pipeline || route.spec?.pipelineRef || 'ROUTE-AUTHORED' }, metadata: { source: { routeId: route.id, nodeId: prevSeg.to }, squareText: null, squarePos: null, circleText: null, circleCoord: null, warnings: [] } };
 }
 export function routeAttachmentToComponent(route,record,attachmentLookup){
-  const g=resolvePipeAttachment(route,record,attachmentLookup),p={...route.spec,...record.payload,...record.properties,custom:{...route.spec?.custom,...record.payload?.custom,...record.properties?.custom},point:g.origin,ep1:g.ep1,ep2:g.ep2,cp:g.cp,bp:g.bp,routeId:route.id};
+  const lookup=attachmentLookup||createAttachmentLookup(route),g=resolvePipeAttachment(route,record,lookup),host=record.anchor&&lookup.segments.get(record.anchor.segmentId),datumNodes=record.ports?Object.values(record.ports).map(id=>lookup.nodes.get(id)):host?[lookup.nodes.get(host.from),lookup.nodes.get(host.to)]:[record.lastPoint],p={...route.spec,...record.payload,...record.properties,custom:occurrenceCustom(route.spec,{...record.payload,...record.properties,custom:{...record.payload?.custom,...record.properties?.custom}},false),point:g.origin,ep1:g.ep1,ep2:g.ep2,cp:g.cp,bp:g.bp,routeId:route.id};
   if(!Object.hasOwn(record.payload||{},'dryMassKg')&&!Object.hasOwn(record.properties||{},'dryMassKg'))delete p.dryMassKg;
   const comp=normalizeInlineComponent(p,{model:{routes:[route]},selection:{activeRouteId:route.id}});
-  comp.attributes={...comp.attributes,...engineeringAttributes(route.spec,{...record.payload,...record.properties}),ENGINEERING_ATTACHMENT_ID:record.id};
+  comp.attributes={...comp.attributes,...engineeringAttributes(route.spec,{...record.payload,...record.properties,custom:{...record.payload?.custom,...record.properties?.custom}},{inheritCatalogue:false}),ENGINEERING_ATTACHMENT_ID:record.id,...(datumNodes.some(elevationUnresolved)?{'ENGINEERING-ELEVATION-STATUS':'UNRESOLVED'}:{})};
   comp.geometry.pipeAxis=g.axis||null;
+  if(record.type==='OLET'&&record.payload?.outletProfile){if(g.equipmentJoint)comp.geometry.equipmentJoint=g.equipmentJoint;else delete comp.geometry.equipmentJoint;comp.attributes['ENGINEERING-HOST-SEGMENT']=record.anchor?.segmentId??'';comp.attributes['ENGINEERING-HOST-STATION-FRACTION']=record.anchor?.fraction??'';comp.attributes['ENGINEERING-OUTLET-PROFILE']=record.payload.outletProfile;}
   comp.metadata.attachment=record.anchor;comp.metadata.ports=record.ports||null;comp.metadata.restraints=record.restraints||[];
+  if(record.payload.assemblyId){comp.attributes['ASSEMBLY-ID']=record.payload.assemblyId;comp.attributes['ASSEMBLY-ROLE']=record.payload.assemblyRole;comp.metadata.assemblyId=record.payload.assemblyId;if(record.payload.assemblyKind)comp.attributes['ASSEMBLY-KIND']=record.payload.assemblyKind;}
+  if(record.payload.lineBlankMode){comp.attributes['LINE-BLANK-MODE']=record.payload.lineBlankMode;comp.attributes['ENGINEERING-FLOW-STATE']=record.payload.lineBlankMode==='CLOSED'?'ISOLATED':'OPEN';}
+  if(record.payload.flangeMatingFace)comp.geometry.flangeMatingFace=record.payload.flangeMatingFace;
   if(record.type==='SUPPORT'){
     comp.attributes['SUPPORT-KIND']=record.payload.supportType||record.payload.subtype||'REST';
     comp.attributes['SUPPORT-NAME']=record.payload.supportName||record.payload.id;
   }
-  if(g.warning){comp.metadata.warnings=[g.warning];comp.attributes['ENGINEERING-WARNING']=g.warning;}
+  if(['BLIND_INLET','ASSEMBLY_BLIND'].includes(record.closure?.kind)){comp.attributes['ENGINEERING-CLOSURE']=record.closure.kind;comp.attributes['ENGINEERING-FLOW-STATE']='ISOLATED';comp.metadata.closure=record.closure;}
+   if(record.geometryStatus){const axis=g.reducerAxis,span=g.ep1&&g.ep2?(axis?Math.abs((g.ep2.x-g.ep1.x)*axis.x+(g.ep2.y-g.ep1.y)*axis.y+(g.ep2.z-g.ep1.z)*axis.z)/Math.hypot(axis.x,axis.y,axis.z):Math.hypot(g.ep2.x-g.ep1.x,g.ep2.y-g.ep1.y,g.ep2.z-g.ep1.z)):null;const nominal=Number(record.payload?.length??record.payload?.faceToFaceMm);const status=record.type==='OLET'&&record.payload?.outletProfile?(g.equipmentJoint?'SADDLE_PROFILE_AUTHORED':'UNRESOLVED'):g.warning||span===null||!(nominal>0)||Math.abs(span-nominal)>1e-4?'UNRESOLVED':record.geometryStatus;comp.metadata.placement={...record.placement,installedLengthMm:span,nominalLengthMm:nominal>0?nominal:null,status};comp.attributes['ENGINEERING-PLACEMENT-STATUS']=status;}
+   if(g.warning){comp.metadata.warnings=[g.warning];comp.attributes['ENGINEERING-WARNING']=g.warning;}
   return comp;
 }
 export function routeModelToComponents(routes = [], inlineComponents = [], guides = [], memo=null) {
@@ -254,6 +266,6 @@ export function routeModelToComponents(routes = [], inlineComponents = [], guide
     }
   }
   for (const g of guides || []) components.push({ id: g.id, type: 'GUIDE', label: `${g.type || 'LINE'} GUIDE`, geometry: { points: g.points, origin: g.points?.[0] || { x: 0, y: 0, z: 0 } }, attributes: g.attributes || {}, metadata: { source: { guideId: g.id }, squareText: null, squarePos: null, circleText: null, circleCoord: null, warnings: [] } });
-  return [...components, ...(inlineComponents || [])];
+  return [...components, ...projectEquipmentJoints(inlineComponents || [])];
 }
 export { normalizeAxisDelta, normalizePoint, pointsEqual, classifySegmentOrientation, routeNodeIndex, createRouteNode, createRouteSegment };

@@ -19,7 +19,9 @@ export function normalizeMasterRow(row = {}) {
     size: cleanString(row.Size || row.size),
     rating: cleanString(row.Rating || row.rating) || null,
     schedule: cleanString(row.Schedule || row.schedule) || null,
+    smallSchedule: cleanString(row.SmallSchedule || row.smallSchedule) || null,
     facing: cleanString(row.Facing || row.facing).toUpperCase() || null,
+    materialGrade: cleanString(row.MaterialGrade || row.materialGrade).toUpperCase() || null,
     endType: cleanString(row.EndType || row.endType).toUpperCase() || null,
     length: toFiniteNumber(row.Length ?? row.length),
     weight: toFiniteNumber(row.Weight ?? row.weight),
@@ -70,8 +72,10 @@ export function toVisibleRow(record = {}) {
     Size: record.size || '',
     Rating: record.rating || '',
     Schedule: record.schedule || '',
+    SmallSchedule: record.smallSchedule || '',
     EndType: record.endType || '',
     Facing: record.facing || '',
+    MaterialGrade: record.materialGrade || '',
     Angle: record.angle ?? '',
     RadiusType: record.radiusType || '',
     CenterToEnd: record.centerToEnd ?? '',
@@ -120,8 +124,10 @@ export function normalizeQuery(query = {}) {
     size: cleanString(query.size),
     rating: cleanString(query.rating) || null,
     schedule: cleanString(query.schedule) || null,
+    smallSchedule: cleanString(query.smallSchedule) || null,
     endType: cleanString(query.endType).toUpperCase() || null,
     facing: cleanString(query.facing).toUpperCase() || null,
+    materialGrade: cleanString(query.materialGrade).toUpperCase() || null,
     angle: toFiniteNumber(query.angle),
     branchSize: cleanString(query.branchSize) || null,
   };
@@ -136,6 +142,11 @@ export function buildMatchKey(record = {}) {
     record.endType || '',
     record.facing || '',
     record.angle ?? '',
-    record.branchSize || ''
+    record.branchSize || '',
+    record.schedule || '',
+    ...(record.smallSchedule?['SMALL-SCHEDULE:'+record.smallSchedule]:[]),
+    ...(record.materialGrade?['GRADE:'+String(record.materialGrade).trim().toUpperCase()]:[]),
+    record.id || '',
+    record.datasetVersion || ''
   ].join('|');
 }

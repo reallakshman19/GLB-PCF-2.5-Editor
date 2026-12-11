@@ -39,7 +39,7 @@ export class CadContextMenu {
     this.close();
 
     const coord = this.coordinator;
-    if ((coord.session?.selectionManager?.count || 0) === 0 && !coord.isAnyToolActive?.()) {
+    if (!coord.isAnyToolActive?.()) {
       const picked = pickCadEntityAtEvent({
         ev,
         container: this.container,
@@ -48,7 +48,7 @@ export class CadContextMenu {
         hoverController: coord.hoverController,
         useHover: false,
       });
-      if (picked) coord._applySelection?.([picked], 'Selected 1 entity');
+      if (picked && !coord.session?.selectionManager?.getIds?.()?.includes(picked.id)) coord._applySelection?.([picked], 'Selected 1 entity');
     }
     const selIds = coord.session?.selectionManager?.getIds?.() || [];
     const selEntities = selIds.map((id) => coord.session?.getEntity?.(id)).filter((e) => e && !e.state?.deleted);
@@ -56,6 +56,7 @@ export class CadContextMenu {
     const isSingleText = selCount === 1 && ['MTEXT', 'TEXT'].includes(String(selEntities[0].type || '').toUpperCase());
     const items = selCount > 0
       ? [
+        { label: 'Properties', action: () => { coord._ctx?.showInspector?.();coord.inspectorController?.renderSelection(selEntities); } },
         ...(isSingleText ? [{ label: 'Edit Text...', action: () => coord.editTextEntity?.(selEntities[0]) }] : []),
         { label: `Clear Selection (${selCount})`, action: () => coord.clearSelection?.() },
         { label: 'Zoom to Selection', action: () => coord.zoomToSelection?.() },

@@ -1,3 +1,4 @@
+import {RUNTIME_SETTINGS} from '../../core/engineering/runtime-settings.js';
 import {meshTransferRequired} from './recovery-mesh-transfer.js';
 import {recoveryTransferCount,recoveryTransferPackets} from './recovery-transfer.js';
 import {StatelessEngineeringPool} from './stateless-engineering-pool.js';
@@ -6,7 +7,7 @@ import {createProject,projectChangeSet,parseProject,serializeProject} from '../.
 const uid=()=>globalThis.crypto?.randomUUID?.()||'project-'+Date.now()+'-'+Math.random();
 export class EngineeringProjectClient{
  constructor({workerFactory=null,ioWorkerFactory=null,onStatus=()=>{},timeoutMs=10000,deferWrites=false,scheduler=null,settings=null}={}){
-  this.factory=workerFactory||(()=>new Worker(new URL('./project-worker.js',import.meta.url),{type:'module'}));this.ioFactory=ioWorkerFactory||workerFactory||(()=>new Worker(new URL('./project-io-worker.js',import.meta.url),{type:'module'}));this.ioPool=new StatelessEngineeringPool({factory:this.ioFactory,scheduler,settings,timeoutMs});this.settings=settings;this.onStatus=onStatus;this.deferWrites=deferWrites;this.scheduler=scheduler;this.timer=null;this.timeoutMs=timeoutMs;this.pending=new Map();this.seq=0;this.closed=false;this.worker=null;
+  this.factory=workerFactory||(()=>new Worker(new URL('./project-worker.js',import.meta.url),{type:'module'}));this.ioFactory=ioWorkerFactory||workerFactory||(()=>new Worker(new URL('./project-io-worker.js',import.meta.url),{type:'module'}));this.ioPool=new StatelessEngineeringPool({factory:this.ioFactory,scheduler,settings,timeoutMs});this.readPool=new StatelessEngineeringPool({factory:this.factory,scheduler,settings,timeoutMs,limit:1,service:'project-recovery-read',idleMs:RUNTIME_SETTINGS.projectReadIdleMs.initial,capacityKey:'maxRecoveryReadWorkers',idleKey:'projectReadIdleMs',timeoutKey:'projectTimeoutMs'});this.settings=settings;this.onStatus=onStatus;this.deferWrites=deferWrites;this.scheduler=scheduler;this.timer=null;this.timeoutMs=timeoutMs;this.pending=new Map();this.seq=0;this.closed=false;this.worker=null;
   this.projectId=uid();this.sessionId=uid();this.lineage=null;this.recoveryWarning=null;this.name='Piping project';this.ack=0;this.saved=null;this.latest=null;this.flight=false;this.failed=false;
  }
  get ioWorker(){return this.ioPool.firstWorker;}
@@ -91,7 +92,10 @@ export class EngineeringProjectClient{
   }finally{this.flight=false;this.cancelLease=null;this.rejectLease=null;if(!this.failed&&!this.closed)this.schedule();}
  }
  retry(){this.failed=false;this.schedule();}
- async export(kind,snapshot){try{return await this.request('export',{kind,snapshot});}catch{const {serializeEngineeringExport}=await import('../../formats/engineering/export-snapshot.js');return serializeEngineeringExport(kind,snapshot);}}
+ async export(kind,snapshot,{onTiming,signal}={}){try{return await this.ioPool.run('export',{kind,snapshot},[],{onTiming,signal});}catch(e){if(this.closed||e.name==='AbortError'||signal?.aborted)throw e;const {serializeEngineeringExport}=await import('../../formats/engineering/export-snapshot.js');if(signal?.aborted)throw new DOMException('Engineering file operation cancelled','AbortError');return {...serializeEngineeringExport(kind,snapshot),transport:'local',transportError:e.message};}}
+ // Transferable bytes are the file-publication path; the text API remains for parsers.
+ async exportFile(kind,snapshot,{onTiming,signal,parts=false}={}){try{return await this.ioPool.run('exportFile',{kind,snapshot,parts,chunkBlocks:this.settings?.get().nativePcfChunkBlocks??RUNTIME_SETTINGS.nativePcfChunkBlocks.initial},[],{onTiming,signal});}catch(e){if(this.closed||e.name==='AbortError'||signal?.aborted)throw e;if(kind==='pcf'){const {serializeEngineeringPcfFile}=await import('../../formats/engineering/export-pcf.js');if(signal?.aborted)throw new DOMException('Engineering file operation cancelled','AbortError');const result=serializeEngineeringPcfFile(snapshot,this.settings?.get().nativePcfChunkBlocks??RUNTIME_SETTINGS.nativePcfChunkBlocks.initial,{parts});return {...result,transport:'local',transportError:e.message,warning:result.warning+'; file worker unavailable: '+e.message};}const {serializeEngineeringExport}=await import('../../formats/engineering/export-snapshot.js');if(signal?.aborted)throw new DOMException('Engineering file operation cancelled','AbortError');const {text,...metadata}=serializeEngineeringExport(kind,snapshot);return {...metadata,bytes:new TextEncoder().encode(text).buffer,transport:'local',transportError:e.message,warning:metadata.warning+'; file worker unavailable, encoded locally: '+e.message};}}
+
  // Transfer an owned copy, keeping the caller's original bytes for a
  // warning-bearing local retry if the file worker is unavailable.
  async embedGlb(buffer,state){
@@ -104,8 +108,17 @@ export class EngineeringProjectClient{
   try{return await this.ioPool.run('readGlb',{buffer:copy},[copy]);}
   catch(e){const {readEngineeringProject}=await import('../../formats/gltf/engineering-glb-project.js'),result=readEngineeringProject(buffer);if(result)result.warnings.push('GLB file worker unavailable; editable metadata read locally: '+e.message);return result;}
  }
- list(){return this.request('list');}
- load(projectId){return this.request('load',{projectId});}
+ // Reads are idempotent and isolated from the revision-owning write worker.
+ // Only transport failures retry. Missing/corrupt records are not hidden.
+ async readRecovery(type,payload={},options={}){
+  const retries=this.settings?.get().projectReadRetries??RUNTIME_SETTINGS.projectReadRetries.initial;
+  for(let attempt=0;;attempt++){
+   try{return await this.readPool.run(type,{...payload,readOnly:true},[],{...options,onTiming:timing=>options.onTiming?.({...timing,attempt})});}
+   catch(e){if(this.closed||options.signal?.aborted||!e.engineeringTransport||attempt>=retries)throw e;options.onRetry?.({attempt:attempt+1,reason:e.message,type});}
+  }
+ }
+ list(options){return this.readRecovery('list',{},options);}
+ load(projectId,options){return this.readRecovery('load',{projectId},options);}
  async parse(text){try{return await this.request('parse',{text});}catch{return parseProject(text);}}
  async serialize(state){
   const project=createProject(state,this.name);
@@ -115,5 +128,5 @@ export class EngineeringProjectClient{
  }
  fork(name='Piping project',parent=null){this.projectId=uid();this.name=name;this.ack=0;this.saved=null;this.latest=null;this.failed=false;this.recoveryWarning=null;this.lineage=parent?{parentProjectId:parent.projectId,parentRevision:parent.revision,sessionId:this.sessionId,reason:'restore-copy'}:null;}
  resume({project,recovery}){if(!recovery?.projectId||!Number.isSafeInteger(recovery.revision))throw Error('Saved recovery identity missing');this.projectId=recovery.projectId;this.name=project.name;this.ack=recovery.revision;this.saved=project;this.latest=project;this.failed=false;this.recoveryWarning=null;this.lineage=recovery.lineage??null;}
- dispose(){this.closed=true;clearTimeout(this.timer);this.cancelLease?.();this.rejectLease?.(Error('Project client closed'));this.transportFailure('Project client closed');this.ioPool.dispose();}
+ dispose(){this.closed=true;clearTimeout(this.timer);this.cancelLease?.();this.rejectLease?.(Error('Project client closed'));this.transportFailure('Project client closed');this.ioPool.dispose();this.readPool.dispose();}
 }

@@ -2,6 +2,8 @@ import {componentOutsideDiameter} from '../../core/engineering/physical-dimensio
 import * as THREE from 'three';
 import { toThree, SCALE } from '../../geometry/pipe-geometry.js';
 import { setUserData } from '../../js/vendor/buildDraftingScene.js';
+import {tangentBendCurve} from '../../geometry/tangent-bend-curve.js';
+import {sampleEngineeringArc} from '../../geometry/engineering-draft-arc.js';
 
 const PALETTES = {
   NavisDark: {
@@ -154,46 +156,17 @@ function addDoubleLinePipe(root,comp,ep1,ep2,edgeColor,centerColor,options={}){
   if(options.endCaps!==false)root.add(makeSegments([a1,b1,a2,b2],edgeColor,comp));
   return geometry;
 }
-function arcSpan(startAngle, endAngle, closed = false) {
-  if (closed) return Math.PI * 2;
-  let span = finiteNumber(endAngle, 0) - finiteNumber(startAngle, 0);
-  if (Math.abs(span) < 1e-9) return Math.PI * 2;
-  if (span < 0) span += Math.PI * 2;
-  return span;
+// ARC CP is a circle center; ELBOW/BEND CP is a tangent intersection.
+export function draftBendCenterline(g,segments){
+ const valid=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
+ if(![g.ep1,g.cp,g.ep2].every(valid))return [];
+ return tangentBendCurve(v(g.ep1),v(g.cp),v(g.ep2))?.getPoints(segments)||[];
 }
-function arcModelPoints(g = {}, segmentCount = 48) {
-  const cp = g.cp || g.origin || g.center;
-  const ep1 = g.ep1;
-  const ep2 = g.ep2;
-  if (!cp) return [];
-  const startAngle = Number.isFinite(Number(g.startAngle))
-    ? Number(g.startAngle)
-    : ep1 ? Math.atan2(ep1.y - cp.y, ep1.x - cp.x) : 0;
-  const endAngle = Number.isFinite(Number(g.endAngle))
-    ? Number(g.endAngle)
-    : ep2 ? Math.atan2(ep2.y - cp.y, ep2.x - cp.x) : startAngle + Math.PI / 2;
-  const radius = Number.isFinite(Number(g.radius))
-    ? Number(g.radius)
-    : ep1
-      ? Math.sqrt(
-          (ep1.x - cp.x) ** 2 +
-          (ep1.y - cp.y) ** 2 +
-          (ep1.z - cp.z) ** 2
-        )
-      : 0;
-  if (!radius || radius <= 0) return [];
-  const span = arcSpan(startAngle, endAngle, Boolean(g.closed));
-  const n = Math.max(8, segmentCount);
-  const out = [];
-  for (let i = 0; i <= n; i += 1) {
-    const a = startAngle + (i / n) * span;
-    out.push({
-      x: cp.x + Math.cos(a) * radius,
-      y: cp.y + Math.sin(a) * radius,
-      z: cp.z || 0,
-    });
-  }
-  return out;
+function unresolvedCurve(root,comp,pal,points){
+ root.userData.geometryWarning='Circular geometry unresolved; actual available control points only';
+ const known=points.filter(p=>p&&[p.x,p.y,p.z].every(Number.isFinite)).map(v);
+ if(known.length>1)root.add(makeLine(known,pal.centerline,comp,{dashed:true,dashSize:0.12,gapSize:0.06}));
+ return root;
 }
 function offsetPolyline(points, halfWidth) {
   if (!points || points.length < 2) {
@@ -238,28 +211,21 @@ export function buildDraft2dLine(comp, theme) {
 }
 export function buildDraft2dArc(comp, theme) {
   const pal = draftPipePalette(theme);
-  const modelPts = arcModelPoints(comp.geometry || {}, 64);
+  const g=comp.geometry||{},modelPts = sampleEngineeringArc(g,64);
   const root = makeGroup(comp);
   if (modelPts.length >= 2) {
     addDoubleLineCurve(root, comp, modelPts.map(v), pal.pipeEdge, pal.centerline);
     return root;
   }
-  return buildDraft2dPipe(comp, theme);
+  return unresolvedCurve(root,comp,pal,[g.ep1,g.cp,g.ep2]);
 }
 export function buildDraft2dBend(comp, theme) {
   const pal = draftPipePalette(theme);
   const g = comp.geometry || {};
   const root = makeGroup(comp);
-  const modelPts = arcModelPoints(g, 48);
-  if (modelPts.length >= 2) {
-    addDoubleLineCurve(root, comp, modelPts.map(v), pal.pipeEdge, pal.centerline);
-    return root;
-  }
-  const { ep1, ep2 } = endpoints(g);
-  const cp = g.cp ? v(g.cp) : midpoint(ep1, ep2);
-  const curvePts = new THREE.QuadraticBezierCurve3(ep1, cp, ep2).getPoints(32);
-  addDoubleLineCurve(root, comp, curvePts, pal.pipeEdge, pal.centerline);
-  return root;
+  const curvePts = draftBendCenterline(g,48);
+  if(curvePts.length>=2){addDoubleLineCurve(root,comp,curvePts,pal.pipeEdge,pal.centerline);return root;}
+  return unresolvedCurve(root,comp,pal,[g.ep1,g.cp,g.ep2]);
 }
 export function buildDraft2dTee(comp, theme) {
   const pal = draftPipePalette(theme);
@@ -429,7 +395,7 @@ export function buildDraft2dGeneric(comp, theme) {
 export function buildDraft2dMesh(comp, theme) {
   if (!comp) return null;
   const type = String(comp.type || '').toUpperCase();
-  if (type === 'PIPE') return buildDraft2dPipe(comp, theme);
+  if (['PIPE','NOZZLE','EQUIPMENT-SHELL'].includes(type)) return buildDraft2dPipe(comp, theme);
   if (type === 'LINE') return buildDraft2dLine(comp, theme);
   if (type === 'ARC' || type === 'ARC_SHAPE' || type === 'CIRCLE_SHAPE') {
     return buildDraft2dArc(comp, theme);

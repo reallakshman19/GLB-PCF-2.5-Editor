@@ -6,7 +6,9 @@
 import { AnchorRoles } from './anchor-roles.js';
 import { clonePoint3, midpointPoint3, toPoint3 } from './point3.js';
 import {portablePortLinks} from '../../formats/pcf/engineering-port-links.js';
+import {validateNativeEquipmentGeometry} from '../engineering/native-equipment-authority.js';
 import { physicalGeometryFields } from '../engineering/physical-dimensions.js';
+import {canonicalCatalogueDimensions} from './catalogue-dimensions.js';
 
 export const GEOMETRY_VIEW_VERSION = 'M1-GEOMETRY-VIEW-1.0.0';
 
@@ -174,22 +176,16 @@ function copyCurveDerivedFields(geometry, component) {
   if (startAngle !== null) geometry.startAngle = startAngle;
   if (endAngle !== null) geometry.endAngle = endAngle;
   if (bulge !== null) geometry.bulge = bulge;
+  if (derived.extrusion && ['x','y','z'].every(k=>Number.isFinite(derived.extrusion[k]))) geometry.extrusion={...derived.extrusion};
   if (derived.clockwise != null) geometry.clockwise = Boolean(derived.clockwise);
   if (derived.closed != null) geometry.closed = Boolean(derived.closed);
 }
 
-// Real dimensions resolved by the PipeData enrichment bridge. Renderers prefer
-// these over bore-multiplier approximations when present.
-const PIPE_DATA_DIMENSION_FIELDS = Object.freeze([
-  'flangeOdMm', 'flangeThicknessMm', 'faceToFaceMm', 'odMm', 'wallMm',
-]);
-
-function copyPipeDataDimensions(geometry, derived) {
-  const dimensions = safeObj(derived?.dimensions);
-  for (const field of PIPE_DATA_DIMENSION_FIELDS) {
-    const value = Number(dimensions[field]);
-    if (Number.isFinite(value) && value > 0) geometry[field] = value;
-  }
+// Imported and authored physical dimensions share one projection contract.
+function copyPipeDataDimensions(geometry,derived){
+ const dimensions=canonicalCatalogueDimensions(safeObj(derived?.dimensions),safeObj(derived?.engineeringGeometry));
+ Object.assign(geometry,physicalGeometryFields(dimensions));
+ if(geometry.wallThicknessMm!==undefined)geometry.wallMm=geometry.wallThicknessMm;
 }
 
 /**
@@ -221,14 +217,14 @@ export function componentToGeometryView(component, graph) {
   }
 
   copyPipeDataDimensions(geometry, derived);
-  Object.assign(geometry, physicalGeometryFields(derived.engineeringGeometry || {}));
+  const equipmentWarnings=validateNativeEquipmentGeometry(component,graph,geometry);
 
   if (['ARC', 'ELBOW', 'BEND'].includes(String(component?.type || '').toUpperCase())) {
     copyCurveDerivedFields(geometry, component);
   }
   return {
     geometry,
-    warnings: buildWarnings(component, mappedAnchors),
+    warnings: [...buildWarnings(component, mappedAnchors),...equipmentWarnings],
     anchorMap: mappedAnchors.map((anchor) => ({
       id: anchor.id,
       role: anchor.role,
@@ -259,6 +255,7 @@ export function graphToGenericComponents(graph) {
           componentId: component.id,
           anchorIds: Array.isArray(component.anchorIds) ? [...component.anchorIds] : [],
         },
+        ...(component.derived?.pipeData?{pipeData:structuredClone(component.derived.pipeData)}:{}),
         squareText: component.derived?.sourceAnnotations?.squareText ?? null,
         squarePos: component.derived?.sourceAnnotations?.squarePos ?? null,
         circleText: component.derived?.sourceAnnotations?.circleText ?? null,

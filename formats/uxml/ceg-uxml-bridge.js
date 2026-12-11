@@ -10,11 +10,11 @@
  */
 
 import {
-  fromCeg,
   toCeg,
-  toUxmlXml,
   fromUxmlXml,
 } from '../../vendor/pipe-component-data/src/index.js';
+import {cegToUxmlXml} from './ceg-uxml-writer.js';
+import {enrichCegFromCatalogue} from '../../data/catalogue/ceg-enrichment.js';
 import { enrichCegWithPipeData } from '../../domains/piping/pipe-data-enrichment.js';
 import { graphToGenericComponents } from '../../core/geometry/geometry-view.js';
 import { derivePipingCegFromDxfDocument } from '../dxf/semantic/piping-semantic-projector.js';
@@ -25,34 +25,7 @@ import { pcfComponentsToCeg } from '../pcf/pcf-to-ceg.js';
  * @param {Object} ceg Canonical Edit Graph.
  * @returns {string} UXML XML (schemaVersion uxml-topology-v1).
  */
-export function cegToUxmlXml(ceg) {
-  if (!ceg) throw new Error('cegToUxmlXml: no CEG provided');
-  const adapter=fromCeg(ceg),byAnchor=new Map(adapter.anchors.map(a=>[a.id,a.componentId])),byComponent=new Map(adapter.components.map(c=>[c.id,c]));
-  // Vendor adapter rebuilds internal ports but has no CEG link mapping.
-  // Preserve explicit links through its structured Derived payload; anchor
-  // ID arrays are rewritten by the vendor namespace importer.
-  const linksByOwner=new Map();
-  for(const link of ceg.topologyLinks||[]){
-    const anchorIds=[...new Set(link.anchorIds||[])],owner=byAnchor.get(anchorIds.find(id=>byAnchor.has(id)));
-    if(!owner)continue;
-    if(!linksByOwner.has(owner))linksByOwner.set(owner,[]);
-    linksByOwner.get(owner).push({...link,anchorIds});
-  }
-  for(const c of adapter.components){
-    const original=ceg.components?.[c.id];
-    if(original?.derived?.engineeringGeometry){
-      // The vendored adapter may carry an older imported Derived envelope.
-      // The current canonical geometry, not that source snapshot, owns edits.
-      c.derived={...c.derived,engineeringGeometry:original.derived.engineeringGeometry};
-    }
-    if(original?.type==='DERIVED-SOLID')c.derived={...c.derived,engineeringOriginalType:original.type};
-    if(c.derived?.engineeringTopologyLinks||linksByOwner.has(c.id)){
-      c.derived={...c.derived};delete c.derived.engineeringTopologyLinks;
-      if(linksByOwner.has(c.id))c.derived.engineeringTopologyLinks=linksByOwner.get(c.id);
-    }
-  }
-  return toUxmlXml(adapter);
-}
+export {cegToUxmlXml};
 
 /**
  * Parse UXML XML text into a CEG plus renderer-compatible components.
@@ -89,7 +62,7 @@ export function uxmlToCeg(text, options = {}) {
       if(link.anchorIds.some(id=>!Object.hasOwn(cegRaw.anchors,id)))(c.diagnostics||=[]).push('ENGINEERING_CONNECTION_UNRESOLVED');
     }
   }
-  const { ceg, enriched, missed } = enrichCegWithPipeData(cegRaw);
+  const { ceg, enriched, missed } = options.skipCatalogueEnrichment?{ceg:cegRaw,enriched:0,missed:0}:enrichCegWithPipeData(cegRaw);
   return { ceg, components: graphToGenericComponents(ceg), enrichment: { enriched, missed } };
 }
 
@@ -98,6 +71,13 @@ export function uxmlToCeg(text, options = {}) {
  * @param {string} text
  * @returns {boolean}
  */
+export async function uxmlToCegWithCatalogue(text,options,resolver){
+ const raw=uxmlToCeg(text,{...options,skipCatalogueEnrichment:true});
+ if(!resolver)return raw;
+ const {ceg,enriched,missed}=await enrichCegFromCatalogue(raw.ceg,resolver);
+ return {ceg,components:graphToGenericComponents(ceg),enrichment:{enriched,missed}};
+}
+
 export function looksLikeUxml(text) {
   return /<UXML\b/i.test(String(text || ''));
 }

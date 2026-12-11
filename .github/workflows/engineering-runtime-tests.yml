@@ -6,7 +6,17 @@ on:
       - 'runtime/engineering/**'
       - 'editor/**'
       - 'hud/**'
+      - 'data/masterdb-*.js'
+      - 'data/catalogue/**'
+      - 'tools/sync-pcd-catalogue.mjs'
+      - 'js/ui/designer-*'
+      - 'js/tabs/viewer-tab.js'
+      - 'js/tabs/viewer-route-ops.js'
       - 'tests/engineering-*'
+      - 'formats/pcf/**'
+      - 'formats/engineering/**'
+      - 'geometry/annular-wall-kernel.js'
+      - 'js/ui/engineering-workspace.js'
       - '.github/workflows/engineering-runtime-tests.yml'
   workflow_dispatch:
 jobs:
@@ -17,17 +27,50 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node --test tests/engineering-runtime.smoke.mjs tests/engineering-attachments.smoke.mjs tests/engineering-r04.smoke.mjs tests/engineering-project.smoke.mjs tests/engineering-r06.smoke.mjs tests/engineering-r07.smoke.mjs tests/engineering-r08.smoke.mjs tests/engineering-r10.smoke.mjs tests/engineering-batch-a.smoke.mjs
+      - uses: actions/checkout@v4
+        with:
+          repository: reallakshman19/PipeComponentData
+          ref: 85e2c1ae0c49703ebbe3e23ae42942852d24ba7d
+          path: .pcd-upstream
+          persist-credentials: false
+      - run: node tools/sync-pcd-catalogue.mjs .pcd-upstream
+      - run: node --test tests/engineering-cm-a1.test.mjs tests/engineering-cm-a2.test.mjs tests/engineering-lafea-export.test.mjs tests/engineering-cm-a11.test.mjs
+      - run: node --test tests/engineering-cat01-source.smoke.mjs tests/engineering-cat03-placement.smoke.mjs tests/engineering-ir-contract.smoke.mjs tests/engineering-ir-replacement.smoke.mjs tests/engineering-cat05-physical.smoke.mjs tests/engineering-cat06-connected.smoke.mjs tests/engineering-cat09-physical.smoke.mjs tests/engineering-cat10-authority.smoke.mjs tests/engineering-cat11-export.smoke.mjs tests/engineering-ir12-constraints-native.smoke.mjs tests/engineering-ir13-source.smoke.mjs tests/engineering-ir14-lifecycle.smoke.mjs tests/engineering-ir16-intelligent-dxf.smoke.mjs tests/engineering-ir18-elevation.smoke.mjs tests/engineering-ir19-datum.smoke.mjs tests/engineering-ir20-connected-datum.smoke.mjs tests/engineering-ir37-native-conversion.test.mjs tests/engineering-ir39-production.test.mjs tests/engineering-ir40-block-definition.test.mjs tests/engineering-ir45-overlap.test.mjs
+      - run: node --test tests/engineering-runtime.smoke.mjs tests/engineering-attachments.smoke.mjs tests/engineering-r04.smoke.mjs tests/engineering-project.smoke.mjs tests/engineering-r06.smoke.mjs tests/engineering-r07.smoke.mjs tests/engineering-r08.smoke.mjs tests/engineering-r10.smoke.mjs tests/engineering-batch-a.smoke.mjs tests/engineering-cat01-resolver.smoke.mjs
 
       - name: Independent DXF physical mesh roundtrip
         run: |
           python -m pip install --disable-pip-version-check ezdxf==1.4.4
           node tests/engineering-dxf-independent-fixture.mjs "$RUNNER_TEMP/physical-engineering.dxf"
           python tests/engineering-dxf-independent.py "$RUNNER_TEMP/physical-engineering.dxf"
+          node tests/engineering-ir13-dxf-fixtures.mjs "$RUNNER_TEMP/industrial-dxf"
+          python tests/engineering-ir13-dxf-independent.py "$RUNNER_TEMP/industrial-dxf"
+          node tests/engineering-ir18-dxf-rewrite.mjs "$RUNNER_TEMP/industrial-dxf"
+          node tests/engineering-ir19-native-fixtures.mjs "$RUNNER_TEMP/industrial-dxf"
+          python tests/engineering-ir19-native-rewrite.py "$RUNNER_TEMP/industrial-dxf"
+          node tests/engineering-ir19-native-fixtures.mjs "$RUNNER_TEMP/industrial-dxf" verify
+          node tests/engineering-ir20-occurrences.mjs "$RUNNER_TEMP/industrial-dxf"
+          python tests/engineering-ir20-occurrences.py "$RUNNER_TEMP/industrial-dxf"
+          node tests/engineering-ir20-occurrences.mjs "$RUNNER_TEMP/industrial-dxf" verify
+          python tests/engineering-ir43-external-dxf.py "$RUNNER_TEMP/ir43-native"
+          node tests/engineering-ir43-external-dxf.mjs "$RUNNER_TEMP/ir43-native"
+          python tests/engineering-ir43-external-dxf.py "$RUNNER_TEMP/ir43-native" verify
+          node tests/engineering-ir44-nozzle-export.mjs "$RUNNER_TEMP/ir44-nozzles"
+          python tests/engineering-ir44-nozzle-export.py "$RUNNER_TEMP/ir44-nozzles"
+          node tests/engineering-cm-a6-native.mjs "$RUNNER_TEMP/cm-a6-outlets"
+          python tests/engineering-cm-a6-native.py "$RUNNER_TEMP/cm-a6-outlets"
+          node tests/engineering-cm-a6-native.mjs "$RUNNER_TEMP/cm-a6-outlets" verify
 
+      - name: Advisory oblique connected span scalability
+        run: |
+          node tests/engineering-ir15-spatial-scale.mjs
+          node tests/engineering-ir17-mixed-scale.mjs
+          node tests/engineering-ir18-branch-loop-scale.mjs
       - name: Advisory engineering processing measurements
         continue-on-error: true
-        run: node tests/engineering-r08-benchmark.mjs
+        run: |
+          node tests/engineering-r08-benchmark.mjs
+          node tests/engineering-ir43-picker-benchmark.mjs
 
       - name: Advisory 30-case command scalability matrix
         continue-on-error: true
@@ -39,28 +82,37 @@ jobs:
           mkdir -p node_modules
           ln -s "$RUNNER_TEMP/engineering-render-deps/node_modules/three" node_modules/three
       - name: Solid pipe instance regressions
-        run: node --test tests/engineering-pipe-batches.test.mjs tests/engineering-line-batches.test.mjs tests/engineering-fitting-walls.test.mjs
+        run: node --test tests/engineering-pipe-batches.test.mjs tests/engineering-line-batches.test.mjs tests/engineering-fitting-walls.test.mjs tests/engineering-ir17-spatial-draft.test.mjs
 
   browser-windows:
     name: Windows D-drive Chromium engineering regression
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - uses: actions/checkout@v4
+        with:
+          repository: reallakshman19/PipeComponentData
+          ref: 85e2c1ae0c49703ebbe3e23ae42942852d24ba7d
+          path: .pcd-upstream
+          persist-credentials: false
+      - run: node tools/sync-pcd-catalogue.mjs .pcd-upstream
       - name: Install isolated browser test dependencies
         shell: pwsh
         run: |
           $deps = Join-Path $env:RUNNER_TEMP "engineering-browser-deps"
-          npm install --prefix $deps --no-save --ignore-scripts --no-audit --no-fund three@0.160.0 playwright@1.59.1
+          npm install --prefix $deps --no-save --ignore-scripts --no-audit --no-fund three@0.160.0 playwright@1.59.1 gltf-validator@2.0.0-dev.3.10
           "ENGINEERING_TEST_DEPS=$deps" >> $env:GITHUB_ENV
           $browserPath = Join-Path $env:RUNNER_TEMP "engineering-chromium"
           $env:PLAYWRIGHT_BROWSERS_PATH = $browserPath
           "PLAYWRIGHT_BROWSERS_PATH=$browserPath" >> $env:GITHUB_ENV
           node (Join-Path $deps "node_modules/playwright/cli.js") install chromium
+      - name: Build browser-safe UXML worker from public API
+        run: npm run build:uxml-worker
       - name: Real WebGL renderer and recovery roundtrip on D-drive
         shell: pwsh
         run: node tests/engineering-browser-r09.mjs
@@ -69,3 +121,18 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: node tests/ocr-r05b-browser.mjs
+
+      - name: Checkout pinned LAFEA Local modeller
+        uses: actions/checkout@v4
+        with:
+          repository: reallakshman19/LAFEA-Empirical-WRC
+          ref: df1bd90abe09d80dc899b436c718824f0969ecb9
+          path: .lafea-upstream
+          persist-credentials: false
+      - name: Cross-application editable LAFEA geometry import (advisory)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          npm ci --prefix .lafea-upstream --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tests/engineering-lafea-cross-app.mjs .lafea-upstream

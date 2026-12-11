@@ -36,7 +36,8 @@ export async function autoBendRouteOp(ctx, meta = {}) {
   const candidate = resolveAutoBendCandidate(routeEngine, selectedComponent);
   if (!candidate) throw new Error('No bend conversion candidate found');
   const route = routeEngine.getRoutes?.().find((item) => item.id === candidate.routeId) || routeEngine.getActiveRoute?.() || null;
-  const query = { component: 'ELBOW', subtype: 'LR', size: candidate.size || route?.spec?.size || '', rating: candidate.rating || route?.spec?.rating || '', angle: candidate.angle };
+  const query = { component: 'ELBOW', subtype: route?.spec?.elbowSubtype||routeEngine.getProjectDefaults?.()?.elbowSubtype||'', schedule:route?.spec?.schedule||'',endType:routeEngine.getProjectDefaults?.()?.elbowEndType||'', size: candidate.size || route?.spec?.size || '', rating: candidate.rating || route?.spec?.rating || '', angle: candidate.angle };
+  try { await masterDbResolver?.prepare?.(query.component); } catch(error) { setViewerStatus('Catalogue unavailable; using manual dimensions: '+error.message,'active'); }
   const result = masterDbResolver?.resolveComponent?.(query) || null;
   const payload = {
     routeId: candidate.routeId, nodeId: candidate.nodeId,
@@ -46,10 +47,12 @@ export async function autoBendRouteOp(ctx, meta = {}) {
   let list;
   if(routeEngine.executeAsync){if(!await routeEngine.executeAsync(command))return null;list=routeEngine.getInlineComponents();}
   else{list=routeEngine.autoBend(payload,command.meta);refreshScene('auto-bend',{sourceName:'viewer-auto-bend',sourceType:'route'});}
-  const inserted = Array.isArray(list) ? list.find((item) => item.id === `route:${candidate.routeId}:auto-bend:${candidate.nodeId}`) || list[list.length - 1] : null;
+  const inserted = Array.isArray(list) ? list.find((item) => item.id === `route:${candidate.routeId}:auto-bend:${candidate.nodeId}`) : null;
+  const warnings=routeEngine.getState?.().diagnostics?.networkWarnings||[];
+  if(!inserted&&warnings.length){setViewerStatus(warnings.join('; '),'active');return null;}
   if (inserted) selectComponent(inserted, null, 'auto-bend');
   emit('debug:trace', { scope: 'viewer', event: 'AUTO_BEND', ok: true, timestamp: Date.now(), details: { candidate, result } });
-  setViewerStatus('Auto Bend converted', 'ok');
+  setViewerStatus(result?.ok?'Auto Bend converted':'Auto Bend: catalogue dimensions unresolved; review manual geometry',result?.ok?'ok':'active');
   return inserted;
 }
 
@@ -60,7 +63,9 @@ export async function autoTeeRouteOp(ctx, meta = {}) {
   const ref = getSelectedRouteRef(selectedComponent, routeEngine);
   const candidate = routeEngine.getAutoTeeCandidate?.(ref.routeId, null) || routeEngine.getAutoTeeCandidate?.(null, null);
   if (!candidate) throw new Error('No tee conversion candidate found');
-  const query = { component: 'TEE', subtype: candidate.subtype || 'EQUAL', size: candidate.runSize || '', branchSize: candidate.branchSize || candidate.runSize || '', rating: candidate.rating || '' };
+  const route=routeEngine.getRoutes?.().find(item=>item.id===candidate.routeId);
+  const query = { component: 'TEE', schedule:route?.spec?.schedule||'',endType:routeEngine.getProjectDefaults?.()?.teeEndType||'', subtype: candidate.subtype || 'EQUAL', size: candidate.runSize || '', branchSize: candidate.branchSize || candidate.runSize || '', rating: candidate.rating || '' };
+  try { await masterDbResolver?.prepare?.(query.component); } catch(error) { setViewerStatus('Catalogue unavailable; using manual dimensions: '+error.message,'active'); }
   const result = masterDbResolver?.resolveComponent?.(query) || null;
   const payload = {
     routeId: candidate.routeId, nodeId: candidate.nodeId, candidate,
@@ -73,7 +78,7 @@ export async function autoTeeRouteOp(ctx, meta = {}) {
   const inserted = Array.isArray(list) ? list.find((item) => item.id === `route:${candidate.routeId}:auto-tee:${candidate.nodeId}`) || list[list.length - 1] : null;
   if (inserted) selectComponent(inserted, null, 'auto-tee');
   emit('debug:trace', { scope: 'viewer', event: 'AUTO_TEE', ok: true, timestamp: Date.now(), details: { candidate, result } });
-  setViewerStatus('Auto Tee converted', 'ok');
+  setViewerStatus(result?.ok?'Auto Tee converted':'Auto Tee: catalogue dimensions unresolved; review manual geometry',result?.ok?'ok':'active');
   return inserted;
 }
 

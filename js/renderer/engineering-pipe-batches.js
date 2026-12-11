@@ -1,3 +1,4 @@
+import {changedSelection} from './engineering-selection-delta.js';
 import {updatePipePageBounds} from './pipe-page-bounds.js';
 import {EngineeringPageRayIndex,hasIdentityWorld} from './engineering-page-ray-index.js';
 import {upload} from './buffer-update-ranges.js';
@@ -13,7 +14,7 @@ import {buildHeatmapRange,componentHeatmapColor} from '../../geometry/component-
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
 const radius=c=>(componentOutsideDiameter(c)??minBore(c.geometry.bore))*SCALE/2;
 export function canBatchPipe(c){
- return c?.type==='PIPE'&&c.attributes?.SOURCE==='route-engine'&&finite(c.geometry?.ep1)&&finite(c.geometry?.ep2)&&Math.hypot(c.geometry.ep2.x-c.geometry.ep1.x,c.geometry.ep2.y-c.geometry.ep1.y,c.geometry.ep2.z-c.geometry.ep1.z)>=1;
+ return c?.type==='PIPE'&&!c.geometry?.equipmentJoint&&!c.geometry?.equipmentJoints&&c.attributes?.SOURCE==='route-engine'&&finite(c.geometry?.ep1)&&finite(c.geometry?.ep2)&&Math.hypot(c.geometry.ep2.x-c.geometry.ep1.x,c.geometry.ep2.y-c.geometry.ep1.y,c.geometry.ep2.z-c.geometry.ep1.z)>=1;
 }
 export function pipeInstanceMatrix(c,origin=new THREE.Vector3()){
  const a=toThree(c.geometry.ep1),b=toThree(c.geometry.ep2),dir=b.clone().sub(a),length=dir.length(),r=radius(c);
@@ -110,10 +111,10 @@ export class EngineeringPipeBatches{
  }
  select(ids=[]){
   const old=this.selected;this.selected=new Set(ids.filter(id=>this.entries.has(id)));
-  for(const id of new Set([...old,...this.selected])){const e=this.entries.get(id);if(e)this.color(e);}
+  for(const id of changedSelection(old,this.selected)){const e=this.entries.get(id);if(e)this.color(e);}
   this.insulation?.select(ids);return this.selected.size;
  }
- setHover(id){const old=this.hover;this.hover=this.entries.has(id)?id:null;for(const key of new Set([old,this.hover])){const e=this.entries.get(key);if(e)this.color(e);}this.insulation?.setHover(id);return this.hover?1:0;}
+ setHover(id){const old=this.hover;this.hover=this.entries.has(id)?id:null;if(old===this.hover)return this.hover?1:0;for(const key of new Set([old,this.hover])){const e=this.entries.get(key);if(e)this.color(e);}this.insulation?.setHover(id);return this.hover?1:0;}
  setHeatmap(field,components){this.field=field||'none';this.range=this.field==='none'?null:buildHeatmapRange(components||[],this.field);for(const e of this.entries.values())this.color(e);}
  flushBounds(){this.insulation?.flushBounds();for(const page of this.dirty){
   const bounds=updatePipePageBounds(page,radius);this.rayIndex.set(page,bounds.clone().translate(page.mesh.position));

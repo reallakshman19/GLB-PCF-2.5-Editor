@@ -1,5 +1,7 @@
-import {bendBuffers,flangePlateBuffers,reducerBuffers,valveBuffers,teeBuffers} from '../../geometry/annular-wall-kernel.js';
+import {bendBuffers,flangePlateBuffers,reducerBuffers,valveBuffers,teeBuffers,gasketBuffers} from '../../geometry/annular-wall-kernel.js';
+import {radialEquipmentWallBuffers} from '../../geometry/radial-equipment-wall.js';
 import {wallGeometry} from '../../geometry/annular-fitting-geometry.js';
+import {figureEightBlankBuffers} from '../../geometry/figure-eight-blank.js';
 import {axialValveBody,hubFlange} from '../../geometry/dimensioned-fitting-bodies.js';
 import {normalizeRuntimeSettings} from '../../core/engineering/runtime-settings.js';
 import {circularBendWall,taperedWall} from '../../geometry/annular-fitting-geometry.js';
@@ -70,7 +72,13 @@ export function buildGenericDraft(comp, theme) {
   return mesh;
 }
 
+export function buildRadialEquipmentDraft(comp,theme){
+ const g=wallGeometry(radialEquipmentWallBuffers(comp,fittingPolicy.equipmentJointRadialSegments));if(!g)return null;
+ const mesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:themeColor(theme,'pipe')}));mesh.position.copy(toVec3(comp.geometry.ep1));setUserData(mesh,comp);return mesh;
+}
+
 export function buildPipeDraft(comp, theme) {
+  if(comp.geometry?.equipmentJoint||comp.geometry?.equipmentJoints){const trimmed=buildRadialEquipmentDraft(comp,theme);if(trimmed)return trimmed;}
   if (!comp.geometry.ep1 || !comp.geometry.ep2) return buildGenericDraft(comp, theme);
 
   const ep1V = toVec3(comp.geometry.ep1);
@@ -259,3 +267,5 @@ export function buildReducerDraft(comp,theme){
  if(!geo)return buildGenericDraft(comp,theme);
  const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'pipe')}));setUserData(mesh,comp);return mesh;
 }
+
+export function buildGasketDraft(comp,theme){const geo=wallGeometry(comp.type==='LINE_BLANK'?figureEightBlankBuffers(comp,fittingPolicy.flangeRadialSegments):gasketBuffers(comp,fittingPolicy.flangeRadialSegments));if(!geo){const g=comp.geometry||{};if(g.ep1&&g.ep2){const mesh=new THREE.Line(new THREE.BufferGeometry().setFromPoints([toThree(g.ep1),toThree(g.ep2)]),new THREE.LineBasicMaterial({color:themeColor(theme,'generic')}));setUserData(mesh,comp);mesh.userData.geometryWarning=comp.type+' physical dimensions unavailable';return mesh;}return null;}const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'flange')}));setUserData(mesh,comp);return mesh;}

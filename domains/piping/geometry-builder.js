@@ -1,11 +1,12 @@
+import {componentOutsideDiameter,pipeInnerRatio} from '../../core/engineering/physical-dimensions.js';
 import {buildDerivedSolid} from '../../geometry/derived-solid-mesh.js';
 import {buildSupportPlate} from '../../geometry/support-plate-mesh.js';
 import * as THREE from 'three';
 import { toThree, SCALE } from '../../geometry/pipe-geometry.js';
 import {
   buildPipeDraft, buildBendDraft, buildTeeDraft,
-  buildFlangeDraft, buildValveDraft, buildGenericDraft, buildReducerDraft,
-  setUserData,
+  buildFlangeDraft, buildValveDraft, buildGenericDraft, buildReducerDraft, buildGasketDraft,
+  setUserData, buildRadialEquipmentDraft,
 } from '../../js/vendor/buildDraftingScene.js';
 import {
   createMessageCircleLabel,
@@ -283,6 +284,9 @@ const MESH_DISPATCH = {
   'ARC_SHAPE':           buildArcShapeMesh,
   'ARC':                 buildArcMesh,
   'PIPE':                buildPipeDraft,
+  'NOZZLE':              buildAuthoredTube,
+  'OLET':                buildAuthoredTube,
+  'EQUIPMENT-SHELL':     buildAuthoredTube,
   'ELBOW':               buildBendDraft,
   'BEND':                buildBendDraft,
   'TEE':                 buildTeeDraft,
@@ -301,11 +305,14 @@ const MESH_DISPATCH = {
   'REDUCER':             buildReducerDraft,
   'CONCENTRIC-REDUCER':  buildReducerDraft,
   'ECCENTRIC-REDUCER':   buildReducerDraft,
+  'REDUCER-CONCENTRIC':  buildReducerDraft,
+  'REDUCER-ECCENTRIC':   buildReducerDraft,
   'CAP':                 buildGenericDraft,
   'COUPLING':            buildGenericDraft,
   'UNION':               buildGenericDraft,
   'CROSS':               buildGenericDraft,
-  'GASKET':              buildGenericDraft,
+  'GASKET':              buildGasketDraft,
+  'LINE_BLANK':          buildGasketDraft,
   'STRAINER':            buildGenericDraft,
   'FILTER':              buildGenericDraft,
   'INSTRUMENT':          buildGenericDraft,
@@ -316,6 +323,14 @@ const MESH_DISPATCH = {
   'ANNOTATION':          null,           // DXF TEXT/MTEXT — label only, no mesh
   'BLOCK_COMPONENT':     null,           // DXF INSERT — no standalone geometry
 };
+
+// Unknown wall is shown as the actual authored axis, not a fabricated solid.
+function buildAuthoredTube(comp,theme){
+ const g=comp.geometry||{};
+ if(!g.ep1||!g.ep2||componentOutsideDiameter(comp)===null)return null;
+ if(g.equipmentJoint||g.equipmentJoints){const mesh=buildRadialEquipmentDraft(comp,theme);if(mesh)return mesh;}
+ return pipeInnerRatio(comp)!==null?buildPipeDraft(comp,theme):buildLineMesh(comp,theme);
+}
 
 export function buildMesh(comp, theme, options = {}) {
   if(comp.type==='DERIVED-SOLID')return buildDerivedSolid(comp,theme);

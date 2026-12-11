@@ -1,6 +1,8 @@
+import {figureEightBlankBuffers} from './figure-eight-blank.js';
 import {supportSolidAssembly} from './support-solid-assembly.js';
 import {parseValveSections,parseEllipticalValveSections,valveTrimFits} from './valve-section-profile.js';
 import {hubFlangeBuffers,hubFlangeProfile} from './hub-flange-buffers.js';
+import {radialEquipmentWallBuffers} from './radial-equipment-wall.js';
 import {junctionFrame,junctionFits,junctionWallBuffers} from './physical-junction-surfaces.js';
 import {componentOutsideDiameter,pipeInnerRatio} from '../core/engineering/physical-dimensions.js';
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
@@ -54,7 +56,7 @@ export function axialValveBuffers(a,b,p,n){
  return annularSweepBuffers(stations.map((z,i)=>({center:add(a,f.dir,z),u:f.u,v:f.v,outer:radii[i],inner:bore/2})),n);
 }
 export function reducerProfile(comp){
- const g=comp.geometry||{},od=componentOutsideDiameter(comp),ratio=pipeInnerRatio(comp),small=Number(g.reducerSmallOdMm),wall=Number(g.reducerSmallWallThicknessMm),eccentric=comp.type==='ECCENTRIC-REDUCER'||String(comp.attributes?.SUBTYPE||'').toUpperCase().includes('ECC');
+ const g=comp.geometry||{},od=componentOutsideDiameter(comp),ratio=pipeInnerRatio(comp),small=Number(g.reducerSmallOdMm),wall=Number(g.reducerSmallWallThicknessMm),eccentric=['ECCENTRIC-REDUCER','REDUCER-ECCENTRIC'].includes(comp.type)||String(comp.attributes?.SUBTYPE||'').toUpperCase().includes('ECC');
  const axis=eccentric&&finite(g.reducerAxis)?scene(g.reducerAxis):null;
  if(!finite(g.ep1)||!finite(g.ep2)||od===null||ratio===null||!(small>0&&small<=od&&wall>0&&wall<small/2)||(eccentric&&!axis))return null;
  const a=scene(g.ep1),b=scene(g.ep2);
@@ -135,7 +137,7 @@ export function flangePhysicalProfile(c){
  const supplied=key=>g[key]!==undefined&&g[key]!==null&&g[key]!=='';
  const id=blind&&!supplied('flangeBoreMm')?0:Number(g.flangeBoreMm);
  if(!finite(g.ep1)||!finite(g.ep2)||!(od>id&&thickness>0)||(blind?id!==0:!(id>0)))return null;
- const a=scene(g.ep1),b=scene(g.ep2),hasHub=['flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm'].some(supplied),hasBolts=['flangeBoltCircleMm','flangeBoltHoleMm','flangeBoltCount','flangeBoltClockDeg'].some(supplied);
+ const a=scene(g.flangeMatingFace==='EP2'?g.ep2:g.ep1),b=scene(g.flangeMatingFace==='EP2'?g.ep1:g.ep2),hasHub=['flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm'].some(supplied),hasBolts=['flangeBoltCircleMm','flangeBoltHoleMm','flangeBoltCount','flangeBoltClockDeg'].some(supplied);
  if(blind&&hasHub)return null;
  const dimensions={od:od*.001,bore:id*.001,plate:thickness*.001,hubBase:Number(g.flangeHubBaseOdMm)*.001,hubEnd:Number(g.flangeHubEndOdMm)*.001,hubLength:Number(g.flangeHubLengthMm)*.001,boltCircle:Number(g.flangeBoltCircleMm)*.001,boltHole:Number(g.flangeBoltHoleMm)*.001,boltCount:Number(g.flangeBoltCount),clock:supplied('flangeBoltClockDeg')?Number(g.flangeBoltClockDeg):NaN,reference:g.fittingRadialReference?scene(g.fittingRadialReference):null};
  const options={flatPlate:!hasHub,blind,bolted:hasBolts},profile=hubFlangeProfile(a,b,dimensions,options);
@@ -148,10 +150,15 @@ export function flangePlateBuffers(c,policy){
  if(out)out.basis='dimensioned annular flange plate; hub and bolt holes not inferred';return out;
 }
 
-const bends=new Set(['ELBOW','BEND']),tees=new Set(['TEE','EQUAL-TEE','REDUCING-TEE']),reducers=new Set(['REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER']),valves=new Set(['VALVE','CHECK-VALVE','CONTROL-VALVE','SAFETY-VALVE']);
-export const workerGeometryType=c=>c.type==='SUPPORT'&&c.geometry?.supportProfile==='SOLID_ASSEMBLY'||bends.has(c.type)||tees.has(c.type)||reducers.has(c.type)||valves.has(c.type)||c.type==='FLANGE'||c.type==='BLIND-FLANGE';
+const bends=new Set(['ELBOW','BEND']),tees=new Set(['TEE','EQUAL-TEE','REDUCING-TEE']),reducers=new Set(['REDUCER','CONCENTRIC-REDUCER','ECCENTRIC-REDUCER','REDUCER-CONCENTRIC','REDUCER-ECCENTRIC']),valves=new Set(['VALVE','CHECK-VALVE','CONTROL-VALVE','SAFETY-VALVE']);
+export function gasketBuffers(c,n){const g=c.geometry||{},od=Number(g.gasketOdMm),id=Number(g.gasketBoreMm),t=Number(g.gasketThicknessMm);if(!finite(g.ep1)||!finite(g.ep2)||!(od>id&&id>0&&t>0))return null;const a=scene(g.ep1),b=scene(g.ep2);if(Math.abs(length(sub(b,a))-t*.001)>1e-6)return null;const out=taperedWallBuffers(a,b,od*.0005,id*.0005,od*.0005,id*.0005,n);if(out)out.basis='explicit annular gasket, installed thickness; no material or compression inferred';return out;}
+const physicalEquipment=c=>['NOZZLE','EQUIPMENT-SHELL','PIPE','OLET'].includes(c.type)&&Boolean(c.geometry?.equipmentJoint||c.geometry?.equipmentJoints);
+export const workerGeometryType=c=>physicalEquipment(c)||c.type==='LINE_BLANK'||c.type==='GASKET'||c.type==='SUPPORT'&&c.geometry?.supportProfile==='SOLID_ASSEMBLY'||bends.has(c.type)||tees.has(c.type)||reducers.has(c.type)||valves.has(c.type)||c.type==='FLANGE'||c.type==='BLIND-FLANGE';
 export function componentWallBuffers(c,policy,{precision=Float32Array}={}){
+ if(physicalEquipment(c)){const b=radialEquipmentWallBuffers(c,policy.equipmentJointRadialSegments);return b?{...b,origin:c.geometry.ep1}:null;}
  if(c.type==='SUPPORT'&&c.geometry?.supportProfile==='SOLID_ASSEMBLY')return supportSolidAssembly(c,{mesh:true,precision});
+ if(c.type==='LINE_BLANK')return figureEightBlankBuffers(c,policy.flangeRadialSegments);
+ if(c.type==='GASKET')return gasketBuffers(c,policy.flangeRadialSegments);
  if(bends.has(c.type))return bendBuffers(c,policy);
  if(tees.has(c.type))return teeBuffers(c,policy);
  if(reducers.has(c.type))return reducerBuffers(c,policy.reducerRadialSegments);

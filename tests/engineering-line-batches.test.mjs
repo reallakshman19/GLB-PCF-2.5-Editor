@@ -80,3 +80,12 @@ test('IR physical page ray index preserves exact ray hits, tolerance, long cross
   }finally{batch.clear();}
  }
 });
+
+import {DraftPickIndex} from '../js/renderer/engineering-draft-pick-index.js';
+test('IR20 draft fitting broad phase exact hit parity, removal and transformed fallback',()=>{
+ const mesh=new THREE.Group(),symbol=new THREE.Group(),index=new DraftPickIndex(),roots=[];
+ for(let i=0;i<1000;i++){const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(i*2,0,0),new THREE.Vector3(i*2+1,0,0)]),r=new THREE.Line(g,new THREE.LineBasicMaterial());(i%2?mesh:symbol).add(r);roots.push(r);index.add(r);}
+ const ray=new THREE.Raycaster(new THREE.Vector3(.5,10,0),new THREE.Vector3(0,-1,0));ray.params.Line.threshold=.1;
+ const compare=()=>{const all=[...mesh.children,...symbol.children],c=index.candidates(ray.ray,.1,mesh,symbol);assert.ok(c.size<10);assert.deepEqual(ray.intersectObjects(all.filter(r=>!index.roots.has(r)||c.has(r))).map(x=>x.object),ray.intersectObjects(all).map(x=>x.object));};
+ compare();index.remove(roots[0]);roots[0].parent.remove(roots[0]);compare();mesh.position.x=1;assert.equal(index.candidates(ray.ray,.1,mesh,symbol),null);for(const r of roots){r.geometry.dispose();r.material.dispose();}
+});

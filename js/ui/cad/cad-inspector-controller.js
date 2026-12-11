@@ -23,6 +23,7 @@ import {
   buildScheduleSummary,
   buildSectionPropertyReport,sectionReportRows,exportSectionProperties,
 } from './cad-property-exporter.js';
+import {appendNativePipingEditor} from './native-piping-editor.js';
 import { collectDocumentLayerEntries } from './cad-layer-closure.js';
 import {
   ChangeLayerCommand,
@@ -82,6 +83,7 @@ export class CadInspectorController {
       this._renderDrawingOverview();
     } else if (list.length === 1) {
       this._renderSingleEntitySheet(list[0]);
+      appendNativePipingEditor(this.container,list[0],this.cadSession,cmd=>this._commitInspectorCommand(cmd,[list[0].id]),this.onConvertNative);
     } else {
       this._renderMultiEntitySheet(list);
     }

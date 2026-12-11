@@ -41,6 +41,7 @@ export function recordLocalRouteChange(before,after,{nodes=[],segments=[],attach
   for(const a of deps.byNode.get(id)||[])attachmentIds.add(a);
   for(const i of deps.corners.get(id)||[])cornerIndices.add(i);
  }
+ for(const id of attachmentIds){const e=after.engineering?.[deps.attachments.get(id)];if(e?.type==='OLET'&&e.anchor?.segmentId)segmentIds.add(e.anchor.segmentId);}
  for(const id of segmentIds)for(const a of deps.bySegment.get(id)||[])attachmentIds.add(a);
  topology.set(after,deps);
  if(typeof WeakRef==='function')changes.set(after,{before:new WeakRef(before),nodes:[...nodeIds],segments:[...segmentIds],attachments:[...attachmentIds],corners:[...cornerIndices]});

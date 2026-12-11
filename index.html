@@ -816,6 +816,7 @@
   border-color: rgba(245, 158, 11, 0.45);
 }
   </style>
+  <link rel="stylesheet" href="css/designer-catalogue.css">
 </head>
 <body>
   <div id="hifi-shell">
@@ -839,11 +840,11 @@
             <button class="hifi-btn" id="hifi-btn-new-dxf" title="Start blank 2D DXF drawing">New 2D</button>
             <button class="hifi-btn" id="hifi-btn-piping" aria-pressed="false" title="Use plan-driven engineering pipe routing">Piping 2.5D</button>
             <button class="hifi-btn" id="hifi-btn-project-save">Save project</button>
-            <button class="hifi-btn" id="hifi-btn-project-open">Open project</button>
+            <button class="hifi-btn" id="hifi-btn-project-open" title="Open engineering project or unchanged intelligent DXF">Open project</button>
             <button class="hifi-btn" id="hifi-btn-project-recover">Recover project</button>
             <button class="hifi-btn" id="hifi-btn-engineering-inventory" title="Independent authored piping material and support inventory">MTO</button>
             <button class="hifi-btn" id="hifi-btn-engineering-diagnostics" title="Advisory network and pipe envelope analysis">Diagnostics</button>
-            <input type="file" id="hifi-input-project" accept=".eng25d" hidden>
+            <input type="file" id="hifi-input-project" accept=".eng25d,.dxf" hidden>
             <span id="hifi-project-state" aria-live="polite"></span>
             <input type="file" id="hifi-input-pcf" accept=".pcf,.pcfx,.dxf,.uxml,.xml" style="display:none">
             <button class="hifi-btn" id="hifi-btn-open-pcf">Open PCF/DXF</button>
@@ -883,7 +884,7 @@
             <button class="hifi-btn" id="hifi-btn-export-dxf">Export DXF</button>
             <button class="hifi-btn" id="hifi-btn-export-uxml">Export UXML</button>
             <button class="hifi-btn" id="hifi-btn-export-pcf">Export PCF</button>
-            <button class="hifi-btn" id="hifi-btn-masterdb">Master DB</button>
+            <button class="hifi-btn" id="hifi-btn-masterdb">Catalogue</button>
           </div>
 
           <button class="hifi-btn" id="hifi-btn-fit-main">Fit</button>

@@ -359,7 +359,7 @@ export function buildLineDiagramMesh(comp, theme) {
 
   const type = String(comp.type || '').toUpperCase();
 
-  if (type === 'PIPE' || type === 'LINE') return buildLineStick(comp, theme);
+  if (['PIPE','LINE','NOZZLE','EQUIPMENT-SHELL'].includes(type)) return buildLineStick(comp, theme);
   if (type === 'ARC' || type === 'ARC_SHAPE' || type === 'CIRCLE_SHAPE') return buildArcStick(comp, theme);
   if (type === 'ELBOW' || type === 'BEND') return buildBendStick(comp, theme);
 

@@ -11,6 +11,7 @@ function clonePoint(point) {
     x: finiteNumber(point?.x, 0),
     y: finiteNumber(point?.y, 0),
     z: finiteNumber(point?.z, 0),
+    ...(point?.elevationBasis==='UNRESOLVED'?{elevationBasis:'UNRESOLVED'}:{}),
   };
 }
 

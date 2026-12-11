@@ -23,6 +23,14 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Check out pinned PipeComponentData
+        uses: actions/checkout@v4
+        with:
+          repository: reallakshman19/PipeComponentData
+          ref: 85e2c1ae0c49703ebbe3e23ae42942852d24ba7d
+          path: .pcd-upstream
+          persist-credentials: false
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -43,6 +51,12 @@ jobs:
           mkdir -p _site/benchmarks
           cp benchmarks/*.js _site/benchmarks/
           touch _site/.nojekyll
+
+      - name: Generate source-backed catalogue snapshot
+        run: node tools/sync-pcd-catalogue.mjs .pcd-upstream _site/data/catalogue/snapshot
+
+      - name: Build browser-safe UXML worker from public API
+        run: npx --yes esbuild@0.25.12 formats/engineering/export-uxml.js --bundle --format=esm --platform=browser --minify --alias:node:assert/strict=./vendor/shims/node-assert.js --alias:node:assert=./vendor/shims/node-assert.js --outfile=_site/runtime/engineering/generated-uxml-export.js
 
       - name: Validate deployable site and excluded fixtures
         run: node tools/verify-pages-site.mjs _site

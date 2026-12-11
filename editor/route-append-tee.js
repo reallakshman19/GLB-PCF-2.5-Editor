@@ -1,3 +1,4 @@
+import {inheritElevation} from './route-elevation.js';
 import {trimSegmentEndpoint} from '../core/engineering/pipe-attachments.js';
 import {physicalGeometryFields} from '../core/engineering/physical-dimensions.js';
 import {teePlacementWarning,isObliqueBranch} from '../core/engineering/tee-placement.js';
@@ -18,7 +19,7 @@ export function appendTee(route,next,p,{a,b,prior,props,index,get,incident}){
  else if(dims.odMm>0&&(!(payload.branchOdMm>0)||payload.branchOdMm>dims.odMm||branchLength<=dims.odMm/2||runLength<payload.branchOdMm))reason='Tee branch dimensions unresolved or incompatible with run';
  else if(isObliqueBranch(u,branch))reason=teePlacementWarning(a,u,branch,runLength,branchLength,payload);
  if(reason){record.warning=reason+'; original centerline retained';next.engineering.push(record);return {route:next,warnings:[record.warning]};}
- const a1=add(a,u,-runLength/2),a2=add(a,u,runLength/2),a3=add(a,branch,branchLength),n1=createRouteNode(uid('node'),a1.x,a1.y,a1.z),n2=createRouteNode(uid('node'),a2.x,a2.y,a2.z),n3=createRouteNode(uid('node'),a3.x,a3.y,a3.z);
+ const a1=add(a,u,-runLength/2),a2=add(a,u,runLength/2),a3=add(a,branch,branchLength),n1=createRouteNode(uid('node'),a1.x,a1.y,a1.z),n2=createRouteNode(uid('node'),a2.x,a2.y,a2.z),n3=inheritElevation(createRouteNode(uid('node'),a3.x,a3.y,a3.z),old,a,b);
  trimSegmentEndpoint(next,index.segments.get(prior.id),n1,'to');trimSegmentEndpoint(next,next.segments.length-1,n2,'from');
  next.nodes.push(n3);record.ports={runIn:n1.id,runOut:n2.id,branch:n3.id};record.branchDirection=branch;
  next.nodes=next.nodes.filter(n=>n.id!==b.id).concat(b);next.engineering.push(record);return {route:next,warnings:[]};

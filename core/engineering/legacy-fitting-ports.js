@@ -28,6 +28,12 @@ export function transformLegacyFitting(c,point,vector=null){
  for(const k of ['squarePos','circleCoord'])if(out.metadata?.[k])out.metadata[k]=point(out.metadata[k]);
  return out;
 }
+// Compare explicit physical point roles only; older nonphysical metadata roles are not inferred.
+export function boundPortGeometryWarning(component,lookup){
+ const g=component.geometry||{},roles={ep1:'ep1',ep2:'ep2',bp:'bp',center:'cp',branchCenter:'cp'};
+ for(const [role,ref] of Object.entries(component.metadata?.portRefs||{})){const field=roles[role];if(!field)continue;const q=g[field],p=lookup(ref);if(!q||!p||![q.x,q.y,q.z,p.x,p.y,p.z].every(Number.isFinite)||Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z)>1e-6)return 'Stale physical fitting port '+component.id+'/'+role;}
+ return null;
+}
 export function translateBoundFittings(components,before,after){
  const index=routes=>new Map(routes.map(r=>[r.id,r])),old=index(before),next=index(after),updated=[],warnings=[];
  const lookup=(routes,r)=>{const route=routes.get(r.routeId);return route&&routeNode(route,r.nodeId);};
@@ -37,7 +43,9 @@ export function translateBoundFittings(components,before,after){
   if(deltas.some(d=>!d)){warnings.push('Unresolved fitting port: '+c.id);continue;}
   const d=deltas[0];if(!deltas.some(x=>Math.hypot(...x)>1e-7))continue;
   if(deltas.some(x=>Math.hypot(...x.map((v,i)=>v-d[i]))>1e-7)){warnings.push('Incompatible fitting displacement: '+c.id);continue;}
-  updated.push(transformLegacyFitting(c,p=>p&&[p.x,p.y,p.z].every(Number.isFinite)?{...p,x:p.x+d[0],y:p.y+d[1],z:p.z+d[2]}:p));
+  const beforeWarning=boundPortGeometryWarning(c,r=>lookup(old,r));if(beforeWarning){warnings.push(beforeWarning);continue;}
+  const moved=transformLegacyFitting(c,p=>p&&[p.x,p.y,p.z].every(Number.isFinite)?{...p,x:p.x+d[0],y:p.y+d[1],z:p.z+d[2]}:p),afterWarning=boundPortGeometryWarning(moved,r=>lookup(next,r));if(afterWarning){warnings.push(afterWarning);continue;}
+  updated.push(moved);
  }
  return {updated,warnings};
 }

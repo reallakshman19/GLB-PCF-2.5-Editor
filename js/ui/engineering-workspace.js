@@ -1,20 +1,24 @@
+import {attachLafeaExport} from './engineering-lafea-export-dialog.js';
 import {attachMaterialRegistry} from './engineering-material-registry.js';
 import {attachPropertySchema} from './engineering-property-schema.js';
 import {attachProjectDefaults} from './engineering-project-defaults.js';
 import {attachRuntimeSettings} from './engineering-runtime-settings.js';
 import {attachDiagnosticsPanel} from './engineering-diagnostics-panel.js';
+import {readEngineeringDxfProject} from '../../formats/dxf/engineering-project-record.js';
 import {EngineeringProjectClient} from '../../runtime/engineering/project-client.js';
 import {attachInventoryPanel} from './engineering-inventory-panel.js';
 const download=(text,name,mime='application/json')=>{
- const url=URL.createObjectURL(new Blob([text],{type:mime})),a=document.createElement('a');
+ const url=URL.createObjectURL(new Blob(Array.isArray(text)?text:[text],{type:mime})),a=document.createElement('a');
  a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
-export function attachEngineeringWorkspace({engine,activate,isCadActive,status,onRestore,restoreReference,scheduler,getExportSnapshot,getSolidSnapshot,runtimeSettings}){
+export function attachEngineeringWorkspace({engine,activate,isCadActive,status,onRestore,restoreReference,scheduler,getExportSnapshot,getSolidSnapshot,runtimeSettings,getSelectedId,onSelectContactSource}){
  const nodes=['hifi-btn-piping','hifi-btn-project-save','hifi-btn-project-open','hifi-btn-project-recover','hifi-input-project','hifi-project-state'].map(id=>document.getElementById(id));
  const [piping,save,open,recover,file,label]=nodes;
  if(nodes.some(n=>!n))return {dispose(){},isPiping:()=>false};
  const disposeSettings=runtimeSettings?attachRuntimeSettings(piping,runtimeSettings,status):()=>{};
- const disposeProjectDefaults=attachProjectDefaults(piping,engine,status),disposePropertySchema=attachPropertySchema(piping,engine,status,runtimeSettings),disposeMaterials=attachMaterialRegistry(piping,engine,status);
+ const disposeProjectDefaults=attachProjectDefaults(piping,engine,status);
+ const settings=document.createElement('details'),summary=document.createElement('summary'),anchor=document.createElement('span');summary.textContent='Project settings';settings.className='designer-project-settings';settings.append(summary,anchor);piping.insertAdjacentElement('afterend',settings);
+ const disposePropertySchema=attachPropertySchema(anchor,engine,status,runtimeSettings),disposeMaterials=attachMaterialRegistry(anchor,engine,status);
  let active=false,closed=false,epoch=0;
  const client=new EngineeringProjectClient({deferWrites:true,scheduler,settings:runtimeSettings,onStatus:s=>{
   label.textContent=s.state==='saved'?(s.recoveryWarning?'Recovery copy saved r':'Recovery saved r')+s.revision:s.state==='pending'?'Recovery saving…':'Recovery unavailable — use Save project';
@@ -35,7 +39,7 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
  on(piping,'click',()=>{if(switchPiping())status('Piping 2.5D mode — plan input creates engineering pipes','ok');});
  on(save,'click',async()=>{try{const text=await client.serialize(engine.getState());if(!closed)download(text,'piping-project.eng25d');client.retry();}catch(e){status(e.message,'error');}});
  on(open,'click',()=>file.click());
- on(file,'change',async()=>{const f=file.files?.[0],id=++epoch;file.value='';if(!f)return;try{const result=await client.parse(await f.text());if(!closed&&id===epoch)await restore(result);}catch(e){status(e.message,'error');}});
+ on(file,'change',async()=>{const f=file.files?.[0],id=++epoch;file.value='';if(!f)return;try{const text=await f.text(),result=/\.dxf$/i.test(f.name)?readEngineeringDxfProject(text):await client.parse(text);if(!closed&&id===epoch){if(result.project)await restore(result);else status(result.warnings.join('; '),'active');}}catch(e){status(e.message,'error');}});
  on(recover,'click',async()=>{
   try{
    const rows=await client.list();if(closed)return;
@@ -50,9 +54,23 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,status,o
    dialog.showModal();
   }catch(e){status('Recovery unavailable: '+e.message,'error');}
  });
- const pcf=document.getElementById('hifi-btn-export-pcf');if(pcf)on(pcf,'click',async()=>{try{const result=await client.export('pcf',getExportSnapshot());if(!closed){download(result.text,result.filename,result.mime);status(result.warning+(result.warnings?.length?' · '+result.warnings.slice(0,3).join('; '):''),'active');}}catch(e){status(e.message,'error');}});
- const disposeDiagnostics=attachDiagnosticsPanel(document.getElementById('hifi-btn-engineering-diagnostics'),engine,scheduler,getSolidSnapshot,runtimeSettings);
+ const pcf=document.getElementById('hifi-btn-export-pcf'),nativeJobs=new Set(),cancelNative=document.createElement('button');
+ cancelNative.type='button';cancelNative.textContent='Cancel native exports';cancelNative.hidden=true;cancelNative.id='hifi-btn-cancel-native-exports';(pcf||save).insertAdjacentElement('afterend',cancelNative);
+ const cancelExports=()=>{for(const controller of nativeJobs)controller.abort();};
+ on(cancelNative,'click',cancelExports);listeners.push(()=>{cancelExports();cancelNative.remove();});
+ async function exportNative(kind,snapshot){
+  const controller=new AbortController();nativeJobs.add(controller);cancelNative.hidden=false;
+  try{const result=await client.exportFile(kind,{...snapshot,policy:runtimeSettings?.get()},{signal:controller.signal,parts:kind==='pcf'});if(!closed&&!controller.signal.aborted){download(result.fileParts??result.bytes??result.text,result.filename,result.mime);status(result.warning+(result.warnings?.length?' · '+result.warnings.slice(0,3).join('; '):''),'active');}}
+  catch(e){if(e.name==='AbortError'){if(!closed)status('Native export cancelled','active');return;}throw e;}
+  finally{nativeJobs.delete(controller);cancelNative.hidden=!nativeJobs.size;}
+ }
+ if(pcf)on(pcf,'click',async()=>{try{await exportNative('pcf',getExportSnapshot());}catch(e){if(!closed)status(e.message,'error');}});
+ const lafea=document.createElement('button');lafea.type='button';lafea.textContent='Export LAFEA JSON';lafea.id='hifi-btn-export-lafea';
+ (pcf||save).insertAdjacentElement('afterend',lafea);
+ const disposeLafea=attachLafeaExport(lafea,{getModel:()=>engine.getState().model,getSelectedId,download,status});
+ listeners.push(()=>{disposeLafea();lafea.remove();});
+ const disposeDiagnostics=attachDiagnosticsPanel(document.getElementById('hifi-btn-engineering-diagnostics'),engine,scheduler,getSolidSnapshot,runtimeSettings,onSelectContactSource);
  const disposeInventory=attachInventoryPanel(document.getElementById('hifi-btn-engineering-inventory'),engine,scheduler,status,runtimeSettings);
  const unsubscribe=engine.subscribe(state=>{if(state.model.routes?.length||state.model.components?.length||state.model.guides?.length||state.model.reference||state.model.projectDefaults||state.model.propertySchema||state.model.materials||active||client.latest)client.sync(state);});
- return {restoreProject:restore,encodeGlbProject:(buffer,state)=>client.embedGlb(buffer,state),readGlbProject:buffer=>client.readGlb(buffer),isPiping:()=>active&&!isCadActive(),async export(kind,snapshot){const result=await client.export(kind,{...snapshot,policy:runtimeSettings?.get()});if(!closed){download(result.text,result.filename,result.mime);status(result.warning+(result.warnings?.length?' · '+result.warnings.slice(0,3).join('; '):''),'active');}},dispose(){closed=true;epoch++;unsubscribe();listeners.forEach(fn=>fn());disposeProjectDefaults();disposePropertySchema();disposeMaterials();disposeSettings();disposeInventory();disposeDiagnostics();client.dispose();}};
+ return {restoreProject:restore,encodeGlbProject:(buffer,state)=>client.embedGlb(buffer,state),readGlbProject:buffer=>client.readGlb(buffer),isPiping:()=>active&&!isCadActive(),export:exportNative,dispose(){closed=true;epoch++;unsubscribe();listeners.forEach(fn=>fn());disposeProjectDefaults();disposePropertySchema();disposeMaterials();settings.remove();disposeSettings();disposeInventory();disposeDiagnostics();client.dispose();}};
 }

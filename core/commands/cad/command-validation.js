@@ -31,7 +31,10 @@ export function validateCommand(command, document, context = null) {
   if(new Set(ids).size !== ids.length) throw new Error('Duplicate command operands');
   const entities = ids.map(id => {
     const e=document.getEntity(id);
-    if(!e || e.state.deleted || !document.entities.includes(e)) throw new Error('Missing or non-root source operand: '+id);
+    const definitionId=command.name==='EDIT_GEOMETRY'?command.updates?.blockDefinitionId:null;
+    const definition=definitionId?document.blockRecords.find(b=>b.id===definitionId):null;
+    const definitionLine=definition&&['LINE','CIRCLE','ARC','INSERT'].includes(e?.type)&&e.definitionId===definition.id&&definition.entities.includes(e)&&!String(definition.name).startsWith('*');
+    if(!e || e.state.deleted || (definitionId?!definitionLine:!document.entities.includes(e))) throw new Error('Missing or non-root source operand: '+id);
     const layer=document.getLayer(e.layerId);
     if(layer?.locked || layer?.frozen) throw new Error('Layer is locked or frozen');
     return e;

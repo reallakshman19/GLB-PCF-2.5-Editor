@@ -1,3 +1,4 @@
+import {resolveConnectedDatum} from './connected-datum.js';
 import {connectedPortGraph,routeRecords} from './network-record-index.js';
 import {routeNode,routeDependencies} from './route-dependencies.js';
 import {copyRouteNodes} from '../../editor/route-copy-on-write.js';
@@ -23,6 +24,7 @@ export function propagateConnectedNodes(before,after,connections=[],components=[
   }
   for(const k of group){if(moved.has(k))continue;const [rid,nid]=JSON.parse(k);if(!dirty.has(rid))dirty.set(rid,new Map());const o=old(k);dirty.get(rid).set(nid,{x:o.x+delta[0],y:o.y+delta[1],z:o.z+delta[2]});}
  }
- const changed=new Map();for(const [rid,nodes] of dirty)changed.set(rid,copyRouteNodes(routes.get(rid),nodes.keys(),n=>({...n,...nodes.get(n.id)})));
+ resolveConnectedDatum({before:oldRoutes,after:routes,connections,dirty});
+ const changed=new Map();for(const [rid,nodes] of dirty)changed.set(rid,copyRouteNodes(routes.get(rid),nodes.keys(),n=>{const next={...n,...nodes.get(n.id)};if(next.elevationBasis===null)delete next.elevationBasis;return next;}));
  return {routes:after.map(r=>changed.get(r.id)||r),warnings};
 }

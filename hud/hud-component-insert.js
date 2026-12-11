@@ -1,6 +1,7 @@
 import {physicalGeometryFields,PHYSICAL_DIMENSION_FIELDS} from '../core/engineering/physical-dimensions.js';
-const incompatibleDimension=result=>result?.warnings?.some(w=>['SIZE_FALLBACK','SUBTYPE_FALLBACK','RATING_FALLBACK','BRANCH_SIZE_FALLBACK','ANGLE_FALLBACK','SCHEDULE_FALLBACK','ENDTYPE_FALLBACK','FACING_FALLBACK'].includes(w));
+const incompatibleDimension=result=>result?.warnings?.some(w=>['SIZE_FALLBACK','SUBTYPE_FALLBACK','RATING_FALLBACK','BRANCH_SIZE_FALLBACK','ANGLE_FALLBACK','SCHEDULE_FALLBACK','SCHEDULE_UNSPECIFIED','ENDTYPE_FALLBACK','FACING_FALLBACK'].includes(w));
 import {segmentFrame} from '../core/engineering/pipe-attachments.js';
+import {applyCatalogueClassRule} from '../core/engineering/catalogue-class-rules.js';
 export function getInsertDefaults(component = 'VALVE', shellApi) {
   const selected = shellApi?.getSelectedComponent?.();
   const activeRoute = shellApi?.getRouteEngine?.()?.getActiveRoute?.();
@@ -9,7 +10,7 @@ export function getInsertDefaults(component = 'VALVE', shellApi) {
     ? { ...activeRoute.nodes[activeRoute.nodes.length - 1] }
     : { ...(selected?.geometry?.origin || { x: 0, y: 0, z: 0 }) };
 
-  const size = selected?.attributes?.SIZE || selected?.attributes?.BORE || routeSpec.size || project.size || '';
+  const size = selected?.attributes?.SIZE || routeSpec.size || project.size || '';
   const rating = selected?.attributes?.RATING || routeSpec.rating || project.rating || '';
   const pipelineRef = selected?.attributes?.['PIPELINE-REFERENCE'] || routeSpec.pipelineRef || 'ROUTE-AUTHORED';
 
@@ -43,8 +44,11 @@ export function getInsertDefaults(component = 'VALVE', shellApi) {
   const frame=selectedRoute&&segmentFrame(selectedRoute,segmentId);
   if(frame){defaults.routeId=routeId;defaults.segmentId=segmentId;defaults.stationMm=frame.length/2;defaults.pipeLength=frame.length;defaults.point=selected.geometry.origin;
     const spec={...selectedRoute.spec,...frame.segment.properties};defaults.size=selected.attributes.SIZE||spec.size||defaults.size;
-    defaults.schedule=spec.schedule||'';defaults.pipingClass=spec.pipingClass||'';defaults.insulation=spec.insulation||'';}
+    defaults.rating=spec.rating||selected.attributes.RATING||'';defaults.schedule=spec.schedule||'';defaults.pipingClass=spec.pipingClass||'';defaults.insulation=spec.insulation||'';}
 
+  const classRoute=frame?selectedRoute:activeRoute,classSpec=classRoute?.spec||{};
+  const rule=applyCatalogueClassRule(classSpec,defaults,{...classRoute?.specOverrides,...frame?.segment?.properties});
+  Object.assign(defaults,rule.fields);defaults.warnings.push(...rule.warnings);
   // Resolve immediately against Master DB
   const query = {
     component: defaults.component,
@@ -56,6 +60,7 @@ export function getInsertDefaults(component = 'VALVE', shellApi) {
     endType: defaults.endType,
     angle: defaults.angle,
     branchSize: defaults.branchSize,
+    materialGrade: defaults.materialGrade,
   };
   const result = shellApi?.getRouteEngine?.()?.getProjectDefaults&&!query.size&&upper!=='SUPPORT'?null:shellApi?.resolveComponent?.(query);
   if(result?.ok&&incompatibleDimension(result)){defaults.warnings=[...result.warnings,'Catalog dimensions incompatible; enter actual dimensions'];defaults.alternatives=result.alternatives||[];defaults.provenance='manual';}
@@ -68,6 +73,14 @@ export function getInsertDefaults(component = 'VALVE', shellApi) {
     Object.assign(defaults,physicalGeometryFields(result.resolved));
     defaults.provenance = result.source || 'master-db';
     defaults.resolvedMatchKey = result.matchKey || null;
+    defaults.catalogueRecordId=result.resolved.id||null;
+    defaults.catalogueSource=result.resolved.source||null;
+    defaults.catalogueFieldSources={...result.resolved.fieldSources};defaults.datasetVersion=result.resolved.datasetVersion||'';defaults.revision=result.resolved.revision||'';
+    defaults.materialGrade=defaults.materialGrade||result.resolved.materialGrade||'';
+  } else if (result) {
+    defaults.warnings = [...rule.warnings,...(result.warnings || ['NO_EXACT_MATCH'])];
+    defaults.alternatives = result.alternatives || [];
+    defaults.provenance = 'manual';
   }
 
   return defaults;
@@ -78,13 +91,13 @@ export function applyResolverResult(insertContext = {}, result = null) {
   // match. Keep genuinely manual dimensions only when explicitly manual.
   const legacyManual=!insertContext.manualFields&&String(insertContext.provenance||'').toLowerCase()==='manual',manual=insertContext.manualFields||{},prior=legacyManual?physicalGeometryFields(insertContext):physicalGeometryFields(manual);
   const keepManual=legacyManual||Object.keys(manual).length>0,retained={...insertContext};
-  for(const k of [...PHYSICAL_DIMENSION_FIELDS,'odMm','flangeBoltClockDeg','valveProfile','valveSections','reducerAxis','length','branchLength','weight'])if(!legacyManual&&!Object.hasOwn(manual,k))delete retained[k];
+  for(const k of [...PHYSICAL_DIMENSION_FIELDS,'odMm','flangeBoltClockDeg','valveProfile','valveSections','reducerAxis','length','branchLength','weight','centerToEnd','tangentLength','runCenterToEnd','branchCenterToEnd','datasetVersion','revision','standard','boreType','catalogueSource','catalogueRecordId','catalogueNominalNps','catalogueNominalDn','catalogueFieldSources','smallSchedule'])if(!legacyManual&&!Object.hasOwn(manual,k))delete retained[k];
   Object.assign(retained,manual);
   insertContext=retained;
   if (!result?.ok || !result?.resolved) {
     return {
       ...insertContext,
-      length:insertContext.length??'',branchLength:insertContext.branchLength??'',weight:insertContext.weight??'',resolvedMatchKey:null,
+      length:insertContext.length??'',branchLength:insertContext.branchLength??'',weight:insertContext.weight??'',resolvedMatchKey:null,catalogueRecordId:null,catalogueSource:null,
       provenance: result?.source || 'manual',
       warnings: result?.warnings || ['NO_MATCH'],
       alternatives: result?.alternatives || [],
@@ -101,6 +114,7 @@ export function applyResolverResult(insertContext = {}, result = null) {
     endType: insertContext.endType || resolved.endType || '',
     angle: insertContext.angle || resolved.angle || '',
     branchSize: insertContext.branchSize || resolved.branchSize || '',
+    materialGrade:insertContext.materialGrade||resolved.materialGrade||'',
     radiusType: insertContext.radiusType || resolved.radiusType || '',
     centerToEnd: insertContext.centerToEnd || resolved.centerToEnd || '',
     tangentLength: insertContext.tangentLength || resolved.tangentLength || '',
@@ -110,7 +124,8 @@ export function applyResolverResult(insertContext = {}, result = null) {
     standard: insertContext.standard || resolved.standard || '',
     boreType: insertContext.boreType || resolved.boreType || '',
     revision: insertContext.revision || resolved.revision || '',
-    datasetVersion: insertContext.datasetVersion || resolved.datasetVersion || '',
+    datasetVersion: resolved.datasetVersion || '',
+    catalogueSource:resolved.source||null,catalogueRecordId:resolved.id||null,catalogueNominalNps:resolved.nominalNps||null,catalogueNominalDn:resolved.size||null,catalogueFieldSources:{...resolved.fieldSources},smallSchedule:resolved.smallSchedule??null,
     length: (legacyManual&&insertContext.length!=null&&insertContext.length!==''||Object.hasOwn(manual,'length')) ? insertContext.length : (resolved.length ?? insertContext.length ?? ''),
     branchLength: (legacyManual&&insertContext.branchLength!=null&&insertContext.branchLength!==''||Object.hasOwn(manual,'branchLength')) ? insertContext.branchLength : (resolved.branchCenterToEnd ?? resolved.branchLength ?? insertContext.branchLength ?? ''),
     weight: (legacyManual&&insertContext.weight!=null&&insertContext.weight!==''||Object.hasOwn(manual,'weight')) ? insertContext.weight : (resolved.weight ?? insertContext.weight ?? ''),
@@ -124,6 +139,7 @@ export function applyResolverResult(insertContext = {}, result = null) {
 
 export function resolveInsertContext(insertContext = {}, shellApi, options = {}) {
   const query = {
+    recordId:insertContext.selectedCatalogueRecordId||undefined,
     component: insertContext.component,
     subtype: insertContext.subtype,
     size: insertContext.size,
@@ -133,6 +149,7 @@ export function resolveInsertContext(insertContext = {}, shellApi, options = {})
     endType: insertContext.endType,
     angle: insertContext.angle !== '' ? Number(insertContext.angle) : undefined,
     branchSize: insertContext.branchSize,
+    materialGrade:insertContext.materialGrade,
   };
   const configured=shellApi?.getRouteEngine?.()?.getProjectDefaults;
   const result = configured&&!query.size&&query.component!=='SUPPORT'?null:shellApi?.resolveComponent?.(query) || null;
@@ -181,13 +198,14 @@ export function buildInsertPayload(insertContext = {}, shellApi) {
     boreType: insertContext.boreType || '',
     revision: insertContext.revision || '',
     datasetVersion: insertContext.datasetVersion || '',
+    matchKey:insertContext.resolvedMatchKey||'',catalogueRecordId:insertContext.catalogueRecordId||null,catalogueSource:insertContext.catalogueSource||null,catalogueNominalNps:insertContext.catalogueNominalNps||null,catalogueNominalDn:insertContext.catalogueNominalDn||null,catalogueOverrides:{...(insertContext.manualFields||{})},catalogueFieldSources:Object.fromEntries(Object.entries(insertContext.catalogueFieldSources||{}).filter(([k])=>!Object.hasOwn(insertContext.manualFields||{},k))),smallSchedule:insertContext.smallSchedule??null,
     provenance: insertContext.provenance || 'manual',
     pipelineRef: insertContext.pipelineRef || 'ROUTE-AUTHORED',
     facing: insertContext.facing || '',
     endType: insertContext.endType || '',
     point,
     routeId:insertContext.routeId,segmentId:insertContext.segmentId,stationMm:insertContext.stationMm,
-    schedule:insertContext.schedule,pipingClass:insertContext.pipingClass,insulation:insertContext.insulation,
+    schedule:insertContext.schedule,pipingClass:insertContext.pipingClass,insulation:insertContext.insulation,materialGrade:insertContext.materialGrade,
     isonote:insertContext.isonote,supportName:insertContext.supportName,supportType:insertContext.component==='SUPPORT'?insertContext.subtype:undefined,
   };
 }
@@ -205,6 +223,6 @@ export function editInsertionField(ctx,field,value,shellApi){
  if(['stationMm','pipingClass','insulation','isonote','supportName','eccentricFacing','branchDirection','eccentricDirection'].includes(field))return {...ctx,[field]:value};
  // Dimensions authored for a different size, subtype or catalog row must not
  // silently survive a change of engineering identity. Re-enter if applicable.
- const next={...ctx,[field]:value,manualFields:{},provenance:'default'};
+ const next={...ctx,[field]:value,selectedCatalogueRecordId:null,manualFields:{},provenance:'default'};
  return resolveInsertContext(next,shellApi).insertContext;
 }
