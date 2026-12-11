@@ -9,7 +9,7 @@
 | Base | 86d4280c40496f021eef99fec60b7a2ee122e7a3 |
 | Current HEAD | Candidate carrying this report |
 | PR status | Draft OPEN |
-| Current stage | 2 — draft PR33 opened, browser verification pending |
+| Current stage | 3 — shell-local radial placement and operational refinement |
 | Last completed stage | Source audit |
 | Engineering status | Implemented, integrated browser test pending |
 | Exact next action | Verify blank canvas shell/nozzle, edit, export and recovery |
@@ -33,3 +33,5 @@ Independent shell geometry without a fictitious pipe; preserve real XYZ OD/wall,
 | IMP-001 | Improvement | P1 | DEFERRED | additional host shapes beyond cylinder, separate engineering work | no |
 No merge.
 Stage 2: PR33 opened. Executed structural readback: 5/5; parsed JS modules 5/5 (imports stripped for syntax only). Actual browser and geometry integration results not yet available. No full task completion claimed.
+
+E02–E04 grouped continuation: a606cfb5 CAD/Phase/deployment build passed; shared third runtime suite still failing as inherited, exact logs 404 while active; Windows log likewise unavailable. No first browser pass claimed. Production adds explicit radial station/azimuth/projection mode with deterministic shell-normal world frame (no dimensional defaults), retains XYZ/inclined input, prevents duplicate create clicks, invalidates obsolete form callbacks and refreshes edited equipment after external changes. Five numerical falsifiers authored, three actual UI configurations and four viewport/theme cases, downloaded JSON bytes feed three native LAFEA browser imports with exact save/reopen and positive solid volumes. Existing receiver checks preserved. Current integrated tests pending. No merge.

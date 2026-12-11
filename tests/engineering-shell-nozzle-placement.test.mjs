@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {shellNozzleFrame,radialFaceFromShell} from '../core/engineering/shell-nozzle-placement.js';
+import {createAuthoredEquipmentShell,createAuthoredNozzle} from '../core/engineering/authored-nozzle.js';
+const pt=(x,y,z)=>({x,y,z}),shell=(a,b)=>createAuthoredEquipmentShell({id:'S',equipment:'V',start:a,end:b,odMm:2000,wallThicknessMm:20});
+const near=(a,b)=>assert.ok(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<1e-8,JSON.stringify({a,b}));
+test('CF1 vertical radial local position exact XYZ and physical root',()=>{const s=shell(pt(0,0,0),pt(0,0,4000)),face=radialFaceFromShell(s,{stationMm:2000,azimuthDeg:0,projectionMm:300}),n=createAuthoredNozzle({id:'N',shell:s,tag:'N1',face,odMm:219.1,wallThicknessMm:8.18});near(face,pt(1300,0,2000));near(n.geometry.ep1,pt(1000,0,2000));});
+test('CF2 horizontal translated frame and signed 90deg',()=>{const s=shell(pt(100,200,300),pt(4100,200,300));near(radialFaceFromShell(s,{stationMm:1500,azimuthDeg:-90,projectionMm:200}),pt(1600,200,-900));});
+test('CF3 missing projection, outside station and invalid shell reject without defaults',()=>{const s=shell(pt(0,0,0),pt(0,0,4000));for(const p of [{stationMm:1,azimuthDeg:0},{stationMm:4000,azimuthDeg:0,projectionMm:1},{stationMm:2,azimuthDeg:0,projectionMm:-1}])assert.throws(()=>radialFaceFromShell(s,p));assert.throws(()=>shellNozzleFrame(null));});
+test('GF1 oblique shell station and radius',()=>{const s=shell(pt(100,200,300),pt(1100,2200,3300)),f=shellNozzleFrame(s),face=radialFaceFromShell(s,{stationMm:1200,azimuthDeg:33,projectionMm:150}),v=pt(face.x-f.origin.x,face.y-f.origin.y,face.z-f.origin.z),station=v.x*f.axis.x+v.y*f.axis.y+v.z*f.axis.z;assert.ok(Math.abs(station-1200)<1e-8);assert.ok(Math.abs(Math.hypot(v.x-station*f.axis.x,v.y-station*f.axis.y,v.z-station*f.axis.z)-1150)<1e-8);});
+test('GF2 full rotation and negative equivalent',()=>{const s=shell(pt(0,0,0),pt(0,0,4000)),p={stationMm:1000,projectionMm:20};near(radialFaceFromShell(s,{...p,azimuthDeg:270}),radialFaceFromShell(s,{...p,azimuthDeg:-90}));});

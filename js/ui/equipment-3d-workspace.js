@@ -6,15 +6,15 @@ const equipment=c=>c.fixed&&['EQUIPMENT-SHELL','NOZZLE'].includes(c.type);
 // Navigation only: all geometry, history and publication remain in the existing engine.
 export function attachEquipmentWorkspace(trigger,engine,{activate,isCurrent,getSelectedId,select,fit,exportLafea,status}){
  if(!trigger)return ()=>{};
- let dialog=null;
- function close(){const d=dialog;dialog=null;trigger.setAttribute('aria-expanded','false');if(d?.open)d.close();d?.remove();}
+ let dialog=null,unsubscribe=null,refreshTimer=null;
+ function close(){unsubscribe?.();unsubscribe=null;clearTimeout(refreshTimer);refreshTimer=null;const d=dialog;dialog=null;trigger.setAttribute('aria-expanded','false');if(d?.open)d.close();d?.remove();}
  function open(){
   if(dialog?.open){dialog.focus();return;}
   if(!activate())return;
   const d=el('dialog');dialog=d;d.className='engineering-dialog equipment-3d-dialog';
   d.setAttribute('aria-label','Equipment 3D modeller');d.tabIndex=-1;
   const records=()=>engine.getState().model.components.filter(equipment);
-  let selected=records().find(c=>c.id===getSelectedId?.())?.id||'',mode=selected?'edit':'shell';
+  let selected=records().find(c=>c.id===getSelectedId?.())?.id||'',mode=selected?'edit':'shell',generation=0,renderedModel=null;
   const current=()=>dialog===d&&d.open&&isCurrent();
   const heading=el('h3','Equipment 3D modeller'),description=el('p','Create open cylindrical shells and radial or inclined nozzles on the existing 3D canvas. No pipe is required.');
   const nav=el('div');nav.className='equipment-3d-nav';nav.setAttribute('role','group');nav.setAttribute('aria-label','Equipment modelling tools');
@@ -31,13 +31,13 @@ export function attachEquipmentWorkspace(trigger,engine,{activate,isCurrent,getS
    list.replaceChildren();const none=el('option','Choose equipment');none.value='';list.append(none);
    for(const c of items){const o=el('option',c.type==='EQUIPMENT-SHELL'?'Shell · '+c.label:'Nozzle · '+c.attributes?.['EQUIPMENT-ID']+' / '+c.label);o.value=c.id;list.append(o);}list.value=selected;
    for(const [key,b] of tabs)b.setAttribute('aria-pressed',String(mode===key));
-   body.replaceChildren();
+   body.replaceChildren();renderedModel=engine.getState().model;const formGeneration=++generation,formCurrent=()=>current()&&formGeneration===generation;
    const created=c=>{if(!current())return;choose(c.id);fit?.();mode=c.type==='EQUIPMENT-SHELL'?'nozzle':'edit';render();notify(c.label+' created. '+(c.type==='EQUIPMENT-SHELL'?'Add a nozzle or edit the shell.':'Review the physical opening and dimensions.'));};
-   const callbacks={isCurrent:current,onCreated:created,onError:m=>notify(m,'error')};
+   const callbacks={isCurrent:formCurrent,onCreated:created,onError:m=>{if(formCurrent())notify(m,'error');}};
    if(mode==='shell'){appendEquipmentShellAuthoring(body,engine,callbacks).open=true;return;}
-   if(mode==='nozzle'){const c=selectedRecord(),shellId=c?.type==='EQUIPMENT-SHELL'?c.id:c?.metadata?.shellJoint?.shellId;appendNozzleAuthoring(body,engine,{...callbacks,preferredShellId:shellId}).open=true;return;}
+   if(mode==='nozzle'){const c=selectedRecord(),shellId=c?.type==='EQUIPMENT-SHELL'?c.id:c?.metadata?.shellJoint?.shellId;appendNozzleAuthoring(body,engine,{...callbacks,preferredShellId:shellId,allowShellCoordinates:true}).open=true;return;}
    const c=selectedRecord();if(!c){body.append(el('p','Choose an existing shell or nozzle above, or create one.'));return;}
-   appendEquipmentEditor(body,c,engine,{isCurrent:()=>current()&&selected===c.id,onChange:()=>{if(current()){select?.(c.id);render();}},onStatus:m=>notify(m)});
+   appendEquipmentEditor(body,c,engine,{isCurrent:()=>formCurrent()&&selected===c.id,onChange:()=>{if(current()){select?.(c.id);render();}},onStatus:m=>notify(m)});
    const details=body.querySelector('details');if(details)details.open=true;
   }
   list.onchange=()=>{choose(list.value);if(mode==='edit'||mode==='nozzle')render();};
@@ -45,6 +45,7 @@ export function attachEquipmentWorkspace(trigger,engine,{activate,isCurrent,getS
   d.append(heading,description,nav,listLabel,body,message,footer);
   d.addEventListener('close',()=>{if(dialog===d)close();},{once:true});
   document.body.append(d);d.show();trigger.setAttribute('aria-expanded','true');render();d.focus();
+  unsubscribe=engine.subscribe(state=>{if(state.model===renderedModel)return;clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{if(dialog!==d)return;if(!isCurrent()){close();return;}if(engine.getState().model===renderedModel)return;if(mode==='edit'){render();notify('Equipment properties refreshed after model change');}else{notify('Model changed. Existing inputs retained; reopen the tool to refresh the equipment list.');}},0);});
  }
  trigger.addEventListener('click',open);
  return ()=>{trigger.removeEventListener('click',open);close();};

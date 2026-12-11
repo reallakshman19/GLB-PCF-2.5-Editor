@@ -218,3 +218,6 @@ dialog.equipment-3d-dialog[open] {
   dialog.equipment-3d-dialog[open] { inset: 6px; width: calc(100vw - 12px); max-height: calc(100dvh - 12px); margin: auto; }
   .equipment-3d-body details > label { grid-template-columns: minmax(0,1fr); gap: 3px; }
 }
+
+.equipment-3d-body [hidden] { display:none !important; }
+.equipment-3d-body button:disabled { opacity:.65; cursor:wait; }
