@@ -9,13 +9,15 @@ import { appLogger } from '../js/debug/logger.js';
 import { capabilities } from '../js/capabilities/capability-registry.js';
 import { domain as pipingDomain } from '../domains/piping/index.js';
 import { initViewerTab } from '../js/tabs/viewer-tab.js';
+import {createThreeEditTab} from '../js/tabs/three-edit-tab.js';
 import { initDebugTab } from '../js/tabs/debug-tab.js';
 import { initBm1DashboardPanel } from '../js/ui/bm1-dashboard-panel.js';
 import { TAB_IDS, PANEL_IDS } from '../js/ui/viewer-ui-contract.js';
 
 window.capabilities = capabilities;
 
-const TABS = ['viewer', 'debug', 'design'];
+const TABS = ['viewer', 'threeEdit', 'debug', 'design'];
+let threeEdit=null;
 const BM1_DASHBOARD_TOGGLE_ID = 'hifi-btn-bm1-dashboard';
 
 let _activeTab = null;
@@ -43,6 +45,8 @@ function switchTab(target) {
   });
 
   _activeTab = target;
+  threeEdit?.setActive(target==='threeEdit');
+  window.__viewerShell?.renderer?.setPresentationActive?.(target==='viewer');
 }
 
 function initTabRouter() {
@@ -124,6 +128,8 @@ async function boot() {
     switchTab('viewer');
 
     initViewerTab();
+    threeEdit=createThreeEditTab(document.getElementById(PANEL_IDS.threeEdit),()=>window.__viewerShell);
+    window.__threeEdit=threeEdit;
     initBm1Dashboard();
     initDebugTab();
 

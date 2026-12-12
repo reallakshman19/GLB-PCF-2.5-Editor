@@ -35,7 +35,8 @@ const PRESET_ALIASES = { ne: 'iso-ne', nw: 'iso-nw', se: 'iso-se', sw: 'iso-sw',
 const resolvePreset = (p) => PRESET_ALIASES[String(p || '').trim().toLowerCase()] || String(p || '').trim().toLowerCase();
 
 export class SceneRenderer {
-  constructor(container) {
+  constructor(container,{independent=false}={}) {
+    this._independentViewport=independent;this._presentationActive=true;
     this._container = container;
     this._renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     this._renderer.setClearColor(0x0f172a);
@@ -566,11 +567,12 @@ export class SceneRenderer {
     if (preview) this._previewGroup.add(preview);
   }
 
+  setPresentationActive(active){const next=Boolean(active);if(next===this._presentationActive)return;this._presentationActive=next;if(!next){if(this._animId)cancelAnimationFrame(this._animId);this._animId=null;return;}this.onResize();this._animate();}
   _animate() {
-    if (this._contextLost) return;
+    if (this._contextLost||!this._presentationActive) return;
     this._animId = requestAnimationFrame(() => this._animate());
     this._controls.update();const cameraChanged=this._cameraRevision.changed(this._camera);
-    const hudState = typeof window !== 'undefined' ? window.__hudApi?.getState?.() : null;
+    const hudState = !this._independentViewport&&typeof window !== 'undefined' ? window.__hudApi?.getState?.() : null;
     if (this._previewOwner !== 'cad-draft' && !(this._isCadMode && hudState?.mode === 'cad-tool') && hudState && ((hudState.visible && hudState.mode && hudState.mode !== 'idle') || this._previewGroup.children.length > 0)) {
       this.updateHudPreview(hudState);
     }

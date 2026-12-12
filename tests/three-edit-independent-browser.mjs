@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {attachThreeEditEvidence} from './three-edit-browser-evidence.mjs';
+export async function runIndependentThreeEdit(context,address){
+ const page=await context.newPage(),evidence=await attachThreeEditEvidence(page,'independent'),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+ try{
+  await page.goto(address.replace('/__engineering-test','/index.html'),{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__viewerShell&&!!window.__threeEdit);
+  await page.locator('#hifi-tab-three-edit').click();await page.waitForFunction(()=>!!window.__threeEdit.renderer);
+  assert.equal(await page.evaluate(()=>window.__threeEdit.renderer!==window.__viewerShell.renderer&&window.__threeEdit.renderer._camera!==window.__viewerShell.renderer._camera&&window.__threeEdit.renderer._renderer.domElement!==window.__viewerShell.renderer._renderer.domElement),true);
+  const fixture=await readFile('.aa3-upstream/benchmarks/1885Sjson/EnrichedSjson');assert.equal(createHash('sha256').update(fixture).digest('hex'),'e9a51723444e9490f5dff9c1ff4a5c56191873033d11a289946746ff1072c5da');
+  const start=performance.now();await page.locator('#hifi-three-edit-import').setInputFiles({name:'ASIM-1885.sjson',mimeType:'application/json',buffer:fixture});
+  await page.waitForFunction(()=>window.__viewerShell.getRouteEngine().getState().model?.uxmlSource?.graph?.document?.sjsonInventory?.rows?.length===279,{},{timeout:60000});
+  await page.waitForFunction(()=>window.__threeEdit.getComponents().length>100);const loadMs=performance.now()-start;
+  await evidence.capture('R05-01-ASIM1885-independent');
+  const inv=await page.evaluate(()=>{const m=window.__viewerShell.getRouteEngine().getState().model,g=m.uxmlSource.graph,i=g.document.sjsonInventory;return {rows:i.rows.length,counts:i.counts,branches:i.branches.length,diagnostics:i.diagnostics,links:g.topologyLinks.length,routes:m.routes.length,components:window.__threeEdit.getComponents().length};});
+  assert.equal(inv.rows,279);assert.equal(inv.branches,13);assert.equal(inv.counts.SUPPORT,139);assert.equal(inv.counts.PIPE,43);
+  const chosen=await page.evaluate(()=>{const t=window.__threeEdit,c=t.getComponents().find(c=>c.type==='PIPE'&&c.attributes?.ROUTE_ID);t.select(c.id);return {id:c.id,route:c.attributes.ROUTE_ID};});
+  await evidence.capture('R05-02-ASIM1885-selected');
+  await page.locator('#hifi-panel-three-edit').getByRole('button',{name:'Edit endpoint',exact:true}).click();await page.getByRole('form',{name:'Viewport XYZ endpoint editor'}).waitFor();await evidence.capture('R05-03-ASIM1885-endpoint');
+  await page.getByRole('form',{name:'Viewport XYZ endpoint editor'}).getByRole('button',{name:'Close',exact:true}).click();
+  const before=await page.evaluate(()=>({pos:window.__viewerShell.renderer._camera.position.toArray(),profile:window.__viewerShell.renderer._visualProfile}));
+  for(let i=0;i<20;i++){await page.locator('#hifi-tab-viewer').click();await page.locator('#hifi-tab-three-edit').click();}
+  assert.deepEqual(await page.evaluate(()=>({pos:window.__viewerShell.renderer._camera.position.toArray(),profile:window.__viewerShell.renderer._visualProfile})),before);
+  await page.locator('#hifi-tab-viewer').click();await evidence.capture('R05-04-ASIM1885-main-viewer');
+  await page.locator('#hifi-input-pcf').setInputFiles({name:'native-sync.dxf',mimeType:'application/dxf',buffer:Buffer.from(['0','SECTION','2','ENTITIES','0','LINE','5','A','8','0','10','0','20','0','30','10','11','100','21','0','31','10','0','ENDSEC','0','EOF',''].join('\n'))});
+  await page.waitForFunction(()=>window.__viewerShell.getCadSession().sourceName==='native-sync.dxf');
+  await page.locator('#hifi-tab-three-edit').click();await page.evaluate(()=>window.__threeEdit.select(window.__viewerShell.getCadSession().document.entities[0].id));
+  const panel=page.locator('#hifi-panel-three-edit');await panel.getByLabel('ΔZ',{exact:true}).fill('25');await panel.getByRole('button',{name:'Preview',exact:true}).click();assert.equal(await page.evaluate(()=>window.__viewerShell.getCadSession().document.entities[0].geometry.start.z),10);
+  await panel.getByRole('button',{name:'Apply',exact:true}).click();assert.equal(await page.evaluate(()=>window.__viewerShell.getCadSession().document.entities[0].geometry.start.z),35);await evidence.capture('R05-05-native-edit');
+  await page.locator('#hifi-tab-viewer').click();await page.evaluate(()=>window.__viewerShell.undoCad());assert.equal(await page.evaluate(()=>window.__viewerShell.getCadSession().document.entities[0].geometry.start.z),10);
+  await page.locator('#hifi-tab-three-edit').click();assert.equal(await page.evaluate(()=>window.__threeEdit.renderer._lastCadModel.primitives[0].start.z),10);assert.deepEqual(errors,[]);
+  return {inventory:inv,loadMs,selected:chosen,switches:20,distinctRenderers:true,nativePreviewApplyUndo:true,errors};
+ }catch(e){await evidence.failure(e);throw e;}finally{await page.close();}
+}
