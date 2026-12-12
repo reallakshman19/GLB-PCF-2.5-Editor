@@ -330,6 +330,10 @@ export class CadLayerManager {
     });
   }
 
+  // Hidden tables need not enumerate the drawing on each command. open()
+  // always reads the current authoritative document and refreshes counts.
+  refreshIfOpen() { if (this._isOpen) this.refresh(); }
+
   refresh() {
     if (!this.panelElement || !this.tableBody) return;
 

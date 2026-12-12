@@ -185,7 +185,7 @@ export class ViewerCadCoordinator {
           .map((e) => this.session.getEntity(e.id))
           .filter((e) => e && !e.state?.deleted);
         this.inspectorController?.renderSelection(current);
-        this.layerManager?.refresh?.();
+        if(reason==='execute')this.layerManager?.refreshIfOpen?.();
         this._syncLayerPill();
         this._ctx?.getMacroTerminal?.()?.updateBadges?.();
       }
@@ -453,12 +453,12 @@ export class ViewerCadCoordinator {
 
   _afterHistoryStep(res, message) {
     const changed=res.changeSet,local=Boolean(changed?.affectedIds?.length&&!changed.resources?.length);
-    this._ctx?.renderer?.renderCadModel?.(res.renderModel, { autoFit: false,incremental:local,affectedSourceIds:local?changed.affectedIds:null });
+    this._ctx?.renderer?.renderCadModel?.(res.renderModel, { autoFit: false,incremental:local,affectedSourceIds:local?changed.affectedIds:null,deferFrame:local });
     this._ctx?.renderer?.highlightEntityIds?.([]);
     this.session.selectionManager?.clear?.();
     this.gripController?.clearSelection?.();
     this.inspectorController?.renderSelection([]);
-    this.layerManager?.refresh?.();
+    this.layerManager?.refreshIfOpen?.();
     this._ctx?.setViewerStatus(message, 'ok');
     this._ctx?.syncCadHud?.('', null);
   }

@@ -1,3 +1,4 @@
+import {projectPreciseCadPoint} from '../../renderer/cad-camera-fit.js';
 import {makeNativeCommand,constrainedDelta,readNumber,nudgeDelta} from './three-edit-intent.js';
 import {axisDirection,isTopologyEditTextControl} from './aa3-interaction-keys.js';
 import {createThreeEditPreview} from './three-edit-preview.js';
@@ -22,7 +23,7 @@ export function createNativeEditControls({host,canvas,renderer,getSession,select
  function apply(){if(!prepared)prepare();const s=getSession();if(prepared.document!==s.document||prepared.revision!==s.document.revision||prepared.ids!==selection.getIds().join('|')){clear();throw Error('Geometry or selection changed; preview again');}const command=prepared.command;clear();commit(command);status('Applied to shared DXF document');}
  function resolve(d,drag){if(!aperture.value.trim())return null;const s=getSession(),px=readNumber(aperture.value,'aperture');if(px<=0)return null;if(index?.document!==s.document||index?.revision!==s.document.revision)index=createSpatialSnapIndex(s.document);
   const T=renderer.getThree(),cam=renderer._camera,rect=renderer._renderer.domElement.getBoundingClientRect(),p=drag.anchor.clone().add(d),depth=p.clone().sub(cam.position).dot(cam.getWorldDirection(new T.Vector3())),u=cam.isOrthographicCamera?(cam.top-cam.bottom)/cam.zoom/rect.height:2*Math.max(depth,1e-9)*Math.tan(cam.getEffectiveFOV()*Math.PI/360)/rect.height;
-  const project=q=>{const v=new T.Vector3(q.x,q.y,q.z).project(cam);return {x:(v.x+1)*rect.width/2,y:(1-v.y)*rect.height/2};};
+  const project=q=>{const v=projectPreciseCadPoint(T,cam,new T.Vector3(q.x,q.y,q.z));return {x:(v.x+1)*rect.width/2,y:(1-v.y)*rect.height/2};};
   const r=index.resolve({point:p,anchor:drag.anchor,lock:drag.mode,acquire:px*u,release:px*u,activeId:drag.activeId,exclude:selection.getIds(),kinds:snapType.value==='All'?SPATIAL_SNAP_KINDS:[snapType.value],project,maxPx:px});
   return {...r,delta:r.candidate?Object.fromEntries(['x','y','z'].map(k=>[k,r.candidate.point[k]-drag.anchor[k]])):null};
  }

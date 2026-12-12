@@ -118,3 +118,12 @@ test('R26 indexed CAD page bounds equal direct scene after local edit and shrink
  assert.ok(pages.reconcileAffected({primitivesByEntityId:new Map([['e0',[rows[0]]]])},['e0']));check();assert.equal(nativeCadSceneBounds(r).min.x,0);assert.ok(pages.rayIndex.stats.refits>0);pages.root.position.x=5;assert.equal(nativeCadSceneBounds(r),null);
  }finally{pages.clear();}
 });
+
+import {stationFromRay} from '../js/ui/three-edit-station-pick.js';
+test('R26 graphical station is spatial, clamps endpoints and rejects axial ambiguity',()=>{
+ const a={x:0,y:0,z:0},b={x:6000,y:0,z:0};
+ for(const station of [0,1234.5,2500,6000]){const ray=new THREE.Ray(new THREE.Vector3(0,5,station*.001),new THREE.Vector3(0,-1,0));assert.ok(Math.abs(stationFromRay(THREE,ray,a,b)-station)<1e-8);}
+ assert.equal(stationFromRay(THREE,new THREE.Ray(new THREE.Vector3(0,5,-1),new THREE.Vector3(0,-1,0)),a,b),0);
+ assert.equal(stationFromRay(THREE,new THREE.Ray(new THREE.Vector3(0,0,-1),new THREE.Vector3(0,0,1)),a,b),null);
+ assert.equal(stationFromRay(THREE,new THREE.Ray(new THREE.Vector3(),new THREE.Vector3(1,0,0)),a,a),null);
+});
