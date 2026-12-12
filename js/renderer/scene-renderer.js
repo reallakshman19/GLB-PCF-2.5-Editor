@@ -323,7 +323,7 @@ export class SceneRenderer {
       this._highlightEngineeringIds(this._highlighter,this._selectedEntityIds);
     }
     this.renderNow();
-    return cadGroup;
+    return this._cadLinePages?.root||cadGroup;
   }
 
   async loadReferenceGLB(reference){const ok=await this._glbReference.load(reference);if(ok){this._isCadMode=false;this._syncCadOverlays();this.fitAll();}return ok;}
@@ -499,7 +499,7 @@ export class SceneRenderer {
 
   _highlightEngineeringIds(highlighter,ids){
     if(!highlighter)return 0;
-    if(this._cadLinePages)return this._cadLinePages.select(ids)+highlighter.highlightEntityIds({children:this._meshGroup.children.filter(root=>root!==this._cadLinePages.root)},ids);
+    if(this._cadLinePages)return this._cadLinePages.select(ids)+highlighter.highlightEntityIds(this._meshGroup,ids);
     if(this._isCadMode||this._lastDomain?.name!=='piping')return highlighter.highlightEntityIds(this._meshGroup,ids);
     const roots=[];for(const id of ids){if(this._pipeBatches.entries.has(id))continue;const owned=this._componentRoots.roots.get(id);if(!owned)return highlighter.highlightEntityIds(this._meshGroup,ids);for(const root of owned)if(root.parent===this._meshGroup)roots.push(root);}
     return highlighter.highlightEntityIds({children:roots},ids);
