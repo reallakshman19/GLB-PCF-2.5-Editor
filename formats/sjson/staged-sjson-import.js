@@ -11,10 +11,11 @@ export function readStagedSjson(input,name='Staged SJSON'){
  function walk(node,branch=null){
   if(!node||typeof node!=='object'||!node.type||!node.name)throw Error('Invalid staged SJSON source record');
   const a=node.attributes||{},e=node.enrichedAttributes||{},type=node.type;
-  const id=String(e.nodeId||a.REF||a.NAME||node.name);
+  // Raw REF identifies individual support parts; enriched nodeId may identify their assembly.
+  const id=String(a.REF||e.nodeId||a.NAME||node.name);
   if(ids.has(id))throw Error('Duplicate staged SJSON source ID: '+id);ids.add(id);
   counts[type]=(counts[type]||0)+1;diagnostics+=(node.diagnostics||[]).length;
-  const source={name:node.name,type,attributes:a,enrichedAttributes:e,diagnostics:node.diagnostics||[]};
+  const source={name:node.name,type,attributes:a,enrichedAttributes:e,diagnostics:node.diagnostics||[],...Object.fromEntries(Object.entries(node).filter(([key])=>!['children','name','type','attributes','enrichedAttributes','diagnostics'].includes(key)))};
   const row={id,name:node.name,type,branch:branch?.id??null,source};rows.push(row);
   if(type==='BRANCH'){branch={id,name:node.name,source,ordered:[]};branches.push(branch);}
   else{
@@ -30,7 +31,7 @@ export function readStagedSjson(input,name='Staged SJSON'){
   for(const child of node.children||[])walk(child,branch);
  }
  roots.forEach(x=>walk(x));
- const {graph}=pcfComponentsToCeg(components,{name,graphOnly:true});graph.document.sourceFormat='STAGED-SJSON';graph.document.sjsonInventory={counts,rows:rows.map(({id,name,type,branch,source})=>({id,name,type,branch,...(type==='BRANCH'?{source}:{})})),branches,diagnostics};
+ const {graph}=pcfComponentsToCeg(components,{name,graphOnly:true});graph.document.sourceFormat='STAGED-SJSON';graph.document.sjsonInventory={counts,rows:rows.map(({id,name,type,branch,source})=>({id,name,type,branch,...(type==='BRANCH'||!components.some(c=>c.id===id)?{source}:{})})),branches,diagnostics};
  const byId=new Map(components.map(c=>[c.id,c])),anchor=(id,role)=>graph.components[id]?.anchorIds.map(k=>graph.anchors[k]).find(a=>a.role===role);
  // Branch sequence is explicit in source. Connect only exact adjacent source ports;
  // support rows are annotations, not physical run breaks. Keep zero-length fittings

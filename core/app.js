@@ -46,7 +46,7 @@ function switchTab(target) {
 
   _activeTab = target;
   threeEdit?.setActive(target==='threeEdit');
-  window.__viewerShell?.renderer?.setPresentationActive?.(target==='viewer');
+  window.__viewerShell?.renderer?.setPresentationActive?.(target!=='threeEdit');
 }
 
 function initTabRouter() {

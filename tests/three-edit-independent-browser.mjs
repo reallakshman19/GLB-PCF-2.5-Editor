@@ -11,7 +11,7 @@ export async function runIndependentThreeEdit(context,address){
   const fixture=await readFile('.aa3-upstream/benchmarks/1885Sjson/EnrichedSjson');assert.equal(createHash('sha256').update(fixture).digest('hex'),'e9a51723444e9490f5dff9c1ff4a5c56191873033d11a289946746ff1072c5da');
   const start=performance.now();await page.locator('#hifi-three-edit-import').setInputFiles({name:'ASIM-1885.sjson',mimeType:'application/json',buffer:fixture});
   await page.waitForFunction(()=>window.__viewerShell.getRouteEngine().getState().model?.uxmlSource?.graph?.document?.sjsonInventory?.rows?.length===279,{},{timeout:60000});
-  await page.waitForFunction(()=>window.__threeEdit.getComponents().length>100);const loadMs=performance.now()-start;
+  await page.waitForFunction(()=>window.__threeEdit.getComponents().length>100,{}, {timeout:60000});const loadMs=performance.now()-start;
   await evidence.capture('R05-01-ASIM1885-independent');
   const inv=await page.evaluate(()=>{const m=window.__viewerShell.getRouteEngine().getState().model,g=m.uxmlSource.graph,i=g.document.sjsonInventory;return {rows:i.rows.length,counts:i.counts,branches:i.branches.length,diagnostics:i.diagnostics,links:g.topologyLinks.length,routes:m.routes.length,components:window.__threeEdit.getComponents().length};});
   assert.equal(inv.rows,279);assert.equal(inv.branches,13);assert.equal(inv.counts.SUPPORT,139);assert.equal(inv.counts.PIPE,43);

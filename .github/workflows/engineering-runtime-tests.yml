@@ -190,6 +190,9 @@ jobs:
           path: .aa3-upstream
           sparse-checkout: benchmarks/1885Sjson
           persist-credentials: false
+      - name: ASIM 1885 source identity, topology and geometry observations
+        continue-on-error: true
+        run: node --test tests/three-edit-asim1885.test.mjs
       - name: Independent 3D Edit ASIM 1885 actual browser journey
         continue-on-error: true
         timeout-minutes: 10
