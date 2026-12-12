@@ -8,7 +8,7 @@ export function publishNativeCadScene(renderModel, options = {}) {
     const {lines,other}=(!this._activeHeatmapField||this._activeHeatmapField==='none')?partitionCadLines(renderModel?.primitives):{lines:[],other:renderModel?.primitives||[]};
     const batchable=lines.length>0,prior=this._cadUnbatchedPrimitives;
     if(options.incremental&&this._isCadMode&&this._cadLinePages&&batchable&&prior?.length===other.length&&prior.every((p,i)=>p===other[i])){this._cadLinePages.reconcile(lines);this._lastCadModel=captureCadRenderPublication(renderModel);this.updateGrid();this._cadLinePages.select(this._selectedEntityIds||[]);this.renderNow();return this._cadLinePages.root;}
-    if(options.incremental&&this._isCadMode&&!this._cadLinePages&&(!this._activeHeatmapField||this._activeHeatmapField==='none')){const root=reconcileCadScene(this,renderModel,THREE,buildCadScene);if(root)return root;}
+    if(options.incremental&&!batchable&&this._isCadMode&&!this._cadLinePages&&(!this._activeHeatmapField||this._activeHeatmapField==='none')){const root=reconcileCadScene(this,renderModel,THREE,buildCadScene);if(root)return root;}
     this.clear({keepReference:true});
     this._isCadMode = true;this._syncCadOverlays();
     this._lastCadModel = captureCadRenderPublication(renderModel);

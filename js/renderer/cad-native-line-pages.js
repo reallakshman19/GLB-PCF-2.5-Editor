@@ -8,14 +8,16 @@ import {changedSelection} from './engineering-selection-delta.js';
 const CAPACITY=256;
 const points=p=>Array.isArray(p.points)&&p.points.length>=2?p.points:[p.start,p.end];
 const vertices=p=>(points(p).length-1)*2;
+// Bound Float32 local-coordinate error relative to the shortest nonzero span.
+export function fitsCadPage(p,origin){const pts=points(p);let shortest=Infinity;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],d=Math.hypot(b.x-a.x,b.y-a.y,(b.z??0)-(a.z??0));if(d>0)shortest=Math.min(shortest,d);}const tolerance=Math.max(1e-8,(Number.isFinite(shortest)?shortest:1)*1e-6);return pts.every(q=>['x','y','z'].every(k=>{const d=(q[k]??0)-origin[k];return Math.abs(Math.fround(d)-d)<=tolerance;}));}
 const curveTypes=new Set(['arc','circle','ellipse','spline','polyline','lwpolyline']);
 const validPoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z??0);
 function eligible(p){return p&&(p.type==='line'||curveTypes.has(p.type))&&p.id&&p.sourceEntityId&&p.style?.visible!==false&&!p.style?.lineTypePattern?.isDashed&&!p.strokeTriangles?.length&&points(p).length>=2&&points(p).length<=513&&points(p).every(validPoint);}
 export function partitionCadLines(rows){
  const lines=[],other=[],seen=new Set(),duplicate=new Set();
  for(const p of rows||[]){if(!p?.id)continue;if(seen.has(p.id))duplicate.add(p.id);seen.add(p.id);}
- const counts=new Map();for(const p of rows||[])if(eligible(p)&&!duplicate.has(p.id)){const n=vertices(p);counts.set(n,(counts.get(n)||0)+1);}
- for(const p of rows||[])(eligible(p)&&!duplicate.has(p.id)&&(counts.get(vertices(p))||0)>CAPACITY?lines:other).push(p);
+ const counts=new Map();for(const p of rows||[])if(eligible(p)&&!duplicate.has(p.id)&&fitsCadPage(p,{...points(p)[0],z:points(p)[0].z??0})){const n=vertices(p);counts.set(n,(counts.get(n)||0)+1);}
+ for(const p of rows||[])(eligible(p)&&!duplicate.has(p.id)&&fitsCadPage(p,{...points(p)[0],z:points(p)[0].z??0})&&(counts.get(vertices(p))||0)>CAPACITY?lines:other).push(p);
  return {lines,other};
 }
 export function canBatchCadLines(rows){return partitionCadLines(rows).lines.length>0;}
@@ -27,7 +29,7 @@ export class CadNativeLinePages {
   for(const p of rows)this.add(p);this.flushBounds();
  }
  makePage(p){
-  const n=vertices(p),open=[...this.available].find(page=>page.vertices===n);if(open)return open;
+  const n=vertices(p),open=[...this.available].find(page=>page.vertices===n&&fitsCadPage(p,page.origin));if(open)return open;
   const first=points(p)[0],origin=new THREE.Vector3(first.x,first.y,first.z??0),capacity=Math.max(1,Math.min(CAPACITY,Math.floor(8192/n)));
   const g=new THREE.BufferGeometry();g.setAttribute('position',attribute(capacity*n));g.setAttribute('color',attribute(capacity*n));g.setDrawRange(0,0);
   const mesh=new THREE.LineSegments(g,this.material);mesh.position.copy(origin);mesh.updateMatrix();mesh.matrixAutoUpdate=false;mesh.userData.cadLinePage=true;this.root.add(mesh);
@@ -49,7 +51,7 @@ export class CadNativeLinePages {
   else{this.available.add(page);this.ranges(page);this.dirty.add(page);}
  }
  reconcile(rows){
-  const selected=[...this.selected],next=new Set();for(const p of rows){next.add(p.id);const e=this.entries.get(p.id);if(!e){this.add(p);continue;}if(e.prim===p)continue;if(e.page.vertices!==vertices(p)){this.remove(p.id);this.add(p);continue;}
+  const selected=[...this.selected],next=new Set();for(const p of rows){next.add(p.id);const e=this.entries.get(p.id);if(!e){this.add(p);continue;}if(e.prim===p)continue;if(e.page.vertices!==vertices(p)||!fitsCadPage(p,e.page.origin)){this.remove(p.id);this.add(p);continue;}
    if(e.prim.sourceEntityId!==p.sourceEntityId){this.sourceRemove(e);e.prim=p;this.sourceAdd(e);}else e.prim=p;e.comp=info(p);this.write(e);
   }
   for(const id of this.entries.keys())if(!next.has(id))this.remove(id);
