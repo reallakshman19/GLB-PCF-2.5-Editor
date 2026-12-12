@@ -1,3 +1,4 @@
+import {needsSourceNetworkPreparation,historyChangesSource} from './source-aware-network.js';
 import {normalizeHostedInsertion} from './hosted-insertion-command.js';
 import {coldScopedRoute} from './cold-scoped-route.js';
 import {recordsByIds} from './fixed-collection-change.js';
@@ -94,7 +95,7 @@ export function createRouteEngine(options = {}) {
     const capture=captureNetworkTransaction(getState(),command),prepared=directLocal?prepareNetworkTransaction(capture):await preparation.prepare(capture);
     if(disposed||!isCurrent())return null;
     const patch=mergeNetworkTransaction(getState(),capture,prepared);
-    store.applyPatch(patch,createCommand('NETWORK_TRANSACTION',command,{source:'engineering-network'}));return prepared;
+    store.applyPatch(patch,createCommand('NETWORK_TRANSACTION',command,{source:'engineering-network',...(!patch.model?{skipHistory:true}:{})}));return prepared;
   }
   async function authoritative(operation,current,fallback){
     if(!authority)return fallback();
@@ -147,8 +148,16 @@ export function createRouteEngine(options = {}) {
   const executeAsync=(command,{isCurrent=()=>true}={})=>mutations.run(current=>{
     const normalized=normalizeHostedInsertion(command);return authoritative(isAuxiliaryCommand(normalized.type)?{kind:'auxiliary',command:normalized}:{kind:'route',commands:[normalized]},current,directLocal=>prepareAndPublishAuxiliary(normalized,{isCurrent:current,directLocal}));
   },isCurrent);
-  const executeNetwork=(command,{isCurrent=()=>true}={})=>mutations.run(current=>authoritative({kind:'network',command},current,directLocal=>prepareAndPublishNetwork(command,{isCurrent:current,directLocal})),isCurrent);
-  const historyAsync=action=>mutations.run(current=>authoritative({kind:action},current,()=>store[action]()));
+  const executeNetwork=(command,{isCurrent=()=>true}={})=>mutations.run(current=>{
+    if(needsSourceNetworkPreparation(command)){
+      // Preview and apply both use full source custody; abandon only the idle
+      // stripped replica, not the authoritative UI store or its history.
+      clearTimeout(warmTimer);warmTimer=null;authority?.relinquish();
+      return prepareAndPublishNetwork(command,{isCurrent:current});
+    }
+    return authoritative({kind:'network',command},current,directLocal=>prepareAndPublishNetwork(command,{isCurrent:current,directLocal}));
+  },isCurrent);
+  const historyAsync=action=>mutations.run(current=>{if(historyChangesSource(getState(),action)){clearTimeout(warmTimer);warmTimer=null;authority?.relinquish();return store[action]();}return authoritative({kind:action},current,()=>store[action]());});
   // Source bytes remain owned by the UI/I/O layer. Order descriptor changes
   // behind durable edits instead of revoking a pending worker receipt.
   function setReference(reference){const state=getState();if(state.model.reference===reference)return;if(authority?.pending?.operation)authority.beforeCompatibilityMutation();const model={...state.model};if(reference)model.reference=reference;else delete model.reference;store.setState({...state,model});return getState();}

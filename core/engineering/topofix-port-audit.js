@@ -65,13 +65,27 @@ export function portCompatibility(a,b){
  if(!a.normal||!b.normal||a.normal.length!==3||b.normal.length!==3||!a.normal.every(Number.isFinite)||!b.normal.every(Number.isFinite)||Math.abs(Math.hypot(...a.normal)-1)>.001||Math.abs(Math.hypot(...b.normal)-1)>.001||a.normal.reduce((s,n,i)=>s+n*b.normal[i],0)>-.9)return 'facing direction mismatch or unknown';
  return null;
 }
+// Physical body thickness and interface separation are different quantities.
+export function measurePortSeparation(a,b){
+ const delta=xyz.map(k=>b.point[k]-a.point[k]),gapMm=Math.hypot(...delta),n=a.normal;
+ if(!Array.isArray(n)||n.length!==3||!n.every(Number.isFinite)||!Math.hypot(...n))return {gapMm,axialMm:null,lateralMm:null};
+ const length=Math.hypot(...n),projection=delta.reduce((sum,d,i)=>sum+d*n[i]/length,0),axialMm=Math.abs(projection),lateralMm=Math.hypot(...delta.map((d,i)=>d-projection*n[i]/length));
+ return {gapMm,axialMm,lateralMm};
+}
+export function inspectGasketBodies(p){
+ return [...p.byId.values()].filter(c=>c.type==='GASKET').map(c=>{
+  const a=c.ports.find(x=>x.role==='EP1'),b=c.ports.find(x=>x.role==='EP2'),complete=Boolean(a&&b);
+  return {ownerId:c.id,sourceId:c.sourceId,thicknessMm:complete?distance(a.point,b.point):null,portCount:c.ports.length,connectedFaces:[a,b].filter(x=>x&&p.occupied.has(x.key)).length,state:complete?'PHYSICAL_GASKET_BODY':'UNRESOLVED_BODY'};
+ });
+}
+
 export function inspectTopoFix(model,limit,preparedPorts=null){
  if(!Number.isFinite(limit)||limit<0||limit>25)throw Error('Enter a connection repair limit of 0–25 mm (inclusive)');
  const p=preparedPorts||topofixPortModel(model),findings=[],candidates=new Map(),counts=new Map(),seen=new Set();
  function inspect(a,b,authority,declaredJunction=false){
   const k=pair(a.key,b.key);if(seen.has(k)||a.ownerId===b.ownerId||p.occupiedPairs.has(k))return;seen.add(k);
   const gapMm=distance(a.point,b.point),why=p.occupied.has(a.key)||p.occupied.has(b.key)?'port already connected':gapMm>limit+1e-9?'outside repair limit':declaredJunction?(a.closed||b.closed?'closed or protected terminal':null):portCompatibility(a,b);
-  const row={id:k,a:a.key,b:b.key,aType:a.type,bType:b.type,aSource:a.sourceId,bSource:b.sourceId,aOwner:a.ownerId,bOwner:b.ownerId,aPoint:a.point,bPoint:b.point,gapMm,authority,status:why?'REVIEW':'CANDIDATE',reason:why||null};
+  const row={id:k,a:a.key,b:b.key,aType:a.type,bType:b.type,aSource:a.sourceId,bSource:b.sourceId,aOwner:a.ownerId,bOwner:b.ownerId,aPoint:a.point,bPoint:b.point,...measurePortSeparation(a,b),authority,status:why?'REVIEW':'CANDIDATE',reason:why||null};
   findings.push(row);if(!why){candidates.set(k,row);for(const key of [a.key,b.key])counts.set(key,(counts.get(key)||0)+1);}
  }
  for(const {a,b,kind} of p.declared.values())inspect(a,b,kind,kind==='reciprocal declared junction');
@@ -86,5 +100,5 @@ export function inspectTopoFix(model,limit,preparedPorts=null){
  }}
  for(const row of candidates.values())if(counts.get(row.a)>1||counts.get(row.b)>1){row.status='REVIEW';row.reason='competing compatible counterparts';}
  const duplicates=inspectGeneratedDuplicates(model,p),duplicatePorts=new Set(duplicates.flatMap(d=>d.ports));for(const row of findings)if(duplicatePorts.has(row.a)||duplicatePorts.has(row.b)){row.status='REVIEW';row.reason='Exact source-generated duplicate; use dedicated reconciliation';}
- const observed=new Set(findings.flatMap(f=>[f.a,f.b]));return {duplicates,ports:p.ports.size,portOptions:[...p.ports.values()].filter(q=>!p.occupied.has(q.key)&&!q.closed).map(q=>({key:q.key,type:q.type,sourceId:q.sourceId,role:q.role,point:q.point})),existing:p.existing,unresolved:p.unresolved,findings,eligible:findings.filter(f=>f.status==='CANDIDATE'),review:findings.filter(f=>f.status==='REVIEW'),unmatched:exposed.filter(q=>!observed.has(q.key)).map(q=>({key:q.key,sourceId:q.sourceId,declaredReference:p.terminalRefs.get(q.key)||null}))};
+ const observed=new Set(findings.flatMap(f=>[f.a,f.b]));return {duplicates,ports:p.ports.size,portOptions:[...p.ports.values()].filter(q=>!p.occupied.has(q.key)&&!q.closed).map(q=>({key:q.key,type:q.type,sourceId:q.sourceId,role:q.role,point:q.point})),gasketBodies:inspectGasketBodies(p),existing:p.existing,existingSeparations:p.existing.filter(j=>j.gapMm>1e-6).map(j=>({...j,...measurePortSeparation(p.ports.get(j.a),p.ports.get(j.b)),aOwner:p.ports.get(j.a)?.ownerId,bOwner:p.ports.get(j.b)?.ownerId,aSource:p.ports.get(j.a)?.sourceId,bSource:p.ports.get(j.b)?.sourceId})),unresolved:p.unresolved,findings,eligible:findings.filter(f=>f.status==='CANDIDATE'),review:findings.filter(f=>f.status==='REVIEW'),unmatched:exposed.filter(q=>!observed.has(q.key)).map(q=>({key:q.key,sourceId:q.sourceId,declaredReference:p.terminalRefs.get(q.key)||null}))};
 }
