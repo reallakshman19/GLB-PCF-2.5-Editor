@@ -2,15 +2,19 @@ import * as THREE from 'three';
 import {setPreciseCadRay} from './cad-camera-fit.js';
 import {hasIdentityWorld} from './engineering-page-ray-index.js';
 import {FITTING_DETAIL_LAYER} from './engineering-fitting-overview.js';
+import {worldPerCssPixel,rankScreenOwners} from './engineering-screen-pick-policy.js';
 import {rankEngineeringLineHit} from './engineering-line-pick.js';
 
-export function pickSceneComponent(renderer,ndcX,ndcY) {
+export function pickSceneComponent(renderer,ndcX,ndcY,options={}) {
     const raycaster = new THREE.Raycaster();raycaster.layers.enable(FITTING_DETAIL_LAYER);
     const zoom = Math.max(renderer._camera?.zoom || 1, 1e-6);
     const pixelSize = renderer._camera?.isOrthographicCamera
       ? ((renderer._camera.top - renderer._camera.bottom) / (Math.max(renderer._container?.clientHeight || 600, 1) * zoom))
       : 1;
-    const threshold = Math.max(0.05, Math.abs(pixelSize) * 8);
+    const screenMode=!renderer._isCadMode&&Number.isFinite(options.pixelTolerance)&&options.pixelTolerance>0;
+    const rect=renderer._renderer.domElement.getBoundingClientRect(),camera=renderer._camera;
+    const targetDepth=renderer._controls?.target?.distanceTo(camera.position),screenScale=worldPerCssPixel(camera,rect.height,targetDepth);
+    const threshold=screenMode&&screenScale!==null?screenScale*options.pixelTolerance:Math.max(0.05,Math.abs(pixelSize)*8);
     raycaster.params.Line.threshold = threshold;
     raycaster.params.Points.threshold = threshold;
     renderer._camera.updateMatrixWorld();if(renderer._isCadMode)setPreciseCadRay(THREE,raycaster,renderer._camera,ndcX,ndcY);else raycaster.setFromCamera({x:ndcX,y:ndcY},renderer._camera);
@@ -32,21 +36,35 @@ export function pickSceneComponent(renderer,ndcX,ndcY) {
     // is a semantic layer exclusion here.
     const hits = raycaster.intersectObjects([...roots, ...symbolRoots], true);
     const intersects = renderer._isCadMode?hits.filter(visible):hits;
-    if (intersects.length > 0) {
-      const first=renderer._isCadMode||renderer._visualProfile!=='3d'&&renderer._pipeBatches.size?rankEngineeringLineHit(intersects,raycaster.ray):intersects[0];
+    const resolve=first=>{
       const cadHit=cadPages?.hit(first);if(cadHit)return cadHit;
       const instance=renderer._pipeBatches.hit(first);if(instance)return instance;
-      let node = first.object;
-      while (node) {
-        if (node.userData && (node.userData.compId || node.userData.sourceEntityId)) {
-          const comp = renderer._meshIndex.get(node.uuid)
-            || renderer._compIndex.get(node.userData.compId)
-            || renderer._compIndex.get(node.userData.sourceEntityId)
-            || node.userData;
-          if (comp) return { comp, mesh: node };
+      for(let node=first.object;node;node=node.parent){
+        if(node.userData&&(node.userData.compId||node.userData.sourceEntityId)){
+          const comp=renderer._meshIndex.get(node.uuid)||renderer._compIndex.get(node.userData.compId)||renderer._compIndex.get(node.userData.sourceEntityId)||node.userData;
+          if(comp)return {comp,mesh:node};
         }
-        node = node.parent;
       }
+      return null;
+    };
+    if(screenMode){
+      const rows=[];
+      for(const hit of intersects){
+        const point=hit.point;if(!point)continue;
+        const surface=Boolean(hit.object.isMesh&&!hit.object.isLine&&!hit.object.isPoints);
+        const depth=hit.distance,scale=worldPerCssPixel(camera,rect.height,point.clone().applyMatrix4(camera.matrixWorldInverse).z*-1);
+        if(!surface&&(!scale||!Number.isFinite(scale)))continue;
+        const errorPx=surface?0:Math.sqrt(raycaster.ray.distanceSqToPoint(point))/scale;
+        rows.push({hit,depth,surface,errorPx});
+      }
+      const ranked=rankScreenOwners(rows,options.pixelTolerance),owners=[],seen=new Set();
+      for(const row of ranked){const result=resolve(row.hit),c=result?.comp,id=c?.id||c?.sourceEntityId||c?.compId;if(!id||seen.has(id))continue;seen.add(id);owners.push(result);if(!options.allOwners)break;}
+      if(owners.length)return {...owners[0],...(options.allOwners?{owners}:{})};
+      return null;
+    }
+    if(intersects.length){
+      const first=renderer._isCadMode||renderer._visualProfile!=='3d'&&renderer._pipeBatches.size?rankEngineeringLineHit(intersects,raycaster.ray):intersects[0];
+      return resolve(first);
     }
     return null;
   }

@@ -41,3 +41,10 @@ assert.equal(resolveThreeEditPick(ix,{comp:{id:'shared'}},visible).kind,'unresol
 assert.equal(resolveThreeEditPick(ix,null,visible).kind,'empty');
 assert.equal(resolveThreeEditPick(ix,{comp:{id:'unknown',compId:'live:a'}},visible).id,'live:a');
 console.log('R04 actual publication pick resolution assertions passed');
+
+import {worldPerCssPixel,rankScreenOwners} from '../js/renderer/engineering-screen-pick-policy.js';
+assert.equal(worldPerCssPixel({isOrthographicCamera:true,top:1,bottom:-1,zoom:2},100,1),.01);
+assert.equal(worldPerCssPixel({isOrthographicCamera:true,top:.01,bottom:-.01,zoom:1},100,1),.0002);
+assert.ok(Math.abs(worldPerCssPixel({isPerspectiveCamera:true,fov:90,zoom:1},100,10)-.2)<1e-12);
+assert.equal(worldPerCssPixel({isOrthographicCamera:true,top:1,bottom:-1,zoom:0},100,1),null);
+const ranked=rankScreenOwners([{id:'near symbol',surface:false,errorPx:7,depth:1},{id:'pipe',surface:true,errorPx:0,depth:2},{id:'outside',surface:false,errorPx:9,depth:0},{id:'exact line',surface:false,errorPx:0,depth:3}],8);assert.deepEqual(ranked.map(r=>r.id),['pipe','exact line','near symbol']);

@@ -396,7 +396,7 @@ export class SceneRenderer {
     this.updateGrid();this._liveFittings?.markFit();
   }
 
-  pick(ndcX, ndcY) {return pickSceneComponent(this,ndcX,ndcY);}
+  pick(ndcX, ndcY,options) {return pickSceneComponent(this,ndcX,ndcY,options);}
 
   pickPlane(ndcX, ndcY, planeCoord = 0) {
     if(this._isCadMode)return pickNativeCadPlane(THREE,this._camera,ndcX,ndcY,Number(planeCoord));
