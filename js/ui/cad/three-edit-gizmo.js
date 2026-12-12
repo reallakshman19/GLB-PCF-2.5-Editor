@@ -10,7 +10,7 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
   const group=new T.Group(),ray=new T.Raycaster();let drag=null,attached=false,worldSize=0;
   group.name='AA3-style CAD translation gizmo';
   function disposeChildren(){for(const c of [...group.children]){group.remove(c);c.traverse(o=>{o.geometry?.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])m?.dispose();});}}
-  function release(){const id=drag?.id;drag=null;if(id!==undefined&&canvas.hasPointerCapture?.(id))canvas.releasePointerCapture(id);}
+  function release(){const id=drag?.id;drag=null;delete group.userData.activeHandle;if(id!==undefined&&canvas.hasPointerCapture?.(id))canvas.releasePointerCapture(id);}
   function hide(){release();disposeChildren();group.scale.setScalar(1);if(attached){renderer.removeOverlayGroup(group);attached=false;renderer.invalidatePresentation();}}
   function refresh(){
     hide();if(!isActive()||!session.hasDocument())return;
@@ -63,7 +63,7 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
     if(!tip&&!hit)return;
     const mode=tip||hit.object.userData.threeEditHandle,plane=dragPlane(mode,group.position,renderer._camera);
     const start=ray.ray.intersectPlane(plane,new T.Vector3());if(!start)return;
-    mark(ev);drag={id:ev.pointerId,mode,plane,start,anchor:group.position.clone(),revision:session.document.revision,document:session.document,activeId:null};onDragStart?.();canvas.setPointerCapture?.(ev.pointerId);
+    mark(ev);drag={id:ev.pointerId,mode,plane,start,anchor:group.position.clone(),revision:session.document.revision,document:session.document,activeId:null};group.userData.activeHandle=mode;onDragStart?.();canvas.setPointerCapture?.(ev.pointerId);
   }
   function move(ev){
     if(!drag||drag.id!==ev.pointerId)return;mark(ev);if(drag.document!==session.document||drag.revision!==session.document?.revision){release();onCancel();return;}if(!context(ev))return;

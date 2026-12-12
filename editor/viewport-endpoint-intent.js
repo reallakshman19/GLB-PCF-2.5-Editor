@@ -15,3 +15,12 @@ export function viewportConnectedMoveCommand(context,index,point){
  const endpoint=viewportEndpointCommand(context,index,point),a=context.nodes[index];
  return {type:'translate',routeId:endpoint.routeId,dx:point.x-a.x,dy:point.y-a.y,dz:point.z-a.z};
 }
+
+export function viewportNetworkRotationCommand(context,index,axis,angle){
+ const a=context?.nodes?.[index];if(!a||!['X','Y','Z'].includes(axis)||!Number.isFinite(angle))throw Error('Choose rotation axis and finite angle');
+ return {type:'rotateNetwork',routeId:context.route.id,pivot:{x:a.x,y:a.y,z:a.z},axis,angle};
+}
+export function viewportBranchMoveCommand(context,index,point){
+ const e=viewportEndpointCommand(context,index,point),a=context.nodes[index];
+ return {type:'moveBranch',routeId:e.routeId,segmentId:e.segmentId,nodeId:e.nodeId,dx:point.x-a.x,dy:point.y-a.y,dz:point.z-a.z};
+}
