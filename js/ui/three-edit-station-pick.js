@@ -24,12 +24,12 @@ export function attachStationPick({stage,renderer,target,a,b,isCurrent,onStation
   const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*2-1,y=1-(e.clientY-r.top)/r.height*2;
   const hit=renderer.pick(x,y),id=hit?.comp?.sourceEntityId??hit?.comp?.id??hit?.comp?.compId;
   if(id!==target.id){onMessage('Click the selected host pipe, or enter its station numerically.');return;}
-  const ray=new T.Raycaster();ray.setFromCamera({x,y},renderer._camera);
+  const ray=new T.Raycaster();renderer._camera.updateMatrixWorld(true);ray.setFromCamera({x,y},renderer._camera);
   const station=stationFromRay(T,ray.ray,a,b);
   if(station===null){onMessage('Host station could not be resolved; enter it numerically.');return;}cancel();onStation(station);
  }
  function key(e){if(armed&&e.key==='Escape'){stop(e);cancel();onMessage('Station picking cancelled.');}}
- function pointercancel(){down=null;}
+ function pointercancel(){down=null;cancel();}
  const listeners=[['pointerdown',pointerdown],['pointerup',pointerup],['pointercancel',pointercancel],['keydown',key]];
  for(const [name,fn] of listeners)stage.addEventListener(name,fn,true);
  return {start,cancel,dispose(){cancel();for(const [name,fn] of listeners)stage.removeEventListener(name,fn,true);}};

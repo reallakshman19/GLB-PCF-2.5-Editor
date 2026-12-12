@@ -1,0 +1,21 @@
+import {VALVE_BODY_FIELDS,SUPPORT_BODY_FIELDS} from '../../core/engineering/catalogue-body-authoring.js';
+import {createCommand,CommandTypes} from '../../editor/command-types.js';
+import {supportPlateProfile} from '../../core/engineering/support-plate.js';
+import {valveBodyProfile} from '../../geometry/annular-wall-kernel.js';
+const el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
+export function appendThreeEditProfileEditor(host,component,engine,{isCurrent,onChange,status}){
+ const routeId=component.attributes?.ROUTE_ID,id=component.attributes?.ENGINEERING_ATTACHMENT_ID,model=engine.getState().model;
+ const record=engine.getRoutes().find(r=>r.id===routeId)?.engineering?.find(e=>e.id===id),defs=component.type==='VALVE'?VALVE_BODY_FIELDS:component.type==='SUPPORT'?SUPPORT_BODY_FIELDS:null;
+ if(!record||!defs)return false;
+ const fields=Object.entries(defs).filter(([k])=>Object.hasOwn(record.payload?.catalogueOverrides||{},k)&&!Object.hasOwn(record.payload?.catalogueFieldSources||{},k));
+ if(!fields.length)return false;
+ const form=el('form'),note=el('p'),inputs=new Map();form.className='viewport-endpoint-editor';form.setAttribute('aria-label','Edit authored physical profile');form.append(el('strong','Edit designer-authored physical profile'),el('p','Pinned source dimensions and installed ports remain unchanged.'));
+ for(const [k,label] of fields){const wrap=el('label',label+' (mm)'),input=el('input');input.type='number';input.step='any';input.value=String(component.geometry[k]??record.payload.catalogueOverrides[k]);input.setAttribute('aria-label','Edit authored '+label+' mm');wrap.append(input);form.append(wrap);inputs.set(k,input);}
+ note.setAttribute('role','status');const apply=el('button','Apply physical profile');apply.type='submit';form.append(note,apply);host.append(form);
+ const live=()=>form.isConnected&&isCurrent()&&engine.getState().model===model;
+ function read(){const entries=[...inputs].map(([k,n])=>[k,n.value.trim()?n.valueAsNumber:NaN]);if(entries.some(([k,v])=>!Number.isFinite(v)||k!=='supportPlateOffsetMm'&&v<=0))throw Error('Enter valid authored dimensions');return Object.fromEntries(entries);}
+ function describe(){try{const c={...component,geometry:{...component.geometry,...read()}},valid=component.type==='VALVE'?valveBodyProfile(c):supportPlateProfile(c);note.textContent=valid?'Physical profile resolved.':'Profile unresolved; schematic or support source position retained with warning.';}catch(e){note.textContent=e.message;}}
+ form.addEventListener('input',describe);describe();let applying=false;
+ form.onsubmit=async e=>{e.preventDefault();if(applying||!live())return;try{const values=read(),commands=Object.entries(values).filter(([k,v])=>v!==component.geometry[k]).map(([key,value])=>createCommand(CommandTypes.SET_ENGINEERING_PROPERTY,{routeId,id,key,value,designerProfileEdit:true},{source:'3d-edit-authored-profile'}));if(!commands.length){note.textContent='No dimensional change';return;}applying=true;const result=await engine.executePrepared(commands,{isCurrent:live});if(result){status?.(note.textContent);onChange?.();}}catch(err){note.textContent=err.message;}finally{applying=false;}};
+ return true;
+}

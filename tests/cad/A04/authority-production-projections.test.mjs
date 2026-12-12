@@ -18,3 +18,11 @@ test('live synchronous editor uses one authority and existing command history',(
  const s=new CadDocumentSession();s.loadDxf(input);assert.equal(s.document,s.authority.document);assert.equal(s.commandHistory,s.authority.commandHistory);
  const id=s.document.entities[0].id;s.executeCommand(new MoveEntitiesCommand([id],0,10));assert.equal(s.authority.sourceRevision,1);s.undo();assert.equal(s.document.entities[0].geometry.start.y,0);s.redo();assert.equal(s.document.entities[0].geometry.start.y,10);s.clear();assert.equal(s.authority.isReady,false);
 });
+
+import {DxfRenderAdapter} from '../../../formats/dxf/render/dxf-render-adapter.js';
+test('R26 stable LINE slots preserve source order, layer indexes, shrinking bounds and history',()=>{
+ const s=new CadDocumentSession(),lines=[0,'SECTION',2,'ENTITIES'];for(let i=0;i<300;i++)lines.push(0,'LINE',5,(i+32).toString(16),8,'0',10,i*10,20,0,30,0,11,i*10+5,21,5,31,0);lines.push(0,'ENDSEC',0,'EOF','');s.loadDxf(lines.join('\n'));
+ const id=s.document.entities[0].id,stable=s.renderModel.primitives[1],index=s.renderModel.primitivesByEntityId;
+ function compare(){const fresh=DxfRenderAdapter.buildRenderModel(s.document),m=s.renderModel;assert.deepEqual(m.primitives,fresh.primitives);assert.deepEqual(m.bounds,fresh.bounds);assert.deepEqual(m.primitivesByLayer,fresh.primitivesByLayer);assert.equal(m.primitivesByEntityId,index);assert.equal(m.primitives[1],stable);}
+ for(let n=0;n<10;n++){s.executeCommand(new MoveEntitiesCommand([id],-5,0,5));compare();s.undo();compare();s.redo();compare();s.undo();compare();}s.clear();
+});

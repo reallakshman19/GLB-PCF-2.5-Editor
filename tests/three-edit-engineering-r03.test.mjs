@@ -102,3 +102,11 @@ test('R26 explicit support plate frame is optional and designer-authored',()=>{
  assert.ok(authorCatalogueBody(row,{...values,supportPlateLengthDirection:p(0,0,1)}).warnings.length);
  assert.equal(authorCatalogueBody(row,{}).row.supportProfile,row.supportProfile);
 });
+
+import {reviseDesignerProfileField} from '../core/engineering/designer-profile-revision.js';
+test('R26 authored profile revision retains source trace and rejects non-authored changes',()=>{
+ const row=rows.find(r=>r.component==='VALVE'&&!r.valveBodyOdMm);assert.ok(row);
+ const authored=authorCatalogueBody(row,{valveBodyOdMm:100}).row,payload=catalogueOccurrencePayload(authored),record={type:'VALVE',payload};const original=structuredClone(payload);
+ reviseDesignerProfileField(record,'valveBodyOdMm',120);assert.equal(record.payload.catalogueOverrides.valveBodyOdMm,120);assert.equal(record.payload.catalogueRecordId,original.catalogueRecordId);assert.deepEqual(record.payload.catalogueFieldSources,original.catalogueFieldSources);
+ assert.throws(()=>reviseDesignerProfileField(record,'valveBodyOdMm',-1));assert.throws(()=>reviseDesignerProfileField(record,'valveBoreMm',30));assert.equal(record.payload.catalogueOverrides.valveBodyOdMm,120);
+});

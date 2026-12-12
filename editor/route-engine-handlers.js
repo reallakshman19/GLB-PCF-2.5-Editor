@@ -22,6 +22,7 @@ import {bindFittingPort} from '../core/engineering/legacy-fitting-ports.js';
 import {copyRouteNodes,copyRouteForProperty,copyRouteForTopology} from './route-copy-on-write.js';
 import {setRouteSpecificationProperty} from '../core/engineering/specification-registry.js';
 import {insertPipeAttachment,trimSegmentEndpoint,segmentFrame,resolvePipeAttachment,createAttachmentLookup,extendTeeBranch,removePipeAttachment,setSupportRestraint} from '../core/engineering/pipe-attachments.js';
+import {reviseDesignerProfileField} from '../core/engineering/designer-profile-revision.js';
 import {setEngineeringProperty,pressureBasisFor} from '../core/engineering/engineering-properties.js';
 import { createEmptyRoute } from '../editor/route-contract.js';
 import { CommandTypes } from './command-types.js';
@@ -150,6 +151,7 @@ export function registerDefaultRouteHandlers() {
     if(entity){const props=entity.properties||={};if(key==='material'&&value!==(props.material??entity.payload?.material??route.spec?.material)){delete props.materialDensityKgM3;if(entity.payload)delete entity.payload.materialDensityKgM3;}
     if(key==='insulation'&&value!==(props.insulation??entity.payload?.insulation??route.spec?.insulation)){delete props.insulationDensityKgM3;if(entity.payload)delete entity.payload.insulationDensityKgM3;}
     if(key==='fluid'&&value!==(props.fluid??entity.payload?.fluid??route.spec?.fluid)){delete props.fluidDensityKgM3;if(entity.payload)delete entity.payload.fluidDensityKgM3;props.fluidDensityKgM3=null;}
+    if(command.payload.designerProfileEdit)reviseDesignerProfileField(entity,key,value);
     setEngineeringProperty(props,key,value);}else setRouteSpecificationProperty(next,key,value);
     if(value===null&&entity?.payload){const keys=[key,pressureBasisFor(key)].filter(Boolean);for(const k of keys){delete entity.payload[k];if(entity.payload.custom)delete entity.payload.custom[k];}}
     return patchStateWithRoute(state,replaceFixedRecords(state.model.routes,[[index,next]]),route.id,command.type);
