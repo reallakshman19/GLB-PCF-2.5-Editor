@@ -30,7 +30,7 @@ export function createThreeEditPreview(renderer){
       const a=axisRotationAffine(intent.pivot,intent.axis,intent.angle);
       group.matrix.set(...a,0,0,0,1);group.matrixAutoUpdate=false;
     }else group.position.set(intent.delta.x,intent.delta.y,intent.delta.z);
-    renderer.renderNow();
+    renderer.invalidatePresentation();
   }
   return {show,clear};
 }

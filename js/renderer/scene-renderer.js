@@ -23,7 +23,7 @@ import { SceneSelectionHighlighter } from './scene-selection-highlighter.js';
 import { applyHeatmap, applyCadHeatmap, clearHeatmap } from '../ui/heatmap.js';
 import { applyCadMouseMapping, setViewportLocked, triggerSafeBlobDownload, attachWebGLContextRecovery } from './cad-viewport-controls.js';
 import { CadTextAtlas } from './cad-text-atlas.js';
-import { computeSceneBoundsBox, computeSceneBoundsSphere, syncOrthoFrustum, perspectiveFitDistance, fitCameraToBox, pickViewPlanePoint, settleOrbitControlsAndResetZoom } from './cad-camera-fit.js';
+import { computeSceneBoundsBox, computeSceneBoundsSphere, syncOrthoFrustum, perspectiveFitDistance, fitCameraToBox, pickViewPlanePoint, pickNativeCadPlane, settleOrbitControlsAndResetZoom } from './cad-camera-fit.js';
 import { appLogger } from '../debug/logger.js';
 import { componentFromUserData } from '../../core/component-model.js';
 import { capabilities } from '../capabilities/capability-registry.js';
@@ -398,18 +398,10 @@ export class SceneRenderer {
   pick(ndcX, ndcY) {return pickSceneComponent(this,ndcX,ndcY);}
 
   pickPlane(ndcX, ndcY, planeCoord = 0) {
+    if(this._isCadMode)return pickNativeCadPlane(THREE,this._camera,ndcX,ndcY,Number(planeCoord));
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera({ x: ndcX, y: ndcY }, this._camera);
     const hit = new THREE.Vector3();
-
-    if (this._isCadMode) {
-      const cadPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -Number(planeCoord || 0));
-      const denom = raycaster.ray.direction.dot(cadPlane.normal);
-      if (Math.abs(denom) < 1e-4) return null;
-      if (!raycaster.ray.intersectPlane(cadPlane, hit)) return null;
-      if (!Number.isFinite(hit.x) || !Number.isFinite(hit.y) || Math.abs(hit.x) > 1e7 || Math.abs(hit.y) > 1e7) return null;
-      return { x: hit.x, y: hit.y, z: Number.isFinite(hit.z) ? hit.z : 0 };
-    }
 
     const camDir = new THREE.Vector3();
     this._camera.getWorldDirection(camDir);
