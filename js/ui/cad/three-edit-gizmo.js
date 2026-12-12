@@ -2,9 +2,9 @@
 // CAD uses native WCS directly (AA3's engineering-to-render mapping is not applicable).
 const MODES=['X','Y','Z','XY','YZ','XZ'];
 const COLORS={X:0xef4444,Y:0x22c55e,Z:0x60a5fa,XY:0xeab308,YZ:0x22d3ee,XZ:0xe879f9};
-export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isActive,resolveSnap,getAnchor,getOperation,onRotation}){
+export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isActive,resolveSnap,getAnchor,getOperation,onRotation,axisBasis=null,cadOnly=true}){
   const T=renderer.getThree(),canvas=renderer._renderer.domElement;
-  const axes={X:new T.Vector3(1,0,0),Y:new T.Vector3(0,1,0),Z:new T.Vector3(0,0,1)};
+  const axes=axisBasis?Object.fromEntries(Object.entries(axisBasis).map(([k,v])=>[k,new T.Vector3(v.x,v.y,v.z)])):{X:new T.Vector3(1,0,0),Y:new T.Vector3(0,1,0),Z:new T.Vector3(0,0,1)};
   const group=new T.Group(),ray=new T.Raycaster();let drag=null,attached=false,worldSize=0;
   group.name='AA3-style CAD translation gizmo';
   function disposeChildren(){for(const c of [...group.children]){group.remove(c);c.traverse(o=>{o.geometry?.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])m?.dispose();});}}
@@ -15,26 +15,26 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
     const ids=new Set(session.selectionManager?.getIds()||[]);if(!ids.size)return;
     const box=new T.Box3();renderer._meshGroup.updateMatrixWorld(true);
     for(const object of renderer._meshGroup.children) object.traverse(o=>{if(o.visible&&ids.has(o.userData?.sourceEntityId))box.expandByObject(o);});
-    if(box.isEmpty())return;
-    const picked=getAnchor?.();const anchor=picked?new T.Vector3(picked.x,picked.y,picked.z):box.getCenter(new T.Vector3()),camera=renderer._camera;
+    const picked=getAnchor?.();if(box.isEmpty()&&!picked)return;
+    const anchor=picked?new T.Vector3(picked.x,picked.y,picked.z):box.getCenter(new T.Vector3()),camera=renderer._camera;
     const height=camera.isOrthographicCamera?Math.abs(camera.top-camera.bottom)/camera.zoom:2*camera.position.distanceTo(anchor)*Math.tan(camera.getEffectiveFOV()*Math.PI/360);
     const size=height*96/Math.max(canvas.clientHeight,1);if(!Number.isFinite(size)||size<=0)return;
     group.position.copy(anchor);worldSize=size;group.scale.setScalar(size);
     for(const mode of (getOperation?.()==='rotate'?['RX','RY','RZ']:MODES)){
       let handle;
       if(mode[0]==='R'){
-        const axis=axes[mode[1]];handle=new T.Mesh(new T.TorusGeometry(.83,.025,10,96),new T.MeshBasicMaterial({color:COLORS[mode[1]],depthTest:false}));handle.quaternion.setFromUnitVectors(axes.Z,axis);
+        const axis=axes[mode[1]];handle=new T.Mesh(new T.TorusGeometry(.83,.025,10,96),new T.MeshBasicMaterial({color:COLORS[mode[1]],depthTest:false}));handle.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),axis);
       }else if(mode.length===1){
         handle=new T.ArrowHelper(axes[mode],new T.Vector3(),1,COLORS[mode],.22,.12);
       }else{
         const a=axes[mode[0]],b=axes[mode[1]],p=a.clone().multiplyScalar(.24).addScaledVector(b,.24);
         handle=new T.Mesh(new T.PlaneGeometry(.26,.26),new T.MeshBasicMaterial({color:COLORS[mode],side:T.DoubleSide,transparent:true,opacity:.5,depthTest:false}));
-        handle.position.copy(p);handle.quaternion.setFromUnitVectors(axes.Z,a.clone().cross(b).normalize());
+        handle.position.copy(p);handle.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),a.clone().cross(b).normalize());
       }
       handle.traverse(o=>{o.userData.threeEditHandle=mode;if(o.material)o.material.depthTest=false;o.renderOrder=1000;});
       group.add(handle);
     }
-    renderer.addOverlayGroup(group,{cadOnly:true});attached=true;renderer.renderNow();
+    renderer.addOverlayGroup(group,{cadOnly});attached=true;renderer.renderNow();
   }
   function rescale(){if(!attached||drag)return;const c=renderer._camera,depth=group.position.clone().sub(c.position).dot(c.getWorldDirection(new T.Vector3()));const h=c.isOrthographicCamera?Math.abs(c.top-c.bottom)/c.zoom:2*Math.max(depth,1e-9)*Math.tan(c.getEffectiveFOV()*Math.PI/360),size=h*96/Math.max(canvas.clientHeight,1);if(Number.isFinite(size)&&size>0){worldSize=size;group.scale.setScalar(size);renderer.invalidatePresentation();}}
   renderer._controls.addEventListener('change',rescale);

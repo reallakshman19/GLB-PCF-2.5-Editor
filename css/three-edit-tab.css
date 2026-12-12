@@ -23,3 +23,5 @@
 .three-edit-layout.tree-hidden .three-edit-tree,.three-edit-layout.inspector-hidden .three-edit-inspector{visibility:hidden;padding:0;border:0}
 @media(max-width:1000px){.three-edit-layout{--three-tree-width:175px;--three-inspector-width:220px}}
 @media(max-width:700px){.three-edit-layout{--three-tree-width:125px;--three-inspector-width:180px}.three-edit-toolbar{padding:4px}}
+
+.three-edit-divider{position:absolute;top:0;bottom:0;width:7px;z-index:3;cursor:ew-resize;touch-action:none}.three-edit-divider.left{right:0}.three-edit-divider.right{left:0}.three-edit-divider:focus-visible{outline:2px solid #67a8f8}.three-edit-layout.tree-hidden{grid-template-columns:0 minmax(0,1fr) var(--three-inspector-width,260px)}.three-edit-layout.inspector-hidden{grid-template-columns:var(--three-tree-width,220px) minmax(0,1fr) 0}.three-edit-layout.tree-hidden.inspector-hidden{grid-template-columns:0 minmax(0,1fr) 0}.three-edit-toolbar .three-edit-spacer{flex:1}.three-edit-tree details>summary{padding:4px 0}.three-edit-inspector .viewport-endpoint-editor{display:flex;flex-direction:column;gap:4px}.three-edit-inspector .viewport-endpoint-editor input{min-width:112px}

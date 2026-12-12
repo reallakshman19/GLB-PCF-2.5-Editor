@@ -128,9 +128,9 @@ async function boot() {
     switchTab('viewer');
 
     initViewerTab();
+    initBm1Dashboard();
     threeEdit=createThreeEditTab(document.getElementById(PANEL_IDS.threeEdit),()=>window.__viewerShell);
     window.__threeEdit=threeEdit;
-    initBm1Dashboard();
     initDebugTab();
 
     appLogger.info('APP_BOOT_COMPLETE');
