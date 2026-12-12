@@ -57,3 +57,5 @@ Independent R27-FC scope: derive source-backed straight-pipe capsule clearance a
 Independent R27-FD scope: inspect changed-route solid contact, contact intent versus material overlap, missing geometry and partial reports, candidate cancellation, native UXML reimport identity and units, warm activation and zero-net drag. Distinguish actual geometry from schematic envelope; no certification.
 
 Independent R28-A scope: obstacle-derived detour mathematics, user-specified search bounds and residual straight, fixed terminal tangents and source elbow takeout, missing fitting coverage, editable waypoint controls, capture ownership/reuse, native support identity, tab lifecycle. Do not interpret pipe-screen result as full physical clearance.
+
+Owner priority — ASIM 1885: retain actual gasket thickness and both distinct physical faces; reconcile source topology in editable model before expanding routing features. Derive independent source-vs-live counts, branch boundary semantics, real gaps, connected edit preservation and export/reopen. No arbitrary global tolerance or fabricated support/fitting.

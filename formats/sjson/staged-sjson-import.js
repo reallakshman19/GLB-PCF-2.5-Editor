@@ -1,6 +1,7 @@
 import {pcfComponentsToCeg} from '../pcf/pcf-to-ceg.js';
 import {deriveStagedBranchPorts,addStagedBranchLinks,stagedSupportStations} from './staged-source-topology.js';
 import {hydrateEditableUxml} from '../uxml/editable-uxml-import.js';
+import {auditStagedGasketConnectivity} from './staged-gasket-audit.js';
 const types={ELBO:'ELBOW',FLAN:'FLANGE',GASK:'GASKET',VALV:'VALVE',REDU:'REDUCER',INST:'INSTRUMENT'};
 const pt=p=>p&&['x','y','z'].every(k=>typeof p[k]==='number'&&Number.isFinite(p[k]))?{x:p.x,y:p.y,z:p.z}:null;
 const positive=n=>typeof n==='number'&&Number.isFinite(n)&&n>0?n:null;
@@ -46,6 +47,9 @@ export function readStagedSjson(input,name='Staged SJSON'){
   }
  }
  const branchLinks=addStagedBranchLinks(graph,rows,branches);
+ const gasketConnectivity=auditStagedGasketConnectivity(rows,branches,graph);graph.document.sjsonInventory.gasketConnectivity=gasketConnectivity;
+ for(const gap of gasketConnectivity.gaps)warnings.push('Source port gap '+gap.gapMm.toFixed(3)+' mm: '+gap.from+' → '+gap.to+'; coordinates retained');
+ for(const end of gasketConnectivity.terminal)if(end.status!=='explicit-source-link')warnings.push('Gasket '+end.id+' '+end.end+': '+end.status+'; terminal retained');
  const branchByName=new Map(branches.map(b=>[b.name,b])),relations=[],supportGroups=new Map();
  for(const row of rows){const a=row.source.attributes;for(const field of ['HREF','TREF','CREF']){if(typeof a[field]!=='string'||!a[field])continue;const target=branchByName.get(a[field])?.id??(ids.has(a[field])?a[field]:null);relations.push({from:row.id,field,sourceTarget:a[field],target,status:target?'source-reference-retained':'outside-source-scope'});if(!target)warnings.push(row.id+': '+field+' points outside imported source');}if(row.type==='SUPPORT'){const tag=String(a.SUPPORT_TAG||a.NAME||row.id).replace(/\/SREF$/,'');const key=JSON.stringify([row.branch,tag]),g=supportGroups.get(key)||{branch:row.branch,tag,sourceIds:[]};g.sourceIds.push(row.id);supportGroups.set(key,g);}}
  graph.document.sjsonInventory.relations=relations;graph.document.sjsonInventory.supportGroups=[...supportGroups.values()];graph.document.sjsonInventory.derivedPorts=derivedPorts;graph.document.sjsonInventory.explicitBranchLinks=branchLinks.map(l=>l.id);graph.document.sjsonInventory.supportStations=stagedSupportStations(rows,branches,graph.document.sjsonInventory.supportGroups);
