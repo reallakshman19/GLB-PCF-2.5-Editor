@@ -12,7 +12,7 @@ export function openThreeEditCatalogueInsertion(host,row,target,engine,{isCurren
  const msg=el('p','Host length '+length.toFixed(3)+' mm'),direction=el('select'),needsDirection=row.component==='TEE'||(row.component==='REDUCER'&&/ECC/i.test(row.subtype));
  direction.setAttribute('aria-label','Catalogue insertion orientation');for(const key of ['','X+','X-','Y+','Y-','Z+','Z-']){const o=el('option',key||'Choose WCS direction');o.value=key;direction.append(o);}
  const preview=el('button','Preview insertion'),apply=el('button','Apply insertion'),cancel=el('button','Cancel');preview.type=cancel.type='button';form.append(heading,stationLabel);if(needsDirection)form.append(direction);form.append(preview,apply,cancel,msg);host.replaceChildren(form);
- let ticket=0,prepared=null;const live=()=>form.isConnected&&isCurrent()&&engine.getState().model===model;
+ let ticket=0,prepared=null,applying=false;const live=()=>form.isConnected&&isCurrent()&&engine.getState().model===model;
  function command(){
   const n=station.value.trim()?Number(station.value):NaN;if(!Number.isFinite(n)||n<0||n>length||!(length>0))throw Error('Enter a station within the selected pipe span');
   if(needsDirection&&!direction.value)throw Error('Choose an explicit WCS orientation');
@@ -21,6 +21,6 @@ export function openThreeEditCatalogueInsertion(host,row,target,engine,{isCurren
  }
  const invalidate=()=>{ticket++;prepared=null;onPreview?.(model,{routes:[]},context.route.id);};station.oninput=direction.onchange=invalidate;
  preview.onclick=async()=>{const t=++ticket;try{const cmd=command(),r=await engine.previewFitting(cmd);if(t!==ticket||!live())return;prepared=cmd;onPreview?.({routes:r.beforeRoutes||[]},{routes:r.preparedRoutes||[]},context.route.id);msg.textContent=[r.portCount+' ports',r.geometryStatus,...(r.warnings||[])].filter(Boolean).join('; ');}catch(e){if(live())msg.textContent=e.message;}};
- form.onsubmit=async ev=>{ev.preventDefault();if(!live()){msg.textContent='Selection or model changed; reopen insertion';return;}try{const cmd=prepared??command(),result=await engine.executePrepared([cmd],{isCurrent:live}),route=engine.getRoutes().find(r=>r.id===context.route.id);if(!result||!route?.engineering?.some(e=>e.id===cmd.id)){msg.textContent='Source geometry unchanged; review insertion constraints';return;}status((engine.getState().diagnostics?.networkWarnings||[]).join('; ')||'Catalogue component inserted');dispose();onChange?.();}catch(e){msg.textContent=e.message;}};
+ form.onsubmit=async ev=>{ev.preventDefault();if(applying)return;if(!live()){msg.textContent='Selection or model changed; reopen insertion';return;}try{applying=true;const generation=ticket,cmd=prepared??command(),result=await engine.executePrepared([cmd],{isCurrent:()=>live()&&generation===ticket}),route=engine.getRoutes().find(r=>r.id===context.route.id);if(!result||!route?.engineering?.some(e=>e.id===cmd.id)){msg.textContent='Source geometry unchanged; review insertion constraints';return;}status((engine.getState().diagnostics?.networkWarnings||[]).join('; ')||'Catalogue component inserted');dispose();onChange?.();}catch(e){msg.textContent=e.message;}finally{applying=false;}};
  const dispose=()=>{invalidate();form.remove();};cancel.onclick=dispose;return dispose;
 }

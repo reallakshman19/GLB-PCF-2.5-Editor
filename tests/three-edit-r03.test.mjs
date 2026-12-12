@@ -67,3 +67,21 @@ for(const type of ['CIRCLE','ARC'])for(const axis of [p(1,0),p(0,1),p(0,0,1)])te
  if(axis.z!==1){const i=codes.indexOf(210);assert.ok(i>=0);assert.deepEqual(codes.slice(i,i+3),[210,220,230]);if(type==='ARC')assert.ok(txt.indexOf('AcDbArc')>txt.indexOf('210\n'));}
  const q=new CadDocumentSession();q.loadDxf(bytes);const g=q.document.entities[0].geometry,expected=affinePoint(p(20,40,12),axisRotationAffine(pivot,axis,angle));near(affinePoint(g.center,ocsAffine(g.extrusion)),expected);assert.ok(Math.abs(g.radius-13)<1e-8);s.undo();assert.deepEqual(s.saveDxf('undo.dxf').bytes,old);
 });
+
+import {captureCadRenderPublication,canPublishAffectedCad} from '../js/renderer/cad-render-publication.js';
+test('R15 native publication source and revision guards, exact geometry and retained identities',()=>{
+ const s=session(Array.from({length:1000},(_,i)=>line((i+32).toString(16),p(i*10,0,0),p(i*10+5,5,2))));
+ const before=captureCadRenderPublication(s.renderModel),id=s.document.entities[0].id,other=s.document.entities[999].id,unchanged=before.primitives.find(q=>q.sourceEntityId===other);
+ const r=s.executeCommand(makeNativeCommand([id],{kind:'move',delta:p(0,0,5)}));assert.equal(canPublishAffectedCad(before,r.renderModel,r.changeSet.affectedIds),true);
+ const next=captureCadRenderPublication(r.renderModel);assert.equal(next.primitives.find(q=>q.sourceEntityId===other),unchanged);assert.equal(next.primitives.find(q=>q.sourceEntityId===id).start.z,5);assert.equal(before.primitives.find(q=>q.sourceEntityId===id).start.z,0);
+ assert.equal(canPublishAffectedCad(next,r.renderModel,[id]),false);assert.equal(canPublishAffectedCad(before,r.renderModel,[]),false);
+ const different=session([line('A',p(0,0),p(5,0))]);assert.equal(canPublishAffectedCad(before,different.renderModel,[id]),false);
+ s.undo();assert.equal(s.renderModel.primitivesByEntityId.get(id)[0].start.z,0);s.redo();assert.equal(s.renderModel.primitivesByEntityId.get(id)[0].start.z,5);
+});
+test('R15 moving extent changes construction line clipping and excludes sparse publication',()=>{
+ const s=session([line('A',p(0,0),p(10,10)),raw('XLINE',[10,0,20,0,30,0,11,1,21,0,31,0],'B')]);
+ const before=captureCadRenderPublication(s.renderModel),old=before.primitives.find(q=>q.unbounded),id=s.document.entities[0].id;assert.ok(old);const endpoints=JSON.stringify(old.points);
+ const r=s.executeCommand(makeNativeCommand([id],{kind:'move',delta:p(100,0,0)}));assert.equal(canPublishAffectedCad(before,r.renderModel,r.changeSet.affectedIds),false);
+ assert.notEqual(JSON.stringify(r.renderModel.primitives.find(q=>q.unbounded).points),endpoints);assert.equal(JSON.stringify(old.points),endpoints);
+ s.undo();assert.equal(JSON.stringify(s.renderModel.primitives.find(q=>q.unbounded).points),endpoints);
+});

@@ -1,15 +1,16 @@
 import * as THREE from 'three';
-import {captureCadRenderPublication} from './cad-render-publication.js';
+import {captureCadRenderPublication,canPublishAffectedCad} from './cad-render-publication.js';
 import {CadNativeLinePages,partitionCadLines} from './cad-native-line-pages.js';
 import {buildCadScene} from './cad-scene-builder.js';
 import {reconcileCadScene} from './cad-scene-reconcile.js';
 import {applyCadHeatmap} from '../ui/heatmap.js';
 export function publishNativeCadScene(renderModel, options = {}) {
-    if(options.incremental&&this._isCadMode&&this._cadLinePages&&(!this._activeHeatmapField||this._activeHeatmapField==='none')&&this._cadLinePages.reconcileAffected(renderModel,options.affectedSourceIds)){this._lastCadModel=captureCadRenderPublication(renderModel);this.updateGrid();this.renderNow();return this._cadLinePages.root;}
+    const hasGlobalDependency=Boolean(this._lastCadModel?.hasUnboundedProjection);
+    if(options.incremental&&canPublishAffectedCad(this._lastCadModel,renderModel,options.affectedSourceIds)&&this._isCadMode&&this._cadLinePages&&(!this._activeHeatmapField||this._activeHeatmapField==='none')&&this._cadLinePages.reconcileAffected(renderModel,options.affectedSourceIds)){this._lastCadModel=captureCadRenderPublication(renderModel);this.updateGrid();this.renderNow();return this._cadLinePages.root;}
     const {lines,other}=(!this._activeHeatmapField||this._activeHeatmapField==='none')?partitionCadLines(renderModel?.primitives):{lines:[],other:renderModel?.primitives||[]};
     const batchable=lines.length>0,prior=this._cadUnbatchedPrimitives;
-    if(options.incremental&&this._isCadMode&&this._cadLinePages&&batchable&&prior?.length===other.length&&prior.every((p,i)=>p===other[i])){this._cadLinePages.reconcile(lines);this._lastCadModel=captureCadRenderPublication(renderModel);this.updateGrid();this._cadLinePages.select(this._selectedEntityIds||[]);this.renderNow();return this._cadLinePages.root;}
-    if(options.incremental&&!batchable&&this._isCadMode&&!this._cadLinePages&&(!this._activeHeatmapField||this._activeHeatmapField==='none')){const root=reconcileCadScene(this,renderModel,THREE,buildCadScene);if(root)return root;}
+    if(options.incremental&&!hasGlobalDependency&&this._isCadMode&&this._cadLinePages&&batchable&&prior?.length===other.length&&prior.every((p,i)=>p===other[i])){this._cadLinePages.reconcile(lines);this._lastCadModel=captureCadRenderPublication(renderModel);this.updateGrid();this._cadLinePages.select(this._selectedEntityIds||[]);this.renderNow();return this._cadLinePages.root;}
+    if(options.incremental&&!hasGlobalDependency&&!batchable&&this._isCadMode&&!this._cadLinePages&&(!this._activeHeatmapField||this._activeHeatmapField==='none')){const root=reconcileCadScene(this,renderModel,THREE,buildCadScene);if(root)return root;}
     this.clear({keepReference:true});
     this._isCadMode = true;this._syncCadOverlays();
     this._lastCadModel = captureCadRenderPublication(renderModel);

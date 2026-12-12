@@ -12,7 +12,7 @@ const vertices=p=>(points(p).length-1)*2;
 export function fitsCadPage(p,origin){const pts=points(p);let shortest=Infinity;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],d=Math.hypot(b.x-a.x,b.y-a.y,(b.z??0)-(a.z??0));if(d>0)shortest=Math.min(shortest,d);}const tolerance=Math.max(1e-8,(Number.isFinite(shortest)?shortest:1)*1e-6);return pts.every(q=>['x','y','z'].every(k=>{const d=(q[k]??0)-origin[k];return Math.abs(Math.fround(d)-d)<=tolerance;}));}
 const curveTypes=new Set(['arc','circle','ellipse','spline','polyline','lwpolyline']);
 const validPoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z??0);
-function eligible(p){return p&&(p.type==='line'||curveTypes.has(p.type))&&p.id&&p.sourceEntityId&&p.style?.visible!==false&&!p.style?.lineTypePattern?.isDashed&&!p.strokeTriangles?.length&&points(p).length>=2&&points(p).length<=513&&points(p).every(validPoint);}
+function eligible(p){return p&&(p.type==='line'||curveTypes.has(p.type))&&p.id&&p.sourceEntityId&&p.style?.visible!==false&&!p.style?.lineTypePattern?.isDashed&&!p.unbounded&&!p.strokeTriangles?.length&&points(p).length>=2&&points(p).length<=513&&points(p).every(validPoint);}
 export function partitionCadLines(rows){
  const lines=[],other=[],seen=new Set(),duplicate=new Set();
  for(const p of rows||[]){if(!p?.id)continue;if(seen.has(p.id))duplicate.add(p.id);seen.add(p.id);}
