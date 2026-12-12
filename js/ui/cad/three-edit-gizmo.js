@@ -1,6 +1,7 @@
 // Adapted AA3 a8650bbe viewport-interaction/topology-edit-interaction-viewport-adapter.js
 // CAD uses native WCS directly (AA3's engineering-to-render mapping is not applicable).
-import {setPreciseCadRay} from '../../renderer/cad-camera-fit.js';
+import {setPreciseCadRay,projectPreciseCadPoint} from '../../renderer/cad-camera-fit.js';
+import {nearestGizmoTip} from './gizmo-screen-pick.js';
 const MODES=['X','Y','Z','XY','YZ','XZ'];
 const COLORS={X:0xef4444,Y:0x22c55e,Z:0x60a5fa,XY:0xeab308,YZ:0x22d3ee,XZ:0xe879f9};
 export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isActive,resolveSnap,getAnchor,getOperation,onRotation,onDragStart,onDragEnd,axisBasis=null,cadOnly=true}){
@@ -57,9 +58,10 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
   function down(ev){
     if(ev.target!==canvas||ev.button!==0||!attached||!isActive()||!context(ev))return;
     group.updateMatrixWorld(true);ray.params.Line.threshold=Math.max(worldSize*.045,1e-9);
-    const hit=ray.intersectObjects(group.children,true).find(r=>r.object.userData.threeEditHandle);
-    if(!hit)return;
-    const mode=hit.object.userData.threeEditHandle,plane=dragPlane(mode,group.position,renderer._camera);
+    const rect=canvas.getBoundingClientRect(),tips=[];for(const h of group.children){if(!h.cone)continue;const q=h.cone.getWorldPosition(new T.Vector3()),p=cadOnly?projectPreciseCadPoint(T,renderer._camera,q):q.project(renderer._camera);tips.push({mode:h.cone.userData.threeEditHandle,x:rect.left+(p.x+1)*rect.width/2,y:rect.top+(1-p.y)*rect.height/2,z:p.z});}
+    const tip=nearestGizmoTip(tips,{x:ev.clientX,y:ev.clientY},14),hit=tip?null:ray.intersectObjects(group.children,true).find(r=>r.object.userData.threeEditHandle);
+    if(!tip&&!hit)return;
+    const mode=tip||hit.object.userData.threeEditHandle,plane=dragPlane(mode,group.position,renderer._camera);
     const start=ray.ray.intersectPlane(plane,new T.Vector3());if(!start)return;
     mark(ev);drag={id:ev.pointerId,mode,plane,start,anchor:group.position.clone(),revision:session.document.revision,document:session.document,activeId:null};onDragStart?.();canvas.setPointerCapture?.(ev.pointerId);
   }

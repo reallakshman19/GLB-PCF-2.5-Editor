@@ -545,7 +545,7 @@ export class SceneRenderer {
       this.updateHudPreview(hudState);
     }
     // Independent native overlays explicitly invalidate on interaction. Keep the main CAD loop unchanged.
-    const demandDriven=(this._independentViewport&&this._isCadMode&&this._previewOwner!=='cad-draft')||(!this._isCadMode&&this._pipeBatches.size>0&&!this.hasPipingOverlays()&&this._previewOwner!=='cad-draft');
+    const demandDriven=(this._independentViewport&&this._previewOwner!=='cad-draft')||(!this._isCadMode&&this._pipeBatches.size>0&&!this.hasPipingOverlays()&&this._previewOwner!=='cad-draft');
     if(!demandDriven||this._renderDirty||cameraChanged)this.renderNow();
   }
 }
