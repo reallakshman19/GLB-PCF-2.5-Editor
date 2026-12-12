@@ -198,3 +198,18 @@ test('R27-FC source pipe envelope clearance in three axes and four gap condition
   const options=compareRerouteOrders(model,context,[at(5*D,D)],D/4);assert.equal(options.length,6);assert.ok(options.every(x=>x.points.length>0));
  }
 });
+
+import {analyzeDraftContacts} from '../core/engineering/draft-solid-contacts.js';
+import {captureSolidContactSnapshot} from '../js/renderer/engineering-solid-snapshot.js';
+import {buildMesh as physicalMesh} from '../domains/piping/geometry-builder.js';
+test('R27-FD changed physical pipe solids are scoped against actual source dimensions',async()=>{
+ const row=rows.find(r=>r.component==='PIPE'&&r.odMm>0&&r.wallThicknessMm>0&&r.wallThicknessMm<r.odMm/2),D=row.odMm;
+ for(const axis of ['x','y','z'])for(const gap of [D/4,D/2,D,2*D]){
+  const side=['x','y','z'].find(k=>k!==axis),at=(x,y)=>({...p(0,0,0),[axis]:x,[side]:y});
+  const pipe=(id,y)=>({id,type:'PIPE',geometry:{ep1:at(0,y),ep2:at(10*D,y),odMm:D,wallThicknessMm:row.wallThicknessMm},attributes:{}});
+  const components=[pipe('draft',0),pipe('near',D+gap),pipe('unrelated1',100*D),pipe('unrelated2',100*D+D/2)];
+  const snapshot=await captureSolidContactSnapshot(components,{name:'piping',buildMesh:physicalMesh},null);
+  const result=await analyzeDraftContacts(snapshot,['draft'],20*D/1000,{tolerance:1e-7,clearance:(gap+D/10)/1000,maxVolumePairs:0,maxEstimatePairs:0});
+  assert.equal(result.changedSolids,1);assert.equal(result.rows.length,1);assert.equal(result.rows[0].otherId,'near');assert.equal(result.rows[0].entityId,'draft');assert.ok(Math.abs(result.rows[0].clearanceM*1000-gap)<D/10);assert.equal(result.partial,false);
+ }
+});

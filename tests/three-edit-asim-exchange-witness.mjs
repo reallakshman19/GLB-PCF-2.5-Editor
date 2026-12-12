@@ -1,5 +1,5 @@
 // Read actual downloaded native XML without invoking the export implementation.
-export function rawAsimExchangeWitness(xml,model){
+export function rawAsimExchangeWitness(xml,model,reimport=null){
  const doc=new DOMParser().parseFromString(xml,'application/xml');if(doc.querySelector('parsererror'))throw Error('Invalid downloaded UXML');
  const rows=section=>[...doc.querySelectorAll(section+' > Item')].map(n=>JSON.parse(n.getAttribute('data')));
  const items=rows('Components'),anchors=rows('Anchors'),ids=new Set(items.map(x=>x.id)),byOwner=new Map();
@@ -14,5 +14,6 @@ export function rawAsimExchangeWitness(xml,model){
   for(const node of [nodes.get(s.from),nodes.get(s.to)]){if(!node)continue;compared++;if(!values.some(p=>Math.hypot(p.x*factor-node.x,p.y*factor-node.y,p.z*factor-node.z)<=1e-5))coordinateMismatches.push({id,node:node.id,expected:[node.x,node.y,node.z]});}
  }}
  const mapped=[...projection.values()],missingProjected=mapped.filter(id=>!ids.has(id));
- return {items:items.length,anchors:anchors.length,compared,missing,missingProjected,coordinateMismatches,inventory:model.uxmlSource.graph.document.sjsonInventory.rows.length};
+ const reimportMissing=[],reimportMismatches=[];if(reimport){for(const id of mapped)if(!reimport.components?.[id])reimportMissing.push(id);for(const a of anchors){if(!a.point||![a.point.x,a.point.y,a.point.z].every(Number.isFinite))continue;const b=reimport.anchors?.[a.id]?.point;if(!b||Math.hypot(a.point.x*factor-b.x,a.point.y*factor-b.y,a.point.z*factor-b.z)>1e-5)reimportMismatches.push(a.id);}}
+ return {items:items.length,anchors:anchors.length,compared,missing,missingProjected,coordinateMismatches,reimportMissing,reimportMismatches,inventory:model.uxmlSource.graph.document.sjsonInventory.rows.length};
 }

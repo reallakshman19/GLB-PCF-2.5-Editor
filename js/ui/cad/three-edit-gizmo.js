@@ -80,7 +80,7 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
     drag.moved=changed;drag.activeId=result?.candidate?.id??null;
     onDelta(delta,mode,result?.candidate??null);
   }
-  function up(ev){if(!drag||drag.id!==ev.pointerId)return;move(ev);const completed=drag?.moved;release();if(completed)onDragEnd?.();}
+  function up(ev){if(!drag||drag.id!==ev.pointerId)return;move(ev);if(!drag)return;const completed=drag.moved,rotation=drag.mode[0]==='R',returned=rotation&&drag.lastRotationVector!==null&&!completed;release();if(completed)onDragEnd?.();else if(returned)onCancel();}
   function cancel(ev){if(!drag||drag.id!==ev.pointerId)return;mark(ev);release();onCancel();}
   const listeners=[['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',cancel],['lostpointercapture',cancel]];for(const [name,fn] of listeners)stage.addEventListener(name,fn,true);
   function moveAnchor(point){if(!attached||!point||![point.x,point.y,point.z].every(Number.isFinite))return;group.position.set(point.x,point.y,point.z);if(!drag)rescale();renderer.invalidatePresentation();}

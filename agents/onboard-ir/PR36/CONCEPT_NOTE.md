@@ -53,3 +53,5 @@ Independent workspace, original main DXF canvas undisturbed, shared source geome
 Independent R27-FB scope: evaluate selected catalogue elbow tangencies and stable identities in edited spans; support stations and unresolved source warnings; undo/redo and portable/external recovery, responsive desktop panel state, sparse rendering. Do not use producer measurements in Stage 1.
 
 Independent R27-FC scope: derive source-backed straight-pipe capsule clearance and candidate ranking, known mating contacts versus nonadjacent crossing, unresolved physical envelope warnings, raw exchange anchors and identity, native mixed-curve batching and workspace interaction. Independent reviewer must distinguish a broad-phase screen from fabrication clearance.
+
+Independent R27-FD scope: inspect changed-route solid contact, contact intent versus material overlap, missing geometry and partial reports, candidate cancellation, native UXML reimport identity and units, warm activation and zero-net drag. Distinguish actual geometry from schematic envelope; no certification.

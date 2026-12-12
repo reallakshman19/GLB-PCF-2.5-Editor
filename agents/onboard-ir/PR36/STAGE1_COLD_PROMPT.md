@@ -75,3 +75,5 @@ R27-F cold scope: independently derive shared straight-span takeout equations, p
 R27-FB cold: derive 45/90 degree tangent and available straight lengths, fixed endpoints, route/attachment port consistency, unknown wall and insufficient-span handling, snapshot/history replay equality, snap-zero and responsive panel behavior; independent UI/data/engineering witnesses.
 
 R27-FC cold: evaluate explicit six WCS order comparisons and exact 3D segment distance, unknown ODs, unassessed solids/supports, mating contacts, fixed endpoints, native XML independent geometry and identity checks, mixed curve rendering and viewport activation; 5+2 per work package.
+
+R27-FD cold: independently evaluate solid tessellation contacts across five physical families, fixed geometry and cancellation, intentional mates versus overlapping material, native exchange units and identities, warm tab activation and pointer restoration; derive five critical and two general falsifiers per package.

@@ -2,6 +2,7 @@ import {triangles} from '../../core/engineering/mesh-surface-contact.js';
 import {createDerivedSolid} from '../../core/engineering/derived-solid.js';
 import {solidMeshBoolean,booleanMeshObj} from '../../core/engineering/solid-mesh-boolean.js';
 import {SolidContactIndex} from '../../core/engineering/solid-contact-index.js';
+import {analyzeDraftContacts} from '../../core/engineering/draft-solid-contacts.js';
 import {RUNTIME_SETTINGS} from '../../core/engineering/runtime-settings.js';
 import {SnapshotDeltaStore} from '../../core/engineering/solid-snapshot-delta.js';
 let snapshot=null,index=null,store=new SnapshotDeltaStore(),meshBytes=0;
@@ -10,6 +11,7 @@ let pending=Promise.resolve();
 self.onmessage=({data:m})=>{pending=pending.then(()=>handle(m));};
 async function handle(m){
  try{
+  if(m.kind==='draft-contact'){const result=await analyzeDraftContacts(m.snapshot,m.changedIds,m.cellSize,{...m.options,yieldControl:()=>new Promise(r=>setTimeout(r,0))});self.postMessage({id:m.id,result});return;}
   if(m.kind==='boolean'){
    const input=m.snapshot||snapshot,find=id=>input?.findEntity?input.findEntity(id):input?.entities.find(e=>e.id===id),a=find(m.a),b=find(m.b);
    if(!a||!b||a.volumeEligible===false||b.volumeEligible===false)throw Error('Physical source pair unavailable; original model unchanged');

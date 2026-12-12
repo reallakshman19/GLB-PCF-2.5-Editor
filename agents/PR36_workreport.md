@@ -7,14 +7,14 @@
 | PR | [#36](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/pull/36) |
 | Branch | feat/aa3-3d-edit-port |
 | Base | 3f52f710d32ba9e997030a404fde37b298f2e439 |
-| Current HEAD | R27-FC production; parent d91f61eb008d67ee521d469ecea004b898964a8c; exact commit from PR metadata |
+| Current HEAD | R27-FD production; parent fc353c48e4d0e9bdb7dbf3e05c0a6abdb8e3a8fb; exact commit from PR metadata |
 | PR status | Draft, open, unmerged |
 | Current stage | Stage 2 – PR created; integrated verification |
 | Last completed stage | Initial production coding |
-| Engineering status | R27-FC clearance ranking/curve batching and exchange witness; preceding Windows passed; exact FC validation pending |
-| Exact next action | Inspect FC raw runtime and Windows evidence, complete physical fitting/obstacle envelopes and activation profiling |
+| Engineering status | R27-FD prepared solid contact action, exchange reimport and workspace changes; exact validation pending |
+| Exact next action | Inspect current raw Linux/Windows evidence; prove five-family solid contact and activation, address actual defects |
 
-Handover in 60 seconds: R27-FC: explicit six-order straight-pipe envelope clearance comparison using cached source-model spatial index, exact segment distance and advisory unresolved fitting/host coverage; no automatic route selection. Native dense curve batch admission follows vertex budget; zero-net rotation and command-palette keyboard navigation improved; recovery read progress includes revision/record counts and retry attempt. Real preceding R27-F Windows success, 50k p95 20.1ms, edit 92.7ms, click-to-observed866.4ms, full1089.4ms; separate runs, no causal performance claim. New source-backed 12 pipe gap cases and raw downloaded ASIM native exchange coordinate/identity witness added, execution pending. Full solid fitting/obstacle clearance, independent external importer, exact-current 300 operations and full graphical/viewport matrix outstanding.
+Handover in 60 seconds: R27-FD: explicit prepared-route solid contact action uses existing physical geometry capture and solid-contact worker, scans changed occurrence pairs only, retains authored port contact classification, reports missing/unresolved geometry and allows cancellation. Initial capture still walks candidate model on request. Reimport witness checks exported projected identities and native anchors through production importer (not independent external program). Warm activation skips unchanged property rebuild; zero-net rotation restores draft; pipe capsule mating exemption no longer hides same-direction overlap. Previous FB Linux source physical reroute passed. Twelve source-backed solid pipe gap tests added; exact FD execution and five-family collision matrix pending. No measured FD speed claim; no merge.
 
 ## 1. Mission and Engineering Intent
 Live 2D/3D geometry in both workspaces; edits use source command history. Preserve native entity identity, OCS/WCS, unit and topology. Reuse AA3 keyboard helpers and adapted six-axis/plane interaction; no solver or AA3 qualification subsystem. No duplicate mutable geometry authority.
@@ -224,3 +224,8 @@ No merge; per-package 5+2 not yet fully executed. Highest risks: recovery timeou
 ## R27-FC production
 R27-FC: explicit six-order straight-pipe envelope clearance comparison using cached source-model spatial index, exact segment distance and advisory unresolved fitting/host coverage; no automatic route selection. Native dense curve batch admission follows vertex budget; zero-net rotation and command-palette keyboard navigation improved; recovery read progress includes revision/record counts and retry attempt. Real preceding R27-F Windows success, 50k p95 20.1ms, edit 92.7ms, click-to-observed866.4ms, full1089.4ms; separate runs, no causal performance claim. New source-backed 12 pipe gap cases and raw downloaded ASIM native exchange coordinate/identity witness added, execution pending. Full solid fitting/obstacle clearance, independent external importer, exact-current 300 operations and full graphical/viewport matrix outstanding.
 Source prior run https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48980520520/job/150652049180 . No merge; no per-package 5+2 completion claim.
+
+
+## R27-FD production
+R27-FD: explicit prepared-route solid contact action uses existing physical geometry capture and solid-contact worker, scans changed occurrence pairs only, retains authored port contact classification, reports missing/unresolved geometry and allows cancellation. Initial capture still walks candidate model on request. Reimport witness checks exported projected identities and native anchors through production importer (not independent external program). Warm activation skips unchanged property rebuild; zero-net rotation restores draft; pipe capsule mating exemption no longer hides same-direction overlap. Previous FB Linux source physical reroute passed. Twelve source-backed solid pipe gap tests added; exact FD execution and five-family collision matrix pending. No measured FD speed claim; no merge.
+Prior FB source test: https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48982325280/job/150657829158 . Full per-package 5+2 not executed. No reviewer appointment.

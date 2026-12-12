@@ -36,7 +36,7 @@ export function screenRerouteClearance(model,context,points,clearanceMm,elbows={
    const endpoint=i===0?nodes[0]:null,end=i===chain.length-2?nodes[1]:null;
    // Expected mating contacts are separately disclosed; other encounters
    // with the same connected pipe on later spans are still screened.
-   const matching=[endpoint,end].filter(Boolean).some(n=>mate(model,context,o,n.id,v)&&(same(n,o.a)||same(n,o.b)));
+   const matching=[endpoint,end].filter(Boolean).some(n=>{if(!mate(model,context,o,n.id,v))return false;const other=same(n,o.a)?o.b:same(n,o.b)?o.a:null;if(!other)return false;const out=same(n,a)?b:a;return (out.x-n.x)*(other.x-n.x)+(out.y-n.y)*(other.y-n.y)+(out.z-n.z)*(other.z-n.z)<=0;});
    const gap=Math.sqrt(segmentDistanceSquared(xyz(a),xyz(b),xyz(o.a),xyz(o.b)))-radius-v.radius;
    checked++;if(matching){mating.add(key);continue;}minimum=minimum===null?gap:Math.min(minimum,gap);
    if(gap<clearanceMm-1e-6)hits.push({span:i,routeId:o.routeId,segmentId:o.segmentId,gapMm:gap});
