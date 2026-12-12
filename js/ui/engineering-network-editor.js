@@ -37,11 +37,11 @@ export function appendEngineeringNetworkEditor(container,component,engine,{onCha
    status.textContent=hits.length?'Choose target endpoint; existing gap will be retained':'No nearby endpoint found within '+tolerance.value+' mm';
   }catch(e){status.textContent=e.message;}
  }
- let prepared=null;const previewButton=el('button','Apply prepared network change');previewButton.type='button';previewButton.hidden=true;
- const cancelPreview=el('button','Cancel network preview');cancelPreview.type='button';cancelPreview.hidden=true;function clearPrepared(){prepared=null;previewButton.hidden=cancelPreview.hidden=true;onPreview?.(engine.getState().model,{routes:[]},routeId);}cancelPreview.onclick=clearPrepared;
- previewButton.onclick=async()=>{const p=prepared;if(!p||!isCurrent()||engine.getState().model!==p.model){clearPrepared();status.textContent='Model changed; prepare again';return;}clearPrepared();await commit(p.command);};
+ let prepared=null,previewGeneration=0;const previewButton=el('button','Apply prepared network change');previewButton.type='button';previewButton.hidden=true;
+ const cancelPreview=el('button','Cancel network preview');cancelPreview.type='button';cancelPreview.hidden=true;function clearPrepared(){previewGeneration++;prepared=null;previewButton.hidden=cancelPreview.hidden=true;onPreview?.(engine.getState().model,{routes:[]},routeId);}cancelPreview.onclick=clearPrepared;
+ previewButton.onclick=async()=>{const p=prepared;if(!p||!root.isConnected||!isCurrent()||engine.getState().model!==p.model){clearPrepared();status.textContent='Model changed; prepare again';return;}clearPrepared();await commit(p.command);};
  async function run(command){
-  if(onPreview&&['translate','rotateNetwork','copyNetwork','moveBranch','nodeEdit'].includes(command.type)){try{clearPrepared();const model=engine.getState().model,result=await engine.previewNetwork(command);if(!isCurrent()||engine.getState().model!==model)return;prepared={model,command};onPreview(model,result,routeId);previewButton.hidden=cancelPreview.hidden=false;status.textContent=[result.routes.length+' changed routes — preview',...(result.warnings||[])].join('; ');}catch(e){status.textContent=e.message;}return;}
+  if(onPreview&&['translate','rotateNetwork','copyNetwork','moveBranch','nodeEdit'].includes(command.type)){try{clearPrepared();const generation=previewGeneration,model=engine.getState().model,result=await engine.previewNetwork(command);if(generation!==previewGeneration||!root.isConnected||!isCurrent()||engine.getState().model!==model)return;prepared={model,command};onPreview(model,result,routeId);previewButton.hidden=cancelPreview.hidden=false;status.textContent=[result.routes.length+' changed routes — preview',...(result.warnings||[])].join('; ');}catch(e){status.textContent=e.message;}return;}
   await commit(command);
  }
  async function commit(command){

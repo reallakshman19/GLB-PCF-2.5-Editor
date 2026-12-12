@@ -49,11 +49,11 @@ export class CadNativeLinePages {
   else{this.available.add(page);this.ranges(page);this.dirty.add(page);}
  }
  reconcile(rows){
-  const next=new Set();for(const p of rows){next.add(p.id);const e=this.entries.get(p.id);if(!e){this.add(p);continue;}if(e.prim===p)continue;if(e.page.vertices!==vertices(p)){const selected=this.selected.has(p.sourceEntityId);this.remove(p.id);this.add(p);if(selected)this.color(this.entries.get(p.id));continue;}
+  const selected=[...this.selected],next=new Set();for(const p of rows){next.add(p.id);const e=this.entries.get(p.id);if(!e){this.add(p);continue;}if(e.prim===p)continue;if(e.page.vertices!==vertices(p)){this.remove(p.id);this.add(p);continue;}
    if(e.prim.sourceEntityId!==p.sourceEntityId){this.sourceRemove(e);e.prim=p;this.sourceAdd(e);}else e.prim=p;e.comp=info(p);this.write(e);
   }
   for(const id of this.entries.keys())if(!next.has(id))this.remove(id);
-  this.select([...this.selected]);if(this.hover&&!this.bySource.has(this.hover))this.hover=null;this.flushBounds();
+  this.select(selected);if(this.hover&&!this.bySource.has(this.hover))this.hover=null;this.flushBounds();
  }
  flushBounds(){
   for(const p of this.dirty){const g=p.mesh.geometry,a=g.getAttribute('position'),box=new THREE.Box3(),v=new THREE.Vector3();for(let i=0;i<p.items.length*p.vertices;i++)box.expandByPoint(v.fromBufferAttribute(a,i));g.boundingBox=box;g.boundingSphere=box.getBoundingSphere(new THREE.Sphere());this.rayIndex.set(p,box.clone().translate(p.origin));}

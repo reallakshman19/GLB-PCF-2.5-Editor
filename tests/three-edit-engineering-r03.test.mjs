@@ -31,7 +31,7 @@ for(const axis of ['x','y','z'])test('3D Edit real linked route and source fitti
    assert.ok(c);assert.deepEqual(model.connections,before.connections);assert.deepEqual(e.getRoutes().find(x=>x.id===other),before.routes.find(x=>x.id===other));
    assert.deepEqual(preview.geometry,c.geometry);assert.equal(actual.engineering.find(x=>x.id===c.id).payload.catalogueRecordId,row.id);
    if(type==='SUPPORT')near(c.geometry.origin[axis],2500);else{near(dist(c.geometry.ep1,c.geometry.ep2),row.length);assert.equal(preview.portCount,type==='TEE'?3:2);}
-   assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,before);
+   if(type==='SUPPORT'){const target=e.getRoutes().find(x=>x.id===other);await e.executeAsync(createCommand(CommandTypes.EDIT_INLINE_COMPONENT,{operation:'moveHostedSupport',id:c.id,routeId:id,targetRouteId:other,segmentId:target.segments[0].id,stationMm:750,placement:'MOVE_TO_STATION'}));const moved=e.getDerivedComponents().find(x=>x.id===c.id);near(moved.geometry.origin[axis],6750);assert.equal(e.getRoutes().find(x=>x.id===other).engineering.find(x=>x.id===c.id).payload.catalogueRecordId,row.id);assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,model);}assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,before);
   }finally{e.dispose();}
  }
 });
