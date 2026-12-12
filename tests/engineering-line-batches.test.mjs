@@ -89,3 +89,7 @@ test('IR20 draft fitting broad phase exact hit parity, removal and transformed f
  const compare=()=>{const all=[...mesh.children,...symbol.children],c=index.candidates(ray.ray,.1,mesh,symbol);assert.ok(c.size<10);assert.deepEqual(ray.intersectObjects(all.filter(r=>!index.roots.has(r)||c.has(r))).map(x=>x.object),ray.intersectObjects(all).map(x=>x.object));};
  compare();index.remove(roots[0]);roots[0].parent.remove(roots[0]);compare();mesh.position.x=1;assert.equal(index.candidates(ray.ray,.1,mesh,symbol),null);for(const r of roots){r.geometry.dispose();r.material.dispose();}
 });
+
+for(const coordinate of [0,1e6,1e9,-1e9])test('R18 camera revision suppresses numerical noise but retains local pan at '+coordinate,()=>{
+ const cam=new THREE.OrthographicCamera(-10,10,10,-10),r=new EngineeringCameraRevision();cam.position.set(coordinate,100,0);cam.lookAt(coordinate,0,0);r.capture(cam);assert.equal(r.changed(cam),false);cam.position.x+=1e-11;assert.equal(r.changed(cam),false);cam.position.x+=.001;assert.equal(r.changed(cam),true);r.capture(cam);assert.equal(r.changed(cam),false);cam.zoom=2;cam.updateProjectionMatrix();assert.equal(r.changed(cam),true);
+});

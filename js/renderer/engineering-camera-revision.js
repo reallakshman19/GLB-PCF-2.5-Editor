@@ -10,7 +10,9 @@ export class EngineeringCameraRevision{
   for(let i=0;i<16;i++){
    // Translation must not have a relative-to-global-coordinate deadband.
    // At 1e9 a sub-unit pan is a visible change even though relative error is tiny.
-   const moved=i>=12&&i<=14?a[i]!==this.world[i]:Math.abs(a[i]-this.world[i])>1e-9*Math.max(1,Math.abs(this.world[i]));
+   const translation=i>=12&&i<=14;
+   const tolerance=translation?Math.max(1e-9,4*Number.EPSILON*Math.max(Math.abs(a[i]),Math.abs(this.world[i]))):1e-9*Math.max(1,Math.abs(this.world[i]));
+   const moved=Math.abs(a[i]-this.world[i])>tolerance;
    if(moved||Math.abs(b[i]-this.projection[i])>1e-10*Math.max(1,Math.abs(this.projection[i])))return true;
   }
   return false;
