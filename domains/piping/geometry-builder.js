@@ -1,3 +1,4 @@
+import {buildSourcePortSpan} from './source-port-span.js';
 import {componentOutsideDiameter,pipeInnerRatio} from '../../core/engineering/physical-dimensions.js';
 import {buildDerivedSolid} from '../../geometry/derived-solid-mesh.js';
 import {buildSupportPlate} from '../../geometry/support-plate-mesh.js';
@@ -315,7 +316,7 @@ const MESH_DISPATCH = {
   'LINE_BLANK':          buildGasketDraft,
   'STRAINER':            buildGenericDraft,
   'FILTER':              buildGenericDraft,
-  'INSTRUMENT':          buildGenericDraft,
+  'INSTRUMENT':          (comp,theme)=>buildSourcePortSpan(comp)||buildGenericDraft(comp,theme),
   'SUPPORT':             buildSupportPlate, // optional authored physical plate; symbol remains independent
   'MESSAGE-CIRCLE':      null,           // label-only
   'MESSAGE-SQUARE':      null,           // label-only

@@ -31,3 +31,13 @@ for(const type of ['topoFixClose','topoFixDrop','topoFixDuplicate','deletePipeSc
 for(const type of ['copyNetwork','fitSpan','translate','rotateNetwork','bulkProperty'])assert.equal(needsSourceNetworkPreparation({type}),false);
 assert.equal(historyChangesSource({history:{undoStack:[],redoStack:[]}},'undo'),false);
 console.log('R03 source-aware dispatch policy passed');
+
+import {resolveThreeEditPick} from '../js/ui/three-edit-pick-intent.js';
+const visible=id=>id==='live:a';
+assert.deepEqual(resolveThreeEditPick(ix,{comp:{id:'live:a'}},visible),{kind:'hit',id:'live:a'});
+assert.deepEqual(resolveThreeEditPick(ix,{comp:{sourceEntityId:'source:a'}},visible),{kind:'hit',id:'live:a'});
+assert.equal(resolveThreeEditPick(ix,{comp:{id:'live:b'}},visible).kind,'unresolved');
+assert.equal(resolveThreeEditPick(ix,{comp:{id:'shared'}},visible).kind,'unresolved');
+assert.equal(resolveThreeEditPick(ix,null,visible).kind,'empty');
+assert.equal(resolveThreeEditPick(ix,{comp:{id:'unknown',compId:'live:a'}},visible).id,'live:a');
+console.log('R04 actual publication pick resolution assertions passed');

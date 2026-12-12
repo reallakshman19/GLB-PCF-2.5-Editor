@@ -69,3 +69,8 @@
 
 .three-edit-model-summary{flex:0 1 auto;min-width:0;color:var(--text-muted,#94a3b8);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.three-edit-operation-status{flex:1 1 auto;min-width:0}.three-edit-identity-summary{margin:4px 0;font-size:11px;color:var(--text-muted,#94a3b8)}
 @media(max-width:700px){.three-edit-model-summary{display:none}}
+
+/* Keep the command entry point reachable while the full strip scrolls. */
+.three-edit-toolbar .three-edit-command-trigger{position:sticky;left:0;z-index:6;flex:none;background:var(--bg-1,#141720);box-shadow:4px 0 6px #0003}
+.three-edit-command-palette>div{max-height:55vh;overflow:auto;overscroll-behavior:contain}
+@media(max-width:700px){.three-edit-toolbar.command-compact .three-edit-command-trigger{position:static}.three-edit-command-palette>div{max-height:48vh}.three-edit-command-palette button{min-height:38px}}

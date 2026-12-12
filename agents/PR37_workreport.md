@@ -7,12 +7,12 @@
 | PR | [#37](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/pull/37), draft OPEN |
 | Branch | fix/3d-edit-command-architecture-r01 |
 | Base | daa5f69224c0cd872a3c8fc8c732bd38ddf4b4f2 |
-| Prior implementation HEAD | 2140ce667dc972633cadbef2026397697ae2c754 |
+| Prior implementation HEAD | 6ef28bb244272c0eb221728435104c5682693f83 |
 | Current HEAD | Read PR ref; this report is included in the next consolidated commit |
 | Current stage | 2 — production implementation + targeted verification |
 | Last completed stage | 1 — workreport initialized, draft created |
-| Engineering status | IN_PROGRESS; R02 browser proves search/copy/delete/undo/gasket inspection, but source-aware TopoFix Apply fails. R03 corrects authority path. |
-| Exact next action | Read current exact-head Windows artifact and actual ASIM assertions; verify source-aware Apply/undo/redo and deletion export, finish remaining control and performance journeys |
+| Engineering status | IN_PROGRESS; R03 actual Chromium proves all three duplicate repairs, 22 gasket bodies retained; R04 addresses visible instrument representation, command accessibility, pick and nested feedback. |
+| Exact next action | Inspect R04 exact-head Chromium screenshots, pick observations JSON and real edit results; complete remaining edit/history and physical model fidelity. |
 ## Handover in 60 seconds
 The first architectural checkpoint replaces direct DOM click forwarding with a shared command plane for the toolbar/palette/context menu; exact canonical identities resolve spans; real copy and scoped deletion use the existing authoritative network transaction path. Connected-but-separated ports now appear in TopoFix, not a blanket closure. This commit strengthens delete semantics by detaching obsolete links and inline bindings without moving neighboring geometry, and stable copy IDs make preview/apply consistent. Existing source tests specify 279 records, 43 pipes, 139 supports, 22 true 3.2 mm gaskets and three larger discontinuities (400, 424.264, 610 mm), with duplicate reconciliation witnesses. Those are prior test assertions, not newly reproduced observations. Highest risk: real imported-model topology, source/export and browser interactions remain unverified. No merge.
 ## 1. Mission and Engineering Intent
@@ -74,3 +74,17 @@ R02 exact-head run 49003573018 artifact 16628997697: canonical search, copy prev
 3. R04-C: finish 20 actual Move/Rotate/Reroute/endpoints plus 100 history cycles and source project/export roundtrip; verify no resurrection of explicitly deleted source geometry.
 4. R04-D: execute all three duplicate repairs on actual ASIM, preserve 22 gasket bodies, 139 supports, source receipts and physical coordinates; inspect before/after screenshots.
 5. R04-E: 30 actual workflows, 300 operation measurements and 7 critical + 3 general real-model falsifiers; consolidate without new gates. No merge.
+
+## 8. R04 consolidated recovery
+R03 exact head 6ef28bb244272c0eb221728435104c5682693f83, run 49004744671, artifact 16629766498 contains 65 screenshots, no independent-failure entry. Screenshot R03-ASIM-all-three-duplicates-reconciled: 3 applied, 0 review attempts, 263 live + 13 branches + 3 reconciled = 279 historical; 253 ports, 123 existing joints, 0 connected separations/candidates/review, 7 exposed terminals, 22 measured gasket bodies. Actual real edit and reopened project screenshots exist. Log download unavailable at observation, so exact 20-edit count, exchange assertions and 100 history cycles not independently verified. The 390 px screenshot hides command entry point after horizontal scrolling; repaired duplicate screenshot shows isolated generic instrument marker between source faces. Source generic renderer uses a fixed 50 mm cube, not finite source length.
+- ISS-027 P0: replace instrument cube with exact finite source port span when both endpoints exist. Explicit amber dashed chord/port markers, no invented body or dimensions; inspector explains representation. Full body geometry remains unavailable without source profile.
+- ISS-028 P0: shared actual pick resolver, visibility-aware exact identity, no stale selected command context on blank right click; Ctrl/Meta modifiers consistent. Expose last pick for audit.
+- ISS-029 P1: sticky command entry point, all registered camera and toolbar commands in same palette, bounded palette scrolling, keyboard remains shared. No new command implementation bypass.
+- ISS-030 P0: endpoint/reroute typed warnings/errors and actual model-change feedback, no success message for no-op; branch fit failure visible.
+- IMP-031 P1: actual browser journeys sample up to 30 component picks from six families, capture mismatches/occlusions separately, verify palette access across 1440/800/390 widths, 300 render timings with p95. Prior duplicate repair tests retained. No claim these new tests passed yet.
+### R05 next five
+1. Resolve actual pick observations across six families, all 30 targets and source-backed fitting visibility; preserve ports/supports.
+2. Complete real control execution across three widths, not merely palette reachability; finish nested attachment/profile results.
+3. Finish 20 genuine editing journeys and 100 undo/redo cycles; report actual per-operation evidence and persistence.
+4. Verify three repaired duplicate regions and all 22 gaskets/139 supports in before/after source/renderer coordinates; distinguish instrument schematic span from true body. No fabricated dimensions.
+5. Consolidate 300 measured frames, 30 workflows and actual critical/general falsifiers; review all screenshots; no merge.

@@ -7,7 +7,7 @@ export function createThreeEditCommandPlane(publish,context=()=> ''){
  return {
   register(id,handler,element=null){if(entries.has(id))throw Error('Duplicate command '+id);entries.set(id,{handler,element});},
   replace(id,handler){if(!entries.has(id))throw Error('Unknown command '+id);entries.get(id).handler=handler;},
-  describe,refresh,
+  describe,refresh,list:()=>[...entries.keys()].map(describe),
   async dispatch(id){
    if(!entries.has(id)){const r=result(id,'error','Unknown command: '+id);publish(r);return r;}
    if(pending.has(id)){const r=result(id,'notice','Command already running: '+id);publish(r);return r;}
