@@ -8,3 +8,5 @@ R06 independent baseline extension: derive same-family overlap versus different-
 R07 cold baseline: derive expected identity, geometry and connectivity for connected copying including inline fittings and supports; determine independent expected preview/apply and undo behaviour after a draft revision changes. Independently assess host station movement versus arbitrary support mesh translation. No producer evidence before baseline.
 
 Independently derive exact-coordinate coincidence versus nearby supports; check that choosing an occurrence never rewrites restraints, coordinates or ownership. Examine menu focus and actual pointer hit routing at keyboard and touch input transitions.
+
+Independently inspect full-model copy identity, coordinates and links; do not infer success from workflow conclusion or original-route filtered snapshots.
