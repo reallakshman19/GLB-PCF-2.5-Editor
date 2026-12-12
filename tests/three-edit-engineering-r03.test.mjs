@@ -82,3 +82,23 @@ for(const axis of ['x','y','z'])test('R25 recovered WN flange actual authoring, 
  const row=rows.find(r=>r.component==='FLANGE'&&r.subtype==='WN'&&r.flangeBoreMm>0&&r.flangeHubBaseOdMm>0&&r.flangeHubEndOdMm>0&&r.flangeHubLengthMm>0&&r.flangeBoltHoleMm>0&&rows.some(p=>p.component==='PIPE'&&p.size===r.size&&p.odMm>0&&p.wallThicknessMm>0));assert.ok(row);const pipe=rows.find(p=>p.component==='PIPE'&&p.size===row.size&&p.odMm>0&&p.wallThicknessMm>0),point=n=>({...p(0,0,0),[axis]:n}),engine=createRouteEngine();
  try{const id=engine.createPolyline([point(0),point(6000)],{size:pipe.size,schedule:pipe.schedule,odMm:pipe.odMm,wallThicknessMm:pipe.wallThicknessMm}),route=engine.getRoutes()[0],before=engine.getState().model,chosen={...row,flangeBoltClockDeg:30,flangeMatingFace:'EP2'},cmd=createCommand(CommandTypes.INSERT_PIPE_ATTACHMENT,{...catalogueOccurrencePayload(chosen),routeId:id,segmentId:route.segments[0].id,stationMm:2500,point:point(2500),id:'source-wn'});const preview=await engine.previewFitting(cmd);assert.equal(engine.getState().model,before);await engine.executePrepared([cmd]);const c=engine.getDerivedComponents().find(x=>x.id==='source-wn');assert.ok(c);assert.deepEqual(c.geometry,preview.geometry);for(const key of ['flangeBoreMm','flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm','flangeBoltHoleMm','flangeBoltClockDeg'])near(c.geometry[key],chosen[key]);assert.equal(c.geometry.flangeMatingFace,'EP2');const mesh=flangePlateBuffers(c,{flangeRadialSegments:32});assert.ok(mesh&&mesh.indices.length);assert.equal(c.attributes['CATALOGUE-RECORD-ID'],row.id);const provenance=JSON.parse(c.attributes['CATALOGUE-FIELD-SOURCES']);assert.deepEqual(provenance.flangeBoreMm,row.fieldSources.flangeBoreMm);const edited=engine.getState().model;assert.equal(await engine.undoAsync(),true);assert.deepEqual(engine.getState().model,before);assert.equal(await engine.redoAsync(),true);assert.deepEqual(engine.getState().model,edited);console.log('R25_WN_AUTHORING '+JSON.stringify({axis,record:row.id,triangles:mesh.indices.length/3,clock:c.geometry.flangeBoltClockDeg,face:c.geometry.flangeMatingFace}));}finally{engine.dispose();}
 });
+
+import {authorCatalogueBody} from '../core/engineering/catalogue-body-authoring.js';
+import {plateDirections} from '../core/engineering/physical-frame-transform.js';
+import {valveBodyProfile} from '../geometry/annular-wall-kernel.js';
+import {catalogueReplacement} from '../data/catalogue/replacement.js';
+test('R26 explicit valve profile preserves pinned source and replacement provenance',()=>{
+ const row=rows.find(r=>r.component==='VALVE'&&r.length>0&&!r.valveProfile&&!r.valveBodyOdMm&&!r.valveBoreMm&&!r.valveEndOdMm&&!r.valveBodyLengthMm&&!r.valveEndLengthMm);assert.ok(row);
+ const face=row.faceToFaceMm??row.length,values={valveProfile:'AXISYMMETRIC',valveBodyOdMm:100,valveBoreMm:40,valveEndOdMm:70,valveBodyLengthMm:face*.4,valveEndLengthMm:face*.1};
+ const result=authorCatalogueBody(row,values);assert.deepEqual(result.warnings,[]);assert.equal(result.row.id,row.id);assert.deepEqual(result.row.catalogueOverrides,values);assert.equal(result.row.fieldSources.valveBodyOdMm,undefined);assert.equal(row.valveProfile??'', '');
+ for(const axis of ['x','y','z'])assert.ok(valveBodyProfile({geometry:{...result.row,faceToFaceMm:face,ep1:p(0,0,0),ep2:{...p(0,0,0),[axis]:face}}}));
+ const target={type:'VALVE',attributes:{ROUTE_ID:'r',ENGINEERING_ATTACHMENT_ID:'v'}};assert.deepEqual(catalogueReplacement(result.row,target).payload.fields.catalogueOverrides,values);
+ const incomplete=authorCatalogueBody(row,{valveProfile:'AXISYMMETRIC',valveBodyOdMm:-1});assert.ok(incomplete.warnings.length>=2);assert.equal(incomplete.row.valveBodyOdMm,row.valveBodyOdMm);
+});
+test('R26 explicit support plate frame is optional and designer-authored',()=>{
+ const row=rows.find(r=>r.component==='SUPPORT'&&!r.supportProfile&&!r.supportPlateLengthMm&&!r.supportPlateWidthMm&&!r.supportPlateThicknessMm&&!r.supportPlateNormal&&!r.supportPlateLengthDirection);assert.ok(row);
+ const values={supportProfile:'RECTANGULAR_PLATE',supportPlateLengthMm:200,supportPlateWidthMm:100,supportPlateThicknessMm:12,supportPlateOffsetMm:0,supportPlateNormal:p(0,0,1),supportPlateLengthDirection:p(1,0,0)};
+ const result=authorCatalogueBody(row,values);assert.deepEqual(result.warnings,[]);assert.deepEqual(result.row.catalogueOverrides,values);assert.deepEqual(plateDirections(result.row),{normal:p(0,0,1),direction:p(1,0,0)});assert.equal(result.row.id,row.id);
+ assert.ok(authorCatalogueBody(row,{...values,supportPlateLengthDirection:p(0,0,1)}).warnings.length);
+ assert.equal(authorCatalogueBody(row,{}).row.supportProfile,row.supportProfile);
+});
