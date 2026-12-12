@@ -7,14 +7,14 @@
 | PR | [#36](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/pull/36) |
 | Branch | feat/aa3-3d-edit-port |
 | Base | 3f52f710d32ba9e997030a404fde37b298f2e439 |
-| Current HEAD | R27-FB production; parent 7287adca1bba024161291ad6123b7111bf1286f8; exact commit from PR metadata |
+| Current HEAD | R27-FC production; parent d91f61eb008d67ee521d469ecea004b898964a8c; exact commit from PR metadata |
 | PR status | Draft, open, unmerged |
 | Current stage | Stage 2 – PR created; integrated verification |
 | Last completed stage | Initial production coding |
-| Engineering status | R27-FB catalogue reroute/recovery/publication implemented; prior Linux passed; Windows and exact candidate pending |
-| Exact next action | Read exact Windows recovery phase, physical reroute tests; complete independent export, spatial clearance and interaction |
+| Engineering status | R27-FC clearance ranking/curve batching and exchange witness; preceding Windows passed; exact FC validation pending |
+| Exact next action | Inspect FC raw runtime and Windows evidence, complete physical fitting/obstacle envelopes and activation profiling |
 
-Handover in 60 seconds: R27-FB: physical catalogue elbow selection wired into authoritative span replacement; exact tangent ports, shared takeout, stable command IDs and fixed endpoints; host station trimming uses existing remap. Snap-zero draft handling, mixed-vertex page availability index, desktop panel restoration. Recovery avoids unnecessary asset-free copies and replay before oldest compact history entry; binary GLB reads transfer owned bytes. Prior Linux R27-F source takeout test passed; Windows pending at start. No new browser/recovery/performance results claimed. Six source-backed physical route cases added. Remaining: independent ASIM export/recovery, physical families and clearance, 300 profiled operations, actual pointer/history and layout matrix.
+Handover in 60 seconds: R27-FC: explicit six-order straight-pipe envelope clearance comparison using cached source-model spatial index, exact segment distance and advisory unresolved fitting/host coverage; no automatic route selection. Native dense curve batch admission follows vertex budget; zero-net rotation and command-palette keyboard navigation improved; recovery read progress includes revision/record counts and retry attempt. Real preceding R27-F Windows success, 50k p95 20.1ms, edit 92.7ms, click-to-observed866.4ms, full1089.4ms; separate runs, no causal performance claim. New source-backed 12 pipe gap cases and raw downloaded ASIM native exchange coordinate/identity witness added, execution pending. Full solid fitting/obstacle clearance, independent external importer, exact-current 300 operations and full graphical/viewport matrix outstanding.
 
 ## 1. Mission and Engineering Intent
 Live 2D/3D geometry in both workspaces; edits use source command history. Preserve native entity identity, OCS/WCS, unit and topology. Reuse AA3 keyboard helpers and adapted six-axis/plane interaction; no solver or AA3 qualification subsystem. No duplicate mutable geometry authority.
@@ -219,3 +219,8 @@ Raw prior evidence https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/
 ## R27-FB integrated production
 R27-FB: physical catalogue elbow selection wired into authoritative span replacement; exact tangent ports, shared takeout, stable command IDs and fixed endpoints; host station trimming uses existing remap. Snap-zero draft handling, mixed-vertex page availability index, desktop panel restoration. Recovery avoids unnecessary asset-free copies and replay before oldest compact history entry; binary GLB reads transfer owned bytes. Prior Linux R27-F source takeout test passed; Windows pending at start. No new browser/recovery/performance results claimed. Six source-backed physical route cases added. Remaining: independent ASIM export/recovery, physical families and clearance, 300 profiled operations, actual pointer/history and layout matrix.
 No merge; per-package 5+2 not yet fully executed. Highest risks: recovery timeout cause, 50k presentation cadence, physical clearance.
+
+
+## R27-FC production
+R27-FC: explicit six-order straight-pipe envelope clearance comparison using cached source-model spatial index, exact segment distance and advisory unresolved fitting/host coverage; no automatic route selection. Native dense curve batch admission follows vertex budget; zero-net rotation and command-palette keyboard navigation improved; recovery read progress includes revision/record counts and retry attempt. Real preceding R27-F Windows success, 50k p95 20.1ms, edit 92.7ms, click-to-observed866.4ms, full1089.4ms; separate runs, no causal performance claim. New source-backed 12 pipe gap cases and raw downloaded ASIM native exchange coordinate/identity witness added, execution pending. Full solid fitting/obstacle clearance, independent external importer, exact-current 300 operations and full graphical/viewport matrix outstanding.
+Source prior run https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48980520520/job/150652049180 . No merge; no per-package 5+2 completion claim.

@@ -73,3 +73,5 @@ R27-E independent scope (cold-safe): derive WCS orthogonal waypoint construction
 R27-F cold scope: independently derive shared straight-span takeout equations, port/support invariants, stationary and snap-zero pointer behavior, keyboard context navigation, recovery consistent snapshot and contention semantics, controlled performance and external export comparisons. Do not inspect producer evidence until dated Stage 1 return. No reviewer appointment implied.
 
 R27-FB cold: derive 45/90 degree tangent and available straight lengths, fixed endpoints, route/attachment port consistency, unknown wall and insufficient-span handling, snapshot/history replay equality, snap-zero and responsive panel behavior; independent UI/data/engineering witnesses.
+
+R27-FC cold: evaluate explicit six WCS order comparisons and exact 3D segment distance, unknown ODs, unassessed solids/supports, mating contacts, fixed endpoints, native XML independent geometry and identity checks, mixed curve rendering and viewport activation; 5+2 per work package.

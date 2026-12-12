@@ -17,7 +17,9 @@ export function partitionCadLines(rows){
  const lines=[],other=[],seen=new Set(),duplicate=new Set();
  for(const p of rows||[]){if(!p?.id)continue;if(seen.has(p.id))duplicate.add(p.id);seen.add(p.id);}
  const counts=new Map(),admitted=new Map();for(const p of rows||[])if(eligible(p)&&!duplicate.has(p.id)&&fitsCadPage(p,{...points(p)[0],z:points(p)[0].z??0})){const n=vertices(p);admitted.set(p,n);counts.set(n,(counts.get(n)||0)+1);}
- for(const p of rows||[])((counts.get(admitted.get(p))||0)>CAPACITY?lines:other).push(p);
+ // Use the actual vertex budget: dense curves reach useful page occupancy
+ // with fewer entities than short lines. Preserve singleton exact path.
+ for(const p of rows||[]){const n=admitted.get(p),count=counts.get(n)||0,limit=Math.min(CAPACITY,Math.max(2,Math.floor(8192/n)));(count>1&&count>=limit?lines:other).push(p);}
  return {lines,other};
 }
 export function canBatchCadLines(rows){return partitionCadLines(rows).lines.length>0;}

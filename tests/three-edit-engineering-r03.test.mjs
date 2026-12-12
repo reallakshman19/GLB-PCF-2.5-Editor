@@ -185,3 +185,16 @@ test('R27-FB source physical reroute with exact tangencies, fixed endpoints and 
   }finally{e.dispose();}
  }
 });
+
+import {screenRerouteClearance,compareRerouteOrders} from '../core/engineering/reroute-clearance.js';
+test('R27-FC source pipe envelope clearance in three axes and four gap conditions',()=>{
+ const row=rows.find(r=>r.component==='PIPE'&&r.odMm>0&&r.wallThicknessMm>0),D=row.odMm,spec={size:row.size,odMm:D,wallThicknessMm:row.wallThicknessMm};
+ for(const axis of ['x','y','z'])for(const delta of [-D/2,0,D/4,D/2]){
+  const side=['x','y','z'].find(k=>k!==axis),at=(n,m=0)=>({...p(0,0,0),[axis]:n,[side]:m}),a={id:'a',...at(0)},b={id:'b',...at(20*D)},s={id:'s',from:'a',to:'b',kind:'PIPE'},route={id:'r',nodes:[a,b],segments:[s],spec};
+  const obstacle={id:'other',nodes:[{id:'x',...at(5*D,2*D+delta)},{id:'y',...at(15*D,2*D+delta)}],segments:[{id:'p',from:'x',to:'y',kind:'PIPE'}],spec},model={routes:[route,obstacle],components:[],connections:[]},context={route,segment:s,nodes:[a,b]},points=[at(3*D,D),at(17*D,D)],before=structuredClone(model);
+  const result=screenRerouteClearance(model,context,points,D/4);
+  if(delta<D/4-1e-6){assert.ok(result.hits.some(x=>x.routeId==='other'));near(result.hits.find(x=>x.routeId==='other').gapMm,delta);}else assert.equal(result.hits.length,0);
+  assert.deepEqual(model,before);assert.equal(result.unknownPipe,false);
+  const options=compareRerouteOrders(model,context,[at(5*D,D)],D/4);assert.equal(options.length,6);assert.ok(options.every(x=>x.points.length>0));
+ }
+});
