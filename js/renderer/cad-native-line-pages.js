@@ -26,7 +26,7 @@ const info=p=>({compId:p.sourceEntityId,sourceEntityId:p.sourceEntityId,primitiv
 export class CadNativeLinePages {
  constructor(rows,theme){
   this.theme=theme;this.root=new THREE.Group();this.root.name='cad-scene-root';this.pages=new Set();this.available=new Set();this.entries=new Map();this.bySource=new Map();this.byMesh=new WeakMap();this.dirty=new Set();this.selected=new Set();this.hover=null;this.rayIndex=new EngineeringPageRayIndex();this.material=new THREE.LineBasicMaterial({vertexColors:true});this.colorScratch=new THREE.Color();
-  for(const p of rows)this.add(p);this.flushBounds();
+  this.publicationStats={full:1,sparse:0,lastTouched:rows.length};for(const p of rows)this.add(p);this.flushBounds();
  }
  makePage(p){
   const n=vertices(p),open=[...this.available].find(page=>page.vertices===n&&fitsCadPage(p,page.origin));if(open)return open;
@@ -51,11 +51,21 @@ export class CadNativeLinePages {
   else{this.available.add(page);this.ranges(page);this.dirty.add(page);}
  }
  reconcile(rows){
+  this.publicationStats.full++;this.publicationStats.lastTouched=rows.length;
   const selected=[...this.selected],next=new Set();for(const p of rows){next.add(p.id);const e=this.entries.get(p.id);if(!e){this.add(p);continue;}if(e.prim===p)continue;if(e.page.vertices!==vertices(p)||!fitsCadPage(p,e.page.origin)){this.remove(p.id);this.add(p);continue;}
    if(e.prim.sourceEntityId!==p.sourceEntityId){this.sourceRemove(e);e.prim=p;this.sourceAdd(e);}else e.prim=p;e.comp=info(p);this.write(e);
   }
   for(const id of this.entries.keys())if(!next.has(id))this.remove(id);
   this.select(selected);if(this.hover&&!this.bySource.has(this.hover))this.hover=null;this.flushBounds();
+ }
+ // Only stable, already-batched primitive identities may use the sparse path.
+ // Any structural/style/vertex-count transition goes through the normal partition.
+ reconcileAffected(model,ids){
+  const index=model?.primitivesByEntityId;if(!(index instanceof Map)||!ids?.length)return false;
+  const changes=[];for(const id of new Set(ids)){const prior=this.bySource.get(id),next=index.get(id)||[];if(!prior?.size||prior.size!==next.length)return false;
+   for(const p of next){const e=this.entries.get(p.id);if(!e||e.prim.sourceEntityId!==id||!eligible(p)||vertices(p)!==e.page.vertices||!fitsCadPage(p,e.page.origin))return false;changes.push([e,p]);}}
+  for(const [e,p] of changes){if(e.prim===p)continue;e.prim=p;e.comp=info(p);this.write(e);}
+  this.flushBounds();this.publicationStats.sparse++;this.publicationStats.lastTouched=changes.length;return true;
  }
  flushBounds(){
   for(const p of this.dirty){const g=p.mesh.geometry,a=g.getAttribute('position'),box=new THREE.Box3(),v=new THREE.Vector3();for(let i=0;i<p.items.length*p.vertices;i++)box.expandByPoint(v.fromBufferAttribute(a,i));g.boundingBox=box;g.boundingSphere=box.getBoundingSphere(new THREE.Sphere());this.rayIndex.set(p,box.clone().translate(p.origin));}

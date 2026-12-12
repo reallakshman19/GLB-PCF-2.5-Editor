@@ -1,6 +1,6 @@
 import {toThree,SCALE} from '../../geometry/pipe-geometry.js';
 const finite=p=>p&&['x','y','z'].every(k=>Number.isFinite(p[k]));
-export function branchOf(c){return c?.attributes?.['PIPELINE-REFERENCE']||c?.layer||'Native geometry';}
+export {branchOf} from '../renderer/three-edit-branch-key.js';
 export function componentBounds(renderer,components,isCad){
  const T=renderer.getThree(),box=new T.Box3(),ids=new Set(components.map(c=>c.id));
  if(isCad){

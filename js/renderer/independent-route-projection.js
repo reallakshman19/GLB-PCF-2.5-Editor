@@ -1,5 +1,5 @@
 import {RouteGroupReconciler} from './route-group-reconciler.js';
-import {branchOf} from '../ui/three-edit-view-tools.js';
+import {branchOf} from './three-edit-branch-key.js';
 // This is a presentation projection of the same immutable route authority.
 // Keep reference-stable rows for ordinary edits; rebuild for structural changes.
 export class IndependentRouteProjection{
