@@ -34,3 +34,9 @@ test('R26 chunk extrema match full source projection with mixed geometry and ext
  const id=s.document.entities[999].id;for(let i=0;i<10;i++){s.executeCommand(new MoveEntitiesCommand([id],-25,0,0));const fresh=DxfRenderAdapter.buildRenderModel(s.document);assert.deepEqual(s.renderModel.bounds,fresh.bounds);s.undo();assert.deepEqual(s.renderModel.bounds,index.bounds());}
  const copy=rows.slice(),a=copy[999];copy[999]={...a,start:{...a.start,x:0},end:{...a.end,x:0},points:[{...a.start,x:0},{...a.end,x:0}]};assert.equal(index.update(copy,[999]).max.x,9985);assert.equal(index.lastTouchedChunks,1);s.clear();
 });
+
+test('R26 plain LINE 100 exact history cycles retain source collection identity',()=>{
+ const s=new CadDocumentSession();s.loadDxf(input);const d=s.document,id=d.entities[0].id,refs=[d.entities,d.modelSpace,d.entityIndex,d.layerEntityIndex,d.handles.knownHandles],point=structuredClone(d.entities[0].geometry);
+ for(let i=0;i<100;i++){s.executeCommand(new MoveEntitiesCommand([id],3,-4,5));assert.equal(d.entities[0].geometry.start.z,5);s.undo();assert.deepEqual(d.entities[0].geometry,point);s.redo();assert.equal(d.entities[0].geometry.start.z,5);s.undo();assert.deepEqual(d.entities[0].geometry,point);assert.deepEqual([d.entities,d.modelSpace,d.entityIndex,d.layerEntityIndex,d.handles.knownHandles].map((v,j)=>v===refs[j]),[true,true,true,true,true]);}
+ s.clear();
+});

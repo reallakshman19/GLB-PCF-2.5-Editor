@@ -9,3 +9,9 @@ export function viewportEndpointCommand(context,index,point){
  if(!context||![0,1].includes(index)||![point?.x,point?.y,point?.z].every(Number.isFinite))throw Error('Select endpoint and enter finite X, Y and Z');
  return {type:'fitSpan',routeId:context.route.id,segmentId:context.segment.id,operation:'endpoint',nodeId:context.nodes[index].id,point:{x:point.x,y:point.y,z:point.z}};
 }
+
+// Explicit source anchor drives the same connected network authority.
+export function viewportConnectedMoveCommand(context,index,point){
+ const endpoint=viewportEndpointCommand(context,index,point),a=context.nodes[index];
+ return {type:'translate',routeId:endpoint.routeId,dx:point.x-a.x,dy:point.y-a.y,dz:point.z-a.z};
+}

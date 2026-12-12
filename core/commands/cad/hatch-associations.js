@@ -24,6 +24,7 @@ function edge(s){
  return {type:e.type==='ELLIPSE'?3:2,center:{...b.center},...(e.type==='ELLIPSE'?{majorAxis:{...g.majorAxis},ratio:r}:{radius:g.radius}),startAngle:ccw?a:360-z,endAngle:ccw?z:360-a,ccw};
 }
 export function reconcileAssociatedHatches(doc,captures,changes,tolerance=1e-6){
+ if(!captures.length)return [];
  const affected=new Set(changes.affectedIds),live=new Map(doc.entities.filter(e=>!e.state.deleted&&e.handle).map(e=>[key(e.handle),e])),done=[];
  for(const c of captures){
   const e=c.entity;if(!c.sourceIds.some(id=>affected.has(id))||!doc.entities.includes(e)||e.state.deleted)continue;

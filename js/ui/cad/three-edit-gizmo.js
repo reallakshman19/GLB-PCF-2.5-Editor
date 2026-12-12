@@ -9,7 +9,7 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
   const group=new T.Group(),ray=new T.Raycaster();let drag=null,attached=false,worldSize=0;
   group.name='AA3-style CAD translation gizmo';
   function disposeChildren(){for(const c of [...group.children]){group.remove(c);c.traverse(o=>{o.geometry?.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])m?.dispose();});}}
-  function release(){if(drag&&canvas.hasPointerCapture?.(drag.id))canvas.releasePointerCapture(drag.id);drag=null;}
+  function release(){const id=drag?.id;drag=null;if(id!==undefined&&canvas.hasPointerCapture?.(id))canvas.releasePointerCapture(id);}
   function hide(){release();disposeChildren();group.scale.setScalar(1);if(attached){renderer.removeOverlayGroup(group);attached=false;renderer.invalidatePresentation();}}
   function refresh(){
     hide();if(!isActive()||!session.hasDocument())return;
@@ -63,7 +63,7 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
     mark(ev);drag={id:ev.pointerId,mode,plane,start,anchor:group.position.clone(),revision:session.document.revision,document:session.document,activeId:null};canvas.setPointerCapture?.(ev.pointerId);
   }
   function move(ev){
-    if(!drag||drag.id!==ev.pointerId)return;mark(ev);if(drag.document!==session.document||drag.revision!==session.document.revision){release();onCancel();return;}if(!context(ev))return;
+    if(!drag||drag.id!==ev.pointerId)return;mark(ev);if(drag.document!==session.document||drag.revision!==session.document?.revision){release();onCancel();return;}if(!context(ev))return;
     const hit=ray.ray.intersectPlane(drag.plane,new T.Vector3());if(!hit)return;
     const mode=drag.mode;if(mode[0]==='R'){const a=drag.start.clone().sub(drag.anchor),b=hit.clone().sub(drag.anchor);if(a.lengthSq()>1e-16&&b.lengthSq()>1e-16){const radians=Math.atan2(axes[mode[1]].dot(a.clone().cross(b)),a.dot(b));onRotation?.(mode[1],radians*180/Math.PI,drag.anchor);}return;}
     const d=hit.sub(drag.start);
@@ -73,6 +73,6 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
   }
   function up(ev){if(!drag||drag.id!==ev.pointerId)return;move(ev);release();}
   function cancel(ev){if(!drag||drag.id!==ev.pointerId)return;mark(ev);release();onCancel();}
-  for(const [name,fn] of [['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',cancel]])stage.addEventListener(name,fn,true);
-  return {refresh,hide,destroy(){renderer._controls.removeEventListener('change',rescale);hide();for(const [name,fn] of [['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',cancel]])stage.removeEventListener(name,fn,true);}};
+  const listeners=[['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',cancel],['lostpointercapture',cancel]];for(const [name,fn] of listeners)stage.addEventListener(name,fn,true);
+  return {refresh,hide,destroy(){renderer._controls.removeEventListener('change',rescale);hide();for(const [name,fn] of listeners)stage.removeEventListener(name,fn,true);}};
 }
