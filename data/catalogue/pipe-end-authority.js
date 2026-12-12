@@ -29,8 +29,9 @@ export function useMatchingPipeEndOds(row){
 export function reducerEndCandidates(row,side,pipes,hasConflict=()=>false){
  if(!['inlet','outlet'].includes(side))return [];
  const inlet=side==='inlet',nps=inlet?row.nominalNps:row.branchNps,schedule=inlet?row.schedule:row.smallSchedule,od=inlet?row.odMm:row.reducerSmallOdMm;
+ const key=inlet?'wallThicknessMm':'reducerSmallWallThicknessMm',wall=row[key],authored=row.fieldSources?.[key]?.basis==='DESIGNER_SELECTED_MATCHING_PIPE_END_WALL';
  if(!nps)return [];
- return pipes.filter(p=>p.component==='PIPE'&&p.revision===row.revision&&p.source&&!hasConflict(p.id)&&p.nominalNps===nps&&(!schedule||p.schedule===schedule)&&p.odMm>0&&p.wallThicknessMm>0&&p.wallThicknessMm<p.odMm/2&&p.fieldSources?.odMm&&p.fieldSources?.wallThicknessMm&&(!(od>0)||Math.abs(od-p.odMm)<=1e-6));
+ return pipes.filter(p=>p.component==='PIPE'&&p.revision===row.revision&&p.source&&!hasConflict(p.id)&&p.nominalNps===nps&&(!schedule||p.schedule===schedule)&&p.odMm>0&&p.wallThicknessMm>0&&p.wallThicknessMm<p.odMm/2&&p.fieldSources?.odMm&&p.fieldSources?.wallThicknessMm&&(!(od>0)||Math.abs(od-p.odMm)<=1e-6)&&(!(wall>0)||authored||Math.abs(wall-p.wallThicknessMm)<=1e-6));
 }
 export function selectReducerEndWall(row,side,pipe,pipes,hasConflict){
  if(!['inlet','outlet'].includes(side)||!reducerEndCandidates(row,side,pipes,hasConflict).some(p=>p.id===pipe?.id))throw Error('Choose an exact compatible pinned pipe-end source');
@@ -39,7 +40,7 @@ export function selectReducerEndWall(row,side,pipe,pipes,hasConflict){
  const next={...row,fieldSources:{...row.fieldSources},matingPipeEnds:{...row.matingPipeEnds,[side]:actual}};
  // An explicitly selected mating pipe also supplies its schedule if absent.
  // It does not assert a manufacturer fitting schedule or overwrite a pinned one.
- const scheduleKey=side==='inlet'?'schedule':'smallSchedule';if(!next[scheduleKey]&&actual.schedule){next[scheduleKey]=actual.schedule;next.fieldSources[scheduleKey]={recordId:actual.id,source:actual.source,revision:actual.revision,basis:'DESIGNER_SELECTED_MATCHING_PIPE_END_SCHEDULE'};}
+ const scheduleKey=side==='inlet'?'schedule':'smallSchedule';if(!next[scheduleKey]&&actual.schedule){next[scheduleKey]=actual.schedule;next.fieldSources[scheduleKey]={...actual.fieldSources?.schedule,recordId:actual.id,source:actual.source,sourceRow:actual.sourceRow,revision:actual.revision,basis:'DESIGNER_SELECTED_MATCHING_PIPE_END_SCHEDULE'};}
  if(!(next[key]>0)||priorSelected){next[key]=actual.wallThicknessMm;next.fieldSources[key]={...actual.fieldSources.wallThicknessMm,recordId:actual.id,source:actual.source,revision:actual.revision,basis:'DESIGNER_SELECTED_MATCHING_PIPE_END_WALL'};}
  if(!(next[odKey]>0)){next[odKey]=actual.odMm;next.fieldSources[odKey]={...actual.fieldSources.odMm,recordId:actual.id,source:actual.source,revision:actual.revision,basis:'DESIGNER_SELECTED_MATCHING_PIPE_END_OD'};}
  return next;

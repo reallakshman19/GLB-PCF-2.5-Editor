@@ -110,3 +110,8 @@ test('R26 authored profile revision retains source trace and rejects non-authore
  reviseDesignerProfileField(record,'valveBodyOdMm',120);assert.equal(record.payload.catalogueOverrides.valveBodyOdMm,120);assert.equal(record.payload.catalogueRecordId,original.catalogueRecordId);assert.deepEqual(record.payload.catalogueFieldSources,original.catalogueFieldSources);
  assert.throws(()=>reviseDesignerProfileField(record,'valveBodyOdMm',-1));assert.throws(()=>reviseDesignerProfileField(record,'valveBoreMm',30));assert.equal(record.payload.catalogueOverrides.valveBodyOdMm,120);
 });
+
+test('R26 mating schedule selection cannot contradict known source OD or wall',()=>{
+ const pipes=rows.filter(r=>r.component==='PIPE'),conflict=id=>library.hasConflict(id);let exercised=0;
+ for(const row of rows.filter(r=>r.component==='REDUCER')){for(const side of ['inlet','outlet']){const end=reducerEndCandidates(row,side,pipes,conflict)[0];if(!end)continue;const k=side==='inlet'?'wallThicknessMm':'reducerSmallWallThicknessMm',od=side==='inlet'?'odMm':'reducerSmallOdMm',schedule=side==='inlet'?'schedule':'smallSchedule',copy={...row,[k]:end.wallThicknessMm,[od]:end.odMm,[schedule]:null,fieldSources:{...row.fieldSources}};delete copy.fieldSources[k];const next=selectReducerEndWall(copy,side,end,pipes,conflict);assert.equal(next[schedule],end.schedule);assert.equal(next[k],copy[k]);assert.equal(next[od],copy[od]);assert.equal(next.fieldSources[schedule].recordId,end.id);assert.equal(copy[schedule],null);assert.ok(!reducerEndCandidates({...copy,[k]:end.wallThicknessMm+.01},side,[end],conflict).length);assert.ok(!reducerEndCandidates({...copy,[od]:end.odMm+.01},side,[end],conflict).length);if(++exercised>=10)break;}if(exercised>=10)break;}assert.equal(exercised,10);
+});
