@@ -117,3 +117,25 @@ test('R26 mating schedule selection cannot contradict known source OD or wall',(
 });
 
 test('viewport rotation and branch translation derive explicit selected source pivot and displacement',()=>{const context={route:{id:'route'},segment:{id:'span'},nodes:[{id:'a',x:1,y:2,z:3},{id:'b',x:11,y:12,z:13}]};for(const axis of ['X','Y','Z'])for(const index of [0,1]){const a=context.nodes[index];assert.deepEqual(viewportNetworkRotationCommand(context,index,axis,-30),{type:'rotateNetwork',routeId:'route',pivot:{x:a.x,y:a.y,z:a.z},axis,angle:-30});assert.deepEqual(viewportBranchMoveCommand(context,index,{x:a.x+25,y:a.y-12,z:a.z+4}),{type:'moveBranch',routeId:'route',segmentId:'span',nodeId:a.id,dx:25,dy:-12,dz:4});}assert.throws(()=>viewportNetworkRotationCommand(context,0,'Q',0));assert.throws(()=>viewportNetworkRotationCommand(context,0,'Z',NaN));});
+
+test('R27 previewed reroute commits identical node and segment IDs and retains source endpoint records',async()=>{
+ const e=createRouteEngine();
+ try{
+  const id=e.createPolyline([{x:0,y:0,z:0},{x:1000,y:0,z:0}],{size:'100',odMm:114.3,wallThicknessMm:6.02}),original=e.getRoutes().find(r=>r.id===id),before=e.getState().model;
+  const points=[{x:250,y:125,z:30},{x:750,y:125,z:30}],cmd=createCommand(CommandTypes.ROUTE_REPLACE_SPAN,{routeId:id,segmentId:original.segments[0].id,points});
+  const invalid=createCommand(CommandTypes.ROUTE_REPLACE_SPAN,{routeId:id,segmentId:original.segments[0].id,points:[{x:0,y:0,z:0}]});
+  await assert.rejects(()=>e.previewSpanReplacement(invalid),/zero-length/);
+  assert.equal(e.getState().model,before);
+  const preview=await e.previewSpanReplacement(cmd),next=preview.routes[0];
+  assert.equal(e.getState().model,before);
+  assert.equal(next.segments.length,3);
+  assert.equal(new Set(next.nodes.map(n=>n.id)).size,4);
+  assert.deepEqual(next.nodes.find(n=>n.id===original.nodes[0].id),original.nodes[0]);
+  assert.deepEqual(next.nodes.find(n=>n.id===original.nodes[1].id),original.nodes[1]);
+  for(const point of points)assert.ok(next.nodes.some(n=>n.x===point.x&&n.y===point.y&&n.z===point.z));
+  await e.executePrepared([cmd]);const actual=e.getRoutes().find(r=>r.id===id);
+  assert.deepEqual(actual,next);assert.deepEqual(actual.spec,original.spec);
+  await e.undoAsync();assert.deepEqual(e.getRoutes().find(r=>r.id===id),original);
+  await e.redoAsync();assert.deepEqual(e.getRoutes().find(r=>r.id===id),actual);
+ }finally{e.dispose();}
+});
