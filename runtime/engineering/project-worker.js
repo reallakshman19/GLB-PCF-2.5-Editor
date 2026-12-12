@@ -28,7 +28,8 @@ self.onmessage=({data:m})=>{
    else if(m.type==='parse')result=parseProject(m.text);
    else if(m.type==='serialize')result=serializeProject(m.project,m.options);
    else throw Error('Unknown project task');
-   self.postMessage({id:m.id,result});
+   const bytes=m.readOnly&&m.type==='load'&&result?.project?.model?.reference?.bytes;
+   self.postMessage({id:m.id,result},bytes instanceof ArrayBuffer?[bytes]:[]);
   }catch(e){self.postMessage({id:m.id,error:String(e.message||e)});}
  };
  tail=tail.then(run,run);

@@ -7,14 +7,14 @@
 | PR | [#36](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/pull/36) |
 | Branch | feat/aa3-3d-edit-port |
 | Base | 3f52f710d32ba9e997030a404fde37b298f2e439 |
-| Current HEAD | R27-F production start; parent 4777aea172480b29f5be3ede6cb2d1280c9379df; exact commit from PR metadata |
+| Current HEAD | R27-FB production; parent 7287adca1bba024161291ad6123b7111bf1286f8; exact commit from PR metadata |
 | PR status | Draft, open, unmerged |
 | Current stage | Stage 2 – PR created; integrated verification |
 | Last completed stage | Initial production coding |
-| Engineering status | R27-F production start; prior 27/27 connected and 20 ASIM edits; recovery and performance defects remain |
-| Exact next action | Inspect exact-head raw browser/recovery phases and source tests; continue physical reroute and independent export comparison |
+| Engineering status | R27-FB catalogue reroute/recovery/publication implemented; prior Linux passed; Windows and exact candidate pending |
+| Exact next action | Read exact Windows recovery phase, physical reroute tests; complete independent export, spatial clearance and interaction |
 
-Handover in 60 seconds: R27-F start: recovery read phase messages and concurrent metadata-dependent asset reads in one snapshot; source catalogue multi-corner takeout assessment (12 source cases added); stationary/snap-zero gesture protection; drawing-buffer resolution updates and repeated hover no-op; keyboard context menu. R27-E raw Windows 27/27 connected, 20 distinct edited ASIM spans, project reopen and UXML download, 50k p95 131.1ms/full activation948.2ms/click-to-observed554.1ms/edit149.5ms; later recovery timeout 10042ms and UXML toolbar50k failure. No new performance, recovery or browser pass claimed. Highest risk: recovery and frame cadence. Continue physical reroute integration and controlled performance; draft only.
+Handover in 60 seconds: R27-FB: physical catalogue elbow selection wired into authoritative span replacement; exact tangent ports, shared takeout, stable command IDs and fixed endpoints; host station trimming uses existing remap. Snap-zero draft handling, mixed-vertex page availability index, desktop panel restoration. Recovery avoids unnecessary asset-free copies and replay before oldest compact history entry; binary GLB reads transfer owned bytes. Prior Linux R27-F source takeout test passed; Windows pending at start. No new browser/recovery/performance results claimed. Six source-backed physical route cases added. Remaining: independent ASIM export/recovery, physical families and clearance, 300 profiled operations, actual pointer/history and layout matrix.
 
 ## 1. Mission and Engineering Intent
 Live 2D/3D geometry in both workspaces; edits use source command history. Preserve native entity identity, OCS/WCS, unit and topology. Reuse AA3 keyboard helpers and adapted six-axis/plane interaction; no solver or AA3 qualification subsystem. No duplicate mutable geometry authority.
@@ -214,3 +214,8 @@ Production 668e9c03ad4feda9833245025ed86f44b232fdd2 on draft PR36. R27-B complet
 R27-F start: recovery read phase messages and concurrent metadata-dependent asset reads in one snapshot; source catalogue multi-corner takeout assessment (12 source cases added); stationary/snap-zero gesture protection; drawing-buffer resolution updates and repeated hover no-op; keyboard context menu. R27-E raw Windows 27/27 connected, 20 distinct edited ASIM spans, project reopen and UXML download, 50k p95 131.1ms/full activation948.2ms/click-to-observed554.1ms/edit149.5ms; later recovery timeout 10042ms and UXML toolbar50k failure. No new performance, recovery or browser pass claimed.
 MCDA F1 90, F3 87, F2 79, F4 75, F5 56; six weighting scenarios support F1/F3 together. Targets: 279 identities/139 supports/4 states and independent UXML; 300 operations 10k/25k/50k p95<=33ms; 30 connected edits across 5 families and 12 takeout/clearance cases; 30 graphical/100 undo redo; 4 sizes/3 themes/20 nav. Per-package 5+2 incomplete. No merge, no independent reviewer appointment.
 Raw prior evidence https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48977413395/job/150641969066
+
+
+## R27-FB integrated production
+R27-FB: physical catalogue elbow selection wired into authoritative span replacement; exact tangent ports, shared takeout, stable command IDs and fixed endpoints; host station trimming uses existing remap. Snap-zero draft handling, mixed-vertex page availability index, desktop panel restoration. Recovery avoids unnecessary asset-free copies and replay before oldest compact history entry; binary GLB reads transfer owned bytes. Prior Linux R27-F source takeout test passed; Windows pending at start. No new browser/recovery/performance results claimed. Six source-backed physical route cases added. Remaining: independent ASIM export/recovery, physical families and clearance, 300 profiled operations, actual pointer/history and layout matrix.
+No merge; per-package 5+2 not yet fully executed. Highest risks: recovery timeout cause, 50k presentation cadence, physical clearance.

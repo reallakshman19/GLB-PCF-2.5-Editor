@@ -26,7 +26,7 @@ const info=p=>({compId:p.sourceEntityId,sourceEntityId:p.sourceEntityId,primitiv
 export class CadNativeLinePages {
  constructor(rows,theme,capacity=CAPACITY){
   this.capacity=capacity;
-  this.theme=theme;this.root=new THREE.Group();this.root.name='cad-scene-root';this.pages=new Set();this.available=new Set();this.entries=new Map();this.bySource=new Map();this.byMesh=new WeakMap();this.dirty=new Set();this.selected=new Set();this.hover=null;this.rayIndex=new EngineeringPageRayIndex();this.material=new THREE.LineBasicMaterial({vertexColors:true});this.colorScratch=new THREE.Color();
+  this.theme=theme;this.root=new THREE.Group();this.root.name='cad-scene-root';this.pages=new Set();this.available=new Set();this.availableByVertices=new Map();this.entries=new Map();this.bySource=new Map();this.byMesh=new WeakMap();this.dirty=new Set();this.selected=new Set();this.hover=null;this.rayIndex=new EngineeringPageRayIndex();this.material=new THREE.LineBasicMaterial({vertexColors:true});this.colorScratch=new THREE.Color();
   this.publicationStats={full:1,sparse:0,lastTouched:rows.length};
   // Newly allocated GPU buffers upload once in full on first use. Do not
   // create thousands of redundant update versions/ranges during construction.
@@ -34,12 +34,13 @@ export class CadNativeLinePages {
   for(const page of this.pages){this.ranges(page);page.mesh.geometry.getAttribute('position').needsUpdate=true;page.mesh.geometry.getAttribute('color').needsUpdate=true;}
   this.flushBounds();
  }
+ markAvailable(page,available){let group=this.availableByVertices.get(page.vertices);if(available){if(!group)this.availableByVertices.set(page.vertices,group=new Set());group.add(page);this.available.add(page);}else{group?.delete(page);if(group?.size===0)this.availableByVertices.delete(page.vertices);this.available.delete(page);}}
  makePage(p){
-  const n=vertices(p);for(const page of this.available)if(page.vertices===n&&fitsCadPage(p,page.origin))return page;
+  const n=vertices(p);for(const page of this.availableByVertices.get(n)||[])if(fitsCadPage(p,page.origin))return page;
   const first=points(p)[0],origin=new THREE.Vector3(first.x,first.y,first.z??0),capacity=Math.max(1,Math.min(this.capacity,Math.floor(8192/n)));
   const g=new THREE.BufferGeometry();g.setAttribute('position',attribute(capacity*n));g.setAttribute('color',attribute(capacity*n));g.setDrawRange(0,0);
   const mesh=new THREE.LineSegments(g,this.material);mesh.position.copy(origin);mesh.updateMatrix();mesh.matrixAutoUpdate=false;mesh.userData.cadLinePage=true;this.root.add(mesh);
-  const page={origin,mesh,items:[],vertices:n,capacity};this.byMesh.set(mesh,page);this.pages.add(page);this.available.add(page);return page;
+  const page={origin,mesh,items:[],vertices:n,capacity};this.byMesh.set(mesh,page);this.pages.add(page);this.markAvailable(page,true);return page;
  }
  sourceAdd(e){const id=e.prim.sourceEntityId;let set=this.bySource.get(id);if(!set)this.bySource.set(id,set=new Set());set.add(e);}
  sourceRemove(e){const id=e.prim.sourceEntityId,set=this.bySource.get(id);set?.delete(e);if(!set?.size)this.bySource.delete(id);}
@@ -49,12 +50,12 @@ export class CadNativeLinePages {
   for(let j=0;j<pts.length-1;j++)for(let k=0;k<2;k++){const p=pts[j+k];a.setXYZ(i+j*2+k,p.x-origin.x,p.y-origin.y,(p.z??0)-origin.z);}if(!this.initializing)upload(a,i*3,e.page.vertices*3);this.color(e);this.dirty.add(e.page);
  }
  ranges(page){page.mesh.geometry.setDrawRange(0,page.items.length*page.vertices);}
- add(p){const page=this.makePage(p),e={prim:p,comp:info(p),page,slot:page.items.length};page.items.push(e);this.entries.set(p.id,e);this.sourceAdd(e);if(page.items.length===page.capacity)this.available.delete(page);if(!this.initializing)this.ranges(page);this.write(e);}
+ add(p){const page=this.makePage(p),e={prim:p,comp:info(p),page,slot:page.items.length};page.items.push(e);this.entries.set(p.id,e);this.sourceAdd(e);if(page.items.length===page.capacity)this.markAvailable(page,false);if(!this.initializing)this.ranges(page);this.write(e);}
  remove(id){
   const e=this.entries.get(id);if(!e)return;this.entries.delete(id);this.sourceRemove(e);const page=e.page,last=page.items.pop();
   if(last!==e){page.items[e.slot]=last;last.slot=e.slot;this.write(last);}
-  if(!page.items.length){this.root.remove(page.mesh);page.mesh.geometry.dispose();this.pages.delete(page);this.available.delete(page);this.dirty.delete(page);this.rayIndex.delete(page);this.byMesh.delete(page.mesh);}
-  else{this.available.add(page);this.ranges(page);this.dirty.add(page);}
+  if(!page.items.length){this.root.remove(page.mesh);page.mesh.geometry.dispose();this.pages.delete(page);this.markAvailable(page,false);this.dirty.delete(page);this.rayIndex.delete(page);this.byMesh.delete(page.mesh);}
+  else{this.markAvailable(page,true);this.ranges(page);this.dirty.add(page);}
  }
  reconcile(rows){
   this.publicationStats.full++;this.publicationStats.lastTouched=rows.length;
@@ -82,5 +83,5 @@ export class CadNativeLinePages {
  hit(intersection){const page=this.byMesh.get(intersection.object),i=intersection.index;if(!page||!Number.isInteger(i))return null;const e=page.items[Math.floor(i/page.vertices)];return e?{comp:e.comp,mesh:{cadBatchEntityId:e.prim.sourceEntityId,userData:e.comp}}:null;}
  select(ids){const previous=this.selected;this.selected=new Set(ids.filter(id=>this.bySource.has(id)));for(const id of changedSelection(previous,this.selected))for(const e of this.bySource.get(id)||[])this.color(e);return this.selected.size;}
  setHover(id){const old=this.hover;this.hover=this.bySource.has(id)?id:null;if(old===this.hover)return this.hover?1:0;for(const key of new Set([old,this.hover]))for(const e of this.bySource.get(key)||[])this.color(e);return this.hover?1:0;}
- clear(){for(const p of this.pages){this.root.remove(p.mesh);p.mesh.geometry.dispose();}this.material.dispose();this.root.removeFromParent();this.rayIndex.clear();this.pages.clear();this.available.clear();this.entries.clear();this.bySource.clear();this.dirty.clear();this.selected.clear();this.hover=null;}
+ clear(){for(const p of this.pages){this.root.remove(p.mesh);p.mesh.geometry.dispose();}this.material.dispose();this.root.removeFromParent();this.rayIndex.clear();this.pages.clear();this.available.clear();this.availableByVertices.clear();this.entries.clear();this.bySource.clear();this.dirty.clear();this.selected.clear();this.hover=null;}
 }

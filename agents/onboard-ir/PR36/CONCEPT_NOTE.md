@@ -49,3 +49,5 @@ R25 independent scope: recover and author actual pinned WN rows, explicit bolt c
 
 ## R27 — professional drafting and reliable engineering exchange
 Independent workspace, original main DXF canvas undisturbed, shared source geometry and history. Evaluate source-backed physical routing, compatible elbow takeout, clearances, fixed endpoints, supports, independent original/edited/undo/reimport states, source identity, actual navigation and precision editing. Four sizes, three themes, 10k/25k/50k p95<=33ms and warm activation<=500ms controlled; 30 graphical and 30 connected modifications across five physical families, 20 source edits, 100 history cycles. Derive five critical and two general falsifiers per work package. Producer evidence belongs only to Stage 2.
+
+Independent R27-FB scope: evaluate selected catalogue elbow tangencies and stable identities in edited spans; support stations and unresolved source warnings; undo/redo and portable/external recovery, responsive desktop panel state, sparse rendering. Do not use producer measurements in Stage 1.

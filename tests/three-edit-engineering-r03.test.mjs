@@ -163,3 +163,25 @@ test('R27-F actual source elbow takeout prevents adjacent bends consuming the sa
  }
  assert.equal(catalogueRouteTakeouts(pipe,[p(0,0,0),p(4*t,0,0),p(4*t,4*t,0)],{}).chosen.size,0);
 });
+
+import {createProject,parseProject,serializeProject} from '../core/engineering/project-format.js';
+test('R27-FB source physical reroute with exact tangencies, fixed endpoints and history',async()=>{
+ const match=(q,r)=>q.component==='PIPE'&&q.size===r.size&&q.schedule&&q.odMm===r.odMm&&q.wallThicknessMm>0&&!(r.wallThicknessMm>0&&Math.abs(q.wallThicknessMm-r.wallThicknessMm)>1e-6);
+ const row=rows.find(r=>r.component==='ELBOW'&&r.angle===90&&r.centerToEnd>r.odMm/2&&r.odMm>0&&rows.some(q=>match(q,r)));assert.ok(row);
+ const pipe=rows.find(q=>match(q,row)),t=row.centerToEnd;
+ for(const axis of ['x','y','z'])for(const sign of [-1,1]){
+  const side=['x','y','z'].find(k=>k!==axis),a=p(0,0,0),b={...a,[axis]:12*t},c={...a,[axis]:4*t},d={...c,[side]:sign*4*t},g={...b,[side]:sign*4*t},e=createRouteEngine();
+  try{
+   const id=e.createPolyline([a,b],{size:pipe.size,schedule:pipe.schedule,odMm:pipe.odMm,wallThicknessMm:pipe.wallThicknessMm}),original=e.getRoutes()[0],before=e.getState().model;
+   const cmd=createCommand(CommandTypes.ROUTE_REPLACE_SPAN,{routeId:id,segmentId:original.segments[0].id,points:[c,d,g],catalogueElbows:{90:row}});
+   const preview=await e.previewSpanReplacement(cmd),next=preview.routes[0];assert.equal(e.getState().model,before);assert.equal(next.engineering.filter(x=>x.type==='ELBOW').length,3);
+   for(const node of original.nodes)assert.deepEqual(next.nodes.find(n=>n.id===node.id),node);
+   const index=new Map(next.nodes.map(n=>[n.id,n]));
+   for(const fitting of next.engineering){assert.equal(fitting.payload.catalogueRecordId,row.id);near(dist(index.get(fitting.ports.runIn),index.get(fitting.ports.center)),t);near(dist(index.get(fitting.ports.runOut),index.get(fitting.ports.center)),t);}
+   for(const span of next.segments)assert.ok(dist(index.get(span.from),index.get(span.to))>0);
+   await e.executePrepared([cmd]);assert.deepEqual(e.getRoutes()[0],next);const edited=e.getState().model;
+   const reopened=parseProject(serializeProject(createProject(e.getState()),{compact:true})).project;assert.deepEqual(reopened.model.routes,edited.routes);
+   await e.undoAsync();assert.deepEqual(e.getRoutes()[0],original);await e.redoAsync();assert.deepEqual(e.getRoutes()[0],next);
+  }finally{e.dispose();}
+ }
+});

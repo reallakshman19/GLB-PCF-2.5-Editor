@@ -14,7 +14,7 @@ export function catalogueRouteClassWarnings(row,template,angle){
  if(!template)return [];const rule=resolveCatalogueClassRule(template.values,{component:row.component,size:row.size,branchSize:row.branchSize,angle});return [...rule.warnings,...Object.entries(rule.fields).filter(([k,v])=>String(row[k]??'').toUpperCase()!==v).map(([k,v])=>row.component+' '+k+' differs from class '+template.id+' ('+v+'); explicit source retained')];
 }
 // Both ends of every straight span compete for the same physical length.
-const compatibleElbow=(row,chosen,angle)=>isPinnedCatalogueRow(chosen,'ELBOW')&&chosen.angle===angle&&chosen.size===row.size&&chosen.centerToEnd>0&&chosen.odMm>0&&Math.abs(chosen.odMm-row.odMm)<1e-6&&!(chosen.wallThicknessMm>0&&row.wallThicknessMm>0&&Math.abs(chosen.wallThicknessMm-row.wallThicknessMm)>1e-6);
+export const compatibleElbow=(row,chosen,angle)=>isPinnedCatalogueRow(chosen,'ELBOW')&&chosen.angle===angle&&String(chosen.size).replace(/^DN\s*/i,'')===String(row.size).replace(/^DN\s*/i,'')&&chosen.centerToEnd>0&&chosen.odMm>0&&Math.abs(chosen.odMm-row.odMm)<1e-6&&!(chosen.wallThicknessMm>0&&row.wallThicknessMm>0&&Math.abs(chosen.wallThicknessMm-row.wallThicknessMm)>1e-6);
 export function catalogueRouteTakeouts(row,points,elbows={}){
  const corners=catalogueRouteCorners(points),chosen=new Map(),conflicts=new Set(),warnings=[],spans=[];
  for(const c of corners){const elbow=elbows[c.angle];if(c.angle>1e-4&&compatibleElbow(row,elbow,c.angle))chosen.set(c.index,elbow);}
