@@ -14,6 +14,7 @@ export function resolveViewportEndpoints(model,component){
   [route,segment]=matches[0];
  }
  if(!segment)return null;
+ if(component.id?.startsWith('route:')&&component.id.includes(':seg:')&&component.id!=='route:'+route.id+':seg:'+segment.id)return null;
  const nodes=[segment.from,segment.to].map(id=>route.nodes.find(n=>n.id===id));
  return nodes.some(n=>!n)?null:{route,segment,nodes};
 }

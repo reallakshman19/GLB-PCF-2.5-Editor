@@ -1,4 +1,5 @@
 import {resolveViewportEndpoints} from '../../editor/viewport-endpoint-intent.js';
+import {uid} from '../../editor/route-engine-utils.js';
 import {createCommand,CommandTypes} from '../../editor/command-types.js';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 export function openThreeEditScopeEditor(host,component,engine,operation,{isCurrent,onPreview,onClear,onChange,onResult}){
@@ -20,14 +21,14 @@ export function openThreeEditScopeEditor(host,component,engine,operation,{isCurr
  if(operation==='copy'){
   root.append(el('p','Copies the connected network with new engineering identities and internal connections. Enter explicit displacement in mm.'));
   const fields=Object.fromEntries(['x','y','z'].map(k=>{const l=el('label','Δ'+k.toUpperCase()+' (mm) '),i=el('input');i.type='number';i.step='any';i.setAttribute('aria-label','Copy delta '+k.toUpperCase()+' mm');l.append(i);root.append(l);i.oninput=invalidate;return [k,i];}));
-  const command=()=>{const values=Object.fromEntries(Object.entries(fields).map(([k,i])=>[k,i.value.trim()?Number(i.value):NaN]));if(!Object.values(values).every(Number.isFinite)||!Math.hypot(...Object.values(values)))throw Error('Enter finite XYZ and nonzero displacement');return {type:'copyNetwork',routeId:context.route.id,dx:values.x,dy:values.y,dz:values.z};};
+  const command=()=>{const values=Object.fromEntries(Object.entries(fields).map(([k,i])=>[k,i.value.trim()?Number(i.value):NaN]));if(!Object.values(values).every(Number.isFinite)||!Math.hypot(...Object.values(values)))throw Error('Enter finite XYZ and nonzero displacement');return {type:'copyNetwork',copyId:uid('copy'),routeId:context.route.id,dx:values.x,dy:values.y,dz:values.z};};
   button('Preview copy',()=>run(async()=>{invalidate();const g=generation,c=command(),r=await engine.previewNetwork(c);if(!live()||g!==generation)return;prepared=c;onPreview(model,r,context.route.id);report(r.warnings?.length?'warning':'notice',['Copy preview: '+r.routes.length+' route(s)',...(r.warnings||[])].join('; '));}));
   button('Apply copy',()=>run(async()=>{const c=prepared||command(),g=generation,r=await engine.executeNetwork(c,{isCurrent:()=>live()&&g===generation});if(!r||engine.getState().model===model){report('warning','Copy not applied; inspect current selection and model');return;}report(r.warnings?.length?'warning':'notice',['Copied connected network',...(r.warnings||[])].join('; '));onChange();}));
  }else{
   const payload=context?{routeId:context.route.id,segmentId:context.segment.id}:attachment?{routeId:route.id,id:attachment.id,heal:false}:{id:inline.id};
   const type=context?CommandTypes.ROUTE_DELETE:attachment?CommandTypes.DELETE_PIPE_ATTACHMENT:CommandTypes.DELETE_COMPONENT;
-  root.append(el('p',context?'Remove selected span only; retain terminal nodes and attachments at last positions where host is removed.':attachment?'Remove selected fitting/assembly without stretching the adjacent pipes.':'Remove selected standalone component.'));
-  button('Apply deletion',()=>run(async()=>{const g=generation,c=createCommand(type,payload,{source:'3d-edit-scope'});const r=await engine.executeAsync(c,{isCurrent:()=>live()&&g===generation});if(!r||engine.getState().model===model){report('warning','Deletion not applied');return;}const warnings=engine.getState().diagnostics?.networkWarnings||[];report(warnings.length?'warning':'notice',['Deletion applied',...warnings].join('; '));onChange();}));
+  root.append(el('p',context?'Remove selected span only; detach obsolete port references, retain surviving fittings and support positions. Undo restores the whole transaction.':attachment?'Remove selected fitting/assembly without stretching the adjacent pipes.':'Remove selected standalone component.'));
+  button('Apply deletion',()=>run(async()=>{const g=generation,c=createCommand(type,payload,{source:'3d-edit-scope'});const r=context?await engine.executeNetwork({type:'deletePipeScope',...payload},{isCurrent:()=>live()&&g===generation}):await engine.executeAsync(c,{isCurrent:()=>live()&&g===generation});if(!r||engine.getState().model===model){report('warning','Deletion not applied');return;}const warnings=engine.getState().diagnostics?.networkWarnings||[];report(warnings.length?'warning':'notice',['Deletion applied',...warnings].join('; '));onChange();}));
  }
  button('Cancel',()=>{invalidate();root.remove();});root.append(status);host.append(root);
  return ()=>{invalidate();root.remove();};

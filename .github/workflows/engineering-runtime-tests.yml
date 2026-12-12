@@ -41,7 +41,7 @@ jobs:
 
       - name: 3D Edit connected endpoint observations
         continue-on-error: true
-        run: node --test tests/three-edit-engineering-r02.test.mjs tests/three-edit-engineering-r03.test.mjs tests/three-edit-gizmo-screen-pick.test.mjs
+        run: node --test tests/three-edit-engineering-r02.test.mjs tests/three-edit-engineering-r03.test.mjs tests/three-edit-gizmo-screen-pick.test.mjs tests/three-edit-command-plane.test.mjs
 
       - name: Independent DXF physical mesh roundtrip
         run: |

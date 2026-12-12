@@ -1,8 +1,8 @@
 import {transformLegacyFitting,fittingRefs} from './legacy-fitting-ports.js';
-const uid=prefix=>prefix+'-'+(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random());
+const randomId=prefix=>prefix+'-'+(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random());
 const pointKeys=['origin','point','ep1','ep2','cp','bp','supportCoord','center'];
 export function copyConnectedNetwork(capture){
- const {command,originals,components,connections}=capture,d={x:Number(command.dx),y:Number(command.dy),z:Number(command.dz)};
+ const {command,originals,components,connections}=capture;let sequence=0;const uid=command.copyId?prefix=>prefix+'-'+command.copyId+'-'+(++sequence):randomId;const d={x:Number(command.dx),y:Number(command.dy),z:Number(command.dz)};
  if(![d.x,d.y,d.z].every(Number.isFinite)||Math.hypot(d.x,d.y,d.z)===0)throw Error('Enter nonzero XYZ displacement for the copied network');
  const point=p=>p&&[p.x,p.y,p.z].every(Number.isFinite)?{...p,x:p.x+d.x,y:p.y+d.y,z:p.z+d.z}:p;
  const maps=new Map(originals.map(r=>[r.id,{id:uid('route'),nodes:new Map(),segments:new Map(),attachments:new Map()}]));

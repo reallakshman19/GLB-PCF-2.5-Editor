@@ -97,3 +97,28 @@ test('TopoFix D finite pipe envelope 30 analytic translation/orientation witness
  }
  const a={a:{x:0,y:0,z:0},b:{x:100,y:0,z:0},radius:10},b={a:{x:50,y:-50,z:0},b:{x:50,y:50,z:0},radius:10};assert.equal(finitePipeEnvelope(a,b).classification,'UNRESOLVED_NONPARALLEL_ENVELOPE');
 });
+
+import {resolveViewportEndpoints} from '../editor/viewport-endpoint-intent.js';
+test('R01 all 43 actual source pipes resolve exact editable identities',()=>{
+ const m=model(),projected=routeModelToComponents(m.routes,m.components,m.guides),byId=new Map(projected.map(c=>[c.id,c])),mapping=new Map(m.uxmlSource.projectionIds.map(([live,source])=>[source,live]));
+ const sourcePipes=m.uxmlSource.graph.document.sjsonInventory.rows.filter(r=>r.type==='PIPE');
+ assert.equal(sourcePipes.length,43);
+ for(const row of sourcePipes){const c=byId.get(mapping.get(row.id));assert.ok(c,row.id);const ctx=resolveViewportEndpoints(m,c);assert.ok(ctx,row.id);assert.equal(ctx.segment.uxmlSourceId,row.id);assert.deepEqual(resolveViewportEndpoints(m,{id:c.id}).nodes,ctx.nodes);}
+});
+test('R01 real ASIM copy has stable preview IDs, scoped delete removes obsolete links, undo restores source',async()=>{
+ model();const e=createRouteEngine();try{
+ e.replaceProject(h.project,{takeUxmlSourceOwnership:true});const before=e.getState().model;
+ const c=e.getDerivedComponents().find(c=>c.type==='PIPE'&&resolveViewportEndpoints(before,c));assert.ok(c);
+ const ctx=resolveViewportEndpoints(before,c),command={type:'copyNetwork',copyId:'r01-real-asim-copy',routeId:ctx.route.id,dx:2000,dy:0,dz:0};
+ const p=await e.previewNetwork(command);assert.ok(p.routes.length);assert.equal(e.getState().model,before);
+ const result=await e.executeNetwork(command);assert.deepEqual(result.routes.map(r=>r.id),p.routes.map(r=>r.id));assert.deepEqual(result.routes,p.routes);assert.ok(e.getRoutes().length>before.routes.length);
+ assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,before);
+ const deleteCommand={type:'deletePipeScope',routeId:ctx.route.id,segmentId:ctx.segment.id},d=await e.previewNetwork(deleteCommand);
+ assert.ok(d.removedRouteIds.includes(ctx.route.id));const oldRefs=before.connections.filter(l=>l.a.routeId===ctx.route.id||l.b.routeId===ctx.route.id);
+ await e.executeNetwork(deleteCommand);const after=e.getState().model;
+ assert.ok(!after.routes.some(r=>r.id===ctx.route.id));assert.ok(after.connections.every(l=>l.a.routeId!==ctx.route.id&&l.b.routeId!==ctx.route.id));assert.equal(after.connections.length,before.connections.length-oldRefs.length);
+ for(const v of after.components){assert.ok(Object.values(v.metadata?.portRefs||{}).every(r=>r?.routeId!==ctx.route.id));const old=before.components.find(x=>x.id===v.id);assert.deepEqual(v.geometry,old.geometry);}
+ assert.equal(after.uxmlSource.graph.document.sjsonInventory.rows.length,279);
+ assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,before);
+ }finally{e.dispose();}
+});
