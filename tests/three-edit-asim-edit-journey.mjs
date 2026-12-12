@@ -1,10 +1,10 @@
 // Shared test helper, using the real imported source route model. Select an
 // admissible source-derived endpoint extension; no dummy geometry or pipe spec.
-export async function findAsimEndpointEdit(engine,components){
+export async function findAsimEndpointEdit(engine,components,excluded=[]){
  const before=engine.getState().model,attempts=[];
  const connected=new Set((before.connections||[]).flatMap(c=>[c.a,c.b]).filter(Boolean).map(p=>p.routeId+'|'+p.nodeId));
  const candidates=[];
- for(const c of components){const a=c.attributes||{},r=before.routes.find(r=>r.id===a.ROUTE_ID),s=r?.segments.find(s=>s.id===a.SEGMENT_ID);if(c.type!=='PIPE'||!s)continue;
+ for(const c of components){const a=c.attributes||{},r=before.routes.find(r=>r.id===a.ROUTE_ID),s=r?.segments.find(s=>s.id===a.SEGMENT_ID);if(c.type!=='PIPE'||!s||excluded.includes(s.id))continue;
   const start=r.nodes.find(n=>n.id===s.from),end=r.nodes.find(n=>n.id===s.to);if(!start||!end)continue;
   const d={x:end.x-start.x,y:end.y-start.y,z:end.z-start.z},length=Math.hypot(d.x,d.y,d.z);if(length<250)continue;
   for(const [index,n,sign] of [[1,end,1],[0,start,-1]]){const point=Object.fromEntries(['x','y','z'].map(k=>[k,n[k]+sign*25*d[k]/length]));candidates.push({id:c.id,routeId:r.id,segmentId:s.id,nodeId:n.id,index,point,original:{x:n.x,y:n.y,z:n.z},connected:connected.has(r.id+'|'+n.id),length});}

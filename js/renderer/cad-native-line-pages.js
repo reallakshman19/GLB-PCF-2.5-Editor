@@ -74,7 +74,7 @@ export class CadNativeLinePages {
   this.flushBounds();this.publicationStats.sparse++;this.publicationStats.lastTouched=changes.length;return true;
  }
  flushBounds(){
-  for(const p of this.dirty){const g=p.mesh.geometry,a=g.getAttribute('position'),box=new THREE.Box3(),v=new THREE.Vector3();for(let i=0;i<p.items.length*p.vertices;i++)box.expandByPoint(v.fromBufferAttribute(a,i));g.boundingBox=box;g.boundingSphere=box.getBoundingSphere(new THREE.Sphere());this.rayIndex.set(p,box.clone().translate(p.origin));}
+  for(const p of this.dirty){const g=p.mesh.geometry,a=g.getAttribute('position').array,box=new THREE.Box3(),lo=box.min,hi=box.max,end=p.items.length*p.vertices*3;for(let i=0;i<end;i+=3){const x=a[i],y=a[i+1],z=a[i+2];if(x<lo.x)lo.x=x;if(y<lo.y)lo.y=y;if(z<lo.z)lo.z=z;if(x>hi.x)hi.x=x;if(y>hi.y)hi.y=y;if(z>hi.z)hi.z=z;}g.boundingBox=box;g.boundingSphere=box.getBoundingSphere(new THREE.Sphere());this.rayIndex.set(p,box.clone().translate(p.origin));}
   this.dirty.clear();
  }
  bounds(){this.flushBounds();return hasIdentityWorld(this.root)?this.rayIndex.bounds():null;}

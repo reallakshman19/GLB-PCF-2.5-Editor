@@ -211,6 +211,12 @@ export function createRouteEngine(options = {}) {
       if(getState().model!==state.model)throw Error('Model changed; preview current geometry again');
       return prepared;
     },
+    async previewSpanReplacement(command){
+      if(command.type!==CommandTypes.ROUTE_REPLACE_SPAN)throw Error('Preview requires a span replacement');
+      const state=getState(),capture=captureRouteCommand(state,[command]),prepared=await preparation.prepare(capture);
+      if(getState().model!==state.model)throw Error('Model changed; preview current span again');
+      return {routes:[prepared.route],warnings:prepared.warnings||[]};
+    },
     async previewFitting(command){
       if(![CommandTypes.INSERT_PIPE_ATTACHMENT,CommandTypes.REPLACE_PIPE_FITTING].includes(command.type))throw Error('Preview requires a fitting operation');
       const state=getState(),normalized=normalizeHostedInsertion(command),network=networkEditForCommands(state,[normalized]),capture=network?captureNetworkTransaction(state,network):captureRouteCommand(state,[normalized]),prepared=await preparation.prepare(capture),preparedRoute=network?(prepared.routes.find(r=>r.id===network.routeId)||capture.originals.find(r=>r.id===network.routeId)):prepared.route;
