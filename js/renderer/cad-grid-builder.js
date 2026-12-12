@@ -81,13 +81,15 @@ export class CadGridBuilder {
     const colors = THEME_GRID_COLORS[theme] || THEME_GRID_COLORS.NavisDark;
     const minorPts = [];
     const majorPts = [];
+    // CAD vertices are stored relative to grid origin, retaining small line spacing at distant WCS origins.
+    const origin = isCadMode ? new THREE.Vector3(x0,y0,0) : new THREE.Vector3();
 
     // Vertical grid lines (constant X)
     for (let x = x0; x <= x1; x += minorStep) {
       const isMajor = Math.abs(x % majorStep) < (minorStep * 0.1);
       const target = isMajor ? majorPts : minorPts;
       if (isCadMode) {
-        target.push(new THREE.Vector3(x, y0, 0), new THREE.Vector3(x, y1, 0));
+        target.push(new THREE.Vector3(x-x0, 0, 0), new THREE.Vector3(x-x0, y1-y0, 0));
       } else {
         const s = 0.001;
         target.push(new THREE.Vector3(y0 * s, 0, x * s), new THREE.Vector3(y1 * s, 0, x * s));
@@ -99,7 +101,7 @@ export class CadGridBuilder {
       const isMajor = Math.abs(y % majorStep) < (minorStep * 0.1);
       const target = isMajor ? majorPts : minorPts;
       if (isCadMode) {
-        target.push(new THREE.Vector3(x0, y, 0), new THREE.Vector3(x1, y, 0));
+        target.push(new THREE.Vector3(0, y-y0, 0), new THREE.Vector3(x1-x0, y-y0, 0));
       } else {
         const s = 0.001;
         target.push(new THREE.Vector3(y * s, 0, x0 * s), new THREE.Vector3(y * s, 0, x1 * s));
@@ -115,7 +117,7 @@ export class CadGridBuilder {
         depthWrite: false,
       });
       this._minorMesh = new THREE.LineSegments(minorGeom, minorMat);
-      this._minorMesh.renderOrder = -2;
+      this._minorMesh.position.copy(origin);this._minorMesh.renderOrder = -2;
       this.group.add(this._minorMesh);
     }
 
@@ -128,7 +130,7 @@ export class CadGridBuilder {
         depthWrite: false,
       });
       this._majorMesh = new THREE.LineSegments(majorGeom, majorMat);
-      this._majorMesh.renderOrder = -1;
+      this._majorMesh.position.copy(origin);this._majorMesh.renderOrder = -1;
       this.group.add(this._majorMesh);
     }
   }

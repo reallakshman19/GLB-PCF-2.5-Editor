@@ -64,7 +64,7 @@ export function reducerProfile(comp){
  const basis=fittingFrame(a,b,axis);if(!basis)return null;
  return {a,b,axis,outerA:od/2*.001,innerA:od/2*.001*ratio,outerB:small/2*.001,innerB:(small/2-wall)*.001,axialLength:dot(sub(b,a),basis.dir),eccentric};
 }
-export function reducerBuffers(comp,n){const r=reducerProfile(comp);return r?taperedWallBuffers(r.a,r.b,r.outerA,r.innerA,r.outerB,r.innerB,n,r.axis):null;
+export function reducerBuffers(comp,n){const r=reducerProfile(comp);if(!r)return null;const mesh=taperedWallBuffers(r.a,r.b,r.outerA,r.innerA,r.outerB,r.innerB,n,r.axis);if(mesh){let sources={};try{sources=JSON.parse(comp.attributes?.['CATALOGUE-FIELD-SOURCES']||'{}');}catch{}const mating=['wallThicknessMm','reducerSmallWallThicknessMm'].some(k=>sources[k]?.basis==='DESIGNER_SELECTED_MATCHING_PIPE_END_WALL');mesh.basis=mating?'Designer-selected mating-pipe end walls; tapered representation, not certified reducer manufacturing geometry':'Source-dimensioned tapered reducer wall';}return mesh;
 }
 // One physical section definition for body, jacket and quantity calculations.
 export function valveBodyProfile(comp){

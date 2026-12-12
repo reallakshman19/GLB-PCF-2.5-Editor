@@ -51,3 +51,21 @@ test('R22 actual reducer end records expose exact selectable source walls with p
  assert.ok(cases.length>0,'Actual pinned catalogue contains no selectable end-wall candidates');console.log('R22_REDUCER_END_SOURCES '+JSON.stringify({count:cases.length,samples:cases.slice(0,5)}));
 });
 test('R22 real catalogue physical field trace inventory',()=>{const fields=['flangeHubBaseOdMm','flangeHubEndOdMm','flangeHubLengthMm','flangeBoltHoleMm','flangeBoreMm','branchWallThicknessMm','valveBodyOdMm','valveBodyLengthMm','valveEndOdMm','valveEndLengthMm','supportPlateLengthMm','supportPlateWidthMm','supportPlateThicknessMm'];const inventory={};for(const row of rows)for(const key of fields)if(row[key]!=null){const trace=row.fieldSources?.[key];assert.ok(trace?.source&&trace.recordId===row.id&&trace.sourceValue===row[key],row.id+' '+key);inventory[key]=(inventory[key]||0)+1;}console.log('R22_PHYSICAL_SOURCE_INVENTORY '+JSON.stringify(inventory));});
+
+import {reducerBuffers} from '../geometry/annular-wall-kernel.js';
+for(const axis of ['x','y','z'])test('R23 pinned reducer selected mating-end physical geometry '+axis,async()=>{
+ const pipes=rows.filter(r=>r.component==='PIPE'),conflict=id=>library.hasConflict(id);
+ let selected=null,host=null;
+ for(const r of rows.filter(r=>r.component==='REDUCER'&&r.subtype==='CONCENTRIC'&&r.length>0)){
+  const a=reducerEndCandidates(r,'inlet',pipes,conflict)[0],b=reducerEndCandidates(r,'outlet',pipes,conflict)[0];if(!a||!b)continue;
+  const chosen=selectReducerEndWall(selectReducerEndWall(r,'inlet',a,pipes,conflict),'outlet',b,pipes,conflict);
+  if(chosen.odMm>chosen.reducerSmallOdMm&&chosen.wallThicknessMm>0&&chosen.reducerSmallWallThicknessMm>0){selected=chosen;host=a;break;}
+ }
+ assert.ok(selected,'No complete compatible pinned reducer end pair found');const point=n=>({...p(0,0,0),[axis]:n}),e=createRouteEngine();
+ try{const id=e.createPolyline([point(0),point(6000)],{size:host.size,schedule:host.schedule,odMm:host.odMm,wallThicknessMm:host.wallThicknessMm}),r=e.getRoutes()[0],before=e.getState().model,cmd=createCommand(CommandTypes.INSERT_PIPE_ATTACHMENT,{...catalogueOccurrencePayload(selected),routeId:id,segmentId:r.segments[0].id,stationMm:2500,point:point(2500),id:'physical-reducer'});
+ const preview=await e.previewFitting(cmd);assert.equal(e.getState().model,before);await e.executePrepared([cmd]);const c=e.getDerivedComponents().find(c=>c.id==='physical-reducer');assert.ok(c);assert.deepEqual(c.geometry,preview.geometry);near(c.geometry.odMm,selected.odMm);near(c.geometry.reducerSmallOdMm,selected.reducerSmallOdMm);near(c.geometry.wallThicknessMm,selected.wallThicknessMm);near(c.geometry.reducerSmallWallThicknessMm,selected.reducerSmallWallThicknessMm);near(dist(c.geometry.ep1,c.geometry.ep2),selected.length);
+ const mesh=reducerBuffers(c,64);assert.ok(mesh&&mesh.positions.length&&mesh.indices.length);assert.ok(mesh.positions.every(Number.isFinite));assert.ok(mesh.indices.every(i=>i<mesh.positions.length/3));const source=JSON.parse(c.attributes['CATALOGUE-FIELD-SOURCES']);for(const k of ['wallThicknessMm','reducerSmallWallThicknessMm'])assert.deepEqual(source[k],selected.fieldSources[k]);assert.equal(c.attributes['CATALOGUE-RECORD-ID'],selected.id);
+ const edited=e.getState().model;assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,before);assert.equal(await e.redoAsync(),true);assert.deepEqual(e.getState().model,edited);
+ console.log('R23_PHYSICAL_REDUCER '+JSON.stringify({axis,record:selected.id,large:selected.fieldSources.wallThicknessMm,small:selected.fieldSources.reducerSmallWallThicknessMm,basis:mesh.basis,vertices:mesh.positions.length/3,triangles:mesh.indices.length/3}));
+ }finally{e.dispose();}
+});
