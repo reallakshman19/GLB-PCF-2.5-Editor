@@ -28,7 +28,7 @@ export class StatelessEngineeringPool{
  retire(s){clearTimeout(s.idleTimer);s.worker.terminate();this.slots.delete(s);}
  createSlot(){
   const worker=this.factory(),s={worker,job:null,idleTimer:null};this.slots.add(s);
-  worker.onmessage=({data:m})=>{if(s.job?.id===m.id)this.finish(s,m.error?Error(m.error):null,m.result,false,m.timing);};
+  worker.onmessage=({data:m})=>{const job=s.job;if(!job||job.id!==m.id)return;if(m.progress){job.lastPhase=m.progress.phase;try{job.options.onProgress?.(m.progress);}catch{}return;}this.finish(s,m.error?Error(m.error):null,m.result,false,m.timing);};
   worker.onerror=e=>this.finish(s,this.transportError(e.message||'Engineering stateless worker failed'),null,true);
   worker.onmessageerror=()=>this.finish(s,this.transportError('Engineering stateless message failed'),null,true);
   return s;
@@ -43,7 +43,7 @@ export class StatelessEngineeringPool{
     let s;
     try{
      s=[...this.slots].find(x=>!x.job)||this.createSlot();clearTimeout(s.idleTimer);s.job=job;job.release=release;job.dispatchedAt=performance.now();
-     job.timer=setTimeout(()=>this.finish(s,this.transportError('Engineering stateless worker timed out ('+this.service+' / '+job.type+'; elapsed '+Math.round(performance.now()-job.dispatchedAt)+' ms)'),null,true),job.options.timeoutMs??this.settings?.get()?.[this.timeoutKey]??this.timeoutMs);
+     job.timer=setTimeout(()=>this.finish(s,this.transportError('Engineering stateless worker timed out ('+this.service+' / '+job.type+'; elapsed '+Math.round(performance.now()-job.dispatchedAt)+' ms'+(job.lastPhase?'; phase '+job.lastPhase:'')+')'),null,true),job.options.timeoutMs??this.settings?.get()?.[this.timeoutKey]??this.timeoutMs);
      const posting=performance.now();s.worker.postMessage({...job.payload,type:job.type,id:job.id},job.transfer);job.postMs=performance.now()-posting;
     }catch(e){if(s?.job===job)this.finish(s,this.transportError(e.message),null,true);else{release();this.detach(job);job.reject(e);this.pump();}}
    };

@@ -150,3 +150,16 @@ test('explicit orthogonal WCS orders preserve endpoints and entered waypoints in
  }
  assert.throws(()=>expandOrthogonalWaypoints(a,b,[w],'XXZ'));assert.throws(()=>expandOrthogonalWaypoints(a,b,[{...w,x:NaN}],'XYZ'));
 });
+
+import {catalogueRouteTakeouts} from '../core/engineering/catalogue-route-plan.js';
+test('R27-F actual source elbow takeout prevents adjacent bends consuming the same straight pipe',()=>{
+ const match=(q,r)=>q.component==='PIPE'&&q.size===r.size&&q.schedule&&q.odMm===r.odMm&&q.wallThicknessMm>0&&!(r.wallThicknessMm>0&&Math.abs(q.wallThicknessMm-r.wallThicknessMm)>1e-6);
+ const elbow=rows.find(r=>r.component==='ELBOW'&&r.angle===90&&r.centerToEnd>0&&r.odMm>0&&rows.some(q=>match(q,r)));assert.ok(elbow);const pipe=rows.find(q=>match(q,elbow)),t=elbow.centerToEnd;
+ for(const axis of ['x','y','z'])for(const middle of [t,2*t,3*t,4*t]){
+  const axes=[axis,...['x','y','z'].filter(k=>k!==axis)],a=p(0,0,0),b={...a,[axes[0]]:4*t},c={...b,[axes[1]]:middle},d={...c,[axes[0]]:8*t},points=[a,b,c,d],original=structuredClone(points);
+  const result=catalogueRouteTakeouts(pipe,points,{90:elbow}),plan=catalogueRouteCommands(pipe,points,{90:elbow});
+  near(result.spans[1].required,2*t);near(result.spans[1].available,middle-2*t);assert.deepEqual(points,original);assert.equal(result.conflicts.size,middle<=2*t?2:0);
+  for(const cmd of plan.commands.slice(1)){assert.equal(cmd.payload.bend.source?.id,middle<=2*t?undefined:elbow.id);if(middle<=2*t)assert.match(cmd.payload.bend.sourceWarning,/takeout/);}
+ }
+ assert.equal(catalogueRouteTakeouts(pipe,[p(0,0,0),p(4*t,0,0),p(4*t,4*t,0)],{}).chosen.size,0);
+});

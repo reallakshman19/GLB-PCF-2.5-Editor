@@ -7,14 +7,14 @@
 | PR | [#36](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/pull/36) |
 | Branch | feat/aa3-3d-edit-port |
 | Base | 3f52f710d32ba9e997030a404fde37b298f2e439 |
-| Current HEAD | R27-E production; parent 51fb9db4b0223da473a2167b7726cf47e62afe9e; exact commit from PR metadata |
+| Current HEAD | R27-F production start; parent 4777aea172480b29f5be3ede6cb2d1280c9379df; exact commit from PR metadata |
 | PR status | Draft, open, unmerged |
 | Current stage | Stage 2 – PR created; integrated verification |
 | Last completed stage | Initial production coding |
-| Engineering status | R27-B near performance targets; orthogonal routing and continuous ring gestures implemented; ASIM span identity corrected |
-| Exact next action | Inspect R27-C/D/E raw evidence; repair actual ring/routing/ASIM failures and complete catalogue-aware clearance |
+| Engineering status | R27-F production start; prior 27/27 connected and 20 ASIM edits; recovery and performance defects remain |
+| Exact next action | Inspect exact-head raw browser/recovery phases and source tests; continue physical reroute and independent export comparison |
 
-Handover in 60 seconds: R27-A all XYZ drags and 19 connected journeys passed, R27-B Linux1198/1198. R27-D ring/waypoint controls, stable topology IDs, opt-in navigation resolution and themes, actual ring and identity tests. Risks full activation/frame latency, edited ASIM workflow, physical continuity. Next actual browser evidence and production fixes, retain draft.
+Handover in 60 seconds: R27-F start: recovery read phase messages and concurrent metadata-dependent asset reads in one snapshot; source catalogue multi-corner takeout assessment (12 source cases added); stationary/snap-zero gesture protection; drawing-buffer resolution updates and repeated hover no-op; keyboard context menu. R27-E raw Windows 27/27 connected, 20 distinct edited ASIM spans, project reopen and UXML download, 50k p95 131.1ms/full activation948.2ms/click-to-observed554.1ms/edit149.5ms; later recovery timeout 10042ms and UXML toolbar50k failure. No new performance, recovery or browser pass claimed. Highest risk: recovery and frame cadence. Continue physical reroute integration and controlled performance; draft only.
 
 ## 1. Mission and Engineering Intent
 Live 2D/3D geometry in both workspaces; edits use source command history. Preserve native entity identity, OCS/WCS, unit and topology. Reuse AA3 keyboard helpers and adapted six-axis/plane interaction; no solver or AA3 qualification subsystem. No duplicate mutable geometry authority.
@@ -34,9 +34,19 @@ Live 2D/3D geometry in both workspaces; edits use source command history. Preser
 | 3DE-19 connected component families | P0 | IN_PROGRESS | 2 | Source dimensions used; matrix and 21 cases pending |
 | 3DE-20 incremental rendering | P1 | IMPLEMENTED | 2 | Three pure reconciliation tests pass, 10k browser comparison pending |
 
+| R27-F1 recovery | P0 | IN_PROGRESS | 2 | Read phases/snapshot scheduling; real recovery pending |
+| R27-F3 renderer | P0 | IN_PROGRESS | 2 | Buffer/hover changes; measurement pending |
+| R27-F2 routing | P0 | IN_PROGRESS | 2 | Combined takeout implemented; reroute integration pending |
+| R27-F4 graphical | P1 | IN_PROGRESS | 2 | Stationary/snap-zero protection; browser pending |
+| R27-F5 workspace | P2 | IN_PROGRESS | 2 | Keyboard context menu; viewport inspection pending |
+
 ## 3. Engineering Item Register
 | ID | Type | Priority | Status | Summary | Current PR? |
 |---|---|---|---|---|---|
+| ISS-027 | Defect | P0 | INVESTIGATING | Recovery read timeout in job 150641969066 | yes |
+| RISK-027 | Risk | P0 | INVESTIGATING | 50k p95 131.1ms; uncontrolled conditions | yes |
+| IMP-027 | Improvement | P0 | IN_PROGRESS | Adjacent source elbow takeout | yes |
+| IMP-028 | Improvement | P1 | IN_PROGRESS | Stationary click and keyboard menu | yes |
 | DEC-001 | Design | P0 | ACCEPTED | Shared viewport, destination source ownership | yes |
 | RISK-001 | Risk | P0 | INVESTIGATING | Native arbitrary-axis entity and save representation | yes |
 | RISK-002 | Risk | P0 | INVESTIGATING | Connected authoring parity and topology after edits | yes |
@@ -198,3 +208,9 @@ R27-B Windows raw150633905213: 50k p95 frame42.8ms, CPU3.4ms, edit89.7178ms/hist
 
 ## R27-E checkpoint — 12 December 2026
 Production 668e9c03ad4feda9833245025ed86f44b232fdd2 on draft PR36. R27-B completed Windows150633905213 raw: 50k p95 frame42.8ms, CPU3.4ms, edit89.7178ms, history48.2ms, full activation544.9863ms vs internal85.1ms, 52 draw calls. Actual unedited ASIM project reopened 86 routes and279 inventory; later resource comparison main824 to0 failed, exit1 notwithstanding successful workflow summary; nine UXML journeys passed. R27-C Linux150637010528 1198/1198 recorded pass. R27-D raw pending. Production: six selectable WCS orthogonal axis orders, fixed endpoints and entered points, no implicit bend size or clearance; continuous accumulated ring angle and no-motion release handling; unresolved station markers and explicit warnings; restore original viewport theme and preserve CSS size on adaptive resolution. Fixed source-span candidate key to route+segment ID (many share source), no arbitrary 16-candidate truncation; resource comparison after both canvases actually present nonzero geometry following reload, retain equality check; instrument click-to-observed frame separately. Six numerical orders and actual orthogonal UI case added; new CI pending. No automatic obstacle avoidance/fabrication geometry, controlled new performance improvement, actual ring/20-edited-ASIM or 30 connected across5 families claimed. Next R27-F: (1) complete actual four sizes/three themes/20 nav and workspace defects; (2) actual 30 graphical edits including ring/orthogonal waypoint placement; (3) measured 10k/25k/50k p95<=33ms warm<=500ms, exact picking; (4) source-backed bend/clearance advisory and five-family 30 connected changes incl support/port preservation; (5) ASIM279 identities/139 supports/20 distinct route-qualified edits and actual project/export independent comparison. Full 5+2 per task incomplete. No mocks/new gates/merge or reviewer appointment. Owner requires concept/Stage1/Stage2 links at end of every checkpoint. Raw https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48974884614/job/150633905213 and https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48975852329/job/150637010528 .
+
+
+## R27-F production start — MCDA-reconciled
+R27-F start: recovery read phase messages and concurrent metadata-dependent asset reads in one snapshot; source catalogue multi-corner takeout assessment (12 source cases added); stationary/snap-zero gesture protection; drawing-buffer resolution updates and repeated hover no-op; keyboard context menu. R27-E raw Windows 27/27 connected, 20 distinct edited ASIM spans, project reopen and UXML download, 50k p95 131.1ms/full activation948.2ms/click-to-observed554.1ms/edit149.5ms; later recovery timeout 10042ms and UXML toolbar50k failure. No new performance, recovery or browser pass claimed.
+MCDA F1 90, F3 87, F2 79, F4 75, F5 56; six weighting scenarios support F1/F3 together. Targets: 279 identities/139 supports/4 states and independent UXML; 300 operations 10k/25k/50k p95<=33ms; 30 connected edits across 5 families and 12 takeout/clearance cases; 30 graphical/100 undo redo; 4 sizes/3 themes/20 nav. Per-package 5+2 incomplete. No merge, no independent reviewer appointment.
+Raw prior evidence https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48977413395/job/150641969066

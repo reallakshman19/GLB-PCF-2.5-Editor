@@ -70,11 +70,15 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
   function move(ev){
     if(!drag||drag.id!==ev.pointerId)return;mark(ev);if(drag.document!==session.document||drag.revision!==session.document?.revision){release();onCancel();return;}if(!context(ev))return;
     const hit=ray.ray.intersectPlane(drag.plane,new T.Vector3());if(!hit)return;
-    const mode=drag.mode;if(mode[0]==='R'){const a=drag.lastRotationVector||drag.start.clone().sub(drag.anchor),b=hit.clone().sub(drag.anchor);if(a.lengthSq()>1e-16&&b.lengthSq()>1e-16){const radians=Math.atan2(axes[mode[1]].dot(a.clone().cross(b)),a.dot(b));drag.rotationRadians+=radians;drag.lastRotationVector=b;if(Math.abs(radians)>1e-10)drag.moved=true;onRotation?.(mode[1],drag.rotationRadians*180/Math.PI,drag.anchor);}return;}
+    const mode=drag.mode;if(mode[0]==='R'){const a=drag.lastRotationVector||drag.start.clone().sub(drag.anchor),b=hit.clone().sub(drag.anchor);if(a.lengthSq()>1e-16&&b.lengthSq()>1e-16){const radians=Math.atan2(axes[mode[1]].dot(a.clone().cross(b)),a.dot(b));drag.rotationRadians+=radians;drag.lastRotationVector=b;if(Math.abs(radians)<=1e-10)return;drag.moved=true;onRotation?.(mode[1],drag.rotationRadians*180/Math.PI,drag.anchor);}return;}
     const d=hit.sub(drag.start);
     if(mode.length===1)d.copy(axes[mode].clone().multiplyScalar(d.dot(axes[mode])));
-    if(d.lengthSq()>1e-20)drag.moved=true;const result=resolveSnap?.(d,drag);drag.activeId=result?.candidate?.id??null;
-    onDelta(result?.delta??{x:d.x,y:d.y,z:d.z},mode,result?.candidate??null);
+    // A stationary click must not resolve a snap or invalidate an existing draft.
+    if(!drag.moved&&d.lengthSq()<=1e-20)return;
+    const result=resolveSnap?.(d,drag),delta=result?.delta??{x:d.x,y:d.y,z:d.z},changed=delta.x*delta.x+delta.y*delta.y+delta.z*delta.z>1e-20;
+    if(!drag.moved&&!changed)return;
+    drag.moved=changed;drag.activeId=result?.candidate?.id??null;
+    onDelta(delta,mode,result?.candidate??null);
   }
   function up(ev){if(!drag||drag.id!==ev.pointerId)return;move(ev);const completed=drag?.moved;release();if(completed)onDragEnd?.();}
   function cancel(ev){if(!drag||drag.id!==ev.pointerId)return;mark(ev);release();onCancel();}

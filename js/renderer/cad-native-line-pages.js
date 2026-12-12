@@ -81,6 +81,6 @@ export class CadNativeLinePages {
  pickCandidates(raycaster){this.flushBounds();return hasIdentityWorld(this.root)?this.rayIndex.query(raycaster.ray,raycaster.params.Line.threshold).map(p=>p.mesh):[...this.pages].map(p=>p.mesh);}
  hit(intersection){const page=this.byMesh.get(intersection.object),i=intersection.index;if(!page||!Number.isInteger(i))return null;const e=page.items[Math.floor(i/page.vertices)];return e?{comp:e.comp,mesh:{cadBatchEntityId:e.prim.sourceEntityId,userData:e.comp}}:null;}
  select(ids){const previous=this.selected;this.selected=new Set(ids.filter(id=>this.bySource.has(id)));for(const id of changedSelection(previous,this.selected))for(const e of this.bySource.get(id)||[])this.color(e);return this.selected.size;}
- setHover(id){const old=this.hover;this.hover=this.bySource.has(id)?id:null;for(const key of new Set([old,this.hover]))for(const e of this.bySource.get(key)||[])this.color(e);return this.hover?1:0;}
+ setHover(id){const old=this.hover;this.hover=this.bySource.has(id)?id:null;if(old===this.hover)return this.hover?1:0;for(const key of new Set([old,this.hover]))for(const e of this.bySource.get(key)||[])this.color(e);return this.hover?1:0;}
  clear(){for(const p of this.pages){this.root.remove(p.mesh);p.mesh.geometry.dispose();}this.material.dispose();this.root.removeFromParent();this.rayIndex.clear();this.pages.clear();this.available.clear();this.entries.clear();this.bySource.clear();this.dirty.clear();this.selected.clear();this.hover=null;}
 }
