@@ -7,14 +7,14 @@
 | PR | [#36](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/pull/36) |
 | Branch | feat/aa3-3d-edit-port |
 | Base | 3f52f710d32ba9e997030a404fde37b298f2e439 |
-| Current HEAD | R03 follow-up commit; prior implementation ea1cd678 |
+| Current HEAD | R04 production af202f888a327eaec2885367267ec78a8295bd82; documentation-only successor |
 | PR status | Draft, open, unmerged |
 | Current stage | Stage 2 – PR created; integrated verification |
 | Last completed stage | Initial production coding |
-| Engineering status | R02 25/25 native and 3/3 endpoint tests; R03 validation in progress |
-| Exact next action | Read R02 native/engineering/browser results; repair observed defects and finish 7-family connected editing |
+| Engineering status | R04 native 44/44; six actual Chromium PNGs; remaining engine/interactive logs pending |
+| Exact next action | Reconcile actual runtime logs and UI findings; single inspector and full rotation/snap/fitting parity |
 
-Handover in 60 seconds: 3D Edit uses existing canvas and native session. Initial native command run passed 7/7 (run 48840912565). New candidate includes route entry points, 30 transactions, 10k entity and three existing DXF browser checks; not yet executed. Highest risk is actual browser drag/picking and arbitrary-axis save representation. Reconcile exact source/target capabilities; no merge.
+Handover in 60 seconds: R04 native 44/44, actual native/engineering/catalogue screenshots retrieved. Primary risk is two inspectors narrowing canvas and pending engineering matrix/actual rotation/scale verification. Continue 3DE-21–25 against exact production SHA, no merge.
 
 ## 1. Mission and Engineering Intent
 Live 2D/3D geometry in both workspaces; edits use source command history. Preserve native entity identity, OCS/WCS, unit and topology. Reuse AA3 keyboard helpers and adapted six-axis/plane interaction; no solver or AA3 qualification subsystem. No duplicate mutable geometry authority.
@@ -28,6 +28,12 @@ Live 2D/3D geometry in both workspaces; edits use source command history. Preser
 | 3DE-04 engineering controls | P1 | IMPLEMENTED (entry points) | 2 | existing route/endpoint/catalogue commands; full parity pending |
 | 3DE-05 integrated validation | P0 | IN_PROGRESS | 2 | R01 9/9, 10k transaction baseline; R02 exact candidate pending |
 
+| 3DE-16 real browser captures | P0 | IMPLEMENTED | 2 | Six actual PNGs; complete journey logs pending |
+| 3DE-17 docked UI | P0 | IMPLEMENTED | 2 | Actual screenshots show duplicate inspector and controls |
+| 3DE-18 spatial interaction | P0 | IN_PROGRESS | 2 | Three rotation rings and conic/spline code; full spline/cycling/pointer pending |
+| 3DE-19 connected component families | P0 | IN_PROGRESS | 2 | Source dimensions used; matrix and 21 cases pending |
+| 3DE-20 incremental rendering | P1 | IMPLEMENTED | 2 | Three pure reconciliation tests pass, 10k browser comparison pending |
+
 ## 3. Engineering Item Register
 | ID | Type | Priority | Status | Summary | Current PR? |
 |---|---|---|---|---|---|
@@ -38,6 +44,12 @@ Live 2D/3D geometry in both workspaces; edits use source command history. Preser
 | IMP-001 | Improvement | P0 | IN_PROGRESS | Full AA3 object snap/feature picking port | yes |
 | IMP-002 | Improvement | P1 | IN_PROGRESS | Route controls and catalogue replacement parity | yes |
 | RISK-004 | Risk | P0 | INVESTIGATING | D-drive browser journey actual result pending | yes |
+
+| ISS-001 | Defect | P0 | IMPLEMENTED | Browser used wrong native import path; six actual PNGs | yes |
+| ISS-002 | Defect | P0 | INVESTIGATING | Duplicate controls and inspector reduce viewport | yes |
+| ISS-003 | Defect | P1 | INVESTIGATING | Scroll hides header; trigger/logo styling | yes |
+| RISK-007 | Risk | P0 | INVESTIGATING | Degenerate projected spatial spline intersections | yes |
+| RISK-008 | Risk | P1 | INVESTIGATING | Incremental primitive identity, mutable model alias and atlas lifecycle | yes |
 
 ## 4. Evidence and next work
 CAD initial tests [run 48840912565](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/actions/runs/48840912565): seven passing focused tests. Original C4 topology falsifier and general UI lifecycle/performance falsifiers not established by that unit test run. No claim of 3DE-05 completion.
@@ -55,3 +67,8 @@ R02 intermediate 3556133 native CI run 48842932056: 22/24 pass; two LINE roundtr
 Exact R02 native 25/25 at fdc5aff973fca5de58d2aa25e4ad49c591f57349 (48843511669). R03 extends native dynamic snaps for line/conic/spline nearest, line centerline, line-line and line-conic intersections and occurrence child features; adds source-owned ATTRIB OCS rotation and legacy planar polyline transform. Tests added; latest candidate not validated yet. IR packets prepared (not delivered/reviewed), cold Stage 1 and candidate Stage 2 separate. Connected 7-family actual UI validation and same-run WebGL comparison still outstanding. No merge.
 
 R03 intermediate ea1cd678: 31/32 native test cases passed; compound rotate/reopen coordinate checks passed until legacy undo compared DxfToken instance prototypes with structuredClone plain objects. Changed to exact native bytes after undo and added six rotate→move→save→undo tests. Dynamic snap correctness cases passed; dense 10k/100 queries 6.53ms, max visited 301; initial build 271.32ms. Lazy split static/curve index now avoids curve build for fixed feature queries. R02 three engine endpoint transactions passed (job 150189544377). R03 source-backed linked network matrix 5 families × 3 orientations and actual same-run 10k browser comparison added; results pending. ELBOW and PIPE actual connected UI parity remain. IR files created and copied to Google Drive separately, no independent reviewer receipt. Highest risk actual compound edit and pointer/large browser behavior. No merge.
+
+
+## R04 exact production checkpoint — 12 December 2026
+Candidate af202f888a327eaec2885367267ec78a8295bd82; draft PR36, no merge. R03 38/38 native, 3/6 engine (terminal OD absent), both browser tests timed out. RCA: native browser upload used engineering-project DXF input which requires embedded project data, not normal PCF/DXF importer. R04 uses normal input, adds retained actual PNG and failure diagnostics, resizable dock, 4 operation controls, collapsed precision, 3 rotation rings, residual-checked conic/spline intersections, source PIPE OD/wall lookup, conditional incremental native scene publication. Native run 48917943107 exact candidate 44/44. 10k native load 428.22ms/edit 41.41ms; sparse 30k fixed features build 69.86ms, 1000 queries 7.04ms; dense 10k curve build 123.54ms, 100 queries 3.77ms. Different CI runners, not a controlled speedup. Windows job 150449578255 produced artifact 16590994851 (six actual 1100x800 PNGs, no failure JSON); actual job logs not yet retrievable while in progress, do not infer pointer/scale or engine pass. Engineering job 150449577817 logs not retrievable. Archive: https://drive.google.com/file/d/1US2Ivwk8XUnw_P1ik7ttGGR0dbTZ5bSH/view ; embedded in main concept https://docs.google.com/document/d/1KK-FnodGym0i9_9wZ1Qsx8pCRHeE_KV30wX8OncNNco/edit . Actual observed UI issues: duplicate selector and icon row (hidden label CSS overridden), two simultaneous inspectors leave ~474px of viewport on 1100px screenshot, header/views scroll out of sight, toolbar inconsistency and broken logo (verify server SVG MIME vs deployed asset). Native translation visible; rotation drag not yet independently shown. Actual engineering route source OD 114.3mm, catalogue 974 source rows with selected incomplete source record. Preserve provenance/missing data. General projected spline intersection may miss degenerate/coincident projections; external reader, 7 families × 3 orientations, candidate cycling, actual rotation and controlled browser scale pending. Incremental path only non-text uniquely identified primitives, no heatmap; check mutable render-model alias and lifecycle independently. Local Chromium available, clone unavailable due DNS. No independent reviewer assigned or review verdict.
+Next five: 3DE-21 exact-head browser/engine logs and failure RCA; 3DE-22 one shared inspector and sticky compact controls, snap cycling and 9 graphical handles at 3 viewport sizes; 3DE-23 12 independent WCS cases plus 12 external-reader roundtrips; 3DE-24 seven families × 3 axes, 3 linked networks and actual insertion/replacement/undo/save; 3DE-25 same-run 10k scene, 30 frames per state, 20 switches, GPU object identity/heap. Do not add qualification gates; five critical and two general falsifiers per task, results not yet all established.
