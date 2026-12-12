@@ -20,6 +20,7 @@ export function prepareTopoFix(capture){
  const order=[a,b].sort((a,b)=>(priority[a.type]??4)-(priority[b.type]??4)||a.key.localeCompare(b.key)),warnings=[];
  const choices=command.manual?[command.retainKey===a.key?[b,a]:[a,b]]:[order,[order[1],order[0]]];
  for(const [moving,target] of choices){
+  if(moving.protectedPort&&finding.gapMm>1e-6){warnings.push('Protected moving port; retained coordinate unchanged');continue;}
   const delta={x:target.point.x-moving.point.x,y:target.point.y-moving.point.y,z:target.point.z-moving.point.z};
   const prescribed=new Map([[key(moving.ref),delta],[key(target.ref),zero]]);
   // Exact unlinked joint needs a link only, not an artificial displacement.

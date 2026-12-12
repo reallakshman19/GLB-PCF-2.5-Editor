@@ -1,3 +1,4 @@
+import {finitePipeEnvelope} from './finite-pipe-envelope.js';
 import {explicitOutsideDiameter} from './physical-dimensions.js';
 const axes=['x','y','z'],key=(r,n)=>JSON.stringify([r,n]),finite=p=>p&&axes.every(k=>Number.isFinite(p[k]));
 const sub=(a,b)=>axes.map(k=>a[k]-b[k]),dot=(a,b)=>a.reduce((v,n,i)=>v+n*b[i],0);
@@ -25,7 +26,7 @@ export class EngineeringDiagnostics{
  updateConnections(c){this.connections=c;}
  async result({maxComparisons=2000000,maxRows=2000,yieldControl=async()=>{}}={}){
   const nodes=new Map(),degree=new Map(),parent=new Map(),pipes=[],rows=[],counts={},links=new Set();
-  let comparisons=0,missingOD=0,partial=false,processed=0;
+  let comparisons=0,missingOD=0,partial=false,processed=0;const envelopeCounts={},envelopeRows=[],direct=new Map(),junctions=new Map();let capsuleCandidates=0;
   const note=(code,routeId,entityId,detail)=>{counts[code]=(counts[code]||0)+1;if(rows.length<maxRows)rows.push({code,routeId,entityId,detail});};
   const root=k=>{let p=k;while(parent.get(p)!==p)p=parent.get(p);while(k!==p){const n=parent.get(k);parent.set(k,p);k=n;}return p;};
   const join=(a,b)=>{if(!nodes.has(a)||!nodes.has(b))return false;const x=root(a),y=root(b);if(x!==y)parent.set(x,y);degree.set(a,degree.get(a)+1);degree.set(b,degree.get(b)+1);return true;};
@@ -56,7 +57,7 @@ export class EngineeringDiagnostics{
   for(const l of this.connections){
    const a=key(l.a.routeId,l.a.nodeId),b=key(l.b.routeId,l.b.nodeId);
    if(!join(a,b)){note('BROKEN_LINK',l.a.routeId,l.id,'Linked endpoint missing');continue;}
-   links.add(pair(a,b));const gap=Math.hypot(...sub(nodes.get(a),nodes.get(b)));
+   links.add(pair(a,b));for(const [x,y] of [[a,b],[b,a]]){if(!direct.has(x))direct.set(x,new Set());direct.get(x).add(y);}const gap=Math.hypot(...sub(nodes.get(a),nodes.get(b)));
    if(gap>0.001)note('CONNECTION_GAP',l.a.routeId,l.id,gap.toFixed(3)+' mm existing gap');
   }
   // Inline source fittings own real physical ports, including each gasket
@@ -64,7 +65,7 @@ export class EngineeringDiagnostics{
   // bound terminal as an isolated/open node. CP is a nonphysical datum.
   const nonphysical=new Set();
   for(const c of this.inline||[]){if(!c.metadata?.stagedPortOwnership)continue;const refs=c.metadata.portRefs||{},physical=['ep1','ep2','bp'].map(k=>refs[k]).filter(Boolean).map(r=>key(r.routeId,r.nodeId));
-   const distinct=[...new Set(physical)];for(let i=1;i<distinct.length;i++){if(!join(distinct[0],distinct[i]))note('MISSING_FITTING_PORT',null,c.id,'Inline source port reference missing');else links.add(pair(distinct[0],distinct[i]));}
+   const distinct=[...new Set(physical)];if(['OLET','TEE','EQUAL-TEE','REDUCING-TEE'].includes(c.type)){const x=refs.ep1&&key(refs.ep1.routeId,refs.ep1.nodeId),y=refs.ep2&&key(refs.ep2.routeId,refs.ep2.nodeId);if(nodes.has(x)&&nodes.has(y)&&Math.hypot(...sub(nodes.get(x),nodes.get(y)))<=1e-6){for(const a of direct.get(x)||[])for(const b of direct.get(y)||[])if(a!==b)junctions.set(pair(a,b),c.id);}}for(let i=1;i<distinct.length;i++){if(!join(distinct[0],distinct[i]))note('MISSING_FITTING_PORT',null,c.id,'Inline source port reference missing');else links.add(pair(distinct[0],distinct[i]));}
    for(const role of ['center','branchCenter']){const ref=refs[role];if(ref&&distinct.length&&nodes.has(distinct[0])){const k=key(ref.routeId,ref.nodeId);if(nodes.has(k)){nonphysical.add(k);const x=root(k),y=root(distinct[0]);if(x!==y)parent.set(x,y);}}}
   }
   const networks=new Set();
@@ -81,14 +82,14 @@ export class EngineeringDiagnostics{
     if(++comparisons>maxComparisons){partial=true;break outer;}
     if(comparisons%4096===0)await yieldControl();
     if(a.bounds.some((r,k)=>r[1]<b.bounds[k][0]-1e-7||b.bounds[k][1]<r[0]-1e-7))continue;
-    if([a.ka,a.kb].some(k=>[b.ka,b.kb].some(l=>k===l||links.has(pair(k,l)))))continue;
+    let linked=false,junctionId=null;for(const k of [a.ka,a.kb])for(const l of [b.ka,b.kb]){if(k===l||links.has(pair(k,l)))linked=true;if(junctions.has(pair(k,l)))junctionId=junctions.get(pair(k,l));}
     const dist=segmentDistance(a.a,a.b,b.a,b.b);
     if(a.radius!==null&&b.radius!==null){
-     const clearance=dist-a.radius-b.radius;if(clearance< -1e-6)note('PIPE_OVERLAP',a.routeId,a.id,'Against '+b.routeId+'/'+b.id+' · envelope overlap '+(-clearance).toFixed(3)+' mm');
-    }else if(dist<1e-6)note('CENTERLINE_INTERSECTION',a.routeId,a.id,'Against '+b.routeId+'/'+b.id+' · OD unavailable');
+     const clearance=dist-a.radius-b.radius;if(clearance< -1e-6){capsuleCandidates++;const witness=finitePipeEnvelope(a,b),classification=witness.classification,connectionIntent=linked?'DIRECT_LINK':junctionId?'SOURCE_JUNCTION':'NO_EXPLICIT_LINK';envelopeCounts[classification]=(envelopeCounts[classification]||0)+1;if(envelopeRows.length<maxRows)envelopeRows.push({routeId:a.routeId,entityId:a.id,otherRouteId:b.routeId,otherEntityId:b.id,capsuleOverlapMm:-clearance,connectionIntent,junctionId,...witness});if(!['SEPARATED_FLAT_ENVELOPES','FLAT_END_FACE_CONTACT','RADIAL_TANGENCY'].includes(classification))note('PIPE_OVERLAP',a.routeId,a.id,'Against '+b.routeId+'/'+b.id+' · '+classification+' · detailed material contact not established');}
+    }else if(!linked&&dist<1e-6)note('CENTERLINE_INTERSECTION',a.routeId,a.id,'Against '+b.routeId+'/'+b.id+' · OD unavailable');
    }
    if(i%512===0)await yieldControl();
   }
-  return {rows,counts,networkCount:networks.size,pipeCount:pipes.length,missingOD,comparisons:Math.min(comparisons,maxComparisons),partial,omittedRows:Object.values(counts).reduce((a,b)=>a+b,0)-rows.length,legacyInlineCount:this.inline.length};
+  return {rows,counts,pipeEnvelopeAssessment:{capsuleCandidates,counts:envelopeCounts,rows:envelopeRows,omittedRows:capsuleCandidates-envelopeRows.length,partial},networkCount:networks.size,pipeCount:pipes.length,missingOD,comparisons:Math.min(comparisons,maxComparisons),partial,omittedRows:Object.values(counts).reduce((a,b)=>a+b,0)-rows.length,legacyInlineCount:this.inline.length};
  }
 }

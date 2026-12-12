@@ -15,7 +15,7 @@ export function inspectShortElements(model,limitMm){
   let reason=null;
   if(!types.has(owner.type)||owner.ports.length!==2)reason='Nonstraight or unsupported two-port owner; review';
   else if(!c?.metadata?.stagedPortOwnership||!raw||a.ref.routeId!==b.ref.routeId||r?.nodes.length!==2||r.segments.length||r.engineering?.length)reason='Complete independent staged inline owner required; other owners retained';
-  else if(c.fixed||c.locked||c.metadata?.restraints?.length||a.closed||b.closed)reason='Restraint or closure retained';
+  else if(c.fixed||c.locked||c.metadata?.restraints?.length||a.closed||b.closed||a.protectedPort||b.protectedPort)reason='Restraint or closure retained';
   else if(!lengthMm||[g.cp,...(g.uxmlExtraAnchors||[]).map(x=>x.point)].filter(Boolean).some(q=>Math.abs(dist(a.point,q)+dist(q,b.point)-lengthMm)>1e-6))reason='Straight source span not established';
   else if((peers.get(a.node)||[]).length!==1||(peers.get(b.node)||[]).length!==1||left.length!==1||right.length!==1||left[0].ownerId===right[0].ownerId)reason='Both unique surrounding physical ports required';
   else if(dist(left[0].point,a.point)>1e-6||dist(right[0].point,b.point)>1e-6||portCompatibility(left[0],right[0]))reason='Surrounding face or diameter/direction mismatch';

@@ -24,8 +24,8 @@ export function topofixPortModel(model){
    const length=finite(other)?distance(p,other):0,normal=length>1e-9?xyz.map(k=>(p[k]-other[k])/length):null;
    // Port OD is the mating pipe dimension, not flange/gasket body OD.
    const od=role==='BRANCH_OUT'?positive(g.branchOdMm):role==='EP2'&&c.type==='REDUCER'?positive(g.reducerSmallOdMm):explicitOutsideDiameter(g)??explicitOutsideDiameter(attrs),wall=role==='BRANCH_OUT'?positive(g.branchWallThicknessMm):role==='EP2'&&c.type==='REDUCER'?positive(g.reducerSmallWallThicknessMm):positive(g.wallThicknessMm);
-   const closure=attrs['ENGINEERING-CLOSURE']||attrs.CONNECTION_TYPE||attrs.CONNECTIONTYPE,closed=c.fixed===true||p.fixed===true||p.locked===true||closure==='CLOS'||/BLIND/.test(String(closure||''));
-   const port={key:portKey(c.id,role),ownerId:c.id,sourceId,type:c.type,role,branch,ref:{routeId:ref.routeId,nodeId:ref.nodeId},node:nodeKey(ref),point:{x:p.x,y:p.y,z:p.z},normal,od,wall,closed};
+   const closure=attrs['ENGINEERING-CLOSURE']||attrs.CONNECTION_TYPE||attrs.CONNECTIONTYPE,protectedPort=c.fixed===true||c.locked===true||p.fixed===true||p.locked===true,closed=closure==='CLOS'||/BLIND/.test(String(closure||''));
+   const port={key:portKey(c.id,role),ownerId:c.id,sourceId,type:c.type,role,branch,ref:{routeId:ref.routeId,nodeId:ref.nodeId},node:nodeKey(ref),point:{x:p.x,y:p.y,z:p.z},normal,od,wall,closed,protectedPort};
    ports.set(port.key,port);owner.ports.push(port);if(!byNode.has(port.node))byNode.set(port.node,[]);byNode.get(port.node).push(port);
   }
   byId.set(c.id,owner);

@@ -84,3 +84,16 @@ test('TopoFix C 30 actual-source port policy variants: inclusive 25, OD/bore, fa
  const p=topofixPortModel(model()),pairs=[...p.adjacent.values()].filter(([a,b])=>!portCompatibility(a,b)).slice(0,5);assert.equal(pairs.length,5);
  for(const [a,b] of pairs){assert.equal(portCompatibility(a,b),null);assert.ok(portCompatibility(a,{...b,od:a.od+.5001}));assert.ok(portCompatibility(a,{...b,normal:a.normal}));assert.ok(portCompatibility(a,{...b,closed:true}));assert.ok(portCompatibility(a,{...b,normal:[0,0,0]}));assert.ok(portCompatibility(a,{...b,od:null}));}
 });
+
+import {finitePipeEnvelope} from '../core/engineering/finite-pipe-envelope.js';
+test('TopoFix D actual 1885 envelope RCA preserves every screening witness',async()=>{
+ const m=model(),d=new EngineeringDiagnostics();for(const r of m.routes)d.updateRoute(r);d.updateConnections(m.connections);d.updateInline(m.components);const result=await d.result(),a=result.pipeEnvelopeAssessment;
+ assert.equal(a.capsuleCandidates,15);assert.equal(a.counts.FLAT_END_FACE_CONTACT,10);assert.equal(a.counts.SEPARATED_FLAT_ENVELOPES,5);assert.equal(result.counts.PIPE_OVERLAP??0,0);assert.equal(a.rows.length,15);assert.equal(a.rows.filter(r=>r.classification==='FLAT_END_FACE_CONTACT'&&r.connectionIntent==='SOURCE_JUNCTION').length,10);console.log('TOPOFIX_D_1885_ENVELOPES '+JSON.stringify(a));
+});
+test('TopoFix D finite pipe envelope 30 analytic translation/orientation witnesses',()=>{
+ for(const axis of ['x','y','z'])for(const origin of [0,1000000])for(const [gap,classification] of [[-25,'POSITIVE_PARALLEL_ENVELOPE_OVERLAP'],[0,'FLAT_END_FACE_CONTACT'],[3.2,'SEPARATED_FLAT_ENVELOPES'],[25,'SEPARATED_FLAT_ENVELOPES'],[150,'SEPARATED_FLAT_ENVELOPES']]){
+  const p=t=>({...{x:origin,y:-origin,z:origin},[axis]:origin+t}),a={a:p(0),b:p(100),radius:84.15},b={a:p(100+gap),b:p(200+gap),radius:84.15};
+  assert.equal(finitePipeEnvelope(a,b).classification,classification);assert.equal(finitePipeEnvelope(b,a).classification,classification);
+ }
+ const a={a:{x:0,y:0,z:0},b:{x:100,y:0,z:0},radius:10},b={a:{x:50,y:-50,z:0},b:{x:50,y:50,z:0},radius:10};assert.equal(finitePipeEnvelope(a,b).classification,'UNRESOLVED_NONPARALLEL_ENVELOPE');
+});
