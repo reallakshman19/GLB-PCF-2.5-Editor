@@ -2,7 +2,7 @@
 // CAD uses native WCS directly (AA3's engineering-to-render mapping is not applicable).
 const MODES=['X','Y','Z','XY','YZ','XZ'];
 const COLORS={X:0xef4444,Y:0x22c55e,Z:0x60a5fa,XY:0xeab308,YZ:0x22d3ee,XZ:0xe879f9};
-export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isActive,resolveSnap,getAnchor}){
+export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isActive,resolveSnap,getAnchor,getOperation,onRotation}){
   const T=renderer.getThree(),canvas=renderer._renderer.domElement;
   const axes={X:new T.Vector3(1,0,0),Y:new T.Vector3(0,1,0),Z:new T.Vector3(0,0,1)};
   const group=new T.Group(),ray=new T.Raycaster();let drag=null,attached=false,worldSize=0;
@@ -20,9 +20,11 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
     const height=camera.isOrthographicCamera?Math.abs(camera.top-camera.bottom)/camera.zoom:2*camera.position.distanceTo(anchor)*Math.tan(camera.getEffectiveFOV()*Math.PI/360);
     const size=height*96/Math.max(canvas.clientHeight,1);if(!Number.isFinite(size)||size<=0)return;
     group.position.copy(anchor);worldSize=size;group.scale.setScalar(size);
-    for(const mode of MODES){
+    for(const mode of (getOperation?.()==='rotate'?['RX','RY','RZ']:MODES)){
       let handle;
-      if(mode.length===1){
+      if(mode[0]==='R'){
+        const axis=axes[mode[1]];handle=new T.Mesh(new T.TorusGeometry(.83,.025,10,96),new T.MeshBasicMaterial({color:COLORS[mode[1]],depthTest:false}));handle.quaternion.setFromUnitVectors(axes.Z,axis);
+      }else if(mode.length===1){
         handle=new T.ArrowHelper(axes[mode],new T.Vector3(),1,COLORS[mode],.22,.12);
       }else{
         const a=axes[mode[0]],b=axes[mode[1]],p=a.clone().multiplyScalar(.24).addScaledVector(b,.24);
@@ -41,6 +43,7 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
     renderer._camera.updateMatrixWorld(true);ray.setFromCamera({x:(ev.clientX-r.left)/r.width*2-1,y:1-(ev.clientY-r.top)/r.height*2},renderer._camera);return true;
   }
   function dragPlane(mode,anchor,camera){
+    if(mode[0]==='R')return new T.Plane().setFromNormalAndCoplanarPoint(axes[mode[1]],anchor);
     if(mode.length===2)return new T.Plane().setFromNormalAndCoplanarPoint(axes[mode[0]].clone().cross(axes[mode[1]]).normalize(),anchor);
     const axis=axes[mode],direction=camera.getWorldDirection(new T.Vector3());let side=direction.clone().cross(axis);
     if(side.lengthSq()<1e-10)side=(Math.abs(axis.y)<.9?axes.Y:axes.X).clone().cross(axis);
@@ -59,7 +62,8 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
   function move(ev){
     if(!drag||drag.id!==ev.pointerId)return;mark(ev);if(drag.document!==session.document||drag.revision!==session.document.revision){release();onCancel();return;}if(!context(ev))return;
     const hit=ray.ray.intersectPlane(drag.plane,new T.Vector3());if(!hit)return;
-    const d=hit.sub(drag.start),mode=drag.mode;
+    const mode=drag.mode;if(mode[0]==='R'){const a=drag.start.clone().sub(drag.anchor),b=hit.clone().sub(drag.anchor);if(a.lengthSq()>1e-16&&b.lengthSq()>1e-16){const radians=Math.atan2(axes[mode[1]].dot(a.clone().cross(b)),a.dot(b));onRotation?.(mode[1],radians*180/Math.PI,drag.anchor);}return;}
+    const d=hit.sub(drag.start);
     if(mode.length===1)d.copy(axes[mode].clone().multiplyScalar(d.dot(axes[mode])));
     const result=resolveSnap?.(d,drag);drag.activeId=result?.candidate?.id??null;
     onDelta(result?.delta??{x:d.x,y:d.y,z:d.z},mode,result?.candidate??null);

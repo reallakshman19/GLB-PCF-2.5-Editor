@@ -17,7 +17,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { exportSceneToGLB } from '../glb/exportSceneToGLB.js';
-import { buildCadScene } from './cad-scene-builder.js';
+import { buildCadScene } from './cad-scene-builder.js';import {reconcileCadScene} from './cad-scene-reconcile.js';
 import { SceneSelectionHighlighter } from './scene-selection-highlighter.js';
 import { applyHeatmap, applyCadHeatmap, clearHeatmap } from '../ui/heatmap.js';
 import { applyCadMouseMapping, setViewportLocked, triggerSafeBlobDownload, attachWebGLContextRecovery } from './cad-viewport-controls.js';
@@ -285,6 +285,7 @@ export class SceneRenderer {
   }
 
   renderCadModel(renderModel, options = {}) {
+    if(options.incremental&&this._isCadMode&&(!this._activeHeatmapField||this._activeHeatmapField==='none')){const root=reconcileCadScene(this,renderModel,THREE,buildCadScene);if(root)return root;}
     this.clear({keepReference:true});
     this._isCadMode = true;this._syncCadOverlays();
     this._lastCadModel = renderModel;

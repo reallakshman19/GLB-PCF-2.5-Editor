@@ -193,6 +193,18 @@ jobs:
         timeout-minutes: 6
         shell: pwsh
         run: node tests/engineering-browser-r09.mjs --three-edit-scale
+      - name: 3D Edit connected engineering and catalogue screenshots
+        continue-on-error: true
+        timeout-minutes: 6
+        shell: pwsh
+        run: node tests/engineering-browser-r09.mjs --three-edit-engineering
+      - name: Retain actual 3D Edit browser screenshots and failure diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: three-edit-browser-evidence
+          path: artifacts/three-edit/
+          if-no-files-found: warn
       - name: Engineering tool CSS audit on D-drive
         continue-on-error: true
         timeout-minutes: 6

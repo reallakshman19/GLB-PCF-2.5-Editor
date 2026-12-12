@@ -12,9 +12,9 @@ export function createSpatialSnapIndex(document){
   const rows=[],warnings=[],entities=[];
   for(const e of document.entities||[]){
     if(!eligibleSpatialSnapEntity(e,document))continue;
-    entities.push(e);try{rows.push(...spatialSnapFeatures(e));}catch(error){warnings.push({entityId:e.id,message:error.message});}
+    entities.push(e);try{for(const row of spatialSnapFeatures(e))rows.push(row);}catch(error){warnings.push({entityId:e.id,message:error.message});}
   }
-  const placed=createSpatialCurveIndex(entities.filter(e=>e.type==='INSERT'),document,{includeCurves:false});rows.push(...placed.features);warnings.push(...placed.warnings);
+  const placed=createSpatialCurveIndex(entities.filter(e=>e.type==='INSERT'),document,{includeCurves:false});for(const row of placed.features)rows.push(row);warnings.push(...placed.warnings);
   let curves=null;const curveIndex=()=>{if(!curves){curves=createSpatialCurveIndex(entities,document,{includeFeatures:false});warnings.push(...curves.warnings);}return curves;};
   const ordered=Object.fromEntries(axes.map(k=>[k,[...rows].sort((a,b)=>a.point[k]-b.point[k]||a.id.localeCompare(b.id))]));
   const byId=new Map(rows.map(r=>[r.id,r]));
@@ -41,7 +41,7 @@ export function createSpatialSnapIndex(document){
       eligible.push({...c,distance:d,screenDistance:px});
     }
     eligible.sort((a,b)=>(a.id===activeId?-1:0)-(b.id===activeId?-1:0)||(rank.get(a.kind)-rank.get(b.kind))||a.screenDistance-b.screenDistance||a.distance-b.distance||a.id.localeCompare(b.id));
-    return {candidate:eligible[0]||null,visited:end-start+dynamic.visited,count:eligible.length};
+    return {candidate:eligible[0]||null,candidates:eligible,visited:end-start+dynamic.visited,count:eligible.length};
   }
   return {resolve,featureCount:rows.length,get curveCount(){return curveIndex().curveCount;},warnings,document,revision:document.revision,get:id=>byId.get(id)};
 }

@@ -1,12 +1,13 @@
 import {affinePoint,affineVector,ocsAffine,conicBasis,conicPoint,identityAffine,dot3,cross3} from '../../geometry/cad/affine3d.js';
 import {bulgeArc,projectNativeConic,projectNativeSpline,conicContainsParameter} from '../../geometry/cad/native-curves.js';
 import {collectOccurrences} from '../../formats/dxf/render/dxf-occurrence.js';
+import {intersectSpatialCurves} from './cad-spatial-intersections.js';
 import {spatialSnapFeatures} from './cad-spatial-snap-features.js';
 
 const axes=['x','y','z'],v=(x,y,z=0)=>({x,y,z}),sub=(a,b)=>v(a.x-b.x,a.y-b.y,(a.z??0)-(b.z??0)),plus=(a,b)=>v(a.x+b.x,a.y+b.y,(a.z??0)+(b.z??0)),mul=(a,s)=>v(a.x*s,a.y*s,(a.z??0)*s);
 const length=a=>Math.hypot(a.x,a.y,a.z??0),dist=(a,b)=>length(sub(a,b));
 const EPS=1e-7;
-const box=pts=>({min:Object.fromEntries(axes.map(k=>[k,Math.min(...pts.map(p=>p[k]??0))])),max:Object.fromEntries(axes.map(k=>[k,Math.max(...pts.map(p=>p[k]??0))]))});
+const box=pts=>({min:Object.fromEntries(axes.map(k=>[k,pts.reduce((a,p)=>Math.min(a,p[k]??0),Infinity)])),max:Object.fromEntries(axes.map(k=>[k,pts.reduce((a,p)=>Math.max(a,p[k]??0),-Infinity)]))});
 const overlap=(b,p,r)=>axes.every(k=>p[k]+r>=b.min[k]&&p[k]-r<=b.max[k]);
 function mergeBoxes(rows){return {min:Object.fromEntries(axes.map(k=>[k,rows.reduce((s,r)=>Math.min(s,r.box.min[k]),Infinity)])),max:Object.fromEntries(axes.map(k=>[k,rows.reduce((s,r)=>Math.max(s,r.box.max[k]),-Infinity)]))};}
 function tree(rows){
@@ -72,7 +73,7 @@ function lineConic(line,curve){
   if(dist(p,conicPoint(b,angle))<=EPS&&!out.some(x=>dist(x,p)<=EPS))out.push(p);
  }return out;
 }
-/** Exact source occurrence geometry; no mesh sampling. Dynamic intersection coverage is line/line and line/conic. */
+/** Exact source occurrence geometry; no mesh sampling. Spatial intersections are residual-checked against source geometry. */
 export function createSpatialCurveIndex(entities,document,{includeFeatures=true,includeCurves=true}={}){
  const rows=[],features=[],warnings=[];
  for(const root of entities){
@@ -81,7 +82,7 @@ export function createSpatialCurveIndex(entities,document,{includeFeatures=true,
    if(x.style?.visible===false||x.role==='unresolved-insert')continue;
    const prefix=JSON.stringify([root.id,x.context?.instancePath||[],x.entity.id]);
    try{
-    if(includeCurves)rows.push(...curves(x.entity,x.matrix,prefix,root.id));
+    if(includeCurves)for(const row of curves(x.entity,x.matrix,prefix,root.id))rows.push(row);
     if(includeFeatures&&x.role==='occurrence')for(const f of spatialSnapFeatures(x.entity))features.push({...f,id:prefix+'|'+f.id,entityId:root.id,point:affinePoint(f.point,x.matrix)});
    }catch(e){warnings.push({entityId:root.id,message:e.message});}
   }
@@ -97,8 +98,8 @@ export function createSpatialCurveIndex(entities,document,{includeFeatures=true,
    if(enabled.has('CENTERLINE')&&r.type==='line')out.push({id:r.id+'|CENTERLINE',entityId:r.entityId,kind:'CENTERLINE',point:p});
   }
   if(enabled.has('INT'))for(let i=0;i<eligible.length;i++)for(let j=i+1;j<eligible.length;j++){
-   const a=eligible[i],b=eligible[j];if(a.type!=='line'&&b.type!=='line')continue;
-   const points=a.type==='line'&&b.type==='line'?lineLine(a,b):a.type==='conic'&&b.type==='line'?lineConic(b,a):a.type==='line'&&b.type==='conic'?lineConic(a,b):[];
+   const a=eligible[i],b=eligible[j];if(!axes.every(k=>a.box.min[k]<=b.box.max[k]+EPS&&b.box.min[k]<=a.box.max[k]+EPS))continue;
+   const points=a.type==='line'&&b.type==='line'?lineLine(a,b):a.type==='conic'&&b.type==='line'?lineConic(b,a):a.type==='line'&&b.type==='conic'?lineConic(a,b):intersectSpatialCurves(a,b,lineConic);
    points.forEach((p,k)=>out.push({id:a.id+'|'+b.id+'|INT|'+k,entityId:a.entityId,entityIds:[a.entityId,b.entityId],kind:'INT',point:p}));
   }
   return {rows:out,visited:eligible.length};

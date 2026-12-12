@@ -48,3 +48,11 @@ for(const [name,src,bs] of [['attributed INSERT',attached,blocks],['legacy plana
  getPoints(q.document.entities[0]).forEach((v,i)=>near(v,p(old[i].x+4,old[i].y-6,old[i].z+8)));
  s.undo();assert.deepEqual(s.saveDxf('undo.dxf').bytes,prior);
 });
+
+import {planCadPrimitiveReconcile} from '../js/renderer/cad-scene-reconcile.js';
+test('coplanar tilted native circles intersect in actual WCS',()=>{const s=session([raw('CIRCLE',[10,0,20,0,30,0,40,5,210,0,220,1,230,0]),raw('CIRCLE',[10,6,20,0,30,0,40,5,210,0,220,1,230,0],'B')]);near(snap(s,p(-3,0,4),'INT',.1).point,p(-3,0,4));});
+test('cross-plane circle intersection does not infer projected false crossings',()=>{const s=session([raw('CIRCLE',[10,0,20,0,30,0,40,5]),raw('CIRCLE',[10,0,20,0,30,0,40,5,210,0,220,1,230,0],'B')]);near(snap(s,p(5,0,0),'INT',.1).point,p(5,0,0));assert.equal(snap(s,p(0,5,0),'INT',.1),null);});
+test('parallel circles on different planes do not intersect',()=>{const s=session([raw('CIRCLE',[10,0,20,0,30,0,40,5]),raw('CIRCLE',[10,6,20,0,30,1,40,5],'B')]);assert.equal(snap(s,p(3,4,0),'INT',2),null);});
+test('incremental publication retains unchanged native primitive identity and orders new primitives',()=>{const a={id:'a',type:'line',start:p(0,0)},b={id:'b',type:'line',start:p(1,0)},c={id:'c',type:'line',start:p(2,0)};assert.deepEqual(planCadPrimitiveReconcile([a,b],[b,{...a,start:p(5,0)},c]),{remove:['a'],create:[{...a,start:p(5,0)},c],keep:['b'],order:['b','a','c']});});
+test('incremental publication falls back for ambiguous primitive IDs and text atlas ownership',()=>{const a={id:'a',type:'line'};assert.equal(planCadPrimitiveReconcile([a,a],[a]),null);assert.equal(planCadPrimitiveReconcile([{id:'t',type:'text'}],[]),null);});
+test('incremental publication handles native delete and copy without replacing unrelated geometry',()=>{const a={id:'a',type:'line'},b={id:'b',type:'line'};assert.deepEqual(planCadPrimitiveReconcile([a,b],[b]),{remove:['a'],create:[],keep:['b'],order:['b']});assert.deepEqual(planCadPrimitiveReconcile([a],[a,b]),{remove:[],create:[b],keep:['a'],order:['a','b']});});
