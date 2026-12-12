@@ -18,13 +18,13 @@ for(const axis of ['x','y','z'])test('3D Edit real linked route and source fitti
   const row=source(type);assert.ok(row,'Missing actual catalogue '+type);
   const e=createRouteEngine();
   try{
-   const pipe=rows.find(p=>p.component==='PIPE'&&p.source&&p.odMm>0&&p.wallThicknessMm>0&&p.size===row.size&&(!row.schedule||p.schedule===row.schedule));assert.ok(pipe,'Source pipe dimensions not resolved for '+row.id);
+   const pipe=rows.find(p=>p.component==='PIPE'&&p.source&&p.odMm>0&&p.wallThicknessMm>0&&(type==='SUPPORT'&&!row.size||p.size===row.size)&&(!row.schedule||p.schedule===row.schedule));assert.ok(pipe,'Source pipe dimensions not resolved for '+row.id);
    const spec={size:pipe.size,schedule:pipe.schedule,odMm:pipe.odMm,wallThicknessMm:pipe.wallThicknessMm},id=e.createPolyline([point(0),point(6000)],spec),other=e.createPolyline([point(6000),point(9000)],spec),[r,s]=e.getRoutes();
    const cmd={type:'routeToPort',routeId:id,a:{routeId:id,nodeId:r.nodes.at(-1).id},b:{routeId:other,nodeId:s.nodes[0].id},offsetAngle:''};
    const linked=await e.executeNetwork(cmd);
    assert.equal(linked.connections.length,1,JSON.stringify(linked.warnings));const host=e.getRoutes().find(x=>x.id===id),before=e.getState().model;
    const hit=resolver.resolveComponent({...identity(row),recordId:row.id});assert.equal(hit.ok,true,row.id);
-   const ctx=applyResolverResult({component:type,manualFields:{},routeId:id,segmentId:host.segments[0].id,stationMm:2500,point:point(2500),facing:type==='TEE'?(axis==='y'?'X+':'Y+'):row.facing},hit);
+   const ctx=applyResolverResult({component:type,size:pipe.size,manualFields:{},routeId:id,segmentId:host.segments[0].id,stationMm:2500,point:point(2500),facing:type==='TEE'?(axis==='y'?'X+':'Y+'):row.facing},hit);
    const insertion=createCommand(CommandTypes.INSERT_PIPE_ATTACHMENT,{...buildInsertPayload(ctx,{}),id:'r03-'+type});
    const preview=await e.previewFitting(insertion);assert.equal(e.getState().model,before);assert.equal(preview.recordId,row.id);
    await e.executePrepared([insertion]);const model=e.getState().model,actual=e.getRoutes().find(x=>x.id===id),c=e.getDerivedComponents().find(x=>x.id==='r03-'+type);

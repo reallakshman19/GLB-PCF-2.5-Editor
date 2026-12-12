@@ -201,6 +201,11 @@ jobs:
         timeout-minutes: 10
         shell: pwsh
         run: node tests/engineering-browser-r09.mjs --three-edit-independent
+      - name: Independent 3D Edit 10k native comparison
+        continue-on-error: true
+        timeout-minutes: 6
+        shell: pwsh
+        run: node tests/engineering-browser-r09.mjs --three-edit-scale
       - name: Retain actual 3D Edit browser screenshots and failure diagnostics
         if: always()
         uses: actions/upload-artifact@v4
