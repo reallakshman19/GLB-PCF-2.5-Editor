@@ -24,6 +24,7 @@ export const RUNTIME_SETTINGS=Object.freeze({
  pipeOverviewCapacity:{label:'Centerline overview records per spatial batch',initial:8192,min:16,max:65536},
  pipeOverviewCellMm:{label:'Centerline overview spatial cell width (mm)',initial:200000,min:1000,max:2000000},
  pipeInstanceCapacity:{label:'Pipe instances per 3D batch',initial:512,min:16,max:8192},
+ nativeCadPageCapacity:{label:'Native CAD line records per GPU page (subsequent publication)',initial:1024,min:128,max:4096},
  pipeLineCapacity:{label:'Pipe records per 2D batch',initial:256,min:16,max:8192},
  pipeSpatialCellMm:{label:'Pipe spatial cell width (mm)',initial:20000,min:1000,max:1000000},
  exportDxfOccurrenceBlocks:{label:'DXF standalone pipe/valve/annotation occurrence blocks (1 enabled, 0 ordinary entities)',initial:0,min:0,max:1},

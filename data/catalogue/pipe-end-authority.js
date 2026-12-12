@@ -37,6 +37,9 @@ export function selectReducerEndWall(row,side,pipe,pipes,hasConflict){
  const actual=pipes.find(p=>p.id===pipe.id),key=side==='inlet'?'wallThicknessMm':'reducerSmallWallThicknessMm';
  const odKey=side==='inlet'?'odMm':'reducerSmallOdMm',trace=row.fieldSources?.[key],priorSelected=trace?.basis==='DESIGNER_SELECTED_MATCHING_PIPE_END_WALL';
  const next={...row,fieldSources:{...row.fieldSources},matingPipeEnds:{...row.matingPipeEnds,[side]:actual}};
+ // An explicitly selected mating pipe also supplies its schedule if absent.
+ // It does not assert a manufacturer fitting schedule or overwrite a pinned one.
+ const scheduleKey=side==='inlet'?'schedule':'smallSchedule';if(!next[scheduleKey]&&actual.schedule){next[scheduleKey]=actual.schedule;next.fieldSources[scheduleKey]={recordId:actual.id,source:actual.source,revision:actual.revision,basis:'DESIGNER_SELECTED_MATCHING_PIPE_END_SCHEDULE'};}
  if(!(next[key]>0)||priorSelected){next[key]=actual.wallThicknessMm;next.fieldSources[key]={...actual.fieldSources.wallThicknessMm,recordId:actual.id,source:actual.source,revision:actual.revision,basis:'DESIGNER_SELECTED_MATCHING_PIPE_END_WALL'};}
  if(!(next[odKey]>0)){next[odKey]=actual.odMm;next.fieldSources[odKey]={...actual.fieldSources.odMm,recordId:actual.id,source:actual.source,revision:actual.revision,basis:'DESIGNER_SELECTED_MATCHING_PIPE_END_OD'};}
  return next;

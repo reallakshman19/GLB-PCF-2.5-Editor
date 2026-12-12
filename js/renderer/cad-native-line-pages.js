@@ -24,13 +24,14 @@ export function canBatchCadLines(rows){return partitionCadLines(rows).lines.leng
 const attribute=(n)=>new THREE.BufferAttribute(new Float32Array(n*3),3).setUsage(THREE.DynamicDrawUsage);
 const info=p=>({compId:p.sourceEntityId,sourceEntityId:p.sourceEntityId,primitiveId:p.id,type:p.type,layer:p.layer,style:p.style,length:p.length,radius:p.radius,position:p.position,start:p.start,end:p.end});
 export class CadNativeLinePages {
- constructor(rows,theme){
+ constructor(rows,theme,capacity=CAPACITY){
+  this.capacity=capacity;
   this.theme=theme;this.root=new THREE.Group();this.root.name='cad-scene-root';this.pages=new Set();this.available=new Set();this.entries=new Map();this.bySource=new Map();this.byMesh=new WeakMap();this.dirty=new Set();this.selected=new Set();this.hover=null;this.rayIndex=new EngineeringPageRayIndex();this.material=new THREE.LineBasicMaterial({vertexColors:true});this.colorScratch=new THREE.Color();
   this.publicationStats={full:1,sparse:0,lastTouched:rows.length};for(const p of rows)this.add(p);this.flushBounds();
  }
  makePage(p){
   const n=vertices(p);for(const page of this.available)if(page.vertices===n&&fitsCadPage(p,page.origin))return page;
-  const first=points(p)[0],origin=new THREE.Vector3(first.x,first.y,first.z??0),capacity=Math.max(1,Math.min(CAPACITY,Math.floor(8192/n)));
+  const first=points(p)[0],origin=new THREE.Vector3(first.x,first.y,first.z??0),capacity=Math.max(1,Math.min(this.capacity,Math.floor(8192/n)));
   const g=new THREE.BufferGeometry();g.setAttribute('position',attribute(capacity*n));g.setAttribute('color',attribute(capacity*n));g.setDrawRange(0,0);
   const mesh=new THREE.LineSegments(g,this.material);mesh.position.copy(origin);mesh.updateMatrix();mesh.matrixAutoUpdate=false;mesh.userData.cadLinePage=true;this.root.add(mesh);
   const page={origin,mesh,items:[],vertices:n,capacity};this.byMesh.set(mesh,page);this.pages.add(page);this.available.add(page);return page;

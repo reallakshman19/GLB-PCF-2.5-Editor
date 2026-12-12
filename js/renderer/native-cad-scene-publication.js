@@ -16,6 +16,9 @@ export function partitionNativePublication(model){
  const value=partitionCadLines(rows);if(!rows.some(p=>p.unbounded))partitions.set(rows,{documentId,revision,value});return value;
 }
 export function publishNativeCadScene(renderModel, options = {}) {
+    const capacity=this._engineeringSettings?.get().nativeCadPageCapacity??256;
+    const pagePolicyChanged=!!this._cadLinePages&&this._cadLinePages.capacity!==capacity;
+    if(pagePolicyChanged)options={...options,incremental:false};
     const hasGlobalDependency=Boolean(this._lastCadModel?.hasUnboundedProjection);
     if(options.incremental&&canPublishAffectedCad(this._lastCadModel,renderModel,options.affectedSourceIds)&&this._isCadMode&&this._cadLinePages&&(!this._activeHeatmapField||this._activeHeatmapField==='none')&&this._cadLinePages.reconcileAffected(renderModel,options.affectedSourceIds)){this._lastCadModel=captureCadRenderPublication(renderModel,{knownBounded:true});this.updateGrid();if(options.deferFrame)this.invalidatePresentation();else this.renderNow();return this._cadLinePages.root;}
     const {lines,other}=(!this._activeHeatmapField||this._activeHeatmapField==='none')?partitionNativePublication(renderModel):{lines:[],other:renderModel?.primitives||[]};
@@ -29,7 +32,7 @@ export function publishNativeCadScene(renderModel, options = {}) {
     this._lastDomain = null;
     this._applyControlsForProfile(this._visualProfile);
     this._cadTextAtlas?.beginPass({ theme: this._theme, reset: options.resetTextAtlas === true || (options.autoFit !== false && (this._cadTextAtlas?.pageCount || 0) >= 2) });
-    if(batchable){this._cadLinePages=new CadNativeLinePages(lines,this._theme);this._cadUnbatchedPrimitives=other;this._meshGroup.add(this._cadLinePages.root);}
+    if(batchable){this._cadLinePages=new CadNativeLinePages(lines,this._theme,capacity);this._cadUnbatchedPrimitives=other;this._meshGroup.add(this._cadLinePages.root);}
     const cadGroup = buildCadScene(batchable?{...renderModel,primitives:other}:renderModel, THREE, { ...options, theme: this._theme, labelsVisible: this._labelsVisible, textAtlas: this._cadTextAtlas });
     if(batchable)cadGroup.name='cad-unbatched-root';this._meshGroup.add(cadGroup);
     cadGroup.traverse((node) => {

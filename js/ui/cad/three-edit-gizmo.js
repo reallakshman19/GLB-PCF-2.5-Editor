@@ -3,7 +3,7 @@
 import {setPreciseCadRay} from '../../renderer/cad-camera-fit.js';
 const MODES=['X','Y','Z','XY','YZ','XZ'];
 const COLORS={X:0xef4444,Y:0x22c55e,Z:0x60a5fa,XY:0xeab308,YZ:0x22d3ee,XZ:0xe879f9};
-export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isActive,resolveSnap,getAnchor,getOperation,onRotation,axisBasis=null,cadOnly=true}){
+export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isActive,resolveSnap,getAnchor,getOperation,onRotation,onDragEnd,axisBasis=null,cadOnly=true}){
   const T=renderer.getThree(),canvas=renderer._renderer.domElement;
   const axes=axisBasis?Object.fromEntries(Object.entries(axisBasis).map(([k,v])=>[k,new T.Vector3(v.x,v.y,v.z)])):{X:new T.Vector3(1,0,0),Y:new T.Vector3(0,1,0),Z:new T.Vector3(0,0,1)};
   const group=new T.Group(),ray=new T.Raycaster();let drag=null,attached=false,worldSize=0;
@@ -71,7 +71,7 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
     const result=resolveSnap?.(d,drag);drag.activeId=result?.candidate?.id??null;
     onDelta(result?.delta??{x:d.x,y:d.y,z:d.z},mode,result?.candidate??null);
   }
-  function up(ev){if(!drag||drag.id!==ev.pointerId)return;move(ev);release();}
+  function up(ev){if(!drag||drag.id!==ev.pointerId)return;move(ev);const completed=!!drag;release();if(completed)onDragEnd?.();}
   function cancel(ev){if(!drag||drag.id!==ev.pointerId)return;mark(ev);release();onCancel();}
   const listeners=[['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',cancel],['lostpointercapture',cancel]];for(const [name,fn] of listeners)stage.addEventListener(name,fn,true);
   return {refresh,hide,destroy(){renderer._controls.removeEventListener('change',rescale);hide();for(const [name,fn] of listeners)stage.removeEventListener(name,fn,true);}};

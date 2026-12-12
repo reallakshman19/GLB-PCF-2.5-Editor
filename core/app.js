@@ -117,6 +117,11 @@ function initBm1DashboardToolbarToggle(shellApi) {
   else toolbar.appendChild(button);
 }
 
+function loadOptionalFonts(){
+  const link=document.createElement('link');link.rel='stylesheet';link.href='https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap';
+  link.media='print';link.onload=()=>{link.media='all';};link.onerror=()=>{link.remove();appLogger.warn('OPTIONAL_FONT_UNAVAILABLE');};document.head.append(link);
+}
+
 async function boot() {
   try {
     if (typeof window !== 'undefined' && window.__GLB_PCF_DEV__) {
@@ -138,6 +143,7 @@ async function boot() {
 
     appLogger.info('APP_BOOT_COMPLETE');
     console.info(`[${APP_NAME}] Boot complete.`);
+    loadOptionalFonts();
   } catch (error) {
     appLogger.error('APP_BOOT_FAILED', { message: String(error?.message || error) });
     console.error(`[${APP_NAME}] Boot failed:`, error);
