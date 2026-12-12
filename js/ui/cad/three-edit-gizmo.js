@@ -9,7 +9,7 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
   group.name='AA3-style CAD translation gizmo';
   function disposeChildren(){for(const c of [...group.children]){group.remove(c);c.traverse(o=>{o.geometry?.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])m?.dispose();});}}
   function release(){if(drag&&canvas.hasPointerCapture?.(drag.id))canvas.releasePointerCapture(drag.id);drag=null;}
-  function hide(){release();disposeChildren();group.scale.setScalar(1);if(attached){renderer.removeOverlayGroup(group);attached=false;}renderer.renderNow();}
+  function hide(){release();disposeChildren();group.scale.setScalar(1);if(attached){renderer.removeOverlayGroup(group);attached=false;renderer.invalidatePresentation();}}
   function refresh(){
     hide();if(!isActive()||!session.hasDocument())return;
     const ids=new Set(session.selectionManager?.getIds()||[]);if(!ids.size)return;
@@ -36,7 +36,7 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
       handle.traverse(o=>{o.userData.threeEditHandle=mode;if(o.material)o.material.depthTest=false;o.renderOrder=1000;});
       group.add(handle);
     }
-    renderer.addOverlayGroup(group,{cadOnly});attached=true;renderer.renderNow();
+    renderer.addOverlayGroup(group,{cadOnly});attached=true;renderer.invalidatePresentation();
   }
   function rescale(){if(!attached||drag)return;const c=renderer._camera,depth=group.position.clone().sub(c.position).dot(c.getWorldDirection(new T.Vector3()));const h=c.isOrthographicCamera?Math.abs(c.top-c.bottom)/c.zoom:2*Math.max(depth,1e-9)*Math.tan(c.getEffectiveFOV()*Math.PI/360),size=h*96/Math.max(canvas.clientHeight,1);if(Number.isFinite(size)&&size>0){worldSize=size;group.scale.setScalar(size);renderer.invalidatePresentation();}}
   renderer._controls.addEventListener('change',rescale);

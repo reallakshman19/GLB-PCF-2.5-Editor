@@ -451,7 +451,7 @@ export class SceneRenderer {
   }
 
   highlightHoverEntityId(entityId = null) {
-    this._renderDirty=true;if(this._cadLinePages){const id=this._cadLinePages.selected.has(entityId)||this._highlighter?.hasEntityId?.(entityId)?null:entityId;return this._cadLinePages.setHover(id)+this._hoverHighlighter.highlightEntityIds(this._meshGroup,id?[id]:[]);}
+    this._renderDirty=true;if(this._cadLinePages){const id=this._cadLinePages.selected.has(entityId)||this._highlighter?.hasEntityId?.(entityId)?null:entityId;return this._cadLinePages.setHover(id)+this._hoverHighlighter.highlightEntityIds(this._meshGroup.getObjectByName('cad-unbatched-root'),id?[id]:[]);}
     if (!entityId || this._highlighter?.hasEntityId?.(entityId)) {
       this._hoverHighlighter?.clear();this._pipeBatches.setHover(null);
       return 0;
@@ -461,7 +461,7 @@ export class SceneRenderer {
 
   _highlightEngineeringIds(highlighter,ids){
     if(!highlighter)return 0;
-    if(this._cadLinePages)return this._cadLinePages.select(ids)+highlighter.highlightEntityIds(this._meshGroup,ids);
+    if(this._cadLinePages)return this._cadLinePages.select(ids)+highlighter.highlightEntityIds(this._meshGroup.getObjectByName('cad-unbatched-root'),ids);
     if(this._isCadMode||this._lastDomain?.name!=='piping')return highlighter.highlightEntityIds(this._meshGroup,ids);
     const roots=[];for(const id of ids){if(this._pipeBatches.entries.has(id))continue;const owned=this._componentRoots.roots.get(id);if(!owned)return highlighter.highlightEntityIds(this._meshGroup,ids);for(const root of owned)if(root.parent===this._meshGroup)roots.push(root);}
     return highlighter.highlightEntityIds({children:roots},ids);
@@ -541,7 +541,7 @@ export class SceneRenderer {
     if (preview) this._previewGroup.add(preview);
   }
 
-  setPresentationActive(active){const next=Boolean(active);if(next===this._presentationActive)return;this._presentationActive=next;if(!next){if(this._animId)cancelAnimationFrame(this._animId);this._animId=null;return;}this.onResize();this._animate();}
+  setPresentationActive(active){const next=Boolean(active);if(next===this._presentationActive)return;this._presentationActive=next;this._renderDirty=true;if(!next){if(this._animId)cancelAnimationFrame(this._animId);this._animId=null;return;}this.onResize();this._animate();}
   _animate() {
     if (this._contextLost||!this._presentationActive) return;
     this._animId = requestAnimationFrame(() => this._animate());
@@ -550,8 +550,8 @@ export class SceneRenderer {
     if (this._previewOwner !== 'cad-draft' && !(this._isCadMode && hudState?.mode === 'cad-tool') && hudState && ((hudState.visible && hudState.mode && hudState.mode !== 'idle') || this._previewGroup.children.length > 0)) {
       this.updateHudPreview(hudState);
     }
-    // Preserve continuous rendering for native CAD, imported-only scenes and external overlays.
-    const demandDriven=!this._isCadMode&&this._pipeBatches.size>0&&!this.hasPipingOverlays()&&this._previewOwner!=='cad-draft';
+    // Independent native overlays explicitly invalidate on interaction. Keep the main CAD loop unchanged.
+    const demandDriven=(this._independentViewport&&this._isCadMode&&this._previewOwner!=='cad-draft')||(!this._isCadMode&&this._pipeBatches.size>0&&!this.hasPipingOverlays()&&this._previewOwner!=='cad-draft');
     if(!demandDriven||this._renderDirty||cameraChanged)this.renderNow();
   }
 }

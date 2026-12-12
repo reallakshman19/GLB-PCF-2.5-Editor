@@ -66,8 +66,9 @@ export function createThreeEditTab(panel,getShell){
  }
  function onNativeChange(event){if(['load','clear'].includes(event.reason)||event.changeSet?.resources?.length){fullNativeRefresh=true;pendingNativeIds.clear();}else if(['execute','undo','redo'].includes(event.reason)){if(!event.changeSet?.affectedIds)fullNativeRefresh=true;else for(const id of event.changeSet.affectedIds)pendingNativeIds.add(id);}else return;schedule();}
  function sync(forceFit=false,prepareHidden=false){if((!active&&!prepareHidden)||!renderer||disposed)return;const shell=getShell(),s=session(),isCad=native(),doc=isCad?s.document:engine()?.getState().model,newKind=isCad?'native':'engineering',changedSource=kind!==newKind||isCad&&source!==doc,publication=isCad?s.renderModel:doc,revision=isCad?s.document.revision:null,staticSource=isCad?null:shell.getComponents();
-  if(!forceFit&&kind===newKind&&published===publication&&publishedRevision===revision&&(isCad||routeProjection.source===staticSource)){renderer.onResize();return;}
+  if(!forceFit&&kind===newKind&&published===publication&&publishedRevision===revision&&(isCad||routeProjection.source===staticSource))return;
   let treeChanged=true;if(changedSource)isolatedBranch=null;
+  if(!isCad&&published&&published!==publication)engineeringEditor?.clearNetworkPreview();
   if(isCad){if(changedSource){sourceWarnings=[];operationWarnings=[];treePages.clear();attachmentHost.replaceChildren();renderWarnings();}const affectedSourceIds=!forceFit&&!changedSource&&!fullNativeRefresh&&isolatedBranch===null?[...pendingNativeIds]:null;treeChanged=updateNativeProjection(s,forceFit||changedSource);renderer.renderCadModel(nativeView(s.renderModel),{autoFit:false,incremental:!changedSource,affectedSourceIds:treeChanged?null:affectedSourceIds});}
   else{
    const p=changedSource||forceFit?{rows:routeProjection.reset(doc,staticSource,shell.getSceneComponents()),full:true,treeChanged:true}:routeProjection.update(doc,staticSource,()=>shell.getSceneComponents());

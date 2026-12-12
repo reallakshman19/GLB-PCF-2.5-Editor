@@ -8,7 +8,10 @@ export class EngineeringCameraRevision{
   camera.updateMatrixWorld();
   const a=camera.matrixWorld.elements,b=camera.projectionMatrix.elements;
   for(let i=0;i<16;i++){
-   if(Math.abs(a[i]-this.world[i])>1e-9*Math.max(1,Math.abs(this.world[i]))||Math.abs(b[i]-this.projection[i])>1e-10*Math.max(1,Math.abs(this.projection[i])))return true;
+   // Translation must not have a relative-to-global-coordinate deadband.
+   // At 1e9 a sub-unit pan is a visible change even though relative error is tiny.
+   const moved=i>=12&&i<=14?a[i]!==this.world[i]:Math.abs(a[i]-this.world[i])>1e-9*Math.max(1,Math.abs(this.world[i]));
+   if(moved||Math.abs(b[i]-this.projection[i])>1e-10*Math.max(1,Math.abs(this.projection[i])))return true;
   }
   return false;
  }
