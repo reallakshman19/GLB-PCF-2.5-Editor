@@ -129,3 +129,11 @@ test('R26 graphical station is spatial, clamps endpoints and rejects axial ambig
 });
 
 test('R26 configurable larger native GPU pages preserve exact selection, sparse write and bounds',()=>{const rows=Array.from({length:2048},(_,i)=>({id:'p'+i,sourceEntityId:'e'+i,type:'line',start:{x:i*2,y:0,z:0},end:{x:i*2+1,y:0,z:0}})),pages=new R26Pages(rows,'DraftLight',1024);try{assert.equal(pages.pages.size,2);assert.equal(pages.entries.size,2048);for(const page of pages.pages){assert.equal(page.mesh.geometry.getAttribute('position').version,1);assert.equal(page.mesh.geometry.getAttribute('color').version,1);assert.equal(page.mesh.geometry.drawRange.count,2048);}assert.equal(pages.select(['e1023']),1);const e=pages.entries.get('p1023');assert.equal(e.slot,1023);const changed={...rows[1023],start:{x:2046,y:0,z:5},end:{x:2047,y:0,z:5}};assert.ok(pages.reconcileAffected({primitivesByEntityId:new Map([['e1023',[changed]]])},['e1023']));assert.equal(pages.publicationStats.lastTouched,1);assert.equal(pages.bounds().max.z,5);assert.equal(pages.hit({object:e.page.mesh,index:e.slot*2}).comp.sourceEntityId,'e1023');assert.ok(pages.reconcileAffected({primitivesByEntityId:new Map([['e1023',[rows[1023]]]])},['e1023']));assert.equal(pages.bounds().max.z,0);}finally{pages.clear();}});
+
+import {measureRenderedProfile} from '../js/ui/physical-profile-witness.js';
+import {buildSupportPlate as buildWitnessPlate} from '../geometry/support-plate-mesh.js';
+test('R26 rendered support dimensions preserve explicit and legacy rotated frames',()=>{
+ for(const frame of [{supportPlateAzimuthDeg:37},{supportPlateNormal:{x:1,y:0,z:0},supportPlateLengthDirection:{x:0,y:1,z:0}}]){
+  const c={id:'witness-plate',type:'SUPPORT',attributes:{},geometry:{origin:{x:500000,y:-400000,z:300000},supportProfile:'RECTANGULAR_PLATE',supportPlateLengthMm:210,supportPlateWidthMm:107,supportPlateThicknessMm:13,supportPlateOffsetMm:8,...frame}},mesh=buildWitnessPlate(c,'DraftLight');assert.ok(mesh);try{const actual=measureRenderedProfile(THREE,mesh,c);assert.ok(actual.vertices>0);for(const [k,v] of Object.entries({lengthMm:210,widthMm:107,thicknessMm:13}))assert.ok(Math.abs(actual[k]-v)<1e-4,k+' '+actual[k]);}finally{mesh.geometry.dispose();mesh.material.dispose();}
+ }
+});

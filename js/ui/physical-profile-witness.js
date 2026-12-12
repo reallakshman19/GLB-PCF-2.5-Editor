@@ -1,11 +1,13 @@
 import {toThree,SCALE} from '../../geometry/pipe-geometry.js';
+import {plateDirections,finiteVector} from '../../core/engineering/physical-frame-transform.js';
 // Read actual physical preview vertices in world coordinates, not input labels.
 // Only explicitly authored rectangular support and axisymmetric valve profiles
 // are measured here; other physical forms retain the ordinary preview.
 export function measureRenderedProfile(T,root,c){
  const g=c.geometry||{},valve=c.type==='VALVE'&&g.valveProfile==='AXISYMMETRIC',plate=c.type==='SUPPORT'&&g.supportProfile==='RECTANGULAR_PLATE';
  if(!valve&&!plate)return null;
- const axes=valve?[toThree(g.ep2).sub(toThree(g.ep1)).normalize()]:[toThree(g.supportPlateLengthDirection).normalize(),toThree(g.supportPlateNormal).normalize()];
+ const frame=plate?plateDirections(g):null;if(plate&&(!frame||!finiteVector(g.origin))||valve&&(!finiteVector(g.ep1)||!finiteVector(g.ep2)))return null;
+ const axes=valve?[toThree(g.ep2).sub(toThree(g.ep1)).normalize()]:[toThree(frame.direction).normalize(),toThree(frame.normal).normalize()];
  if(plate)axes.push(axes[1].clone().cross(axes[0]).normalize());
  if(axes.some(a=>!a.lengthSq()))return null;
  const origin=toThree(valve?g.ep1:g.origin),min=axes.map(()=>Infinity),max=axes.map(()=>-Infinity),v=new T.Vector3();let count=0,minRadius=Infinity,maxRadius=0;
