@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {setPreciseCadRay} from './cad-camera-fit.js';
 import {hasIdentityWorld} from './engineering-page-ray-index.js';
 import {FITTING_DETAIL_LAYER} from './engineering-fitting-overview.js';
-import {worldPerCssPixel,rankScreenOwners} from './engineering-screen-pick-policy.js';
+import {worldPerCssPixel,rankScreenOwners,intersectionMissDistance,isExactSurfaceHit} from './engineering-screen-pick-policy.js';
 import {rankEngineeringLineHit} from './engineering-line-pick.js';
 
 export function pickSceneComponent(renderer,ndcX,ndcY,options={}) {
@@ -51,10 +51,10 @@ export function pickSceneComponent(renderer,ndcX,ndcY,options={}) {
       const rows=[];
       for(const hit of intersects){
         const point=hit.point;if(!point)continue;
-        const surface=Boolean(hit.object.isMesh&&!hit.object.isLine&&!hit.object.isPoints);
+        const surface=isExactSurfaceHit(hit.object);
         const depth=hit.distance,scale=worldPerCssPixel(camera,rect.height,point.clone().applyMatrix4(camera.matrixWorldInverse).z*-1);
         if(!surface&&(!scale||!Number.isFinite(scale)))continue;
-        const errorPx=surface?0:Math.sqrt(raycaster.ray.distanceSqToPoint(point))/scale;
+        const errorPx=surface?0:intersectionMissDistance(hit,raycaster.ray)/scale;
         rows.push({hit,depth,surface,errorPx});
       }
       const ranked=rankScreenOwners(rows,options.pixelTolerance),owners=[],seen=new Set();

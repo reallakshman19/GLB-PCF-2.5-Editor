@@ -1,4 +1,4 @@
-# PR37 — 3D Edit architectural recovery · R01
+# PR37 — 3D Edit architectural recovery · R05
 ## 0. PR Mission Control
 | Field | State |
 |---|---|
@@ -7,24 +7,24 @@
 | PR | [#37](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/pull/37), draft OPEN |
 | Branch | fix/3d-edit-command-architecture-r01 |
 | Base | daa5f69224c0cd872a3c8fc8c732bd38ddf4b4f2 |
-| Prior implementation HEAD | 6ef28bb244272c0eb221728435104c5682693f83 |
-| Current HEAD | Read PR ref; this report is included in the next consolidated commit |
+| Prior implementation HEAD | 758ae3fb50d8115cdd7110c04f4db272f28a7f7a |
+| Current HEAD | Resolve the current PR37 head; this report is committed with the R05 integration correction |
 | Current stage | 2 — production implementation + targeted verification |
 | Last completed stage | 1 — workreport initialized, draft created |
-| Engineering status | IN_PROGRESS; R03 actual Chromium proves all three duplicate repairs, 22 gasket bodies retained; R04 addresses visible instrument representation, command accessibility, pick and nested feedback. |
-| Exact next action | Inspect R04 exact-head Chromium screenshots, pick observations JSON and real edit results; complete remaining edit/history and physical model fidelity. |
+| Engineering status | IN_PROGRESS; R03 repairs proven; R04 only 3/30 intended picks, 32/32 commands accessible at 3 widths; R05 pick and feedback correction awaiting Chromium |
+| Exact next action | Inspect current-head Chromium artifact including intended picks/overlap choice, history observations and physical invariants; complete remaining production fixes |
 ## Handover in 60 seconds
-The first architectural checkpoint replaces direct DOM click forwarding with a shared command plane for the toolbar/palette/context menu; exact canonical identities resolve spans; real copy and scoped deletion use the existing authoritative network transaction path. Connected-but-separated ports now appear in TopoFix, not a blanket closure. This commit strengthens delete semantics by detaching obsolete links and inline bindings without moving neighboring geometry, and stable copy IDs make preview/apply consistent. Existing source tests specify 279 records, 43 pipes, 139 supports, 22 true 3.2 mm gaskets and three larger discontinuities (400, 424.264, 610 mm), with duplicate reconciliation witnesses. Those are prior test assertions, not newly reproduced observations. Highest risk: real imported-model topology, source/export and browser interactions remain unverified. No merge.
+R03 actual Windows Chromium proved three duplicate repairs and retention of 22 gasket bodies, with source inventory 279. R04 artifact 16630795429 confirms all 32 commands reachable at three widths but only 3/30 intended picks; 27 other owners are unresolved pick/occlusion cases. R05 production implements screen-relative configurable pick radius, surface/line/point ranking, explicit overlap owner choice, nested operation feedback, and actual history/source regression. Point hit distances preserve Three.js distanceToRay, wide lines are not exact surfaces. Independent review package is prepared but not delivered or reviewed. Highest risk: actual click accuracy and fitting/support presentation, plus all-command and edit/history proof. Read exact current-head artifact and fix defects; do not infer pass from advisory step. No merge.
 ## 1. Mission and Engineering Intent
 Keep route/CAD engines and project history authoritative. Preserve source geometry and provenance. No arbitrary snap, no mesh-only edits, no second model, no mock or release gate. Existing Windows Chromium workflow runs real source regression. R01 concept: https://docs.google.com/document/d/1Zb--suzXCJK4wLNhszAupJ9FeGRAkrWI/edit.
 ## 2. Mission Status
 | Item | Priority | Status | Stage | Evidence |
 |---|---|---|---|---|
-| WP-A exact pipe resolver | P0 | IMPLEMENTED | 2 | attributes/metadata/canonical ID; 43-pipe test added; full 279 record coverage remains |
-| WP-B shared dispatcher | P0 | IMPLEMENTED | 2 | toolbar/camera/palette/context; 10 direct checks; all HUD/keyboard result paths remain |
-| WP-C copy/delete | P0 | IMPLEMENTED | 2 | real copyNetwork and deletePipeScope, stable preview identity; browser tests added, not run |
-| WP-D connected-separation diagnostics | P0 | IMPLEMENTED | 2 | reports existing gaps; gasket classification and all real repairs remain |
-| WP-E integrated verification | P1 | IN_PROGRESS | 2 | existing D-drive browser workflow extended; actual results pending |
+| WP-A canonical identity/picking | P0 | IN_PROGRESS | 2 | R03 279 accounted; R04 3/30 intended picks; R05 new picker pending |
+| WP-B shared dispatcher | P0 | IN_PROGRESS | 2 | R04 32/32 reachable; actual command outcomes incomplete |
+| WP-C authoritative editing | P0 | IN_PROGRESS | 2 | R02 Copy/Delete/undo observed; R05 attachment/profile feedback and history pending |
+| WP-D physical topology | P0 | VALIDATED | 2 | R03 three duplicate repairs and 22 gasket bodies; complete source/render positions still under review |
+| WP-E integrated verification | P1 | IN_PROGRESS | 2 | R04 actual artifact; R05 full browser/100 history cycles and 300 frame submissions pending |
 ## 3. Engineering Item Register
 | ID | Type | Severity | Status | Summary | Current PR? |
 |---|---|---|---|---|---|
@@ -38,6 +38,12 @@ Keep route/CAD engines and project history authoritative. Preserve source geomet
 | RISK-015 | Risk | P0 | INVESTIGATING | Scoped deletion source export and attachment binding require real witness | yes |
 | RISK-016 | Risk | P1 | INVESTIGATING | Browser environment blocked locally; existing Windows workflow is fallback | yes |
 | DEC-013 | Decision | P0 | ACCEPTED | Reuse authoritative engines, existing workflow and one draft | yes |
+| ISS-032 | Defect | P0 | IMPLEMENTED | Screen-radius and actual ray miss-distance correction; verify R05 actual picks | yes |
+| IMP-033 | Improvement | P0 | IMPLEMENTED | Explicit overlap-owner selection, no hidden geometry mutation | yes |
+| IMP-034 | Improvement | P1 | IMPLEMENTED | Nested edit mutation feedback | yes |
+| QST-035 | Question | P0 | INVESTIGATING | 27 other-owner results: true occlusion versus incorrect pick | yes |
+| RISK-036 | Risk | P1 | INVESTIGATING | Perspective broad-phase target depth may omit distant symbol hits; test actual perspective | yes |
+| IMP-037 | Improvement | P1 | IMPLEMENTED | Cold-safe concept and separate IR prompts prepared, not delivered | yes |
 ## 4. Evidence
 10 targeted dispatcher/resolver assertions executed on production function bodies before first commit. New node test and 43-pipe, copy/delete/undo actual ASIM cases added to existing tests. Actual toolbar copy/delete browser journeys added to existing D-drive workflow. No runtime results claimed yet; no new gates. Direct Chromium navigation blocked in the assistant environment.
 ## 5. Next five tasks
@@ -91,3 +97,5 @@ R03 exact head 6ef28bb244272c0eb221728435104c5682693f83, run 49004744671, artifa
 
 ## 9. R05 — actual pick and command feedback recovery
 R04 exact 7951f6e2444e4236e59b3c8c18ff80275e79db46, run 49005627705 artifact 16630795429: 69 files, 30 actual clicks: 3 exact, 27 other owner/possible occlusion. 32 registry commands accessible at 1440/800/390. No failure JSON. Confirmed picker world floor 0.05 scene units and perspective fixed threshold; contributor to selection ambiguity, not yet independently proven cause of all mismatches. R05 screen-relative tolerance configurable in Display, exact surface-first ranking and explicit overlapping-owner context selection; native picker default unchanged. Nested attachment/network/profile mutations report errors/no-change and real commit outcomes. Existing browser journey extended to explicit overlap choice, actual camera commands at 3 widths, 100 toolbar undo/redo cycles and before/after actual gasket thickness/support inventory checks. R05 exact-head execution pending. IR package prepared at agents/onboard-ir/PR37 with cold-safe concept and distinct Stage 1/2 prompts + original roadmap. No independent reviewer assigned or return received. Next R06 tasks in ROADMAP.md. No merge.
+
+R05 integration correction: preserve actual point hit miss distance rather than measuring closest-on-ray point, classify wide lines as tolerance hits, keep history snapshots browser-local and require exact before and after on each cycle; write partial counts on failure. Current exact-head Chromium still pending. R05 initial 11 direct numeric/ranking checks passed; integration additions require execution. No additional gates.
