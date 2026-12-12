@@ -3,7 +3,7 @@
 import {setPreciseCadRay} from '../../renderer/cad-camera-fit.js';
 const MODES=['X','Y','Z','XY','YZ','XZ'];
 const COLORS={X:0xef4444,Y:0x22c55e,Z:0x60a5fa,XY:0xeab308,YZ:0x22d3ee,XZ:0xe879f9};
-export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isActive,resolveSnap,getAnchor,getOperation,onRotation,onDragEnd,axisBasis=null,cadOnly=true}){
+export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isActive,resolveSnap,getAnchor,getOperation,onRotation,onDragStart,onDragEnd,axisBasis=null,cadOnly=true}){
   const T=renderer.getThree(),canvas=renderer._renderer.domElement;
   const axes=axisBasis?Object.fromEntries(Object.entries(axisBasis).map(([k,v])=>[k,new T.Vector3(v.x,v.y,v.z)])):{X:new T.Vector3(1,0,0),Y:new T.Vector3(0,1,0),Z:new T.Vector3(0,0,1)};
   const group=new T.Group(),ray=new T.Raycaster();let drag=null,attached=false,worldSize=0;
@@ -14,13 +14,14 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
   function refresh(){
     hide();if(!isActive()||!session.hasDocument())return;
     const ids=new Set(session.selectionManager?.getIds()||[]);if(!ids.size)return;
-    const box=new T.Box3(),pages=renderer._cadLinePages;
-    if(pages)for(const id of ids)for(const e of pages.bySource.get(id)||[]){const p=e.prim;for(const q of p.points?.length>=2?p.points:[p.start,p.end])if(q)box.expandByPoint(new T.Vector3(q.x,q.y,q.z??0));}
-    renderer._meshGroup.updateWorldMatrix(true,false);
-    for(const object of renderer._meshGroup.children)if(object!==pages?.root)object.traverse(o=>{if(o.visible&&ids.has(o.userData?.sourceEntityId))box.expandByObject(o);});
-    const picked=getAnchor?.();if(box.isEmpty()&&!picked)return;
+    const picked=getAnchor?.(),box=new T.Box3(),pages=renderer._cadLinePages;
+    // A supplied source anchor is authoritative; don't enumerate all meshes.
+    if(!picked&&pages)for(const id of ids)for(const e of pages.bySource.get(id)||[]){const p=e.prim;for(const q of p.points?.length>=2?p.points:[p.start,p.end])if(q)box.expandByPoint(new T.Vector3(q.x,q.y,q.z??0));}
+    if(!picked){renderer._meshGroup.updateWorldMatrix(true,false);
+    for(const object of renderer._meshGroup.children)if(object!==pages?.root)object.traverse(o=>{if(o.visible&&ids.has(o.userData?.sourceEntityId))box.expandByObject(o);});}
+    if(box.isEmpty()&&!picked)return;
     const anchor=picked?new T.Vector3(picked.x,picked.y,picked.z):box.getCenter(new T.Vector3()),camera=renderer._camera;
-    const height=camera.isOrthographicCamera?Math.abs(camera.top-camera.bottom)/camera.zoom:2*camera.position.distanceTo(anchor)*Math.tan(camera.getEffectiveFOV()*Math.PI/360);
+    const height=camera.isOrthographicCamera?Math.abs(camera.top-camera.bottom)/camera.zoom:2*Math.max(anchor.clone().sub(camera.position).dot(camera.getWorldDirection(new T.Vector3())),1e-9)*Math.tan(camera.getEffectiveFOV()*Math.PI/360);
     const size=height*96/Math.max(canvas.clientHeight,1);if(!Number.isFinite(size)||size<=0)return;
     group.position.copy(anchor);worldSize=size;group.scale.setScalar(size);
     for(const mode of (getOperation?.()==='rotate'?['RX','RY','RZ']:MODES)){
@@ -60,7 +61,7 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
     if(!hit)return;
     const mode=hit.object.userData.threeEditHandle,plane=dragPlane(mode,group.position,renderer._camera);
     const start=ray.ray.intersectPlane(plane,new T.Vector3());if(!start)return;
-    mark(ev);drag={id:ev.pointerId,mode,plane,start,anchor:group.position.clone(),revision:session.document.revision,document:session.document,activeId:null};canvas.setPointerCapture?.(ev.pointerId);
+    mark(ev);drag={id:ev.pointerId,mode,plane,start,anchor:group.position.clone(),revision:session.document.revision,document:session.document,activeId:null};onDragStart?.();canvas.setPointerCapture?.(ev.pointerId);
   }
   function move(ev){
     if(!drag||drag.id!==ev.pointerId)return;mark(ev);if(drag.document!==session.document||drag.revision!==session.document?.revision){release();onCancel();return;}if(!context(ev))return;

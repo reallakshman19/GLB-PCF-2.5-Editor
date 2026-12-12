@@ -27,7 +27,12 @@ export class CadNativeLinePages {
  constructor(rows,theme,capacity=CAPACITY){
   this.capacity=capacity;
   this.theme=theme;this.root=new THREE.Group();this.root.name='cad-scene-root';this.pages=new Set();this.available=new Set();this.entries=new Map();this.bySource=new Map();this.byMesh=new WeakMap();this.dirty=new Set();this.selected=new Set();this.hover=null;this.rayIndex=new EngineeringPageRayIndex();this.material=new THREE.LineBasicMaterial({vertexColors:true});this.colorScratch=new THREE.Color();
-  this.publicationStats={full:1,sparse:0,lastTouched:rows.length};for(const p of rows)this.add(p);this.flushBounds();
+  this.publicationStats={full:1,sparse:0,lastTouched:rows.length};
+  // Newly allocated GPU buffers upload once in full on first use. Do not
+  // create thousands of redundant update versions/ranges during construction.
+  this.initializing=true;for(const p of rows)this.add(p);this.initializing=false;
+  for(const page of this.pages){this.ranges(page);page.mesh.geometry.getAttribute('position').needsUpdate=true;page.mesh.geometry.getAttribute('color').needsUpdate=true;}
+  this.flushBounds();
  }
  makePage(p){
   const n=vertices(p);for(const page of this.available)if(page.vertices===n&&fitsCadPage(p,page.origin))return page;
@@ -38,13 +43,13 @@ export class CadNativeLinePages {
  }
  sourceAdd(e){const id=e.prim.sourceEntityId;let set=this.bySource.get(id);if(!set)this.bySource.set(id,set=new Set());set.add(e);}
  sourceRemove(e){const id=e.prim.sourceEntityId,set=this.bySource.get(id);set?.delete(e);if(!set?.size)this.bySource.delete(id);}
- color(e){const id=e.prim.sourceEntityId,c=this.colorScratch.setHex(this.selected.has(id)?0xf59e0b:this.hover===id?0x38bdf8:resolveColor(e.prim,this.theme)),a=e.page.mesh.geometry.getAttribute('color'),i=e.slot*e.page.vertices;for(let j=0;j<e.page.vertices;j++)a.setXYZ(i+j,c.r,c.g,c.b);upload(a,i*3,e.page.vertices*3);}
+ color(e){const id=e.prim.sourceEntityId,c=this.colorScratch.setHex(this.selected.has(id)?0xf59e0b:this.hover===id?0x38bdf8:resolveColor(e.prim,this.theme)),a=e.page.mesh.geometry.getAttribute('color'),i=e.slot*e.page.vertices;for(let j=0;j<e.page.vertices;j++)a.setXYZ(i+j,c.r,c.g,c.b);if(!this.initializing)upload(a,i*3,e.page.vertices*3);}
  write(e){
   const a=e.page.mesh.geometry.getAttribute('position'),i=e.slot*e.page.vertices,origin=e.page.origin,pts=points(e.prim);
-  for(let j=0;j<pts.length-1;j++)for(let k=0;k<2;k++){const p=pts[j+k];a.setXYZ(i+j*2+k,p.x-origin.x,p.y-origin.y,(p.z??0)-origin.z);}upload(a,i*3,e.page.vertices*3);this.color(e);this.dirty.add(e.page);
+  for(let j=0;j<pts.length-1;j++)for(let k=0;k<2;k++){const p=pts[j+k];a.setXYZ(i+j*2+k,p.x-origin.x,p.y-origin.y,(p.z??0)-origin.z);}if(!this.initializing)upload(a,i*3,e.page.vertices*3);this.color(e);this.dirty.add(e.page);
  }
  ranges(page){page.mesh.geometry.setDrawRange(0,page.items.length*page.vertices);}
- add(p){const page=this.makePage(p),e={prim:p,comp:info(p),page,slot:page.items.length};page.items.push(e);this.entries.set(p.id,e);this.sourceAdd(e);if(page.items.length===page.capacity)this.available.delete(page);this.ranges(page);this.write(e);}
+ add(p){const page=this.makePage(p),e={prim:p,comp:info(p),page,slot:page.items.length};page.items.push(e);this.entries.set(p.id,e);this.sourceAdd(e);if(page.items.length===page.capacity)this.available.delete(page);if(!this.initializing)this.ranges(page);this.write(e);}
  remove(id){
   const e=this.entries.get(id);if(!e)return;this.entries.delete(id);this.sourceRemove(e);const page=e.page,last=page.items.pop();
   if(last!==e){page.items[e.slot]=last;last.slot=e.slot;this.write(last);}
