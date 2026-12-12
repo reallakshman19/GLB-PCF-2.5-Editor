@@ -1,3 +1,4 @@
+import {IndependentRouteProjection} from '../renderer/independent-route-projection.js';
 import {SceneRenderer} from '../renderer/scene-renderer.js';
 import {SelectionManager} from '../../core/selection/selection-manager.js';
 import {createNativeEditControls} from '../ui/cad/three-edit-native-controls.js';
@@ -20,7 +21,7 @@ export function createThreeEditTab(panel,getShell){
  const warningsButton=button(status,'Warnings (0)',()=>warningDetails.showModal());button(warningDetails,'Close',()=>warningDetails.close());function renderWarnings(){const all=[...new Set([...sourceWarnings,...operationWarnings])];warningsButton.textContent='Warnings ('+all.length+')';warningList.replaceChildren(...all.map(w=>el('li',w)));}
  const search=el('input');search.type='search';search.placeholder='Find source ID / branch';search.setAttribute('aria-label','Search 3D model');const rows=el('div');tree.append(el('h3','Model tree'),search,rows);
  const properties=el('dl'),controlHost=el('div'),endpointHost=el('div'),insertHost=el('div'),attachmentHost=el('div');inspector.append(el('h3','Properties'),properties,controlHost,endpointHost,insertHost,attachmentHost);
- const selection=new SelectionManager(),ops={};let renderer=null,nativeControls=null,active=false,queued=false,source=null,kind=null,components=[],byId=new Map(),disposeSession=null,disposeEngine=null,disposeEndpoint=null,disposeInsertion=null,observer=null,lastCameraFit=null,published=null,engineeringEditor=null,catalogue=null,publishedRevision=null,treePages=new Map(),treeGroups=new Map(),pendingNativeIds=new Set(),fullNativeRefresh=true,isolatedBranch=null,visibleComponents=[];
+ const selection=new SelectionManager(),ops={},routeProjection=new IndependentRouteProjection();let renderer=null,nativeControls=null,active=false,queued=false,source=null,kind=null,components=[],byId=new Map(),disposeSession=null,disposeEngine=null,disposeEndpoint=null,disposeInsertion=null,observer=null,lastCameraFit=null,published=null,engineeringEditor=null,catalogue=null,publishedRevision=null,treePages=new Map(),treeGroups=new Map(),pendingNativeIds=new Set(),fullNativeRefresh=true,isolatedBranch=null,visibleComponents=[];
  const resize=()=>requestAnimationFrame(()=>{renderer?.onResize();renderer?.renderNow();});attachThreeEditPanelResize(layout,'left',tree,resize);attachThreeEditPanelResize(layout,'right',inspector,resize);
  const session=()=>getShell()?.getCadSession(),engine=()=>getShell()?.getRouteEngine(),native=()=>Boolean(session()?.hasDocument()),selected=()=>byId.get(selection.primaryId);
  const file=el('input');file.type='file';file.accept='.json,.sjson,.txt,.dxf,.uxml,.pcf';file.hidden=true;file.id='hifi-three-edit-import';toolbar.append(file);
@@ -64,13 +65,22 @@ export function createThreeEditTab(panel,getShell){
   pendingNativeIds.clear();if(structure)components=[...byId.values()];return structure;
  }
  function onNativeChange(event){if(['load','clear'].includes(event.reason)||event.changeSet?.resources?.length){fullNativeRefresh=true;pendingNativeIds.clear();}else if(['execute','undo','redo'].includes(event.reason)){if(!event.changeSet?.affectedIds)fullNativeRefresh=true;else for(const id of event.changeSet.affectedIds)pendingNativeIds.add(id);}else return;schedule();}
- function sync(forceFit=false){if(!active||!renderer)return;const shell=getShell(),s=session(),isCad=native(),doc=isCad?s.document:engine()?.getState().model,newKind=isCad?'native':'engineering',changedSource=kind!==newKind||isCad&&source!==doc,publication=isCad?s.renderModel:doc,revision=isCad?s.document.revision:null;
-  if(!forceFit&&kind===newKind&&published===publication&&publishedRevision===revision){renderer.onResize();nativeControls?.refresh();engineeringEditor?.refresh();renderer.renderNow();return;}
+ function sync(forceFit=false){if(!active||!renderer)return;const shell=getShell(),s=session(),isCad=native(),doc=isCad?s.document:engine()?.getState().model,newKind=isCad?'native':'engineering',changedSource=kind!==newKind||isCad&&source!==doc,publication=isCad?s.renderModel:doc,revision=isCad?s.document.revision:null,staticSource=isCad?null:shell.getComponents();
+  if(!forceFit&&kind===newKind&&published===publication&&publishedRevision===revision&&(isCad||routeProjection.source===staticSource)){renderer.onResize();nativeControls?.refresh();engineeringEditor?.refresh();renderer.renderNow();return;}
   let treeChanged=true;if(changedSource)isolatedBranch=null;
   if(isCad){if(changedSource){sourceWarnings=[];operationWarnings=[];treePages.clear();attachmentHost.replaceChildren();renderWarnings();}treeChanged=updateNativeProjection(s,forceFit||changedSource);renderer.renderCadModel(nativeView(s.renderModel),{autoFit:false,incremental:!changedSource});}
-  else{const next=shell.getSceneComponents(),visible=branchMembers(next);if(kind==='engineering'&&published&&!forceFit){const old=new Map(visibleComponents.map(c=>[c.id,c])),current=new Map(visible.map(c=>[c.id,c])),diff={removedIds:[...old.keys()].filter(id=>!current.has(id)),added:visible.filter(c=>!old.has(c.id)),updated:visible.filter(c=>old.has(c.id)&&old.get(c.id)!==c&&JSON.stringify(old.get(c.id))!==JSON.stringify(c))};renderer.reconcileComponents(diff,shell.getDomain(),{allComponents:visible,autoFit:false});treeChanged=components.length!==next.length||next.some((c,i)=>components[i]?.id!==c.id||branchOf(components[i])!==branchOf(c)||components[i]?.attributes?.NAME!==c.attributes?.NAME);}else renderer.loadComponents(visible,shell.getDomain(),false);components=next;visibleComponents=visible;}
-  kind=newKind;source=doc;published=publication;publishedRevision=revision;if(!isCad)byId=new Map(components.map(c=>[c.id,c]));selection.set(selection.getIds().filter(id=>byId.has(id)));renderer.highlightEntityIds(selection.getIds());
-  if(treeChanged)rebuildTree();else if(!isCad){for(const group of treeGroups.values())for(const row of group.list)row.c=byId.get(row.c.id)||row.c;}showProperties();nativeControls?.refresh();engineeringEditor?.refresh();if(forceFit||changedSource||!lastCameraFit){renderer.setView('iso-ne');lastCameraFit=true;}renderer.renderNow();
+  else{
+   const p=changedSource||forceFit?{rows:routeProjection.reset(doc,staticSource,shell.getSceneComponents()),full:true,treeChanged:true}:routeProjection.update(doc,staticSource,()=>shell.getSceneComponents());
+   components=p.rows;treeChanged=p.treeChanged;
+   if(p.full){visibleComponents=branchMembers(components);renderer.loadComponents(visibleComponents,shell.getDomain(),false);byId=new Map(components.map(c=>[c.id,c]));}
+   else{const diff={added:[],updated:[],removedIds:[]};for(const {old,next} of p.changes){byId.set(next.id,next);const was=isolatedBranch===null||branchOf(old)===isolatedBranch,now=isolatedBranch===null||branchOf(next)===isolatedBranch;if(was&&now)diff.updated.push(next);else if(was)diff.removedIds.push(old.id);else if(now)diff.added.push(next);}
+    if(isolatedBranch===null)visibleComponents=components;else if(p.changes.length)visibleComponents=branchMembers(components);
+    renderer.reconcileComponents(diff,shell.getDomain(),{allComponents:visibleComponents,autoFit:false});
+    if(!treeChanged)for(const {next} of p.changes){const group=treeGroups.get(branchOf(next)),row=group?.list.find(x=>x.c.id===next.id);if(row)row.c=next;}
+   }
+  }
+  kind=newKind;source=doc;published=publication;publishedRevision=revision;selection.set(selection.getIds().filter(id=>byId.has(id)));renderer.highlightEntityIds(selection.getIds());
+  if(treeChanged)rebuildTree();showProperties();nativeControls?.refresh();engineeringEditor?.refresh();if(forceFit||changedSource||!lastCameraFit){renderer.setView('iso-ne');lastCameraFit=true;}renderer.renderNow();
   const inv=engine()?.getState().model?.uxmlSource?.graph?.document?.sjsonInventory;say(isCad?(s.sourceName||'Native DXF')+' · '+components.length+' entities · drawing units':(inv?inv.rows.length+' source records · '+inv.branches.length+' branches · ':'')+components.length+' rendered components · mm');
  }
  function schedule(){if(!active||queued)return;queued=true;queueMicrotask(()=>{queued=false;try{sync();}catch(e){say(e.message);}});}
