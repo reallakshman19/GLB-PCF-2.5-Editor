@@ -31,6 +31,7 @@ import {EngineeringDiagnostics} from '../core/engineering/network-diagnostics.js
 import {buildEngineeringExportGraph} from '../formats/engineering/export-graph.js';
 import {hydrateEditableUxml} from '../formats/uxml/editable-uxml-import.js';
 import {graphToGenericComponents} from '../core/geometry/geometry-view.js';
+import {cegToUxmlXml,uxmlToCeg} from '../formats/uxml/ceg-uxml-bridge.js';
 const gapMm=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 function verifyGasketAuthority(m){
  const source=m.uxmlSource.graph,report=source.document.sjsonInventory.gasketConnectivity,bySource=new Map(m.uxmlSource.projectionIds.map(([live,id])=>[id,live])),components=new Map(routeModelToComponents(m.routes,m.components,m.guides).map(c=>[c.id,c])),index=createAuthoredPortIndex(m),nodes=new Map(m.routes.map(r=>[r.id,new Map(r.nodes.map(n=>[n.id,n]))])),refs=(id,role)=>index.refsFor(components.get(bySource.get(id))).find(r=>r.role===role),point=r=>nodes.get(r.routeId)?.get(r.nodeId);
@@ -49,5 +50,6 @@ test('R28-GASK actual 1885 all 22 gasket bodies, 17 internal interfaces, 5 termi
  const m=model(),before=JSON.stringify(m),summary=verifyGasketAuthority(m);console.log('R28_GASKET_EDITABLE '+JSON.stringify(summary));assert.equal(JSON.stringify(m),before);
  const d=new EngineeringDiagnostics();for(const r of m.routes)d.updateRoute(r);d.updateConnections(m.connections);d.updateInline(m.components);const diagnostic=await d.result();console.log('R28_GASKET_DIAGNOSTICS '+JSON.stringify({counts:diagnostic.counts,networkCount:diagnostic.networkCount,pipeCount:diagnostic.pipeCount}));assert.equal(diagnostic.counts.CONNECTION_GAP??0,0);assert.equal(diagnostic.counts.BROKEN_LINK??0,0);assert.equal(diagnostic.counts.ISOLATED_NODE??0,0);
  const out=buildEngineeringExportGraph({model:m}),reopened=hydrateEditableUxml({ceg:out,components:graphToGenericComponents(out)},'gasket source exchange',{takeOwnership:true}).project.model;verifyGasketAuthority(reopened);
+ const native=uxmlToCeg(cegToUxmlXml(out),{skipCatalogueEnrichment:true,deferGeometry:false}),nativeModel=hydrateEditableUxml(native,'gasket native exchange',{takeOwnership:true}).project.model;verifyGasketAuthority(nativeModel);console.log('R28_GASKET_NATIVE_EXCHANGE '+JSON.stringify({gaskets:22,sourceLinks:nativeModel.uxmlSource.graph.topologyLinks.length,managedLinks:nativeModel.uxmlSource.managedLinks.length}));
  assert.equal(m.uxmlSource.graph.document.sjsonInventory.rows.length,279);assert.equal(m.uxmlSource.graph.document.sjsonInventory.counts.SUPPORT,139);
 });

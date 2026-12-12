@@ -42,6 +42,8 @@ export function reconcileEditableUxml(live,source,model={}){
   components.push([target,{...record,id:target,anchorIds:ids}]);
  }
  const result={...original,...live,components:Object.fromEntries(components),anchors:Object.fromEntries(anchors),topologyLinks:[]};
+ // Source inventory is historical provenance, never live geometry authority.
+ if(original.document?.sourceFormat==='STAGED-SJSON')result.document={...live.document,...original.document};
  const liveKeys=new Set(),sourceByKey=new Map(),managed=new Set(source.managedLinks||[]),ownerByAnchor=new Map();for(const c of Object.values(result.components))for(const id of c.anchorIds)ownerByAnchor.set(id,c);
  for(const [i,l] of (original.topologyLinks||[]).entries()){const ids=[...new Set(l.anchorIds||[])];if(ids.length<2||ids.some(id=>!usedAnchors.has(id)))continue;const k=keyFor(ids);if(!sourceByKey.has(k))sourceByKey.set(k,[]);sourceByKey.get(k).push({i,l});}
  for(const l of live.topologyLinks||[]){const ids=[...new Set((l.anchorIds||[]).map(id=>anchorRename.get(id)).filter(Boolean))];if(ids.length<2)continue;const k=keyFor(ids);if(liveKeys.has(k))continue;liveKeys.add(k);const originals=sourceByKey.get(k);if(originals?.length)for(const {l:old} of originals)result.topologyLinks.push({...old,anchorIds:ids});else result.topologyLinks.push({...l,anchorIds:ids});}

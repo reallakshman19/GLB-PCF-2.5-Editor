@@ -65,7 +65,7 @@ export class EngineeringDiagnostics{
   const nonphysical=new Set();
   for(const c of this.inline||[]){if(!c.metadata?.stagedPortOwnership)continue;const refs=c.metadata.portRefs||{},physical=['ep1','ep2','bp'].map(k=>refs[k]).filter(Boolean).map(r=>key(r.routeId,r.nodeId));
    const distinct=[...new Set(physical)];for(let i=1;i<distinct.length;i++){if(!join(distinct[0],distinct[i]))note('MISSING_FITTING_PORT',null,c.id,'Inline source port reference missing');else links.add(pair(distinct[0],distinct[i]));}
-   for(const role of ['center','branchCenter']){const ref=refs[role];if(ref&&distinct.length){const k=key(ref.routeId,ref.nodeId);if(nodes.has(k)){nonphysical.add(k);const x=root(k),y=root(distinct[0]);if(x!==y)parent.set(x,y);}}}
+   for(const role of ['center','branchCenter']){const ref=refs[role];if(ref&&distinct.length&&nodes.has(distinct[0])){const k=key(ref.routeId,ref.nodeId);if(nodes.has(k)){nonphysical.add(k);const x=root(k),y=root(distinct[0]);if(x!==y)parent.set(x,y);}}}
   }
   const networks=new Set();
   for(const [k,d] of degree){if(nonphysical.has(k))continue;const [rid,nid]=JSON.parse(k);if(d===0)note('ISOLATED_NODE',rid,nid,'No connected segment or fitting');else{networks.add(root(k));if(d===1)note('OPEN_END',rid,nid,'Open end — may be intentional');}}
