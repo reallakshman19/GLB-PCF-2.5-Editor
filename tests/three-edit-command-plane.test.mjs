@@ -63,3 +63,6 @@ assert.equal(matchesPickFamily({type:'SUPPORT'},'SUPPORT'),true);
 assert.equal(matchesPickFamily({type:'PIPE'},'GASKET'),false);
 assert.equal(matchesPickFamily({type:'PIPE'},''),true);
 assert.equal(matchesPickFamily(null,''),false);
+
+import {prepareNetworkDraft,readNetworkDelta,draftRevisionCurrent} from '../js/ui/three-edit-network-draft.js';
+const originalCopy={type:'copyNetwork',dx:25,dy:0,dz:0,meta:{source:'a'}},preparedCopy=prepareNetworkDraft(originalCopy,()=> 'fixed-test-identity');assert.equal(preparedCopy.copyId,'fixed-test-identity');assert.equal(originalCopy.copyId,undefined);preparedCopy.meta.source='b';assert.equal(originalCopy.meta.source,'a');assert.equal(prepareNetworkDraft(preparedCopy,()=> 'wrong').copyId,'fixed-test-identity');assert.deepEqual(readNetworkDelta(['25','0','-4.2']),{dx:25,dy:0,dz:-4.2});assert.throws(()=>readNetworkDelta(['','0','0']));assert.throws(()=>readNetworkDelta(['Infinity','0','0']));const baseDraft={};assert.ok(draftRevisionCurrent(baseDraft,baseDraft,true,true));assert.equal(draftRevisionCurrent(baseDraft,{},true,true),false);assert.equal(draftRevisionCurrent(baseDraft,baseDraft,false,true),false);

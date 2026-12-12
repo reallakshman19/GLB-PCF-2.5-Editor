@@ -2,7 +2,7 @@ import {resolveViewportEndpoints} from '../../editor/viewport-endpoint-intent.js
 import {uid} from '../../editor/route-engine-utils.js';
 import {createCommand,CommandTypes} from '../../editor/command-types.js';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
-export function openThreeEditScopeEditor(host,component,engine,operation,{isCurrent,onPreview,onClear,onChange,onResult}){
+export function openThreeEditScopeEditor(host,component,engine,operation,{isCurrent,onPreview,onClear,onChange,onResult,onCancel}){
  const model=engine.getState().model,context=resolveViewportEndpoints(model,component),a=component.attributes||{};
  const route=model.routes.find(r=>r.id===a.ROUTE_ID),attachment=route?.engineering?.find(e=>e.id===a.ENGINEERING_ATTACHMENT_ID);
  const inline=(model.components||[]).find(c=>c.id===component.id);
@@ -32,6 +32,6 @@ export function openThreeEditScopeEditor(host,component,engine,operation,{isCurr
   root.append(el('p',context?'Remove selected span only; detach obsolete port references, retain surviving fittings and support positions. Undo restores the whole transaction.':attachment?'Remove selected fitting/assembly without stretching the adjacent pipes.':'Remove selected standalone component.'));
   button('Apply deletion',()=>run(async()=>{const g=generation,c=createCommand(type,payload,{source:'3d-edit-scope'});const r=context?await engine.executeNetwork(prepared||deleteCommand,{isCurrent:()=>live()&&g===generation}):await engine.executeAsync(c,{isCurrent:()=>live()&&g===generation});if(!r||engine.getState().model===model){report('warning','Deletion not applied');return;}const warnings=engine.getState().diagnostics?.networkWarnings||[];report(warnings.length?'warning':'notice',['Deletion applied',...warnings].join('; '));onChange();}));
  }
- button('Cancel',()=>{invalidate();root.remove();});root.append(status);host.append(root);
+ button('Cancel',()=>{invalidate();root.remove();onCancel?.();});root.append(status);host.append(root);
  return ()=>{invalidate();root.remove();};
 }

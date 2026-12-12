@@ -12,10 +12,10 @@ export function appendEngineeringAttachmentEditor(container,component,engine,{on
  if(!engine?.executePrepared)return;
  const inline=!id&&component?.type==='SUPPORT',record=inline?engine.getInlineComponents().find(c=>c.id===component.id):engine.getRoutes().find(r=>r.id===routeId)?.engineering?.find(e=>e.id===id);
  if(!record)return;
- const root=el('div');root.className='panel-section';const status=el('div');status.setAttribute('aria-live','polite');const publish=(kind,message)=>{status.textContent=message;onResult({kind,message});};
+ const root=el('div');root.className='panel-section';const openedModel=engine.getState().model;const status=el('div');status.setAttribute('aria-live','polite');const publish=(kind,message)=>{status.textContent=message;onResult({kind,message});};
  const button=(title,fn)=>{const b=el('button',title);b.type='button';b.addEventListener('click',fn);return b;};
  async function run(type,payload){
-  try{const model=engine.getState().model,current=()=>root.isConnected&&isCurrent()&&engine.getState().model===model,command=createCommand(type,{routeId,id:id||component.id,...payload},{source:'engineering-attachment-inspector'}),result=inline||type===CommandTypes.EDIT_INLINE_COMPONENT?await engine.executeAsync(command,{isCurrent:current}):await engine.executePrepared([command],{isCurrent:current});
+  try{if(engine.getState().model!==openedModel||!root.isConnected||!isCurrent())throw Error('Model changed; reopen attachment editor');const model=openedModel,current=()=>root.isConnected&&isCurrent()&&engine.getState().model===model,command=createCommand(type,{routeId,id:id||component.id,...payload},{source:'engineering-attachment-inspector'}),result=inline||type===CommandTypes.EDIT_INLINE_COMPONENT?await engine.executeAsync(command,{isCurrent:current}):await engine.executePrepared([command],{isCurrent:current});
    if(result&&engine.getState().model!==model){const warnings=engine.getState().diagnostics?.networkWarnings||[];publish(warnings.length?'warning':'notice',warnings.join('; ')||'Attachment edit applied');onChange();}else if(root.isConnected)publish('warning','No attachment change applied');
   }catch(e){publish('error',e.message);}
  }

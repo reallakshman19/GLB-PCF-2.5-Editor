@@ -1,4 +1,4 @@
-# PR37 — 3D Edit architectural recovery · R06
+# PR37 — 3D Edit architectural recovery · R07
 ## 0. PR Mission Control
 | Field | State |
 |---|---|
@@ -7,12 +7,12 @@
 | PR | [#37](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/pull/37), draft OPEN |
 | Branch | fix/3d-edit-command-architecture-r01 |
 | Base | daa5f69224c0cd872a3c8fc8c732bd38ddf4b4f2 |
-| Prior implementation HEAD | e69d73c0d3ababb5f92af953e35b08128c4f39eb |
+| Prior implementation HEAD | 13f97b540eff0233101d8608bf3ffef1c410dfd8 |
 | Current HEAD | Resolve the current PR37 head; this report is committed with the R05 integration correction |
 | Current stage | 2 — production implementation + targeted verification |
 | Last completed stage | 1 — workreport initialized, draft created |
-| Engineering status | IN_PROGRESS; R05 Chromium 16/30 direct plus 14/14 overlap selection and 100/100 history cycles; R06 production family/overlap mode and clip handling submitted |
-| Exact next action | Inspect R06 current-head browser artifact, compare family pick/chooser and actual source coordinate fidelity; finish remaining real control outcomes |
+| Engineering status | IN_PROGRESS; R05 actual 30/30 with chooser, 100 history pairs; R06 runtime still pending at R07 reconciliation; R07 production edits submitted |
+| Exact next action | Read R06 and R07 exact-head browser artifacts, resolve actual UI/editor failures and source geometry witnesses; do not equate invoked with committed |
 ## Handover in 60 seconds
 R05 exact-head actual Chromium artifact 16630732283: 68 PNGs, 2 JSON files, no failure JSON. 16/30 direct selections vs R04 3/30; all 14 remaining intended owners chosen explicitly via overlap menu (30/30 reachable). Pipes/flanges/elbows each 5/5; supports/gaskets each 0/5, instruments 1/5 direct. 100/100 exact undo/redo cycles of the last actual ASIM edit, median 201.24 ms, p95 222.72 ms per pair; not 100 distinct edits. Fit/Top/ISO actually executed at 1440/800/390; all 32 commands accessible, not all executed. R06 adds family targeting, touch chooser, avoids unintended first-owner selection, clip-aware perspective broad phase, command result custody and stronger source geometry comparison. Runtime pending. Existing 22-gasket/139-support and 3 duplicate repair tests retained. No IR review return, no merge.
 ## 1. Mission and Engineering Intent
@@ -106,3 +106,6 @@ R05 integration correction: preserve actual point hit miss distance rather than 
 
 ## 10. R06 production batch
 R05 runtime artifact 16630732283, exact e69d73c0d3ababb5f92af953e35b08128c4f39eb: 68 PNGs and two JSONs, no failure JSON, 16 direct and 14 overlap resolutions out of 30; 100 history pairs completed, median 201.24 ms, p95 222.72 ms, max 326.05 ms. 32 registered commands reachable and 9 camera operations at 3 widths. Logs unavailable (404), so exact distinct edit count/300 timing values not established. Actual source repair and project reopening screenshots present. R06: configurable live component family filter and choose-overlaps mode in canvas (not scroll-hidden); no auto-pick of a different overlapping owner before explicit choice; ordinary default direct retained and native CAD unchanged. Perspective broad phase conservative to far visible plane, clip depth check and actual pixel narrow phase; profile extra candidate cost, no universal tolerance changes. Shared dispatcher retains latest result (invoked is not mutation proof), real browser family choice and 3-width checks. Full projected gasket/support geometry compared before/after real 3-duplicate repair; integrated JSON captures actual distinct edit IDs, frame timings, connected and catalogue results. R06 runtime pending. Next R07: (1) 30 actual direct/filtered/overlap picks; (2) all 32 commands with domain-appropriate actual outcomes across 3 widths; (3) >=20 distinct edit operations plus source export and 100 history pair preservation; (4) 22 gaskets and 139 support coordinates across three duplicate repairs, verify source vs renderer geometry; (5) 300 measured submissions and >=30 actual workflows, independent falsifiers and bounded perspective cost. No additional release gates, no merge. IR documents updated, not independently received or reviewed.
+
+## 11. R07 production command recovery
+Exact R06 13f97b540eff0233101d8608bf3ffef1c410dfd8 was still running at inspection: three other workflows successful, engineering run 49008072588 in progress, exchange artifacts present but no 3D browser artifact yet. Do not infer family-pick results or geometry invariance from R06 test submissions. R07 addresses source-inspected issues without waiting: (1) right-click overlap selection retains component command context after explicit owner choice, invalidates old menus on publication; (2) Move routes imported support to existing explicit host/station attachment operation rather than pipe-only failure; Cancel resets scope mode and domain/catalogue transitions dispose all competing drafts; (3) secondary network Copy retains the same generated identities across preview and commit, rejects blank/nonfinite delta and stale model, updates typed mutation status; (4) preview includes affected inline fitting/support geometry and finite instrument chords, without inventing bodies; (5) nested attachment/endpoint forms clear stale prepared result and retain precise operation outcome. Existing connected browser journey extended with actual secondary Copy/preview/apply/Undo identity witness. No new gate. Real R07 and prior R06 browser outcomes pending; 20 distinct edits, all 32 controls, 300 timings and physical coordinates remain unverified. R05 is last fully observed pick/history artifact. Next R08-A–E in roadmap. No merge.
