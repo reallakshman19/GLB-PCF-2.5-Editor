@@ -9,7 +9,7 @@ export function openThreeEditScopeEditor(host,component,engine,operation,{isCurr
  if(operation==='copy'&&!context)throw Error('Select a source-backed pipe span to copy its connected network.');
  if(operation==='delete'&&!context&&!attachment&&!inline)throw Error('Selected geometry has no editable deletion owner.');
  if(operation==='delete'&&inline&&Object.values(inline.metadata?.portRefs||{}).some(Boolean)&&!attachment&&!context)throw Error('Bound component deletion requires its explicit connection disposition; use the attachment workflow.');
- const root=el('section'),status=el('p'),scope=el('p');root.className='panel-section';root.setAttribute('aria-label',operation==='copy'?'Copy connected network':'Delete engineering scope');status.setAttribute('role','status');
+ const root=el('section'),status=el('p'),scope=el('p');root.className='panel-section';root.setAttribute('role','region');root.setAttribute('aria-label',operation==='copy'?'Copy connected network':'Delete engineering scope');status.setAttribute('role','status');
  root.append(el('h3',operation==='copy'?'Copy connected network':'Delete engineering scope'),scope);
  scope.textContent=component.type+' · '+(a['SOURCE-ID']||component.id)+(context?' · '+context.route.id+'/'+context.segment.id:'');
  const live=()=>root.isConnected&&isCurrent()&&engine.getState().model===model;
@@ -27,8 +27,10 @@ export function openThreeEditScopeEditor(host,component,engine,operation,{isCurr
  }else{
   const payload=context?{routeId:context.route.id,segmentId:context.segment.id}:attachment?{routeId:route.id,id:attachment.id,heal:false}:{id:inline.id};
   const type=context?CommandTypes.ROUTE_DELETE:attachment?CommandTypes.DELETE_PIPE_ATTACHMENT:CommandTypes.DELETE_COMPONENT;
+  const deleteCommand=context?{type:'deletePipeScope',...payload}:null;
+  if(deleteCommand)button('Preview deletion',()=>run(async()=>{invalidate();const g=generation,r=await engine.previewNetwork(deleteCommand);if(!live()||g!==generation)return;prepared=deleteCommand;onPreview(model,r,context.route.id);report(r.warnings?.length?'warning':'notice',['Deletion preview: selected span highlighted for removal',...(r.warnings||[])].join('; '));}));
   root.append(el('p',context?'Remove selected span only; detach obsolete port references, retain surviving fittings and support positions. Undo restores the whole transaction.':attachment?'Remove selected fitting/assembly without stretching the adjacent pipes.':'Remove selected standalone component.'));
-  button('Apply deletion',()=>run(async()=>{const g=generation,c=createCommand(type,payload,{source:'3d-edit-scope'});const r=context?await engine.executeNetwork({type:'deletePipeScope',...payload},{isCurrent:()=>live()&&g===generation}):await engine.executeAsync(c,{isCurrent:()=>live()&&g===generation});if(!r||engine.getState().model===model){report('warning','Deletion not applied');return;}const warnings=engine.getState().diagnostics?.networkWarnings||[];report(warnings.length?'warning':'notice',['Deletion applied',...warnings].join('; '));onChange();}));
+  button('Apply deletion',()=>run(async()=>{const g=generation,c=createCommand(type,payload,{source:'3d-edit-scope'});const r=context?await engine.executeNetwork(prepared||deleteCommand,{isCurrent:()=>live()&&g===generation}):await engine.executeAsync(c,{isCurrent:()=>live()&&g===generation});if(!r||engine.getState().model===model){report('warning','Deletion not applied');return;}const warnings=engine.getState().diagnostics?.networkWarnings||[];report(warnings.length?'warning':'notice',['Deletion applied',...warnings].join('; '));onChange();}));
  }
  button('Cancel',()=>{invalidate();root.remove();});root.append(status);host.append(root);
  return ()=>{invalidate();root.remove();};

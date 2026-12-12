@@ -15,3 +15,13 @@ plane.replace('copy',()=>{throw Error('single error');});assert.equal((await pla
 assert.equal((await plane.dispatch('missing')).kind,'error');
 let release;plane.register('long',()=>new Promise(r=>release=r));const pending=plane.dispatch('long');assert.equal((await plane.dispatch('long')).kind,'notice');release();await pending;assert.equal((await plane.dispatch('missing')).kind,'error');
 console.log('3D command plane / exact identity assertions passed');
+
+import {createThreeEditIdentityIndex} from '../js/ui/three-edit-identity.js';
+import {measurePortSeparation} from '../core/engineering/topofix-port-audit.js';
+const identityModel={routes:[],uxmlSource:{projectionIds:[['live:a','source:a'],['live:b','source:b']],graph:{document:{sjsonInventory:{rows:[{id:'source:a',type:'PIPE'},{id:'source:b',type:'SUPPORT'},{id:'branch',type:'BRANCH'}]}}}}};
+const ix=createThreeEditIdentityIndex(identityModel,[{id:'live:a',type:'PIPE',attributes:{'SOURCE-ID':'shared'}},{id:'live:b',type:'SUPPORT',attributes:{'SOURCE-ID':'shared'}}]);
+assert.equal(ix.resolve('live:a'),'live:a');assert.equal(ix.resolve('source:a'),'live:a');assert.equal(ix.resolve('shared'),null);assert.ok(ix.match('live:a','live:a'));assert.ok(ix.match('live:a','source:a'));assert.equal(ix.audit().total,3);assert.deepEqual(ix.audit().counts,{LIVE:2,BRANCH_METADATA:1});
+const measure=measurePortSeparation({point:{x:430665.59,y:-1165434.706,z:3036.542},normal:[1,0,0]},{point:{x:430668.79,y:-1165430.706,z:3036.542}});
+assert.ok(Math.abs(measure.axialMm-3.2)<1e-8);assert.equal(measure.lateralMm,4);assert.ok(Math.abs(measure.gapMm-Math.hypot(3.2,4))<1e-8);
+assert.equal(measurePortSeparation({point:{x:0,y:0,z:0},normal:null},{point:{x:3.2,y:0,z:0}}).axialMm,null);
+console.log('R02 identity and axial/lateral measurements passed');

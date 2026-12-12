@@ -122,3 +122,16 @@ test('R01 real ASIM copy has stable preview IDs, scoped delete removes obsolete 
  assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,before);
  }finally{e.dispose();}
 });
+
+import {createThreeEditIdentityIndex} from '../js/ui/three-edit-identity.js';
+test('R02 full actual ASIM source identity and physical gasket inventory',()=>{
+ const m=model(),components=routeModelToComponents(m.routes,m.components,m.guides),index=createThreeEditIdentityIndex(m,components),audit=index.audit();
+ assert.equal(audit.total,279);assert.equal(audit.counts.BRANCH_METADATA,13);
+ assert.equal(Object.values(audit.counts).reduce((s,n)=>s+n,0),279);
+ assert.equal(audit.rows.filter(r=>r.type==='PIPE'&&r.state==='LIVE').length,43);
+ assert.equal(audit.rows.filter(r=>r.type==='SUPPORT'&&r.state==='LIVE').length,139);
+ for(const row of audit.rows.filter(r=>r.state==='LIVE')){assert.equal(index.resolve(row.liveIds[0]),row.liveIds[0]);assert.ok(index.match(row.liveIds[0],row.liveIds[0]));assert.ok(index.match(row.liveIds[0],row.id));}
+ const report=inspectTopoFix(m,25);assert.equal(report.gasketBodies.length,22);assert.ok(report.gasketBodies.every(g=>g.state==='PHYSICAL_GASKET_BODY'&&Math.abs(g.thicknessMm-3.2)<1e-6));
+ assert.ok(report.findings.every(f=>Number.isFinite(f.gapMm)&&((f.axialMm===null&&f.lateralMm===null)||Math.abs(Math.hypot(f.axialMm,f.lateralMm)-f.gapMm)<1e-6)));
+ console.log('R02_ASIM_IDENTITY_GASKETS '+JSON.stringify({counts:audit.counts,gaskets:report.gasketBodies.length,duplicates:report.duplicates.length,connectedSeparations:report.existingSeparations.length}));
+});
