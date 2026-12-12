@@ -4,7 +4,7 @@ export function branchOf(c){return c?.attributes?.['PIPELINE-REFERENCE']||c?.lay
 export function componentBounds(renderer,components,isCad){
  const T=renderer.getThree(),box=new T.Box3(),ids=new Set(components.map(c=>c.id));
  if(isCad){
-  if(renderer._cadLinePages){for(const id of ids)for(const e of renderer._cadLinePages.bySource.get(id)||[]){const p=e.prim;for(const q of p.points||[p.start,p.end])if(q)box.expandByPoint(new T.Vector3(q.x,q.y,q.z??0));}return box.isEmpty()?null:box;}
+  if(renderer._cadLinePages){for(const id of ids)for(const e of renderer._cadLinePages.bySource.get(id)||[]){const p=e.prim;for(const q of p.points||[p.start,p.end])if(q)box.expandByPoint(new T.Vector3(q.x,q.y,q.z??0));}}
   renderer._meshGroup.updateMatrixWorld(true);
   renderer._meshGroup.traverse(o=>{if(o.visible&&ids.has(o.userData?.sourceEntityId))box.expandByObject(o);});
  }else{

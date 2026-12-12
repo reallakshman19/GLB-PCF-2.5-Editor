@@ -35,3 +35,10 @@ for(const axis of ['x','y','z'])test('3D Edit real linked route and source fitti
   }finally{e.dispose();}
  }
 });
+
+import {catalogueRouteCommands} from '../core/engineering/catalogue-route-plan.js';
+for(const [name,points] of [['XY',[p(0,0,0),p(4000,0,0),p(4000,4000,0)]],['YZ',[p(0,0,0),p(0,4000,0),p(0,4000,4000)]],['XZ',[p(0,0,0),p(4000,0,0),p(4000,0,4000)]]])test('R08 source PIPE and ELBOW route '+name,async()=>{
+ const match=(q,r)=>q.component==='PIPE'&&q.size===r.size&&q.schedule&&q.odMm===r.odMm&&q.wallThicknessMm>0&&!(r.wallThicknessMm>0&&Math.abs(q.wallThicknessMm-r.wallThicknessMm)>1e-6);
+ const elbow=rows.find(r=>r.component==='ELBOW'&&r.angle===90&&r.centerToEnd>0&&r.odMm>0&&rows.some(q=>match(q,r)));assert.ok(elbow);const pipe=rows.find(q=>match(q,elbow));
+ const e=createRouteEngine();try{const plan=catalogueRouteCommands(pipe,points,{90:elbow});await e.executePrepared(plan.commands);const route=e.getRoutes()[0],fitting=route.engineering[0];assert.equal(route.spec.custom['CATALOGUE-RECORD-ID'],pipe.id);assert.ok(fitting.ports);assert.equal(fitting.payload.catalogueRecordId,elbow.id);near(fitting.payload.centerToEnd,elbow.centerToEnd);assert.equal(await e.undoAsync(),true);assert.equal(e.getRoutes().length,0);}finally{e.dispose();}
+});

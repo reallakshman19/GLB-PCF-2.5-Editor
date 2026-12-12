@@ -9,11 +9,13 @@ const CAPACITY=256;
 const endpoints=p=>p.points?.length===2?p.points:[p.start,p.end];
 const validPoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z??0);
 function eligible(p){return p?.type==='line'&&p.id&&p.sourceEntityId&&p.style?.visible!==false&&!p.style?.lineTypePattern?.isDashed&&endpoints(p).every(validPoint)&&(!p.points||p.points.length===2);}
-export function canBatchCadLines(rows){
- // Small or mixed drawings preserve their established rendering and picking path.
- if(!Array.isArray(rows)||rows.length<=CAPACITY)return false;
- const ids=new Set();for(const p of rows){if(!eligible(p)||ids.has(p.id))return false;ids.add(p.id);}return true;
+export function partitionCadLines(rows){
+ const lines=[],other=[],seen=new Set(),duplicate=new Set();
+ for(const p of rows||[]){if(!p?.id)continue;if(seen.has(p.id))duplicate.add(p.id);seen.add(p.id);}
+ for(const p of rows||[])(eligible(p)&&!duplicate.has(p.id)?lines:other).push(p);
+ return lines.length>CAPACITY?{lines,other}:{lines:[],other:rows||[]};
 }
+export function canBatchCadLines(rows){return partitionCadLines(rows).lines.length>0;}
 const attribute=()=>new THREE.BufferAttribute(new Float32Array(CAPACITY*6),3).setUsage(THREE.DynamicDrawUsage);
 const info=p=>({compId:p.sourceEntityId,sourceEntityId:p.sourceEntityId,primitiveId:p.id,type:p.type,layer:p.layer,style:p.style,length:p.length,start:p.start,end:p.end});
 export class CadNativeLinePages {

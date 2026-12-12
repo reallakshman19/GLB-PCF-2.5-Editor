@@ -14,6 +14,8 @@ if len(sys.argv)>2 and sys.argv[2]=='verify':
         for actual,expected in [(a.dxf.start,turn((12,4,20),row['axis'],row['angle'])),(a.dxf.end,turn((80,30,12),row['axis'],row['angle'])),(b.ocs().to_wcs(b.dxf.center),turn((20,40,12),row['axis'],row['angle']))]:
             assert (Vec3(actual)-expected).magnitude<1e-6,(row,actual,expected)
         assert abs(b.dxf.radius-13)<1e-7
+        expected_normal=turn(pivot+Vec3(0,0,1),row['axis'],row['angle'])-pivot
+        assert (Vec3(b.dxf.extrusion).normalize()-expected_normal).magnitude<1e-6,(row,b.dxf.extrusion,expected_normal)
         print('R06_EXTERNAL_REOPEN',row['id'],'PASS')
 else:
     ledger=[]

@@ -8,3 +8,5 @@ OWNER RESET 12 Dec 2026: dedicated independent 3D Edit canvas and first-class ta
 
 R06 cold review requirement: independently establish revision-to-display correctness after actual edit, undo/redo, tab switching, source reference fidelity, physical site vs support occurrence distinction and actual independent reader interoperability. Do not inspect candidate logs, screenshots, source code or producer conclusions before Stage 1 return.
 R07 owner-approved scope: independently derive 12 external-reader rotation cases, ASIM original/edited/undo export-reimport and large native 1k/10k/50k interaction benchmark. Evaluate sparse updates, batch source identity and preview/commit consistency across two viewports. Keep candidate evidence withheld until Stage 1 baseline returned; no reviewer return established.
+
+R08 scope: independent mixed CAD rendering and source selection, bounded tree navigation, source catalogue pipe/elbow and support attachment editing, 12 endpoint preview/commit/history scenarios, source graph identity and external normal orientation. Establish independent benchmarks and falsifiers before candidate evidence; no Stage 1 return established.

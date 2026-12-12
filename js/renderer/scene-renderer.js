@@ -18,7 +18,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { exportSceneToGLB } from '../glb/exportSceneToGLB.js';
-import {CadNativeLinePages,canBatchCadLines} from './cad-native-line-pages.js';
+import {CadNativeLinePages,partitionCadLines} from './cad-native-line-pages.js';
 import { buildCadScene } from './cad-scene-builder.js';import {reconcileCadScene} from './cad-scene-reconcile.js';
 import { SceneSelectionHighlighter } from './scene-selection-highlighter.js';
 import { applyHeatmap, applyCadHeatmap, clearHeatmap } from '../ui/heatmap.js';
@@ -288,8 +288,9 @@ export class SceneRenderer {
   }
 
   renderCadModel(renderModel, options = {}) {
-    const batchable=(!this._activeHeatmapField||this._activeHeatmapField==='none')&&canBatchCadLines(renderModel?.primitives);
-    if(options.incremental&&this._isCadMode&&this._cadLinePages&&batchable){this._cadLinePages.reconcile(renderModel.primitives);this._lastCadModel=captureCadRenderPublication(renderModel);this.updateGrid();this._cadLinePages.select(this._selectedEntityIds||[]);this.renderNow();return this._cadLinePages.root;}
+    const {lines,other}=(!this._activeHeatmapField||this._activeHeatmapField==='none')?partitionCadLines(renderModel?.primitives):{lines:[],other:renderModel?.primitives||[]};
+    const batchable=lines.length>0,prior=this._cadUnbatchedPrimitives;
+    if(options.incremental&&this._isCadMode&&this._cadLinePages&&batchable&&prior?.length===other.length&&prior.every((p,i)=>p===other[i])){this._cadLinePages.reconcile(lines);this._lastCadModel=captureCadRenderPublication(renderModel);this.updateGrid();this._cadLinePages.select(this._selectedEntityIds||[]);this.renderNow();return this._cadLinePages.root;}
     if(options.incremental&&this._isCadMode&&!this._cadLinePages&&(!this._activeHeatmapField||this._activeHeatmapField==='none')){const root=reconcileCadScene(this,renderModel,THREE,buildCadScene);if(root)return root;}
     this.clear({keepReference:true});
     this._isCadMode = true;this._syncCadOverlays();
@@ -298,9 +299,9 @@ export class SceneRenderer {
     this._lastDomain = null;
     this._applyControlsForProfile(this._visualProfile);
     this._cadTextAtlas?.beginPass({ theme: this._theme, reset: options.resetTextAtlas === true || (options.autoFit !== false && (this._cadTextAtlas?.pageCount || 0) >= 2) });
-    if(batchable)this._cadLinePages=new CadNativeLinePages(renderModel.primitives,this._theme);
-    const cadGroup = this._cadLinePages?.root||buildCadScene(renderModel, THREE, { ...options, theme: this._theme, labelsVisible: this._labelsVisible, textAtlas: this._cadTextAtlas });
-    this._meshGroup.add(cadGroup);
+    if(batchable){this._cadLinePages=new CadNativeLinePages(lines,this._theme);this._cadUnbatchedPrimitives=other;this._meshGroup.add(this._cadLinePages.root);}
+    const cadGroup = buildCadScene(batchable?{...renderModel,primitives:other}:renderModel, THREE, { ...options, theme: this._theme, labelsVisible: this._labelsVisible, textAtlas: this._cadTextAtlas });
+    if(batchable)cadGroup.name='cad-unbatched-root';this._meshGroup.add(cadGroup);
     cadGroup.traverse((node) => {
       if (node.userData && (node.userData.compId || node.userData.sourceEntityId)) {
         const id = node.userData.sourceEntityId || node.userData.compId;
@@ -328,7 +329,7 @@ export class SceneRenderer {
   async loadReferenceGLB(reference){const ok=await this._glbReference.load(reference);if(ok){this._isCadMode=false;this._syncCadOverlays();this.fitAll();}return ok;}
   clearReferenceGLB(){this._glbReference.clear();}
   clear({keepReference=false}={}) {
-    this._cadLinePages?.clear();this._cadLinePages=null;
+    this._cadLinePages?.clear();this._cadLinePages=null;this._cadUnbatchedPrimitives=null;
     this._liveFittings?.clear();
     if(keepReference)this._glbReference.detach();else{this._glbReference.clear();this._lastComponents=null;this._lastDomain=null;this._lastCadModel=null;}
     this._renderDirty=true;this._lastHudPreviewState=null;this._pipeBatches.clear();this._hoverHighlighter?.clear();
@@ -476,7 +477,7 @@ export class SceneRenderer {
   }
 
   highlight(mesh) {
-    if(this._cadLinePages){this._renderDirty=true;this._cadLinePages.setHover(null);this._cadLinePages.select(mesh?.cadBatchEntityId?[mesh.cadBatchEntityId]:[]);return;}
+    if(this._cadLinePages){this._renderDirty=true;this._hoverHighlighter?.clear();this._cadLinePages.setHover(null);this._cadLinePages.select(mesh?.cadBatchEntityId?[mesh.cadBatchEntityId]:[]);this._highlighter?.highlight(mesh?.cadBatchEntityId?null:mesh);return;}
     this._renderDirty=true;this._hoverHighlighter?.clear();this._pipeBatches.setHover(null);this._pipeBatches.select(mesh?.engineeringInstanceId?[mesh.engineeringInstanceId]:[]);
     this._highlighter?.highlight(mesh?.engineeringInstanceId?null:mesh);
   }
@@ -488,7 +489,7 @@ export class SceneRenderer {
   }
 
   highlightHoverEntityId(entityId = null) {
-    this._renderDirty=true;if(this._cadLinePages)return this._cadLinePages.setHover(this._cadLinePages.selected.has(entityId)?null:entityId);
+    this._renderDirty=true;if(this._cadLinePages){const id=this._cadLinePages.selected.has(entityId)||this._highlighter?.hasEntityId?.(entityId)?null:entityId;return this._cadLinePages.setHover(id)+this._hoverHighlighter.highlightEntityIds(this._meshGroup,id?[id]:[]);}
     if (!entityId || this._highlighter?.hasEntityId?.(entityId)) {
       this._hoverHighlighter?.clear();this._pipeBatches.setHover(null);
       return 0;
@@ -498,7 +499,7 @@ export class SceneRenderer {
 
   _highlightEngineeringIds(highlighter,ids){
     if(!highlighter)return 0;
-    if(this._cadLinePages)return this._cadLinePages.select(ids);
+    if(this._cadLinePages)return this._cadLinePages.select(ids)+highlighter.highlightEntityIds({children:this._meshGroup.children.filter(root=>root!==this._cadLinePages.root)},ids);
     if(this._isCadMode||this._lastDomain?.name!=='piping')return highlighter.highlightEntityIds(this._meshGroup,ids);
     const roots=[];for(const id of ids){if(this._pipeBatches.entries.has(id))continue;const owned=this._componentRoots.roots.get(id);if(!owned)return highlighter.highlightEntityIds(this._meshGroup,ids);for(const root of owned)if(root.parent===this._meshGroup)roots.push(root);}
     return highlighter.highlightEntityIds({children:roots},ids);
