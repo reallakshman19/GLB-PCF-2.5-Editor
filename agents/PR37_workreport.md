@@ -7,12 +7,12 @@
 | PR | [#37](https://github.com/reallakshman19/GLB-PCF-2.5-Editor/pull/37), draft OPEN |
 | Branch | fix/3d-edit-command-architecture-r01 |
 | Base | daa5f69224c0cd872a3c8fc8c732bd38ddf4b4f2 |
-| Prior implementation HEAD | be47b36882934acf4f16133fd03b53e7d0b062c7 |
+| Prior implementation HEAD | 2140ce667dc972633cadbef2026397697ae2c754 |
 | Current HEAD | Read PR ref; this report is included in the next consolidated commit |
 | Current stage | 2 — production implementation + targeted verification |
 | Last completed stage | 1 — workreport initialized, draft created |
-| Engineering status | IN_PROGRESS; prior Chromium artifact captured canonical-ID search failure despite green advisory step; R02 fixes and new checks submitted |
-| Exact next action | Inspect exact new HEAD actual browser artifact and test logs; fix real Copy/Delete/TopoFix/roundtrip failures, then finish command lifecycle and performance |
+| Engineering status | IN_PROGRESS; R02 browser proves search/copy/delete/undo/gasket inspection, but source-aware TopoFix Apply fails. R03 corrects authority path. |
+| Exact next action | Read current exact-head Windows artifact and actual ASIM assertions; verify source-aware Apply/undo/redo and deletion export, finish remaining control and performance journeys |
 ## Handover in 60 seconds
 The first architectural checkpoint replaces direct DOM click forwarding with a shared command plane for the toolbar/palette/context menu; exact canonical identities resolve spans; real copy and scoped deletion use the existing authoritative network transaction path. Connected-but-separated ports now appear in TopoFix, not a blanket closure. This commit strengthens delete semantics by detaching obsolete links and inline bindings without moving neighboring geometry, and stable copy IDs make preview/apply consistent. Existing source tests specify 279 records, 43 pipes, 139 supports, 22 true 3.2 mm gaskets and three larger discontinuities (400, 424.264, 610 mm), with duplicate reconciliation witnesses. Those are prior test assertions, not newly reproduced observations. Highest risk: real imported-model topology, source/export and browser interactions remain unverified. No merge.
 ## 1. Mission and Engineering Intent
@@ -60,3 +60,17 @@ Prior exact-head workflow 49002018029, artifact 16627544934: actual Windows Chro
 3. Real ASIM copy/delete plus 20 move/rotate/reroute journeys, 100 undo/redo and source exchange. Check exported deletion does not resurrect source link.
 4. Review actual 22 gasket bodies, 3 duplicate witnesses and lateral offset candidates; compare source and render coordinates; verify topology repairs with undo.
 5. 30 actual browser workflows, 300 timed operations and 3 viewport sizes; report 7 critical + 3 general falsifiers, screenshot evidence and unresolved cases. No merge.
+
+## 7. R03 — source-aware authority and real-model workflow
+R02 exact-head run 49003573018 artifact 16628997697: canonical search, copy preview/commit/undo, delete preview/commit/undo and gasket inspection reached by actual Chromium. 279 source records = 266 live + 13 branch metadata, 0 review. Screenshot at failure: 259 physical ports, 123 existing joints, 0 connected separations, 0 candidates, 3 review, 7 exposed terminals; 22 measured gasket bodies, three duplicate findings (610, 400, 424.264 mm, axial with 0 lateral). Actual failure was waiting for 2 duplicates after Apply, UI showed “Duplicate source witness changed”. Worker provenance stripped by source-only-model-fields.js; preview has it but live authority commit does not. Existing advisory success not proof.
+- ISS-022 P0: source-dependent operations use existing ordered source-aware preparation worker and same publication/history; hot geometry worker remains source-light. History records that change source provenance replay on original store. Failed source preparation does not create no-op history. No second model or release gate.
+- IMP-023 P0: exact source deletion receipts preserve historical ownership and explicit intentional break, separate from repair; export witness tests ensure removed owner absent and live link anchors valid. Authoritative original alias preferred over copied display labels.
+- IMP-024 P0: TopoFix removed-only preview uses existing red removal overlay, stale Apply removed, typed errors reported, current report refreshed after external undo/redo.
+- IMP-025 P1: keyboard Delete/undo/redo use same dispatcher on canvas; operation state cleared on draft close.
+- IMP-026 P1: actual ASIM tests extended to 266 live + 13 branches, all 139 supports, source deletion/export and keyboard history; actual browser duplicate preview/apply/undo/redo/bulk all 3/undo assertions. R03 results pending. No arbitrary 3.2 mm snapping; preserve all 22 gasket bodies. Do not claim 20/100/300 targets complete.
+### R04 next five
+1. R04-A: actual 279 source inventory and viewport pick/tree parity across pipes, supports, fittings; address mismatches, 30 picks.
+2. R04-B: complete all-control and nested command feedback/shortcuts; all registered commands, three viewport sizes.
+3. R04-C: finish 20 actual Move/Rotate/Reroute/endpoints plus 100 history cycles and source project/export roundtrip; verify no resurrection of explicitly deleted source geometry.
+4. R04-D: execute all three duplicate repairs on actual ASIM, preserve 22 gasket bodies, 139 supports, source receipts and physical coordinates; inspect before/after screenshots.
+5. R04-E: 30 actual workflows, 300 operation measurements and 7 critical + 3 general real-model falsifiers; consolidate without new gates. No merge.

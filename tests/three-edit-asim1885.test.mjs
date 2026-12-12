@@ -119,7 +119,8 @@ test('R01 real ASIM copy has stable preview IDs, scoped delete removes obsolete 
  assert.ok(!after.routes.some(r=>r.id===ctx.route.id));assert.ok(after.connections.every(l=>l.a.routeId!==ctx.route.id&&l.b.routeId!==ctx.route.id));assert.equal(after.connections.length,before.connections.length-oldRefs.length);
  for(const v of after.components){assert.ok(Object.values(v.metadata?.portRefs||{}).every(r=>r?.routeId!==ctx.route.id));const old=before.components.find(x=>x.id===v.id);assert.deepEqual(v.geometry,old.geometry);}
  assert.equal(after.uxmlSource.graph.document.sjsonInventory.rows.length,279);
- assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,before);
+ const removedSource=before.uxmlSource.projectionIds.find(([live])=>live===c.id)?.[1];assert.ok(removedSource);const receipt=after.uxmlSource.graph.document.sourceEditReceipts.at(-1);assert.equal(receipt.sourceId,removedSource);assert.equal(receipt.removesSourceOwner,true);const graph=buildEngineeringExportGraph({model:after});assert.ok(!graph.components[removedSource]);assert.ok(graph.topologyLinks.every(l=>l.anchorIds.every(id=>Object.hasOwn(graph.anchors,id))));assert.equal(graph.document.sourceEditReceipts.at(-1).sourceId,removedSource);
+ assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,before);assert.equal(await e.redoAsync(),true);assert.deepEqual(e.getState().model,after);assert.equal(await e.undoAsync(),true);assert.deepEqual(e.getState().model,before);
  }finally{e.dispose();}
 });
 

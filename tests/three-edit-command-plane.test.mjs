@@ -25,3 +25,9 @@ const measure=measurePortSeparation({point:{x:430665.59,y:-1165434.706,z:3036.54
 assert.ok(Math.abs(measure.axialMm-3.2)<1e-8);assert.equal(measure.lateralMm,4);assert.ok(Math.abs(measure.gapMm-Math.hypot(3.2,4))<1e-8);
 assert.equal(measurePortSeparation({point:{x:0,y:0,z:0},normal:null},{point:{x:3.2,y:0,z:0}}).axialMm,null);
 console.log('R02 identity and axial/lateral measurements passed');
+
+import {needsSourceNetworkPreparation,historyChangesSource} from '../editor/source-aware-network.js';
+for(const type of ['topoFixClose','topoFixDrop','topoFixDuplicate','deletePipeScope'])assert.equal(needsSourceNetworkPreparation({type}),true);
+for(const type of ['copyNetwork','fitSpan','translate','rotateNetwork','bulkProperty'])assert.equal(needsSourceNetworkPreparation({type}),false);
+assert.equal(historyChangesSource({history:{undoStack:[],redoStack:[]}},'undo'),false);
+console.log('R03 source-aware dispatch policy passed');

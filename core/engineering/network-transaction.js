@@ -82,7 +82,7 @@ export function captureNetworkTransaction(state,command){
  let components=['topoFixClose','topoFixDrop','topoFixDuplicate'].includes(command.type)?(model.components||[]):componentRecords(model.components).scoped.collect(ids);
  if(command.type==='routeToPort'&&command.nozzleId){const nozzle=(model.components||[]).find(c=>c.id===command.nozzleId);if(!nozzle)throw Error('Nozzle no longer exists');if(!components.includes(nozzle))components=[...components,nozzle];}
  const localConnections=classFit||['fitSpan','replaceReducer','replaceConnectedFitting','replaceCoupledCatalogue','nodeEdit','rotateNodes','moveBranch','propagatePipeSpec'].includes(command.type)?connectionRecords(connections).collect(ids):undefined;
- return {kind:'network',command:structuredClone(command),connections,localConnections,originals,components,...(['topoFixClose','topoFixDrop','topoFixDuplicate'].includes(command.type)?{uxmlSource:model.uxmlSource}:{}),...(classFit?{assignedRouteIds}:{}),specifications,projectDefaults:model.projectDefaults,propertySchema:model.propertySchema,materials:model.materials||empty};
+ return {kind:'network',command:structuredClone(command),connections,localConnections,originals,components,...(['topoFixClose','topoFixDrop','topoFixDuplicate','deletePipeScope'].includes(command.type)?{uxmlSource:model.uxmlSource}:{}),...(classFit?{assignedRouteIds}:{}),specifications,projectDefaults:model.projectDefaults,propertySchema:model.propertySchema,materials:model.materials||empty};
 }
 const shifted=(p,d)=>p&&[p.x,p.y,p.z].every(Number.isFinite)?{...p,x:p.x+d.x,y:p.y+d.y,z:p.z+d.z}:p;
 function moveLegacyComponent(c,d){
@@ -207,8 +207,9 @@ export function mergeNetworkTransaction(state,capture,result){
   if(capture.command.type==='saveSpecification'&&(specificationRoutes(model.routes).get(capture.command.specId)||empty).length!==(capture.assignedRouteIds?.length??capture.originals.length))throw Error('Specification assignments changed; repeat operation');
  }
  if(capture.command.type==='deletePipeScope'){
+  if(model.uxmlSource!==capture.uxmlSource)throw Error('Source provenance changed; repeat deletion');
   const removed=new Set(result.removedRouteIds||[]),changed=new Map(result.routes.map(r=>[r.id,r])),rows=removed.size?model.routes.filter(r=>!removed.has(r.id)):model.routes;
-  return {model:{...model,routes:changed.size?replaceRecordsById(rows,result.routes):rows,components:result.components.length?replaceRecordsById(componentRows,result.components):componentRows,connections:result.connections},selection:{...state.selection,ids:[],activeRouteId:null},diagnostics:{...state.diagnostics,networkWarnings:result.warnings}};
+  return {model:{...model,routes:changed.size?replaceRecordsById(rows,result.routes):rows,components:result.components.length?replaceRecordsById(componentRows,result.components):componentRows,connections:result.connections,...(result.uxmlSource?{uxmlSource:result.uxmlSource}:{})},selection:{...state.selection,ids:[],activeRouteId:null},diagnostics:{...state.diagnostics,networkWarnings:result.warnings}};
  }
  if(capture.command.type==='copyNetwork'){
   if(result.routes.some(r=>routes.has(r.id))||result.components.some(c=>positions.has(c.id)))throw Error('Copied entity identity collision');

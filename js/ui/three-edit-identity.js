@@ -16,13 +16,13 @@ export function createThreeEditIdentityIndex(model,components){
   for(const key of [source,c.sourceEntityId,a['SOURCE-ID']])alias(key,c.id);
   searchText.set(c.id,[c.id,source,c.sourceEntityId,a['SOURCE-ID'],a.NAME,a['PIPELINE-REFERENCE'],a.ROUTE_ID,a.SEGMENT_ID,c.layer,c.type,c.label].filter(v=>v!=null).map(String).join(' ').toLowerCase());
  }
- const retired=new Set((provenance?.graph?.document?.topofixRemovals||[]).map(x=>x.sourceId));
+ const retired=new Set((provenance?.graph?.document?.topofixRemovals||[]).map(x=>x.sourceId)),deleted=new Set((provenance?.graph?.document?.sourceEditReceipts||[]).filter(x=>x.removesSourceOwner).map(x=>x.sourceId));
  const sourceRows=(inventory?.rows||[]).map(row=>{
   const liveIds=bySource.get(row.id)||[];
-  const state=row.type==='BRANCH'?'BRANCH_METADATA':liveIds.length===1?'LIVE':liveIds.length>1?'AMBIGUOUS':retired.has(row.id)?'RECONCILED':'NO_LIVE_PROJECTION';
+  const state=row.type==='BRANCH'?'BRANCH_METADATA':liveIds.length===1?'LIVE':liveIds.length>1?'AMBIGUOUS':retired.has(row.id)?'RECONCILED':deleted.has(row.id)?'DELETED_BY_USER':'NO_LIVE_PROJECTION';
   return {id:row.id,type:row.type,branch:row.branch,state,liveIds:[...liveIds]};
  });
  const counts={};for(const row of sourceRows)counts[row.state]=(counts[row.state]||0)+1;
- function resolve(id){if(byId.has(id))return id;const ids=aliases.get(id);return ids?.size===1?ids.values().next().value:null;}
+ function resolve(id){if(byId.has(id))return id;const original=bySource.get(id);if(original)return original.length===1?original[0]:null;const ids=aliases.get(id);return ids?.size===1?ids.values().next().value:null;}
  return {resolve,sourceOf:id=>sourceByLive.get(id)||null,match(id,q){const key=String(q??'').trim().toLowerCase();return !key||searchText.get(id)?.includes(key)||false;},audit:()=>({total:sourceRows.length,counts:{...counts},rows:sourceRows.map(r=>({...r,liveIds:[...r.liveIds]}))})};
 }
