@@ -241,3 +241,8 @@ R28-GASK production correction, owner priority: actual pinned AA3 source 1,785,4
 No merge; no tolerance inflation.
 
 R28-GASK export follow-through: staged source inventory retained through CEG reconciliation and native UXML header provenance; native import restores historical inventory while current anchors remain authoritative. Expanded same actual 1885 witness to native serialized XML reimport. Current execution pending.
+
+
+## TOPOFIX-A source policy port
+TOPOFIX-A: port reference XML229 main 8603aa311f7211abbd9247cc69c6c81fb771dda2, connection_ports.py / PORT_POLICY.md into native JS authority: 0–25 mm inclusive explicit UI tolerance, unique physical occurrence ports, known OD and optional known bore, opposing normals, same-source ordered adjacency and exposed cross-branch spatial buckets, occupied and closed terminals, competing candidates review, PIPE→FLANGE→VALVE→ELBOW move preference with fallback, existing constrained span solver, source support protection, atomic closure plus explicit link and undo, current-model reanalysis after each repair. Add TopoFix toolbar with analyze/preview/apply/autofix/cancel. Source branch reference resolution already handled by exact staged importer; new inferred declared junction repair, PSI116 aliases, short-drop, detailed second-pass/manual selection, worker-side incremental audit and source closure evidence parity remain unported. No source record deletion, tolerance inflation or Pyodide. Actual 1885 witness added; not yet executed. Current original GASK latest Linux workflow completed success; raw log marker unavailable, do not infer benchmark execution. No merge.
+Reference: https://github.com/reallakshman19/xml229-topology-wp1-preview-20261028/tree/8603aa311f7211abbd9247cc69c6c81fb771dda2

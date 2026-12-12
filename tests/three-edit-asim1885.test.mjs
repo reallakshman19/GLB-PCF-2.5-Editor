@@ -53,3 +53,10 @@ test('R28-GASK actual 1885 all 22 gasket bodies, 17 internal interfaces, 5 termi
  const native=uxmlToCeg(cegToUxmlXml(out),{skipCatalogueEnrichment:true,deferGeometry:false}),nativeModel=hydrateEditableUxml(native,'gasket native exchange',{takeOwnership:true}).project.model;verifyGasketAuthority(nativeModel);console.log('R28_GASKET_NATIVE_EXCHANGE '+JSON.stringify({gaskets:22,sourceLinks:nativeModel.uxmlSource.graph.topologyLinks.length,managedLinks:nativeModel.uxmlSource.managedLinks.length}));
  assert.equal(m.uxmlSource.graph.document.sjsonInventory.rows.length,279);assert.equal(m.uxmlSource.graph.document.sjsonInventory.counts.SUPPORT,139);
 });
+
+import {inspectTopoFix,topofixPortModel,portCompatibility} from '../core/engineering/topofix-port-audit.js';
+test('TopoFix actual 1885 source distinguishes gasket body from joint and retains genuine gaps',()=>{
+ const m=model(),snapshot=JSON.stringify(m),p=topofixPortModel(m),a=inspectTopoFix(m,25),gaskets=[...p.byId.values()].filter(c=>c.type==='GASKET');assert.equal(gaskets.length,22);
+ for(const g of gaskets){assert.equal(g.ports.length,2);assert.ok(Math.abs(gapMm(g.ports[0].point,g.ports[1].point)-3.2)<1e-6);assert.ok(!a.eligible.some(x=>x.a===g.ports[0].key&&x.b===g.ports[1].key||x.b===g.ports[0].key&&x.a===g.ports[1].key));}
+ assert.ok(a.review.filter(x=>[400,424.264,610].includes(Math.round(x.gapMm*1000)/1000)).length>=3);assert.ok(a.eligible.every(x=>x.gapMm<=25+1e-9));assert.equal(JSON.stringify(m),snapshot);assert.throws(()=>inspectTopoFix(m,25.0001));console.log('R28_TOPOFIX_1885 '+JSON.stringify({ports:a.ports,existing:a.existing.length,eligible:a.eligible.length,review:a.review.length,unmatched:a.unmatched.length,unresolved:a.unresolved.length}));
+});

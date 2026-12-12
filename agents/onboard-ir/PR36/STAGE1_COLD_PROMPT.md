@@ -81,3 +81,5 @@ R27-FD cold: independently evaluate solid tessellation contacts across five phys
 R28-A cold: derive axis-aligned doglegs across directions and source dimensions, near-end obstacle failure, insufficient search offset, unknown OD, multiple obstacles and connected geometry; assess candidate selection/waypoint editing, immutable cached capture and support identity. Establish independent performance and five critical plus two general falsifiers per package.
 
 R28-GASK cold: independently count 1885 gasket thicknesses, internal interfaces and terminal references, distinguish source gap from fitting length, compare live port ownership, rigid connected movement, genuine gaps, diagnostics and native exchange. Review five critical and two general falsifiers.
+
+TOPOFIX-A cold: independently inspect XML229 PORT_POLICY.md and connection_ports.py, derive matching and movement benchmarks for inclusive 25 mm, OD/bore, facing, ambiguity, restrained finite assemblies, branch identities and 1885 gasket preservation. Compare native candidate and source policy; separately evaluate unported short element and second-pass operations.
