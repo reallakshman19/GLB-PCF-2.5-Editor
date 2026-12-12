@@ -23,6 +23,7 @@ export class EngineeringPageRayIndex{
   };
   this.root=build([...this.leaves.values()],null);this.structureDirty=false;this.stats.builds++;
  }
+ bounds(){if(this.structureDirty)this.rebuild();return this.root?.box.clone()??null;}
  query(ray,padding=0){
   if(this.structureDirty)this.rebuild();const result=[],box=new THREE.Box3();let visited=0;
   const visit=node=>{if(!node)return;visited++;if(!ray.intersectsBox(box.copy(node.box).expandByScalar(padding)))return;if(node.page)result.push(node.page);else{visit(node.left);visit(node.right);}};

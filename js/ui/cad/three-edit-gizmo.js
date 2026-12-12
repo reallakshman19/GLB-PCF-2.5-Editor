@@ -16,7 +16,7 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
     const ids=new Set(session.selectionManager?.getIds()||[]);if(!ids.size)return;
     const box=new T.Box3(),pages=renderer._cadLinePages;
     if(pages)for(const id of ids)for(const e of pages.bySource.get(id)||[]){const p=e.prim;for(const q of p.points?.length>=2?p.points:[p.start,p.end])if(q)box.expandByPoint(new T.Vector3(q.x,q.y,q.z??0));}
-    renderer._meshGroup.updateMatrixWorld(true);
+    renderer._meshGroup.updateWorldMatrix(true,false);
     for(const object of renderer._meshGroup.children)if(object!==pages?.root)object.traverse(o=>{if(o.visible&&ids.has(o.userData?.sourceEntityId))box.expandByObject(o);});
     const picked=getAnchor?.();if(box.isEmpty()&&!picked)return;
     const anchor=picked?new T.Vector3(picked.x,picked.y,picked.z):box.getCenter(new T.Vector3()),camera=renderer._camera;

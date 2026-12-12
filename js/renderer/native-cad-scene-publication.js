@@ -55,3 +55,13 @@ export function publishNativeCadScene(renderModel, options = {}) {
     if(options.deferFrame)this.invalidatePresentation();else this.renderNow();
     return this._cadLinePages?.root||cadGroup;
   }
+
+// Exact page bounds are already maintained for picking; do not traverse every
+// batched mesh on each grid update or fit. Other source objects and symbols
+// retain the normal Three world-transform bounds calculation.
+export function nativeCadSceneBounds(renderer){
+ const pages=renderer._cadLinePages,box=pages?.bounds();if(!box)return null;
+ for(const root of renderer._meshGroup.children)if(root!==pages.root)box.expandByObject(root);
+ if(renderer._symbolGroup.children.length)box.expandByObject(renderer._symbolGroup);
+ return box.isEmpty()?null:box;
+}

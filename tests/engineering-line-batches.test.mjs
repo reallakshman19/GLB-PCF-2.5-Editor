@@ -108,3 +108,13 @@ test('R22 classification reuse only within identical primitive collection and re
 
 import {CadGridBuilder} from '../js/renderer/cad-grid-builder.js';
 test('R23 distant native grid stores relative Float32 coordinates',()=>{for(const coordinate of [0,1e9,-1e9]){const grid=new CadGridBuilder(THREE);grid.update(new THREE.Box3(new THREE.Vector3(coordinate,coordinate,0),new THREE.Vector3(coordinate+100,coordinate+100,0)),'DraftLight',true);assert.ok(grid.group.children.length);for(const mesh of grid.group.children){const a=mesh.geometry.getAttribute('position');assert.ok(Math.abs(mesh.position.x-coordinate)<500);for(let i=0;i<a.count;i++){assert.ok(Math.abs(a.getX(i))<500);assert.ok(Math.abs(a.getY(i))<500);}assert.ok(a.count>0);}grid.destroy();}});
+
+import {nativeCadSceneBounds} from '../js/renderer/native-cad-scene-publication.js';
+import {CadNativeLinePages as R26Pages} from '../js/renderer/cad-native-line-pages.js';
+test('R26 indexed CAD page bounds equal direct scene after local edit and shrink',()=>{
+ const rows=Array.from({length:300},(_,i)=>({id:'p'+i,sourceEntityId:'e'+i,type:'line',start:{x:i,y:0,z:0},end:{x:i+1,y:0,z:0}})),pages=new R26Pages(rows,'DraftLight'),mesh=new THREE.Group(),symbol=new THREE.Group();mesh.add(pages.root);
+ try{const r={_cadLinePages:pages,_meshGroup:mesh,_symbolGroup:symbol},check=()=>{const expected=new THREE.Box3().expandByObject(mesh);assert.ok(nativeCadSceneBounds(r).equals(expected));};check();
+ const changed={...rows[0],start:{x:-10,y:0,z:0},end:{x:1,y:0,z:0}};assert.ok(pages.reconcileAffected({primitivesByEntityId:new Map([['e0',[changed]]])},['e0']));check();assert.equal(nativeCadSceneBounds(r).min.x,-10);
+ assert.ok(pages.reconcileAffected({primitivesByEntityId:new Map([['e0',[rows[0]]]])},['e0']));check();assert.equal(nativeCadSceneBounds(r).min.x,0);assert.ok(pages.rayIndex.stats.refits>0);pages.root.position.x=5;assert.equal(nativeCadSceneBounds(r),null);
+ }finally{pages.clear();}
+});

@@ -71,6 +71,7 @@ export class CadNativeLinePages {
   for(const p of this.dirty){const g=p.mesh.geometry,a=g.getAttribute('position'),box=new THREE.Box3(),v=new THREE.Vector3();for(let i=0;i<p.items.length*p.vertices;i++)box.expandByPoint(v.fromBufferAttribute(a,i));g.boundingBox=box;g.boundingSphere=box.getBoundingSphere(new THREE.Sphere());this.rayIndex.set(p,box.clone().translate(p.origin));}
   this.dirty.clear();
  }
+ bounds(){this.flushBounds();return hasIdentityWorld(this.root)?this.rayIndex.bounds():null;}
  pickCandidates(raycaster){this.flushBounds();return hasIdentityWorld(this.root)?this.rayIndex.query(raycaster.ray,raycaster.params.Line.threshold).map(p=>p.mesh):[...this.pages].map(p=>p.mesh);}
  hit(intersection){const page=this.byMesh.get(intersection.object),i=intersection.index;if(!page||!Number.isInteger(i))return null;const e=page.items[Math.floor(i/page.vertices)];return e?{comp:e.comp,mesh:{cadBatchEntityId:e.prim.sourceEntityId,userData:e.comp}}:null;}
  select(ids){const previous=this.selected;this.selected=new Set(ids.filter(id=>this.bySource.has(id)));for(const id of changedSelection(previous,this.selected))for(const e of this.bySource.get(id)||[])this.color(e);return this.selected.size;}

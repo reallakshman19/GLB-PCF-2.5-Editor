@@ -5,7 +5,7 @@ export function componentBounds(renderer,components,isCad){
  const T=renderer.getThree(),box=new T.Box3(),ids=new Set(components.map(c=>c.id));
  if(isCad){
   if(renderer._cadLinePages){for(const id of ids)for(const e of renderer._cadLinePages.bySource.get(id)||[]){const p=e.prim;for(const q of p.points?.length>=2?p.points:[p.start,p.end])if(q)box.expandByPoint(new T.Vector3(q.x,q.y,q.z??0));}}
-  renderer._meshGroup.updateMatrixWorld(true);
+  renderer._meshGroup.updateWorldMatrix(true,false);
   for(const root of renderer._meshGroup.children)if(root!==renderer._cadLinePages?.root)root.traverse(o=>{if(o.visible&&ids.has(o.userData?.sourceEntityId))box.expandByObject(o);});
  }else{
   for(const c of components){
