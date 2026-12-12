@@ -8,3 +8,5 @@ Independent review levels: (1) UI/interoperability, graphical pick, command disc
 R06 owner scope clarification: evaluate explicit component-family selection and overlap choice, including touch access; distinguish geometric occlusion and incorrect hit attribution. Review unchanged source geometry and coordinates after intended topology edits, including support occurrences that share a physical site. Keep original non-analysis mission; do not use candidate results in cold review.
 
 R07 owner-scope extension: context-menu owner selection must lead to a usable editing command; support Move means explicit physical host/station editing rather than arbitrary mesh displacement. Preview must represent all affected inline/hosted components and preserve actual command intent through Apply, cancel and model changes. No fabricated fitting bodies or implicit support restraints.
+
+R08: retain separate source occurrences sharing an exact XYZ origin; expose explicit choice, not merging of physical support roles. Selection settings must dismiss obsolete context menus and actual picks must refer to the current publication.
