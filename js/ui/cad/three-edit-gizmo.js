@@ -1,7 +1,7 @@
 // Adapted AA3 a8650bbe viewport-interaction/topology-edit-interaction-viewport-adapter.js
 // CAD uses native WCS directly (AA3's engineering-to-render mapping is not applicable).
 import {setPreciseCadRay,projectPreciseCadPoint} from '../../renderer/cad-camera-fit.js';
-import {nearestGizmoTip} from './gizmo-screen-pick.js';
+import {nearestGizmoTip,nearestGizmoRing} from './gizmo-screen-pick.js';
 const MODES=['X','Y','Z','XY','YZ','XZ'];
 const COLORS={X:0xef4444,Y:0x22c55e,Z:0x60a5fa,XY:0xeab308,YZ:0x22d3ee,XZ:0xe879f9};
 export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isActive,resolveSnap,getAnchor,getOperation,onRotation,onDragStart,onDragEnd,axisBasis=null,cadOnly=true}){
@@ -59,9 +59,11 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
     if(ev.target!==canvas||ev.button!==0||!attached||!isActive()||!context(ev))return;
     group.updateMatrixWorld(true);ray.params.Line.threshold=Math.max(worldSize*.045,1e-9);
     const rect=canvas.getBoundingClientRect(),tips=[];for(const h of group.children){if(!h.cone)continue;const q=h.cone.getWorldPosition(new T.Vector3()),p=cadOnly?projectPreciseCadPoint(T,renderer._camera,q):q.project(renderer._camera);tips.push({mode:h.cone.userData.threeEditHandle,x:rect.left+(p.x+1)*rect.width/2,y:rect.top+(1-p.y)*rect.height/2,z:p.z});}
-    const tip=nearestGizmoTip(tips,{x:ev.clientX,y:ev.clientY},14),hit=tip?null:ray.intersectObjects(group.children,true).find(r=>r.object.userData.threeEditHandle);
+    const rings=[];if(getOperation?.()==='rotate')for(const h of group.children){const mode=h.userData.threeEditHandle;if(!mode?.startsWith('R'))continue;const points=[];for(let i=0;i<=96;i++){const a=i*Math.PI/48,q=h.localToWorld(new T.Vector3(.83*Math.cos(a),.83*Math.sin(a),0)),p=cadOnly?projectPreciseCadPoint(T,renderer._camera,q):q.project(renderer._camera);points.push({x:rect.left+(p.x+1)*rect.width/2,y:rect.top+(1-p.y)*rect.height/2,z:p.z});}rings.push({mode,points});}
+    const tip=nearestGizmoTip(tips,{x:ev.clientX,y:ev.clientY},14)||nearestGizmoRing(rings,{x:ev.clientX,y:ev.clientY},10),hit=tip?null:ray.intersectObjects(group.children,true).find(r=>r.object.userData.threeEditHandle);
     if(!tip&&!hit)return;
     const mode=tip||hit.object.userData.threeEditHandle,plane=dragPlane(mode,group.position,renderer._camera);
+    if(Math.abs(plane.normal.dot(ray.ray.direction))<1e-7)return;
     const start=ray.ray.intersectPlane(plane,new T.Vector3());if(!start)return;
     mark(ev);drag={id:ev.pointerId,mode,plane,start,anchor:group.position.clone(),revision:session.document.revision,document:session.document,activeId:null};group.userData.activeHandle=mode;onDragStart?.();canvas.setPointerCapture?.(ev.pointerId);
   }
