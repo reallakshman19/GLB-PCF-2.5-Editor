@@ -41,6 +41,7 @@ export class SceneRenderer {
     this._container = container;
     this._renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     this._renderer.setClearColor(0x0f172a);
+    if(independent)Object.assign(this._renderer.domElement.style,{width:'100%',height:'100%'});
     this._container.appendChild(this._renderer.domElement);
     this._css2dRenderer = new CSS2DRenderer();
     this._css2dRenderer.domElement.classList.add('hifi-css2d-layer');
@@ -487,7 +488,7 @@ export class SceneRenderer {
     const w = Math.min(cw, 4096), h = Math.min(ch, 4096);
     if (w === this._lastViewportW && h === this._lastViewportH) return;
     this._lastViewportW = w; this._lastViewportH = h;this._renderDirty=true;
-    this._renderer.setSize(w, h); this._css2dRenderer.setSize(w, h);
+    this._renderer.setSize(w, h, !this._independentViewport); this._css2dRenderer.setSize(w, h);
     const aspect = w / h;
     this._perspectiveCamera.aspect = aspect; this._perspectiveCamera.updateProjectionMatrix();
     const radius = Math.max(this._orthoRadius || ((this._orthoCamera.top - this._orthoCamera.bottom) / 2 || 1), 0.001);
@@ -533,7 +534,7 @@ export class SceneRenderer {
     if (preview) this._previewGroup.add(preview);
   }
 
-  setPresentationActive(active){const next=Boolean(active);if(next===this._presentationActive)return;this._presentationActive=next;this._renderDirty=true;if(!next){if(this._animId)cancelAnimationFrame(this._animId);this._animId=null;this._activationFrame=null;return;}this._activationFrame={started:performance.now(),firstFrameMs:null,submissionMs:null};this.onResize();if(this._independentViewport&&this._isCadMode){this._animId=requestAnimationFrame(()=>this._animate());}else this._animate();}
+  setPresentationActive(active,{resize=true}={}){const next=Boolean(active);if(next===this._presentationActive)return;this._presentationActive=next;this._renderDirty=true;if(!next){if(this._animId)cancelAnimationFrame(this._animId);this._animId=null;this._activationFrame=null;return;}this._activationFrame={started:performance.now(),firstFrameMs:null,submissionMs:null};if(resize)this.onResize();if(this._independentViewport&&this._isCadMode){this._animId=requestAnimationFrame(()=>this._animate());}else this._animate();}
   getActivationFrameStats(){const a=this._activationFrame;return a?{firstFrameMs:a.firstFrameMs,submissionMs:a.submissionMs}:null;}
   _animate() {
     if (this._contextLost||!this._presentationActive) return;

@@ -1,9 +1,9 @@
 // Renderer-owned publication metadata; never retain mutable clipped endpoints.
 // Ordinary projected primitives are immutable-by-replacement under DocumentAuthority.
-export function captureCadRenderPublication(model){
+export function captureCadRenderPublication(model,{knownBounded=false}={}){
  if(!model)return null;
- const primitives=(model.primitives||[]).map(p=>p.unbounded?{...p,points:p.points?.map(q=>({...q})),start:p.start&&{...p.start},end:p.end&&{...p.end}}:p);
- return {...model,sourceDocument:model.sourceDocument?{...model.sourceDocument}:undefined,primitives,hasUnboundedProjection:primitives.some(p=>Boolean(p.unbounded))};
+ const primitives=knownBounded?(model.primitives||[]).slice():(model.primitives||[]).map(p=>p.unbounded?{...p,points:p.points?.map(q=>({...q})),start:p.start&&{...p.start},end:p.end&&{...p.end}}:p);
+ return {...model,sourceDocument:model.sourceDocument?{...model.sourceDocument}:undefined,primitives,hasUnboundedProjection:!knownBounded&&primitives.some(p=>Boolean(p.unbounded))};
 }
 // A sparse publication is valid only within one source with unchanged cardinality.
 // Construction lines depend on the full drawing extents, not just their source IDs.
