@@ -1,3 +1,4 @@
+import {publishNativeCadScene,nativeCadSceneBounds} from './native-cad-scene-publication.js';
 import {buildInsulationExport} from './engineering-insulation-solid.js';
 import {EngineeringLabelPublication} from './engineering-label-publication.js';
 import { publishSceneFrame } from './scene-frame-publication.js';
@@ -22,7 +23,7 @@ import { SceneSelectionHighlighter } from './scene-selection-highlighter.js';
 import { applyHeatmap, applyCadHeatmap, clearHeatmap } from '../ui/heatmap.js';
 import { applyCadMouseMapping, setViewportLocked, triggerSafeBlobDownload, attachWebGLContextRecovery } from './cad-viewport-controls.js';
 import { CadTextAtlas } from './cad-text-atlas.js';
-import { computeSceneBoundsBox, computeSceneBoundsSphere, syncOrthoFrustum, perspectiveFitDistance, fitCameraToBox, pickViewPlanePoint, settleOrbitControlsAndResetZoom } from './cad-camera-fit.js';
+import { computeSceneBoundsBox, computeSceneBoundsSphere, syncOrthoFrustum, perspectiveFitDistance, fitCameraToBox, pickViewPlanePoint, pickNativeCadPlane, projectPreciseCadPoint, settleOrbitControlsAndResetZoom } from './cad-camera-fit.js';
 import { appLogger } from '../debug/logger.js';
 import { componentFromUserData } from '../../core/component-model.js';
 import { capabilities } from '../capabilities/capability-registry.js';
@@ -35,10 +36,12 @@ const PRESET_ALIASES = { ne: 'iso-ne', nw: 'iso-nw', se: 'iso-se', sw: 'iso-sw',
 const resolvePreset = (p) => PRESET_ALIASES[String(p || '').trim().toLowerCase()] || String(p || '').trim().toLowerCase();
 
 export class SceneRenderer {
-  constructor(container) {
+  constructor(container,{independent=false,presentationActive=true}={}) {
+    this._independentViewport=independent;this._presentationActive=Boolean(presentationActive);
     this._container = container;
     this._renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     this._renderer.setClearColor(0x0f172a);
+    if(independent)Object.assign(this._renderer.domElement.style,{width:'100%',height:'100%'});
     this._container.appendChild(this._renderer.domElement);
     this._css2dRenderer = new CSS2DRenderer();
     this._css2dRenderer.domElement.classList.add('hifi-css2d-layer');
@@ -229,8 +232,8 @@ export class SceneRenderer {
   }
 
   renderNow() {
-    if (this._contextLost) return;
-    publishSceneFrame(this);
+    if (this._contextLost || !this._presentationActive) {this._renderDirty=true;return;}
+    const activation=this._activationFrame,first=activation&&activation.firstFrameMs===null,started=first?performance.now():0;publishSceneFrame(this);if(first){activation.submissionMs=performance.now()-started;activation.firstFrameMs=performance.now()-activation.started;}
   }
 
   _applyCameraForProfile(profileName) {
@@ -284,43 +287,12 @@ export class SceneRenderer {
     });
   }
 
-  renderCadModel(renderModel, options = {}) {
-    this.clear({keepReference:true});
-    this._isCadMode = true;this._syncCadOverlays();
-    this._lastCadModel = renderModel;
-    this._lastComponents = null;
-    this._lastDomain = null;
-    this._applyControlsForProfile(this._visualProfile);
-    this._cadTextAtlas?.beginPass({ theme: this._theme, reset: options.resetTextAtlas === true || (options.autoFit !== false && (this._cadTextAtlas?.pageCount || 0) >= 2) });
-    const cadGroup = buildCadScene(renderModel, THREE, { ...options, theme: this._theme, labelsVisible: this._labelsVisible, textAtlas: this._cadTextAtlas });
-    this._meshGroup.add(cadGroup);
-    cadGroup.traverse((node) => {
-      if (node.userData && (node.userData.compId || node.userData.sourceEntityId)) {
-        const id = node.userData.sourceEntityId || node.userData.compId;
-        this._meshIndex.set(node.uuid, node.userData);
-        this._compIndex.set(id, node.userData);
-      }
-    });
-    if (options.autoFit !== false) {
-      const box = this._sceneBoundsBox();
-      if (box) this.fitBox(box, 0.04);
-      else this.fitAll();
-    }
-    this.updateGrid();
-    this._labelGroup.visible = this._labelsVisible;
-    if (this._activeHeatmapField && this._activeHeatmapField !== 'none') {
-      applyCadHeatmap(this._meshGroup, this._activeHeatmapField);
-    }
-    if (this._selectedEntityIds?.length) {
-      this._highlighter?.highlightEntityIds(this._meshGroup, this._selectedEntityIds);
-    }
-    this.renderNow();
-    return cadGroup;
-  }
+  renderCadModel(renderModel, options = {}) {return publishNativeCadScene.call(this,renderModel,options);}
 
   async loadReferenceGLB(reference){const ok=await this._glbReference.load(reference);if(ok){this._isCadMode=false;this._syncCadOverlays();this.fitAll();}return ok;}
   clearReferenceGLB(){this._glbReference.clear();}
   clear({keepReference=false}={}) {
+    this._cadLinePages?.clear();this._cadLinePages=null;this._cadUnbatchedPrimitives=null;
     this._liveFittings?.clear();
     if(keepReference)this._glbReference.detach();else{this._glbReference.clear();this._lastComponents=null;this._lastDomain=null;this._lastCadModel=null;}
     this._renderDirty=true;this._lastHudPreviewState=null;this._pipeBatches.clear();this._hoverHighlighter?.clear();
@@ -344,6 +316,7 @@ export class SceneRenderer {
       return { mode: 'none' };
     }
     if (this._isCadMode && (!components || !components.length)) {
+      if(this._cadLinePages)this.renderCadModel(this._lastCadModel,{autoFit:false});
       clearHeatmap(this._meshGroup);
       const count = applyCadHeatmap(this._meshGroup, this._activeHeatmapField);
       this.renderNow();
@@ -377,7 +350,7 @@ export class SceneRenderer {
 
   _syncOrthoFrustum(radius) { syncOrthoFrustum(this, radius); }
   _perspectiveFitDistance(radius) { return perspectiveFitDistance(THREE, this, radius); }
-  _sceneBoundsSphere() { this._pipeBatches.flushBounds();return computeSceneBoundsSphere(THREE, this._meshGroup, this._symbolGroup); }
+  _sceneBoundsSphere() { this._pipeBatches.flushBounds();if(this._isCadMode&&this._cadLinePages){const box=this._sceneBoundsBox();return box?.getBoundingSphere(new THREE.Sphere())??null;}return computeSceneBoundsSphere(THREE, this._meshGroup, this._symbolGroup); }
   _fitCameraToSphere(sphere, preset = null) {
     const r = Math.max(sphere.radius || 1, 0.001);
     if (this._camera === this._orthoCamera) this._syncOrthoFrustum(r * (preset ? 1.05 : 1.1));
@@ -387,15 +360,15 @@ export class SceneRenderer {
     if (pKey) {
       this._activeViewPreset = pKey;
       const dirs = this._isCadMode
-        ? { 'iso-ne': [1, 1, 1], 'iso-nw': [-1, 1, 1], 'iso-se': [1, -1, 1], 'iso-sw': [-1, -1, 1], plan: [0, 0, 1], front: [0, -1, 0], right: [1, 0, 0], left: [-1, 0, 0], back: [0, 1, 0] }
-        : { 'iso-ne': [1, 1, 1], 'iso-nw': [-1, 1, 1], 'iso-se': [1, 1, -1], 'iso-sw': [-1, 1, -1], plan: [0, 1, 0], front: [0, 0, 1], right: [1, 0, 0], left: [-1, 0, 0], back: [0, 0, -1] };
+        ? { 'iso-ne': [1, 1, 1], 'iso-nw': [-1, 1, 1], 'iso-se': [1, -1, 1], 'iso-sw': [-1, -1, 1], plan: [0, 0, 1], bottom: [0, 0, -1], front: [0, -1, 0], right: [1, 0, 0], left: [-1, 0, 0], back: [0, 1, 0] }
+        : { 'iso-ne': [1, 1, 1], 'iso-nw': [-1, 1, 1], 'iso-se': [1, 1, -1], 'iso-sw': [-1, 1, -1], plan: [0, 1, 0], bottom: [0, -1, 0], front: [0, 0, 1], right: [1, 0, 0], left: [-1, 0, 0], back: [0, 0, -1] };
       dir.set(...(dirs[pKey] || (this._isCadMode ? dirs.plan : dirs.front)));
     } else {
       if (this._visualProfile === '3d') dir.set(1, 1, 1);
       this._activeViewPreset = this._visualProfile === '3d' ? 'iso-ne' : (this._isCadMode ? 'plan' : 'front');
     }
-    const baseUp = (!this._isCadMode && pKey === 'plan') ? [0, 0, -1] : [0, 1, 0];
-    const upVector = (this._isCadMode && pKey && pKey !== 'plan') ? [0, 0, 1] : baseUp;
+    const baseUp = (!this._isCadMode && ['plan','bottom'].includes(pKey)) ? [0, 0, -1] : [0, 1, 0];
+    const upVector = (this._isCadMode && pKey && !['plan','bottom'].includes(pKey)) ? [0, 0, 1] : baseUp;
     this._camera.up.set(...upVector);
     this._controls.object.up.set(...upVector);
     this._camera.position.copy(sphere.center).add(dir.normalize().multiplyScalar(dist));
@@ -411,7 +384,7 @@ export class SceneRenderer {
     this.renderNow();
   }
   setView(preset) { this._fitCameraToSphere(this._sceneBoundsSphere() || new THREE.Sphere(new THREE.Vector3(0, 0, 0), 500), preset); }
-  _sceneBoundsBox() { return computeSceneBoundsBox(THREE, this._meshGroup, this._symbolGroup); }
+  _sceneBoundsBox() { return (this._isCadMode&&this._cadLinePages?nativeCadSceneBounds(this):null)??computeSceneBoundsBox(THREE, this._meshGroup, this._symbolGroup); }
   fitBox(box, marginRatio = 0.04, options = {}) { fitCameraToBox(THREE, this, box, marginRatio, options); }
   pickViewPlane(ndcX, ndcY, anchor = null) { return pickViewPlanePoint(THREE, this, ndcX, ndcY, anchor); }
   fitAll() {
@@ -426,18 +399,10 @@ export class SceneRenderer {
   pick(ndcX, ndcY) {return pickSceneComponent(this,ndcX,ndcY);}
 
   pickPlane(ndcX, ndcY, planeCoord = 0) {
+    if(this._isCadMode)return pickNativeCadPlane(THREE,this._camera,ndcX,ndcY,Number(planeCoord));
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera({ x: ndcX, y: ndcY }, this._camera);
     const hit = new THREE.Vector3();
-
-    if (this._isCadMode) {
-      const cadPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -Number(planeCoord || 0));
-      const denom = raycaster.ray.direction.dot(cadPlane.normal);
-      if (Math.abs(denom) < 1e-4) return null;
-      if (!raycaster.ray.intersectPlane(cadPlane, hit)) return null;
-      if (!Number.isFinite(hit.x) || !Number.isFinite(hit.y) || Math.abs(hit.x) > 1e7 || Math.abs(hit.y) > 1e7) return null;
-      return { x: hit.x, y: hit.y, z: Number.isFinite(hit.z) ? hit.z : 0 };
-    }
 
     const camDir = new THREE.Vector3();
     this._camera.getWorldDirection(camDir);
@@ -467,18 +432,20 @@ export class SceneRenderer {
   }
 
   highlight(mesh) {
+    if(this._cadLinePages){this._renderDirty=true;this._hoverHighlighter?.clear();this._cadLinePages.setHover(null);this._cadLinePages.select(mesh?.cadBatchEntityId?[mesh.cadBatchEntityId]:[]);this._highlighter?.highlight(mesh?.cadBatchEntityId?null:mesh);return;}
     this._renderDirty=true;this._hoverHighlighter?.clear();this._pipeBatches.setHover(null);this._pipeBatches.select(mesh?.engineeringInstanceId?[mesh.engineeringInstanceId]:[]);
     this._highlighter?.highlight(mesh?.engineeringInstanceId?null:mesh);
   }
 
   highlightEntityIds(entityIds = []) {
     this._renderDirty=true;this._hoverHighlighter?.clear();
-    this._selectedEntityIds = Array.isArray(entityIds) ? [...entityIds] : [];
+    this._selectedEntityIds = Array.isArray(entityIds) ? [...entityIds] : [];this._cadLinePages?.setHover(null);
     return this._highlightEngineeringIds(this._highlighter,this._selectedEntityIds)+this._pipeBatches.select(this._selectedEntityIds);
   }
 
   highlightHoverEntityId(entityId = null) {
-    this._renderDirty=true;if (!entityId || this._highlighter?.hasEntityId?.(entityId)) {
+    this._renderDirty=true;if(this._cadLinePages){const id=this._cadLinePages.selected.has(entityId)||this._highlighter?.hasEntityId?.(entityId)?null:entityId;return this._cadLinePages.setHover(id)+this._hoverHighlighter.highlightEntityIds(this._meshGroup.getObjectByName('cad-unbatched-root'),id?[id]:[]);}
+    if (!entityId || this._highlighter?.hasEntityId?.(entityId)) {
       this._hoverHighlighter?.clear();this._pipeBatches.setHover(null);
       return 0;
     }
@@ -487,6 +454,7 @@ export class SceneRenderer {
 
   _highlightEngineeringIds(highlighter,ids){
     if(!highlighter)return 0;
+    if(this._cadLinePages)return this._cadLinePages.select(ids)+highlighter.highlightEntityIds(this._meshGroup.getObjectByName('cad-unbatched-root'),ids);
     if(this._isCadMode||this._lastDomain?.name!=='piping')return highlighter.highlightEntityIds(this._meshGroup,ids);
     const roots=[];for(const id of ids){if(this._pipeBatches.entries.has(id))continue;const owned=this._componentRoots.roots.get(id);if(!owned)return highlighter.highlightEntityIds(this._meshGroup,ids);for(const root of owned)if(root.parent===this._meshGroup)roots.push(root);}
     return highlighter.highlightEntityIds({children:roots},ids);
@@ -494,14 +462,15 @@ export class SceneRenderer {
 
   projectWorldToNdc(x, y, z = 0) {
     if (!this._camera) return null;
-    const v = new THREE.Vector3(x, y, z || 0).project(this._camera);
+    const point=new THREE.Vector3(x,y,z||0),v=this._isCadMode?projectPreciseCadPoint(THREE,this._camera,point):point.project(this._camera);
     return Number.isFinite(v.x) && Number.isFinite(v.y) ? { x: v.x, y: v.y } : null;
   }
 
   async exportGLB(engineeringState=null,encode=null) {
     try {
       this._liveFittings?.flushLocal();
-      const detached=this._pipeBatches.size?this._pipeBatches.exportGroup():null;
+      const cadExport=this._cadLinePages?buildCadScene(this._lastCadModel,THREE,{theme:this._theme,labelsVisible:this._labelsVisible}):null;
+      const detached=cadExport?{group:cadExport,dispose:()=>this._disposeObjectTree(cadExport)}:this._pipeBatches.size?this._pipeBatches.exportGroup():null;
       const policy=this._engineeringSettings?.get(),insulation=!this._isCadMode&&policy?.exportPhysicalInsulation!==0?buildInsulationExport(this._lastComponents||[],policy):null;
       const targets=[detached?.group||this._meshGroup,this._symbolGroup,insulation?.group].filter(g=>g?.children?.length>0);
       const ioWarnings=[];const blob=await exportSceneToGLB(targets.length?targets:this._scene,engineeringState,{encode,compact:policy?.compactPortableProjects===1,onWarning:w=>ioWarnings.push(w)}).finally(()=>{detached?.dispose();insulation?.dispose();});
@@ -519,7 +488,7 @@ export class SceneRenderer {
     const w = Math.min(cw, 4096), h = Math.min(ch, 4096);
     if (w === this._lastViewportW && h === this._lastViewportH) return;
     this._lastViewportW = w; this._lastViewportH = h;this._renderDirty=true;
-    this._renderer.setSize(w, h); this._css2dRenderer.setSize(w, h);
+    this._renderer.setSize(w, h, !this._independentViewport); this._css2dRenderer.setSize(w, h);
     const aspect = w / h;
     this._perspectiveCamera.aspect = aspect; this._perspectiveCamera.updateProjectionMatrix();
     const radius = Math.max(this._orthoRadius || ((this._orthoCamera.top - this._orthoCamera.bottom) / 2 || 1), 0.001);
@@ -565,16 +534,18 @@ export class SceneRenderer {
     if (preview) this._previewGroup.add(preview);
   }
 
+  setPresentationActive(active,{resize=true}={}){const next=Boolean(active);if(next===this._presentationActive)return;this._presentationActive=next;this._renderDirty=true;if(!next){if(this._animId)cancelAnimationFrame(this._animId);this._animId=null;this._activationFrame=null;return;}this._activationFrame={started:performance.now(),firstFrameMs:null,submissionMs:null};if(resize)this.onResize();if(this._independentViewport&&this._isCadMode){this._animId=requestAnimationFrame(()=>this._animate());}else this._animate();}
+  getActivationFrameStats(){const a=this._activationFrame;return a?{firstFrameMs:a.firstFrameMs,submissionMs:a.submissionMs}:null;}
   _animate() {
-    if (this._contextLost) return;
+    if (this._contextLost||!this._presentationActive) return;
     this._animId = requestAnimationFrame(() => this._animate());
     this._controls.update();const cameraChanged=this._cameraRevision.changed(this._camera);
-    const hudState = typeof window !== 'undefined' ? window.__hudApi?.getState?.() : null;
+    const hudState = !this._independentViewport&&typeof window !== 'undefined' ? window.__hudApi?.getState?.() : null;
     if (this._previewOwner !== 'cad-draft' && !(this._isCadMode && hudState?.mode === 'cad-tool') && hudState && ((hudState.visible && hudState.mode && hudState.mode !== 'idle') || this._previewGroup.children.length > 0)) {
       this.updateHudPreview(hudState);
     }
-    // Preserve continuous rendering for native CAD, imported-only scenes and external overlays.
-    const demandDriven=!this._isCadMode&&this._pipeBatches.size>0&&!this.hasPipingOverlays()&&this._previewOwner!=='cad-draft';
+    // Independent native overlays explicitly invalidate on interaction. Keep the main CAD loop unchanged.
+    const demandDriven=(this._independentViewport&&this._previewOwner!=='cad-draft')||(!this._isCadMode&&this._pipeBatches.size>0&&!this.hasPipingOverlays()&&this._previewOwner!=='cad-draft');
     if(!demandDriven||this._renderDirty||cameraChanged)this.renderNow();
   }
 }

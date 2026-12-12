@@ -2,7 +2,7 @@ import {createCommand,CommandTypes} from '../../editor/command-types.js';
 import {segmentFrame} from '../../core/engineering/pipe-attachments.js';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const pointLabel=p=>'X '+Math.round(p.x)+' Y '+Math.round(p.y)+' EL '+Math.round(p.z);
-export function appendEngineeringNetworkEditor(container,component,engine,{onChange=()=>{},isCurrent=()=>true,querySpatial}={}){
+export function appendEngineeringNetworkEditor(container,component,engine,{onChange=()=>{},isCurrent=()=>true,querySpatial,onPreview}={}){
  const routeId=component?.attributes?.ROUTE_ID,segmentId=component?.attributes?.SEGMENT_ID;
  if(!routeId||!segmentId||!engine?.executeNetwork)return;
  const route=engine.getRoutes().find(r=>r.id===routeId),f=route&&segmentFrame(route,segmentId);
@@ -37,8 +37,15 @@ export function appendEngineeringNetworkEditor(container,component,engine,{onCha
    status.textContent=hits.length?'Choose target endpoint; existing gap will be retained':'No nearby endpoint found within '+tolerance.value+' mm';
   }catch(e){status.textContent=e.message;}
  }
+ let prepared=null,previewGeneration=0;const previewButton=el('button','Apply prepared network change');previewButton.type='button';previewButton.hidden=true;
+ const cancelPreview=el('button','Cancel network preview');cancelPreview.type='button';cancelPreview.hidden=true;function clearPrepared(){previewGeneration++;prepared=null;previewButton.hidden=cancelPreview.hidden=true;onPreview?.(engine.getState().model,{routes:[]},routeId);}cancelPreview.onclick=clearPrepared;root.addEventListener('input',()=>{if(prepared||!previewButton.hidden)clearPrepared();else previewGeneration++;});root.addEventListener('change',()=>{if(prepared||!previewButton.hidden)clearPrepared();else previewGeneration++;});
+ previewButton.onclick=async()=>{const p=prepared;if(!p||!root.isConnected||!isCurrent()||engine.getState().model!==p.model){clearPrepared();status.textContent='Model changed; prepare again';return;}clearPrepared();await commit(p.command,p.model);};
  async function run(command){
-  try{const result=await engine.executeNetwork(command,{isCurrent});if(result&&isCurrent()){status.textContent=result.warnings.join('; ')||'Applied';onChange();}}
+  if(onPreview&&['translate','rotateNetwork','copyNetwork','moveBranch','nodeEdit'].includes(command.type)){try{clearPrepared();const generation=previewGeneration,model=engine.getState().model,result=await engine.previewNetwork(command);if(generation!==previewGeneration||!root.isConnected||!isCurrent()||engine.getState().model!==model)return;prepared={model,command};const previewWarnings=onPreview(model,result,routeId)||[];previewButton.hidden=cancelPreview.hidden=false;status.textContent=[result.routes.length+' changed routes — preview',...(result.warnings||[]),...previewWarnings].join('; ');}catch(e){status.textContent=e.message;}return;}
+  await commit(command);
+ }
+ async function commit(command,expectedModel=null){
+  try{const current=()=>root.isConnected&&isCurrent()&&(!expectedModel||engine.getState().model===expectedModel);const result=await engine.executeNetwork(command,{isCurrent:current});if(result&&isCurrent()){status.textContent=result.warnings.join('; ')||'Applied';onChange();}}
   catch(e){status.textContent=e.message;}
  }
  root.append(source,button('Find nearby pipe ends',find),target,button('Link selected ends',()=>{
@@ -54,7 +61,7 @@ export function appendEngineeringNetworkEditor(container,component,engine,{onCha
   const gap=a&&b?Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z):null;
   root.append(el('div','Connection to '+(link.a.routeId===routeId?link.b.routeId:link.a.routeId)+' · '+(gap===null?'unresolved':gap.toFixed(3)+' mm gap')),button('Unlink',()=>run({type:'unlink',id:link.id})));
  }
- const controls=['X','Y','Z'].map(k=>{const label=el('label',k+' mm '),input=el('input');input.type='number';input.value='0';input.style.width='100%';label.append(input);root.append(label);return input;});
+ const controls=['X','Y','Z'].map(k=>{const label=el('label',k+' mm '),input=el('input');input.type='number';input.value='0';input.setAttribute('aria-label','Network delta '+k+' mm');input.style.width='100%';label.append(input);root.append(label);return input;});
  const delta=()=>({dx:Number(controls[0].value),dy:Number(controls[1].value),dz:Number(controls[2].value)});
  root.append(button('Move both selected endpoints',()=>{
   const h=target.value===''?null:hits[Number(target.value)];if(!h){status.textContent='Choose a target endpoint first';return;}
@@ -81,7 +88,7 @@ export function appendEngineeringNetworkEditor(container,component,engine,{onCha
   if(type.value==='number'){if(!v.trim()||!Number.isFinite(Number(v))){status.textContent='Enter a finite number';return;}v=Number(v);}
   if(type.value==='boolean'){if(!/^(true|false)$/i.test(v)){status.textContent='Enter true or false';return;}v=v.toLowerCase()==='true';}
   run({type:'bulkProperty',routeId,key:k,value:v,overwriteLocal:overwrite.checked});
- }),status);
+ }),previewButton,cancelPreview,status);
  const propagate=el('input');propagate.type='checkbox';const propagationLabel=el('label','Replace conflicting local pipe sizes / dimensions ');propagationLabel.append(propagate);
  root.append(el('div','Propagate selected pipe size and actual dimensions (stops at fittings)'),propagationLabel,button('Propagate pipe specification',()=>run({type:'propagatePipeSpec',routeId,segmentId,overwriteLocal:propagate.checked})));
  const waypoints=el('div'),rows=[];root.append(el('div','Replace selected pipe span (absolute XYZ mm)'),waypoints);

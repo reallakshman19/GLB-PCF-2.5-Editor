@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 // No pre-seeded pipe or geometry: all authoring via the actual toolbar and forms.
 export async function runEquipment3dBrowser(context,address){
  const page=await context.newPage(),errors=[],steps=[];page.on('pageerror',e=>errors.push(e.message));
- const open=async p=>{await p.goto(address.replace('/__engineering-test','/index.html'),{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>!!window.__viewerShell?.getRouteEngine?.(),{},{timeout:60000});};
+ const open=async p=>{const requests=new Map(),failed=[];const start=r=>requests.set(r,r.url()),end=r=>requests.delete(r),failure=r=>{failed.push({url:r.url(),error:r.failure()?.errorText});end(r);};p.on('request',start);p.on('requestfinished',end);p.on('requestfailed',failure);try{await p.goto(address.replace('/__engineering-test','/index.html'),{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>!!window.__viewerShell?.getRouteEngine?.(),{},{timeout:60000});}catch(e){console.error('EQUIPMENT_BOOT_FAILURE '+JSON.stringify({url:p.url(),pending:[...requests.values()].slice(0,40),failed:failed.slice(0,40),error:e.message}));throw e;}finally{p.off('request',start);p.off('requestfinished',end);p.off('requestfailed',failure);}};
  try{
   await open(page);assert.equal(await page.evaluate(()=>window.__viewerShell.getRouteEngine().getRoutes().length),0);
   await page.locator('#hifi-btn-equipment-3d').click();const d=page.getByRole('dialog',{name:'Equipment 3D modeller'});await d.waitFor();

@@ -25,6 +25,7 @@ export function preserveStation(record,point,chain,segments,reason){
   if(!validOffset||!(L>0)||Math.abs((d[0]*offset.x+d[1]*offset.y+d[2]*offset.z)/L)>1e-6)anchor=null;
   else anchor={...record.anchor,...anchor};
  }
+ if(anchor)anchor={...record.anchor,...anchor};
  const next={...record,lastPoint,anchor};
  if(!anchor)next.warning=reason;
  return next;

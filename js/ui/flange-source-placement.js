@@ -1,0 +1,6 @@
+// Clock is a designer placement input, never a fabricated catalogue dimension.
+export function appendFlangeSourcePlacement(host,row,onChange=()=>{}){
+ if(row.component!=='FLANGE'||!(row.flangeBoltCircleMm>0&&row.flangeBoltCount>0))return value=>value;
+ const label=document.createElement('label'),clock=document.createElement('input'),face=document.createElement('select'),note=document.createElement('p');label.textContent='Optional flange bolt clock (degrees) ';clock.type='number';clock.step='any';clock.setAttribute('aria-label','Flange bolt clock degrees');label.append(clock);face.setAttribute('aria-label','Flange mating face');for(const [v,t] of [['','Select mating face'],['EP1','Start port'],['EP2','End port']]){const o=document.createElement('option');o.value=v;o.textContent=t;face.append(o);}note.textContent='Enter an explicit bolt clock and mating face to show the dimensioned hub and bolt holes; otherwise retain schematic geometry.';host.append(label,face,note);clock.oninput=face.onchange=onChange;
+ return value=>{const n=clock.value.trim()?Number(clock.value):NaN;if(!Number.isFinite(n)||!face.value)return value;return {...value,flangeBoltClockDeg:n,flangeMatingFace:face.value,catalogueOverrides:{...value.catalogueOverrides,flangeBoltClockDeg:{value:n,basis:'DESIGNER_PLACEMENT'},flangeMatingFace:{value:face.value,basis:'DESIGNER_PLACEMENT'}}};};
+}

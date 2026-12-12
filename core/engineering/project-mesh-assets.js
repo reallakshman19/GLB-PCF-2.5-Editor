@@ -44,12 +44,15 @@ export async function packMeshChanges(changes){
  return {changes:result,assets};
 }
 export async function hydrateMeshRecords(records,assets){
+ const ids=new Set();for(const r of records)for(const id of r.assetIds||[])ids.add(id);
+ if(!ids.size)return {records,warnings:[]};
  const warnings=[],decoded=new Map(),byId=new Map(assets.map(a=>[a.id,a]));
- for(const id of new Set(records.flatMap(r=>r.assetIds||[]))){
+ for(const id of ids){
   try{const bytes=byId.get(id)?.bytes;if(!(bytes instanceof ArrayBuffer)||await meshDigest(bytes)!==id)throw Error('Missing or corrupt mesh asset');decoded.set(id,unpackMeshBinary(bytes));}
   catch(e){warnings.push(id+': '+e.message);}
  }
  const restored=records.map(r=>{
+  if(!r.assetIds?.length)return r;
   let missing=false;const value=mapMeshRecord(r.kind,r.value,m=>{if(!m.meshAssetId)return m;const data=decoded.get(m.meshAssetId);if(!data){missing=true;return m;}const {meshAssetId,...rest}=m;return {...rest,...data};});
   // Preserve the damaged component and provenance, but do not admit
   // incomplete undo records that could overwrite intact model geometry.

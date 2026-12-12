@@ -37,10 +37,12 @@ export function expandRecoveryRecord(record,model,side){
  return {...rest,patch:{...record.patch,model:{...record.patch.model,routes}}};
 }
 export function decodeRecoveryStack(stack,model,side){
+ // Already expanded entries before the oldest compact record need no replay.
+ const oldest=stack.findIndex(r=>r.storageEncoding==='route-local-v1');if(oldest<0)return stack.slice();
  let state={model,selection:null};const output=stack.slice();
- for(let i=stack.length-1;i>=0;i--){
+ for(let i=stack.length-1;i>=oldest;i--){
   const decoded=expandRecoveryRecord(stack[i],state.model,side);
-  output[i]=decoded;state=applyHistoryDelta(state,decoded.patch,side);
+  output[i]=decoded;if(i>oldest)state=applyHistoryDelta(state,decoded.patch,side);
  }
  return output;
 }

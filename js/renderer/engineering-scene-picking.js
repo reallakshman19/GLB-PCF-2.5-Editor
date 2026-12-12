@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {setPreciseCadRay} from './cad-camera-fit.js';
 import {hasIdentityWorld} from './engineering-page-ray-index.js';
 import {FITTING_DETAIL_LAYER} from './engineering-fitting-overview.js';
 import {rankEngineeringLineHit} from './engineering-line-pick.js';
@@ -12,7 +13,7 @@ export function pickSceneComponent(renderer,ndcX,ndcY) {
     const threshold = Math.max(0.05, Math.abs(pixelSize) * 8);
     raycaster.params.Line.threshold = threshold;
     raycaster.params.Points.threshold = threshold;
-    renderer._camera.updateMatrixWorld();raycaster.setFromCamera({x:ndcX,y:ndcY},renderer._camera);
+    renderer._camera.updateMatrixWorld();if(renderer._isCadMode)setPreciseCadRay(THREE,raycaster,renderer._camera,ndcX,ndcY);else raycaster.setFromCamera({x:ndcX,y:ndcY},renderer._camera);
     renderer._pipeBatches.flushBounds();const candidates=renderer._pipeBatches.pickCandidates?.(raycaster);
     const fittings=renderer._componentRoots?.overview,policy=renderer._engineeringSettings?.get();
     // Keep native CAD, externally transformed groups and unmanaged objects
@@ -23,9 +24,17 @@ export function pickSceneComponent(renderer,ndcX,ndcY) {
     const fits=root=>(!fittingCandidates||!fittings.pickRoots.has(root)||fittingCandidates.has(root))&&(!draftCandidates||!draft.roots.has(root)||draftCandidates.has(root));
     const meshRoots=renderer._meshGroup.children.filter(root=>!root.userData?.engineeringPipeOverview&&(!candidates||!renderer._pipeBatches.byMesh.has(root)||candidates.has(root))&&fits(root));
     const symbolRoots=fittingCandidates||draftCandidates?renderer._symbolGroup.children.filter(fits):renderer._symbolGroup.children;
-    const intersects = raycaster.intersectObjects([...meshRoots, ...symbolRoots], true);
+    const cadPages=renderer._cadLinePages;
+    const roots=cadPages?meshRoots.flatMap(root=>root===cadPages.root?cadPages.pickCandidates(raycaster):[root]):meshRoots;
+    const visible=hit=>{for(let n=hit.object;n;n=n.parent)if(!n.visible)return false;return true;};
+    // Engineering LOD intentionally hides physical instance pages for display,
+    // but they remain the exact picking authority. Only native CAD visibility
+    // is a semantic layer exclusion here.
+    const hits = raycaster.intersectObjects([...roots, ...symbolRoots], true);
+    const intersects = renderer._isCadMode?hits.filter(visible):hits;
     if (intersects.length > 0) {
-      const first=!renderer._isCadMode&&renderer._visualProfile!=='3d'&&renderer._pipeBatches.size?rankEngineeringLineHit(intersects,raycaster.ray):intersects[0];
+      const first=renderer._isCadMode||renderer._visualProfile!=='3d'&&renderer._pipeBatches.size?rankEngineeringLineHit(intersects,raycaster.ray):intersects[0];
+      const cadHit=cadPages?.hit(first);if(cadHit)return cadHit;
       const instance=renderer._pipeBatches.hit(first);if(instance)return instance;
       let node = first.object;
       while (node) {

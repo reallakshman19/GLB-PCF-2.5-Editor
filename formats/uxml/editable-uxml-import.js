@@ -8,6 +8,7 @@ import {SUPPORT_HOST_STATUS,inactiveSupportHost} from '../../core/engineering/su
 import {resolveImportedSupportHost} from './support-host-authority.js';
 import {hydrateEquipmentRecord,restoreEquipmentShellOwnership,importedPortRole} from './imported-equipment-ownership.js';
 import {captureInlineSourceAnchors} from './source-anchor-fidelity.js';
+import {ownStagedInlinePorts} from './staged-inline-port-ownership.js';
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 const role=r=>({RUN_IN:'EP1',RUN_OUT:'EP2',BP:'BRANCH_OUT'}[r]||r);
@@ -61,6 +62,7 @@ export function hydrateEditableUxml({ceg,components},name='UXML',{takeOwnership=
  }
  if(promotedSupports.size){let write=0;for(const c of inline)if(!promotedSupports.has(c.id))inline[write++]=c;inline.length=write;}
  promoteImportedFittings({ceg,components,routes,inline,occurrences,ports,owners,used});
+ ownStagedInlinePorts({ceg,inline,routes,ports,owners,used,warnings});
  const pairs=new Set();
  for(const [i,l] of (ceg.topologyLinks||[]).entries()){
   const ids=[...new Set(l.anchorIds||[])],ps=ids.filter(k=>ports.has(k));if(ids.length<2||!ps.length)continue;

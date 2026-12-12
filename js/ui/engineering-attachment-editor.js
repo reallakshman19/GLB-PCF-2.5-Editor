@@ -6,8 +6,8 @@ const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.
 function input(label,type='number',value=''){
  const wrap=el('label',label+' '),control=el('input');control.type=type;control.value=String(value??'');control.style.width='100%';wrap.append(control);return {wrap,control};
 }
-export function appendEngineeringAttachmentEditor(container,component,engine,{onChange=()=>{},isCurrent=()=>true,querySpatial}={}){
- appendEngineeringNetworkEditor(container,component,engine,{onChange,isCurrent,querySpatial});
+export function appendEngineeringAttachmentEditor(container,component,engine,{onChange=()=>{},isCurrent=()=>true,querySpatial,onPreview}={}){
+ appendEngineeringNetworkEditor(container,component,engine,{onChange,isCurrent,querySpatial,onPreview});
  const routeId=component?.attributes?.ROUTE_ID,id=component?.attributes?.ENGINEERING_ATTACHMENT_ID;
  if(!engine?.executePrepared)return;
  const inline=!id&&component?.type==='SUPPORT',record=inline?engine.getInlineComponents().find(c=>c.id===component.id):engine.getRoutes().find(r=>r.id===routeId)?.engineering?.find(e=>e.id===id);
@@ -15,7 +15,7 @@ export function appendEngineeringAttachmentEditor(container,component,engine,{on
  const root=el('div');root.className='panel-section';const status=el('div');status.setAttribute('aria-live','polite');
  const button=(title,fn)=>{const b=el('button',title);b.type='button';b.addEventListener('click',fn);return b;};
  async function run(type,payload){
-  try{const command=createCommand(type,{routeId,id:id||component.id,...payload},{source:'engineering-attachment-inspector'}),result=inline||type===CommandTypes.EDIT_INLINE_COMPONENT?await engine.executeAsync(command,{isCurrent}):await engine.executePrepared([command],{isCurrent});
+  try{const model=engine.getState().model,current=()=>root.isConnected&&isCurrent()&&engine.getState().model===model,command=createCommand(type,{routeId,id:id||component.id,...payload},{source:'engineering-attachment-inspector'}),result=inline||type===CommandTypes.EDIT_INLINE_COMPONENT?await engine.executeAsync(command,{isCurrent:current}):await engine.executePrepared([command],{isCurrent:current});
    if(result&&isCurrent()){status.textContent=engine.getState().diagnostics?.networkWarnings?.join('; ')||'Applied';onChange();}
   }catch(e){status.textContent=e.message;}
  }

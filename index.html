@@ -808,6 +808,7 @@
 }
   </style>
   <link rel="stylesheet" href="css/designer-catalogue.css">
+  <link rel="stylesheet" href="css/three-edit-tab.css">
 </head>
 <body>
   <div id="hifi-shell">
@@ -817,6 +818,7 @@
         <span class="hifi-brand-text">2.5D Editor</span>
       </div>
       <button class="hifi-nav-tab active" id="hifi-tab-viewer" role="tab">2.5D Viewer</button>
+      <button class="hifi-nav-tab" id="hifi-tab-three-edit" role="tab" aria-controls="hifi-panel-three-edit">3D Edit</button>
       <button class="hifi-nav-tab" id="hifi-tab-debug" role="tab">Debug</button>
       <button class="hifi-nav-tab" id="hifi-tab-design" role="tab">Design</button>
       <div class="hifi-topbar-spacer"></div>
@@ -1006,6 +1008,7 @@
         <div id="hifi-macro-tray"></div>
       </section>
 
+      <section id="hifi-panel-three-edit" class="hifi-tab-panel" role="tabpanel" aria-labelledby="hifi-tab-three-edit"></section>
       <section id="hifi-panel-debug" class="hifi-tab-panel" role="tabpanel">
         <div id="hifi-debug-toolbar">
           <button class="hifi-btn" id="hifi-debug-refresh">Refresh</button>

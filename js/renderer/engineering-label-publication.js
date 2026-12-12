@@ -15,9 +15,10 @@ export class EngineeringLabelPublication{
   const dedicated=!renderer._isCadMode&&!renderer.hasPipingOverlays()&&renderer._lastDomain?.name==='piping';
   const camera=renderer._camera,w=renderer._lastViewportW,h=renderer._lastViewportH,visible=this.group.visible;
   const spacing=renderer._engineeringSettings?.get().supportLabelSpacingPx??RUNTIME_SETTINGS.supportLabelSpacingPx.initial;
-  const previous=this.policy,changed=!previous||previous.dedicated!==dedicated||previous.w!==w||previous.h!==h||previous.visible!==visible||previous.spacing!==spacing||previous.ids.size!==protectedIds.size||[...protectedIds].some(id=>!previous.ids.has(id));
-  if(dedicated&&!this.dirty&&!changed&&!this.camera.changed(camera)){this.stats.skipped++;return false;}
-  this.camera.capture(camera);this.policy={dedicated,w,h,visible,spacing,ids:new Set(protectedIds)};this.dirty=false;
+  const nativeStatic=renderer._isCadMode&&renderer._independentViewport&&renderer._externalOverlays?.size===0;
+  const previous=this.policy,changed=!previous||previous.dedicated!==dedicated||previous.nativeStatic!==nativeStatic||previous.w!==w||previous.h!==h||previous.visible!==visible||previous.spacing!==spacing||previous.ids.size!==protectedIds.size||[...protectedIds].some(id=>!previous.ids.has(id));
+  if((dedicated||nativeStatic)&&!this.dirty&&!changed&&!this.camera.changed(camera)){this.stats.skipped++;return false;}
+  this.camera.capture(camera);this.policy={dedicated,nativeStatic,w,h,visible,spacing,ids:new Set(protectedIds)};this.dirty=false;
   const next=new Set(),cells=new Set(),v=new THREE.Vector3();
   this.group.updateWorldMatrix(true,false);
   if(!dedicated||spacing===0){for(const label of this.supports.values())next.add(label);}

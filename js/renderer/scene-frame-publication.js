@@ -1,9 +1,11 @@
 /** Publish one scene frame and retain only the latest timing sample. */
 export function publishSceneFrame(renderer) {
     const start=performance.now();
-    renderer._pipeBatches.updateLod(renderer._camera,renderer._container.clientHeight,start);
+    // Native CAD has no piping LOD or fitting-overview work after scene clear.
+    const height=renderer._lastViewportH||renderer._container.clientHeight;
+    if(!renderer._isCadMode)renderer._pipeBatches.updateLod(renderer._camera,height,start);
     const protectedIds=new Set(renderer._selectedEntityIds||[]);for(const highlighter of [renderer._highlighter,renderer._hoverHighlighter])for(const id of highlighter?.entityIds?.()||[])protectedIds.add(id);
-    const policy=renderer._engineeringSettings?.get();renderer._componentRoots?.overview?.update(renderer._camera,renderer._container.clientHeight,{threshold:policy?.fittingOverviewThresholdPx??2,enabled:!renderer._isCadMode&&renderer._visualProfile==='3d',protectedIds,isProtected:id=>protectedIds.has(id),policy});
+    if(!renderer._isCadMode){const policy=renderer._engineeringSettings?.get();renderer._componentRoots?.overview?.update(renderer._camera,height,{threshold:policy?.fittingOverviewThresholdPx??2,enabled:renderer._visualProfile==='3d',protectedIds,isProtected:id=>protectedIds.has(id),policy});}
     const lodEnd=performance.now();
     renderer._renderer?.render?.(renderer._scene, renderer._camera);
     const submitEnd=performance.now();

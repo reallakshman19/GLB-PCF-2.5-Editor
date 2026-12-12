@@ -72,13 +72,20 @@ export async function listProjects(db){
  const rows=await req(t.objectStore('projects').getAll());await completion;
  return rows.map(({id,name,revision,updatedAt,recoveryLineage})=>({id,name,revision,updatedAt,recoveryLineage:recoveryLineage??null})).sort((a,b)=>b.updatedAt-a.updatedAt);
 }
-export async function loadProject(db,id){
+export async function loadProject(db,id,onProgress=()=>{}){
+ const started=performance.now(),progress=(phase,details={})=>onProgress({phase,elapsedMs:performance.now()-started,...details});
+ progress('snapshot-read');
  const t=db.transaction(['projects','records','assets'],'readonly'),completion=done(t);completion.catch(()=>{});
- const [meta,rawRecords,asset]=await Promise.all([req(t.objectStore('projects').get(id)),req(t.objectStore('records').index('project').getAll(id)),req(t.objectStore('assets').get([id,'source-glb']))]);
- const meshAssets=await Promise.all(Object.keys(meta?.meshAssetCounts||{}).map(key=>req(t.objectStore('assets').get([id,key]))));await completion;
- const hydrated=await hydrateMeshRecords(rawRecords,meshAssets.filter(Boolean)),records=hydrated.records;
+ // Schedule dependent asset reads as soon as metadata resolves, without
+ // awaiting source/history getAll. Preserve the single snapshot transaction.
+ const assets=t.objectStore('assets'),metaRead=req(t.objectStore('projects').get(id)),recordsRead=req(t.objectStore('records').index('project').getAll(id)),referenceRead=req(assets.get([id,'source-glb']));
+ const meshRead=metaRead.then(meta=>Promise.all(Object.keys(meta?.meshAssetCounts||{}).map(key=>req(assets.get([id,key])))));
+ const [meta,rawRecords,asset,meshAssets]=await Promise.all([metaRead,recordsRead,referenceRead,meshRead]);await completion;
  if(!meta)throw Error('Saved engineering project not found');
+ progress('asset-hydration',{revision:meta.revision,recordCount:rawRecords.length,meshAssets:meshAssets.length});
+ const hydrated=await hydrateMeshRecords(rawRecords,meshAssets.filter(Boolean)),records=hydrated.records;
  const reference=records.find(r=>r.kind==='reference'&&r.id==='source');let warning;
  if(reference?.value?.assetId){try{if(!asset?.bytes||asset.bytes.byteLength!==reference.value.byteLength)throw Error('Missing or incomplete binary reference asset');reference.value=binaryGlbReference(reference.value.name,asset.bytes);}catch(e){reference.value=null;warning='GLB reference unavailable; authored project retained: '+e.message;}}
+ progress('model-assembly',{revision:meta.revision,recordCount:records.length});
  const result=assembleProject(meta,records);if(warning)result.warnings.push(warning);result.warnings.push(...hydrated.warnings);return {...result,recovery:{projectId:meta.id,revision:meta.revision,lineage:meta.recoveryLineage??null}};
 }

@@ -54,6 +54,17 @@ export class SegmentSpatialIndex {
     const nodes=new Map((route.nodes||[]).map(n=>[n.id,n]));
     for(const s of route.segments||[])this.upsertSegment({routeId:route.id,segmentId:s.id,a:nodes.get(s.from),b:nodes.get(s.to)});
   }
+  // Broad-phase rectangle query for complete segment envelopes. No arbitrary
+  // nearest-hit cap; long records remain represented by the overflow set.
+  envelopeCandidates(a,b,padding){
+    if(!a||!b||![a.x,a.y,a.z,b.x,b.y,b.z,padding].every(Number.isFinite)||padding<0)throw Error('Invalid segment envelope');
+    const loX=Math.min(a.x,b.x)-padding,hiX=Math.max(a.x,b.x)+padding,loY=Math.min(a.y,b.y)-padding,hiY=Math.max(a.y,b.y)+padding,loZ=Math.min(a.z,b.z)-padding,hiZ=Math.max(a.z,b.z)+padding;
+    const cells=this.keys(loX,loY,hiX,hiY),keys=cells?new Set(this.overflow):this.records.keys();
+    if(cells)for(const c of cells)for(const k of this.cells.get(c)||[])keys.add(k);
+    const rows=[];
+    for(const key of keys){const row=this.records.get(key);if(!row)continue;const {a:x,b:y}=row;if(Math.min(x.x,y.x)>hiX||Math.max(x.x,y.x)<loX||Math.min(x.y,y.y)>hiY||Math.max(x.y,y.y)<loY||Math.min(x.z,y.z)>hiZ||Math.max(x.z,y.z)<loZ)continue;rows.push(row);}
+    return rows;
+  }
   query(point,{tolerance=25,mode='plan',routeId=null,segmentId=null,limit=16}={}){
     if(!point||![point.x,point.y].every(Number.isFinite)||!Number.isFinite(tolerance)||tolerance<0)throw Error('Invalid spatial query');
     const hasZ=Number.isFinite(point.z);

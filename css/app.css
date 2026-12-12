@@ -4,7 +4,7 @@
    Palette: Charcoal panels, amber accent, green status, steel borders
    ─────────────────────────────────────────────────────────────────── */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap');
+/* Optional web fonts load after application startup; local font stacks keep the viewport usable. */
 
 @layer host_reset, theme, base, components, utilities;
 

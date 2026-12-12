@@ -4,6 +4,7 @@ import {resolve,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
+import {recoverFlangeFamily} from './pcd-flange-source-columns.mjs';
 import {PCD_REVISION,PCD_REPOSITORY,PCD_FAMILIES} from '../data/catalogue/source-pin.js';
 const source=resolve(process.argv[2]||'.pcd-upstream');
 const target=resolve(process.argv[3]||'data/catalogue/snapshot');
@@ -22,7 +23,7 @@ for(const family of PCD_FAMILIES){
  if(!entry)throw Error('Missing upstream family '+family);
  const packs=await Promise.all(entry.repositoryPaths.map(json));
  const raw=packs.flatMap(p=>p.rows);
- const rows=canonicalCatalogRows(raw);
+ const canonical=canonicalCatalogRows(raw),rows=family==='FLANGE'?await recoverFlangeFamily(canonical,p=>readFile(join(source,p),'utf8')):canonical;
  const conflicts=catalogIdentityConflicts(raw);
  const conflictIds=new Set(conflicts.map(c=>c.id));
  for(const row of rows){if(!row.id||allIds.has(row.id))throw Error('Invalid or cross-family duplicate ID: '+row.id);allIds.add(row.id);}

@@ -53,3 +53,7 @@ jobs:
         run: node --test tests/dxf/dxf-grips-snaps.test.mjs
       - name: Integrated DXF production regressions
         run: node --test tests/dxf/r01-*.test.mjs tests/dxf/c0*.test.mjs tests/dxf/c1*.test.mjs tests/cad/A04/*.test.mjs
+
+      - name: 3D Edit native transaction observations
+        continue-on-error: true
+        run: node --test tests/three-edit-native.test.mjs tests/three-edit-r02.test.mjs tests/three-edit-r03.test.mjs

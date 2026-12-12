@@ -185,7 +185,7 @@ export class ViewerCadCoordinator {
           .map((e) => this.session.getEntity(e.id))
           .filter((e) => e && !e.state?.deleted);
         this.inspectorController?.renderSelection(current);
-        this.layerManager?.refresh?.();
+        if(reason==='execute')this.layerManager?.refreshIfOpen?.();
         this._syncLayerPill();
         this._ctx?.getMacroTerminal?.()?.updateBadges?.();
       }
@@ -452,12 +452,13 @@ export class ViewerCadCoordinator {
   }
 
   _afterHistoryStep(res, message) {
-    this._ctx?.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
+    const changed=res.changeSet,local=Boolean(changed?.affectedIds?.length&&!changed.resources?.length);
+    this._ctx?.renderer?.renderCadModel?.(res.renderModel, { autoFit: false,incremental:local,affectedSourceIds:local?changed.affectedIds:null,deferFrame:local });
     this._ctx?.renderer?.highlightEntityIds?.([]);
     this.session.selectionManager?.clear?.();
     this.gripController?.clearSelection?.();
     this.inspectorController?.renderSelection([]);
-    this.layerManager?.refresh?.();
+    this.layerManager?.refreshIfOpen?.();
     this._ctx?.setViewerStatus(message, 'ok');
     this._ctx?.syncCadHud?.('', null);
   }
@@ -563,7 +564,7 @@ export class ViewerCadCoordinator {
     this.gripController?.destroy?.(); this.gripController = null; if(this.gripOverlay)this._ctx?.renderer?.removeOverlayGroup?.(this.gripOverlay.group); this.gripOverlay?.destroy?.(); this.gripOverlay = null;
     this.modifyController?.destroy?.(); this.modifyController = null; this.layerManager?.destroy?.(); this.layerManager = null;
     this.draftController?.destroy?.(); this.draftController = null; this.marqueeController?.destroy?.(); this.marqueeController = null;
-    this.inspectorController = null; this.insertController?.destroy?.(); this.insertController = null;
+    this.inspectorController?.destroy?.();this.inspectorController = null; this.insertController?.destroy?.(); this.insertController = null;
     this.annotateController?.destroy?.(); this.annotateController = null;
     this.ocrConvertController?.destroy?.(); this.ocrConvertController = null;
     this.commandBar?.destroy?.(); this.commandBar = null; this.session?.clear?.(); this._ctx = null; this._exposeWindowRefs(false);

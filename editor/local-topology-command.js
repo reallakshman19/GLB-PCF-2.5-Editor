@@ -1,4 +1,5 @@
 import {inheritElevation} from './route-elevation.js';
+import {materializeRerouteElbows} from './physical-span-reroute.js';
 import {appendRouteRecord} from './route-append-record.js';
 import {replacePipeFitting} from '../core/engineering/replace-pipe-fitting.js';
 import {preserveStation} from '../core/engineering/attachment-station-remap.js';
@@ -92,8 +93,11 @@ function replaceSpan(route,command,access){
  const p=command.payload,s=access.get('segments',p.segmentId),a=s&&access.get('nodes',s.from),b=s&&access.get('nodes',s.to);
  if(!a||!b)throw Error('Selected pipe span no longer exists');
  if(!Array.isArray(p.points)||!p.points.length||p.points.some(v=>![v?.x,v?.y,v?.z].every(Number.isFinite)))throw Error('Enter finite XYZ intermediate points');
- const nodes=p.points.map(v=>createRouteNode(uid('node'),v.x,v.y,v.z)),chain=[a,...nodes,b],segments=[];
- for(let i=1;i<chain.length;i++){const x=chain[i-1],y=chain[i];if(Math.hypot(y.x-x.x,y.y-x.y,y.z-x.z)<=1e-6)throw Error('Replacement contains zero-length pipe');segments.push({...s,id:uid('segment'),from:x.id,to:y.id,orientation:classifySegmentOrientation(x,y)});}
+ // One command is previewed and committed through the same handler. Stable
+ // command-scoped identities avoid substituting different geometry records.
+ const identity=(kind,i)=>command.id?command.id+':'+kind+':'+i:uid(kind);
+ const nodes=p.points.map((v,i)=>inheritElevation(createRouteNode(identity('node',i),v.x,v.y,v.z),a,b)),chain=[a,...nodes,b],segments=[];
+ for(let i=1;i<chain.length;i++){const x=chain[i-1],y=chain[i];if(Math.hypot(y.x-x.x,y.y-x.y,y.z-x.z)<=1e-6)throw Error('Replacement contains zero-length pipe');segments.push({...s,id:identity('segment',i-1),from:x.id,to:y.id,orientation:classifySegmentOrientation(x,y)});}
  const next=cloneAffected(route,access,[s.id]),warnings=[];
  next.nodes.splice(Math.max(0,next.nodes.length-1),0,...nodes);
  next.segments.splice(access.index.segments.get(s.id),1,...segments);
@@ -102,5 +106,6 @@ function replaceSpan(route,command,access){
   const remapped=preserveStation(e,point,chain,segments,'Attachment station unresolved after span replacement; retained original position');next.engineering[i]=remapped;
   if(!remapped.anchor)warnings.push(e.id+': '+remapped.warning);
  }
- return {route:next,warnings};
+ if(p.catalogueElbows&&Object.keys(p.catalogueElbows).length)warnings.push(...materializeRerouteElbows(next,s,chain,segments,p.catalogueElbows,identity));
+ return {route:next,warnings:[...new Set(warnings)]};
 }

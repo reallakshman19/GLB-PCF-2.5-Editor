@@ -1,3 +1,4 @@
+import {MoveEntitiesCommand} from './transform-commands.js';
 import {CadCommand,CompositeCadCommand} from './cad-command.js';
 import {recordTransition,replayTransition} from './history-transition.js';
 import {ChangeSet} from './change-set.js';
@@ -8,6 +9,9 @@ function fingerprint(command) {
   const keys=['name','leftIds','rightIds','operation','options','entityIds','sourceEntityIds','entityId','dx','dy','dz','basePoint','angleDeg','sx','sy','sz','properties','updates','gripKey','newPoint','entity1Id','entity2Id','cuttingEdgeIds','boundaryEdgeIds','clickPoint','pickPoint','sidePoint','radius','distance','newPosition','basePosition','grip'];
   return JSON.stringify(command.commands ? command.commands.map(fingerprint) : Object.fromEntries(keys.filter(k=>command[k]!==undefined).map(k=>[k,command[k]])));
 }
+// Only the exact built-in LINE MOVE implementation can borrow unchanged
+// source collections. No subclass, compound entity, or associated hatch.
+function localLineMove(command,document,captures){return !captures.length&&Object.getPrototypeOf(command)===MoveEntitiesCommand.prototype&&command.execute===MoveEntitiesCommand.prototype.execute&&command.undo===MoveEntitiesCommand.prototype.undo&&command.entityIds.length>0&&command.entityIds.every(id=>{const e=document.entityIndex.get(id);return e?.type==='LINE'&&!e.definitionId&&!e.attributes?.subEntities?.length&&!e.attributes?.attribs?.length;});}
 /** Source transactions commit once; Undo advances revision but restores prior content identity. */
 export class CommandHistory {
   constructor(options={}) {
@@ -47,17 +51,17 @@ export class CommandHistory {
     if(this._states.has(command))throw new Error('Command already committed; use a new transaction');
     command.validate(document);
     if(this._batch){if(this._batch.document && this._batch.document!==document)throw new Error('Batch document mismatch');this._batch.document=document;this._batch.commands.push(command);return new ChangeSet(this._batch.name);}
-    const sourceBefore=[...document.entities];
-    const blocksBefore=[...(document.blockRecords || [])];
-    const layersBefore=[...(document.layerRecords || [])];
+    const candidates=captureAssociatedHatches(document,commandIds(command,document)),localOnly=localLineMove(command,document,candidates);let hatchBefore=[];
+    const sourceBefore=localOnly?null:[...document.entities];
+    const blocksBefore=localOnly?[]:[...(document.blockRecords || [])];
+    const layersBefore=localOnly?[]:[...(document.layerRecords || [])];
     const before=document.contentStateId,seedBefore=document.committedHandleSeed ?? document.handles.handseed;
-    const candidates=captureAssociatedHatches(document,commandIds(command,document));let hatchBefore=[];
-    const changeSet=atomically(document,command,checkpoint=>{const result=command.execute(document,checkpoint);hatchBefore=reconcileAssociatedHatches(document,candidates,result);validateResult(result,document);return result;},candidates.map(c=>c.entity.id));
+    const changeSet=atomically(document,command,checkpoint=>{const result=command.execute(document,checkpoint);hatchBefore=reconcileAssociatedHatches(document,candidates,result);validateResult(result,document);return result;},candidates.map(c=>c.entity.id),{localOnly});
     if(!changeSet.hasChanges())return changeSet;
     this._document=document;
     const after=document.id+':content:revision:'+ (document.revision+1);
     this._serial++;document.committedHandleSeed=document.handles.handseed;this._advance(document,after);
-    this._states.set(command,{before,after,hatchBefore,seedBefore,seedAfter:document.committedHandleSeed,plan:recordTransition(document,sourceBefore,changeSet,command,blocksBefore,layersBefore),changeSet});
+    this._states.set(command,{before,after,hatchBefore,seedBefore,seedAfter:document.committedHandleSeed,plan:recordTransition(document,sourceBefore,changeSet,command,blocksBefore,layersBefore,localOnly),localOnly,changeSet});
     const release=c=>{c.releaseCommittedInputs?.();c.commands?.forEach(release);};release(command);
     Object.assign(changeSet,{documentId:document.id,transactionId:transactionId || document.id+':local:'+this._serial,baseRevision:document.revision-1,resultRevision:document.revision,sourceContentStateId:after});
     if(transactionId)this._ledger.set(transactionId,{payload,document,changeSet});
@@ -67,14 +71,14 @@ export class CommandHistory {
   undo(document){
     this._check(document);if(!this.canUndo)return null;
     const command=this.undoStack.at(-1),state=this._states.get(command);
-    const changeSet=atomically(document,command,()=>{const result=command.undo(document);restoreAssociatedHatches(document,state.hatchBefore,result);return result;},(state.hatchBefore||[]).map(c=>c.entity.id));
+    const changeSet=atomically(document,command,()=>{const result=command.undo(document);restoreAssociatedHatches(document,state.hatchBefore,result);return result;},(state.hatchBefore||[]).map(c=>c.entity.id),{localOnly:state.localOnly});
     this.undoStack.pop();this.redoStack.push(command);document.committedHandleSeed=state.seedBefore;this._advance(document,state.before);
     this._notify('undo',command,changeSet);return changeSet;
   }
   redo(document){
     this._check(document);if(!this.canRedo)return null;
     const command=this.redoStack.at(-1),state=this._states.get(command);command.validate(document);
-    const changeSet=atomically(document,command,()=>{replayTransition(document,state.plan);const result=new ChangeSet(command.name);result.merge(state.changeSet);validateResult(result,document);return result;},(state.hatchBefore||[]).map(c=>c.entity.id));
+    const changeSet=atomically(document,command,()=>{replayTransition(document,state.plan);const result=new ChangeSet(command.name);result.merge(state.changeSet);validateResult(result,document);return result;},(state.hatchBefore||[]).map(c=>c.entity.id),{localOnly:state.localOnly});
     this.redoStack.pop();this.undoStack.push(command);document.committedHandleSeed=state.seedAfter;this._advance(document,state.after);
     this._notify('redo',command,changeSet);return changeSet;
   }

@@ -18,14 +18,18 @@ self.onmessage=({data:m})=>{
    else if(m.type==='list'||m.type==='load'){
     // Short-lived reader connection; do not retain a database handle across
     // project switches, page reload or cancelled read requests.
+    const progress=info=>{if(m.readOnly)self.postMessage({id:m.id,progress:info});};
+    progress({phase:'database-open'});
     const reader=m.readOnly?await openProjectDb():await db();
-    try{result=m.type==='list'?await listProjects(reader):await loadProject(reader,m.projectId);}finally{if(m.readOnly)reader.close();}
+    try{result=m.type==='list'?await listProjects(reader):await loadProject(reader,m.projectId,progress);}finally{if(m.readOnly)reader.close();}
+    progress({phase:'result-transfer'});
    }
    else if(m.type==='export'){const {serializeEngineeringExport}=await import('../../formats/engineering/export-snapshot.js');result=serializeEngineeringExport(m.kind,m.snapshot);}
    else if(m.type==='parse')result=parseProject(m.text);
    else if(m.type==='serialize')result=serializeProject(m.project,m.options);
    else throw Error('Unknown project task');
-   self.postMessage({id:m.id,result});
+   const bytes=m.readOnly&&m.type==='load'&&result?.project?.model?.reference?.bytes;
+   self.postMessage({id:m.id,result},bytes instanceof ArrayBuffer?[bytes]:[]);
   }catch(e){self.postMessage({id:m.id,error:String(e.message||e)});}
  };
  tail=tail.then(run,run);

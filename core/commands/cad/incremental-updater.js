@@ -1,3 +1,4 @@
+import {tryStableLineProjection} from './stable-line-projection.js';
 import {DxfRenderAdapter} from '../../../formats/dxf/render/dxf-render-adapter.js';
 /** Reproject touched roots using the full projection policy.
  * Global compaction and bounds remain O(scene size); no latency claim is made.
@@ -10,7 +11,9 @@ export class IncrementalUpdater {
     const roots=[...ids].map(id=>document.entityIndex.get(id)).filter(e=>e && !e.state.deleted && !e.definitionId);
     const view=Object.create(document);view.entities=roots;
     const partial=DxfRenderAdapter.buildRenderModel(view,options);
-    if(renderModel) {
+    if(renderModel&&tryStableLineProjection(renderModel,partial,ids)){
+      report.primitivesRemoved=ids.size;report.primitivesAdded=ids.size;report.stableSlots=true;
+    }else if(renderModel) {
       const retained=renderModel.primitives.filter(p=>!ids.has(p.sourceEntityId));
       report.primitivesRemoved=renderModel.primitives.length-retained.length;report.primitivesAdded=partial.primitives.length;
       renderModel.primitives=[...retained,...partial.primitives];renderModel.primitivesByEntityId=new Map();renderModel.primitivesByLayer=new Map();

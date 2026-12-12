@@ -60,6 +60,25 @@ export function perspectiveFitDistance(THREE, renderer, radius) {
   return Math.max(r / Math.sin(vFov / 2), r / Math.sin(hFov / 2)) * 1.15;
 }
 
+// Construct the perspective direction in camera-local space before applying
+// world rotation. Unprojecting a world point then subtracting the camera
+// position loses significant digits at distant WCS origins.
+export function setPreciseCadRay(THREE,raycaster,camera,ndcX,ndcY){
+ camera.updateMatrixWorld(true);
+ if(camera.isPerspectiveCamera){raycaster.ray.origin.setFromMatrixPosition(camera.matrixWorld);raycaster.ray.direction.set(ndcX,ndcY,.5).applyMatrix4(camera.projectionMatrixInverse).transformDirection(camera.matrixWorld);raycaster.camera=camera;}
+ else raycaster.setFromCamera({x:ndcX,y:ndcY},camera);
+ return raycaster;
+}
+export function projectPreciseCadPoint(THREE,camera,point){camera.updateMatrixWorld(true);const origin=new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld),rotation=new THREE.Matrix3().setFromMatrix4(camera.matrixWorldInverse);return point.clone().sub(origin).applyMatrix3(rotation).applyMatrix4(camera.projectionMatrix);}
+// The CAD document owns WCS coordinates, not an arbitrary global extent limit.
+export function pickNativeCadPlane(THREE,camera,ndcX,ndcY,planeCoord=0){
+  if(!camera||![ndcX,ndcY,planeCoord].every(Number.isFinite))return null;
+  camera.updateMatrixWorld(true);
+  const raycaster=setPreciseCadRay(THREE,new THREE.Raycaster(),camera,ndcX,ndcY);
+  const plane=new THREE.Plane(new THREE.Vector3(0,0,1),-planeCoord),hit=new THREE.Vector3();
+  if(Math.abs(raycaster.ray.direction.dot(plane.normal))<1e-4||!raycaster.ray.intersectPlane(plane,hit)||![hit.x,hit.y,hit.z].every(Number.isFinite))return null;
+  return {x:hit.x,y:hit.y,z:hit.z};
+}
 export function pickViewPlanePoint(THREE, renderer, ndcX, ndcY, anchorPoint = null) {
   const cam = renderer?._camera;
   if (!cam || !THREE?.Raycaster || !THREE?.Plane || !THREE?.Vector3) return null;
@@ -69,7 +88,7 @@ export function pickViewPlanePoint(THREE, renderer, ndcX, ndcY, anchorPoint = nu
     return renderer.pickPlane(ndcX, ndcY, anchorPoint?.z ?? 0);
   }
   const raycaster = new THREE.Raycaster();
-  raycaster.setFromCamera({ x: ndcX, y: ndcY }, cam);
+  if(renderer._isCadMode)setPreciseCadRay(THREE,raycaster,cam,ndcX,ndcY);else raycaster.setFromCamera({ x: ndcX, y: ndcY }, cam);
   const t = renderer._controls?.target;
   const anchor = (anchorPoint && Number.isFinite(anchorPoint.x))
     ? new THREE.Vector3(anchorPoint.x, anchorPoint.y || 0, anchorPoint.z || 0)
@@ -79,7 +98,7 @@ export function pickViewPlanePoint(THREE, renderer, ndcX, ndcY, anchorPoint = nu
   const hit = new THREE.Vector3();
   if (!raycaster.ray.intersectPlane(plane, hit)) return null;
   if (!Number.isFinite(hit.x) || !Number.isFinite(hit.y) || !Number.isFinite(hit.z)) return null;
-  if (Math.abs(hit.x) > 1e7 || Math.abs(hit.y) > 1e7 || Math.abs(hit.z) > 1e7) return null;
+  if (!renderer._isCadMode && (Math.abs(hit.x) > 1e7 || Math.abs(hit.y) > 1e7 || Math.abs(hit.z) > 1e7)) return null;
   return { x: hit.x, y: hit.y, z: hit.z };
 }
 

@@ -233,7 +233,8 @@ export class CadDocumentSession {
 
   getEntity(entityId) {
     if (!this.document || !entityId) return null;
-    const cleanId = String(entityId);
+    const cleanId = String(entityId),exact=this.document.entityIndex?.get(cleanId);
+    if(exact)return exact;
     const handle = cleanId.replace(/^.*:handle:/, '').replace(/^dxf:entity:/, '');
     return this.document.entities.find((e) =>
       e.id === cleanId ||

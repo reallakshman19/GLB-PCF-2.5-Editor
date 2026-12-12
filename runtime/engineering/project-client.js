@@ -113,7 +113,7 @@ export class EngineeringProjectClient{
  async readRecovery(type,payload={},options={}){
   const retries=this.settings?.get().projectReadRetries??RUNTIME_SETTINGS.projectReadRetries.initial;
   for(let attempt=0;;attempt++){
-   try{return await this.readPool.run(type,{...payload,readOnly:true},[],{...options,onTiming:timing=>options.onTiming?.({...timing,attempt})});}
+   try{return await this.readPool.run(type,{...payload,readOnly:true},[],{...options,onProgress:progress=>options.onProgress?.({...progress,attempt}),onTiming:timing=>options.onTiming?.({...timing,attempt})});}
    catch(e){if(this.closed||options.signal?.aborted||!e.engineeringTransport||attempt>=retries)throw e;options.onRetry?.({attempt:attempt+1,reason:e.message,type});}
   }
  }
