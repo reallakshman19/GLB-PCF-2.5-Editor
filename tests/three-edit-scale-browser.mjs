@@ -12,10 +12,12 @@ export async function runThreeEditScaleBrowser(context,address){
   const measure=()=>page.evaluate(async()=>{const r=document.querySelector('#hifi-panel-three-edit.active')?window.__threeEdit.renderer:window.__viewerShell.renderer,frame=()=>new Promise(requestAnimationFrame),rows=[];for(let i=0;i<30;i++){const t=performance.now();r.renderNow();await frame();rows.push(performance.now()-t);}const s=[...rows].sort((a,b)=>a-b);return {n:rows.length,p50:s[14],p95:s[28],max:s.at(-1),drawCalls:r._renderer.info.render.calls,memory:{...r._renderer.info.memory}};});
   const baseline=await measure(),trigger=page.locator('#hifi-tab-three-edit');await trigger.click();
   const panel=page.locator('#hifi-panel-three-edit');await panel.waitFor();
-  await page.evaluate(()=>window.__threeEdit.renderer.fitAll());const active=await measure();await evidence.capture('04-native-10000');await page.evaluate(()=>{const s=window.__viewerShell,c=s.getCadSession().document.entities[0];window.__threeEdit.select(c.id);});
+  await page.evaluate(()=>window.__threeEdit.renderer.fitAll());const active=await measure();await evidence.capture('04-native-10000');
+  const pick=await page.evaluate(()=>{const r=window.__threeEdit.renderer,s=window.__viewerShell.getCadSession(),expected=s.document.entities[0].id;r.setView('plan');r.renderNow();const p=r.projectWorldToNdc(2.5,2.5,1),hit=r.pick(p.x,p.y);return {expected,actual:hit?.comp?.sourceEntityId,pages:r._cadLinePages?.pages.size,entries:r._cadLinePages?.entries.size};});
+  assert.equal(pick.actual,pick.expected);assert.equal(pick.entries,10000);assert.ok(pick.pages<=Math.ceil(10000/256)+1);await page.evaluate(()=>{const s=window.__viewerShell,c=s.getCadSession().document.entities[0];window.__threeEdit.select(c.id);});
   await panel.getByLabel('ΔZ',{exact:true}).fill('5');const start=performance.now();await panel.getByRole('button',{name:'Apply',exact:true}).click();const editMs=performance.now()-start;
   const geometry=await page.evaluate(()=>{const s=window.__viewerShell.getCadSession();return {count:s.document.entities.length,z:s.document.entities[0].geometry.start.z,other:s.document.entities.at(-1).geometry.start.z};});
   assert.deepEqual(geometry,{count:10000,z:5,other:0});assert.deepEqual(errors,[]);
-  return {entities:10000,baseline,active,editMs,geometry,errors};
+  return {entities:10000,baseline,active,editMs,geometry,pick,errors};
  }catch(error){await evidence.failure(error);throw error;}finally{await page.close();}
 }

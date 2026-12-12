@@ -23,9 +23,12 @@ export function pickSceneComponent(renderer,ndcX,ndcY) {
     const fits=root=>(!fittingCandidates||!fittings.pickRoots.has(root)||fittingCandidates.has(root))&&(!draftCandidates||!draft.roots.has(root)||draftCandidates.has(root));
     const meshRoots=renderer._meshGroup.children.filter(root=>!root.userData?.engineeringPipeOverview&&(!candidates||!renderer._pipeBatches.byMesh.has(root)||candidates.has(root))&&fits(root));
     const symbolRoots=fittingCandidates||draftCandidates?renderer._symbolGroup.children.filter(fits):renderer._symbolGroup.children;
-    const intersects = raycaster.intersectObjects([...meshRoots, ...symbolRoots], true);
+    const cadPages=renderer._cadLinePages;
+    const roots=cadPages?meshRoots.flatMap(root=>root===cadPages.root?cadPages.pickCandidates(raycaster):[root]):meshRoots;
+    const intersects = raycaster.intersectObjects([...roots, ...symbolRoots], true);
     if (intersects.length > 0) {
       const first=!renderer._isCadMode&&renderer._visualProfile!=='3d'&&renderer._pipeBatches.size?rankEngineeringLineHit(intersects,raycaster.ray):intersects[0];
+      const cadHit=cadPages?.hit(first);if(cadHit)return cadHit;
       const instance=renderer._pipeBatches.hit(first);if(instance)return instance;
       let node = first.object;
       while (node) {
