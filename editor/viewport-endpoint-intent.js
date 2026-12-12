@@ -1,6 +1,18 @@
 /** Resolve the exact route/segment/endpoint from the authoritative model. */
 export function resolveViewportEndpoints(model,component){
- const a=component?.attributes||{},route=model.routes.find(r=>r.id===a.ROUTE_ID),segment=route?.segments.find(s=>s.id===a.SEGMENT_ID);
+ if(!model||!component)return null;
+ const a=component.attributes||{},m=component.metadata?.source||{};
+ // Exact source identities only: no distance/name matching or nearest-port fallback.
+ if(a.ROUTE_ID&&m.routeId&&a.ROUTE_ID!==m.routeId||a.SEGMENT_ID&&m.segmentId&&a.SEGMENT_ID!==m.segmentId)return null;
+ const routeId=a.ROUTE_ID||m.routeId,segmentId=a.SEGMENT_ID||m.segmentId;
+ let route=model.routes.find(r=>r.id===routeId),segment=route?.segments.find(s=>s.id===segmentId);
+ if(routeId&&segmentId&&!segment)return null;
+ if(!segment&&component.id?.startsWith('route:')){
+  const matches=[];
+  for(const r of model.routes){if(routeId&&r.id!==routeId)continue;const prefix='route:'+r.id+':seg:';if(!component.id.startsWith(prefix))continue;const s=r.segments.find(s=>s.id===component.id.slice(prefix.length));if(s&&(!segmentId||s.id===segmentId))matches.push([r,s]);}
+  if(matches.length!==1)return null;
+  [route,segment]=matches[0];
+ }
  if(!segment)return null;
  const nodes=[segment.from,segment.to].map(id=>route.nodes.find(n=>n.id===id));
  return nodes.some(n=>!n)?null:{route,segment,nodes};

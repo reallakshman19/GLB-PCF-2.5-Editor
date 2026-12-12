@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {createThreeEditCommandPlane} from '../js/ui/three-edit-command-plane.js';
+import {resolveViewportEndpoints} from '../editor/viewport-endpoint-intent.js';
+const r={id:'route-A',nodes:[{id:'N1',x:430665.59,y:-1165434.706,z:3036.542},{id:'N2',x:430665.59,y:-1150792.706,z:3036.542}],segments:[{id:'S1',from:'N1',to:'N2'}]},model={routes:[r]};
+const component={id:'route:route-A:seg:S1',attributes:{ROUTE_ID:r.id,SEGMENT_ID:'S1'}};
+assert.equal(resolveViewportEndpoints(model,component).segment.id,'S1');
+assert.equal(resolveViewportEndpoints(model,{id:component.id,metadata:{source:{routeId:r.id,segmentId:'S1'}}}).route,r);
+assert.equal(resolveViewportEndpoints(model,{id:component.id}).segment.id,'S1');
+assert.equal(resolveViewportEndpoints(model,{...component,metadata:{source:{routeId:'wrong'}}}),null);
+assert.equal(resolveViewportEndpoints(model,{...component,attributes:{ROUTE_ID:r.id,SEGMENT_ID:'missing'}}),null);
+assert.equal(resolveViewportEndpoints(model,{id:'unrelated'}),null);
+const reports=[],plane=createThreeEditCommandPlane(r=>reports.push(r));
+let count=0;plane.register('copy',()=>{count++;return {kind:'notice',message:'opened'};});assert.equal((await plane.dispatch('copy')).kind,'notice');assert.equal(count,1);
+plane.replace('copy',()=>{throw Error('single error');});assert.equal((await plane.dispatch('copy')).kind,'error');assert.equal(reports.at(-1).message,'single error');
+assert.equal((await plane.dispatch('missing')).kind,'error');
+let release;plane.register('long',()=>new Promise(r=>release=r));const pending=plane.dispatch('long');assert.equal((await plane.dispatch('long')).kind,'notice');release();await pending;assert.equal((await plane.dispatch('missing')).kind,'error');
+console.log('3D command plane / exact identity assertions passed');
