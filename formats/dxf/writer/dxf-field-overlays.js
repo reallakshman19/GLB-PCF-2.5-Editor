@@ -89,6 +89,19 @@ export function fieldOverlays(before, after, tags, stream, newline, patches) {
     if (before.type === 'LWPOLYLINE') patchVertices();
     else expected.geometry.vertices = actual.geometry.vertices; // Separate VERTEX records patched by caller.
   }
+  // DXF vectors are point groups: an omitted default X is not a standalone
+  // 220/230 vector. External readers require a 210 leader even when X is zero.
+  const normalFields=point('geometry.extrusion',210);
+  const normalTags=native.filter(t=>[210,220,230].includes(t.code));
+  const normalChanged=normalFields.some(([path])=>get(before,path)!==get(after,path));
+  const insertNormal=normalChanged&&normalTags.length===0;
+  if(insertNormal){
+    const vector=normalFields.map(([path,code])=>{const value=get(after,path);validateField(code,value,stream.acadVersion);return code+newline+String(value)+newline;}).join('');
+    // ARC stores extrusion in AcDbCircle, before its AcDbArc subclass.
+    const arcSubclass=before.type==='ARC'?native.find(t=>t.code===100&&String(t.value).trim()==='AcDbArc'):null;
+    if(arcSubclass)patches.push({start:arcSubclass.start,end:arcSubclass.start,bytes:encodeNativeTagBlock(vector,stream)});
+    else extra.push(vector);
+  }
   for (const [path, code] of plans) {
     const old = get(before, path), value = get(after, path);
     if (old === value) continue;
@@ -104,7 +117,7 @@ export function fieldOverlays(before, after, tags, stream, newline, patches) {
       const chars=Array.from(normalized), chunks = []; for (let i=0;i<chars.length;i+=250) chunks.push(chars.slice(i,i+250).join(''));
       if (!chunks.length) chunks.push('');
       patches.push({start:at,end:at,bytes:encodeNativeTagBlock(chunks.map((s,i)=>(i===chunks.length-1?1:3)+newline+s+newline).join(''),stream)});
-    } else change(code, value);
+    } else if(!(insertNormal&&[210,220,230].includes(code))) change(code, value);
     set(expected, path, value);
   }
   // These modes are derived from the fields above; inconsistent mode-only edits are rejected.

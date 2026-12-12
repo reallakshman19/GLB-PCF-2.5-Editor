@@ -56,3 +56,14 @@ test('parallel circles on different planes do not intersect',()=>{const s=sessio
 test('incremental publication retains unchanged native primitive identity and orders new primitives',()=>{const a={id:'a',type:'line',start:p(0,0)},b={id:'b',type:'line',start:p(1,0)},c={id:'c',type:'line',start:p(2,0)};assert.deepEqual(planCadPrimitiveReconcile([a,b],[b,{...a,start:p(5,0)},c]),{remove:['a'],create:[{...a,start:p(5,0)},c],keep:['b'],order:['b','a','c']});});
 test('incremental publication falls back for ambiguous primitive IDs and text atlas ownership',()=>{const a={id:'a',type:'line'};assert.equal(planCadPrimitiveReconcile([a,a],[a]),null);assert.equal(planCadPrimitiveReconcile([{id:'t',type:'text'}],[]),null);});
 test('incremental publication handles native delete and copy without replacing unrelated geometry',()=>{const a={id:'a',type:'line'},b={id:'b',type:'line'};assert.deepEqual(planCadPrimitiveReconcile([a,b],[b]),{remove:['a'],create:[],keep:['b'],order:['b']});assert.deepEqual(planCadPrimitiveReconcile([a],[a,b]),{remove:[],create:[b],keep:['a'],order:['a','b']});});
+
+// Independent expected Rodrigues rotation; verify actual serialized vector grouping,
+// not only the permissive internal DXF parser.
+for(const type of ['CIRCLE','ARC'])for(const axis of [p(1,0),p(0,1),p(0,0,1)])test('R07 native '+type+' omitted default extrusion vector '+JSON.stringify(axis),()=>{
+ const tags=[0,type,5,'A',100,'AcDbEntity',8,'0',100,'AcDbCircle',10,20,20,40,30,12,40,13,...(type==='ARC'?[100,'AcDbArc',50,20,51,100]:[])];
+ const s=session([tags]),id=s.document.entities[0].id,old=s.saveDxf('source.dxf').bytes;
+ const pivot=p(7,-3,11),angle=30; s.executeCommand(makeNativeCommand([id],{kind:'rotate',pivot,axis,angle}));
+ const bytes=s.saveDxf('rotated.dxf').bytes,txt=new TextDecoder().decode(bytes),pairs=txt.trimEnd().split(/\r?\n/);const codes=pairs.filter((_,i)=>i%2===0).map(Number);
+ if(axis.z!==1){const i=codes.indexOf(210);assert.ok(i>=0);assert.deepEqual(codes.slice(i,i+3),[210,220,230]);if(type==='ARC')assert.ok(txt.indexOf('AcDbArc')>txt.indexOf('210\n'));}
+ const q=new CadDocumentSession();q.loadDxf(bytes);const g=q.document.entities[0].geometry,expected=affinePoint(p(20,40,12),axisRotationAffine(pivot,axis,angle));near(affinePoint(g.center,ocsAffine(g.extrusion)),expected);assert.ok(Math.abs(g.radius-13)<1e-8);s.undo();assert.deepEqual(s.saveDxf('undo.dxf').bytes,old);
+});

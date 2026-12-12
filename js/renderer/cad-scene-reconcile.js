@@ -5,7 +5,7 @@ export function planCadPrimitiveReconcile(before,after){
  const index=rows=>{const map=new Map();for(const p of rows||[]){if(!p?.id||map.has(p.id)||textTypes.has(p.type))return null;map.set(p.id,p);}return map;};
  const a=index(before),b=index(after);if(!a||!b)return null;
  const remove=[],create=[],keep=[];
- for(const [id,p] of a){const q=b.get(id);if(!q||JSON.stringify(p)!==JSON.stringify(q))remove.push(id);else keep.push(id);}
+ for(const [id,p] of a){const q=b.get(id);if(!q||(p!==q&&JSON.stringify(p)!==JSON.stringify(q)))remove.push(id);else keep.push(id);}
  const retained=new Set(keep);for(const [id,p] of b)if(!retained.has(id))create.push(p);
  return {remove,create,keep,order:[...b.keys()]};
 }
