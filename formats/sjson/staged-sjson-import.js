@@ -1,4 +1,5 @@
 import {pcfComponentsToCeg} from '../pcf/pcf-to-ceg.js';
+import {deriveStagedBranchPorts,addStagedBranchLinks,stagedSupportStations} from './staged-source-topology.js';
 import {hydrateEditableUxml} from '../uxml/editable-uxml-import.js';
 const types={ELBO:'ELBOW',FLAN:'FLANGE',GASK:'GASKET',VALV:'VALVE',REDU:'REDUCER',INST:'INSTRUMENT'};
 const pt=p=>p&&['x','y','z'].every(k=>typeof p[k]==='number'&&Number.isFinite(p[k]))?{x:p.x,y:p.y,z:p.z}:null;
@@ -31,6 +32,7 @@ export function readStagedSjson(input,name='Staged SJSON'){
   for(const child of node.children||[])walk(child,branch);
  }
  roots.forEach(x=>walk(x));
+ const derivedPorts=deriveStagedBranchPorts(rows,branches,components);
  const {graph}=pcfComponentsToCeg(components,{name,graphOnly:true});graph.document.sourceFormat='STAGED-SJSON';graph.document.sjsonInventory={counts,rows:rows.map(({id,name,type,branch,source})=>({id,name,type,branch,...(type==='BRANCH'||!components.some(c=>c.id===id)?{source}:{})})),branches,diagnostics};
  const byId=new Map(components.map(c=>[c.id,c])),anchor=(id,role)=>graph.components[id]?.anchorIds.map(k=>graph.anchors[k]).find(a=>a.role===role);
  // Branch sequence is explicit in source. Connect only exact adjacent source ports;
@@ -43,9 +45,10 @@ export function readStagedSjson(input,name='Staged SJSON'){
    if(left&&right&&equal(left.point,right.point))graph.topologyLinks.push({id:'sjson-sequence:'+b.id+':'+i,anchorIds:[left.id,right.id],metadata:{source:'STAGED-SJSON_BRANCH_ORDER',branchId:b.id}});
   }
  }
+ const branchLinks=addStagedBranchLinks(graph,rows,branches);
  const branchByName=new Map(branches.map(b=>[b.name,b])),relations=[],supportGroups=new Map();
  for(const row of rows){const a=row.source.attributes;for(const field of ['HREF','TREF','CREF']){if(typeof a[field]!=='string'||!a[field])continue;const target=branchByName.get(a[field])?.id??(ids.has(a[field])?a[field]:null);relations.push({from:row.id,field,sourceTarget:a[field],target,status:target?'source-reference-retained':'outside-source-scope'});if(!target)warnings.push(row.id+': '+field+' points outside imported source');}if(row.type==='SUPPORT'){const tag=String(a.SUPPORT_TAG||a.NAME||row.id).replace(/\/SREF$/,'');const key=JSON.stringify([row.branch,tag]),g=supportGroups.get(key)||{branch:row.branch,tag,sourceIds:[]};g.sourceIds.push(row.id);supportGroups.set(key,g);}}
- graph.document.sjsonInventory.relations=relations;graph.document.sjsonInventory.supportGroups=[...supportGroups.values()];
+ graph.document.sjsonInventory.relations=relations;graph.document.sjsonInventory.supportGroups=[...supportGroups.values()];graph.document.sjsonInventory.derivedPorts=derivedPorts;graph.document.sjsonInventory.explicitBranchLinks=branchLinks.map(l=>l.id);graph.document.sjsonInventory.supportStations=stagedSupportStations(rows,branches,graph.document.sjsonInventory.supportGroups);
  for(const c of Object.values(graph.components))c.sourceRef={...c.sourceRef,format:'STAGED-SJSON'};
  const hydrated=hydrateEditableUxml({ceg:graph,components},name,{takeOwnership:true});
  return {...hydrated,warnings:[...warnings,...hydrated.warnings],inventory:{count:rows.length,counts,branches:branches.length,diagnostics,sourceLinks:graph.topologyLinks.length}};

@@ -1,3 +1,4 @@
+import {captureCadRenderPublication} from './cad-render-publication.js';
 import {buildInsulationExport} from './engineering-insulation-solid.js';
 import {EngineeringLabelPublication} from './engineering-label-publication.js';
 import { publishSceneFrame } from './scene-frame-publication.js';
@@ -289,7 +290,7 @@ export class SceneRenderer {
     if(options.incremental&&this._isCadMode&&(!this._activeHeatmapField||this._activeHeatmapField==='none')){const root=reconcileCadScene(this,renderModel,THREE,buildCadScene);if(root)return root;}
     this.clear({keepReference:true});
     this._isCadMode = true;this._syncCadOverlays();
-    this._lastCadModel = renderModel;
+    this._lastCadModel = captureCadRenderPublication(renderModel);
     this._lastComponents = null;
     this._lastDomain = null;
     this._applyControlsForProfile(this._visualProfile);

@@ -60,6 +60,9 @@ jobs:
           python tests/engineering-ir43-external-dxf.py "$RUNNER_TEMP/ir43-native"
           node tests/engineering-ir43-external-dxf.mjs "$RUNNER_TEMP/ir43-native"
           python tests/engineering-ir43-external-dxf.py "$RUNNER_TEMP/ir43-native" verify
+          python tests/three-edit-external-roundtrip.py "$RUNNER_TEMP/three-edit-external"
+          node tests/three-edit-external-roundtrip.mjs "$RUNNER_TEMP/three-edit-external"
+          python tests/three-edit-external-roundtrip.py "$RUNNER_TEMP/three-edit-external" verify
           node tests/engineering-ir44-nozzle-export.mjs "$RUNNER_TEMP/ir44-nozzles"
           python tests/engineering-ir44-nozzle-export.py "$RUNNER_TEMP/ir44-nozzles"
           node tests/engineering-cm-a6-native.mjs "$RUNNER_TEMP/cm-a6-outlets"
@@ -192,7 +195,7 @@ jobs:
           persist-credentials: false
       - name: ASIM 1885 source identity, topology and geometry observations
         continue-on-error: true
-        run: node --test tests/three-edit-asim1885.test.mjs
+        run: node --test tests/three-edit-asim1885.test.mjs tests/three-edit-native-publication.test.mjs
       - name: Independent 3D Edit ASIM 1885 actual browser journey
         continue-on-error: true
         timeout-minutes: 10

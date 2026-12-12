@@ -1,3 +1,4 @@
+import {captureCadRenderPublication} from './cad-render-publication.js';
 // Reuse stable native primitive identities, falling back for ambiguous IDs and atlas ownership.
 const textTypes=new Set(['text','mtext','attrib','attdef']);
 export function planCadPrimitiveReconcile(before,after){
@@ -19,5 +20,5 @@ export function reconcileCadScene(renderer,renderModel,THREE,buildCadScene){
  for(const node of [...changed.children]){root.add(node);byId.set(node.userData.primitiveId,node);}
  const ordering=new Map(plan.order.map((id,i)=>[id,i]));root.children.sort((a,b)=>ordering.get(a.userData.primitiveId)-ordering.get(b.userData.primitiveId));
  renderer._meshIndex.clear();renderer._compIndex.clear();root.traverse(n=>{if(n.userData?.sourceEntityId){renderer._meshIndex.set(n.uuid,n.userData);renderer._compIndex.set(n.userData.sourceEntityId,n.userData);}});
- renderer._lastCadModel=renderModel;renderer.updateGrid();if(renderer._selectedEntityIds?.length)renderer._highlighter?.highlightEntityIds(renderer._meshGroup,renderer._selectedEntityIds);renderer.renderNow();return root;
+ renderer._lastCadModel=captureCadRenderPublication(renderModel);renderer.updateGrid();if(renderer._selectedEntityIds?.length)renderer._highlighter?.highlightEntityIds(renderer._meshGroup,renderer._selectedEntityIds);renderer.renderNow();return root;
 }
