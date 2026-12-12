@@ -14,7 +14,8 @@ export function createThreeEditPreview(renderer){
     const THREE=renderer.getThree(),selected=new Set(ids),nextKey=JSON.stringify([...selected].sort());
     if(!group||source!==renderModel||key!==nextKey){
     clear();
-    const primitives=renderModel.primitives.filter(p=>selected.has(p.sourceEntityId)&&!['text','mtext','attrib','attdef','dimension'].includes(String(p.type).toLowerCase()));
+    const candidates=renderModel.primitivesByEntityId instanceof Map?[...selected].flatMap(id=>renderModel.primitivesByEntityId.get(id)||[]):renderModel.primitives.filter(p=>selected.has(p.sourceEntityId));
+    const primitives=candidates.filter(p=>!['text','mtext','attrib','attdef','dimension'].includes(String(p.type).toLowerCase()));
     if(!primitives.length)return;
     group=buildCadScene({...renderModel,primitives},THREE,{labelsVisible:false});source=renderModel;key=nextKey;
     group.traverse(o=>{

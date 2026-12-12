@@ -26,7 +26,11 @@ export function pickSceneComponent(renderer,ndcX,ndcY) {
     const cadPages=renderer._cadLinePages;
     const roots=cadPages?meshRoots.flatMap(root=>root===cadPages.root?cadPages.pickCandidates(raycaster):[root]):meshRoots;
     const visible=hit=>{for(let n=hit.object;n;n=n.parent)if(!n.visible)return false;return true;};
-    const intersects = raycaster.intersectObjects([...roots, ...symbolRoots], true).filter(visible);
+    // Engineering LOD intentionally hides physical instance pages for display,
+    // but they remain the exact picking authority. Only native CAD visibility
+    // is a semantic layer exclusion here.
+    const hits = raycaster.intersectObjects([...roots, ...symbolRoots], true);
+    const intersects = renderer._isCadMode?hits.filter(visible):hits;
     if (intersects.length > 0) {
       const first=renderer._isCadMode||renderer._visualProfile!=='3d'&&renderer._pipeBatches.size?rankEngineeringLineHit(intersects,raycaster.ray):intersects[0];
       const cadHit=cadPages?.hit(first);if(cadHit)return cadHit;

@@ -16,8 +16,8 @@ function eligible(p){return p&&(p.type==='line'||curveTypes.has(p.type))&&p.id&&
 export function partitionCadLines(rows){
  const lines=[],other=[],seen=new Set(),duplicate=new Set();
  for(const p of rows||[]){if(!p?.id)continue;if(seen.has(p.id))duplicate.add(p.id);seen.add(p.id);}
- const counts=new Map();for(const p of rows||[])if(eligible(p)&&!duplicate.has(p.id)&&fitsCadPage(p,{...points(p)[0],z:points(p)[0].z??0})){const n=vertices(p);counts.set(n,(counts.get(n)||0)+1);}
- for(const p of rows||[])(eligible(p)&&!duplicate.has(p.id)&&fitsCadPage(p,{...points(p)[0],z:points(p)[0].z??0})&&(counts.get(vertices(p))||0)>CAPACITY?lines:other).push(p);
+ const counts=new Map(),admitted=new Map();for(const p of rows||[])if(eligible(p)&&!duplicate.has(p.id)&&fitsCadPage(p,{...points(p)[0],z:points(p)[0].z??0})){const n=vertices(p);admitted.set(p,n);counts.set(n,(counts.get(n)||0)+1);}
+ for(const p of rows||[])((counts.get(admitted.get(p))||0)>CAPACITY?lines:other).push(p);
  return {lines,other};
 }
 export function canBatchCadLines(rows){return partitionCadLines(rows).lines.length>0;}
