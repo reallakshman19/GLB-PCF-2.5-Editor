@@ -232,7 +232,7 @@ export class SceneRenderer {
 
   renderNow() {
     if (this._contextLost || !this._presentationActive) {this._renderDirty=true;return;}
-    publishSceneFrame(this);
+    const activation=this._activationFrame,first=activation&&activation.firstFrameMs===null,started=first?performance.now():0;publishSceneFrame(this);if(first){activation.submissionMs=performance.now()-started;activation.firstFrameMs=performance.now()-activation.started;}
   }
 
   _applyCameraForProfile(profileName) {
@@ -533,7 +533,8 @@ export class SceneRenderer {
     if (preview) this._previewGroup.add(preview);
   }
 
-  setPresentationActive(active){const next=Boolean(active);if(next===this._presentationActive)return;this._presentationActive=next;this._renderDirty=true;if(!next){if(this._animId)cancelAnimationFrame(this._animId);this._animId=null;return;}this.onResize();this._animate();}
+  setPresentationActive(active){const next=Boolean(active);if(next===this._presentationActive)return;this._presentationActive=next;this._renderDirty=true;if(!next){if(this._animId)cancelAnimationFrame(this._animId);this._animId=null;this._activationFrame=null;return;}this._activationFrame={started:performance.now(),firstFrameMs:null,submissionMs:null};this.onResize();if(this._independentViewport&&this._isCadMode){this._animId=requestAnimationFrame(()=>this._animate());}else this._animate();}
+  getActivationFrameStats(){const a=this._activationFrame;return a?{firstFrameMs:a.firstFrameMs,submissionMs:a.submissionMs}:null;}
   _animate() {
     if (this._contextLost||!this._presentationActive) return;
     this._animId = requestAnimationFrame(() => this._animate());
