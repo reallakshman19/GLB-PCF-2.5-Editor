@@ -62,7 +62,7 @@ export class CadNativeLinePages {
  // Any structural/style/vertex-count transition goes through the normal partition.
  reconcileAffected(model,ids){
   const index=model?.primitivesByEntityId;if(!(index instanceof Map)||!ids?.length)return false;
-  const changes=[];for(const id of new Set(ids)){const prior=this.bySource.get(id),next=index.get(id)||[];if(!prior?.size||prior.size!==next.length)return false;
+  const changes=[];for(const id of new Set(ids)){const prior=this.bySource.get(id),next=index.get(id)||[];if(!prior?.size||prior.size!==next.length||new Set(next.map(p=>p.id)).size!==next.length)return false;
    for(const p of next){const e=this.entries.get(p.id);if(!e||e.prim.sourceEntityId!==id||!eligible(p)||vertices(p)!==e.page.vertices||!fitsCadPage(p,e.page.origin))return false;changes.push([e,p]);}}
   for(const [e,p] of changes){if(e.prim===p)continue;e.prim=p;e.comp=info(p);this.write(e);}
   this.flushBounds();this.publicationStats.sparse++;this.publicationStats.lastTouched=changes.length;return true;

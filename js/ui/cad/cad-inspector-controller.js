@@ -23,6 +23,7 @@ import {
   buildScheduleSummary,
   buildSectionPropertyReport,sectionReportRows,exportSectionProperties,
 } from './cad-property-exporter.js';
+import {DrawingOverviewJob} from './drawing-overview-job.js';
 import {appendNativePipingEditor} from './native-piping-editor.js';
 import { collectDocumentLayerEntries } from './cad-layer-closure.js';
 import {
@@ -55,12 +56,22 @@ export class CadInspectorController {
     this.gripController = gripController;
     this.emit = emit || (() => {});
 
-    this.selectedEntities = [];
+    this.selectedEntities = [];this._overviewJob=null;this._overviewTimer=null;this._overviewHost=null;
   }
 
   setContainer(container) {
-    this.container = container;
+    this.cancelOverview();this.container = container;
   }
+
+  cancelOverview(){if(this._overviewTimer!==null){clearTimeout(this._overviewTimer);this._overviewTimer=null;}this._overviewJob=null;this._overviewHost=null;}
+  resumeOverview(){
+    const job=this._overviewJob,host=this._overviewHost;
+    if(!job||job.done||!job.current||!host?.isConnected||this.selectedEntities.length||this._overviewTimer!==null||!host.getClientRects().length)return;
+    this._overviewTimer=setTimeout(()=>{this._overviewTimer=null;if(this._overviewJob!==job||this.cadSession?.document!==job.document||!job.current||!host.isConnected||!host.getClientRects().length)return;
+      try{const started=performance.now();do{job.step();}while(!job.done&&performance.now()-started<8);if(job.done){const s=job.summary;for(const [key,value] of Object.entries({occurrenceCount:String(s.occurrenceCount),totalLength:s.totalLength.toFixed(2)+' '+s.unit,totalArea:s.totalArea.toFixed(2)+' '+s.unit+'²'})){const node=host.querySelector('[data-overview-metric="'+key+'"]');if(node)node.textContent=value;}}else this.resumeOverview();}catch(e){for(const node of host.querySelectorAll('[data-overview-metric]'))node.textContent='Unavailable';this.emit('debug:trace',{scope:'cad-inspector',event:'OVERVIEW_ERROR',message:e.message});}
+    },0);
+  }
+  destroy(){this.cancelOverview();}
 
   /**
    * Render single-entity, multi-entity, or drawing overview sheet.
@@ -69,7 +80,8 @@ export class CadInspectorController {
   renderSelection(entities = []) {
     if (!this.container || typeof document === 'undefined') return;
     const list = Array.isArray(entities) ? entities.filter(Boolean) : (entities ? [entities] : []);
-    this.selectedEntities = list;
+    const doc=this.cadSession?.document;if(!list.length&&!this.selectedEntities.length&&this._overviewJob?.document===doc&&this._overviewJob.current&&this._overviewHost?.isConnected){this.resumeOverview();return;}
+    this.cancelOverview();this.selectedEntities = list;
 
     this.container.innerHTML = '';
     this.container.classList.remove('empty');
@@ -171,7 +183,7 @@ export class CadInspectorController {
     const totalEntities = doc.entities?.length || 0;
     const layers = collectDocumentLayerEntries(doc).map((l) => l.name);
 
-    const schedule=buildScheduleSummary(doc.entities,doc);
+    const job=new DrawingOverviewJob(doc);this._overviewJob=job;const value=job.done?'0':'Calculating…';
 
     const sections = [
       {
@@ -179,15 +191,15 @@ export class CadInspectorController {
         rows: [
           { label: 'Total Entities', value: String(totalEntities), highlight: true },
           { label: 'Total Layers', value: String(layers.length) },
-          {label:'Placed leaf occurrences',value:String(schedule.occurrenceCount)},
-          { label: 'Cumulative Length', value: `${schedule.totalLength.toFixed(2)} ${schedule.unit}` },
-          {label:'Cumulative Area',value:`${schedule.totalArea.toFixed(2)} ${schedule.unit}²`},
+          {label:'Placed leaf occurrences',value,overviewMetric:'occurrenceCount'},
+          { label: 'Cumulative Length', value:job.done?'0.00 '+job.summary.unit:value,overviewMetric:'totalLength' },
+          {label:'Cumulative Area',value:job.done?'0.00 '+job.summary.unit+'²':value,overviewMetric:'totalArea'},
           { label: 'Selection', value: 'None (select entities or drag marquee)' },
         ],
       },
     ];
 
-    this._renderSectionsTable(sections);
+    this._renderSectionsTable(sections);this._overviewHost=this.container;this.resumeOverview();
   }
 
   _renderSingleEntitySheet(entity) {
@@ -526,7 +538,7 @@ export class CadInspectorController {
         
 
         const tdValue = document.createElement('td');
-        tdValue.className = 'panel-value';
+        tdValue.className = 'panel-value';if(row.overviewMetric)tdValue.dataset.overviewMetric=row.overviewMetric;
 
         if (row.editable) {
           this._renderEditableValueCell(row, tdValue, singleEntity, multiEntities, doc, availableLayers);

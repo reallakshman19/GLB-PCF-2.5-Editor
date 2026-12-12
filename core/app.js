@@ -45,8 +45,11 @@ function switchTab(target) {
   });
 
   _activeTab = target;
+  const main=window.__viewerShell?.renderer;
+  if(target==='threeEdit')main?.setPresentationActive?.(false);
   threeEdit?.setActive(target==='threeEdit');
-  window.__viewerShell?.renderer?.setPresentationActive?.(target!=='threeEdit');
+  if(target!=='threeEdit')main?.setPresentationActive?.(true);
+  if(target==='viewer')window.__cadInspectorController?.resumeOverview?.();
 }
 
 function initTabRouter() {

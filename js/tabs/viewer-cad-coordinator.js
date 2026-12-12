@@ -564,7 +564,7 @@ export class ViewerCadCoordinator {
     this.gripController?.destroy?.(); this.gripController = null; if(this.gripOverlay)this._ctx?.renderer?.removeOverlayGroup?.(this.gripOverlay.group); this.gripOverlay?.destroy?.(); this.gripOverlay = null;
     this.modifyController?.destroy?.(); this.modifyController = null; this.layerManager?.destroy?.(); this.layerManager = null;
     this.draftController?.destroy?.(); this.draftController = null; this.marqueeController?.destroy?.(); this.marqueeController = null;
-    this.inspectorController = null; this.insertController?.destroy?.(); this.insertController = null;
+    this.inspectorController?.destroy?.();this.inspectorController = null; this.insertController?.destroy?.(); this.insertController = null;
     this.annotateController?.destroy?.(); this.annotateController = null;
     this.ocrConvertController?.destroy?.(); this.ocrConvertController = null;
     this.commandBar?.destroy?.(); this.commandBar = null; this.session?.clear?.(); this._ctx = null; this._exposeWindowRefs(false);

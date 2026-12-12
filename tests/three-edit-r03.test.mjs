@@ -85,3 +85,18 @@ test('R15 moving extent changes construction line clipping and excludes sparse p
  assert.notEqual(JSON.stringify(r.renderModel.primitives.find(q=>q.unbounded).points),endpoints);assert.equal(JSON.stringify(old.points),endpoints);
  s.undo();assert.equal(JSON.stringify(s.renderModel.primitives.find(q=>q.unbounded).points),endpoints);
 });
+
+import {DrawingOverviewJob} from '../js/ui/cad/drawing-overview-job.js';
+import {buildScheduleSummary} from '../js/ui/cad/cad-property-exporter.js';
+for(const count of [1,1000,10000])test('R17 revision scoped drawing overview exact totals '+count,()=>{
+ const s=session([...Array.from({length:count},(_,i)=>line((i+256).toString(16),p(i,0,0),p(i+3,4,12))),raw('CIRCLE',[10,0,20,0,30,0,40,5],'A')]);
+ const before=s.document.revision,job=new DrawingOverviewJob(s.document);while(!job.done)job.step(32);
+ const actual=buildScheduleSummary(s.document.entities,s.document);assert.equal(job.summary.unit,actual.unit);assert.equal(job.summary.occurrenceCount,actual.occurrenceCount);assert.ok(Math.abs(job.summary.totalLength-(count*13+10*Math.PI))<1e-6);assert.ok(Math.abs(job.summary.totalLength-actual.totalLength)<1e-6);assert.ok(Math.abs(job.summary.totalArea-actual.totalArea)<1e-6);assert.equal(s.document.revision,before);
+});
+test('R17 overview cancels stale work after a real move and restores exact totals after undo',()=>{
+ const s=session([line('A',p(0,0),p(3,4)),line('B',p(0,0),p(0,12)),block],blocks);
+ const job=new DrawingOverviewJob(s.document);job.step(1);const revision=job.revision;const id=s.document.entities[0].id;s.executeCommand(makeNativeCommand([id],{kind:'move',delta:p(0,0,25)}));
+ assert.equal(job.current,false);assert.equal(job.step(1),false);assert.equal(job.cursor,1);assert.ok(s.document.revision>revision);
+ const next=new DrawingOverviewJob(s.document);while(!next.done)next.step(1);const actual=buildScheduleSummary(s.document.entities,s.document);assert.equal(next.summary.occurrenceCount,actual.occurrenceCount);assert.ok(Math.abs(next.summary.totalLength-actual.totalLength)<1e-6);
+ s.undo();const undo=new DrawingOverviewJob(s.document);while(!undo.done)undo.step(1);assert.ok(Math.abs(undo.summary.totalLength-actual.totalLength)<1e-6);assert.equal(undo.summary.occurrenceCount,actual.occurrenceCount);
+});
