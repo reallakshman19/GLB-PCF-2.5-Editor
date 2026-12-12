@@ -75,7 +75,7 @@ export function projectCatalogueRow(row,family,nominals,revision){
  const physicalSourceFields={
   FLANGE:{flangeHubBaseOdMm:['flangeHubBaseOdMm','hubBaseOdMm'],flangeHubEndOdMm:['flangeHubEndOdMm','hubEndOdMm'],flangeHubLengthMm:['flangeHubLengthMm','hubLengthMm'],flangeBoltHoleMm:['flangeBoltHoleMm','boltHoleMm'],flangeBoreMm:['flangeBoreMm','boreMm']},
   TEE:{wallThicknessMm:['runWallMm','wallMm'],branchWallThicknessMm:['branchWallMm','branchWallThicknessMm']},
-  VALVE:{valveBoreMm:['valveBoreMm','boreMm','innerDiaMm'],valveBodyOdMm:['valveBodyOdMm','bodyOdMm'],valveEndOdMm:['valveEndOdMm','endOdMm'],valveBodyLengthMm:['valveBodyLengthMm','bodyLengthMm'],valveEndLengthMm:['valveEndLengthMm','endLengthMm']},
+  VALVE:{valveBoreMm:['valveBoreMm','boreMm','innerDiaMm'],valveBodyOdMm:['valveBodyOdMm','bodyOdMm'],valveEndOdMm:['valveEndOdMm','endOdMm'],valveBodyLengthMm:['valveBodyLengthMm','bodyLengthMm'],valveEndLengthMm:['valveEndLengthMm','endLengthMm'],valveOverallHeightMm:['overallHeightMm','heightMm'],valveHandwheelDiaMm:['handwheelDiaMm'],valveBodyWidthMm:['bodyWidthMm']},
   SUPPORT:{supportPlateLengthMm:['supportPlateLengthMm','plateLengthMm'],supportPlateWidthMm:['supportPlateWidthMm','plateWidthMm'],supportPlateThicknessMm:['supportPlateThicknessMm','plateThicknessMm']}
  };
  for(const [field,keys] of Object.entries(physicalSourceFields[component]||{})){
@@ -90,7 +90,7 @@ export function projectCatalogueRow(row,family,nominals,revision){
   const group=['weight','weightKgPerM'].includes(field)?'weights':'dimensions',factor=component==='TEE'&&field==='length'?2:1,key=keys.find(k=>{const v=read(row,k,group);return v!==null&&factor*v===r[field];});
   if(!key)continue;
   const raw=row[group]?.[key]??row[key];
-  r.fieldSources[field]={recordId:r.id,revision:r.revision,source:r.source,sourceRow:r.sourceRow,sourceColumn:raw?.sourceColumn??key,sourceField:key,sourceGroup:group,sourceValue:read(row,key,group),factor,unit:raw?.unit??(field==='weightKgPerM'?'kg/m':field==='weight'?'kg':field==='flangeBoltCount'?'count':'mm'),basis:factor===2?'DERIVED_TWO_CENTER_TO_END':'SOURCE_DIMENSION'};
+  r.fieldSources[field]={recordId:r.id,revision:r.revision,source:r.source,sourceRow:r.sourceRow,sourceColumn:raw?.sourceColumn??key,sourceField:key,sourceGroup:group,sourceValue:read(row,key,group),factor,unit:raw?.unit??(field==='weightKgPerM'?'kg/m':field==='weight'?'kg':field==='flangeBoltCount'?'count':'mm'),basis:raw?.basis==='DERIVED_SOURCE_AXIAL_SPAN'?'DERIVED_SOURCE_AXIAL_SPAN':factor===2?'DERIVED_TWO_CENTER_TO_END':'SOURCE_DIMENSION',...(raw?.derivation?{derivation:raw.derivation,sourceInputs:raw.sourceInputs}: {})};
  }
  // The raw record remains available for inspection. Unsupported geometry stays unassigned.
  return r;

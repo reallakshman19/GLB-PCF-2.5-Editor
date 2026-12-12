@@ -69,3 +69,11 @@ for(const axis of ['x','y','z'])test('R23 pinned reducer selected mating-end phy
  console.log('R23_PHYSICAL_REDUCER '+JSON.stringify({axis,record:selected.id,large:selected.fieldSources.wallThicknessMm,small:selected.fieldSources.reducerSmallWallThicknessMm,basis:mesh.basis,vertices:mesh.positions.length/3,triangles:mesh.indices.length/3}));
  }finally{e.dispose();}
 });
+
+import {flangePlateBuffers} from '../geometry/annular-wall-kernel.js';
+test('R24 recovered upstream WN source dimensions and explicit placement construct physical flange',()=>{
+ const candidates=rows.filter(r=>r.component==='FLANGE'&&r.subtype==='WN'&&r.flangeBoreMm>0&&r.flangeHubBaseOdMm>0&&r.flangeHubEndOdMm>0&&r.flangeHubLengthMm>0&&r.flangeBoltHoleMm>0);
+ assert.ok(candidates.length,'Pinned raw WN source column recovery must produce eligible rows');let passed=0;
+ for(const axis of ['x','y','z']){const row=candidates[0],end={...p(0,0,0),[axis]:row.length},geometry={...row,ep1:p(0,0,0),ep2:end,flangeBoltClockDeg:0,flangeMatingFace:'EP1'},mesh=flangePlateBuffers({type:'FLANGE',geometry,attributes:{SUBTYPE:'WN'}},{flangeRadialSegments:32});assert.ok(mesh);assert.ok(mesh.positions.every(Number.isFinite));assert.ok(mesh.indices.length>0);near(row.flangeHubLengthMm,row.length-row.flangeThicknessMm);assert.equal(row.fieldSources.flangeHubLengthMm.basis,'DERIVED_SOURCE_AXIAL_SPAN');passed++;}
+ console.log('R24_WN_SOURCE_RECOVERY '+JSON.stringify({records:candidates.length,orientations:passed,record:candidates[0].id,fields:candidates[0].fieldSources}));
+});
