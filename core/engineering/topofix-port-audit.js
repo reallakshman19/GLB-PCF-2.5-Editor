@@ -4,6 +4,7 @@
 // unique counterpart, explicit source order or an exposed cross-branch port.
 import {routeModelToComponents} from '../../editor/route-engine-utils.js';
 import {createAuthoredPortIndex,engineeringNodeKey} from './authored-port-index.js';
+import {inspectGeneratedDuplicates} from './topofix-generated-duplicates.js';
 import {explicitOutsideDiameter} from './physical-dimensions.js';
 const supported=new Set(['PIPE','FLANGE','GASKET','VALVE','INSTRUMENT','REDUCER','ELBOW','BEND','TEE','EQUAL-TEE','REDUCING-TEE','OLET','COUPLING','UNION','CAP','LINE_BLANK']);
 const roles=['EP1','EP2','BRANCH_OUT'],fields={EP1:'ep1',EP2:'ep2',BRANCH_OUT:'bp'},xyz=['x','y','z'],finite=p=>p&&xyz.every(k=>Number.isFinite(p[k])),distance=(a,b)=>Math.hypot(...xyz.map(k=>a[k]-b[k])),positive=v=>Number.isFinite(v)&&v>0?v:null;
@@ -61,16 +62,16 @@ export function portCompatibility(a,b){
  if(!(a.od>0&&b.od>0))return 'unknown mating outside diameter';
  if(Math.abs(a.od-b.od)>.5)return 'outside diameter mismatch';
  if(a.wall>0&&b.wall>0&&Math.abs((a.od-2*a.wall)-(b.od-2*b.wall))>.5)return 'wall-derived bore mismatch';
- if(!a.normal||!b.normal||a.normal.reduce((s,n,i)=>s+n*b.normal[i],0)>-.9)return 'facing direction mismatch or unknown';
+ if(!a.normal||!b.normal||a.normal.length!==3||b.normal.length!==3||!a.normal.every(Number.isFinite)||!b.normal.every(Number.isFinite)||Math.abs(Math.hypot(...a.normal)-1)>.001||Math.abs(Math.hypot(...b.normal)-1)>.001||a.normal.reduce((s,n,i)=>s+n*b.normal[i],0)>-.9)return 'facing direction mismatch or unknown';
  return null;
 }
-export function inspectTopoFix(model,limit){
+export function inspectTopoFix(model,limit,preparedPorts=null){
  if(!Number.isFinite(limit)||limit<0||limit>25)throw Error('Enter a connection repair limit of 0–25 mm (inclusive)');
- const p=topofixPortModel(model),findings=[],candidates=new Map(),counts=new Map(),seen=new Set();
+ const p=preparedPorts||topofixPortModel(model),findings=[],candidates=new Map(),counts=new Map(),seen=new Set();
  function inspect(a,b,authority,declaredJunction=false){
   const k=pair(a.key,b.key);if(seen.has(k)||a.ownerId===b.ownerId||p.occupiedPairs.has(k))return;seen.add(k);
   const gapMm=distance(a.point,b.point),why=p.occupied.has(a.key)||p.occupied.has(b.key)?'port already connected':gapMm>limit+1e-9?'outside repair limit':declaredJunction?(a.closed||b.closed?'closed or protected terminal':null):portCompatibility(a,b);
-  const row={id:k,a:a.key,b:b.key,aType:a.type,bType:b.type,aSource:a.sourceId,bSource:b.sourceId,gapMm,authority,status:why?'REVIEW':'CANDIDATE',reason:why||null};
+  const row={id:k,a:a.key,b:b.key,aType:a.type,bType:b.type,aSource:a.sourceId,bSource:b.sourceId,aOwner:a.ownerId,bOwner:b.ownerId,aPoint:a.point,bPoint:b.point,gapMm,authority,status:why?'REVIEW':'CANDIDATE',reason:why||null};
   findings.push(row);if(!why){candidates.set(k,row);for(const key of [a.key,b.key])counts.set(key,(counts.get(key)||0)+1);}
  }
  for(const {a,b,kind} of p.declared.values())inspect(a,b,kind,kind==='reciprocal declared junction');
@@ -84,5 +85,6 @@ export function inspectTopoFix(model,limit){
   if(p.terminalRefs.get(a.key)||p.terminalRefs.get(b.key))continue;inspect(a,b,'exposed cross-branch interface');
  }}
  for(const row of candidates.values())if(counts.get(row.a)>1||counts.get(row.b)>1){row.status='REVIEW';row.reason='competing compatible counterparts';}
- const observed=new Set(findings.flatMap(f=>[f.a,f.b]));return {ports:p.ports.size,portOptions:[...p.ports.values()].filter(q=>!p.occupied.has(q.key)&&!q.closed).map(q=>({key:q.key,type:q.type,sourceId:q.sourceId,role:q.role,point:q.point})),existing:p.existing,unresolved:p.unresolved,findings,eligible:findings.filter(f=>f.status==='CANDIDATE'),review:findings.filter(f=>f.status==='REVIEW'),unmatched:exposed.filter(q=>!observed.has(q.key)).map(q=>({key:q.key,sourceId:q.sourceId,declaredReference:p.terminalRefs.get(q.key)||null}))};
+ const duplicates=inspectGeneratedDuplicates(model,p),duplicatePorts=new Set(duplicates.flatMap(d=>d.ports));for(const row of findings)if(duplicatePorts.has(row.a)||duplicatePorts.has(row.b)){row.status='REVIEW';row.reason='Exact source-generated duplicate; use dedicated reconciliation';}
+ const observed=new Set(findings.flatMap(f=>[f.a,f.b]));return {duplicates,ports:p.ports.size,portOptions:[...p.ports.values()].filter(q=>!p.occupied.has(q.key)&&!q.closed).map(q=>({key:q.key,type:q.type,sourceId:q.sourceId,role:q.role,point:q.point})),existing:p.existing,unresolved:p.unresolved,findings,eligible:findings.filter(f=>f.status==='CANDIDATE'),review:findings.filter(f=>f.status==='REVIEW'),unmatched:exposed.filter(q=>!observed.has(q.key)).map(q=>({key:q.key,sourceId:q.sourceId,declaredReference:p.terminalRefs.get(q.key)||null}))};
 }

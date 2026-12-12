@@ -20,8 +20,8 @@ export function inspectShortElements(model,limitMm){
   else if((peers.get(a.node)||[]).length!==1||(peers.get(b.node)||[]).length!==1||left.length!==1||right.length!==1||left[0].ownerId===right[0].ownerId)reason='Both unique surrounding physical ports required';
   else if(dist(left[0].point,a.point)>1e-6||dist(right[0].point,b.point)>1e-6||portCompatibility(left[0],right[0]))reason='Surrounding face or diameter/direction mismatch';
   else if((raw.anchorIds||[]).length!==2)reason='Additional source anchor records; retain for review';
-  const weight=c?.attributes?.['WEIGHT']??c?.attributes?.['DRY-MASS-KG']??null;
-  rows.push({id:owner.id,sourceId:owner.sourceId,type:owner.type,lengthMm,lengthBasis:'SOURCE_STRAIGHT_TWO_PORT_SPAN',eligible:!reason,reason,left:left[0]?.key,right:right[0]?.key,routeId:r?.id,linkIds:[...nearA,...nearB].map(x=>x.id),weight});
+  const rawMass=raw?.rawAttributes?.enrichedAttributes?.componentWeightKg;const weight=Number.isFinite(rawMass)&&rawMass>=0?rawMass:c?.attributes?.['DRY-MASS-KG']??c?.attributes?.['WEIGHT']??null;
+  rows.push({id:owner.id,sourceId:owner.sourceId,type:owner.type,lengthMm,lengthBasis:!lengthMm||!types.has(owner.type)||owner.ports.length!==2||reason==='Straight source span not established'?'UNQUALIFIED_SOURCE_SPAN':'SOURCE_STRAIGHT_TWO_PORT_SPAN',eligible:!reason,reason,left:left[0]?.key,right:right[0]?.key,routeId:r?.id,linkIds:[...nearA,...nearB].map(x=>x.id),weight});
  }
  return rows;
 }

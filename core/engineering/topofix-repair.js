@@ -1,3 +1,4 @@
+import {prepareGeneratedDuplicate} from './topofix-generated-duplicates.js';
 import {prepareShortDrop} from './topofix-short-elements.js';
 import {inspectTopoFix,topofixPortModel,portCompatibility} from './topofix-port-audit.js';
 import {preparePrescribedSpanEdit} from './connected-span-edit.js';
@@ -9,7 +10,8 @@ const key=r=>JSON.stringify([r.routeId,r.nodeId]),zero={x:0,y:0,z:0};
 export function prepareTopoFix(capture){
  const {command,originals,components,connections}=capture,model={routes:originals,components,connections,uxmlSource:capture.uxmlSource},fail=reason=>({kind:'network',routes:[],components:[],connections,warnings:[reason+'; original geometry retained']});
  if(command.type==='topoFixDrop')return prepareShortDrop(capture,prepareTopoFix);
- const report=inspectTopoFix(model,command.limitMm),pmodel=topofixPortModel(model),ports=pmodel.ports;let finding=report.eligible.find(f=>f.id===command.findingId);
+ const pmodel=topofixPortModel(model);if(command.type==='topoFixDuplicate')return prepareGeneratedDuplicate(capture,pmodel);
+ const report=inspectTopoFix(model,command.limitMm,pmodel),ports=pmodel.ports;let finding=report.eligible.find(f=>f.id===command.findingId);
  if(command.manual===true){const keys=command.portKeys||[],a=ports.get(keys[0]),b=ports.get(keys[1]),witness=report.findings.find(f=>f.id===command.findingId)||report.unmatched.find(f=>f.key===command.findingId);if(!witness||!a||!b||keys.length!==2||!keys.some(k=>k===witness.a||k===witness.b||k===witness.key)||!keys.includes(command.retainKey)||pmodel.occupied.has(a.key)||pmodel.occupied.has(b.key)||portCompatibility(a,b)||!String(command.evidence||'').trim())return fail('Select compatible unoccupied physical ports including a current finding witness and retained endpoint; enter design intent');finding={id:JSON.stringify([...keys].sort()),a:a.key,b:b.key,gapMm:Math.hypot(a.point.x-b.point.x,a.point.y-b.point.y,a.point.z-b.point.z),authority:'USER_SELECTED_SECOND_PASS: '+String(command.evidence).trim()};}
  if(!finding)return fail('TopoFix pair is stale, ambiguous, occupied or incompatible');
  const a=ports.get(finding.a),b=ports.get(finding.b);
