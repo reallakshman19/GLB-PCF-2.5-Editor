@@ -6,8 +6,8 @@ const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.
 function input(label,type='number',value=''){
  const wrap=el('label',label+' '),control=el('input');control.type=type;control.value=String(value??'');control.style.width='100%';wrap.append(control);return {wrap,control};
 }
-export function appendEngineeringAttachmentEditor(container,component,engine,{onChange=()=>{},isCurrent=()=>true,querySpatial}={}){
- appendEngineeringNetworkEditor(container,component,engine,{onChange,isCurrent,querySpatial});
+export function appendEngineeringAttachmentEditor(container,component,engine,{onChange=()=>{},isCurrent=()=>true,querySpatial,onPreview}={}){
+ appendEngineeringNetworkEditor(container,component,engine,{onChange,isCurrent,querySpatial,onPreview});
  const routeId=component?.attributes?.ROUTE_ID,id=component?.attributes?.ENGINEERING_ATTACHMENT_ID;
  if(!engine?.executePrepared)return;
  const inline=!id&&component?.type==='SUPPORT',record=inline?engine.getInlineComponents().find(c=>c.id===component.id):engine.getRoutes().find(r=>r.id===routeId)?.engineering?.find(e=>e.id===id);

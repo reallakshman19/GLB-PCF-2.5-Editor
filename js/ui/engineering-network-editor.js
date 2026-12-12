@@ -2,7 +2,7 @@ import {createCommand,CommandTypes} from '../../editor/command-types.js';
 import {segmentFrame} from '../../core/engineering/pipe-attachments.js';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const pointLabel=p=>'X '+Math.round(p.x)+' Y '+Math.round(p.y)+' EL '+Math.round(p.z);
-export function appendEngineeringNetworkEditor(container,component,engine,{onChange=()=>{},isCurrent=()=>true,querySpatial}={}){
+export function appendEngineeringNetworkEditor(container,component,engine,{onChange=()=>{},isCurrent=()=>true,querySpatial,onPreview}={}){
  const routeId=component?.attributes?.ROUTE_ID,segmentId=component?.attributes?.SEGMENT_ID;
  if(!routeId||!segmentId||!engine?.executeNetwork)return;
  const route=engine.getRoutes().find(r=>r.id===routeId),f=route&&segmentFrame(route,segmentId);
@@ -37,7 +37,14 @@ export function appendEngineeringNetworkEditor(container,component,engine,{onCha
    status.textContent=hits.length?'Choose target endpoint; existing gap will be retained':'No nearby endpoint found within '+tolerance.value+' mm';
   }catch(e){status.textContent=e.message;}
  }
+ let prepared=null;const previewButton=el('button','Apply prepared network change');previewButton.type='button';previewButton.hidden=true;
+ const cancelPreview=el('button','Cancel network preview');cancelPreview.type='button';cancelPreview.hidden=true;function clearPrepared(){prepared=null;previewButton.hidden=cancelPreview.hidden=true;onPreview?.(engine.getState().model,{routes:[]},routeId);}cancelPreview.onclick=clearPrepared;
+ previewButton.onclick=async()=>{const p=prepared;if(!p||!isCurrent()||engine.getState().model!==p.model){clearPrepared();status.textContent='Model changed; prepare again';return;}clearPrepared();await commit(p.command);};
  async function run(command){
+  if(onPreview&&['translate','rotateNetwork','copyNetwork','moveBranch','nodeEdit'].includes(command.type)){try{clearPrepared();const model=engine.getState().model,result=await engine.previewNetwork(command);if(!isCurrent()||engine.getState().model!==model)return;prepared={model,command};onPreview(model,result,routeId);previewButton.hidden=cancelPreview.hidden=false;status.textContent=[result.routes.length+' changed routes — preview',...(result.warnings||[])].join('; ');}catch(e){status.textContent=e.message;}return;}
+  await commit(command);
+ }
+ async function commit(command){
   try{const result=await engine.executeNetwork(command,{isCurrent});if(result&&isCurrent()){status.textContent=result.warnings.join('; ')||'Applied';onChange();}}
   catch(e){status.textContent=e.message;}
  }
@@ -81,7 +88,7 @@ export function appendEngineeringNetworkEditor(container,component,engine,{onCha
   if(type.value==='number'){if(!v.trim()||!Number.isFinite(Number(v))){status.textContent='Enter a finite number';return;}v=Number(v);}
   if(type.value==='boolean'){if(!/^(true|false)$/i.test(v)){status.textContent='Enter true or false';return;}v=v.toLowerCase()==='true';}
   run({type:'bulkProperty',routeId,key:k,value:v,overwriteLocal:overwrite.checked});
- }),status);
+ }),previewButton,cancelPreview,status);
  const propagate=el('input');propagate.type='checkbox';const propagationLabel=el('label','Replace conflicting local pipe sizes / dimensions ');propagationLabel.append(propagate);
  root.append(el('div','Propagate selected pipe size and actual dimensions (stops at fittings)'),propagationLabel,button('Propagate pipe specification',()=>run({type:'propagatePipeSpec',routeId,segmentId,overwriteLocal:propagate.checked})));
  const waypoints=el('div'),rows=[];root.append(el('div','Replace selected pipe span (absolute XYZ mm)'),waypoints);

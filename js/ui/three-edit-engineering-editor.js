@@ -18,5 +18,5 @@ export function createIndependentEngineeringEditor({host,stage,renderer,getEngin
  const gizmo=attachNativeGizmo({stage,renderer,session,axisBasis:basis,cadOnly:false,isActive:()=>active()&&Boolean(form?.isLive?.()),getAnchor:()=>form?.getAnchor?.()?toThree(form.getAnchor()):null,onDelta:d=>{const a=form?.getAnchor?.();if(a)form.setPoint({x:a.x+d.z/SCALE,y:a.y+d.x/SCALE,z:a.z+d.y/SCALE});},onCancel:()=>{if(form?.getAnchor?.())form.setPoint(form.getAnchor());}});
  function close(){clearGhost();form?.();form=null;selected=null;model=null;gizmo.hide();}
  function open(c){close();const e=getEngine();selected=c;model=e.getState().model;form=openViewportEndpointEditor(host,c,e,{isCurrent:()=>active()&&getSelected()?.id===c.id&&e.getState().model===model,onStatus:status,onChange:()=>{close();onChange?.();},onEndpointChange:()=>queueMicrotask(()=>gizmo.refresh()),onDraftChange:draft,onPreparedPreview:preparedPreview,onClose:close});gizmo.refresh();return close;}
- return {open,refresh(){if(form&&!form.isLive?.())close();else gizmo.refresh();},destroy(){close();gizmo.destroy();}};
+ return {open,previewNetwork:preparedPreview,clearNetworkPreview:clearGhost,refresh(){if(form&&!form.isLive?.())close();else gizmo.refresh();},destroy(){close();gizmo.destroy();}};
 }

@@ -10,3 +10,5 @@ R06 cold review requirement: independently establish revision-to-display correct
 R07 owner-approved scope: independently derive 12 external-reader rotation cases, ASIM original/edited/undo export-reimport and large native 1k/10k/50k interaction benchmark. Evaluate sparse updates, batch source identity and preview/commit consistency across two viewports. Keep candidate evidence withheld until Stage 1 baseline returned; no reviewer return established.
 
 R08 scope: independent mixed CAD rendering and source selection, bounded tree navigation, source catalogue pipe/elbow and support attachment editing, 12 endpoint preview/commit/history scenarios, source graph identity and external normal orientation. Establish independent benchmarks and falsifiers before candidate evidence; no Stage 1 return established.
+
+R09 cold assignment: establish independent mixed curve sampling/identity, reversible branch-only presentation, connected network preview/commit, support host and catalogue orientation semantics, raw source graph and resource-lifecycle evidence. Derive 5 critical and 2 general falsifiers per task before receiving candidate. No reviewer return yet.
