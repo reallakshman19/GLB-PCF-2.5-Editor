@@ -452,7 +452,8 @@ export class ViewerCadCoordinator {
   }
 
   _afterHistoryStep(res, message) {
-    this._ctx?.renderer?.renderCadModel?.(res.renderModel, { autoFit: false });
+    const changed=res.changeSet,local=Boolean(changed?.affectedIds?.length&&!changed.resources?.length);
+    this._ctx?.renderer?.renderCadModel?.(res.renderModel, { autoFit: false,incremental:local,affectedSourceIds:local?changed.affectedIds:null });
     this._ctx?.renderer?.highlightEntityIds?.([]);
     this.session.selectionManager?.clear?.();
     this.gripController?.clearSelection?.();
