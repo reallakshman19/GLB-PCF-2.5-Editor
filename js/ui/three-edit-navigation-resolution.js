@@ -6,7 +6,7 @@ export function navigationPixelRatio(mode,native,moving){
 }
 export function bindNavigationResolution(getRenderer,getMode){
  let current=null,moving=false;
- const update=()=>{const r=getRenderer();if(!r)return;const ratio=navigationPixelRatio(getMode(),globalThis.devicePixelRatio||1,moving);if(r._renderer.getPixelRatio()!==ratio){r._renderer.setPixelRatio(ratio);r.invalidatePresentation();}};
+ const update=()=>{const r=getRenderer();if(!r)return;const ratio=navigationPixelRatio(getMode(),globalThis.devicePixelRatio||1,moving);if(r._renderer.getPixelRatio()!==ratio){r._renderer.setPixelRatio(ratio);if(r._independentViewport){r._renderer.domElement.style.width='100%';r._renderer.domElement.style.height='100%';}r.invalidatePresentation();}};
  const start=()=>{moving=true;update();},end=()=>{moving=false;update();};
  const detach=()=>{current?._controls.removeEventListener('start',start);current?._controls.removeEventListener('end',end);current=null;};
  return {apply(){const r=getRenderer();if(r!==current){detach();current=r;current?._controls.addEventListener('start',start);current?._controls.addEventListener('end',end);}update();},reset:end,destroy:detach};

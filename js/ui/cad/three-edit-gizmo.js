@@ -65,18 +65,18 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
     const mode=tip||hit.object.userData.threeEditHandle,plane=dragPlane(mode,group.position,renderer._camera);
     if(Math.abs(plane.normal.dot(ray.ray.direction))<1e-7)return;
     const start=ray.ray.intersectPlane(plane,new T.Vector3());if(!start)return;
-    mark(ev);drag={id:ev.pointerId,mode,plane,start,anchor:group.position.clone(),revision:session.document.revision,document:session.document,activeId:null};group.userData.activeHandle=mode;onDragStart?.();canvas.setPointerCapture?.(ev.pointerId);
+    mark(ev);drag={id:ev.pointerId,mode,plane,start,anchor:group.position.clone(),revision:session.document.revision,document:session.document,activeId:null,lastRotationVector:null,rotationRadians:0,moved:false};group.userData.activeHandle=mode;onDragStart?.();canvas.setPointerCapture?.(ev.pointerId);
   }
   function move(ev){
     if(!drag||drag.id!==ev.pointerId)return;mark(ev);if(drag.document!==session.document||drag.revision!==session.document?.revision){release();onCancel();return;}if(!context(ev))return;
     const hit=ray.ray.intersectPlane(drag.plane,new T.Vector3());if(!hit)return;
-    const mode=drag.mode;if(mode[0]==='R'){const a=drag.start.clone().sub(drag.anchor),b=hit.clone().sub(drag.anchor);if(a.lengthSq()>1e-16&&b.lengthSq()>1e-16){const radians=Math.atan2(axes[mode[1]].dot(a.clone().cross(b)),a.dot(b));onRotation?.(mode[1],radians*180/Math.PI,drag.anchor);}return;}
+    const mode=drag.mode;if(mode[0]==='R'){const a=drag.lastRotationVector||drag.start.clone().sub(drag.anchor),b=hit.clone().sub(drag.anchor);if(a.lengthSq()>1e-16&&b.lengthSq()>1e-16){const radians=Math.atan2(axes[mode[1]].dot(a.clone().cross(b)),a.dot(b));drag.rotationRadians+=radians;drag.lastRotationVector=b;if(Math.abs(radians)>1e-10)drag.moved=true;onRotation?.(mode[1],drag.rotationRadians*180/Math.PI,drag.anchor);}return;}
     const d=hit.sub(drag.start);
     if(mode.length===1)d.copy(axes[mode].clone().multiplyScalar(d.dot(axes[mode])));
-    const result=resolveSnap?.(d,drag);drag.activeId=result?.candidate?.id??null;
+    if(d.lengthSq()>1e-20)drag.moved=true;const result=resolveSnap?.(d,drag);drag.activeId=result?.candidate?.id??null;
     onDelta(result?.delta??{x:d.x,y:d.y,z:d.z},mode,result?.candidate??null);
   }
-  function up(ev){if(!drag||drag.id!==ev.pointerId)return;move(ev);const completed=!!drag;release();if(completed)onDragEnd?.();}
+  function up(ev){if(!drag||drag.id!==ev.pointerId)return;move(ev);const completed=drag?.moved;release();if(completed)onDragEnd?.();}
   function cancel(ev){if(!drag||drag.id!==ev.pointerId)return;mark(ev);release();onCancel();}
   const listeners=[['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',cancel],['lostpointercapture',cancel]];for(const [name,fn] of listeners)stage.addEventListener(name,fn,true);
   function moveAnchor(point){if(!attached||!point||![point.x,point.y,point.z].every(Number.isFinite))return;group.position.set(point.x,point.y,point.z);if(!drag)rescale();renderer.invalidatePresentation();}

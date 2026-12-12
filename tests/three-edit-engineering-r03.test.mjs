@@ -139,3 +139,14 @@ test('R27 previewed reroute commits identical node and segment IDs and retains s
   await e.redoAsync();assert.deepEqual(e.getRoutes().find(r=>r.id===id),actual);
  }finally{e.dispose();}
 });
+
+import {expandOrthogonalWaypoints} from '../editor/orthogonal-waypoints.js';
+test('explicit orthogonal WCS orders preserve endpoints and entered waypoints in all six orders',()=>{
+ const a={x:-100,y:20,z:30},b={x:900,y:-400,z:180},w={x:250,y:125,z:-40};
+ for(const order of ['XYZ','XZY','YXZ','YZX','ZXY','ZYX']){
+  const points=expandOrthogonalWaypoints(a,b,[w],order),chain=[a,...points,b];assert.ok(points.some(p=>JSON.stringify(p)===JSON.stringify(w)));assert.deepEqual(chain.at(-1),b);
+  for(let i=1;i<chain.length;i++)assert.equal(['x','y','z'].filter(k=>chain[i][k]!==chain[i-1][k]).length,1);
+  assert.equal(chain.slice(1).reduce((s,p,i)=>s+Math.hypot(p.x-chain[i].x,p.y-chain[i].y,p.z-chain[i].z),0),['x','y','z'].reduce((s,k)=>s+Math.abs(w[k]-a[k])+Math.abs(b[k]-w[k]),0));
+ }
+ assert.throws(()=>expandOrthogonalWaypoints(a,b,[w],'XXZ'));assert.throws(()=>expandOrthogonalWaypoints(a,b,[{...w,x:NaN}],'XYZ'));
+});
