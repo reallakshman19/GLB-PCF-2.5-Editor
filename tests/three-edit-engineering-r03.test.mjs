@@ -213,3 +213,15 @@ test('R27-FD changed physical pipe solids are scoped against actual source dimen
   assert.equal(result.changedSolids,1);assert.equal(result.rows.length,1);assert.equal(result.rows[0].otherId,'near');assert.equal(result.rows[0].entityId,'draft');assert.ok(Math.abs(result.rows[0].clearanceM*1000-gap)<D/10);assert.equal(result.partial,false);
  }
 });
+
+import {generateObstacleDetours} from '../core/engineering/obstacle-detour.js';
+test('R28 source-backed obstacle doglegs preserve fixed endpoints, clearance and takeout across 30 cases',()=>{
+ const elbow=rows.find(r=>r.component==='ELBOW'&&r.angle===90&&r.centerToEnd>0&&r.odMm>0&&rows.some(q=>q.component==='PIPE'&&q.size===r.size&&q.odMm===r.odMm&&q.wallThicknessMm>0&&(!(r.wallThicknessMm>0)||Math.abs(q.wallThicknessMm-r.wallThicknessMm)<1e-6)));
+ assert.ok(elbow);const row=rows.find(q=>q.component==='PIPE'&&q.size===elbow.size&&q.odMm===elbow.odMm&&q.wallThicknessMm>0&&(!(elbow.wallThicknessMm>0)||Math.abs(q.wallThicknessMm-elbow.wallThicknessMm)<1e-6)),D=row.odMm,t=elbow.centerToEnd,L=20*(D+t),spec={size:row.size,odMm:D,wallThicknessMm:row.wallThicknessMm};
+ for(const axis of ['x','y','z'])for(const sign of [-1,1])for(const clearance of [0,D/8,D/4,D/2,D]){
+  const side=['x','y','z'].find(k=>k!==axis),at=(x,y=0)=>({...p(0,0,0),[axis]:sign*x,[side]:y}),a={id:'a',...at(0)},b={id:'b',...at(L)},s={id:'s',from:'a',to:'b',kind:'PIPE'},route={id:'r',nodes:[a,b],segments:[s],spec};
+  const other={id:'obstacle',spec,nodes:[{id:'a',...at(.4*L)},{id:'b',...at(.6*L)}],segments:[{id:'s',from:'a',to:'b',kind:'PIPE'}]},model={routes:[route,other],components:[],connections:[]},context={route,segment:s,nodes:[a,b]},before=structuredClone(model),request={clearanceMm:clearance,maxOffsetMm:10*(D+t),minStraightMm:D/2,elbows:{90:elbow}};
+  const generated=generateObstacleDetours(model,context,request);assert.ok(generated.candidates.length>0,JSON.stringify(generated.warnings));const best=generated.candidates[0];assert.equal(best.knownPipeScreenClear,true,JSON.stringify(best));assert.equal(best.unresolvedCorners,0);assert.equal(best.points.length,4);assert.equal(best.hits.length,0);assert.equal(best.shortSpans.length,0);assert.deepEqual(model,before);
+  const bounded=generateObstacleDetours(model,context,{...request,maxOffsetMm:D/100});assert.equal(bounded.candidates.length,0);
+ }
+});

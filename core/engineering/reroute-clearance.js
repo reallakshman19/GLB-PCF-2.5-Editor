@@ -7,8 +7,8 @@ import {catalogueRouteTakeouts} from './catalogue-route-plan.js';
 import {expandOrthogonalWaypoints} from '../../editor/orthogonal-waypoints.js';
 const axes=['XYZ','XZY','YXZ','YZX','ZXY','ZYX'],xyz=p=>[p.x,p.y,p.z],same=(a,b)=>a&&b&&Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<=1e-6;
 const cache=new WeakMap();
-function pipeRadius(route,s){const v=physicalGeometryFields({...route.spec,...s.properties,custom:{...route.spec?.custom,...s.properties?.custom}}).odMm;return v>0?v/2:null;}
-function authority(model){
+export function pipeRadius(route,s){const v=physicalGeometryFields({...route.spec,...s.properties,custom:{...route.spec?.custom,...s.properties?.custom}}).odMm;return v>0?v/2:null;}
+export function rerouteObstacleIndex(model){
  if(cache.has(model))return cache.get(model);
  const index=new SegmentSpatialIndex(),meta=new Map();let maxRadius=0,unknown=0,fittings=0;
  for(const route of model.routes||[]){const nodes=new Map(route.nodes.map(n=>[n.id,n]));
@@ -26,7 +26,7 @@ function mate(model,context,obstacle,nodeId,info){
 }
 export function screenRerouteClearance(model,context,points,clearanceMm,elbows={}){
  if(!Number.isFinite(clearanceMm)||clearanceMm<0)throw Error('Enter explicit nonnegative clearance in mm');
- const {route,segment,nodes}=context,chain=[nodes[0],...points,nodes[1]],radius=pipeRadius(route,segment),{index,meta,maxRadius,unknown,fittings}=authority(model);
+ const {route,segment,nodes}=context,chain=[nodes[0],...points,nodes[1]],radius=pipeRadius(route,segment),{index,meta,maxRadius,unknown,fittings}=rerouteObstacleIndex(model);
  const spec=physicalGeometryFields({...route.spec,...segment.properties,custom:{...route.spec?.custom,...segment.properties?.custom}}),size=segment.properties?.size??route.spec?.size,plan=catalogueRouteTakeouts({...spec,size},chain,elbows),hits=[],mating=new Set();
  let length=0,minimum=null,checked=0;
  for(let i=0;i<chain.length-1;i++){const a=chain[i],b=chain[i+1];length+=Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z);if(radius===null)continue;

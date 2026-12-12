@@ -55,3 +55,5 @@ Independent R27-FB scope: evaluate selected catalogue elbow tangencies and stabl
 Independent R27-FC scope: derive source-backed straight-pipe capsule clearance and candidate ranking, known mating contacts versus nonadjacent crossing, unresolved physical envelope warnings, raw exchange anchors and identity, native mixed-curve batching and workspace interaction. Independent reviewer must distinguish a broad-phase screen from fabrication clearance.
 
 Independent R27-FD scope: inspect changed-route solid contact, contact intent versus material overlap, missing geometry and partial reports, candidate cancellation, native UXML reimport identity and units, warm activation and zero-net drag. Distinguish actual geometry from schematic envelope; no certification.
+
+Independent R28-A scope: obstacle-derived detour mathematics, user-specified search bounds and residual straight, fixed terminal tangents and source elbow takeout, missing fitting coverage, editable waypoint controls, capture ownership/reuse, native support identity, tab lifecycle. Do not interpret pipe-screen result as full physical clearance.

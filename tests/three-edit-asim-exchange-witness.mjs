@@ -13,7 +13,7 @@ export function rawAsimExchangeWitness(xml,model,reimport=null){
  for(const r of model.routes){const nodes=new Map(r.nodes.map(n=>[n.id,n]));for(const s of r.segments){const id=projection.get('route:'+r.id+':seg:'+s.id);if(!id)continue;if(!ids.has(id)){missing.push(id);continue;}const values=(byOwner.get(id)||[]).map(a=>a.point).filter(p=>p&&[p.x,p.y,p.z].every(Number.isFinite));
   for(const node of [nodes.get(s.from),nodes.get(s.to)]){if(!node)continue;compared++;if(!values.some(p=>Math.hypot(p.x*factor-node.x,p.y*factor-node.y,p.z*factor-node.z)<=1e-5))coordinateMismatches.push({id,node:node.id,expected:[node.x,node.y,node.z]});}
  }}
- const mapped=[...projection.values()],missingProjected=mapped.filter(id=>!ids.has(id));
+ const mapped=[...projection.values()],missingProjected=mapped.filter(id=>!ids.has(id)),sourceSupportIds=Object.entries(model.uxmlSource.graph.components||{}).filter(([,c])=>c.type==='SUPPORT').map(([id])=>id),missingSourceSupports=sourceSupportIds.filter(id=>!ids.has(id));
  const reimportMissing=[],reimportMismatches=[];if(reimport){for(const id of mapped)if(!reimport.components?.[id])reimportMissing.push(id);for(const a of anchors){if(!a.point||![a.point.x,a.point.y,a.point.z].every(Number.isFinite))continue;const b=reimport.anchors?.[a.id]?.point;if(!b||Math.hypot(a.point.x*factor-b.x,a.point.y*factor-b.y,a.point.z*factor-b.z)>1e-5)reimportMismatches.push(a.id);}}
- return {items:items.length,anchors:anchors.length,compared,missing,missingProjected,coordinateMismatches,reimportMissing,reimportMismatches,inventory:model.uxmlSource.graph.document.sjsonInventory.rows.length};
+ return {items:items.length,anchors:anchors.length,compared,missing,missingProjected,coordinateMismatches,reimportMissing,reimportMismatches,sourceSupportCount:sourceSupportIds.length,missingSourceSupports,inventory:model.uxmlSource.graph.document.sjsonInventory.rows.length};
 }

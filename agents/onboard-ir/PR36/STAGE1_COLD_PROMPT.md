@@ -77,3 +77,5 @@ R27-FB cold: derive 45/90 degree tangent and available straight lengths, fixed e
 R27-FC cold: evaluate explicit six WCS order comparisons and exact 3D segment distance, unknown ODs, unassessed solids/supports, mating contacts, fixed endpoints, native XML independent geometry and identity checks, mixed curve rendering and viewport activation; 5+2 per work package.
 
 R27-FD cold: independently evaluate solid tessellation contacts across five physical families, fixed geometry and cancellation, intentional mates versus overlapping material, native exchange units and identities, warm tab activation and pointer restoration; derive five critical and two general falsifiers per package.
+
+R28-A cold: derive axis-aligned doglegs across directions and source dimensions, near-end obstacle failure, insufficient search offset, unknown OD, multiple obstacles and connected geometry; assess candidate selection/waypoint editing, immutable cached capture and support identity. Establish independent performance and five critical plus two general falsifiers per package.
