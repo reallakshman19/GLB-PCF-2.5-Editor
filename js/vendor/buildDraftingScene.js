@@ -211,6 +211,7 @@ export function buildFlangeDraft(comp, theme) {
   }
 
   setUserData(group, comp);
+  group.userData.geometryWarning='FLANGE schematic body — complete bore, hub or bolt geometry unavailable';
   return group;
 }
 
@@ -259,12 +260,13 @@ export function buildValveDraft(comp, theme) {
   }
 
   setUserData(group, comp);
+  group.userData.geometryWarning='VALVE schematic body — explicit physical section profile unavailable';
   return group;
 }
 
 export function buildReducerDraft(comp,theme){
  const geo=wallGeometry(reducerBuffers(comp,fittingPolicy.reducerRadialSegments));
- if(!geo)return buildGenericDraft(comp,theme);
+ if(!geo){const fallback=buildGenericDraft(comp,theme);if(fallback)fallback.userData.geometryWarning='REDUCER schematic body — complete end-wall dimensions or orientation unavailable';return fallback;}
  const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:themeColor(theme,'pipe')}));setUserData(mesh,comp);return mesh;
 }
 

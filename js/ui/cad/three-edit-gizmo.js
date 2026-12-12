@@ -1,5 +1,6 @@
 // Adapted AA3 a8650bbe viewport-interaction/topology-edit-interaction-viewport-adapter.js
 // CAD uses native WCS directly (AA3's engineering-to-render mapping is not applicable).
+import {setPreciseCadRay} from '../../renderer/cad-camera-fit.js';
 const MODES=['X','Y','Z','XY','YZ','XZ'];
 const COLORS={X:0xef4444,Y:0x22c55e,Z:0x60a5fa,XY:0xeab308,YZ:0x22d3ee,XZ:0xe879f9};
 export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isActive,resolveSnap,getAnchor,getOperation,onRotation,axisBasis=null,cadOnly=true}){
@@ -42,7 +43,7 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
   renderer._controls.addEventListener('change',rescale);
   function context(ev){
     const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return false;
-    renderer._camera.updateMatrixWorld(true);ray.setFromCamera({x:(ev.clientX-r.left)/r.width*2-1,y:1-(ev.clientY-r.top)/r.height*2},renderer._camera);return true;
+    const x=(ev.clientX-r.left)/r.width*2-1,y=1-(ev.clientY-r.top)/r.height*2;renderer._camera.updateMatrixWorld(true);if(cadOnly)setPreciseCadRay(T,ray,renderer._camera,x,y);else ray.setFromCamera({x,y},renderer._camera);return true;
   }
   function dragPlane(mode,anchor,camera){
     if(mode[0]==='R')return new T.Plane().setFromNormalAndCoplanarPoint(axes[mode[1]],anchor);

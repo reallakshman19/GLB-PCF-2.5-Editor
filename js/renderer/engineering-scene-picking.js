@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {setPreciseCadRay} from './cad-camera-fit.js';
 import {hasIdentityWorld} from './engineering-page-ray-index.js';
 import {FITTING_DETAIL_LAYER} from './engineering-fitting-overview.js';
 import {rankEngineeringLineHit} from './engineering-line-pick.js';
@@ -12,7 +13,7 @@ export function pickSceneComponent(renderer,ndcX,ndcY) {
     const threshold = Math.max(0.05, Math.abs(pixelSize) * 8);
     raycaster.params.Line.threshold = threshold;
     raycaster.params.Points.threshold = threshold;
-    renderer._camera.updateMatrixWorld();raycaster.setFromCamera({x:ndcX,y:ndcY},renderer._camera);
+    renderer._camera.updateMatrixWorld();if(renderer._isCadMode)setPreciseCadRay(THREE,raycaster,renderer._camera,ndcX,ndcY);else raycaster.setFromCamera({x:ndcX,y:ndcY},renderer._camera);
     renderer._pipeBatches.flushBounds();const candidates=renderer._pipeBatches.pickCandidates?.(raycaster);
     const fittings=renderer._componentRoots?.overview,policy=renderer._engineeringSettings?.get();
     // Keep native CAD, externally transformed groups and unmanaged objects

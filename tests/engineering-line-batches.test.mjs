@@ -94,9 +94,11 @@ for(const coordinate of [0,1e6,1e9,-1e9])test('R18 camera revision suppresses nu
  const cam=new THREE.OrthographicCamera(-10,10,10,-10),r=new EngineeringCameraRevision();cam.position.set(coordinate,100,0);cam.lookAt(coordinate,0,0);r.capture(cam);assert.equal(r.changed(cam),false);cam.position.x+=1e-11;assert.equal(r.changed(cam),false);cam.position.x+=.001;assert.equal(r.changed(cam),true);r.capture(cam);assert.equal(r.changed(cam),false);cam.zoom=2;cam.updateProjectionMatrix();assert.equal(r.changed(cam),true);
 });
 
-import {pickNativeCadPlane} from '../js/renderer/cad-camera-fit.js';
+import {pickNativeCadPlane,projectPreciseCadPoint,setPreciseCadRay} from '../js/renderer/cad-camera-fit.js';
 for(const coordinate of [0,1e6,1e9,-1e9])for(const mode of ['ortho','perspective'])test('R20 exact WCS construction plane '+mode+' '+coordinate,()=>{
  const camera=mode==='ortho'?new THREE.OrthographicCamera(-100,100,100,-100,.1,1000):new THREE.PerspectiveCamera(50,1,.1,1000);
  const point=new THREE.Vector3(coordinate+5,coordinate-3,25);camera.position.set(coordinate,coordinate,225);camera.lookAt(coordinate,coordinate,25);camera.updateMatrixWorld(true);const ndc=point.clone().project(camera),hit=pickNativeCadPlane(THREE,camera,ndc.x,ndc.y,25);
  assert.ok(hit);assert.ok(Math.hypot(hit.x-point.x,hit.y-point.y,hit.z-point.z)<1e-5);assert.equal(pickNativeCadPlane(THREE,camera,NaN,0,25),null);camera.position.set(coordinate+200,coordinate,25);camera.lookAt(coordinate,coordinate,25);assert.equal(pickNativeCadPlane(THREE,camera,0,0,25),null);
 });
+
+for(const coordinate of [1e9,-1e9])test('R21 tilted perspective native local ray parity '+coordinate,()=>{const c=new THREE.PerspectiveCamera(53,1.7,.1,1000),center=new THREE.Vector3(coordinate,coordinate,25),p=center.clone().add(new THREE.Vector3(5,-3,0));c.position.copy(center).add(new THREE.Vector3(50,-75,200));c.lookAt(center);c.updateMatrixWorld(true);const ndc=projectPreciseCadPoint(THREE,c,p),hit=pickNativeCadPlane(THREE,c,ndc.x,ndc.y,25),ray=setPreciseCadRay(THREE,new THREE.Raycaster(),c,ndc.x,ndc.y);assert.ok(hit);assert.ok(Math.hypot(hit.x-p.x,hit.y-p.y,hit.z-p.z)<1e-5,JSON.stringify({hit,expected:p}));assert.ok(ray.ray.distanceToPoint(p)<1e-5);});
