@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {setPreciseCadRay} from './cad-camera-fit.js';
 import {hasIdentityWorld} from './engineering-page-ray-index.js';
 import {FITTING_DETAIL_LAYER} from './engineering-fitting-overview.js';
-import {worldPerCssPixel,rankScreenOwners,intersectionMissDistance,isExactSurfaceHit} from './engineering-screen-pick-policy.js';
+import {worldPerCssPixel,rankScreenOwners,intersectionMissDistance,isExactSurfaceHit,pickBroadPhaseDepth,withinPickClip} from './engineering-screen-pick-policy.js';
 import {rankEngineeringLineHit} from './engineering-line-pick.js';
 
 export function pickSceneComponent(renderer,ndcX,ndcY,options={}) {
@@ -13,7 +13,7 @@ export function pickSceneComponent(renderer,ndcX,ndcY,options={}) {
       : 1;
     const screenMode=!renderer._isCadMode&&Number.isFinite(options.pixelTolerance)&&options.pixelTolerance>0;
     const rect=renderer._renderer.domElement.getBoundingClientRect(),camera=renderer._camera;
-    const targetDepth=renderer._controls?.target?.distanceTo(camera.position),screenScale=worldPerCssPixel(camera,rect.height,targetDepth);
+    const targetDepth=renderer._controls?.target?.distanceTo(camera.position),screenScale=worldPerCssPixel(camera,rect.height,pickBroadPhaseDepth(camera,targetDepth));
     const threshold=screenMode&&screenScale!==null?screenScale*options.pixelTolerance:Math.max(0.05,Math.abs(pixelSize)*8);
     raycaster.params.Line.threshold = threshold;
     raycaster.params.Points.threshold = threshold;
@@ -52,13 +52,13 @@ export function pickSceneComponent(renderer,ndcX,ndcY,options={}) {
       for(const hit of intersects){
         const point=hit.point;if(!point)continue;
         const surface=isExactSurfaceHit(hit.object);
-        const depth=hit.distance,scale=worldPerCssPixel(camera,rect.height,point.clone().applyMatrix4(camera.matrixWorldInverse).z*-1);
+        const depth=hit.distance,viewDepth=-point.clone().applyMatrix4(camera.matrixWorldInverse).z;if(!withinPickClip(camera,viewDepth))continue;const scale=worldPerCssPixel(camera,rect.height,viewDepth);
         if(!surface&&(!scale||!Number.isFinite(scale)))continue;
         const errorPx=surface?0:intersectionMissDistance(hit,raycaster.ray)/scale;
         rows.push({hit,depth,surface,errorPx});
       }
       const ranked=rankScreenOwners(rows,options.pixelTolerance),owners=[],seen=new Set();
-      for(const row of ranked){const result=resolve(row.hit),c=result?.comp,id=c?.id||c?.sourceEntityId||c?.compId;if(!id||seen.has(id))continue;seen.add(id);owners.push(result);if(!options.allOwners)break;}
+      for(const row of ranked){const result=resolve(row.hit),c=result?.comp,id=c?.id||c?.sourceEntityId||c?.compId;if(!id||seen.has(id)||options.acceptOwner&&!options.acceptOwner(c))continue;seen.add(id);owners.push(result);if(!options.allOwners)break;}
       if(owners.length)return {...owners[0],...(options.allOwners?{owners}:{})};
       return null;
     }

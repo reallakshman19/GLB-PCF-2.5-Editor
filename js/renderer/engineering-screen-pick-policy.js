@@ -22,3 +22,15 @@ export function intersectionMissDistance(hit,ray){
 export function isExactSurfaceHit(object){
  return Boolean(object?.isMesh&&!object.isLine&&!object.isLine2&&!object.isLineSegments2&&!object.isPoints);
 }
+
+// Conservative broad phase for perspective: use the far visible plane,
+// then enforce each hit's true screen tolerance and clip depth in narrow phase.
+export function pickBroadPhaseDepth(camera,targetDepth){
+ return camera.isPerspectiveCamera&&Number.isFinite(camera.far)&&camera.far>0?camera.far:targetDepth;
+}
+export function withinPickClip(camera,depth){
+ return Number.isFinite(depth)&&depth>=camera.near&&depth<=camera.far;
+}
+export function matchesPickFamily(component,family){
+ return Boolean(component)&&(family===''||component.type===family);
+}

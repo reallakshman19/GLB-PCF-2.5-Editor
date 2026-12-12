@@ -52,3 +52,14 @@ assert.equal(intersectionMissDistance({distanceToRay:.0032,point:{}},{distanceSq
 assert.equal(intersectionMissDistance({point:{}},{distanceSqToPoint:()=>.000016}),.004);
 assert.equal(isExactSurfaceHit({isMesh:true,isLine2:true}),false);
 assert.equal(isExactSurfaceHit({isMesh:true}),true);
+
+import {pickBroadPhaseDepth,withinPickClip,matchesPickFamily} from '../js/renderer/engineering-screen-pick-policy.js';
+assert.equal(pickBroadPhaseDepth({isPerspectiveCamera:true,far:120},12),120);
+assert.equal(pickBroadPhaseDepth({isOrthographicCamera:true,far:120},12),12);
+assert.equal(withinPickClip({near:-10,far:20},-5),true);
+assert.equal(withinPickClip({near:1,far:20},.5),false);
+assert.equal(withinPickClip({near:1,far:20},21),false);
+assert.equal(matchesPickFamily({type:'SUPPORT'},'SUPPORT'),true);
+assert.equal(matchesPickFamily({type:'PIPE'},'GASKET'),false);
+assert.equal(matchesPickFamily({type:'PIPE'},''),true);
+assert.equal(matchesPickFamily(null,''),false);

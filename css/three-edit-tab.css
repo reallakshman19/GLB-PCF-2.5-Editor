@@ -74,3 +74,6 @@
 .three-edit-toolbar .three-edit-command-trigger{position:sticky;left:0;z-index:6;flex:none;background:var(--bg-1,#141720);box-shadow:4px 0 6px #0003}
 .three-edit-command-palette>div{max-height:55vh;overflow:auto;overscroll-behavior:contain}
 @media(max-width:700px){.three-edit-toolbar.command-compact .three-edit-command-trigger{position:static}.three-edit-command-palette>div{max-height:48vh}.three-edit-command-palette button{min-height:38px}}
+
+/* Selection mode belongs to the canvas, not the scrolled command strip. */
+.three-edit-pick-controls{position:absolute;bottom:8px;left:8px;z-index:3;display:flex;gap:4px;max-width:calc(100% - 16px);padding:4px;border:1px solid var(--steel,#3a4255);border-radius:5px;background:var(--bg-1,#141720)}.three-edit-pick-controls[hidden]{display:none}.three-edit-pick-controls select{min-width:0;max-width:52%;font-size:12px;color:var(--text-primary,#e2e8f0);background:var(--bg-2,#1c2030)}.three-edit-context{max-width:calc(100% - 8px)}.three-edit-context button{overflow-wrap:anywhere}@media(max-width:700px){.three-edit-pick-controls select{min-height:32px}.three-edit-pick-controls{bottom:4px;left:4px}}
