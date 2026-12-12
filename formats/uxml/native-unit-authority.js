@@ -27,14 +27,14 @@ export function canonicalizeNativeUnits(adapter){
 }
 export function retainNativeDocumentMetadata(adapter,graph,units){
  const prior=adapter.header?.engineeringSourceUnits,staged=adapter.header?.engineeringStagedSource;
- if(staged?.sourceFormat==='STAGED-SJSON'&&Array.isArray(staged.sjsonInventory?.rows)&&Array.isArray(staged.sjsonInventory?.branches))graph.document={...graph.document,sourceFormat:'STAGED-SJSON',sjsonInventory:staged.sjsonInventory};
+ if(staged?.sourceFormat==='STAGED-SJSON'&&Array.isArray(staged.sjsonInventory?.rows)&&Array.isArray(staged.sjsonInventory?.branches))graph.document={...graph.document,sourceFormat:'STAGED-SJSON',sjsonInventory:staged.sjsonInventory,...(Array.isArray(staged.topofixRemovals)?{topofixRemovals:staged.topofixRemovals}:{})};
  graph.uxmlDocument={header:{...adapter.header},sourceUnits:prior&&typeof prior==='object'?prior:units.sourceUnits,canonicalUnits:units.canonicalUnits,issues:[...new Set([...(Array.isArray(adapter.header?.engineeringUnitWarnings)?adapter.header.engineeringUnitWarnings:[]),...units.issues])]};
  return graph;
 }
 export function publishNativeDocumentMetadata(adapter,graph){
  const d=graph.uxmlDocument,source=graph.document;
  if(d)adapter.header={...adapter.header,...d.header,engineeringSourceUnits:d.sourceUnits,engineeringUnitWarnings:d.issues||[]};
- if(source?.sourceFormat==='STAGED-SJSON'&&source.sjsonInventory)adapter.header={...adapter.header,engineeringStagedSource:{sourceFormat:source.sourceFormat,sjsonInventory:source.sjsonInventory}};
+ if(source?.sourceFormat==='STAGED-SJSON'&&source.sjsonInventory)adapter.header={...adapter.header,engineeringStagedSource:{sourceFormat:source.sourceFormat,sjsonInventory:source.sjsonInventory,topofixRemovals:source.topofixRemovals||[]}};
  else if(adapter.header?.engineeringStagedSource){adapter.header={...adapter.header};delete adapter.header.engineeringStagedSource;}
  if(!d)return adapter;
  // Non-length process values have not been converted; retain their declared units.
