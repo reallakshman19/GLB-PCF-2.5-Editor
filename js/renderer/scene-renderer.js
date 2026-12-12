@@ -36,8 +36,8 @@ const PRESET_ALIASES = { ne: 'iso-ne', nw: 'iso-nw', se: 'iso-se', sw: 'iso-sw',
 const resolvePreset = (p) => PRESET_ALIASES[String(p || '').trim().toLowerCase()] || String(p || '').trim().toLowerCase();
 
 export class SceneRenderer {
-  constructor(container,{independent=false}={}) {
-    this._independentViewport=independent;this._presentationActive=true;
+  constructor(container,{independent=false,presentationActive=true}={}) {
+    this._independentViewport=independent;this._presentationActive=Boolean(presentationActive);
     this._container = container;
     this._renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     this._renderer.setClearColor(0x0f172a);
