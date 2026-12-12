@@ -96,7 +96,7 @@ export function createThreeEditTab(panel,getShell){
   canvas.addEventListener('contextmenu',e=>{if(e.target!==renderer._renderer.domElement)return;e.preventDefault();const r=renderer._renderer.domElement.getBoundingClientRect(),hit=renderer.pick((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);if(hit)select(hit.comp.sourceEntityId||hit.comp.id||hit.comp.compId);if(!native())editEndpoint();});
  }
  function cancelIdlePreparation(){if(idlePreparation!==null){globalThis.cancelIdleCallback?.(idlePreparation);idlePreparation=null;}}
- function onModelLoaded(){if(disposed)return;if(active){schedule();return;}if(!native()||!globalThis.requestIdleCallback||idlePreparation!==null)return;const doc=session()?.document;if(renderer&&kind==='native'&&source===doc)return;
+ function onModelLoaded(){if(disposed)return;if(active){schedule();return;}if(!native()||!globalThis.requestIdleCallback||idlePreparation!==null)return;const doc=session()?.document;if(renderer&&kind==='native'&&source===doc&&publishedRevision===doc?.revision)return;
   idlePreparation=globalThis.requestIdleCallback(()=>{idlePreparation=null;if(disposed||active||!native())return;const t=performance.now();try{initialize();sync(false,true);preparationStats={count:preparationStats.count+1,lastMs:performance.now()-t,revision:publishedRevision};}catch(e){say('Viewport preparation: '+e.message);}});
  }
  on('model-loaded',onModelLoaded);

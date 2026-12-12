@@ -71,6 +71,18 @@ export function projectCatalogueRow(row,family,nominals,revision){
  if(component==='ELBOW'||component==='TEE')fields.length=['centerToEndMm'];
  if(component==='FLANGE')fields.length=subtype==='BLIND'?['blindThicknessMm','flangeThicknessMm']:['wnLengthMm'];
  if(component==='VALVE')fields.length=fields.faceToFaceMm=r.endType==='BW'?['buttWeldLengthMm','faceToFaceMm']:r.facing==='RF'?['faceToFaceRfMm','faceToFaceMm']:r.facing==='RTJ'?['faceToFaceRtjMm','faceToFaceMm']:['faceToFaceMm'];
+ // Recover explicitly named physical values only. No nominal-size or bore multiplier.
+ const physicalSourceFields={
+  FLANGE:{flangeHubBaseOdMm:['flangeHubBaseOdMm','hubBaseOdMm'],flangeHubEndOdMm:['flangeHubEndOdMm','hubEndOdMm'],flangeHubLengthMm:['flangeHubLengthMm','hubLengthMm'],flangeBoltHoleMm:['flangeBoltHoleMm','boltHoleMm'],flangeBoreMm:['flangeBoreMm','boreMm']},
+  TEE:{wallThicknessMm:['runWallMm','wallMm'],branchWallThicknessMm:['branchWallMm','branchWallThicknessMm']},
+  VALVE:{valveBoreMm:['valveBoreMm','boreMm','innerDiaMm'],valveBodyOdMm:['valveBodyOdMm','bodyOdMm'],valveEndOdMm:['valveEndOdMm','endOdMm'],valveBodyLengthMm:['valveBodyLengthMm','bodyLengthMm'],valveEndLengthMm:['valveEndLengthMm','endLengthMm']},
+  SUPPORT:{supportPlateLengthMm:['supportPlateLengthMm','plateLengthMm'],supportPlateWidthMm:['supportPlateWidthMm','plateWidthMm'],supportPlateThicknessMm:['supportPlateThicknessMm','plateThicknessMm']}
+ };
+ for(const [field,keys] of Object.entries(physicalSourceFields[component]||{})){
+  const candidates=[...new Set([...(fields[field]||[]),...keys])],value=first(row,candidates);
+  if(r[field]==null&&value!==null)r[field]=value;
+  fields[field]=candidates;
+ }
  r.fieldSources={};
  if(r.materialGrade)r.fieldSources.materialGrade={recordId:r.id,revision:r.revision,source:r.source,sourceRow:r.sourceRow,sourceColumn:rawGrade?.sourceColumn??(row.materialGrade!=null?'materialGrade':'grade'),sourceValue:r.materialGrade,basis:'SOURCE_MATERIAL_GRADE'};
  for(const [field,keys] of Object.entries(fields)){

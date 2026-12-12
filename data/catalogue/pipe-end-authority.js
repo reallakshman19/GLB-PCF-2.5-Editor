@@ -23,3 +23,16 @@ export function useMatchingPipeEndOds(row){
   r.fieldSources[key]={...end.fieldSources.odMm,recordId:end.id,source:end.source,sourceRow:end.sourceRow,revision:end.revision,basis:'DESIGNER_SELECTED_MATCHING_PIPE_END_OD',previousFittingSource:r.fieldSources[key]??null,previousFittingValue:r[key]??null};r[key]=end.odMm;
  }return r;
 }
+
+// An explicit pipe-end selection resolves a missing mating wall, not a certified
+// reducer manufacturing wall. Retain the pinned source definition and provenance.
+export function reducerEndCandidates(row,side,pipes,hasConflict=()=>false){
+ const inlet=side==='inlet',nps=inlet?row.nominalNps:row.branchNps,schedule=inlet?row.schedule:row.smallSchedule,od=inlet?row.odMm:row.reducerSmallOdMm;
+ return pipes.filter(p=>p.component==='PIPE'&&p.revision===row.revision&&p.source&&!hasConflict(p.id)&&p.nominalNps===nps&&(!schedule||p.schedule===schedule)&&p.odMm>0&&p.wallThicknessMm>0&&p.wallThicknessMm<p.odMm/2&&p.fieldSources?.odMm&&p.fieldSources?.wallThicknessMm&&(!(od>0)||Math.abs(od-p.odMm)<=1e-6));
+}
+export function selectReducerEndWall(row,side,pipe,pipes,hasConflict){
+ if(!['inlet','outlet'].includes(side)||!reducerEndCandidates(row,side,pipes,hasConflict).some(p=>p.id===pipe?.id))throw Error('Choose an exact compatible pinned pipe-end source');
+ const actual=pipes.find(p=>p.id===pipe.id),key=side==='inlet'?'wallThicknessMm':'reducerSmallWallThicknessMm';
+ if(row[key]>0)return row;
+ const selected=useMatchingPipeEndWalls({...row,matingPipeEnds:{[side]:actual}});return {...selected,matingPipeEnds:{...row.matingPipeEnds,[side]:actual}};
+}
