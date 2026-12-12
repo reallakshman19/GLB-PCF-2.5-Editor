@@ -6,3 +6,5 @@ Independently derive non-obscuring shared-canvas UI and real Chromium observatio
 
 OWNER RESET 12 Dec 2026: dedicated independent 3D Edit canvas and first-class tab, original DXF canvas undisturbed. Shared authoritative geometry/history, independent camera and UI. ASIM 1885 original AA3 benchmark at benchmarks/1885Sjson/EnrichedSjson primary; independently derive source identity, topology, geometry/units, missing fields and editing semantics, secondary native DXF roundtrip. No candidate exposure before Stage 1 return.
 Review separate renderer lifecycle, source preservation, bidirectional editing, full real-browser usability and topology. Return five critical and two general independently derived falsifiers per task.
+
+R06 cold review requirement: independently establish revision-to-display correctness after actual edit, undo/redo, tab switching, source reference fidelity, physical site vs support occurrence distinction and actual independent reader interoperability. Do not inspect candidate logs, screenshots, source code or producer conclusions before Stage 1 return.

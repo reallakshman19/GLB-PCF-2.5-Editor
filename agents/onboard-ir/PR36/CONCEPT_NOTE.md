@@ -5,3 +5,5 @@ Owner clarification: professional shared-canvas interaction and actual browser e
 
 
 OWNER RESET 12 Dec 2026: dedicated independent 3D Edit canvas and first-class tab, original DXF canvas undisturbed. Shared authoritative geometry/history, independent camera and UI. ASIM 1885 original AA3 benchmark at benchmarks/1885Sjson/EnrichedSjson primary; independently derive source identity, topology, geometry/units, missing fields and editing semantics, secondary native DXF roundtrip. No candidate exposure before Stage 1 return.
+
+R06 cold review requirement: independently establish revision-to-display correctness after actual edit, undo/redo, tab switching, source reference fidelity, physical site vs support occurrence distinction and actual independent reader interoperability. Do not inspect candidate logs, screenshots, source code or producer conclusions before Stage 1 return.
