@@ -28,7 +28,8 @@ export function createEditorStore(seedState, maxHistory=200,{adoptSeed=false,nor
         selection: patch.selection ? { ...(state.selection || {}), ...patch.selection } : (state.selection || {}),
         diagnostics: patch.diagnostics ? { ...(state.diagnostics || {}), ...patch.diagnostics } : (state.diagnostics || {}),
       };
-      if (!command?.meta?.skipHistory && !command?.meta?.transient) {
+      if (!patch.model && !patch.selection) nextState.history = history;
+      else if (!command?.meta?.skipHistory && !command?.meta?.transient) {
         const delta=makeHistoryDelta(state,nextState);
         onHistoryDelta?.(delta);
         const record = recordHeader?{...recordHeader,command,patch:delta}:createHistoryRecord(command, delta, { routeEngineVersion: ROUTE_ENGINE_VERSION, deltaFormat:1 });

@@ -144,7 +144,8 @@ export function createRouteEngine(options = {}) {
         authority.acknowledge(getState());return ok;
       }
       const t=performance.now(),patch=applyPublishedModelDelta(before,receipt.delta);
-      store.applyPatch(patch,receipt.command,receipt.header,{published:true});authority.acknowledge(getState());
+      // A warning-only worker response is not a model or selection replacement.
+      store.applyPatch(receipt.diagnosticsOnly?{diagnostics:patch.diagnostics}:patch,receipt.command,receipt.header,{published:true});authority.acknowledge(getState());
       profile('route-transaction',{captureMs:0,preparationMs:t-start,mergeMs:0,publicationMs:performance.now()-t,totalMs:performance.now()-start,authority:'worker',...receipt.timing,...lastPublicationTiming});
       if(receipt.result.kind==='route')return routeRecords(getRoutes()).get(receipt.result.routeId);
       if(receipt.result.kind==='network')return {kind:'network',warnings:receipt.result.warnings,routes:recordsByIds(getRoutes(),receipt.result.routeIds),components:recordsByIds(getInlineComponents(),receipt.result.componentIds),connections:getState().model.connections,specifications:getState().model.specifications};
