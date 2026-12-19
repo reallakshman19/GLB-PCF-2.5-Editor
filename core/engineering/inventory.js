@@ -1,7 +1,7 @@
 import {inventoryIncludes,inventoryOccurrenceRows} from './inventory-occurrences.js';
 import {projectEquipmentJoints} from './equipment-joint-projection.js';
 import {supportSolidAssembly} from '../../geometry/support-solid-assembly.js';
-import {physicalInventoryGroup,nominalFromPhysical} from './inventory-grouping.js';
+import {reportedPhysicalInventoryGroup,nominalFromPhysical} from './inventory-grouping.js';
 import {supportScheduleRecord} from './support-schedule.js';
 import {componentQuantities,QUANTITY_FIELDS} from './engineering-quantities.js';
 import {streamRouteComponents} from './inventory-projection.js';
@@ -12,12 +12,12 @@ const present=v=>v!==undefined&&v!==null&&v!=='';
 function addComponent(buckets,c,solidAssembly){
  const a=c.attributes||{},g=c.geometry||{},type=String(c.type||'UNKNOWN');
  if(!inventoryIncludes(c))return;
- const row=physicalInventoryGroup(c);
+ const q=componentQuantities(c,{solidAssembly}),row=reportedPhysicalInventoryGroup(c,q);
  const key=JSON.stringify(Object.values(row));
  let current=buckets.get(key);
  if(!current){current={...row,count:0,lengthMm:0,unresolved:0,...Object.fromEntries(QUANTITY_FIELDS.map(k=>[k,0])),known:Object.fromEntries(QUANTITY_FIELDS.map(k=>[k,0]))};buckets.set(key,current);}
  current.count++;
- const q=componentQuantities(c,{solidAssembly});for(const k of QUANTITY_FIELDS)if(q[k]!==null){current[k]+=q[k];current.known[k]++;}
+ for(const k of QUANTITY_FIELDS)if(q[k]!==null){current[k]+=q[k];current.known[k]++;}
  if(type==='PIPE'&&g.ep1&&g.ep2)current.lengthMm+=Math.hypot(g.ep2.x-g.ep1.x,g.ep2.y-g.ep1.y,g.ep2.z-g.ep1.z);
  if(solidAssembly?.materialWarnings?.length||c.metadata?.warnings?.length||c.warnings?.length||a['ENGINEERING-WARNING']||(type==='PIPE'&&(!g.ep1||!g.ep2)))current.unresolved++;
 }

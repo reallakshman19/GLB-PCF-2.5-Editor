@@ -52,6 +52,8 @@ jobs:
           ln -s "$RUNNER_TEMP/engineering-render-deps/node_modules/three" node_modules/three
       - name: Native CAD page fidelity and grip redraw
         run: node --test tests/cad-b02-planar-pages.test.mjs tests/cad-r01-demand-pages.test.mjs tests/cad-grip-redraw.test.mjs
+      - name: Support inventory hardware and host-pipe reporting
+        run: node --test tests/engineering-mto-support-report.test.mjs
       - name: Advisory offline PEFS replay source custody
         continue-on-error: true
         run: |
