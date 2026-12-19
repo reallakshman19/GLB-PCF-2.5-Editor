@@ -1,6 +1,6 @@
 // Non-associative authored drafting geometry in mm; no pressure topology.
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite),sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z}),add=(a,b)=>({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z}),mul=(p,s)=>({x:p.x*s,y:p.y*s,z:p.z*s}),len=p=>Math.hypot(p.x,p.y,p.z),dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z,mid=(a,b)=>mul(add(a,b),.5);
-export const ANNOTATION_KINDS=['DIM_LINEAR','DIM_ALIGNED','DIM_RADIUS','MTEXT','LEADER','HATCH'];
+export const ANNOTATION_KINDS=['DIM_LINEAR','DIM_ALIGNED','DIM_ELEVATION','DIM_RADIUS','MTEXT','LEADER','HATCH'];
 const cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
 function polygon(points){
  if(points.length<3||points.length>1000||points.some(p=>p.z!==points[0].z))throw Error('Hatch requires a simple horizontal polygon, 3–1000 vertices');
@@ -18,6 +18,16 @@ export function createGuideAnnotation(kind,points,options={}){
   if(kind==='MTEXT'&&definition.length!==1||kind==='LEADER'&&definition.length<2)throw Error('Text needs one point; leader needs at least two vertices');
   if(typeof options.text!=='string'||!options.text.trim()||options.text.length>10000)throw Error('Enter annotation text');
   text=options.text;labelPoint=definition.at(-1);if(kind==='LEADER'){segments=definition.slice(1).map((p,i)=>[definition[i],p]);if(segments.some(([p,q])=>len(sub(p,q))<=1e-6))throw Error('Leader has duplicate consecutive vertices');}
+ }else if(kind==='DIM_ELEVATION'){
+  if(definition.length!==3)throw Error('Elevation dimension needs two measured XYZ points and a label placement point');
+  value=Math.abs(b.z-a.z);
+  if(!Number.isFinite(value)||value<=1e-6)throw Error('Elevation dimension needs distinct elevations');
+  const p={x:c.x,y:c.y,z:a.z},q={x:c.x,y:c.y,z:b.z};
+  const from=len(sub(p,a)),to=len(sub(q,b));
+  if(!Number.isFinite(from)||!Number.isFinite(to)||Math.max(from,to)<=1e-6)throw Error('Place elevation dimension away from the measured line in XY');
+  segments=[[a,p],[b,q],[p,q]].filter(([x,y])=>len(sub(x,y))>1e-6);
+  labelPoint={x:c.x,y:c.y,z:a.z+(b.z-a.z)/2};
+  text=String(Number(value.toFixed(6)))+' mm';
  }else if(kind==='DIM_RADIUS'){
   if(definition.length!==2||a.z!==b.z||!(len(sub(b,a))>0))throw Error('Choose XY centre and radius point');
   value=len(sub(b,a));segments=[[a,b]];labelPoint=mid(a,b);text='R'+String(Number(value.toFixed(6)))+' mm';
